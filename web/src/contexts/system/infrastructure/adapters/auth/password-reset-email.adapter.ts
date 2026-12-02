@@ -1,4 +1,5 @@
 import type { SystemEmailContext } from "@system/configuration/system-context"
+import { AuthenticationEmailOriginValue } from "@system/domain/values/authentication-email-origin.value"
 
 type BuildProps = Readonly<{ origin: string; token: string; senderName: string }>
 type SendProps = Readonly<{ origin: string; token: string; to: string }>
@@ -10,7 +11,8 @@ export class PasswordResetEmailAdapter {
   constructor(private readonly c: Context) {}
 
   static build(props: BuildProps): PasswordResetEmailContent {
-    const link = `${props.origin}/reset-password?token=${props.token}`
+    const origin = new AuthenticationEmailOriginValue(props.origin).toString()
+    const link = `${origin}/reset-password?token=${props.token}`
     const subject = `【${props.senderName}】パスワード再設定のご案内`
     const text = `パスワード再設定のリクエストを受け付けました。
 

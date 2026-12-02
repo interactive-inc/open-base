@@ -49,6 +49,61 @@ describe("CompanyReportingRelationTimelineValue", () => {
     ).toBeInstanceOf(CompanyResourceValidationError)
   })
 
+  test("removes corrected start dates without hiding a real cycle", () => {
+    const original = relation("a", "b")
+    const corrected = {
+      ...relation("a", "b", { revision: 2, effectiveFrom: march }).toProps(),
+      correctsRevision: 1,
+    }
+    const timeline = CompanyReportingRelationTimelineValue.create([original, corrected])
+    if (timeline instanceof Error) throw timeline
+    expect(timeline.readPeriods()).toEqual([
+      {
+        employeeId: "a",
+        managerEmployeeId: "b",
+        organizationUnitId: "0190005f-0000-7000-8000-3d39a82ae356",
+        startsOn: march,
+        endsOn: null,
+      },
+    ])
+    expect(
+      timeline.hasManagementCycle([
+        {
+          employeeId: "b",
+          managerEmployeeId: "a",
+          organizationUnitId: "0190005f-0000-7000-8000-3d39a82ae356",
+          startsOn: january,
+          endsOn: march,
+        },
+      ]),
+    ).toBe(false)
+    expect(
+      timeline.hasManagementCycle([
+        {
+          employeeId: "b",
+          managerEmployeeId: "a",
+          organizationUnitId: "0190005f-0000-7000-8000-3d39a82ae356",
+          startsOn: march,
+          endsOn: null,
+        },
+      ]),
+    ).toBe(true)
+  })
+
+  test("does not truncate an earlier period at a correction cancellation", () => {
+    const timeline = CompanyReportingRelationTimelineValue.create([
+      relation("a", "b"),
+      relation("a", "c", { revision: 2, effectiveFrom: february }),
+      {
+        ...relation("a", "c", { revision: 3, state: "void", effectiveFrom: february }).toProps(),
+        correctsRevision: 2,
+      },
+    ])
+    if (timeline instanceof Error) throw timeline
+    expect(timeline.readPeriods()).toHaveLength(1)
+    expect(timeline.readPeriods()[0]?.endsOn).toBeNull()
+  })
+
   test("includes earlier versions when a future change replaces the head", () => {
     expect(
       hasCycle([

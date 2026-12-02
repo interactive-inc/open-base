@@ -167,7 +167,7 @@ export class AssignmentResourceAdoptionRepository {
     )
       return this.invalid(new Error("organization history is not connected"))
     const repository = new D1CompanyResourceRepository({ database })
-    const history = await repository.findReportingRelationHistory(
+    const history = await repository.findReportingRelationRevisions(
       COMPANY_DEFAULT_ORGANIZATION_ID,
       command.props.expectedRevision,
     )

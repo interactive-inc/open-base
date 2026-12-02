@@ -99,6 +99,27 @@
       "when": 1700000013000,
       "tag": "0014_root_business_ledger_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "6",
+      "when": 1700000014000,
+      "tag": "0015_account_invitation_issuer",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "6",
+      "when": 1700000015000,
+      "tag": "0016_office_tenure_periods",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1700000016000,
+      "tag": "0017_system_authentication_attempts_attempted_at_idx",
+      "breakpoints": true
     }
   ]
 }

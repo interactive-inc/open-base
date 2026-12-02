@@ -89,7 +89,7 @@ export class CompanyOrganizationResourceJournalAdapter {
         return new CompanyValidationError("公開組織の変更内容が不正です", "invalid_change", {
           cause: command,
         })
-      const reportingHistory = await repository.findReportingRelationHistory(
+      const reportingHistory = await repository.findReportingRelationRevisions(
         COMPANY_DEFAULT_ORGANIZATION_ID,
         current.organizationRevision,
       )

@@ -8,6 +8,7 @@ import { LoginRateLimitAdapter } from "@system/infrastructure/adapters/auth/logi
 export function resetSystemLoginAttemptsForIdentifier(
   context: SystemDatabaseContext & SystemClockContext,
   identifier: string,
+  purpose: "password" | "machine" | "passkey" = "password",
 ) {
-  return new LoginRateLimitAdapter(context).resetForIdentifier({ identifier })
+  return new LoginRateLimitAdapter(context).resetForIdentifier({ identifier, purpose })
 }

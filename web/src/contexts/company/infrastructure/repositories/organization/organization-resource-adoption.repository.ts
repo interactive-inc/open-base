@@ -121,7 +121,7 @@ export class OrganizationResourceAdoptionRepository {
       return new CompanyValidationError("組織履歴が不正です", "invalid_organization_adoption", {
         cause: validationChange,
       })
-    const reportingHistory = await repository.findReportingRelationHistory(
+    const reportingHistory = await repository.findReportingRelationRevisions(
       COMPANY_DEFAULT_ORGANIZATION_ID,
       current.organizationRevision,
     )

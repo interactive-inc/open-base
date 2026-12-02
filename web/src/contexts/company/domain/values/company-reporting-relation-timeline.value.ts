@@ -1,7 +1,14 @@
-import type { CompanyResourceEntity } from "@/contexts/company/domain/entities/company-resource.entity"
+import type {
+  CompanyResourceEntity,
+  CompanyResourceProps,
+} from "@/contexts/company/domain/entities/company-resource.entity"
 import type { OrganizationRelation } from "@/contexts/company/domain/definitions/organization-relation.definition"
 import { hasManagementCycle } from "@/contexts/company/domain/definitions/has-management-cycle.definition"
 import { CompanyResourceValidationError } from "@/contexts/company/domain/errors"
+import { CompanyResourceEffectiveHistoryValue } from "@/contexts/company/domain/values/company-resource-effective-history.value"
+
+export type CompanyReportingRelationRevision = CompanyResourceProps &
+  Readonly<{ correctsRevision?: number | null }>
 
 type Props = Readonly<{ relations: ReadonlyArray<OrganizationRelation> }>
 
@@ -15,7 +22,7 @@ export class CompanyReportingRelationTimelineValue {
   }
 
   static create(
-    history: ReadonlyArray<CompanyResourceEntity>,
+    history: ReadonlyArray<CompanyReportingRelationRevision>,
   ): CompanyReportingRelationTimelineValue | CompanyResourceValidationError {
     const organizationId = history[0]?.organizationId
     if (
@@ -25,8 +32,11 @@ export class CompanyReportingRelationTimelineValue {
       )
     )
       return new CompanyResourceValidationError("invalid_organization")
+    const confirmed = CompanyResourceEffectiveHistoryValue.create(history)
+    if (confirmed instanceof Error) return confirmed
+
     const relations: OrganizationRelation[] = []
-    for (const versions of this.groupHistory(history)) {
+    for (const versions of this.groupHistory(confirmed.resources)) {
       for (const entry of versions.entries()) {
         const resource = entry[1]
         if (resource.state === "void") continue

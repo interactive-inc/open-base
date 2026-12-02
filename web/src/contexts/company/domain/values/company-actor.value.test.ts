@@ -59,4 +59,35 @@ describe("CompanyActorValue", () => {
       }),
     ).toThrow(InvalidCompanyActorError)
   })
+
+  for (const permissions of [[], ["org:write"], ["master:org:write"]] as const) {
+    test(`broad Company write does not authorize workforce corrections: ${permissions.join(",")}`, () => {
+      const actor = CompanyActorValue.restore({
+        accountId: "c0975461-26d2-43a1-86d2-124bd000d9c9",
+        employeeId: null,
+        organizationIds: ["01900060-0000-7000-8000-e53d7d4223a9"],
+        capabilities: ["company:write"],
+        permissions,
+      })
+      expect(actor.canUpdateWorkforce()).toBe(false)
+    })
+  }
+
+  test("workforce permission still requires the Company write capability", () => {
+    const claims = {
+      accountId: "c0975461-26d2-43a1-86d2-124bd000d9c9",
+      employeeId: null,
+      organizationIds: ["01900060-0000-7000-8000-e53d7d4223a9"],
+      permissions: ["employee:write"] as const,
+    }
+    expect(CompanyActorValue.restore({ ...claims, capabilities: [] }).canUpdateWorkforce()).toBe(
+      false,
+    )
+    expect(
+      CompanyActorValue.restore({
+        ...claims,
+        capabilities: ["company:write"],
+      }).canUpdateWorkforce(),
+    ).toBe(true)
+  })
 })

@@ -19,6 +19,290 @@ const correctionEvidence = [
 ]
 
 describe("公開Assignmentと業務の所属期間", () => {
+  test.each(["position", "former-manager-retirement"] as const)(
+    "訂正で上長から外れた人の履歴を再採用せず、現在の上長を保つ: %s",
+    async (kind) => {
+      const f = await createCompanyAssignmentResourceTestContext()
+      await f.initializeAssignment()
+      for (const [index, code] of [
+        [1, "MANAGER-001"],
+        [2, "MANAGER-002"],
+        [3, "MANAGER-003"],
+      ] as const)
+        await f.assignEmployeeCode(f.people[index]!.employeeId, code)
+      expect(
+        await f.personnel(
+          {
+            kind: "manager_changed",
+            employeeCode: "EMPLOYEE-001",
+            eventOn: restoreCalendarDate("2030-01-01"),
+            departmentCode: "TEAM",
+            assignmentType: "primary",
+            managerEmployeeCode: "MANAGER-001",
+          },
+          "reporting:three-version-start",
+        ),
+      ).toMatchObject({ replayed: false })
+      const reporting = (await f.publicReporting("2030-01-01"))[0]
+      if (reporting === undefined) throw new Error("上長関係が必要です")
+      expect(
+        Number(
+          (
+            await f.write(
+              [
+                {
+                  ...reporting.toProps(),
+                  type: "reporting-relation" as const,
+                  revision: 2,
+                  effectiveFrom: "2030-05-01",
+                  attributes: {
+                    employeeId: f.people[0]!.employeeId,
+                    organizationUnitId: "0190005f-0000-7000-8000-3e026079e0b5",
+                    managerEmployeeId: f.people[2]!.employeeId,
+                  },
+                },
+              ],
+              await f.companyRevision(),
+              "reporting:former-manager",
+            )
+          ).status,
+        ),
+      ).toBe(201)
+      expect(
+        Number(
+          (
+            await f.write(
+              [
+                {
+                  ...reporting.toProps(),
+                  type: "reporting-relation" as const,
+                  revision: 3,
+                  effectiveFrom: "2030-04-01",
+                  attributes: {
+                    employeeId: f.people[0]!.employeeId,
+                    organizationUnitId: "0190005f-0000-7000-8000-3e026079e0b5",
+                    managerEmployeeId: f.people[3]!.employeeId,
+                  },
+                },
+              ],
+              await f.companyRevision(),
+              "reporting:current-manager",
+              {
+                evidenceReferences: correctionEvidence,
+                corrections: [
+                  {
+                    type: "reporting-relation",
+                    id: reporting.id,
+                    revision: 3,
+                    correctsRevision: 2,
+                  },
+                ],
+              },
+            )
+          ).status,
+        ),
+      ).toBe(201)
+      const readOriginals = () =>
+        f.database
+          .prepare(
+            "SELECT revision, state, effective_from, effective_to, attributes_json, corrects_revision, command_id FROM company_resource_revisions WHERE resource_id = ?1 AND revision <= 3 ORDER BY revision",
+          )
+          .bind(reporting.id)
+          .all()
+      const originalRows = await readOriginals()
+      expect(originalRows.success).toBe(true)
+      expect(originalRows.results).toHaveLength(3)
+      const input: PersonnelActionInput =
+        kind === "position"
+          ? {
+              kind: "position_changed",
+              employeeCode: "EMPLOYEE-001",
+              eventOn: restoreCalendarDate("2030-06-01"),
+              departmentCode: "TEAM",
+              assignmentType: "primary",
+              positionTitle: "Lead",
+              changeType: "promotion",
+            }
+          : {
+              kind: "retired",
+              employeeCode: "MANAGER-002",
+              retirementOn: restoreCalendarDate("2030-06-30"),
+            }
+      expect(
+        await f.personnel(
+          input,
+          "personnel:three-version-correction",
+          kind === "position" ? f.people[0]!.employeeId : f.people[2]!.employeeId,
+        ),
+      ).toMatchObject({ replayed: false })
+      for (const date of ["2030-04-15", "2030-05-01", "2030-06-15", "2030-08-01"])
+        expect(
+          (await f.publicReporting(date)).map((resource) => resource.readText("managerEmployeeId")),
+        ).toEqual([f.people[3]!.employeeId])
+      expect((await readOriginals()).results).toEqual(originalRows.results)
+    },
+  )
+
+  test("上長の開始日訂正で消えた循環を、人事発令の検査へ戻さない", async () => {
+    const f = await createCompanyAssignmentResourceTestContext()
+    await f.initializeAssignment()
+    const reporting = {
+      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      type: "reporting-relation" as const,
+      id: "reporting:corrected-cycle",
+      revision: 1,
+      state: "active" as const,
+      effectiveFrom: "2030-01-01",
+      effectiveTo: null,
+      attributes: {
+        employeeId: f.people[0]!.employeeId,
+        managerEmployeeId: f.people[1]!.employeeId,
+        organizationUnitId: "0190005f-0000-7000-8000-3e026079e0b5",
+      },
+    }
+    expect(
+      Number((await f.write([reporting], await f.companyRevision(), "reporting:original")).status),
+    ).toBe(201)
+    expect(
+      Number(
+        (
+          await f.write(
+            [
+              { ...reporting, revision: 2, effectiveFrom: "2030-03-01" },
+              {
+                ...reporting,
+                id: "reporting:reverse",
+                effectiveTo: "2030-03-01",
+                attributes: {
+                  ...reporting.attributes,
+                  employeeId: f.people[1]!.employeeId,
+                  managerEmployeeId: f.people[0]!.employeeId,
+                },
+              },
+            ],
+            await f.companyRevision(),
+            "reporting:corrected",
+            {
+              evidenceReferences: correctionEvidence,
+              corrections: [
+                { type: "reporting-relation", id: reporting.id, revision: 2, correctsRevision: 1 },
+              ],
+            },
+          )
+        ).status,
+      ),
+    ).toBe(201)
+    expect((await f.publicReporting("2030-02-01")).map((resource) => resource.id)).toEqual([
+      "reporting:reverse",
+    ])
+    expect(
+      await f.personnel(
+        {
+          kind: "position_changed",
+          employeeCode: "EMPLOYEE-001",
+          eventOn: restoreCalendarDate("2030-05-15"),
+          departmentCode: "TEAM",
+          assignmentType: "primary",
+          positionTitle: "Lead",
+          changeType: "promotion",
+        },
+        "personnel:after-reporting-correction",
+      ),
+    ).toMatchObject({ replayed: false })
+    expect((await f.publicReporting("2030-02-01")).map((resource) => resource.id)).toEqual([
+      "reporting:reverse",
+    ])
+  })
+
+  test.each(["position", "manager-retirement"] as const)(
+    "人事発令は訂正した上長の開始日を保つ: %s",
+    async (kind) => {
+      const f = await createCompanyAssignmentResourceTestContext()
+      await f.initializeAssignment()
+      await f.assignEmployeeCode(f.people[1]!.employeeId, "MANAGER-001")
+      expect(
+        await f.personnel(
+          {
+            kind: "manager_changed",
+            employeeCode: "EMPLOYEE-001",
+            eventOn: restoreCalendarDate("2030-01-01"),
+            departmentCode: "TEAM",
+            assignmentType: "primary",
+            managerEmployeeCode: "MANAGER-001",
+          },
+          "reporting:bound-start",
+        ),
+      ).toMatchObject({ replayed: false })
+      const reporting = (await f.publicReporting("2030-01-01"))[0]
+      if (reporting === undefined) throw new Error("上長関係が必要です")
+      expect(
+        Number(
+          (
+            await f.write(
+              [
+                {
+                  ...reporting.toProps(),
+                  type: "reporting-relation" as const,
+                  revision: 2,
+                  effectiveFrom: "2030-03-01",
+                  attributes: {
+                    employeeId: f.people[0]!.employeeId,
+                    managerEmployeeId: f.people[1]!.employeeId,
+                    organizationUnitId: "0190005f-0000-7000-8000-3e026079e0b5",
+                  },
+                },
+              ],
+              await f.companyRevision(),
+              "reporting:bound-correction",
+              {
+                evidenceReferences: correctionEvidence,
+                corrections: [
+                  {
+                    type: "reporting-relation",
+                    id: reporting.id,
+                    revision: 2,
+                    correctsRevision: 1,
+                  },
+                ],
+              },
+            )
+          ).status,
+        ),
+      ).toBe(201)
+      expect(await f.publicReporting("2030-02-01")).toEqual([])
+      const input: PersonnelActionInput =
+        kind === "position"
+          ? {
+              kind: "position_changed",
+              employeeCode: "EMPLOYEE-001",
+              eventOn: restoreCalendarDate("2030-05-15"),
+              departmentCode: "TEAM",
+              assignmentType: "primary",
+              positionTitle: "Lead",
+              changeType: "promotion",
+            }
+          : {
+              kind: "retired",
+              employeeCode: "MANAGER-001",
+              retirementOn: restoreCalendarDate("2030-06-30"),
+            }
+      expect(
+        await f.personnel(
+          input,
+          "personnel:preserve-reporting-correction",
+          kind === "position" ? f.people[0]!.employeeId : f.people[1]!.employeeId,
+        ),
+      ).toMatchObject({ replayed: false })
+      expect(await f.publicReporting("2030-02-01")).toEqual([])
+      expect(
+        (await f.publicReporting("2030-04-01")).map((resource) =>
+          resource.readText("managerEmployeeId"),
+        ),
+      ).toEqual([f.people[1]!.employeeId])
+      if (kind === "manager-retirement") expect(await f.publicReporting("2030-07-01")).toEqual([])
+    },
+  )
+
   test("上長本人の退職APIは部下の関係を終了し、再送・訂正・再入社で旧上長を復活させない", async () => {
     const f = await createCompanyAssignmentResourceTestContext()
     await f.initializeAssignment()
@@ -328,10 +612,10 @@ describe("公開Assignmentと業務の所属期間", () => {
       employeeCode: "MANAGER-001",
       retirementOn: restoreCalendarDate("2030-06-30"),
     } satisfies PersonnelActionInput
-    const original = D1CompanyResourceRepository.prototype.findReportingRelationHistory
+    const original = D1CompanyResourceRepository.prototype.findReportingRelationRevisions
     const intercepted = spyOn(
       D1CompanyResourceRepository.prototype,
-      "findReportingRelationHistory",
+      "findReportingRelationRevisions",
     ).mockImplementationOnce(async function (this: D1CompanyResourceRepository, ...args) {
       const history = await original.apply(this, args)
       expect(
@@ -1085,7 +1369,7 @@ describe("公開Assignmentと業務の所属期間", () => {
     expect(await f.persisted()).toEqual(before)
     const reader = spyOn(
       D1CompanyResourceRepository.prototype,
-      "findReportingRelationHistory",
+      "findReportingRelationRevisions",
     ).mockResolvedValue(new Error("injected reporting read failure"))
     try {
       expect(

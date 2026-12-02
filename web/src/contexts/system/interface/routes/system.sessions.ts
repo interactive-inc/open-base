@@ -96,6 +96,7 @@ export const POST = factory.createHandlers(
     const gate = await rateLimit.recordAndCheck({
       identifier: body.subject,
       ip: context.req.header("CF-Connecting-IP") ?? null,
+      allowAccountLimitVerification: true,
       now: now.getTime(),
     })
     if (gate.limited) {
@@ -129,6 +130,9 @@ export const POST = factory.createHandlers(
       }).recordDenied("invalid_credentials", now)
       if (audited instanceof Error) {
         throw new SystemSessionUnavailableError()
+      }
+      if (gate.accountLimited) {
+        throw new SystemAuthenticationRateLimitedError()
       }
       throw new SystemCredentialsInvalidError()
     }
