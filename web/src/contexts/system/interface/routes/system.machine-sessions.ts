@@ -50,6 +50,7 @@ export const POST = factory.createHandlers(
     })
     const gate = await rateLimit.recordAndCheck({
       identifier: body.credential_id,
+      purpose: "machine",
       ip: context.req.header("CF-Connecting-IP") ?? null,
       now: now.getTime(),
     })
@@ -90,7 +91,7 @@ export const POST = factory.createHandlers(
     if (authentication instanceof Error) throw new SystemPrincipalUnavailableError(authentication)
     if (authentication.kind === "rejected") throw new SystemCredentialsInvalidError()
 
-    await rateLimit.resetForIdentifier({ identifier: body.credential_id })
+    await rateLimit.resetForIdentifier({ identifier: body.credential_id, purpose: "machine" })
     const accessToken = await new SystemAccessTokenIssuer(context.env.JWT_SECRET ?? "").issue({
       accountId: authentication.accountId,
       tokenVersion: authentication.tokenVersion,

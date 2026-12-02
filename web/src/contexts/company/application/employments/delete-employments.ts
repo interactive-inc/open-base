@@ -1,3 +1,4 @@
+import { canApplyOrganizationChange } from "@/contexts/company/domain/policies/can-apply-organization-change.policy"
 import type { CompanyResourceType } from "@/contexts/company/domain/catalogs/company-resource-type.catalog"
 import {
   CompanyResourceChangeEntity,
@@ -30,7 +31,7 @@ export class DeleteEmployments {
     const organizationId = change.resources[0]?.organizationId ?? ""
     if (
       !this.c.actor.canAccessOrganization(organizationId) ||
-      !this.c.actor.hasCapability("company:write")
+      !canApplyOrganizationChange(this.c.actor, ["employment"])
     ) {
       return { kind: "forbidden" }
     }

@@ -25,7 +25,7 @@ export const POST = systemFactory.createHandlers(
   ),
   async (c) => {
     const body = c.req.valid("json")
-    const clientIp = c.req.header("CF-Connecting-IP") ?? c.req.header("X-Forwarded-For") ?? null
+    const clientIp = c.req.header("CF-Connecting-IP") ?? null
     const accepted = await new AcceptPasswordResetRequest(c).execute({
       email: body.email,
       clientIp,

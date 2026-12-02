@@ -14,6 +14,7 @@ import {
   CompanySnapshotRevisionError,
 } from "@/contexts/company/domain/errors"
 import { CompanyWorkforceResourceProjectionAdapter } from "@/contexts/company/infrastructure/adapters/employee/company-workforce-resource-projection.adapter"
+import type { CompanyReportingRelationRevision } from "@/contexts/company/domain/values/company-reporting-relation-timeline.value"
 import { drizzle } from "drizzle-orm/d1"
 
 export type CompanyResourceQuery = Readonly<{
@@ -591,7 +592,7 @@ export class D1CompanyResourceRepository implements CompanyResourceRepository {
     if (!snapshot.ok) return { kind: "unavailable", cause: snapshot.cause }
     if (snapshot.organizationRevision !== change.expectedRevision)
       return { kind: "conflict", actualRevision: snapshot.organizationRevision }
-    const reportingHistory = await this.findReportingRelationHistory(
+    const reportingHistory = await this.findReportingRelationRevisions(
       organizationId,
       snapshot.organizationRevision,
     )
@@ -599,6 +600,29 @@ export class D1CompanyResourceRepository implements CompanyResourceRepository {
     const error = validateCompanyOrganizationChange(snapshot.resources, change, reportingHistory)
     if (error !== null) return { kind: "invalid", error }
     return null
+  }
+
+  /** 期間の検証には訂正先の版も渡し、訂正済みの発効日を有効期間へ戻さない。 */
+  async findReportingRelationRevisions(
+    organizationId: string,
+    revision: number,
+  ): Promise<ReadonlyArray<CompanyReportingRelationRevision> | Error> {
+    const history = await this.c.database
+      .prepare(`SELECT organization_id, resource_type, resource_id, revision, state,
+        effective_from, effective_to, attributes_json, corrects_revision
+        FROM company_resource_revisions
+        WHERE organization_id = ? AND resource_type = 'reporting-relation'
+          AND organization_revision <= ? ORDER BY resource_id, revision`)
+      .bind(organizationId, revision)
+      .all<CompanyResourceRow & Readonly<{ corrects_revision: number | null }>>()
+    if (!history.success) return new Error("Company reporting relation history is unavailable")
+    const revisions: CompanyReportingRelationRevision[] = []
+    for (const row of history.results) {
+      const resource = toCompanyResource(row)
+      if (resource instanceof Error) return resource
+      revisions.push({ ...resource.toProps(), correctsRevision: row.corrects_revision })
+    }
+    return revisions
   }
 
   async findReportingRelationHistory(
@@ -661,7 +685,7 @@ export class D1CompanyResourceRepository implements CompanyResourceRepository {
         /UNIQUE constraint failed: company_resource_heads\.organization_id(?::|$)/.test(
           cause.message,
         ) ||
-        /\borganization (?:unit|root|change|resource|assignment|responsibility)\b/.test(
+        /\borganization (?:unit|root|change|resource|assignment|responsibility|office)\b/.test(
           cause.message,
         ) ||
         /\bemployment change would (?:orphan an organization (?:assignment|responsibility)|leave an assigned employee without manager)\b/.test(

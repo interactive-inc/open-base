@@ -238,6 +238,8 @@ CREATE TABLE system_authentication_attempts (
 
 CREATE INDEX system_authentication_attempts_identifier_attempted_at_idx
   ON system_authentication_attempts (identifier, attempted_at);
+CREATE INDEX system_authentication_attempts_attempted_at_idx
+  ON system_authentication_attempts (attempted_at);
 CREATE INDEX system_authentication_attempts_ip_attempted_at_idx
   ON system_authentication_attempts (ip, attempted_at);
 
@@ -588,7 +590,7 @@ CREATE TABLE system_account_invitations (
   CHECK (related_resource_id IS NULL OR (
     resource_type IS NOT NULL AND resource_id IS NOT NULL
     AND length(related_resource_id) BETWEEN 1 AND 255
-  )),
+  )), issued_by_account_id TEXT,
   CHECK (
     updated_at >= created_at
     AND expires_at >= created_at

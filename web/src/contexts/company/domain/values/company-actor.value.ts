@@ -84,8 +84,12 @@ export class CompanyActorValue {
     return this.capabilities.includes("company:admin") || this.capabilities.includes(capability)
   }
 
+  /** 人事の訂正は、専用資格か人事編集の権限を伴う書込に限る。 */
   canUpdateWorkforce(): boolean {
-    return this.hasCapability("company:write") || this.hasCapability("company:workforce:update")
+    return (
+      this.hasCapability("company:workforce:update") ||
+      (this.hasCapability("company:write") && this.hasPermission("employee:write"))
+    )
   }
 
   hasPermission(permission: CompanyPermissionKey): boolean {

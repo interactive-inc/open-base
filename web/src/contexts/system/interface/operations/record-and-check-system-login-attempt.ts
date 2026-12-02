@@ -7,7 +7,13 @@ import { LoginRateLimitAdapter } from "@system/infrastructure/adapters/auth/logi
 /** ログイン試行を記録して識別子とIPの制限を判定する。 */
 export function recordAndCheckSystemLoginAttempt(
   context: SystemDatabaseContext & SystemClockContext,
-  props: Readonly<{ identifier: string; ip: string | null; now?: number }>,
+  props: Readonly<{
+    identifier: string
+    ip: string | null
+    now?: number
+    purpose?: "password" | "machine" | "passkey"
+    allowAccountLimitVerification?: boolean
+  }>,
 ) {
   return new LoginRateLimitAdapter(context).recordAndCheck(props)
 }

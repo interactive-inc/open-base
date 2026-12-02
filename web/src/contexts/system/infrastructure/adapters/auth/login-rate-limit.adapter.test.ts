@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test"
-import { Database } from "bun:sqlite"
+import { Database, type SQLQueryBindings } from "bun:sqlite"
 import { readFileSync } from "node:fs"
 import { drizzle } from "drizzle-orm/bun-sqlite"
 import type { DrizzleD1Database } from "drizzle-orm/d1"
@@ -8,6 +8,7 @@ import type {
   SystemDatabaseContext,
 } from "@system/configuration/system-context"
 import { LoginRateLimitAdapter } from "@/contexts/system/infrastructure/adapters/auth/login-rate-limit.adapter"
+import { hashAuthenticationAttemptKey } from "@system/lib/auth/hash-authentication-attempt-key"
 import * as schema from "@system/infrastructure/schema/system-core"
 
 /**
@@ -21,6 +22,7 @@ const WINDOW_MS = 15 * 60 * 1000
 const MAX_ATTEMPTS = 10
 const MAX_ATTEMPTS_PER_ACCOUNT = MAX_ATTEMPTS * 2
 const MAX_ATTEMPTS_PER_IP = 50
+const EXPIRED_SWEEP_LIMIT = 50
 
 const coreSchema = readFileSync(new URL("../../schema/system-core.sql", import.meta.url), "utf8")
 const authenticationAttemptsSchema = coreSchema.match(
@@ -103,6 +105,10 @@ function countRows(identifier: string): number {
     .get(identifier) as { total: number }
 
   return row.total
+}
+
+async function countLoginRows(identifier: string): Promise<number> {
+  return countRows(await hashAuthenticationAttemptKey(identifier))
 }
 
 afterEach(() => {
@@ -322,7 +328,7 @@ describe("recordAndCheckLoginAttempt (原子的 3 バケットゲート)", () =>
     expect(await rateLimit.recordAndCheck({ identifier, ip: "a".repeat(255), now: 0 })).toEqual({
       limited: false,
     })
-    expect(countRows(identifier)).toBe(1)
+    expect(await countLoginRows(identifier)).toBe(1)
   })
 
   test("同一 pair (IP+識別子) は 10 回まで許可、11 回目で拒否される", async () => {
@@ -440,7 +446,7 @@ describe("recordAndCheckLoginAttempt (原子的 3 バケットゲート)", () =>
   test("許可された試行は 1 行だけ insert される", async () => {
     await recordAndCheckLoginAttempt(db, "single@example.com", "10.5.0.1", 0)
 
-    expect(countRows("single@example.com")).toBe(1)
+    expect(await countLoginRows("single@example.com")).toBe(1)
   })
 })
 
@@ -451,8 +457,8 @@ describe("resetLoginAttemptsForIdentifier", () => {
 
     await resetLoginAttemptsForIdentifier(db, "attacker@example.com")
 
-    expect(countRows("victim@example.com")).toBe(1)
-    expect(countRows("attacker@example.com")).toBe(0)
+    expect(await countLoginRows("victim@example.com")).toBe(1)
+    expect(await countLoginRows("attacker@example.com")).toBe(0)
   })
 })
 
@@ -517,7 +523,8 @@ describe("recordAndCheckPasswordReauthentication (パスワード再入力の Ac
 
     // 成功時のリセットも、ログインのゲートが同じ文字列の識別子で入れた行には触れない。
     await rateLimit.resetPasswordReauthentication({ accountId })
-    expect(countRows(reauthenticationKey)).toBe(MAX_ATTEMPTS_PER_ACCOUNT)
+    expect(countRows(reauthenticationKey)).toBe(0)
+    expect(await countLoginRows(reauthenticationKey)).toBe(MAX_ATTEMPTS_PER_ACCOUNT)
   })
 
   test("再入力の失敗はログインのどのバケットにも数えない", async () => {
@@ -547,7 +554,7 @@ describe("recordAndCheckPasswordReauthentication (パスワード再入力の Ac
 
     await recordAndCheckLoginAttempt(db, "owner@example.com", "10.9.0.1", 0)
     await rateLimit.resetPasswordReauthentication({ accountId })
-    expect(countRows("owner@example.com")).toBe(1)
+    expect(await countLoginRows("owner@example.com")).toBe(1)
   })
 
   test("DB 障害時はログインのゲートと同じく fail-open で許可する", async () => {
@@ -562,5 +569,269 @@ describe("recordAndCheckPasswordReauthentication (パスワード再入力の Ac
       (await bareRateLimit.recordAndCheckPasswordReauthentication({ accountId, now: 0 })).limited,
     ).toBe(false)
     await bareRateLimit.resetPasswordReauthentication({ accountId })
+  })
+})
+
+test("キーを作れないときはDBへ進まず拒否し、成功後の解除は例外を投げない", async () => {
+  const digest = spyOn(crypto.subtle, "digest").mockRejectedValue(new Error("fixture hash failure"))
+  const errors = spyOn(console, "error").mockImplementation(() => {})
+  const insert = spyOn(db, "insert")
+  try {
+    expect(
+      await rateLimit.recordAndCheck({ identifier: "owner@example.test", ip: "192.0.2.1" }),
+    ).toEqual({ limited: true })
+    expect(insert).not.toHaveBeenCalled()
+    await rateLimit.resetForIdentifier({ identifier: "owner@example.test" })
+    expect(errors).toHaveBeenCalledTimes(2)
+  } finally {
+    digest.mockRestore()
+    errors.mockRestore()
+    insert.mockRestore()
+  }
+})
+
+describe("期限切れの試行の回収 (使い捨ての識別子・接続元)", () => {
+  const MINUTE = 60 * 1000
+  const ROUND_INTERVAL_MS = 75 * MINUTE
+
+  function countAll(): number {
+    return (
+      sqlite.query("SELECT count(*) AS total FROM system_authentication_attempts").get() as {
+        total: number
+      }
+    ).total
+  }
+
+  function insertExpired(total: number, attemptedAt: number): void {
+    const insert = sqlite.prepare(
+      "INSERT INTO system_authentication_attempts (id, identifier, ip, attempted_at) VALUES (?, ?, ?, ?)",
+    )
+    for (let index = 0; index < total; index += 1) {
+      insert.run(crypto.randomUUID(), `expired-${index}`, `198.51.100.${index % 250}`, attemptedAt)
+    }
+  }
+
+  test("ログインのゲート: 識別子も接続元も毎回変えても、保持期間を過ぎた行は次の試行で消える", async () => {
+    for (let round = 0; round < 3; round += 1) {
+      const now = round * ROUND_INTERVAL_MS
+      for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+        await recordAndCheckLoginAttempt(
+          db,
+          `disposable-${round}-${attempt}@example.com`,
+          `203.0.${round}.${attempt + 1}`,
+          now,
+        )
+      }
+    }
+
+    expect(countAll()).toBe(MAX_ATTEMPTS)
+  })
+
+  test("対照: 同じ接続元から識別子だけを変えた場合も 1 回分だけが残る", async () => {
+    for (let round = 0; round < 3; round += 1) {
+      for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+        await recordAndCheckLoginAttempt(
+          db,
+          `same-ip-${round}-${attempt}@example.com`,
+          "203.0.113.200",
+          round * ROUND_INTERVAL_MS,
+        )
+      }
+    }
+
+    expect(countAll()).toBe(MAX_ATTEMPTS)
+  })
+
+  test("単一キーの記録: 使い捨てのキーも保持期間を過ぎた行は次の記録で消える", async () => {
+    for (let round = 0; round < 3; round += 1) {
+      for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+        await recordLoginAttempt(
+          db,
+          `disposable-key-${round}-${attempt}`,
+          round * ROUND_INTERVAL_MS,
+        )
+      }
+    }
+
+    expect(countAll()).toBe(MAX_ATTEMPTS)
+  })
+
+  test("パスワード再入力: 別の Account の期限切れの行も次の試行で消える", async () => {
+    for (let round = 0; round < 3; round += 1) {
+      for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+        await rateLimit.recordAndCheckPasswordReauthentication({
+          accountId: crypto.randomUUID(),
+          now: round * ROUND_INTERVAL_MS,
+        })
+      }
+    }
+
+    expect(countAll()).toBe(MAX_ATTEMPTS)
+  })
+
+  test("最長の判定の窓 (1 時間) を少し過ぎただけの行は消さない", async () => {
+    insertExpired(3, 0)
+
+    await recordAndCheckLoginAttempt(db, "fresh@example.com", "203.0.113.201", 61 * MINUTE)
+
+    expect(countAll()).toBe(4)
+  })
+
+  test("1 回の試行で消す件数は絞り、古い行から消す", async () => {
+    insertExpired(500, 0)
+    insertExpired(500, MINUTE)
+
+    await recordAndCheckLoginAttempt(db, "fresh@example.com", "203.0.113.202", 3 * 60 * MINUTE)
+
+    const remaining = sqlite
+      .query(
+        "SELECT count(*) AS total, min(attempted_at) AS oldest FROM system_authentication_attempts WHERE identifier LIKE 'expired-%'",
+      )
+      .get() as { total: number; oldest: number }
+    expect(remaining).toEqual({ total: 1000 - EXPIRED_SWEEP_LIMIT, oldest: 0 })
+    expect(
+      sqlite
+        .query(
+          "SELECT count(*) AS total FROM system_authentication_attempts WHERE attempted_at = ?",
+        )
+        .get(MINUTE),
+    ).toEqual({ total: 500 })
+  })
+
+  function loggedDatabase() {
+    const statements: Array<{ query: string; params: SQLQueryBindings[] }> = []
+    const logged = drizzle(sqlite, {
+      schema,
+      logger: {
+        logQuery: (query, params) =>
+          statements.push({ query, params: params as SQLQueryBindings[] }),
+      },
+    }) as unknown as DrizzleD1Database<typeof schema>
+    addBatch(logged)
+    return { logged, statements }
+  }
+
+  function expectTimeIndexPlan(statement: { query: string; params: SQLQueryBindings[] }) {
+    const plan = sqlite
+      .query(`EXPLAIN QUERY PLAN ${statement.query}`)
+      .all(...statement.params) as Array<{ detail: string }>
+    const details = plan.map((row) => row.detail)
+    expect(
+      details.some((detail) => detail.includes("system_authentication_attempts_attempted_at_idx")),
+    ).toBe(true)
+    expect(details.some((detail) => /^SCAN system_authentication_attempts\b/.test(detail))).toBe(
+      false,
+    )
+  }
+
+  test("試行のたびの回収は試行の時刻の索引を使い、表全体を読まない", async () => {
+    const { logged, statements } = loggedDatabase()
+
+    await createRateLimit(logged).recordAndCheck({
+      identifier: "plan@example.com",
+      ip: "203.0.113.203",
+      now: 3 * 60 * MINUTE,
+    })
+
+    const sweep = statements.find(
+      (statement) => statement.query.startsWith("delete") && statement.query.includes("limit"),
+    )
+    expect(sweep).toBeDefined()
+    expectTimeIndexPlan(sweep!)
+  })
+
+  test("毎日の回収も試行の時刻の索引を使い、表全体を読まない", async () => {
+    const { logged, statements } = loggedDatabase()
+    const context: SystemDatabaseContext & SystemClockContext = {
+      var: { database: logged, now: () => new Date(3 * 60 * MINUTE) },
+    }
+
+    // 件数は D1 の応答の形で返るため、ここでは発行した問い合わせの読み方だけを見る (件数は D1 の試験が見る)。
+    await new LoginRateLimitAdapter(context).pruneExpired()
+
+    const prune = statements.find((statement) => statement.query.startsWith("delete"))
+    expect(prune).toBeDefined()
+    expectTimeIndexPlan(prune!)
+  })
+})
+
+describe("期限切れの行の回収が失敗しても、試行の制限は外れない", () => {
+  const RETENTION_PASSED_AT = 3 * 60 * 60 * 1000
+
+  /** 期限切れの 1 行だけを消せない表を作り、回収の文だけを失敗させる。 */
+  function createSweepFailingRateLimit() {
+    const failing = new Database(":memory:")
+    failing.run(authenticationAttemptsSchema!)
+    failing.run(`CREATE TRIGGER fail_expired_sweep BEFORE DELETE ON system_authentication_attempts
+      WHEN OLD.identifier = 'sweep-blocker'
+      BEGIN SELECT RAISE(ABORT, 'sweep failed'); END`)
+    failing
+      .prepare(
+        "INSERT INTO system_authentication_attempts (id, identifier, ip, attempted_at) VALUES (?, 'sweep-blocker', '198.51.100.250', 0)",
+      )
+      .run(crypto.randomUUID())
+    const database = drizzle(failing, { schema }) as unknown as DrizzleD1Database<typeof schema>
+    addBatch(database)
+    return { failing, rateLimit: createRateLimit(database) }
+  }
+
+  test("ログインのゲート: 11 回目は拒否し、回収の失敗は記録だけする", async () => {
+    const { failing, rateLimit: failingRateLimit } = createSweepFailingRateLimit()
+    const errors = spyOn(console, "error").mockImplementation(() => undefined)
+    try {
+      for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+        expect(
+          await failingRateLimit.recordAndCheck({
+            identifier: "victim@example.com",
+            ip: "203.0.113.210",
+            now: RETENTION_PASSED_AT,
+          }),
+        ).toEqual({ limited: false })
+      }
+      expect(
+        await failingRateLimit.recordAndCheck({
+          identifier: "victim@example.com",
+          ip: "203.0.113.210",
+          now: RETENTION_PASSED_AT,
+        }),
+      ).toEqual({ limited: true })
+      expect(errors).toHaveBeenCalled()
+      expect(
+        failing
+          .query(
+            "SELECT count(*) AS total FROM system_authentication_attempts WHERE identifier <> 'sweep-blocker'",
+          )
+          .get(),
+      ).toEqual({ total: MAX_ATTEMPTS })
+    } finally {
+      errors.mockRestore()
+      failing.close()
+    }
+  })
+
+  test("パスワード再入力: 11 回目は拒否し、回収の失敗は記録だけする", async () => {
+    const { failing, rateLimit: failingRateLimit } = createSweepFailingRateLimit()
+    const errors = spyOn(console, "error").mockImplementation(() => undefined)
+    const accountId = "6b1f4c1e-5d9a-4b5e-9f7c-2a8d3e4f5a61"
+    try {
+      for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+        expect(
+          await failingRateLimit.recordAndCheckPasswordReauthentication({
+            accountId,
+            now: RETENTION_PASSED_AT,
+          }),
+        ).toEqual({ limited: false })
+      }
+      expect(
+        await failingRateLimit.recordAndCheckPasswordReauthentication({
+          accountId,
+          now: RETENTION_PASSED_AT,
+        }),
+      ).toEqual({ limited: true })
+      expect(errors).toHaveBeenCalled()
+    } finally {
+      errors.mockRestore()
+      failing.close()
+    }
   })
 })

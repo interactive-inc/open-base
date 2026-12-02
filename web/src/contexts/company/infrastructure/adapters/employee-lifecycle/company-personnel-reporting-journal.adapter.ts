@@ -1,5 +1,7 @@
 import type { PersonnelActionPersistenceProps } from "@/contexts/company/infrastructure/adapters/employee-lifecycle/lib/personnel-action-persistence-props"
-import type { CompanyResourceEntity } from "@/contexts/company/domain/entities/company-resource.entity"
+import { CompanyResourceEntity } from "@/contexts/company/domain/entities/company-resource.entity"
+import { getEffectiveReportingRelations } from "@/contexts/company/domain/definitions/get-effective-reporting-relations.definition"
+import type { CompanyReportingRelationRevision } from "@/contexts/company/domain/values/company-reporting-relation-timeline.value"
 import type { OrgAssignmentPeriod } from "@/contexts/company/domain/definitions/lifecycle-schedule.definition"
 import type { OrganizationRelation } from "@/contexts/company/domain/definitions/organization-relation.definition"
 import { CompanyPersonnelReportingChangeValue } from "@/contexts/company/domain/values/company-personnel-reporting-change.value"
@@ -47,10 +49,16 @@ export class CompanyPersonnelReportingJournalAdapter {
     if (organizationRevision === null)
       return { resources: [], bindings: [], summary: props.action.summary }
     try {
-      const history = await new D1CompanyResourceRepository({
+      const revisions = await new D1CompanyResourceRepository({
         database: this.c,
-      }).findReportingRelationHistory(COMPANY_DEFAULT_ORGANIZATION_ID, organizationRevision)
-      if (history instanceof Error) throw history
+      }).findReportingRelationRevisions(COMPANY_DEFAULT_ORGANIZATION_ID, organizationRevision)
+      if (revisions instanceof Error) throw revisions
+      const history: CompanyResourceEntity[] = []
+      for (const revision of revisions) {
+        const resource = CompanyResourceEntity.create(revision)
+        if (resource instanceof Error) throw resource
+        history.push(resource)
+      }
       const selected = await this.c
         .prepare("SELECT * FROM company_personnel_reporting_bindings WHERE employee_id = ?1")
         .bind(props.action.employeeId)
@@ -103,12 +111,14 @@ export class CompanyPersonnelReportingJournalAdapter {
             "訂正対象の上長関係は後続の変更を受けています",
             "personnel_action_stale",
           )
-        const basis =
+        const candidatesForBasis =
           original.length === 0
             ? versions
             : versions.filter(
                 (resource) => resource.revision < Math.min(...original.map((row) => row.revision)),
               )
+        const basis = getEffectiveReportingRelations(candidatesForBasis, revisions)
+        if (basis instanceof Error) throw basis
         const candidates = replacements.filter((period) => this.matches(scope, period))
         if (candidates.length > 1)
           return new CompanyValidationError(
@@ -117,7 +127,7 @@ export class CompanyPersonnelReportingJournalAdapter {
           )
         const replacement = candidates[0]
         if (summary.kind === "manager_changed" && replacement !== undefined) {
-          const previous = versions
+          const previous = basis
             .filter((resource) => resource.effectiveFrom <= replacement.startsOn)
             .toSorted(
               (left, right) =>
@@ -203,13 +213,15 @@ export class CompanyPersonnelReportingJournalAdapter {
               "訂正対象の上長関係は後続の変更を受けています",
               "personnel_action_stale",
             )
-          const basis =
+          const candidatesForBasis =
             original.length === 0
               ? versions
               : versions.filter(
                   (resource) =>
                     resource.revision < Math.min(...original.map((row) => row.revision)),
                 )
+          const basis = getEffectiveReportingRelations(candidatesForBasis, revisions)
+          if (basis instanceof Error) throw basis
           const change = CompanyReportingEmploymentChangeValue.create({
             employeeId: props.action.employeeId,
             history: versions,
@@ -227,7 +239,7 @@ export class CompanyPersonnelReportingJournalAdapter {
           resources.push(...change.resources)
         }
       }
-      const validation = await this.validate(props, periodIds, history, resources)
+      const validation = await this.validate(props, periodIds, revisions, resources)
       return validation ?? { resources, bindings, summary }
     } catch (cause) {
       return new CompanyUnexpectedError("人事発令の上長履歴を準備できません", { cause })
@@ -289,7 +301,7 @@ export class CompanyPersonnelReportingJournalAdapter {
   private async validate(
     props: PersonnelActionPersistenceProps,
     periodIds: ReadonlySet<string>,
-    history: ReadonlyArray<CompanyResourceEntity>,
+    history: ReadonlyArray<CompanyReportingRelationRevision>,
     resources: ReadonlyArray<CompanyResourceEntity>,
   ): Promise<CompanyOperationError | null> {
     const timeline = CompanyReportingRelationTimelineValue.create([...history, ...resources])

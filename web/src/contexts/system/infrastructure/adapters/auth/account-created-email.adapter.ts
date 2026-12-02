@@ -1,4 +1,5 @@
 import type { SystemEmailContext } from "@system/configuration/system-context"
+import { AuthenticationEmailOriginValue } from "@system/domain/values/authentication-email-origin.value"
 import { escapeHtml } from "@/lib/text/escape-html"
 
 type BuildProps = Readonly<{ origin: string; token: string; email: string; senderName: string }>
@@ -15,8 +16,9 @@ export class AccountCreatedEmailAdapter {
   constructor(private readonly c: Context) {}
 
   static build(props: BuildProps): AccountCreatedEmailContent {
-    const setPasswordLink = `${props.origin}/reset-password?token=${props.token}`
-    const loginLink = `${props.origin}/login`
+    const origin = new AuthenticationEmailOriginValue(props.origin).toString()
+    const setPasswordLink = `${origin}/reset-password?token=${props.token}`
+    const loginLink = `${origin}/login`
     const subject = `【${props.senderName}】アカウント作成のご案内`
     const text = `${props.senderName} のアカウントが作成されました。
 

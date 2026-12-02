@@ -1,3 +1,5 @@
+import { AuthenticationAttemptIpValue } from "@system/domain/values/auth/authentication-attempt-ip.value"
+
 export class LoginRateLimitKeyValue {
   private constructor(readonly value: string) {
     Object.freeze(this)
@@ -7,6 +9,20 @@ export class LoginRateLimitKeyValue {
     return new LoginRateLimitKeyValue(
       `${LoginRateLimitKeyValue.ipPart(ip)}|${normalizedIdentifier}`,
     )
+  }
+
+  /** 利用者の入力が、別の認証方式や単一キーの制限名を指定できないよう用途を構造化する。 */
+  static attempt(
+    identifier: string,
+    purpose: "password" | "machine" | "passkey" = "password",
+  ): LoginRateLimitKeyValue {
+    if (purpose === "passkey") {
+      return new LoginRateLimitKeyValue(
+        JSON.stringify(["login", purpose, new AuthenticationAttemptIpValue(identifier).toString()]),
+      )
+    }
+
+    return new LoginRateLimitKeyValue(JSON.stringify(["login", purpose, identifier]))
   }
 
   static internalVerify(ip: string | null, userId: string): LoginRateLimitKeyValue {
@@ -38,6 +54,6 @@ export class LoginRateLimitKeyValue {
   }
 
   private static ipPart(ip: string | null): string {
-    return ip !== null && ip.length > 0 ? ip : "anonymous"
+    return new AuthenticationAttemptIpValue(ip).toString()
   }
 }

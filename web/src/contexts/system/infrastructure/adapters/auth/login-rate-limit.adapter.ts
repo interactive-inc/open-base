@@ -5,7 +5,9 @@ import type {
 } from "@system/configuration/system-context"
 import { systemAuthenticationAttempts } from "@system/infrastructure/schema/system-core"
 import { LoginRateLimitKeyValue } from "@system/domain/values/auth/login-rate-limit-key.value"
-import { and, count, eq, gt, isNull, lte } from "drizzle-orm"
+import { AuthenticationAttemptIpValue } from "@system/domain/values/auth/authentication-attempt-ip.value"
+import { hashAuthenticationAttemptKey } from "@system/lib/auth/hash-authentication-attempt-key"
+import { and, asc, count, eq, gt, inArray, isNull, lte } from "drizzle-orm"
 
 /**
  * ログイン総当たり防止のレートリミット。
@@ -29,21 +31,33 @@ import { and, count, eq, gt, isNull, lte } from "drizzle-orm"
  *    3 バケットを、check の前に自分の試行行を insert してから 1 回の db.batch で count する
  *    insert-then-count に変えることで両方を解消する。
  *
- * 窓は「直近 WINDOW_MS の行数」で判定する sliding window。上限に達したリクエストは自分の行を
- * 削除して拒否するため、429 が続いても窓が延びない (最後に許可された失敗から WINDOW_MS 経過で
- * 自然に窓が空く)。
+ * 窓は「直近 WINDOW_MS の行数」で判定する sliding window。照合前に拒否する行は削除し、
+ * その拒否だけで窓を延長しない。識別子単独の超過で照合へ進んだ行は残し、接続元の制限に数える。
+ *
+ * 保持期間 (RETENTION_MS) を過ぎた行は、試行を記録するたびに試行の時刻の索引で古い順に
+ * EXPIRED_SWEEP_LIMIT 件まで消す。識別子も接続元も毎回変える試行は、同じキーや接続元の掃除では
+ * 消えないため。1 回に消す件数を絞り、ログインの応答を遅くしない。消し切れなかった分は毎日の定期処理
+ * (pruneExpired) がまとめて消す。この回収は制限の判定とは別の往復で行い、失敗しても判定を変えない。
  *
  * ログインゲートは表に記録できない入力を DB 操作前に拒否し、DB 障害だけを fail-open にする。
- * identifier の上限 2048 文字と ip の上限 255 文字は、記録の制約違反を障害として扱わないよう schema の CHECK に揃える。
+ * 入力の識別子は既存の2048文字までとし、用途を含むキーを固定長にハッシュして保存する。
+ * 接続元は正規化前に255文字以内かを検査し、IPv6は同じ/64、IPv4埋め込みは元のIPv4へまとめる。
  * SQLite の length() は最初の NUL までしか数えないので、NUL を含む値も CHECK に入らないものとして拒否する。
  * record 系の best-effort な監査書き込み (record-auth-audit-log.ts) と同じく、
- * DB 障害によるレートリミットの読み書き失敗でログイン処理自体を巻き戻さない。レートリミットは Basic 認証の背後に
- * 置く defense-in-depth であり、正の認証は verifyPassword 側で行われる。D1 が実際に落ちていれば
+ * DB 障害によるレートリミットの読み書き失敗でログイン処理自体を巻き戻さない。
+ * 正の認証は verifyPassword 側で行われる。D1 が実際に落ちていれば
  * ログインの identity 参照も同じ DB で失敗するため、fail-open が認証バイパスを生むことはない。
  * ここでの throw 禁止 (T | Error でなく boolean/void を返す) はこの best-effort 方針に合わせたもの。
  */
 
 const WINDOW_MS = 15 * 60 * 1000
+/**
+ * この表で数える最長の窓 (同じ表を使うパスワード再設定の要求の 1 時間) より長く残す。
+ * 端末ごとの時計のずれで、窓の中の行を先に消さないよう 10 分の余裕を足す。
+ */
+const RETENTION_MS = 70 * 60 * 1000
+/** 1 回の試行で消す期限切れの行の上限。記録する 1 行より十分多く、古い行が溜まっても追い付ける。 */
+const EXPIRED_SWEEP_LIMIT = 50
 const MAX_ATTEMPTS = 10
 
 type Db = SystemDatabase
@@ -51,6 +65,23 @@ type Context = SystemDatabaseContext & SystemClockContext
 
 export class LoginRateLimitAdapter {
   constructor(private readonly c: Context) {}
+
+  /** 保持期間を過ぎた記録を定期処理でまとめて削除する。試行の時刻の索引で探し、表全体を読まない。 */
+  async pruneExpired(): Promise<number | Error> {
+    try {
+      const deletion = await this.c.var.database
+        .delete(systemAuthenticationAttempts)
+        .where(
+          lte(
+            systemAuthenticationAttempts.attemptedAt,
+            new Date(this.c.var.now().getTime() - RETENTION_MS),
+          ),
+        )
+      return deletion.meta.changes
+    } catch (cause) {
+      return cause instanceof Error ? cause : new Error("authentication_attempt_cleanup_failed")
+    }
+  }
 
   static loginKey(ip: string | null, identifier: string): string {
     return LoginRateLimitKeyValue.login(ip, identifier).toString()
@@ -80,19 +111,49 @@ export class LoginRateLimitAdapter {
     return resetLoginAttempts(this.c.var.database, props.key)
   }
 
-  recordAndCheck(
-    props: Readonly<{ identifier: string; ip: string | null; now?: number }>,
+  async recordAndCheck(
+    props: Readonly<{
+      identifier: string
+      ip: string | null
+      now?: number
+      purpose?: "password" | "machine" | "passkey"
+      allowAccountLimitVerification?: boolean
+    }>,
   ): Promise<LoginRateLimitGateResult> {
-    return recordAndCheckLoginAttempt(
-      this.c.var.database,
-      props.identifier,
-      props.ip,
-      props.now ?? this.c.var.now().getTime(),
-    )
+    if (!isRecordableAttemptText(props.identifier, 2048)) {
+      return { limited: true }
+    }
+    const identifier = await this.createAttemptKey(props)
+    if (identifier === null) return { limited: true }
+
+    return recordAndCheckLoginAttempt(this.c.var.database, {
+      identifier,
+      ip: props.ip,
+      now: props.now ?? this.c.var.now().getTime(),
+      allowAccountLimitVerification:
+        props.allowAccountLimitVerification === true &&
+        (props.purpose ?? "password") === "password",
+    })
   }
 
-  resetForIdentifier(props: Readonly<{ identifier: string }>): Promise<void> {
-    return resetLoginAttemptsForIdentifier(this.c.var.database, props.identifier)
+  async resetForIdentifier(
+    props: Readonly<{ identifier: string; purpose?: "password" | "machine" | "passkey" }>,
+  ): Promise<void> {
+    const identifier = await this.createAttemptKey(props)
+    if (identifier === null) return
+
+    return resetLoginAttemptsForIdentifier(this.c.var.database, identifier)
+  }
+
+  private async createAttemptKey(
+    props: Readonly<{ identifier: string; purpose?: "password" | "machine" | "passkey" }>,
+  ): Promise<string | null> {
+    try {
+      return await hashAuthenticationAttemptKey(props.identifier, props.purpose)
+    } catch (cause) {
+      console.error("authentication attempt key generation failed", cause)
+      return null
+    }
   }
 
   recordAndCheckPasswordReauthentication(
@@ -131,8 +192,38 @@ export class LoginRateLimitAdapter {
   }
 }
 
+/**
+ * 保持期間を過ぎた行を、どのキー・接続元のものかを問わず古い順に EXPIRED_SWEEP_LIMIT 件まで消す。
+ * 試行の時刻の索引だけで探せる形にし、D1 の 1 回の問い合わせで読む行を件数の上限までに抑える。
+ */
+function sweepExpiredAttempts(db: Db, now: number) {
+  const expired = db
+    .select({ id: systemAuthenticationAttempts.id })
+    .from(systemAuthenticationAttempts)
+    .where(lte(systemAuthenticationAttempts.attemptedAt, new Date(now - RETENTION_MS)))
+    .orderBy(asc(systemAuthenticationAttempts.attemptedAt))
+    .limit(EXPIRED_SWEEP_LIMIT)
+
+  return db
+    .delete(systemAuthenticationAttempts)
+    .where(inArray(systemAuthenticationAttempts.id, expired))
+}
+
+/**
+ * 制限の判定とは別の往復で回収する。D1 の batch は 1 つのトランザクションなので、同じ batch に入れると
+ * 回収の文だけの失敗で記録と数える処理まで取り消され、ゲートが制限なしで通す側に倒れる。
+ * 回収の失敗は記録するだけにし、判定と戻り値に影響させない。best-effort。
+ */
+async function sweepExpiredAttemptsBestEffort(db: Db, now: number): Promise<void> {
+  try {
+    await sweepExpiredAttempts(db, now)
+  } catch (error) {
+    console.error("authentication attempt sweep failed", error)
+  }
+}
+
 function toIpPart(ip: string | null): string {
-  return ip !== null && ip.length > 0 ? ip : "anonymous"
+  return new AuthenticationAttemptIpValue(ip).toString()
 }
 
 /** 試行の表の CHECK (1 文字以上 maxLength 文字以下) に入る値か。NUL を含む値は SQLite の length() で短く数えられる。 */
@@ -176,7 +267,7 @@ async function isLoginRateLimited(db: Db, key: string, now: number = Date.now())
 /**
  * 失敗した試行 1 回分を記録する。ログインでは失敗した試行だけ、パスワードリセット要求では
  * 毎リクエストを 1 回分として呼ぶ (数える対象の判断は呼び出し側の責務)。記録に続けて同 identifier の
- * 窓外の古い行を opportunistic に削除し、行の際限ない蓄積を防ぐ (全表 sweep はしない)。best-effort。
+ * 窓外の古い行と、ほかのキーの保持期間を過ぎた行を件数を絞って削除する。best-effort。
  */
 async function recordLoginAttempt(db: Db, key: string, now: number = Date.now()): Promise<void> {
   try {
@@ -194,6 +285,8 @@ async function recordLoginAttempt(db: Db, key: string, now: number = Date.now())
           lte(systemAuthenticationAttempts.attemptedAt, new Date(now - WINDOW_MS)),
         ),
       )
+
+    await sweepExpiredAttempts(db, now)
   } catch (error) {
     console.error("login rate limit record failed", error)
   }
@@ -230,8 +323,8 @@ async function resetLoginAttempts(db: Db, key: string): Promise<void> {
  */
 
 /**
- * account (識別子単独、IP を跨いで効く) の上限。IP を分散させた単一アカウントへの総当たりを
- * 頭打ちにする一方、複数拠点から使う正規ユーザーの入力ミスを締め出しすぎないよう pair の 2 倍に緩和する。
+ * account (識別子単独、IP を跨いで効く) の上限。パスワードの照合に進む要求では不一致の結果を
+ * 上限超過として拒否し、正しい資格は他人の失敗だけで止めない。それ以外の用途は照合前に拒否する。
  */
 const MAX_ATTEMPTS_PER_ACCOUNT = MAX_ATTEMPTS * 2
 
@@ -241,7 +334,11 @@ const MAX_ATTEMPTS_PER_ACCOUNT = MAX_ATTEMPTS * 2
  */
 const MAX_ATTEMPTS_PER_IP = 50
 
-export type LoginRateLimitGateResult = { limited: boolean }
+export type LoginRateLimitGateResult = Readonly<{
+  limited: boolean
+  /** この場合も必ずパスワードを照合し、不一致なら上限超過として拒否する。 */
+  accountLimited?: boolean
+}>
 
 /**
  * ログイン専用の原子的レートリミットゲート。
@@ -263,7 +360,7 @@ export type LoginRateLimitGateResult = { limited: boolean }
  *
  * 閾値の根拠:
  * - pair (IP+識別子) 10回/15分: 従来値を維持。
- * - account (識別子単独) 20回/15分 (pair の2倍): IP を分散させた単一アカウント総当たりの上限。
+ * - account (識別子単独) 20回/15分: 明示したパスワード要求は照合後の拒否へ回し、それ以外は先に拒否。
  * - ip (IP単独) 50回/15分: 単一 IP からの password spray の上限。NAT 共有拠点の正常利用を
  *   巻き込まないよう pair より大きく緩める。
  *
@@ -274,14 +371,21 @@ export type LoginRateLimitGateResult = { limited: boolean }
  */
 async function recordAndCheckLoginAttempt(
   db: Db,
-  identifier: string,
-  ip: string | null,
-  now: number = Date.now(),
+  attempt: Readonly<{
+    identifier: string
+    ip: string | null
+    now: number
+    allowAccountLimitVerification: boolean
+  }>,
 ): Promise<LoginRateLimitGateResult> {
-  const ipPart = toIpPart(ip)
-  if (!isRecordableAttemptText(identifier, 2048) || !isRecordableAttemptText(ipPart, 255)) {
+  const identifier = attempt.identifier
+  const ip = attempt.ip
+  const now = attempt.now
+  const rawIpPart = ip !== null && ip.length > 0 ? ip : "anonymous"
+  if (!isRecordableAttemptText(identifier, 2048) || !isRecordableAttemptText(rawIpPart, 255)) {
     return { limited: true }
   }
+  const ipPart = toIpPart(ip)
   const id = crypto.randomUUID()
   const attemptedAt = new Date(now)
   const windowStart = new Date(now - WINDOW_MS)
@@ -318,16 +422,13 @@ async function recordAndCheckLoginAttempt(
           gt(systemAuthenticationAttempts.attemptedAt, windowStart),
         ),
       )
-    /**
-     * 窓外に出た自分の identifier の古い行を opportunistic に掃除する (単一キー API の
-     * recordLoginAttempt と同じ方針、全表 sweep はしない)。
-     */
+    /** 同じ接続元の期限切れの行は件数を絞らずに消す。識別子も接続元も変える試行の行は sweep が消す。 */
     const cleanup = db
       .delete(systemAuthenticationAttempts)
       .where(
         and(
-          eq(systemAuthenticationAttempts.identifier, identifier),
-          lte(systemAuthenticationAttempts.attemptedAt, windowStart),
+          eq(systemAuthenticationAttempts.ip, ipPart),
+          lte(systemAuthenticationAttempts.attemptedAt, new Date(now - RETENTION_MS)),
         ),
       )
 
@@ -343,13 +444,19 @@ async function recordAndCheckLoginAttempt(
     const accountTotal = accountRows[0]?.total ?? 0
     const ipTotal = ipRows[0]?.total ?? 0
 
-    const limited =
-      pairTotal > MAX_ATTEMPTS ||
-      accountTotal > MAX_ATTEMPTS_PER_ACCOUNT ||
-      ipTotal > MAX_ATTEMPTS_PER_IP
+    const networkLimited = pairTotal > MAX_ATTEMPTS || ipTotal > MAX_ATTEMPTS_PER_IP
+    const accountLimited = accountTotal > MAX_ATTEMPTS_PER_ACCOUNT
+    const limited = networkLimited || (accountLimited && !attempt.allowAccountLimitVerification)
 
     if (limited) {
       await db.delete(systemAuthenticationAttempts).where(eq(systemAuthenticationAttempts.id, id))
+    }
+    // 拒否した試行の仮の行を消してから掃除する。掃除を待つ間に、その行がほかの試行の数に入らないようにする。
+    await sweepExpiredAttemptsBestEffort(db, now)
+
+    if (!limited && accountLimited) {
+      // 照合へ進む試行も残し、接続元と組の上限を洗い流さない。
+      return { limited: false, accountLimited: true }
     }
 
     return { limited }
@@ -441,6 +548,7 @@ async function recordAndCheckPasswordReauthenticationAttempt(
     if (limited) {
       await db.delete(systemAuthenticationAttempts).where(eq(systemAuthenticationAttempts.id, id))
     }
+    await sweepExpiredAttemptsBestEffort(db, now)
 
     return { limited }
   } catch (error) {

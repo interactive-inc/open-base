@@ -1,7 +1,11 @@
 import type { AssignmentResourceAdoptionSnapshotValue } from "@/contexts/company/domain/values/assignment-resource-adoption-snapshot.value"
-import type { CompanyResourceEntity } from "@/contexts/company/domain/entities/company-resource.entity"
+import { CompanyResourceEntity } from "@/contexts/company/domain/entities/company-resource.entity"
+import { getEffectiveReportingRelations } from "@/contexts/company/domain/definitions/get-effective-reporting-relations.definition"
 import { CompanyPersonnelReportingChangeValue } from "@/contexts/company/domain/values/company-personnel-reporting-change.value"
-import { CompanyReportingRelationTimelineValue } from "@/contexts/company/domain/values/company-reporting-relation-timeline.value"
+import {
+  CompanyReportingRelationTimelineValue,
+  type CompanyReportingRelationRevision,
+} from "@/contexts/company/domain/values/company-reporting-relation-timeline.value"
 import { CompanyValidationError } from "@/contexts/company/domain/errors"
 import { restoreCalendarDate } from "@/contexts/company/domain/definitions/restore-calendar-date.definition"
 import { deterministicCompanyId } from "@/contexts/company/domain/definitions/deterministic-company-id.definition"
@@ -17,7 +21,7 @@ export type AssignmentReportingAdoptionScope = Readonly<{
 }>
 type Props = Readonly<{
   snapshot: AssignmentResourceAdoptionSnapshotValue
-  history: ReadonlyArray<CompanyResourceEntity>
+  history: ReadonlyArray<CompanyReportingRelationRevision>
   scopes: ReadonlyArray<AssignmentReportingAdoptionScope>
 }>
 
@@ -96,20 +100,27 @@ export class AssignmentReportingAdoptionChangeValue {
           "invalid_assignment_adoption",
         )
       if (existing === undefined) scopes.push(scope)
-      const history = [...props.history, ...resources].filter(
+      const history: CompanyResourceEntity[] = []
+      for (const revision of [...props.history, ...resources].filter(
         (resource) => resource.id === scope.resourceId,
-      )
+      )) {
+        const resource = CompanyResourceEntity.create(revision)
+        if (resource instanceof Error) return resource
+        history.push(resource)
+      }
       if (existing !== undefined && history.length === 0)
         return new CompanyValidationError(
           "接続済み上長の公開履歴が欠落しています",
           "invalid_assignment_adoption",
         )
+      const basis = getEffectiveReportingRelations(history, [...props.history, ...resources])
+      if (basis instanceof Error) return basis
       const change = CompanyPersonnelReportingChangeValue.create({
         resourceId: scope.resourceId,
         employeeId: scope.employeeId,
         organizationUnitId: scope.organizationUnitId,
         history,
-        basis: history,
+        basis,
         coverage: periods
           .filter((candidate) => this.matches(scope, candidate))
           .map((candidate) => this.period(candidate)),

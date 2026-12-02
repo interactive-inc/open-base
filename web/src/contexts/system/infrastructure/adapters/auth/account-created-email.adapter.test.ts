@@ -28,3 +28,20 @@ test("buildAccountCreatedEmail: 通常のメールアドレスはそのまま埋
   expect(content.html).toContain("<strong>user@example.test</strong>")
   expect(content.html).toContain("https://identity.example.test/reset-password?token=tok-2")
 })
+
+test.each([
+  ["http://identity.example.test", "https://identity.example.test"],
+  ["https://identity.example.test", "https://identity.example.test"],
+  ["http://localhost:8080", "http://localhost:8080"],
+  ["http://localhost.example.test", "https://localhost.example.test"],
+])("認証メールは安全な接続を使う %s", (origin, expectedOrigin) => {
+  const content = AccountCreatedEmailAdapter.build({
+    origin,
+    token: "origin-check-token",
+    senderName: "System",
+    email: "member@example.test",
+  })
+
+  expect(content.text).toContain(`${expectedOrigin}/reset-password?token=origin-check-token`)
+  expect(content.html).toContain(`${expectedOrigin}/reset-password?token=origin-check-token`)
+})

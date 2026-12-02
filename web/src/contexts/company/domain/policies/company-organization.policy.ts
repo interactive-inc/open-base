@@ -1,5 +1,8 @@
 import { periodsContainPeriod } from "@/contexts/company/domain/definitions/periods-contain-period.definition"
-import { CompanyReportingRelationTimelineValue } from "@/contexts/company/domain/values/company-reporting-relation-timeline.value"
+import {
+  CompanyReportingRelationTimelineValue,
+  type CompanyReportingRelationRevision,
+} from "@/contexts/company/domain/values/company-reporting-relation-timeline.value"
 import { CompanyResourceChangeEntity } from "@/contexts/company/domain/entities/company-resource-change.entity"
 import { CompanyResourceEntity } from "@/contexts/company/domain/entities/company-resource.entity"
 import { OrganizationStructureValue } from "@/contexts/company/domain/values/organization-structure.value"
@@ -47,7 +50,7 @@ function activeResourcesOfType(
 export function validateCompanyOrganizationChange(
   currentResources: ReadonlyArray<CompanyResourceEntity>,
   change: CompanyResourceChangeEntity,
-  reportingHistory: ReadonlyArray<CompanyResourceEntity>,
+  reportingHistory: ReadonlyArray<CompanyReportingRelationRevision>,
 ): CompanyResourceValidationError | null {
   const merged = new Map(
     currentResources.map((resource) => [`${resource.type}\u0000${resource.id}`, resource]),
@@ -123,7 +126,18 @@ export function validateCompanyOrganizationChange(
   }
   const reportingTimeline = CompanyReportingRelationTimelineValue.create([
     ...reportingHistory,
-    ...change.resources.filter((resource) => resource.type === "reporting-relation"),
+    ...change.resources
+      .filter((resource) => resource.type === "reporting-relation")
+      .map((resource) => ({
+        ...resource.toProps(),
+        correctsRevision:
+          change.corrections.find(
+            (correction) =>
+              correction.type === resource.type &&
+              correction.id === resource.id &&
+              correction.revision === resource.revision,
+          )?.correctsRevision ?? null,
+      })),
   ])
   if (reportingTimeline instanceof Error || reportingTimeline.hasManagementCycle()) {
     return new CompanyResourceValidationError("invalid_organization")

@@ -94,6 +94,106 @@ async function fixture() {
   return { database, repository: new D1CompanyResourceRepository({ database }) }
 }
 
+test.each([false, true])(
+  "訂正済みの上長期間を循環判定へ戻さない（同時保存: %s）",
+  async (together) => {
+    const fixtureValue = await fixture()
+    const repository = fixtureValue.repository
+    const manager = {
+      ...employee,
+      id: "3b4998e1-9d0a-4f19-9ade-044faa2d8620",
+      attributes: { personId: person.id, employeeCode: "E003" },
+    }
+    const managerEmployment = {
+      ...employment,
+      id: "ae3a296c-d93a-4ca2-983e-03faf5da61e5",
+      attributes: { ...employment.attributes, employeeId: manager.id },
+    }
+    const reporting: CompanyResourceProps = {
+      ...person,
+      id: "reporting:corrected",
+      type: "reporting-relation",
+      attributes: {
+        employeeId: employee.id,
+        managerEmployeeId: manager.id,
+        organizationUnitId: organizationUnit.id,
+      },
+    }
+    expect(
+      await repository.writeOrganizationChange(
+        command([
+          person,
+          employee,
+          manager,
+          employment,
+          managerEmployment,
+          organizationUnit,
+          reporting,
+        ]),
+      ),
+    ).toMatchObject({ kind: "applied" })
+    const march = restoreCalendarDate("2026-03-01")
+    const reversed = {
+      ...reporting,
+      id: "reporting:reverse",
+      effectiveTo: march,
+      attributes: {
+        ...reporting.attributes,
+        employeeId: manager.id,
+        managerEmployeeId: employee.id,
+      },
+    }
+    const correction = CompanyResourceChangeEntity.create({
+      commandId: "reporting:correction",
+      expectedRevision: 1,
+      actorAccountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
+      reason: "上長関係の開始日を原資料に合わせる",
+      recordedAt: Date.parse("2026-09-06T00:00:00Z"),
+      evidenceReferences: [
+        { context: "company", kind: "document", id: "evidence:reporting", version: "1" },
+      ],
+      corrections: [
+        { type: "reporting-relation", id: reporting.id, revision: 2, correctsRevision: 1 },
+      ],
+      resources: [
+        { ...reporting, revision: 2, effectiveFrom: march },
+        ...(together ? [reversed] : []),
+      ],
+    })
+    if (correction instanceof Error) throw correction
+    expect(await repository.writeOrganizationChange(correction)).toMatchObject({ kind: "applied" })
+    if (!together) {
+      expect(
+        await repository.findMany({
+          organizationId: person.organizationId,
+          types: ["reporting-relation"],
+          effectiveOn: restoreCalendarDate("2026-02-01"),
+        }),
+      ).toMatchObject({ ok: true, resources: [] })
+      expect(await repository.writeOrganizationChange(command([reversed], 2))).toMatchObject({
+        kind: "applied",
+      })
+    }
+    const stored = await repository.findReportingRelationRevisions(
+      person.organizationId,
+      together ? 2 : 3,
+    )
+    expect(stored).not.toBeInstanceOf(Error)
+    if (stored instanceof Error) throw stored
+    expect(
+      stored.find((entry) => entry.id === reporting.id && entry.revision === 2)?.correctsRevision,
+    ).toBe(1)
+    expect(
+      await repository.writeOrganizationChange(
+        command(
+          [{ ...reversed, revision: 2, effectiveFrom: march, effectiveTo: null }],
+          together ? 2 : 3,
+        ),
+      ),
+    ).toMatchObject({ kind: "invalid", error: { code: "invalid_organization" } })
+  },
+)
+
 test.each(["organization-reference", "employment-authority"] as const)(
   "%sの不整合をmigrationが検出しても既存の履歴を削除・補完しない",
   async (kind) => {
