@@ -1,3 +1,8 @@
+import { PrepareCompanyProcedureDecisionAdapter } from "@/contexts/company/infrastructure/adapters/organization/prepare-company-procedure-decision.adapter"
+import { ResolveCompanyProcedureTaskAdapter } from "@/contexts/company/infrastructure/adapters/organization/resolve-company-procedure-task.adapter"
+import { SystemD1ProcedureRepository } from "@system/infrastructure/repositories/workflow/system-d1-procedure.repository"
+import { SystemD1ProposalAdapter } from "@system/infrastructure/adapters/workflow/system-d1-proposal.adapter"
+import { SystemD1WorkflowAdapter } from "@system/infrastructure/adapters/workflow/system-d1-workflow.adapter"
 import type {
   ReviewContext,
   ReviewCommand,
@@ -15,9 +20,6 @@ import {
   REVIEW_COMPLETION_KEYS,
   ReviewAccessAdapter,
 } from "@/contexts/performance-review/infrastructure/adapters/review-access.adapter"
-import { openSystemProcedures } from "@system/interface/operations/open-system-procedures"
-import { openSystemProposals } from "@system/interface/operations/open-system-proposals"
-import { openSystemWorkflow } from "@system/interface/operations/open-system-workflow"
 import { ProcedureDefinitionEntity } from "@system/domain/entities/procedure-definition.entity"
 import { StartSystemProcedure } from "@system/application/workflow/start-system-procedure"
 import { ApproveSystemTask } from "@system/application/workflow/approve-system-task"
@@ -29,8 +31,6 @@ import { createCompanyProcedureDecisionPolicy } from "@/contexts/company/domain/
 import { parseCompanyProcedureDecisionPolicy } from "@/contexts/company/domain/policies/parse-company-procedure-decision.policy"
 import { zApplicationWorkflow } from "@/contexts/company/domain/definitions/company-procedure-workflow.definition"
 import { openCompanyEmployeeDirectory } from "@/contexts/company/interface/operations/open-company-employee-directory"
-import { resolveCompanyProcedureTask } from "@/contexts/company/interface/operations/resolve-company-procedure-task"
-import { prepareCompanyProcedureDecision } from "@/contexts/company/interface/operations/prepare-company-procedure-decision"
 import { CompanyOperationError } from "@/contexts/company/domain/errors"
 
 export type ReviewDecisionTarget = {
@@ -44,7 +44,7 @@ export type ReviewDecisionTarget = {
 export class ReviewWorkflowAdapter {
   constructor(private readonly c: ReviewContext) {}
   prepareCycle(cycle: ReviewCycleEntity, workflows: { goals: unknown; evaluation: unknown }) {
-    const repository = openSystemProcedures(this.c)
+    const repository = new SystemD1ProcedureRepository(this.c)
     return (["goals", "evaluation"] as const).flatMap((phase) => {
       const workflow = zApplicationWorkflow.safeParse(workflows[phase])
       if (!workflow.success) throw new ReviewError(422, "invalid_approval_workflow")
@@ -83,7 +83,9 @@ export class ReviewWorkflowAdapter {
     if (cycle === null) throw new ReviewError(404, "cycle_not_found")
     const key =
       phase === "goals" ? cycle.data.goals_procedure_key : cycle.data.evaluation_procedure_key
-    const definition = await openSystemProcedures(this.c).find(procedureKeySchema.parse(key))
+    const definition = await new SystemD1ProcedureRepository(this.c).find(
+      procedureKeySchema.parse(key),
+    )
     if (definition instanceof Error || definition === null || definition.revision !== 1)
       throw new ReviewError(409, "review_procedure_changed")
     const policy = parseCompanyProcedureDecisionPolicy(JSON.parse(definition.decisionPolicyJson))
@@ -99,7 +101,7 @@ export class ReviewWorkflowAdapter {
       goals: sheet.data.goals,
       self_assessments: phase === "evaluation" ? sheet.data.self_assessments : [],
     }
-    const resolved = await resolveCompanyProcedureTask({
+    const resolved = await new ResolveCompanyProcedureTaskAdapter({
       c: this.c,
       policy,
       payload,
@@ -115,10 +117,10 @@ export class ReviewWorkflowAdapter {
       activatedAt: this.c.now(),
       afterTaskKey: null,
       excludedEmployeeIds: new Set([this.c.actor.employeeId]),
-    })
+    }).resolveCompanyProcedureTask()
     if (resolved instanceof Error || resolved === null)
       throw new ReviewError(422, "approval_authority_unresolvable", { cause: resolved })
-    const writer = openSystemWorkflow({
+    const writer = new SystemD1WorkflowAdapter({
       ...this.c,
       startGuards: [...guards, repo.guard(sheet.data.id, sheet.data.revision), ...resolved.guards],
     })
@@ -205,7 +207,7 @@ export class ReviewWorkflowAdapter {
       throw new ReviewError(422, "assessments_not_expected")
     if (approval.phase === "goals" && input.assessments !== undefined)
       throw new ReviewError(422, "assessments_not_expected")
-    const proposal = await openSystemProposals({
+    const proposal = await new SystemD1ProposalAdapter({
       ...this.c,
       visibleCompletionOperationKeys: [...REVIEW_COMPLETION_KEYS],
     }).findByNumber(approval.number)
@@ -215,7 +217,7 @@ export class ReviewWorkflowAdapter {
       proposal.proposalId !== approval.proposal_id
     )
       throw new ReviewError(409, "proposal_changed")
-    const prepared = await prepareCompanyProcedureDecision(this.c, {
+    const prepared = await new PrepareCompanyProcedureDecisionAdapter(this.c).prepare({
       proposal,
       decisionTarget: {
         proposalVersion: input.target.proposal_version,
@@ -257,7 +259,7 @@ export class ReviewWorkflowAdapter {
       },
       { kind: "decision", caseId: approval.case_id, phase: approval.phase },
     )
-    const writer = openSystemWorkflow({
+    const writer = new SystemD1WorkflowAdapter({
       ...this.c,
       decisionGuards: [
         ...guards,
@@ -304,7 +306,7 @@ export class ReviewWorkflowAdapter {
       sheet.data.approval === null
     )
       return repo.save(next, sheet.data.revision, command, guards)
-    const writer = openSystemWorkflow({
+    const writer = new SystemD1WorkflowAdapter({
       ...this.c,
       cancelGuards: [...guards, repo.guard(sheet.data.id, sheet.data.revision)],
       cancelEffects: repo.statements(next, sheet.data.revision, command),

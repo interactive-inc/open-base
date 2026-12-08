@@ -1,8 +1,7 @@
+import { SystemAccountProvisioningAdapter } from "@system/infrastructure/adapters/identity/system-account-provisioning.adapter"
 import { expect, setDefaultTimeout, test } from "bun:test"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { hasSystemRegisteredEmail } from "@system/interface/operations/has-system-registered-email"
-import { readSystemAccountRegistration } from "@system/interface/operations/read-system-account-registration"
 
 setDefaultTimeout(30_000)
 
@@ -32,9 +31,15 @@ async function fixture() {
 
 test("登録済みメールは大文字小文字を区別せず、未有効・失効済みのIdentityも重複になる", async () => {
   const context = await fixture()
-  expect(await hasSystemRegisteredEmail(context, "pending@example.com")).toBe(true)
-  expect(await hasSystemRegisteredEmail(context, "REVOKED@example.com")).toBe(true)
-  expect(await hasSystemRegisteredEmail(context, "missing@example.com")).toBe(false)
+  expect(
+    await new SystemAccountProvisioningAdapter(context).hasRegisteredEmail("pending@example.com"),
+  ).toBe(true)
+  expect(
+    await new SystemAccountProvisioningAdapter(context).hasRegisteredEmail("REVOKED@example.com"),
+  ).toBe(true)
+  expect(
+    await new SystemAccountProvisioningAdapter(context).hasRegisteredEmail("missing@example.com"),
+  ).toBe(false)
 })
 
 test("登録の再送はパスキー有効化前でも照合でき、別の認証方式やsubjectとは一致しない", async () => {
@@ -45,16 +50,21 @@ test("登録の再送はパスキー有効化前でも照合でき、別の認�
     provider: "passkey" as const,
     subject: null,
   }
-  expect(await readSystemAccountRegistration(context, input)).toEqual({
+  expect(await new SystemAccountProvisioningAdapter(context).readRegistration(input)).toEqual({
     email: "Pending@example.com",
     hasExpectedRole: true,
   })
-  expect(await readSystemAccountRegistration(context, { ...input, provider: "password" })).toEqual({
+  expect(
+    await new SystemAccountProvisioningAdapter(context).readRegistration({
+      ...input,
+      provider: "password",
+    }),
+  ).toEqual({
     email: null,
     hasExpectedRole: true,
   })
   expect(
-    await readSystemAccountRegistration(context, {
+    await new SystemAccountProvisioningAdapter(context).readRegistration({
       ...input,
       provider: "oidc",
       subject: "different",
@@ -64,7 +74,7 @@ test("登録の再送はパスキー有効化前でも照合でき、別の認�
     hasExpectedRole: true,
   })
   expect(
-    await readSystemAccountRegistration(context, {
+    await new SystemAccountProvisioningAdapter(context).readRegistration({
       ...input,
       provider: "oidc",
       subject: "external-subject",
@@ -84,19 +94,19 @@ test("失効したIdentityと限定範囲・失効済みRoleは登録の一致�
     subject: null,
   }
   await context.env.DB.prepare("UPDATE system_role_bindings SET resource_type = 'example'").run()
-  expect(await readSystemAccountRegistration(context, input)).toEqual({
+  expect(await new SystemAccountProvisioningAdapter(context).readRegistration(input)).toEqual({
     email: "Pending@example.com",
     hasExpectedRole: false,
   })
   await context.env.DB.prepare(
     "UPDATE system_role_bindings SET resource_type = NULL, revoked_at = 1",
   ).run()
-  expect(await readSystemAccountRegistration(context, input)).toEqual({
+  expect(await new SystemAccountProvisioningAdapter(context).readRegistration(input)).toEqual({
     email: "Pending@example.com",
     hasExpectedRole: false,
   })
   expect(
-    await readSystemAccountRegistration(context, {
+    await new SystemAccountProvisioningAdapter(context).readRegistration({
       ...input,
       accountId: "revoked-account",
       provider: "password",
@@ -106,9 +116,11 @@ test("失効したIdentityと限定範囲・失効済みRoleは登録の一致�
 
 test("保存先の障害は未登録扱いにせずエラーとして返す", async () => {
   const context = { env: { DB: await createLocalD1Database({ schema: "" }) } }
-  expect(await hasSystemRegisteredEmail(context, "you@example.com")).toBeInstanceOf(Error)
   expect(
-    await readSystemAccountRegistration(context, {
+    await new SystemAccountProvisioningAdapter(context).hasRegisteredEmail("you@example.com"),
+  ).toBeInstanceOf(Error)
+  expect(
+    await new SystemAccountProvisioningAdapter(context).readRegistration({
       accountId: "account",
       roleKey: "member",
       provider: "passkey",

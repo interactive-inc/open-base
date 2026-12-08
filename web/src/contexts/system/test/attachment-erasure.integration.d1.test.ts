@@ -1,3 +1,6 @@
+import { ExecuteAttachmentErasureAdapter } from "@system/infrastructure/adapters/attachments/execute-attachment-erasure.adapter"
+import { PrepareAttachmentErasureDecisionAuditAdapter } from "@system/infrastructure/adapters/attachments/prepare-attachment-erasure-decision-audit.adapter"
+import { PrepareAttachmentErasureRequestAdapter } from "@system/infrastructure/adapters/attachments/prepare-attachment-erasure-request.adapter"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { testAccountId, testDerivedId } from "@system/test/system-test-id.test-support"
 import { readFileSync } from "node:fs"
@@ -20,9 +23,6 @@ import { SystemD1ProposalAdapter } from "@system/infrastructure/adapters/workflo
 import { SystemD1WorkflowAdapter } from "@system/infrastructure/adapters/workflow/system-d1-workflow.adapter"
 import { systemAttachmentSchema } from "@system/infrastructure/schema/system-attachment"
 import { systemCoreSchema } from "@system/infrastructure/schema/system-core"
-import { executeSystemAttachmentErasure } from "@system/interface/operations/execute-system-attachment-erasure"
-import { prepareSystemAttachmentErasureDecisionAudit } from "@system/interface/operations/prepare-system-attachment-erasure-decision-audit"
-import { prepareSystemAttachmentErasureRequest } from "@system/interface/operations/prepare-system-attachment-erasure-request"
 import { createSystemAttachmentTestDatabase } from "@system/test/create-system-attachment-test-database.test-support"
 import { createSystemAttachmentTestKekEnvironment } from "@system/test/create-system-attachment-test-kek-environment.test-support"
 import { SystemAttachmentTestBucket } from "@system/test/system-attachment-test-bucket.test-support"
@@ -128,7 +128,7 @@ async function createFixture() {
     return stored.id
   }
   const request = (accountId: string, scope: unknown, requestId: string = crypto.randomUUID()) =>
-    prepareSystemAttachmentErasureRequest(context, {
+    new PrepareAttachmentErasureRequestAdapter(context).prepare({
       authentication: authentication(accountId),
       requestId,
       scope,
@@ -181,7 +181,7 @@ async function createFixture() {
   }
   const decide = async (number: number, action: "approve" | "reject") => {
     const current = await proposal(number)
-    const audit = prepareSystemAttachmentErasureDecisionAudit(context, {
+    const audit = new PrepareAttachmentErasureDecisionAuditAdapter(context).prepare({
       proposal: current,
       actorAccountId: reviewerAccountId,
       representedAccountId: reviewerAccountId,
@@ -211,7 +211,7 @@ async function createFixture() {
     if (decided instanceof Error) throw decided
   }
   const execute = async (accountId: string, number: number) =>
-    executeSystemAttachmentErasure(context, {
+    new ExecuteAttachmentErasureAdapter(context).execute({
       authentication: authentication(accountId),
       proposal: await proposal(number),
       executionGuards: [],

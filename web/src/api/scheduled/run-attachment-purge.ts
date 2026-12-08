@@ -1,7 +1,8 @@
-import { openSystemAttachmentObjects } from "@system/interface/operations/open-system-attachment-objects"
-import { openSystemAttachments } from "@system/interface/operations/open-system-attachments"
+import { drizzle } from "drizzle-orm/d1"
+import { systemAttachmentSchema } from "@system/infrastructure/schema/system-attachment"
+import { AttachmentAdapter } from "@system/infrastructure/adapters/attachments/attachment.adapter"
+import { AttachmentObjectAdapter } from "@system/infrastructure/adapters/attachments/attachment-object.adapter"
 import { UNLINKED_ATTACHMENT_RETENTION_MILLISECONDS } from "@system/domain/catalogs/attachments/unlinked-attachment-retention.catalog"
-import { openSystemAttachmentDatabase } from "@system/interface/operations/open-system-attachment-database"
 import type { Bindings } from "@/bindings"
 
 /** 一回の定期起動で回収する上限。残りは次回の起動が拾う。 */
@@ -27,10 +28,10 @@ export async function runScheduledAttachmentPurge(
 
   const now = input.clock()
   const threshold = new Date(now.getTime() - UNLINKED_ATTACHMENT_RETENTION_MILLISECONDS)
-  const repository = openSystemAttachments({
-    var: { database: openSystemAttachmentDatabase(input.env.DB) },
+  const repository = new AttachmentAdapter({
+    var: { database: drizzle(input.env.DB, { schema: systemAttachmentSchema }) },
   })
-  const store = openSystemAttachmentObjects({ env: { ATTACHMENTS: input.env.ATTACHMENTS } })
+  const store = new AttachmentObjectAdapter({ env: { ATTACHMENTS: input.env.ATTACHMENTS } })
 
   const stale = await repository.listStaleUnlinked(threshold, PURGE_LIMIT, now)
   if (stale instanceof Error) return stale

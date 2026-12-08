@@ -1,8 +1,11 @@
-import { prepareCompanyPersonnelActionRequestInsert } from "@/contexts/company/interface/operations/prepare-company-personnel-action-request-insert"
-import { resolveCompanyProcedureTask } from "@/contexts/company/interface/operations/resolve-company-procedure-task"
-import { loadCompanyCurrentOrganization } from "@/contexts/company/interface/operations/load-company-current-organization"
-import { resolveCompanyOrganizationAuthority } from "@/contexts/company/interface/operations/resolve-company-organization-authority"
-import { findCompanyPersonnelActionRequest } from "@/contexts/company/interface/operations/find-company-personnel-action-request"
+import { createCompanySystemAuditEvent as createAuditEvent } from "@/contexts/company/infrastructure/adapters/employee-lifecycle/lib/create-company-system-audit-event"
+import { CurrentOrganizationReadModelAdapter } from "@/contexts/company/infrastructure/adapters/organization/current-organization-read-model.adapter"
+import { FindPersonnelActionRequestAdapter } from "@/contexts/company/infrastructure/adapters/employee-lifecycle/find-personnel-action-request.adapter"
+import { PersonnelActionRequestLedgerAdapter } from "@/contexts/company/infrastructure/adapters/employee-lifecycle/personnel-action-request-ledger.adapter"
+import { ResolveCompanyProcedureTaskAdapter } from "@/contexts/company/infrastructure/adapters/organization/resolve-company-procedure-task.adapter"
+import { ResolveOrganizationAuthorityAdapter } from "@/contexts/company/infrastructure/adapters/organization/resolve-organization-authority.adapter"
+import { SystemD1ProcedureRepository } from "@system/infrastructure/repositories/workflow/system-d1-procedure.repository"
+import { SystemD1WorkflowAdapter } from "@system/infrastructure/adapters/workflow/system-d1-workflow.adapter"
 import { openCompanyEmployeeDirectory } from "@/contexts/company/interface/operations/open-company-employee-directory"
 import { prepareCompanyOrganizationRevisionStatement } from "@/contexts/company/interface/operations/prepare-company-organization-revision-statement"
 import { readCompanyOrganizationLifecycleRevision } from "@/contexts/company/interface/operations/read-company-organization-lifecycle-revision"
@@ -25,13 +28,10 @@ import { fingerprintPersonnelAction } from "@/contexts/company/domain/definition
 import { parseCompanyProcedureDecisionPolicy } from "@/contexts/company/domain/policies/parse-company-procedure-decision.policy"
 import { CompanyOperationError, CompanyConflictError } from "@/contexts/company/domain/errors"
 import { GetLifecycleState } from "@/contexts/company/interface/operations/employee-lifecycle/get-lifecycle-state"
-import { createCompanySystemAuditEvent } from "@/contexts/company/interface/operations/create-company-system-audit-event"
 import { procedureKeySchema } from "@system/domain/schemas/workflow/procedure-key.schema"
 import { CanonicalSystemJsonValue } from "@system/domain/values/audit/canonical-system-json.value"
 import { StartSystemProcedure } from "@system/application/workflow/start-system-procedure"
 import type { SystemWorkflowWriter } from "@system/domain/definitions/workflow/system-workflow-writer.definition"
-import { openSystemWorkflow } from "@system/interface/operations/open-system-workflow"
-import { openSystemProcedures } from "@system/interface/operations/open-system-procedures"
 import { prepareSystemAuditEventAppend } from "@system/interface/operations/prepare-system-audit-event-append"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/domain/definitions/company-organization-identity.definition"
 
@@ -155,7 +155,7 @@ export class CreatePersonnelActionRequest {
     })
     if (revision instanceof ApplicationError) return revision
 
-    const procedure = await openSystemProcedures({
+    const procedure = await new SystemD1ProcedureRepository({
       env: { DB: this.c.env.DB },
     }).find(CreatePersonnelActionRequest.procedureKey)
     if (procedure instanceof Error) {
@@ -177,7 +177,7 @@ export class CreatePersonnelActionRequest {
     if (policy instanceof Error) {
       return new UnexpectedError("人事変更申請手続が不正です", { cause: policy })
     }
-    const task = await resolveCompanyProcedureTask({
+    const task = await new ResolveCompanyProcedureTaskAdapter({
       c: company,
       policy,
       payload: command.input,
@@ -195,7 +195,7 @@ export class CreatePersonnelActionRequest {
       authoritySubjectEmployeeId: target?.id ?? null,
       targetDepartmentCode,
       excludedEmployeeIds: new Set(target === null ? [requester.id] : [requester.id, target.id]),
-    })
+    }).resolveCompanyProcedureTask()
     if (task instanceof Error || task === null) {
       return new UnprocessableError("適用可能な承認手順がありません", "workflow_unresolvable", {
         cause: task instanceof Error ? task : undefined,
@@ -219,7 +219,7 @@ export class CreatePersonnelActionRequest {
       command.baseCompanyRevision,
     )
     const createdAtSeconds = Math.floor(command.createdAt.getTime() / 1_000)
-    const audit = createCompanySystemAuditEvent({
+    const audit = createAuditEvent({
       actorAccountId: String(accountId),
       actorEmployeeId: requester.id,
       action: "employee.lifecycle.requested",
@@ -249,7 +249,7 @@ export class CreatePersonnelActionRequest {
           })
         : null
 
-    const systemWriter = openSystemWorkflow({
+    const systemWriter = new SystemD1WorkflowAdapter({
       env: { DB: this.c.env.DB },
       startGuards: task.guards,
     })
@@ -259,7 +259,7 @@ export class CreatePersonnelActionRequest {
         const finalNumberRead = systemStatements.at(-1)
         if (finalNumberRead === undefined)
           return new Error("System proposal number read is missing")
-        const association = prepareCompanyPersonnelActionRequestInsert(this.c.env.DB, {
+        const association = new PersonnelActionRequestLedgerAdapter(this.c.env.DB).prepareInsert({
           id: requestId,
           systemProposalSeriesId: seriesId,
           targetEmployeeId: target?.id ?? null,
@@ -364,18 +364,14 @@ export class CreatePersonnelActionRequest {
   }): Promise<CreatedPersonnelActionRequest | ApplicationError | null> {
     const session = this.c.var.session
     if (session === null) return new ForbiddenError("認証が必要です", "forbidden")
-    const existing = await findCompanyPersonnelActionRequest(
-      {
-        env: {
-          DB: this.c.env.DB,
-          COMPANY_TIME_ZONE: this.c.env.COMPANY_TIME_ZONE,
-          NOW: this.c.env.NOW,
-        },
-        var: { database: this.c.var.database, auditContext: this.c.var.auditContext },
+    const existing = await new FindPersonnelActionRequestAdapter({
+      env: {
+        DB: this.c.env.DB,
+        COMPANY_TIME_ZONE: this.c.env.COMPANY_TIME_ZONE,
+        NOW: this.c.env.NOW,
       },
-      session,
-      { id: input.idempotencyKey },
-    )
+      var: { database: this.c.var.database, auditContext: this.c.var.auditContext },
+    }).findPersonnelActionRequest(session, { id: input.idempotencyKey })
     if (existing instanceof CompanyConflictError)
       return new ConflictError(existing.message, existing.code)
     if (existing instanceof CompanyOperationError) {
@@ -423,7 +419,9 @@ export class CreatePersonnelActionRequest {
     const session = this.c.var.session
     if (session?.hasPermission("employee:lifecycle:read:all")) return true
     if (input.prospective) {
-      const organization = await loadCompanyCurrentOrganization(this.c)
+      const organization = await new CurrentOrganizationReadModelAdapter(
+        this.c,
+      ).loadCurrentOrganization()
       if (organization instanceof Error) {
         return new UnexpectedError("組織スコープを解決できません", { cause: organization })
       }
@@ -435,11 +433,9 @@ export class CreatePersonnelActionRequest {
     if (input.targetId === null) {
       return new ForbiddenError("対象従業員の人事変更を申請できません", "forbidden")
     }
-    const authority = await resolveCompanyOrganizationAuthority(
+    const authority = await new ResolveOrganizationAuthorityAdapter(
       this.c,
-      input.requesterId,
-      input.targetId,
-    )
+    ).resolveOrganizationAuthority(input.requesterId, input.targetId)
     if (authority instanceof Error) {
       return new UnexpectedError("組織スコープを解決できません", { cause: authority })
     }

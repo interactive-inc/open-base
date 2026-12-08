@@ -1,3 +1,4 @@
+import { CompanyAuthoritySnapshotGuardAdapter } from "@/contexts/company/infrastructure/adapters/organization/company-authority-snapshot-guard.adapter"
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
 import { HTTPException } from "hono/http-exception"
@@ -11,7 +12,6 @@ import { WorkExecutionConflict } from "@/contexts/work-execution/domain/errors"
 import { prepareWorkExecutionAccess } from "@/contexts/work-execution/interface/http/prepare-work-execution-access"
 import { WorkExecutionRepository } from "@/contexts/work-execution/infrastructure/repositories/work-execution.repository"
 import { openCompanyEmployeeDirectory } from "@/contexts/company/interface/operations/open-company-employee-directory"
-import { prepareCompanyAuthoritySnapshotGuard } from "@/contexts/company/interface/operations/prepare-company-authority-snapshot-guard"
 import { restoreWorkforceId } from "@/contexts/company/domain/definitions/restore-workforce-id.definition"
 
 const factory = createFactory<HonoEnv>()
@@ -38,10 +38,9 @@ export const POST = factory.createHandlers(
   async (c) => {
     const access = await prepareWorkExecutionAccess(c, "work_execution:manage")
     const input = c.req.valid("json")
-    const guard = await prepareCompanyAuthoritySnapshotGuard(
-      { database: access.database },
-      { accountIds: [], employeeCodes: [] },
-    )
+    const guard = await new CompanyAuthoritySnapshotGuardAdapter({
+      database: access.database,
+    }).prepare({ accountIds: [], employeeCodes: [] })
     if (guard instanceof Error) throw new HTTPException(503)
     const owner = await openCompanyEmployeeDirectory(c).findById(
       restoreWorkforceId("employee", input.owner_employee_id),

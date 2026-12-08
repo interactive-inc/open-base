@@ -1,3 +1,4 @@
+import { SystemD1ProcedureRepository } from "@system/infrastructure/repositories/workflow/system-d1-procedure.repository"
 import { verifyBearer } from "@/api/http/verify-bearer"
 import { createFactory } from "hono/factory"
 import { zValidator } from "@hono/zod-validator"
@@ -10,7 +11,6 @@ import {
   reviewResult,
   reviewIdSchema,
 } from "@/contexts/performance-review/interface/http/review-runtime"
-import { openSystemProcedures } from "@system/interface/operations/open-system-procedures"
 import { procedureKeySchema } from "@system/domain/schemas/workflow/procedure-key.schema"
 import { parseCompanyProcedureDecisionPolicy } from "@/contexts/company/domain/policies/parse-company-procedure-decision.policy"
 
@@ -27,7 +27,7 @@ export const GET = factory.createHandlers(
         const access = await new ReviewAccessAdapter(context).prepare("performance_review:read")
         const cycle = await new ReviewCycleRepository(context).find(id)
         if (cycle === null) throw new HTTPException(404, { message: "cycle_not_found" })
-        const repository = openSystemProcedures(context)
+        const repository = new SystemD1ProcedureRepository(context)
         const definitions = await Promise.all(
           [cycle.data.goals_procedure_key, cycle.data.evaluation_procedure_key].map((key) =>
             repository.find(procedureKeySchema.parse(key)),

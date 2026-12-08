@@ -1,10 +1,10 @@
+import { CompanyAuthoritySnapshotGuardAdapter } from "@/contexts/company/infrastructure/adapters/organization/company-authority-snapshot-guard.adapter"
+import { PrepareSystemCaseReadGuardAdapter } from "@system/infrastructure/adapters/workflow/prepare-system-case-read-guard.adapter"
 import type { ReviewContext } from "@/contexts/performance-review/configuration/review-context"
 import type { ReviewSheetEntity } from "@/contexts/performance-review/domain/entities/review-sheet.entity"
 import { ReviewError } from "@/contexts/performance-review/domain/errors"
 import { prepareSystemReadAuthorization } from "@system/interface/operations/prepare-system-read-authorization"
 import { openCompanyEmployeeDirectory } from "@/contexts/company/interface/operations/open-company-employee-directory"
-import { prepareCompanyAuthoritySnapshotGuard } from "@/contexts/company/interface/operations/prepare-company-authority-snapshot-guard"
-import { prepareSystemCaseReadGuard } from "@system/interface/operations/prepare-system-case-read-guard"
 import { ReviewReadAuthorityAdapter } from "@/contexts/performance-review/infrastructure/adapters/review-read-authority.adapter"
 import { prepareSystemHumanOperationAuthorization } from "@system/interface/operations/prepare-system-human-operation-authorization"
 
@@ -45,10 +45,9 @@ export class ReviewAccessAdapter {
     })
     if (human instanceof Error) throw new ReviewError(503, "authorization_unavailable")
     if (human === "forbidden") throw new ReviewError(403, "human_session_required")
-    const before = await prepareCompanyAuthoritySnapshotGuard(
-      { database: this.c.env.DB },
-      { accountIds: [actor.accountId], employeeCodes: [] },
-    )
+    const before = await new CompanyAuthoritySnapshotGuardAdapter({
+      database: this.c.env.DB,
+    }).prepare({ accountIds: [actor.accountId], employeeCodes: [] })
     if (before instanceof Error) throw new ReviewError(503, "company_authority_unavailable")
     const people = await openCompanyEmployeeDirectory(this.c).findForAccountIds([actor.accountId])
     if (people instanceof Error) throw new ReviewError(503, "employment_unavailable")
@@ -66,7 +65,7 @@ export class ReviewAccessAdapter {
     const access = await this.prepare("performance_review:read")
     const guards = [...access.guards]
     if (sheet.data.approval !== null) {
-      const guard = await prepareSystemCaseReadGuard(this.c, {
+      const guard = await new PrepareSystemCaseReadGuardAdapter(this.c).prepare({
         caseId: sheet.data.approval.case_id,
         accountId: this.c.actor.accountId,
         at: this.c.now(),

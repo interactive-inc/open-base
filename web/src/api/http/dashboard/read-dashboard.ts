@@ -1,12 +1,12 @@
-import { readCompanyCanonicalOrganizationState } from "@/contexts/company/interface/operations/read-company-canonical-organization-state"
+import { CountPendingSystemCasesAdapter } from "@system/infrastructure/adapters/workflow/count-pending-system-cases.adapter"
+import { ListSystemCaseMonthlyCountsAdapter } from "@system/infrastructure/adapters/workflow/list-system-case-monthly-counts.adapter"
+import { ReadCanonicalOrganizationStateAdapter } from "@/contexts/company/infrastructure/adapters/organization/read-canonical-organization-state.adapter"
 import { buildDashboardMonthLabels } from "@/api/http/dashboard/build-dashboard-month-labels"
 import {
   EMPTY_DASHBOARD_BUSINESS_METRICS,
   type DashboardBusinessMetrics,
 } from "@/api/http/dashboard/dashboard-business-metrics"
 import type { Context } from "@/bindings"
-import { countPendingSystemCases } from "@system/interface/operations/count-pending-system-cases"
-import { listSystemCaseMonthlyCounts } from "@system/interface/operations/list-system-case-monthly-counts"
 
 /**
  * System・Companyの集計と、業務contextごとのproviderの値を製品dashboard responseへ合成する。
@@ -20,14 +20,11 @@ export async function readDashboard(context: Context, now: string) {
 
   const [pendingApplicationCount, applicationTrendRows, companySnapshot, providerMetrics] =
     await Promise.all([
-      countPendingSystemCases({ env: { DB: context.env.DB } }),
-      listSystemCaseMonthlyCounts(
-        {
-          env: { DB: context.env.DB },
-        },
-        windowStartDate,
-      ),
-      readCompanyCanonicalOrganizationState(context),
+      new CountPendingSystemCasesAdapter({ env: { DB: context.env.DB } }).countPendingSystemCases(),
+      new ListSystemCaseMonthlyCountsAdapter({
+        env: { DB: context.env.DB },
+      }).listSystemCaseMonthlyCounts(windowStartDate),
+      new ReadCanonicalOrganizationStateAdapter(context).readCanonicalOrganizationState(),
       Promise.resolve([] as Partial<DashboardBusinessMetrics>[]),
     ])
   if (pendingApplicationCount instanceof Error) return pendingApplicationCount

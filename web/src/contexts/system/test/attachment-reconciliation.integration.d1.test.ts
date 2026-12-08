@@ -1,6 +1,6 @@
+import { AttachmentReconciliationAdapter } from "@system/infrastructure/adapters/attachments/attachment-reconciliation.adapter"
 import { describe, expect, setDefaultTimeout, test } from "bun:test"
 import { ATTACHMENT_RECONCILIATION_LEASE_MILLISECONDS } from "@system/domain/catalogs/attachments/attachment-reconciliation.catalog"
-import { reconcileSystemAttachmentObjects } from "@system/interface/operations/reconcile-system-attachment-objects"
 import { createSystemAttachmentTestDatabase } from "@system/test/create-system-attachment-test-database.test-support"
 import { SystemAttachmentTestBucket } from "@system/test/system-attachment-test-bucket.test-support"
 import { testAccountId, testDerivedId } from "@system/test/system-test-id.test-support"
@@ -71,13 +71,10 @@ async function createFixture(count: number) {
     limits = { chunkSize: 2, maxChunks: 1 },
     storage: SystemAttachmentTestBucket | R2Bucket = bucket,
   ) =>
-    reconcileSystemAttachmentObjects(
-      {
-        env: { DB: db, ATTACHMENTS: storage as unknown as R2Bucket },
-        clock: () => now,
-      },
-      limits,
-    )
+    new AttachmentReconciliationAdapter({
+      env: { DB: db, ATTACHMENTS: storage as unknown as R2Bucket },
+      clock: () => now,
+    }).run(limits)
   const advance = (milliseconds: number) => {
     now = new Date(now.getTime() + milliseconds)
   }
@@ -214,8 +211,7 @@ describe("System attachment reconciliation", () => {
     const f = await createFixture(1)
 
     expect(
-      await reconcileSystemAttachmentObjects(
-        { env: { DB: f.db }, clock: () => new Date() },
+      await new AttachmentReconciliationAdapter({ env: { DB: f.db }, clock: () => new Date() }).run(
         { chunkSize: 2, maxChunks: 1 },
       ),
     ).toBeInstanceOf(Error)

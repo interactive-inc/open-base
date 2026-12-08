@@ -1,3 +1,4 @@
+import { SystemD1ProposalAdapter } from "@system/infrastructure/adapters/workflow/system-d1-proposal.adapter"
 import { verifyBearer } from "@/api/http/verify-bearer"
 import { createFactory } from "hono/factory"
 import { zValidator } from "@hono/zod-validator"
@@ -13,7 +14,6 @@ import {
   reviewResult,
   reviewIdSchema,
 } from "@/contexts/performance-review/interface/http/review-runtime"
-import { openSystemProposals } from "@system/interface/operations/open-system-proposals"
 
 const factory = createFactory<HonoEnv>()
 // @authorization service - 本人または現在の判断資格を持つ評価者にだけ開示する
@@ -32,7 +32,7 @@ export const GET = factory.createHandlers(
         const proposal =
           sheet.data.approval === null
             ? null
-            : await openSystemProposals({
+            : await new SystemD1ProposalAdapter({
                 ...context,
                 visibleCompletionOperationKeys: [...REVIEW_COMPLETION_KEYS],
               }).findByNumber(sheet.data.approval.number)

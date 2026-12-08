@@ -1,6 +1,6 @@
+import { LoginRateLimitAdapter } from "@system/infrastructure/adapters/auth/login-rate-limit.adapter"
 import { expect, test } from "bun:test"
 import { drizzle } from "drizzle-orm/d1"
-import { pruneExpiredSystemAuthenticationAttempts } from "@system/interface/operations/prune-expired-system-authentication-attempts"
 import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
 
 /** 試行の記録を残す期間。最長の判定の窓 (1 時間) に 10 分の余裕を足した長さ。 */
@@ -19,7 +19,7 @@ test("ローカルD1で期限境界と削除件数を確かめ、繰り返して
   }
   const context = { var: { database: drizzle(fixture.database), now: () => new Date(now) } }
 
-  expect(await pruneExpiredSystemAuthenticationAttempts(context)).toBe(2)
+  expect(await new LoginRateLimitAdapter(context).pruneExpired()).toBe(2)
   expect(
     await fixture.database
       .prepare(
@@ -27,5 +27,5 @@ test("ローカルD1で期限境界と削除件数を確かめ、繰り返して
       )
       .first<{ total: number; oldest: number }>(),
   ).toEqual({ total: 1, oldest: now - RETENTION + 1 })
-  expect(await pruneExpiredSystemAuthenticationAttempts(context)).toBe(0)
+  expect(await new LoginRateLimitAdapter(context).pruneExpired()).toBe(0)
 }, 30000)

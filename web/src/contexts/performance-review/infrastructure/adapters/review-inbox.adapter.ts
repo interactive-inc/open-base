@@ -1,21 +1,21 @@
+import { PrepareCompanyProcedureDecisionAdapter } from "@/contexts/company/infrastructure/adapters/organization/prepare-company-procedure-decision.adapter"
+import { PrepareSystemCaseReadGuardAdapter } from "@system/infrastructure/adapters/workflow/prepare-system-case-read-guard.adapter"
+import { SystemD1ProposalAdapter } from "@system/infrastructure/adapters/workflow/system-d1-proposal.adapter"
 import type { ReviewContext } from "@/contexts/performance-review/configuration/review-context"
 import {
   REVIEW_COMPLETION_KEYS,
   ReviewAccessAdapter,
 } from "@/contexts/performance-review/infrastructure/adapters/review-access.adapter"
 import { ReviewSheetRepository } from "@/contexts/performance-review/infrastructure/repositories/review-sheet.repository"
-import { openSystemProposals } from "@system/interface/operations/open-system-proposals"
-import { prepareCompanyProcedureDecision } from "@/contexts/company/interface/operations/prepare-company-procedure-decision"
 import { CompanyOperationError } from "@/contexts/company/domain/errors"
 import { ReviewError } from "@/contexts/performance-review/domain/errors"
-import { prepareSystemCaseReadGuard } from "@system/interface/operations/prepare-system-case-read-guard"
 
 /** Systemの担当案件を、現在も判断資格のある評価シートだけへ絞るread model。 */
 export class ReviewInboxAdapter {
   constructor(private readonly c: ReviewContext) {}
   async list(limit: number, offset: number, cycleId?: string) {
     const access = await new ReviewAccessAdapter(this.c).prepare("performance_review:read")
-    const proposals = await openSystemProposals({
+    const proposals = await new SystemD1ProposalAdapter({
       ...this.c,
       visibleCompletionOperationKeys: [...REVIEW_COMPLETION_KEYS],
     }).list({
@@ -57,13 +57,13 @@ export class ReviewInboxAdapter {
         task_key: proposal.currentTaskKey!,
         task_round: proposal.currentTaskRound!,
       }
-      const caseGuard = await prepareSystemCaseReadGuard(this.c, {
+      const caseGuard = await new PrepareSystemCaseReadGuardAdapter(this.c).prepare({
         caseId: proposal.caseId,
         accountId: this.c.actor.accountId,
         at: this.c.now(),
       })
       if (caseGuard instanceof Error) throw new ReviewError(503, "review_authority_unavailable")
-      const prepared = await prepareCompanyProcedureDecision(this.c, {
+      const prepared = await new PrepareCompanyProcedureDecisionAdapter(this.c).prepare({
         proposal,
         decisionTarget: {
           proposalVersion: target.proposal_version,

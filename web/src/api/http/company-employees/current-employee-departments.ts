@@ -1,4 +1,4 @@
-import { readCompanyCanonicalOrganizationState } from "@/contexts/company/interface/operations/read-company-canonical-organization-state"
+import { ReadCanonicalOrganizationStateAdapter } from "@/contexts/company/infrastructure/adapters/organization/read-canonical-organization-state.adapter"
 import type { EmployeeId } from "@/contexts/company/domain/definitions/workforce-id.definition"
 import type { Context } from "@/bindings"
 
@@ -6,7 +6,9 @@ export async function loadCurrentEmployeeDepartmentNames(
   c: Context,
   employeeIds: ReadonlyArray<EmployeeId>,
 ): Promise<ReadonlyMap<EmployeeId, string | null> | Error> {
-  const snapshot = await readCompanyCanonicalOrganizationState(c)
+  const snapshot = await new ReadCanonicalOrganizationStateAdapter(
+    c,
+  ).readCanonicalOrganizationState()
   if (snapshot instanceof Error) return snapshot
   const requested = new Set(employeeIds)
   const unitNameById = new Map(

@@ -1,8 +1,8 @@
+import { CompanyAuthoritySnapshotGuardAdapter } from "@/contexts/company/infrastructure/adapters/organization/company-authority-snapshot-guard.adapter"
 import type { Context } from "hono"
 import type { HonoEnv } from "@/bindings"
 import { HTTPException } from "hono/http-exception"
 import { prepareSystemReadAuthorization } from "@system/interface/operations/prepare-system-read-authorization"
-import { prepareCompanyAuthoritySnapshotGuard } from "@/contexts/company/interface/operations/prepare-company-authority-snapshot-guard"
 import { openCompanyEmployeeDirectory } from "@/contexts/company/interface/operations/open-company-employee-directory"
 import { SystemAuditEventEntity } from "@system/domain/entities/system-audit-event.entity"
 import { prepareSystemAuditEventAppend } from "@system/interface/operations/prepare-system-audit-event-append"
@@ -24,13 +24,10 @@ export async function prepareEmployedActor(c: Context<HonoEnv>, permission: stri
   if (proof instanceof Error) throw new HTTPException(503, { message: "authorization_unavailable" })
   if (proof === null || !proof.permissionKeys.has(permission))
     throw new HTTPException(403, { message: "permission_required" })
-  const companyGuard = await prepareCompanyAuthoritySnapshotGuard(
-    { database },
-    {
-      accountIds: [actor.accountId],
-      employeeCodes: [],
-    },
-  )
+  const companyGuard = await new CompanyAuthoritySnapshotGuardAdapter({ database }).prepare({
+    accountIds: [actor.accountId],
+    employeeCodes: [],
+  })
   const people = await openCompanyEmployeeDirectory(c).findForAccountIds([actor.accountId])
   if (companyGuard instanceof Error || people instanceof Error)
     throw new HTTPException(503, { message: "employment_unavailable" })

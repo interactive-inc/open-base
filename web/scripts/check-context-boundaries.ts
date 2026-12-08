@@ -564,7 +564,10 @@ function getModuleSpecifier(node: ts.Node): string | null | Error {
     : new Error("動的依存先を静的に確認できません")
 }
 
-/** 業務と API composition は Company の公開面だけを使い、内部実装を直接呼ばない。 */
+/**
+ * 業務と API composition は、Company の class（Repository・Adapter・ユースケース）を包まずにそのまま使う。
+ * 人事の表を直に読む場所を増やさないため、Company の表の定義を読めるのは業務の表の定義だけにする。
+ */
 export function inspectCompanyInternalDependency(
   file: string,
   moduleSpecifier: string,
@@ -572,25 +575,15 @@ export function inspectCompanyInternalDependency(
   const normalized = file.replaceAll("\\", "/")
   if (/(?:^|\/)src\/contexts\/company\//.test(normalized)) return []
   if (/(?:^|\/)test\//.test(normalized) || /\.test-support\.tsx?$/.test(normalized)) return []
-
-  // domain の entity は Company の不変条件を持つ実体で、公開 operation の型としてだけ受け取る。
-  const internal = moduleSpecifier.match(
-    /^@\/contexts\/company\/(application|infrastructure|lib|domain\/entities)(?:\/|$)/,
-  )
-  if (internal === null) return []
+  if (!moduleSpecifier.startsWith("@/contexts/company/infrastructure/schema/")) return []
 
   // 業務の table 定義は Company の table への外部キーだけを参照してよい。
-  if (
-    moduleSpecifier.startsWith("@/contexts/company/infrastructure/schema/") &&
-    /\/infrastructure\/schema\//.test(normalized)
-  ) {
-    return []
-  }
+  if (/\/infrastructure\/schema\//.test(normalized)) return []
 
   return [
     {
       file,
-      reason: `Company の内部実装へ依存しています。interface/operations の公開 operation を使ってください: ${moduleSpecifier}`,
+      reason: `Company の表の定義へ依存しています。Company の Repository か Adapter を使ってください: ${moduleSpecifier}`,
     },
   ]
 }

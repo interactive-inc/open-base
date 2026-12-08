@@ -1,10 +1,13 @@
+import { FindRegisteredEmployeeByOperationAdapter } from "@/contexts/company/infrastructure/adapters/employee-lifecycle/find-registered-employee-by-operation.adapter"
+import { hashPassword } from "@system/lib/auth/hash-password"
+import { InitialAccountProfileStatementAdapter } from "@/contexts/company/infrastructure/adapters/account-profile/initial-account-profile-statement.adapter"
+import { isAbortedByGuard } from "@/contexts/company/infrastructure/adapters/employee-lifecycle/lib/is-aborted-by-guard"
+import { PersonnelActionCompletionPreparationAdapter } from "@/contexts/company/infrastructure/adapters/employee-lifecycle/personnel-action-completion-preparation.adapter"
+import { PersonnelActionPersistenceAdapter } from "@/contexts/company/infrastructure/adapters/employee-lifecycle/personnel-action-persistence.adapter"
+import { SystemAccountProvisioningAdapter } from "@system/infrastructure/adapters/identity/system-account-provisioning.adapter"
+import { SystemRoleCatalogRepository } from "@system/infrastructure/repositories/iam/system-role-catalog.repository"
 import { readSignInMethod } from "@/api/http/auth/sign-in-method"
-import { hashSystemPassword } from "@system/interface/operations/hash-system-password"
 import { SystemPasswordValue } from "@system/domain/values/auth/system-password.value"
-import { prepareCompanyPersonnelActionPersistence } from "@/contexts/company/interface/operations/prepare-company-personnel-action-persistence"
-import { prepareCompanyPersonnelActionCompletion } from "@/contexts/company/interface/operations/prepare-company-personnel-action-completion"
-import { prepareCompanyInitialAccountProfileStatement } from "@/contexts/company/interface/operations/prepare-company-initial-account-profile-statement"
-import { findCompanyRegisteredEmployeeByOperation } from "@/contexts/company/interface/operations/find-company-registered-employee-by-operation"
 import { openCompanyEmployeeDirectory } from "@/contexts/company/interface/operations/open-company-employee-directory"
 import { readCompanyOrganizationLifecycleRevision } from "@/contexts/company/interface/operations/read-company-organization-lifecycle-revision"
 import type { Context } from "@/bindings"
@@ -19,11 +22,7 @@ import { fingerprintPersonnelAction } from "@/contexts/company/domain/definition
 import type { PersonnelActionInput } from "@/contexts/company/domain/definitions/lifecycle-types.definition"
 import { CompanyOperationError } from "@/contexts/company/domain/errors"
 import { prepareSystemAccountProvisioning } from "@system/interface/operations/prepare-system-account-provisioning"
-import { hasSystemRegisteredEmail } from "@system/interface/operations/has-system-registered-email"
-import { readSystemAccountRegistration } from "@system/interface/operations/read-system-account-registration"
-import { openSystemRoleCatalog } from "@system/interface/operations/open-system-role-catalog"
 import { prepareSystemPasskeyEnrollment } from "@system/interface/operations/prepare-system-passkey-enrollment"
-import { isCompanyWriteAbortedByGuard as isAbortedByGuard } from "@/contexts/company/interface/operations/is-company-write-aborted-by-guard"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/domain/definitions/company-organization-identity.definition"
 
 /**
@@ -100,7 +99,7 @@ export class RegisterEmployee {
       },
       var: { database: this.c.var.database, auditContext: this.c.var.auditContext },
     }
-    const roles = await openSystemRoleCatalog({ env: { DB: this.c.env.DB } }).findMany()
+    const roles = await new SystemRoleCatalogRepository({ env: { DB: this.c.env.DB } }).findMany()
     if (roles instanceof Error) {
       return new UnexpectedError("System Roleを取得できません", { cause: roles })
     }
@@ -137,7 +136,9 @@ export class RegisterEmployee {
     if (replay !== null) return replay
     const [existingEmployee, existingIdentity] = await Promise.all([
       openCompanyEmployeeDirectory(company).findByCode(input.action.employeeCode),
-      hasSystemRegisteredEmail({ env: { DB: this.c.env.DB } }, input.email),
+      new SystemAccountProvisioningAdapter({ env: { DB: this.c.env.DB } }).hasRegisteredEmail(
+        input.email,
+      ),
     ])
     if (existingEmployee instanceof Error) {
       return new UnexpectedError("従業員コードを検査できません", { cause: existingEmployee })
@@ -157,7 +158,7 @@ export class RegisterEmployee {
     if (lifecycleRevision instanceof Error)
       return new UnexpectedError("人事情報を確認できません", { cause: lifecycleRevision })
     const organizationRevision = lifecycleRevision ?? 0
-    const prepared = await prepareCompanyPersonnelActionCompletion(company, {
+    const prepared = await new PersonnelActionCompletionPreparationAdapter(company).prepare({
       session,
       employeeId: null,
       input: input.action,
@@ -183,7 +184,7 @@ export class RegisterEmployee {
       const pepper = this.c.env.PEPPER_SECRET
       if (pepper === undefined || pepper.length < 16)
         return new UnexpectedError("パスワード認証の設定がありません")
-      passwordHash = await hashSystemPassword(password.toString(), pepper)
+      passwordHash = await hashPassword(password.toString(), pepper)
     }
     const identity =
       method === "passkey"
@@ -224,7 +225,9 @@ export class RegisterEmployee {
         accountId: system.accountId,
       },
     }
-    const companyStatements = await prepareCompanyPersonnelActionPersistence(company, persistence)
+    const companyStatements = await new PersonnelActionPersistenceAdapter(company).prepare(
+      persistence,
+    )
     if (companyStatements instanceof CompanyOperationError) {
       return new UnexpectedError("入社発令を保存用に変換できません", {
         cause: companyStatements,
@@ -234,7 +237,7 @@ export class RegisterEmployee {
       const executions = await this.c.env.DB.batch([
         system.accountStatement,
         ...companyStatements,
-        prepareCompanyInitialAccountProfileStatement(this.c.env.DB, {
+        new InitialAccountProfileStatementAdapter(this.c.env.DB).prepare({
           organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
           accountId: system.accountId,
           displayName: input.action.employeeName,
@@ -304,22 +307,20 @@ export class RegisterEmployee {
     | null
   > {
     try {
-      const registered = await findCompanyRegisteredEmployeeByOperation(
-        this.c.env.DB,
+      const registered = await new FindRegisteredEmployeeByOperationAdapter(this.c.env.DB).find(
         input.idempotencyKey,
       )
       if (registered instanceof Error) throw registered
       if (registered === null) return null
       // 再送は登録内容だけで同じ要求かを判断する。招待tokenは再送の応答に含めない。
-      const credential = await readSystemAccountRegistration(
-        { env: { DB: this.c.env.DB } },
-        {
-          accountId: registered.accountId,
-          roleKey: `company:${input.roleKey}`,
-          provider: input.provider,
-          subject: input.subject,
-        },
-      )
+      const credential = await new SystemAccountProvisioningAdapter({
+        env: { DB: this.c.env.DB },
+      }).readRegistration({
+        accountId: registered.accountId,
+        roleKey: `company:${input.roleKey}`,
+        provider: input.provider,
+        subject: input.subject,
+      })
       if (credential instanceof Error) throw credential
       if (credential.email === null) {
         return new UnexpectedError("完了済み従業員登録のSystem資格情報が見つかりません")
