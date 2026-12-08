@@ -1,11 +1,11 @@
+import { CompanyAuthoritySnapshotGuardAdapter } from "@/contexts/company/infrastructure/adapters/organization/company-authority-snapshot-guard.adapter"
+import { RevalidateCompanyProcedureAuthorityAdapter } from "@/contexts/company/infrastructure/adapters/organization/revalidate-company-procedure-authority.adapter"
+import { SystemD1ProposalAdapter } from "@system/infrastructure/adapters/workflow/system-d1-proposal.adapter"
 import type { ReviewContext } from "@/contexts/performance-review/configuration/review-context"
 import type { ReviewSheetEntity } from "@/contexts/performance-review/domain/entities/review-sheet.entity"
 import { ReviewError } from "@/contexts/performance-review/domain/errors"
-import { openSystemProposals } from "@system/interface/operations/open-system-proposals"
 import { openCompanyEmployeeDirectory } from "@/contexts/company/interface/operations/open-company-employee-directory"
-import { prepareCompanyAuthoritySnapshotGuard } from "@/contexts/company/interface/operations/prepare-company-authority-snapshot-guard"
 import { parseCompanyProcedureDecisionPolicy } from "@/contexts/company/domain/policies/parse-company-procedure-decision.policy"
-import { revalidateCompanyProcedureAuthority } from "@/contexts/company/interface/operations/revalidate-company-procedure-authority"
 import { restoreWorkforceId } from "@/contexts/company/domain/definitions/restore-workforce-id.definition"
 
 /** 固定した判断候補と現在の会社資格を照合し、委任先も同じ範囲だけを読めるようにする。 */
@@ -16,7 +16,10 @@ export class ReviewReadAuthorityAdapter {
 
   async prepare(sheet: ReviewSheetEntity) {
     if (sheet.data.approval === null) throw new ReviewError(403, "review_not_visible")
-    const query = openSystemProposals({ ...this.c, visibleSubjectContexts: ["performance-review"] })
+    const query = new SystemD1ProposalAdapter({
+      ...this.c,
+      visibleSubjectContexts: ["performance-review"],
+    })
     const proposal = await query.findByNumber(sheet.data.approval.number)
     if (
       proposal instanceof Error ||
@@ -41,15 +44,14 @@ export class ReviewReadAuthorityAdapter {
       at: this.c.now(),
     })
     if (candidates instanceof Error) throw new ReviewError(503, "review_authority_unavailable")
-    const guard = await prepareCompanyAuthoritySnapshotGuard(
-      { database: this.c.env.DB },
-      {
-        accountIds: [...candidates, this.c.actor.accountId, proposal.createdByAccountId],
-        employeeCodes: [...step.approvers, ...step.escalation_approvers].flatMap((selector) =>
-          selector.type === "employee" ? [selector.employee_code] : [],
-        ),
-      },
-    )
+    const guard = await new CompanyAuthoritySnapshotGuardAdapter({
+      database: this.c.env.DB,
+    }).prepare({
+      accountIds: [...candidates, this.c.actor.accountId, proposal.createdByAccountId],
+      employeeCodes: [...step.approvers, ...step.escalation_approvers].flatMap((selector) =>
+        selector.type === "employee" ? [selector.employee_code] : [],
+      ),
+    })
     if (guard instanceof Error) throw new ReviewError(503, "review_authority_unavailable")
     const delegation = candidates.includes(this.c.actor.accountId)
       ? null
@@ -76,7 +78,7 @@ export class ReviewReadAuthorityAdapter {
     if (represented?.employment?.status !== "ACTIVE" || represented.id === sheet.data.employee_id)
       throw new ReviewError(403, "review_not_visible")
     const subjectEmployeeId = restoreWorkforceId("employee", sheet.data.employee_id)
-    const valid = await revalidateCompanyProcedureAuthority(this.c, {
+    const valid = await new RevalidateCompanyProcedureAuthorityAdapter(this.c).revalidate({
       step,
       task,
       payload: JSON.parse(proposal.bodyJson),

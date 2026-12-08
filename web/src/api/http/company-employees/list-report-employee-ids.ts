@@ -1,4 +1,4 @@
-import { readCompanyCanonicalOrganizationState } from "@/contexts/company/interface/operations/read-company-canonical-organization-state"
+import { ReadCanonicalOrganizationStateAdapter } from "@/contexts/company/infrastructure/adapters/organization/read-canonical-organization-state.adapter"
 import type { EmployeeId } from "@/contexts/company/domain/definitions/workforce-id.definition"
 import type { Context } from "@/bindings"
 import { listReportWorkforceEmployeeIds } from "@/contexts/company/domain/policies/list-report-workforce-employee-ids.policy"
@@ -15,7 +15,9 @@ export type Props = {
 export async function listReportEmployeeIds(
   props: Props,
 ): Promise<ReadonlyArray<EmployeeId> | Error> {
-  const snapshot = await readCompanyCanonicalOrganizationState(props.c)
+  const snapshot = await new ReadCanonicalOrganizationStateAdapter(
+    props.c,
+  ).readCanonicalOrganizationState()
   if (snapshot instanceof Error) return snapshot
 
   return listReportWorkforceEmployeeIds({

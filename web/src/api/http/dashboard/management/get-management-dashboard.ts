@@ -1,5 +1,6 @@
-import { readCompanyCanonicalOrganizationState } from "@/contexts/company/interface/operations/read-company-canonical-organization-state"
-import { readCompanyEmploymentMovements } from "@/contexts/company/interface/operations/read-company-employment-movements"
+import { CompanyEmploymentMovementsRepository } from "@/contexts/company/infrastructure/repositories/employee-lifecycle/company-employment-movements.repository"
+import { CountPendingSystemCasesAdapter } from "@system/infrastructure/adapters/workflow/count-pending-system-cases.adapter"
+import { ReadCanonicalOrganizationStateAdapter } from "@/contexts/company/infrastructure/adapters/organization/read-canonical-organization-state.adapter"
 import {
   EMPTY_MANAGEMENT_DASHBOARD_BUSINESS_METRICS,
   type ManagementDashboardBusinessMetrics,
@@ -10,7 +11,6 @@ import { UnexpectedError } from "@/lib/errors"
 import type { ApplicationError } from "@/lib/errors"
 import { toManagementDashboardRanges } from "@/api/http/dashboard/management/to-management-dashboard-ranges"
 import type { AppManagementDashboard } from "@/api/http/company/response-schemas"
-import { countPendingSystemCases } from "@system/interface/operations/count-pending-system-cases"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/domain/definitions/company-organization-identity.definition"
 
 /**
@@ -34,22 +34,24 @@ export class GetManagementDashboard {
     const employmentRanges = toManagementDashboardRanges(`${businessDate}T00:00:00.000Z`)
 
     try {
-      const pendingApplicationCount = await countPendingSystemCases({
+      const pendingApplicationCount = await new CountPendingSystemCasesAdapter({
         env: { DB: this.c.env.DB },
-      })
+      }).countPendingSystemCases()
       if (pendingApplicationCount instanceof Error) {
         return new UnexpectedError("failed to aggregate management dashboard", {
           cause: pendingApplicationCount,
         })
       }
 
-      const companySnapshot = await readCompanyCanonicalOrganizationState(this.c)
+      const companySnapshot = await new ReadCanonicalOrganizationStateAdapter(
+        this.c,
+      ).readCanonicalOrganizationState()
       if (companySnapshot instanceof Error) {
         return new UnexpectedError("failed to aggregate management dashboard", {
           cause: companySnapshot,
         })
       }
-      const movements = await readCompanyEmploymentMovements(this.c, {
+      const movements = await new CompanyEmploymentMovementsRepository(this.c).find({
         organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
         organizationRevision: companySnapshot.companyRevision,
         from: employmentRanges.since,

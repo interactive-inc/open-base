@@ -1,3 +1,4 @@
+import { SystemD1ProcedureRepository } from "@system/infrastructure/repositories/workflow/system-d1-procedure.repository"
 import { resolveActiveSystemAccountId } from "@/api/http/accounts/resolve-active-system-account-id"
 import type { CompanyProcedureDecisionPolicy } from "@/contexts/company/domain/policies/company-procedure-decision.policy"
 import { parseCompanyProcedureDecisionPolicy } from "@/contexts/company/domain/policies/parse-company-procedure-decision.policy"
@@ -6,10 +7,9 @@ import { parseJsonValue } from "@/api/http/application-requests/lib/parse-json-v
 import { PublishSystemProcedure } from "@system/application/workflow/publish-system-procedure"
 import type { ProcedureDefinitionEntity } from "@system/domain/entities/procedure-definition.entity"
 import { procedureKeySchema } from "@system/domain/schemas/workflow/procedure-key.schema"
-import { openSystemProcedures } from "@system/interface/operations/open-system-procedures"
 
 export function systemProcedureRepository(c: Context) {
-  return openSystemProcedures({ env: { DB: c.env.DB } })
+  return new SystemD1ProcedureRepository({ env: { DB: c.env.DB } })
 }
 
 export async function loadSystemProcedure(

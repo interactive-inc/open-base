@@ -1,4 +1,4 @@
-import { readCompanyAccountEmployeeLinks } from "@/contexts/company/interface/operations/read-company-account-employee-links"
+import { CompanyAccountEmployeeLinksReadAdapter } from "@/contexts/company/infrastructure/adapters/workforce/company-account-employee-links-read.adapter"
 import type { EmployeeId } from "@/contexts/company/domain/definitions/workforce-id.definition"
 import type { Context } from "@/bindings"
 import { zAccountId, type AccountId } from "@system/domain/schemas/iam/account-id.schema"
@@ -9,7 +9,7 @@ export async function resolveSystemAccountIdsForEmployees(
 ): Promise<ReadonlyArray<AccountId> | Error> {
   if (employeeIds.length === 0) return []
   try {
-    const links = await readCompanyAccountEmployeeLinks(c, { employeeIds })
+    const links = await new CompanyAccountEmployeeLinksReadAdapter(c).findMany({ employeeIds })
     if (links instanceof Error) return links
     const accountIds: AccountId[] = []
     for (const row of links) {

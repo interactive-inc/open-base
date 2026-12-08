@@ -1,4 +1,4 @@
-import { findCompanyEmployeeProfileSnapshot } from "@/contexts/company/interface/operations/find-company-employee-profile-snapshot"
+import { EmployeeProfileSnapshotAdapter } from "@/contexts/company/infrastructure/adapters/employee/employee-profile-snapshot.adapter"
 import { openCompanyEmployeeDirectory } from "@/contexts/company/interface/operations/open-company-employee-directory"
 import { resolveCompanyBusinessDate } from "@/contexts/company/domain/definitions/resolve-company-business-date.definition"
 import type { Context } from "@/bindings"
@@ -27,7 +27,7 @@ export class GetCurrentCompanyProfile {
       timeZone: this.c.env.COMPANY_TIME_ZONE,
     })
     if (effectiveOn instanceof Error) throw new InternalError("failed to resolve company date")
-    const profile = await findCompanyEmployeeProfileSnapshot(this.c.env.DB, {
+    const profile = await new EmployeeProfileSnapshotAdapter(this.c.env.DB).find({
       employeeId: employee.id,
       effectiveOn,
     })

@@ -1,3 +1,4 @@
+import { SystemD1ProposalAdapter } from "@system/infrastructure/adapters/workflow/system-d1-proposal.adapter"
 import { D1CompanyResourceRepository } from "@/contexts/company/infrastructure/repositories/core/d1-company-resource.repository"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/domain/definitions/company-organization-identity.definition"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
@@ -17,7 +18,6 @@ import { ReviewWorkflowAdapter } from "@/contexts/performance-review/infrastruct
 import type { ReviewSheetCommandInput } from "@/contexts/performance-review/domain/values/review-command.value"
 import { CanonicalSystemJsonValue } from "@system/domain/values/audit/canonical-system-json.value"
 import { ProposalDigestValue } from "@system/domain/values/workflow/proposal-digest.value"
-import { openSystemProposals } from "@system/interface/operations/open-system-proposals"
 
 export async function reviewFixture() {
   const fixture = await createGovernanceTaskTestContext(await createLocalD1Database())
@@ -164,7 +164,7 @@ export async function reviewFixture() {
   const target = async () => {
     const current = await new ReviewSheetRepository(actor).find(sheet.id)
     if (!current?.data.approval) throw new Error("approval missing")
-    const proposal = await openSystemProposals({
+    const proposal = await new SystemD1ProposalAdapter({
       ...actor,
       visibleCompletionOperationKeys: [...REVIEW_COMPLETION_KEYS],
     }).findByNumber(current.data.approval.number)

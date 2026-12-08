@@ -1,4 +1,5 @@
-import { listCompanyPersonnelActionRequests } from "@/contexts/company/interface/operations/list-company-personnel-action-requests"
+import { PersonnelActionRequestLedgerAdapter } from "@/contexts/company/infrastructure/adapters/employee-lifecycle/personnel-action-request-ledger.adapter"
+import { ReadSystemWorkflowReferencesAdapter } from "@system/infrastructure/adapters/workflow/read-system-workflow-references.adapter"
 import { openCompanyEmployeeDirectory } from "@/contexts/company/interface/operations/open-company-employee-directory"
 import type {
   PersonnelActionRequestRecord,
@@ -9,7 +10,6 @@ import type { EmployeeId } from "@/contexts/company/domain/definitions/workforce
 import type { Context } from "@/bindings"
 import type { CompanySessionValue } from "@/contexts/company/domain/values/company-session.value"
 import { UnexpectedError } from "@/lib/errors"
-import { readSystemWorkflowReferences } from "@system/interface/operations/read-system-workflow-references"
 
 type Filters = Readonly<{
   targetEmployeeCode?: string
@@ -28,21 +28,18 @@ export class ListPersonnelActionRequests {
     filters: Filters,
   ): Promise<ReadonlyArray<PersonnelActionRequestRecord> | UnexpectedError> {
     try {
-      const rows = await listCompanyPersonnelActionRequests(this.c.env.DB)
+      const rows = await new PersonnelActionRequestLedgerAdapter(this.c.env.DB).list()
       if (rows instanceof Error) {
         return new UnexpectedError("人事変更申請の一覧を取得できません", { cause: rows })
       }
-      const workflows = await readSystemWorkflowReferences(
-        {
-          env: { DB: this.c.env.DB },
-        },
-        {
-          numbers: rows.map((row) => row.application_id),
-          actorAccountId: session.accountId,
-          includeAll: session.hasPermission("employee:lifecycle:read:all"),
-          at: new Date(this.c.env.NOW ?? Date.now()),
-        },
-      )
+      const workflows = await new ReadSystemWorkflowReferencesAdapter({
+        env: { DB: this.c.env.DB },
+      }).readSystemWorkflowReferences({
+        numbers: rows.map((row) => row.application_id),
+        actorAccountId: session.accountId,
+        includeAll: session.hasPermission("employee:lifecycle:read:all"),
+        at: new Date(this.c.env.NOW ?? Date.now()),
+      })
       if (workflows instanceof Error) {
         return new UnexpectedError("人事変更申請の一覧を取得できません", { cause: workflows })
       }

@@ -1,3 +1,4 @@
+import { SystemHumanOperationAuthorizationAdapter } from "@system/infrastructure/adapters/iam/system-human-operation-authorization.adapter"
 import { isEmploymentEmployerReferenceInvalid } from "@/contexts/company/infrastructure/adapters/employee-lifecycle/lib/is-employment-employer-reference-invalid"
 import { D1CompanyResourceRepository } from "@/contexts/company/infrastructure/repositories/core/d1-company-resource.repository"
 import { restoreCalendarDate } from "@/contexts/company/domain/definitions/restore-calendar-date.definition"
@@ -30,7 +31,6 @@ import type { ProposalDigest } from "@system/domain/schemas/workflow/system-case
 import { SystemD1AuthorizedExecutionAdapter } from "@system/infrastructure/adapters/workflow/system-d1-authorized-execution.adapter"
 import { CompanyPersonnelResourceJournalAdapter } from "@/contexts/company/infrastructure/adapters/employee-lifecycle/company-personnel-resource-journal.adapter"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/domain/definitions/company-organization-identity.definition"
-import { isSystemHumanOperationAuthorizationRejected } from "@system/interface/operations/is-system-human-operation-authorization-rejected"
 import { SystemMachineOperationAuthorizationAdapter } from "@system/infrastructure/adapters/iam/system-machine-operation-authorization.adapter"
 
 type CurrentLifecycleProjection = {
@@ -684,7 +684,7 @@ export class PersonnelActionPersistenceAdapter {
       return action
     } catch (cause) {
       if (
-        isSystemHumanOperationAuthorizationRejected(cause) ||
+        SystemHumanOperationAuthorizationAdapter.rejected(cause) ||
         SystemMachineOperationAuthorizationAdapter.rejected(cause)
       )
         return new CompanyForbiddenError("人事発令の権限を確認してください。", "forbidden")
