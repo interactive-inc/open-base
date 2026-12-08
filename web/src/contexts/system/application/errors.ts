@@ -130,6 +130,61 @@ export class ApplicationUnsupportedMediaTypeError extends ApplicationError {
   }
 }
 
+/**
+ * 失敗の表の 1 行。状態コードと文言を持つ。message か body が関数なら、その引数が失敗の値（params）になり、
+ * 作るときに渡す。body は応答へ足す項目で、値の決まった項目は関数にしない。
+ */
+export type ErrorCatalogEntry = Readonly<{
+  status: ApplicationErrorStatus
+  message: string | ((params: never) => string)
+  body?: Readonly<Record<string, unknown>> | ((params: never) => Readonly<Record<string, unknown>>)
+}>
+
+export type ErrorCatalog = Readonly<Record<string, ErrorCatalogEntry>>
+
+export type ErrorCatalogParams<E> = E extends { message: (params: infer P) => string }
+  ? P
+  : E extends { body: (params: infer P) => unknown }
+    ? P
+    : undefined
+
+export type ErrorCatalogArgs<E> =
+  ErrorCatalogParams<E> extends undefined
+    ? [options?: ApplicationErrorOptions]
+    : [params: ErrorCatalogParams<E>, options?: ApplicationErrorOptions]
+
+/**
+ * 表から作る失敗の土台。コンテキストごとに 1 つ継ぎ、失敗ごとの class を作らない。表の鍵が失敗を 1 つに決める。
+ * 応答の符号は鍵の「:」の前で、同じ符号を複数の場面が返すときに「符号:場面」と書く。
+ * name に鍵が入るので、ログと障害の通知でも 1 件ずつ見分けられる。
+ */
+export abstract class CatalogError<
+  C extends ErrorCatalog,
+  K extends keyof C & string,
+> extends ApplicationError {
+  readonly key: K
+  readonly params: ErrorCatalogParams<C[K]>
+
+  protected constructor(name: string, catalog: C, key: K, args: ErrorCatalogArgs<C[K]>) {
+    const entry: ErrorCatalogEntry = catalog[key]
+    const takesParams = typeof entry.message === "function" || typeof entry.body === "function"
+    const params: unknown = takesParams ? args[0] : undefined
+    const options = (takesParams ? args[1] : args[0]) as ApplicationErrorOptions | undefined
+    const message =
+      typeof entry.message === "function"
+        ? (entry.message as (params: unknown) => string)(params)
+        : entry.message
+    const body =
+      typeof entry.body === "function"
+        ? (entry.body as (params: unknown) => Readonly<Record<string, unknown>>)(params)
+        : entry.body
+    super(entry.status, { error: key.split(":")[0] ?? key, message, ...body }, options)
+    this.key = key
+    this.params = params as ErrorCatalogParams<C[K]>
+    this.name = `${name}(${key})`
+  }
+}
+
 export class IamAccountNotFoundApplicationError extends ApplicationNotFoundError {
   constructor(cause?: unknown) {
     super(
