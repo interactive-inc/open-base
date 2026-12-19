@@ -1,3 +1,5 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import { CompanyEmployeeDirectoryReadAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
 import { EmployeeEntity } from "@/contexts/company/workforce/domain/entities/employee.entity"
@@ -20,19 +22,18 @@ export class EmployeeRepository {
     if (props.id !== undefined) {
       // 接続済みの従業員は公開履歴、未接続の従業員は接続までの原記録である表から読む。
       try {
-        const row = await this.c.env.DB.prepare(
-          `${companyEmployeeProfileSql()}
+        const row = await toD1Statement(
+          this.c.env.DB,
+          sql`${companyEmployeeProfileSql(props.asOf)}
            SELECT id, official_name AS officialName, employee_code AS employeeCode, email, phone
-           FROM employee_profiles WHERE id = ?2`,
-        )
-          .bind(props.asOf, props.id)
-          .first<{
-            id: string
-            officialName: string | null
-            employeeCode: string | null
-            email: string | null
-            phone: string | null
-          }>()
+           FROM employee_profiles WHERE id = ${props.id}`,
+        ).first<{
+          id: string
+          officialName: string | null
+          employeeCode: string | null
+          email: string | null
+          phone: string | null
+        }>()
         if (row === null) return null
         return EmployeeEntity.restore({
           id: props.id,

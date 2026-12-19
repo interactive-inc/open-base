@@ -1,3 +1,6 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { employeeLifecycleRevisions } from "@/database/schema/company/personnel/employee-lifecycle"
+import { sql } from "drizzle-orm"
 import { companyEmploymentStateSql } from "@/contexts/company/employment/interface/queries/company-employment-state-sql"
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
 import {
@@ -57,9 +60,6 @@ function contains(row: { starts_on: string; ends_on: string | null }, asOf: stri
   return row.starts_on <= asOf && (row.ends_on === null || asOf < row.ends_on)
 }
 
-function placeholders(ids: ReadonlyArray<EmployeeId>): string {
-  return ids.map((_, index) => `?${index + 1}`).join(", ")
-}
 type Context = CompanyContext
 
 export class EmployeeLifecycleReadAdapter {
@@ -73,25 +73,28 @@ export class EmployeeLifecycleReadAdapter {
   ): Promise<ReadonlyMap<EmployeeId, EmployeeLifecycleState> | CompanyOperationError> {
     const ids = [...new Set(employeeIds)]
     if (ids.length === 0) return new Map()
-    const idList = placeholders(ids)
+    const idList = sql.join(
+      ids.map((id) => sql`${id}`),
+      sql`, `,
+    )
 
     try {
       const [employeeRows, employmentRows, statusRows, assignmentRows, responsibilityRows] =
         await Promise.all([
-          this.c.env.DB.prepare(
-            `${companyEmploymentStateSql()} SELECT employee.id, employee.employee_code AS code,
+          toD1Statement(
+            this.c.env.DB,
+            sql`${companyEmploymentStateSql(asOf)} SELECT employee.id, employee.employee_code AS code,
                       COALESCE(revision.revision, 0) AS employee_revision,
                       COALESCE((SELECT revision FROM company_organization_lifecycle_states WHERE id = 1), 0)
                         AS organization_revision
                FROM current_employees AS employee
-               LEFT JOIN company_employee_lifecycle_revisions AS revision
+               LEFT JOIN ${employeeLifecycleRevisions} AS revision
                  ON revision.employee_id = employee.id
-               WHERE employee.id IN (SELECT value FROM json_each(?2))`,
-          )
-            .bind(asOf, JSON.stringify(ids))
-            .all<EmployeeRow>(),
-          this.c.env.DB.prepare(
-            `SELECT current.period_id, current.employee_id, current.starts_on, current.ends_on
+               WHERE employee.id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
+          ).all<EmployeeRow>(),
+          toD1Statement(
+            this.c.env.DB,
+            sql`SELECT current.period_id, current.employee_id, current.starts_on, current.ends_on
                FROM company_employment_period_versions AS current
                WHERE current.employee_id IN (${idList})
                  AND current.revision = (
@@ -100,11 +103,10 @@ export class EmployeeLifecycleReadAdapter {
                    WHERE candidate.period_id = current.period_id
                  )
                  AND current.is_void = 0`,
-          )
-            .bind(...ids)
-            .all<EmploymentRow>(),
-          this.c.env.DB.prepare(
-            `SELECT current.period_id, current.employment_period_id, current.employee_id,
+          ).all<EmploymentRow>(),
+          toD1Statement(
+            this.c.env.DB,
+            sql`SELECT current.period_id, current.employment_period_id, current.employee_id,
                       current.status, current.starts_on, current.ends_on
                FROM company_employee_status_period_versions AS current
                WHERE current.employee_id IN (${idList})
@@ -114,11 +116,10 @@ export class EmployeeLifecycleReadAdapter {
                    WHERE candidate.period_id = current.period_id
                  )
                  AND current.is_void = 0`,
-          )
-            .bind(...ids)
-            .all<StatusRow>(),
-          this.c.env.DB.prepare(
-            `SELECT current.period_id, current.employment_id AS employment_period_id,
+          ).all<StatusRow>(),
+          toD1Statement(
+            this.c.env.DB,
+            sql`SELECT current.period_id, current.employment_id AS employment_period_id,
                       current.employee_id, current.organization_unit_id,
                       (
                         SELECT unit.code
@@ -166,11 +167,10 @@ export class EmployeeLifecycleReadAdapter {
                    WHERE candidate.period_id = current.period_id
                  )
                  AND current.is_void = 0`,
-          )
-            .bind(...ids)
-            .all<AssignmentRow>(),
-          this.c.env.DB.prepare(
-            `SELECT current.period_id, current.employment_id AS employment_period_id,
+          ).all<AssignmentRow>(),
+          toD1Statement(
+            this.c.env.DB,
+            sql`SELECT current.period_id, current.employment_id AS employment_period_id,
                       current.employee_id, current.organization_unit_id,
                       (
                         SELECT unit.code
@@ -197,9 +197,7 @@ export class EmployeeLifecycleReadAdapter {
                    WHERE candidate.period_id = current.period_id
                  )
                  AND current.is_void = 0`,
-          )
-            .bind(...ids)
-            .all<ResponsibilityRow>(),
+          ).all<ResponsibilityRow>(),
         ])
       const states = new Map<EmployeeId, EmployeeLifecycleState>()
 

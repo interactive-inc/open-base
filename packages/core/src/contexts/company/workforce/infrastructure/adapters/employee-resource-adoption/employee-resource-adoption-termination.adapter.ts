@@ -1,3 +1,5 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 import { employmentChanges } from "@/database/statements/company/employment/employment-changes"
 import { lifecycleChanges } from "@/database/statements/company/personnel/lifecycle-changes"
 
@@ -11,26 +13,28 @@ export class EmployeeResourceAdoptionTerminationAdapter {
 
   prepare(payload: string): ReadonlyArray<D1PreparedStatement> {
     return [
-      this.c
-        .prepare(`SELECT CASE WHEN NOT EXISTS (
-        SELECT 1 FROM json_each(?1) AS employee
+      toD1Statement(
+        this.c,
+        sql`SELECT CASE WHEN NOT EXISTS (
+        SELECT 1 FROM json_each(${payload}) AS employee
         WHERE json_type(employee.value, '$.termination') = 'object' AND NOT EXISTS (
           SELECT 1 FROM company_personnel_actions AS original
           WHERE original.id = json_extract(employee.value, '$.termination.previousActionId')
             AND original.employee_id = json_extract(employee.value, '$.employeeId')
             AND original.kind = 'initial_state'
         )
-      ) THEN 1 ELSE json_extract('', '$') END`)
-        .bind(payload),
-      lifecycleChanges.prepareRecordTermination(this.c).bind(payload),
-      employmentChanges.prepareEndEmploymentPeriod(this.c).bind(payload),
-      lifecycleChanges.prepareEndEmployeeStatus(this.c).bind(payload),
-      lifecycleChanges.prepareAdvanceTerminationRevision(this.c).bind(payload),
-      this.c
-        .prepare(`SELECT CASE WHEN changes() = (
-        SELECT count(*) FROM json_each(?1) WHERE json_type(value, '$.termination') = 'object'
-      ) THEN 1 ELSE json_extract('', '$') END`)
-        .bind(payload),
+      ) THEN 1 ELSE json_extract('', '$') END`,
+      ),
+      toD1Statement(this.c, lifecycleChanges.recordTermination(payload)),
+      toD1Statement(this.c, employmentChanges.endEmploymentPeriod(payload)),
+      toD1Statement(this.c, lifecycleChanges.endEmployeeStatus(payload)),
+      toD1Statement(this.c, lifecycleChanges.advanceTerminationRevision(payload)),
+      toD1Statement(
+        this.c,
+        sql`SELECT CASE WHEN changes() = (
+        SELECT count(*) FROM json_each(${payload}) WHERE json_type(value, '$.termination') = 'object'
+      ) THEN 1 ELSE json_extract('', '$') END`,
+      ),
     ]
   }
 }

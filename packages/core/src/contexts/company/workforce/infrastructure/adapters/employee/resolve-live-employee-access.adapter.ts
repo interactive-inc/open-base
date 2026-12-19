@@ -1,3 +1,5 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
 import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
@@ -57,16 +59,15 @@ export class ResolveLiveEmployeeAccessAdapter {
     }
 
     try {
-      const states = await this.c.env.DB.prepare(
-        `${companyEmploymentStateSql()}
+      const states = await toD1Statement(
+        this.c.env.DB,
+        sql`${companyEmploymentStateSql(businessDate)}
          SELECT employee_id, status, employment_starts_on, employment_ends_on,
                 status_starts_on, status_ends_on
          FROM current_employment_states
-         WHERE employee_id IN (SELECT value FROM json_each(?2))
+         WHERE employee_id IN (SELECT value FROM json_each(${JSON.stringify([...new Set(employeeIds)])}))
          ORDER BY employee_id, employment_id, status_period_id`,
-      )
-        .bind(businessDate, JSON.stringify([...new Set(employeeIds)]))
-        .all<EmploymentStateRow>()
+      ).all<EmploymentStateRow>()
       if (!states.success) return this.unavailable()
       const results = new Map<EmployeeId, LiveEmployeeAccess | null>(
         employeeIds.map((id) => [id, null]),

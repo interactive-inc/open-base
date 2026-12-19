@@ -1,3 +1,9 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import {
+  companyOrganizations,
+  companyResourceRevisions,
+} from "@/database/schema/company/revision/journal"
+import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { CompanyChangeRecordEntity } from "@/contexts/company/revision/domain/entities/company-change-record.entity"
 import { CompanySnapshotRevisionError } from "@/contexts/company/kernel/domain/errors"
@@ -26,33 +32,25 @@ export class CompanyChangeFeedRepository {
   async list(props: Props) {
     try {
       const pages = await this.c.batch([
-        this.c
-          .prepare("SELECT revision FROM company_organizations WHERE id = ?")
-          .bind(props.organizationId),
-        this.c
-          .prepare(`SELECT organization_revision, resource_type, resource_id, revision,
+        toD1Statement(
+          this.c,
+          sql`SELECT revision FROM ${companyOrganizations} WHERE id = ${props.organizationId}`,
+        ),
+        toD1Statement(
+          this.c,
+          sql`SELECT organization_revision, resource_type, resource_id, revision,
             command_id, actor_account_id, reason, evidence_references_json, corrects_revision, state,
             effective_from, effective_to, recorded_at
-          FROM company_resource_revisions
-          WHERE organization_id = ?1
-            AND organization_revision <= coalesce(?2, (SELECT revision FROM company_organizations WHERE id = ?1))
-            AND (resource_type IN (SELECT value FROM json_each(?7))
-              OR resource_type NOT IN (SELECT value FROM json_each(?8)))
-            AND (organization_revision > ?3 OR (
-              organization_revision = ?3 AND ?4 IS NOT NULL AND
-              (resource_type > ?4 OR (resource_type = ?4 AND (resource_id > ?5 OR (resource_id = ?5 AND revision > ?6))))))
-          ORDER BY organization_revision, resource_type, resource_id, revision LIMIT ?9`)
-          .bind(
-            props.organizationId,
-            props.throughRevision,
-            props.afterRevision,
-            props.afterType,
-            props.afterId,
-            props.afterResourceRevision,
-            JSON.stringify(props.visibleTypes ?? companyResourceTypes),
-            JSON.stringify(companyResourceTypes),
-            props.limit + 1,
-          ),
+          FROM ${companyResourceRevisions}
+          WHERE organization_id = ${props.organizationId}
+            AND organization_revision <= coalesce(${props.throughRevision}, (SELECT revision FROM ${companyOrganizations} WHERE id = ${props.organizationId}))
+            AND (resource_type IN (SELECT value FROM json_each(${JSON.stringify(props.visibleTypes ?? companyResourceTypes)}))
+              OR resource_type NOT IN (SELECT value FROM json_each(${JSON.stringify(companyResourceTypes)})))
+            AND (organization_revision > ${props.afterRevision} OR (
+              organization_revision = ${props.afterRevision} AND ${props.afterType} IS NOT NULL AND
+              (resource_type > ${props.afterType} OR (resource_type = ${props.afterType} AND (resource_id > ${props.afterId} OR (resource_id = ${props.afterId} AND revision > ${props.afterResourceRevision}))))))
+          ORDER BY organization_revision, resource_type, resource_id, revision LIMIT ${props.limit + 1}`,
+        ),
       ])
       const organization = z
         .array(z.object({ revision: z.number().int().nonnegative() }))

@@ -1,3 +1,7 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { employees } from "@/database/schema/company/workforce/employee"
+import { companyWorkforceResourceBindings } from "@/database/schema/company/workforce/resource-bindings"
+import { sql } from "drizzle-orm"
 import { profileChanges } from "@/database/statements/company/profile/profile-changes"
 import { openCompanyEmploymentResourceProjection } from "@/contexts/company/employment/interface/operations/open-company-employment-resource-projection"
 import { isCanonicalEmployeeText } from "@/contexts/company/kernel/domain/definitions/is-canonical-employee-text.definition"
@@ -69,11 +73,12 @@ export class CompanyWorkforceResourceProjectionAdapter {
     }
     for (const employeeId of revisions.keys()) {
       statements.push(
-        this.c
-          .prepare(`UPDATE company_workforce_resource_bindings
-        SET lifecycle_revision = (SELECT revision FROM company_employee_lifecycle_revisions WHERE employee_id = ?1)
-        WHERE employee_id = ?1`)
-          .bind(employeeId),
+        toD1Statement(
+          this.c,
+          sql`UPDATE ${companyWorkforceResourceBindings}
+        SET lifecycle_revision = (SELECT revision FROM company_employee_lifecycle_revisions WHERE employee_id = ${employeeId})
+        WHERE employee_id = ${employeeId}`,
+        ),
       )
     }
     return statements
@@ -162,22 +167,24 @@ export class CompanyWorkforceResourceProjectionAdapter {
       // 終了・取消済みの既存の対応は保全し、新しい対応は保存時点でも未削除のAccountだけに作る。
       const historical = resource.state === "void" || resource.effectiveTo !== null
       statements.push(
-        this.c
-          .prepare(`SELECT CASE WHEN EXISTS (
-          SELECT 1 FROM system_accounts WHERE id = ?1 AND closed_at IS NULL
-        ) OR (?3 = 1 AND EXISTS (
-          SELECT 1 FROM company_account_employee_links WHERE account_id = ?1 AND employee_id = ?2
-        )) THEN 1 ELSE json_extract('{}', 'company account link account is closed') END AS ok`)
-          .bind(accountId, employeeId, Number(historical)),
+        toD1Statement(
+          this.c,
+          sql`SELECT CASE WHEN EXISTS (
+          SELECT 1 FROM system_accounts WHERE id = ${accountId} AND closed_at IS NULL
+        ) OR (${Number(historical)} = 1 AND EXISTS (
+          SELECT 1 FROM company_account_employee_links WHERE account_id = ${accountId} AND employee_id = ${employeeId}
+        )) THEN 1 ELSE json_extract('{}', 'company account link account is closed') END AS ok`,
+        ),
       )
       if (historical) continue
       statements.push(
-        profileChanges.prepareLinkEmployee(this.c).bind(accountId, employeeId),
-        this.c
-          .prepare(`SELECT CASE WHEN EXISTS (
-          SELECT 1 FROM company_account_employee_links WHERE account_id = ?1 AND employee_id = ?2)
-          THEN 1 ELSE json_extract('', '$') END AS ok`)
-          .bind(accountId, employeeId),
+        toD1Statement(this.c, profileChanges.linkEmployee({ accountId, employeeId })),
+        toD1Statement(
+          this.c,
+          sql`SELECT CASE WHEN EXISTS (
+          SELECT 1 FROM company_account_employee_links WHERE account_id = ${accountId} AND employee_id = ${employeeId})
+          THEN 1 ELSE json_extract('', '$') END AS ok`,
+        ),
       )
     }
     return statements
@@ -212,27 +219,27 @@ export class CompanyWorkforceResourceProjectionAdapter {
   ): ReadonlyArray<D1PreparedStatement> {
     if (resource.state === "void") return []
     return [
-      this.c
-        .prepare(`UPDATE company_employees
-      SET official_name = ?1, email = ?2, phone = ?3, updated_at = max(updated_at, ?4)
+      toD1Statement(
+        this.c,
+        sql`UPDATE ${employees}
+      SET official_name = ${resource.readText("officialName")}, email = ${resource.readNullableText("email") ?? null}, phone = ${resource.readNullableText("phone") ?? null}, updated_at = max(updated_at, ${recordedAt})
       WHERE id IN (
-        SELECT binding.employee_id FROM company_workforce_resource_bindings AS binding
+        SELECT binding.employee_id FROM ${companyWorkforceResourceBindings} AS binding
         JOIN company_resource_heads AS employee ON employee.organization_id = binding.organization_id
           AND employee.resource_type = 'employee' AND employee.resource_id = binding.resource_id
-        WHERE binding.resource_type = 'employee' AND binding.organization_id = ?5
-          AND json_extract(employee.attributes_json, '$.personId') = ?6
-      )`)
-        .bind(
-          resource.readText("officialName"),
-          resource.readNullableText("email") ?? null,
-          resource.readNullableText("phone") ?? null,
-          recordedAt,
-          resource.organizationId,
-          resource.id,
-        ),
-      profileChanges
-        .prepareRenameAccountProfile(this.c)
-        .bind(resource.readText("officialName"), recordedAt, resource.organizationId, resource.id),
+        WHERE binding.resource_type = 'employee' AND binding.organization_id = ${resource.organizationId}
+          AND json_extract(employee.attributes_json, '$.personId') = ${resource.id}
+      )`,
+      ),
+      toD1Statement(
+        this.c,
+        profileChanges.renameAccountProfile({
+          displayName: resource.readText("officialName"),
+          updatedAt: recordedAt,
+          organizationId: resource.organizationId,
+          personId: resource.id,
+        }),
+      ),
     ]
   }
 
@@ -241,11 +248,11 @@ export class CompanyWorkforceResourceProjectionAdapter {
     firstStagedRevision: number,
     recordedAt: number,
   ): Promise<ReadonlyArray<D1PreparedStatement> | Error> {
-    const binding = await this.c
-      .prepare(`SELECT organization_id, resource_revision FROM company_workforce_resource_bindings
-      WHERE resource_type = 'employee' AND resource_id = ?1`)
-      .bind(resource.id)
-      .first<{ organization_id: string; resource_revision: number }>()
+    const binding = await toD1Statement(
+      this.c,
+      sql`SELECT organization_id, resource_revision FROM ${companyWorkforceResourceBindings}
+      WHERE resource_type = 'employee' AND resource_id = ${resource.id}`,
+    ).first<{ organization_id: string; resource_revision: number }>()
     if (
       (binding === null && firstStagedRevision !== 1) ||
       (binding !== null &&
@@ -256,53 +263,52 @@ export class CompanyWorkforceResourceProjectionAdapter {
     }
     if (resource.state === "void") {
       return [
-        this.c
-          .prepare(`UPDATE company_workforce_resource_bindings SET resource_revision = ?1
-          WHERE resource_type = 'employee' AND resource_id = ?2 AND organization_id = ?3`)
-          .bind(resource.revision, resource.id, resource.organizationId),
+        toD1Statement(
+          this.c,
+          sql`UPDATE ${companyWorkforceResourceBindings} SET resource_revision = ${resource.revision}
+          WHERE resource_type = 'employee' AND resource_id = ${resource.id} AND organization_id = ${resource.organizationId}`,
+        ),
       ]
     }
     const statements: D1PreparedStatement[] = []
     if (binding === null) {
       statements.push(
-        this.c
-          .prepare(`INSERT INTO company_employees
+        toD1Statement(
+          this.c,
+          sql`INSERT INTO ${employees}
         (id, official_name, employee_code, email, phone, created_at, updated_at)
-        SELECT ?1, json_extract(person.attributes_json, '$.officialName'), ?2,
-          json_extract(person.attributes_json, '$.email'), json_extract(person.attributes_json, '$.phone'), ?3, ?3
+        SELECT ${resource.id}, json_extract(person.attributes_json, '$.officialName'), ${resource.readNullableText("employeeCode") ?? null},
+          json_extract(person.attributes_json, '$.email'), json_extract(person.attributes_json, '$.phone'), ${recordedAt}, ${recordedAt}
         FROM company_resource_heads AS person
-        WHERE person.organization_id = ?4 AND person.resource_type = 'person'
-          AND person.resource_id = ?5 AND person.state = 'active'`)
-          .bind(
-            resource.id,
-            resource.readNullableText("employeeCode") ?? null,
-            recordedAt,
-            resource.organizationId,
-            resource.readText("personId"),
-          ),
+        WHERE person.organization_id = ${resource.organizationId} AND person.resource_type = 'person'
+          AND person.resource_id = ${resource.readText("personId")} AND person.state = 'active'`,
+        ),
       )
       statements.push(abortWhenPreviousStatementChangedNoRows(this.c))
       statements.push(
-        this.c
-          .prepare(`INSERT INTO company_workforce_resource_bindings
+        toD1Statement(
+          this.c,
+          sql`INSERT INTO ${companyWorkforceResourceBindings}
         (resource_type, resource_id, organization_id, employee_id, resource_revision, lifecycle_revision, last_action_id)
-        VALUES ('employee', ?1, ?2, ?1, ?3, 0, NULL)`)
-          .bind(resource.id, resource.organizationId, resource.revision),
+        VALUES ('employee', ${resource.id}, ${resource.organizationId}, ${resource.id}, ${resource.revision}, 0, NULL)`,
+        ),
       )
       return statements
     }
     statements.push(
-      this.c
-        .prepare(`UPDATE company_employees SET employee_code = ?1, updated_at = max(updated_at, ?2)
-      WHERE id = ?3`)
-        .bind(resource.readNullableText("employeeCode") ?? null, recordedAt, resource.id),
+      toD1Statement(
+        this.c,
+        sql`UPDATE ${employees} SET employee_code = ${resource.readNullableText("employeeCode") ?? null}, updated_at = max(updated_at, ${recordedAt})
+      WHERE id = ${resource.id}`,
+      ),
     )
     statements.push(abortWhenPreviousStatementChangedNoRows(this.c))
     statements.push(
-      this.c
-        .prepare(`UPDATE company_workforce_resource_bindings SET resource_revision = ?1
-      WHERE resource_type = 'employee' AND resource_id = ?2 AND organization_id = ?3`)
-        .bind(resource.revision, resource.id, resource.organizationId),
+      toD1Statement(
+        this.c,
+        sql`UPDATE ${companyWorkforceResourceBindings} SET resource_revision = ${resource.revision}
+      WHERE resource_type = 'employee' AND resource_id = ${resource.id} AND organization_id = ${resource.organizationId}`,
+      ),
     )
     return statements
   }

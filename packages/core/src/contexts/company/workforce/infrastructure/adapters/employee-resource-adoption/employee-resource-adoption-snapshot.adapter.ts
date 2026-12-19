@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { EmployeeResourceAdoptionSnapshotValue } from "@/contexts/company/workforce/domain/values/employee-resource-adoption-snapshot.value"
 import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
 import { EMPLOYEE_RESOURCE_ADOPTION_BATCH_MAX_BYTES } from "@/contexts/company/workforce/domain/catalogs/employee-resource-adoption-batch-limit.catalog"
@@ -13,10 +15,10 @@ export class EmployeeResourceAdoptionSnapshotAdapter {
 
   async find(employeeId: string): Promise<EmployeeResourceAdoptionSnapshotValue | null | Error> {
     try {
-      const row = await this.c
-        .prepare(employeeResourceAdoptionSnapshotSql())
-        .bind(employeeId)
-        .first<{ snapshot_json: string }>()
+      const row = await toD1Statement(
+        this.c,
+        employeeResourceAdoptionSnapshotSql({ scope: "one", employeeId }),
+      ).first<{ snapshot_json: string }>()
       if (row === null) return null
       return EmployeeResourceAdoptionSnapshotValue.create(row.snapshot_json)
     } catch (cause) {
@@ -25,11 +27,12 @@ export class EmployeeResourceAdoptionSnapshotAdapter {
   }
 
   prepareGuard(snapshot: EmployeeResourceAdoptionSnapshotValue): D1PreparedStatement {
-    return this.c
-      .prepare(`SELECT CASE WHEN coalesce((
-      ${employeeResourceAdoptionSnapshotSql()}
-    ), '') = ?2 THEN 1 ELSE json_extract('', '$') END`)
-      .bind(snapshot.props.value.employee.id, snapshot.props.sourceJson)
+    return toD1Statement(
+      this.c,
+      sql`SELECT CASE WHEN coalesce((
+      ${employeeResourceAdoptionSnapshotSql({ scope: "one", employeeId: snapshot.props.value.employee.id })}
+    ), '') = ${snapshot.props.sourceJson} THEN 1 ELSE json_extract('', '$') END`,
+    )
   }
 
   /** 合計の上限は既定値を使う。上限の判定そのものを小さい値で確かめる場合だけ指定する。 */
@@ -38,13 +41,13 @@ export class EmployeeResourceAdoptionSnapshotAdapter {
     maxBatchBytes: number = EMPLOYEE_RESOURCE_ADOPTION_BATCH_MAX_BYTES,
   ): Promise<ReadonlyArray<EmployeeResourceAdoptionSnapshotValue> | Error> {
     try {
-      const rows = await this.c
-        .prepare(`WITH snapshots AS MATERIALIZED (${employeeResourceAdoptionSnapshotSql("batch")}),
+      const rows = await toD1Statement(
+        this.c,
+        sql`WITH snapshots AS MATERIALIZED (${employeeResourceAdoptionSnapshotSql({ scope: "batch", employeeIdsJson: JSON.stringify(employeeIds) })}),
           total AS (SELECT coalesce(sum(length(CAST(snapshot_json AS BLOB))), 0) AS bytes FROM snapshots)
-          SELECT CASE WHEN total.bytes <= ?2 THEN snapshot_json ELSE NULL END AS snapshot_json
-          FROM snapshots CROSS JOIN total`)
-        .bind(JSON.stringify(employeeIds), maxBatchBytes)
-        .all<{ snapshot_json: string | null }>()
+          SELECT CASE WHEN total.bytes <= ${maxBatchBytes} THEN snapshot_json ELSE NULL END AS snapshot_json
+          FROM snapshots CROSS JOIN total`,
+      ).all<{ snapshot_json: string | null }>()
       const snapshots: EmployeeResourceAdoptionSnapshotValue[] = []
       for (const row of rows.results) {
         if (row.snapshot_json === null)
@@ -63,12 +66,13 @@ export class EmployeeResourceAdoptionSnapshotAdapter {
   }
 
   prepareBatchGuard(payload: string): D1PreparedStatement {
-    return this.c
-      .prepare(`SELECT CASE WHEN (
-      SELECT count(*) FROM json_each(?1) AS expected WHERE coalesce((
-        ${employeeResourceAdoptionSnapshotSql("guard")}
+    return toD1Statement(
+      this.c,
+      sql`SELECT CASE WHEN (
+      SELECT count(*) FROM json_each(${payload}) AS expected WHERE coalesce((
+        ${employeeResourceAdoptionSnapshotSql({ scope: "guard" })}
       ), '') = json_extract(expected.value, '$.sourceJson')
-    ) = json_array_length(?1) THEN 1 ELSE json_extract('', '$') END`)
-      .bind(payload)
+    ) = json_array_length(${payload}) THEN 1 ELSE json_extract('', '$') END`,
+    )
   }
 }

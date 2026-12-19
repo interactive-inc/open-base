@@ -1,3 +1,11 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import {
+  auditBatchDecisions,
+  auditEventEmployeeContexts,
+  auditLogs,
+} from "@/database/schema/company/audit/audit"
+import { companyAuditEventAppends } from "@/database/schema/company/audit/audit-appends"
+import { sql, type SQL } from "drizzle-orm"
 import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import { zEmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id-validation.definition"
 import type {
@@ -43,6 +51,8 @@ FROM company_audit_events event
 LEFT JOIN company_audit_event_employee_contexts employee_context
   ON employee_context.audit_event_id = event.id`
 const AUDIT_EVENT_SOURCE = `(${AUDIT_EVENT_RELATION}) company_audit_event_details`
+// 監査の SQL 断片は、この file の固定の文字列だけから組んで埋め込む。値を含まない。
+const AUDIT_EVENT_SOURCE_SQL = sql.raw(AUDIT_EVENT_SOURCE)
 
 const SEARCH_MAX_LIMIT = 100
 const SEARCH_SUMMARY_WIRE_BUDGET_BYTES = 4 * 1024 * 1024
@@ -955,15 +965,29 @@ async function auditFilterFingerprint(filters: AuditEventFilters): Promise<strin
   return bytesToBase64Url(digest.slice(0, 16))
 }
 
-type SqlParts = { clauses: string[]; bindings: Array<string | number> }
+type SqlParts = { clauses: SQL[] }
+type AuditFilterColumn =
+  | "actor_account_id"
+  | "action"
+  | "target_type"
+  | "target_id"
+  | "outcome"
+  | "created_at"
+  | "id"
+type AuditFilterOperator = "=" | ">=" | "<" | "<="
 
-function addBoundClause(parts: SqlParts, column: string, operator: string, value: string | number) {
-  parts.bindings.push(value)
-  parts.clauses.push(`${column} ${operator} ?${parts.bindings.length}`)
+function addBoundClause(
+  parts: SqlParts,
+  column: AuditFilterColumn,
+  operator: AuditFilterOperator,
+  value: string | number,
+) {
+  // 演算子は上の固定の型だけを受け付ける。
+  parts.clauses.push(sql`${sql.identifier(column)} ${sql.raw(operator)} ${value}`)
 }
 
 function filterSql(filters: AuditEventFilters): SqlParts {
-  const parts: SqlParts = { clauses: [], bindings: [] }
+  const parts: SqlParts = { clauses: [] }
 
   if (filters.actorAccountId !== undefined) {
     addBoundClause(parts, "actor_account_id", "=", filters.actorAccountId)
@@ -983,13 +1007,9 @@ function filterSql(filters: AuditEventFilters): SqlParts {
 }
 
 function addCursorClause(parts: SqlParts, cursor: KeysetPosition): void {
-  const comparison = cursor.direction === "next" ? "<" : ">"
-  const createdAtFirst = parts.bindings.push(cursor.createdAt)
-  const createdAtSecond = parts.bindings.push(cursor.createdAt)
-  const id = parts.bindings.push(cursor.id)
+  const comparison = cursor.direction === "next" ? sql`<` : sql`>`
   parts.clauses.push(
-    `(created_at ${comparison} ?${createdAtFirst} OR ` +
-      `(created_at = ?${createdAtSecond} AND id ${comparison} ?${id}))`,
+    sql`(created_at ${comparison} ${cursor.createdAt} OR (created_at = ${cursor.createdAt} AND id ${comparison} ${cursor.id}))`,
   )
 }
 
@@ -1002,20 +1022,16 @@ function addInclusiveRangeClause(
   first: AuditCursorAnchor,
   last: AuditCursorAnchor,
 ): void {
-  const firstCreatedAt = parts.bindings.push(first[0])
-  const firstCreatedAtAgain = parts.bindings.push(first[0])
-  const firstId = parts.bindings.push(first[1])
-  const lastCreatedAt = parts.bindings.push(last[0])
-  const lastCreatedAtAgain = parts.bindings.push(last[0])
-  const lastId = parts.bindings.push(last[1])
   parts.clauses.push(
-    `(created_at < ?${firstCreatedAt} OR ` +
-      `(created_at = ?${firstCreatedAtAgain} AND id <= ?${firstId}))`,
+    sql`(created_at < ${first[0]} OR (created_at = ${first[0]} AND id <= ${first[1]}))`,
   )
   parts.clauses.push(
-    `(created_at > ?${lastCreatedAt} OR ` +
-      `(created_at = ?${lastCreatedAtAgain} AND id >= ?${lastId}))`,
+    sql`(created_at > ${last[0]} OR (created_at = ${last[0]} AND id >= ${last[1]}))`,
   )
+}
+
+function whereSql(parts: SqlParts): SQL {
+  return parts.clauses.length === 0 ? sql`` : sql`WHERE ${sql.join(parts.clauses, sql` AND `)}`
 }
 
 function summaryDescriptorSql(
@@ -1023,29 +1039,21 @@ function summaryDescriptorSql(
   ascending: boolean,
   limit: number,
   snapshotMaxId: number | null,
-): {
-  sql: string
-  bindings: ReadonlyArray<string | number>
-} {
-  const limitIndex = parts.bindings.push(limit)
+): SQL {
   const snapshotSql =
     snapshotMaxId === null
-      ? "(SELECT MAX(rowid) FROM company_audit_events)"
-      : `?${parts.bindings.push(snapshotMaxId)}`
-  const where = parts.clauses.length === 0 ? "" : `WHERE ${parts.clauses.join(" AND ")}`
-  const order = ascending ? "ASC" : "DESC"
+      ? sql`(SELECT MAX(rowid) FROM company_audit_events)`
+      : sql`${snapshotMaxId}`
+  const order = ascending ? sql`ASC` : sql`DESC`
 
-  return {
-    sql: `SELECT id, created_at, ${SUMMARY_DESCRIPTOR_LAYOUT_COLUMNS},
-                 (${SUMMARY_WIRE_BYTES_SQL}) AS wire_bytes,
-                 (${SUMMARY_TEXT_RAW_BYTES_SQL}) AS raw_bytes,
-                 (${SUMMARY_MAX_TEXT_BYTES_SQL}) AS max_text_bytes,
-                 (${SUMMARY_STORAGE_OK_SQL}) AS storage_ok,
+  return sql`SELECT id, created_at, ${sql.raw(SUMMARY_DESCRIPTOR_LAYOUT_COLUMNS)},
+                 (${sql.raw(SUMMARY_WIRE_BYTES_SQL)}) AS wire_bytes,
+                 (${sql.raw(SUMMARY_TEXT_RAW_BYTES_SQL)}) AS raw_bytes,
+                 (${sql.raw(SUMMARY_MAX_TEXT_BYTES_SQL)}) AS max_text_bytes,
+                 (${sql.raw(SUMMARY_STORAGE_OK_SQL)}) AS storage_ok,
                  ${snapshotSql} AS snapshot_max_id
-          FROM ${AUDIT_EVENT_SOURCE} ${where}
-          ORDER BY created_at ${order}, id ${order} LIMIT ?${limitIndex}`,
-    bindings: parts.bindings,
-  }
+          FROM ${AUDIT_EVENT_SOURCE_SQL} ${whereSql(parts)}
+          ORDER BY created_at ${order}, id ${order} LIMIT ${limit}`
 }
 
 function admitSummaryDescriptors(
@@ -1077,27 +1085,18 @@ function admitSummaryDescriptors(
   return admitted
 }
 
-function exportDescriptorSql(
-  parts: SqlParts,
-  limit: number,
-  wireByteBudget: number,
-): { sql: string; bindings: ReadonlyArray<string | number> } {
-  const limitIndex = parts.bindings.push(limit)
-  const wireBudgetIndex = parts.bindings.push(wireByteBudget - 2)
-  const where = parts.clauses.length === 0 ? "" : `WHERE ${parts.clauses.join(" AND ")}`
-
-  return {
-    sql: `WITH layout AS (
+function exportDescriptorSql(parts: SqlParts, limit: number, wireByteBudget: number): SQL {
+  return sql`WITH layout AS (
             SELECT id, created_at, actor_account_id, actor_employee_id,
-                   ${DETAIL_TEXT_COLUMNS.join(", ")}, ${DETAIL_COMPACT_LAYOUT_COLUMNS}
-            FROM ${AUDIT_EVENT_SOURCE} ${where}
+                   ${sql.raw(DETAIL_TEXT_COLUMNS.join(", "))}, ${sql.raw(DETAIL_COMPACT_LAYOUT_COLUMNS)}
+            FROM ${AUDIT_EVENT_SOURCE_SQL} ${whereSql(parts)}
             ORDER BY created_at DESC, id DESC
-            LIMIT ?${limitIndex}
+            LIMIT ${limit}
           ), measured AS (
-            SELECT *, (${DETAIL_COMPACT_TEXT_BYTES_SQL}) AS text_bytes,
-                   (${DETAIL_COMPACT_MAX_TEXT_BYTES_SQL}) AS max_text_bytes,
-                   (${DETAIL_COMPACT_STORAGE_OK_SQL}) AS storage_ok,
-                   (${DETAIL_COMPACT_BASE_WIRE_BYTES_SQL}) AS compact_base_bytes
+            SELECT *, (${sql.raw(DETAIL_COMPACT_TEXT_BYTES_SQL)}) AS text_bytes,
+                   (${sql.raw(DETAIL_COMPACT_MAX_TEXT_BYTES_SQL)}) AS max_text_bytes,
+                   (${sql.raw(DETAIL_COMPACT_STORAGE_OK_SQL)}) AS storage_ok,
+                   (${sql.raw(DETAIL_COMPACT_BASE_WIRE_BYTES_SQL)}) AS compact_base_bytes
             FROM layout
           ), sized AS (
             SELECT *,
@@ -1107,16 +1106,16 @@ function exportDescriptorSql(
                      CASE WHEN actor_employee_id IS NULL THEN 0
                           ELSE length(CAST(actor_employee_id AS BLOB)) END +
                      length(CAST(created_at AS BLOB)) AS raw_bytes,
-                   compact_base_bytes + (${DETAIL_COMPACT_EXACT_VALUE_BYTES_SQL})
+                   compact_base_bytes + (${sql.raw(DETAIL_COMPACT_EXACT_VALUE_BYTES_SQL)})
                      AS exact_wire_bytes,
-                   compact_base_bytes + ${DETAIL_COMPACT_DESCRIPTOR_VALUE_BYTES}
+                   compact_base_bytes + ${sql.raw(String(DETAIL_COMPACT_DESCRIPTOR_VALUE_BYTES))}
                      AS descriptor_wire_bytes
             FROM measured
           ), projected AS (
             SELECT *,
                    CASE WHEN storage_ok = 1
-                              AND max_text_bytes <= ${D1_MAX_HEX_SOURCE_BYTES}
-                              AND exact_wire_bytes < ${D1_MAX_RESULT_VALUE_BYTES}
+                              AND max_text_bytes <= ${sql.raw(String(D1_MAX_HEX_SOURCE_BYTES))}
+                              AND exact_wire_bytes < ${sql.raw(String(D1_MAX_RESULT_VALUE_BYTES))}
                         THEN 1 ELSE 0 END AS is_exact
             FROM sized
           ), bounded AS (
@@ -1129,17 +1128,17 @@ function exportDescriptorSql(
             FROM projected
           )
           SELECT row_number, id, created_at, actor_account_id, actor_employee_id, is_exact,
-                 ${DETAIL_TEXT_COLUMNS.map((column) => `${column}_layout_bytes`).join(", ")},
-                 ${DETAIL_TEXT_COLUMNS.map(
-                   (column) =>
-                     `CASE WHEN is_exact = 1 AND ${column}_layout_bytes >= 0 ` +
-                     `THEN hex(CAST(${column} AS BLOB)) ELSE NULL END`,
-                 ).join(", ")}
+                 ${sql.raw(DETAIL_TEXT_COLUMNS.map((column) => `${column}_layout_bytes`).join(", "))},
+                 ${sql.raw(
+                   DETAIL_TEXT_COLUMNS.map(
+                     (column) =>
+                       `CASE WHEN is_exact = 1 AND ${column}_layout_bytes >= 0 ` +
+                       `THEN hex(CAST(${column} AS BLOB)) ELSE NULL END`,
+                   ).join(", "),
+                 )}
           FROM bounded
-          WHERE cumulative_wire_bytes <= ?${wireBudgetIndex}
-          ORDER BY created_at DESC, id DESC`,
-    bindings: parts.bindings,
-  }
+          WHERE cumulative_wire_bytes <= ${wireByteBudget - 2}
+          ORDER BY created_at DESC, id DESC`
 }
 
 function detailIdsJson(rows: ReadonlyArray<AuditExportDescriptorRow>): string {
@@ -1246,7 +1245,8 @@ function segmentColumnCase(expression: (column: DetailTextColumn) => string): st
   )
 }
 
-const EXPORT_SEGMENT_SQL = `
+function exportSegmentSql(planJson: string): SQL {
+  return sql`
   WITH plan AS (
     SELECT CAST(json_extract(value, '$[0]') AS INTEGER) AS plan_ordinal,
            CAST(json_extract(value, '$[1]') AS INTEGER) AS descriptor_ordinal,
@@ -1258,25 +1258,30 @@ const EXPORT_SEGMENT_SQL = `
            CAST(json_extract(value, '$[7]') AS INTEGER) AS byte_offset,
            CAST(json_extract(value, '$[8]') AS INTEGER) AS expected_bytes,
            CAST(json_extract(value, '$[9]') AS INTEGER) AS column_bytes
-    FROM json_each(?1)
+    FROM json_each(${planJson})
   )
   SELECT p.plan_ordinal, p.descriptor_ordinal,
          a.id, a.created_at, a.actor_account_id, a.actor_employee_id,
          p.column_index, p.byte_offset, p.expected_bytes,
-         ${segmentColumnCase((column) => `typeof(a.${column})`)},
-         ${segmentColumnCase(
-           (column) =>
-             `CASE WHEN a.${column} IS NULL THEN NULL ` +
-             `ELSE length(CAST(a.${column} AS BLOB)) END`,
+         ${sql.raw(segmentColumnCase((column) => `typeof(a.${column})`))},
+         ${sql.raw(
+           segmentColumnCase(
+             (column) =>
+               `CASE WHEN a.${column} IS NULL THEN NULL ` +
+               `ELSE length(CAST(a.${column} AS BLOB)) END`,
+           ),
          )},
-         ${segmentColumnCase(
-           (column) =>
-             `hex(substr(CAST(a.${column} AS BLOB), ` + `p.byte_offset + 1, p.expected_bytes))`,
+         ${sql.raw(
+           segmentColumnCase(
+             (column) =>
+               `hex(substr(CAST(a.${column} AS BLOB), ` + `p.byte_offset + 1, p.expected_bytes))`,
+           ),
          )}
   FROM plan p
-  JOIN (${AUDIT_EVENT_RELATION}) a ON a.id = p.id
+  JOIN (${sql.raw(AUDIT_EVENT_RELATION)}) a ON a.id = p.id
   ORDER BY p.plan_ordinal
 `
+}
 
 function rethrowRepositoryError(error: unknown): never {
   if (
@@ -1302,7 +1307,7 @@ export class AuditEventAdapter {
     descriptors: ReadonlyArray<AuditSummaryDescriptorRow>,
     ascending: boolean,
   ): Promise<ReadonlyArray<AuditSummaryDatabaseRow>> {
-    const order = ascending ? "ASC" : "DESC"
+    const order = ascending ? sql`ASC` : sql`DESC`
     const hexDescriptors = descriptors.filter(canLoadExactHexProjection)
     const segmentedDescriptors = descriptors.filter(
       (descriptor) => !canLoadExactHexProjection(descriptor),
@@ -1310,14 +1315,13 @@ export class AuditEventAdapter {
     const rows: AuditSummaryDatabaseRow[] = []
 
     if (hexDescriptors.length > 0) {
-      const summaryResult = await this.c.env.DB.prepare(
-        `SELECT ${SUMMARY_HEX_SELECT_COLUMNS}
-         FROM ${AUDIT_EVENT_SOURCE}
-         WHERE id IN (SELECT value FROM json_each(?1))
+      const summaryResult = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT ${sql.raw(SUMMARY_HEX_SELECT_COLUMNS)}
+         FROM ${AUDIT_EVENT_SOURCE_SQL}
+         WHERE id IN (SELECT value FROM json_each(${summaryIdsJson(hexDescriptors)}))
          ORDER BY created_at ${order}, id ${order}`,
-      )
-        .bind(summaryIdsJson(hexDescriptors))
-        .all()
+      ).all()
       if (!summaryResult.success) throw new Error("audit summary query did not succeed")
       validateExactProjectionLayout(summaryResult.results, hexDescriptors, SUMMARY_TEXT_COLUMNS)
       rows.push(...parseEncodedSummaryRows(summaryResult.results))
@@ -1346,14 +1350,13 @@ export class AuditEventAdapter {
   private async loadExactDetails(
     descriptors: ReadonlyArray<AuditExportDescriptorRow>,
   ): Promise<ReadonlyArray<AuditDetailDatabaseRow>> {
-    const detailResult = await this.c.env.DB.prepare(
-      `SELECT ${DETAIL_HEX_SELECT_COLUMNS}
-       FROM ${AUDIT_EVENT_SOURCE}
-       WHERE id IN (SELECT value FROM json_each(?1))
+    const detailResult = await toD1Statement(
+      this.c.env.DB,
+      sql`SELECT ${sql.raw(DETAIL_HEX_SELECT_COLUMNS)}
+       FROM ${AUDIT_EVENT_SOURCE_SQL}
+       WHERE id IN (SELECT value FROM json_each(${detailIdsJson(descriptors)}))
        ORDER BY created_at DESC, id DESC`,
-    )
-      .bind(detailIdsJson(descriptors))
-      .all()
+    ).all()
     if (!detailResult.success) throw new Error("audit detail query did not succeed")
 
     validateExactProjectionLayout(detailResult.results, descriptors, DETAIL_TEXT_COLUMNS)
@@ -1419,9 +1422,10 @@ export class AuditEventAdapter {
     // The production no-update/no-delete triggers are the trust boundary between segment groups.
     // Identity/layout checks fail closed, but a same-length valid rewrite is intentionally not hashed.
     for (const group of exportSegmentPlanGroups(descriptors)) {
-      const raw = (await this.c.env.DB.prepare(EXPORT_SEGMENT_SQL)
-        .bind(exportSegmentPlanJson(group))
-        .raw()) as ReadonlyArray<unknown>
+      const raw = (await toD1Statement(
+        this.c.env.DB,
+        exportSegmentSql(exportSegmentPlanJson(group)),
+      ).raw()) as ReadonlyArray<unknown>
       if (raw.length !== group.length) {
         throw new Error("audit segment query returned missing or duplicate rows")
       }
@@ -1519,40 +1523,41 @@ export class AuditEventAdapter {
 
     while ([...buffers].some(([column, bytes]) => (offsets.get(column) ?? 0) < bytes.length)) {
       let sourceBudget = D1_MAX_HEX_SOURCE_BYTES
-      const bindings: number[] = [descriptor.id]
       const selections: Array<{
         column: string
         offset: number
         expectedBytes: number
       }> = []
-      const projections: string[] = ["id", "created_at", "actor_account_id", "actor_employee_id"]
+      const projections: SQL[] = [
+        sql`id`,
+        sql`created_at`,
+        sql`actor_account_id`,
+        sql`actor_employee_id`,
+      ]
       for (const column of columns) {
         const bytes = buffers.get(column)
         if (bytes === undefined || sourceBudget === 0) continue
         const offset = offsets.get(column) ?? 0
         const expectedBytes = Math.min(bytes.length - offset, sourceBudget)
         if (expectedBytes <= 0) continue
-        const offsetIndex = bindings.push(offset + 1)
-        const lengthIndex = bindings.push(expectedBytes)
-        projections.push(`typeof(${column}) AS ${column}_type`)
+        // 列名は監査の固定の列の一覧から選ぶ。
+        const name = sql.raw(column)
+        projections.push(sql`typeof(${name}) AS ${sql.raw(`${column}_type`)}`)
         projections.push(
-          `CASE WHEN ${column} IS NULL THEN NULL ` +
-            `ELSE length(CAST(${column} AS BLOB)) END AS ${column}_bytes`,
+          sql`CASE WHEN ${name} IS NULL THEN NULL ELSE length(CAST(${name} AS BLOB)) END AS ${sql.raw(`${column}_bytes`)}`,
         )
         projections.push(
-          `hex(substr(CAST(${column} AS BLOB), ?${offsetIndex}, ?${lengthIndex})) ` +
-            `AS ${column}_chunk_hex`,
+          sql`hex(substr(CAST(${name} AS BLOB), ${offset + 1}, ${expectedBytes})) AS ${sql.raw(`${column}_chunk_hex`)}`,
         )
         selections.push({ column, offset, expectedBytes })
         sourceBudget -= expectedBytes
       }
       if (selections.length === 0) throw new Error("audit segmented text read made no progress")
 
-      const segmentResult = await this.c.env.DB.prepare(
-        `SELECT ${projections.join(", ")} FROM ${AUDIT_EVENT_SOURCE} WHERE id = ?1 LIMIT 1`,
-      )
-        .bind(...bindings)
-        .all()
+      const segmentResult = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT ${sql.join(projections, sql`, `)} FROM ${AUDIT_EVENT_SOURCE_SQL} WHERE id = ${descriptor.id} LIMIT 1`,
+      ).all()
       if (!segmentResult.success || segmentResult.results.length !== 1) {
         throw new Error("audit text segment query did not succeed")
       }
@@ -1628,29 +1633,13 @@ export class AuditEventAdapter {
   }
 
   private prepareInsert(record: AuditEventRecord): D1PreparedStatement {
-    return this.c.env.DB.prepare(
-      `INSERT INTO company_audit_event_appends
+    return toD1Statement(
+      this.c.env.DB,
+      sql`INSERT INTO ${companyAuditEventAppends}
          (event_id, request_id, actor_account_id, actor_employee_id, action,
           target_type, target_id, outcome, reason_code, authorization_json,
           before_json, after_json, metadata_json, client_ip, client_name, created_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)`,
-    ).bind(
-      record.eventId,
-      record.requestId,
-      record.actorAccountId,
-      record.actorEmployeeId,
-      record.action,
-      record.targetType,
-      record.targetId,
-      record.outcome,
-      record.reasonCode,
-      record.authorizationJson,
-      record.beforeJson,
-      record.afterJson,
-      record.metadataJson,
-      record.clientIp,
-      record.clientName,
-      record.createdAt,
+       VALUES (${record.eventId}, ${record.requestId}, ${record.actorAccountId}, ${record.actorEmployeeId}, ${record.action}, ${record.targetType}, ${record.targetId}, ${record.outcome}, ${record.reasonCode}, ${record.authorizationJson}, ${record.beforeJson}, ${record.afterJson}, ${record.metadataJson}, ${record.clientIp}, ${record.clientName}, ${record.createdAt})`,
     )
   }
 
@@ -1660,33 +1649,15 @@ export class AuditEventAdapter {
   ): D1PreparedStatement {
     const { record } = decisionCase
 
-    return this.c.env.DB.prepare(
-      `INSERT INTO company_audit_event_appends
+    return toD1Statement(
+      this.c.env.DB,
+      sql`INSERT INTO ${companyAuditEventAppends}
          (event_id, request_id, actor_account_id, actor_employee_id, action,
           target_type, target_id, outcome, reason_code, authorization_json,
           before_json, after_json, metadata_json, client_ip, client_name, created_at)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16
-       FROM company_audit_batch_decisions
-       WHERE decision_id = ?17 AND decision_value = ?18`,
-    ).bind(
-      record.eventId,
-      record.requestId,
-      record.actorAccountId,
-      record.actorEmployeeId,
-      record.action,
-      record.targetType,
-      record.targetId,
-      record.outcome,
-      record.reasonCode,
-      record.authorizationJson,
-      record.beforeJson,
-      record.afterJson,
-      record.metadataJson,
-      record.clientIp,
-      record.clientName,
-      record.createdAt,
-      decisionId,
-      decisionCase.decision,
+       SELECT ${record.eventId}, ${record.requestId}, ${record.actorAccountId}, ${record.actorEmployeeId}, ${record.action}, ${record.targetType}, ${record.targetId}, ${record.outcome}, ${record.reasonCode}, ${record.authorizationJson}, ${record.beforeJson}, ${record.afterJson}, ${record.metadataJson}, ${record.clientIp}, ${record.clientName}, ${record.createdAt}
+       FROM ${auditBatchDecisions}
+       WHERE decision_id = ${decisionId} AND decision_value = ${decisionCase.decision}`,
     )
   }
 
@@ -1732,23 +1703,29 @@ export class AuditEventAdapter {
       throw invalid()
     }
 
-    const decisionPlaceholders = decisions.map((_, index) => `?${index + 2}`)
-    const eventIdPlaceholders = eventIds.map((_, index) => `?${decisions.length + index + 2}`)
-    const invariant = this.c.env.DB.prepare(
-      `SELECT CASE WHEN
+    const invariant = toD1Statement(
+      this.c.env.DB,
+      sql`SELECT CASE WHEN
          (SELECT COUNT(*)
-            FROM company_audit_batch_decisions
-           WHERE decision_id = ?1
-             AND decision_value IN (${decisionPlaceholders.join(", ")})) = 1
+            FROM ${auditBatchDecisions}
+           WHERE decision_id = ${props.decisionId}
+             AND decision_value IN (${sql.join(
+               decisions.map((decision) => sql`${decision}`),
+               sql`, `,
+             )})) = 1
          AND
          (SELECT COUNT(*)
-            FROM ${AUDIT_EVENT_SOURCE}
-           WHERE event_id IN (${eventIdPlaceholders.join(", ")})) = 1
+            FROM ${AUDIT_EVENT_SOURCE_SQL}
+           WHERE event_id IN (${sql.join(
+             eventIds.map((eventId) => sql`${eventId}`),
+             sql`, `,
+           )})) = 1
        THEN 1 ELSE json_extract('', '$') END AS ok`,
-    ).bind(props.decisionId, ...decisions, ...eventIds)
-    const deleteMarker = this.c.env.DB.prepare(
-      "DELETE FROM company_audit_batch_decisions WHERE decision_id = ?1",
-    ).bind(props.decisionId)
+    )
+    const deleteMarker = toD1Statement(
+      this.c.env.DB,
+      sql`DELETE FROM ${auditBatchDecisions} WHERE decision_id = ${props.decisionId}`,
+    )
     const [firstCase, ...remainingCases] = props.cases
     const statements: [D1PreparedStatement, ...D1PreparedStatement[]] = [
       this.prepareConditionalInsert(props.decisionId, firstCase),
@@ -1769,26 +1746,27 @@ export class AuditEventAdapter {
 
   /** Returns the Company dispatch and its persisted base/context invariant as one batch fragment. */
   prepareAppend(record: AuditEventRecord): readonly [D1PreparedStatement, D1PreparedStatement] {
-    const invariant = this.c.env.DB.prepare(
-      `SELECT CASE WHEN
-         EXISTS (SELECT 1 FROM company_audit_events WHERE event_id = ?1)
-         AND NOT EXISTS (SELECT 1 FROM company_audit_event_appends WHERE event_id = ?1)
+    const invariant = toD1Statement(
+      this.c.env.DB,
+      sql`SELECT CASE WHEN
+         EXISTS (SELECT 1 FROM ${auditLogs} WHERE event_id = ${record.eventId})
+         AND NOT EXISTS (SELECT 1 FROM ${companyAuditEventAppends} WHERE event_id = ${record.eventId})
          AND (
-           (?2 IS NULL AND NOT EXISTS (
+           (${record.actorEmployeeId} IS NULL AND NOT EXISTS (
              SELECT 1
-             FROM company_audit_event_employee_contexts employee_context
-             JOIN company_audit_events event ON event.id = employee_context.audit_event_id
-             WHERE event.event_id = ?1
+             FROM ${auditEventEmployeeContexts} employee_context
+             JOIN ${auditLogs} event ON event.id = employee_context.audit_event_id
+             WHERE event.event_id = ${record.eventId}
            ))
            OR EXISTS (
              SELECT 1
-             FROM company_audit_event_employee_contexts employee_context
-             JOIN company_audit_events event ON event.id = employee_context.audit_event_id
-             WHERE event.event_id = ?1 AND employee_context.employee_id = ?2
+             FROM ${auditEventEmployeeContexts} employee_context
+             JOIN ${auditLogs} event ON event.id = employee_context.audit_event_id
+             WHERE event.event_id = ${record.eventId} AND employee_context.employee_id = ${record.actorEmployeeId}
            )
          )
        THEN 1 ELSE json_extract('', '$') END AS ok`,
-    ).bind(record.eventId, record.actorEmployeeId)
+    )
 
     return Object.freeze([this.prepareInsert(record), invariant] as const)
   }
@@ -1841,9 +1819,7 @@ export class AuditEventAdapter {
         parsed.limit + 1,
         cursor?.snapshotMaxId ?? null,
       )
-      const descriptorResult = await this.c.env.DB.prepare(descriptorStatement.sql)
-        .bind(...descriptorStatement.bindings)
-        .all()
+      const descriptorResult = await toD1Statement(this.c.env.DB, descriptorStatement).all()
       if (!descriptorResult.success)
         throw new Error("audit summary descriptor query did not succeed")
 
@@ -1973,16 +1949,15 @@ export class AuditEventAdapter {
 
   async findByEventId(eventId: string): Promise<AuditEventDetail | null> {
     try {
-      const result = await this.c.env.DB.prepare(
-        `SELECT id, created_at, ${DETAIL_DESCRIPTOR_LAYOUT_COLUMNS},
-                (${DETAIL_RAW_BYTES_SQL}) AS raw_bytes,
-                (${DETAIL_WIRE_BYTES_SQL}) AS wire_bytes,
-                (${DETAIL_MAX_TEXT_BYTES_SQL}) AS max_text_bytes,
-                (${DETAIL_STORAGE_OK_SQL}) AS storage_ok
-         FROM ${AUDIT_EVENT_SOURCE} WHERE event_id = ?1 LIMIT 1`,
-      )
-        .bind(eventId)
-        .all()
+      const result = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT id, created_at, ${sql.raw(DETAIL_DESCRIPTOR_LAYOUT_COLUMNS)},
+                (${sql.raw(DETAIL_RAW_BYTES_SQL)}) AS raw_bytes,
+                (${sql.raw(DETAIL_WIRE_BYTES_SQL)}) AS wire_bytes,
+                (${sql.raw(DETAIL_MAX_TEXT_BYTES_SQL)}) AS max_text_bytes,
+                (${sql.raw(DETAIL_STORAGE_OK_SQL)}) AS storage_ok
+         FROM ${AUDIT_EVENT_SOURCE_SQL} WHERE event_id = ${eventId} LIMIT 1`,
+      ).all()
       if (!result.success) throw new Error("audit detail query did not succeed")
 
       const descriptor = parseExportDescriptorRows(result.results).at(0)
@@ -2018,9 +1993,10 @@ export class AuditEventAdapter {
           Math.min(EXPORT_CHUNK_SIZE, remainingRows + 1),
           EXPORT_DETAIL_WIRE_CHUNK_BYTES,
         )
-        const raw = (await this.c.env.DB.prepare(descriptorStatement.sql)
-          .bind(...descriptorStatement.bindings)
-          .raw()) as ReadonlyArray<unknown>
+        const raw = (await toD1Statement(
+          this.c.env.DB,
+          descriptorStatement,
+        ).raw()) as ReadonlyArray<unknown>
 
         const page = parseExportReadRows(raw)
         if (page.length === 0) break

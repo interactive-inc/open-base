@@ -1,3 +1,9 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import {
+  companyOrganizations,
+  companyResourceRevisions,
+} from "@/database/schema/company/revision/journal"
+import { sql } from "drizzle-orm"
 import { z } from "zod"
 import {
   ResourceRevisionValue,
@@ -28,26 +34,21 @@ export class CompanyResourceHistoryRepository {
   async list(query: Query) {
     try {
       const pages = await this.c.batch([
-        this.c
-          .prepare("SELECT revision FROM company_organizations WHERE id = ?")
-          .bind(query.organizationId),
-        this.c
-          .prepare(`SELECT organization_revision, resource_type, resource_id, revision,
+        toD1Statement(
+          this.c,
+          sql`SELECT revision FROM ${companyOrganizations} WHERE id = ${query.organizationId}`,
+        ),
+        toD1Statement(
+          this.c,
+          sql`SELECT organization_revision, resource_type, resource_id, revision,
             command_id, actor_account_id, reason, evidence_references_json, corrects_revision,
             state, effective_from, effective_to, recorded_at, attributes_json
-          FROM company_resource_revisions
-          WHERE organization_id = ?1 AND resource_type = ?2 AND resource_id = ?3
-            AND revision > ?4
-            AND organization_revision <= coalesce(?5, (SELECT revision FROM company_organizations WHERE id = ?1))
-          ORDER BY revision LIMIT ?6`)
-          .bind(
-            query.organizationId,
-            query.type,
-            query.id,
-            query.afterRevision,
-            query.throughRevision,
-            query.limit + 1,
-          ),
+          FROM ${companyResourceRevisions}
+          WHERE organization_id = ${query.organizationId} AND resource_type = ${query.type} AND resource_id = ${query.id}
+            AND revision > ${query.afterRevision}
+            AND organization_revision <= coalesce(${query.throughRevision}, (SELECT revision FROM ${companyOrganizations} WHERE id = ${query.organizationId}))
+          ORDER BY revision LIMIT ${query.limit + 1}`,
+        ),
       ])
       const organization = z
         .array(z.object({ revision: z.number().int().nonnegative() }))

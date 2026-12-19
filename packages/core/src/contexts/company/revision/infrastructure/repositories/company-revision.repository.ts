@@ -1,3 +1,10 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import {
+  companyCommandReceipts,
+  companyOrganizations,
+  companyResourceHeads,
+} from "@/database/schema/company/revision/journal"
 import { openCompanyResourceJournal } from "@/contexts/company/revision/interface/operations/open-company-resource-journal"
 import type { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
 import { type PreparedCompanyResourceJournal } from "@/contexts/company/revision/interface/ports/journal"
@@ -170,35 +177,33 @@ export class CompanyRevisionRepository {
     organizationId: string,
     commandId: string,
   ): Promise<CompanyCommandReceiptRow | null> {
-    return this.c.database
-      .prepare(
-        "SELECT fingerprint, organization_revision FROM company_command_receipts WHERE organization_id = ? AND command_id = ?",
-      )
-      .bind(organizationId, commandId)
-      .first<CompanyCommandReceiptRow>()
+    return toD1Statement(
+      this.c.database,
+      sql`SELECT fingerprint, organization_revision FROM ${companyCommandReceipts} WHERE organization_id = ${organizationId} AND command_id = ${commandId}`,
+    ).first<CompanyCommandReceiptRow>()
   }
 
   private async readOrganizationRevision(organizationId: string): Promise<number> {
     return (
       (
-        await this.c.database
-          .prepare("SELECT revision FROM company_organizations WHERE id = ?")
-          .bind(organizationId)
-          .first<{ revision: number }>()
+        await toD1Statement(
+          this.c.database,
+          sql`SELECT revision FROM ${companyOrganizations} WHERE id = ${organizationId}`,
+        ).first<{ revision: number }>()
       )?.revision ?? 0
     )
   }
 
   private async findResourceConflict(entry: CompanyRevisionEntity) {
     const keys = entry.change.resources.map(({ type, id }) => [type, id])
-    const heads = await this.c.database
-      .prepare(`SELECT resource_type AS type, resource_id AS id, revision
-    FROM company_resource_heads WHERE organization_id = ?1
+    const heads = await toD1Statement(
+      this.c.database,
+      sql`SELECT resource_type AS type, resource_id AS id, revision
+    FROM ${companyResourceHeads} WHERE organization_id = ${entry.organizationId}
     AND (resource_type,resource_id) IN (
-     SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]') FROM json_each(?2)
-    )`)
-      .bind(entry.organizationId, JSON.stringify(keys))
-      .all<ResourceHead>()
+     SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]') FROM json_each(${JSON.stringify(keys)})
+    )`,
+    ).all<ResourceHead>()
     return entry.conflict(heads.results)
   }
 }

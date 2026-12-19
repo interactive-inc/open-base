@@ -1,3 +1,5 @@
+import { sql, type SQL } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
 import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import type { AccountEmployeeLink } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
@@ -29,22 +31,24 @@ export class CompanyAccountEmployeeLinksReadAdapter {
       })
     if (asOf instanceof Error) return asOf
     try {
-      const parameters: string[] = [asOf]
       const filters = [
-        "revision.state = 'active'",
-        "(revision.effective_to IS NULL OR ?1 < revision.effective_to)",
-        "json_extract(revision.attributes_json, '$.accountId') = link.account_id",
-        "json_extract(revision.attributes_json, '$.employeeId') = link.employee_id",
+        sql`revision.state = 'active'`,
+        sql`(revision.effective_to IS NULL OR ${asOf} < revision.effective_to)`,
+        sql`json_extract(revision.attributes_json, '$.accountId') = link.account_id`,
+        sql`json_extract(revision.attributes_json, '$.employeeId') = link.employee_id`,
       ]
       for (const [column, ids] of [
-        ["link.account_id", query.accountIds],
-        ["link.employee_id", query.employeeIds],
-      ] satisfies ReadonlyArray<readonly [string, ReadonlyArray<string> | undefined]>) {
+        [sql`link.account_id`, query.accountIds],
+        [sql`link.employee_id`, query.employeeIds],
+      ] satisfies ReadonlyArray<readonly [SQL, ReadonlyArray<string> | undefined]>) {
         if (ids === undefined) continue
-        parameters.push(JSON.stringify([...new Set(ids)]))
-        filters.push(`${column} IN (SELECT value FROM json_each(?${parameters.length}))`)
+        filters.push(
+          sql`${column} IN (SELECT value FROM json_each(${JSON.stringify([...new Set(ids)])}))`,
+        )
       }
-      const rows = await this.c.env.DB.prepare(`SELECT link.account_id, link.employee_id
+      const rows = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT link.account_id, link.employee_id
         FROM company_account_employee_resource_bindings link
         JOIN company_resource_revisions revision
           ON revision.organization_id = link.organization_id
@@ -55,12 +59,11 @@ export class CompanyAccountEmployeeLinksReadAdapter {
             WHERE current_link.organization_id = link.organization_id
               AND current_link.resource_type = 'account-employee-link'
               AND current_link.resource_id = link.resource_id
-              AND current_link.effective_from <= ?1
+              AND current_link.effective_from <= ${asOf}
             ORDER BY current_link.effective_from DESC, current_link.revision DESC LIMIT 1)
-        WHERE ${filters.join(" AND ")}
-        ORDER BY link.employee_id, link.account_id`)
-        .bind(...parameters)
-        .all()
+        WHERE ${sql.join(filters, sql` AND `)}
+        ORDER BY link.employee_id, link.account_id`,
+      ).all()
       if (!rows.success) return new Error("Company Account links are unavailable")
       const parsed = z.array(rowSchema).safeParse(rows.results)
       if (!parsed.success) return parsed.error

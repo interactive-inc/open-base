@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { CompanyChangeRecordEntity } from "@/contexts/company/revision/domain/entities/company-change-record.entity"
 import type { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
 
@@ -31,33 +33,29 @@ export async function redactCompanyResourceReasons(props: {
   )
     return changes
   // ページ外も含む操作の全対象を調べ、人事資源の当該版がすべて本人のものかを照合する。ほかの職員が 1 人でも含まれれば伏せる。
-  const rows = await props.database
-    .prepare(`SELECT r.command_id, min(coalesce(?3 IS NOT NULL AND (
-          (r.resource_type = 'employee' AND r.resource_id = ?3)
-          OR json_extract(r.attributes_json, '$.employeeId') = ?3
+  const employeeId = actor.employeeId
+  const rows = await toD1Statement(
+    props.database,
+    sql`SELECT r.command_id, min(coalesce(${employeeId} IS NOT NULL AND (
+          (r.resource_type = 'employee' AND r.resource_id = ${employeeId})
+          OR json_extract(r.attributes_json, '$.employeeId') = ${employeeId}
           OR (r.resource_type = 'responsibility-assignment'
             AND json_extract(r.attributes_json, '$.holderType') = 'employee'
-            AND json_extract(r.attributes_json, '$.holderId') = ?3)
+            AND json_extract(r.attributes_json, '$.holderId') = ${employeeId})
           OR (r.resource_type = 'person' AND EXISTS (
             SELECT 1 FROM company_resource_revisions e
             WHERE e.organization_id = r.organization_id AND e.resource_type = 'employee'
-              AND e.resource_id = ?3 AND json_extract(e.attributes_json, '$.personId') = r.resource_id
+              AND e.resource_id = ${employeeId} AND json_extract(e.attributes_json, '$.personId') = r.resource_id
               AND e.revision = (SELECT max(prior.revision) FROM company_resource_revisions prior
                 WHERE prior.organization_id = r.organization_id AND prior.resource_type = 'employee'
-                  AND prior.resource_id = ?3 AND prior.organization_revision <= r.organization_revision)))
+                  AND prior.resource_id = ${employeeId} AND prior.organization_revision <= r.organization_revision)))
         ), 0)) AS is_own
-        FROM json_each(?1) command
+        FROM json_each(${JSON.stringify([...new Set(changes.map((change) => change.command_id))])}) command
         JOIN company_resource_revisions r
-          ON r.organization_id = ?2 AND r.command_id = command.value
-        WHERE r.resource_type IN (SELECT value FROM json_each(?4))
-        GROUP BY r.command_id`)
-    .bind(
-      JSON.stringify([...new Set(changes.map((change) => change.command_id))]),
-      props.organizationId,
-      actor.employeeId,
-      JSON.stringify(personnelTypes),
-    )
-    .all<{ command_id: string; is_own: number }>()
+          ON r.organization_id = ${props.organizationId} AND r.command_id = command.value
+        WHERE r.resource_type IN (SELECT value FROM json_each(${JSON.stringify(personnelTypes)}))
+        GROUP BY r.command_id`,
+  ).all<{ command_id: string; is_own: number }>()
   const restricted = new Set(
     rows.results.filter((row) => row.is_own !== 1).map((row) => row.command_id),
   )

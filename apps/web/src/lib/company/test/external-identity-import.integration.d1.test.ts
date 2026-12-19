@@ -542,7 +542,7 @@ describe("外部identityとCompany正本の同期", () => {
       get(target, property, receiver) {
         if (property !== "prepare") return Reflect.get(target, property, receiver)
         return (sql: string) => {
-          if (!hidden && sql.includes("FROM company_external_identity_imports")) {
+          if (!hidden && /FROM "?company_external_identity_imports"?/.test(sql)) {
             hidden = true
             // 他方の確定より前に読んだ結果として、受領が無い状態を返す。
             return { bind: () => ({ first: async () => null }) }

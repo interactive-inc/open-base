@@ -1,22 +1,34 @@
-/** 同一バッチに組み込む文を準備する。実行と監査は呼び出し元がまとめる。 */
+import { sql, type SQL } from "drizzle-orm"
+
+/** 同一バッチに組み込む文を値ごと組み立てる。実行と監査は呼び出し元がまとめる。 */
 export const lifecycleChanges = Object.freeze({
-  prepareRecordBootstrapAction(database: D1Database): D1PreparedStatement {
-    return database.prepare(`INSERT INTO company_personnel_actions
+  recordBootstrapAction(
+    input: Readonly<{
+      actionId: string
+      employeeId: string
+      eventOn: string
+      recordedAt: number
+      recordedByAccountId: string
+      payloadFingerprint: string
+      summaryJson: string
+    }>,
+  ): SQL {
+    return sql`INSERT INTO company_personnel_actions
              (id, employee_id, kind, event_on, recorded_at, recorded_by_account_id,
               requested_by_employee_id, source_type, source_application_id,
               corrects_action_id, operation_id, payload_fingerprint, summary_json)
-           VALUES (?1, ?2, 'initial_state', ?3, ?4, ?5, NULL, 'system', NULL,
-                   NULL, ?1, ?6, ?7)`)
+           VALUES (${input.actionId}, ${input.employeeId}, 'initial_state', ${input.eventOn}, ${input.recordedAt}, ${input.recordedByAccountId}, NULL, 'system', NULL,
+                   NULL, ${input.actionId}, ${input.payloadFingerprint}, ${input.summaryJson})`
   },
 
-  prepareInitializeBootstrapRevision(database: D1Database): D1PreparedStatement {
-    return database.prepare(`INSERT INTO company_employee_lifecycle_revisions
+  initializeBootstrapRevision(input: Readonly<{ employeeId: string; updatedAt: number }>): SQL {
+    return sql`INSERT INTO company_employee_lifecycle_revisions
              (employee_id, revision, updated_at)
-           VALUES (?1, 0, ?2)`)
+           VALUES (${input.employeeId}, 0, ${input.updatedAt})`
   },
 
-  prepareRecordTermination(database: D1Database): D1PreparedStatement {
-    return database.prepare(`INSERT INTO company_personnel_actions
+  recordTermination(payload: string): SQL {
+    return sql`INSERT INTO company_personnel_actions
         (id, employee_id, kind, event_on, recorded_at, recorded_by_account_id,
          requested_by_employee_id, source_type, source_application_id, corrects_action_id,
          operation_id, payload_fingerprint, summary_json)
@@ -31,11 +43,11 @@ export const lifecycleChanges = Object.freeze({
             'resourceRevision', json_extract(value, '$.termination.resource.revision'),
             'resource', json_extract(value, '$.termination.resource.attributes'),
             'reason', json_extract(value, '$.reason'))
-        FROM json_each(?1) WHERE json_type(value, '$.termination') = 'object'`)
+        FROM json_each(${payload}) WHERE json_type(value, '$.termination') = 'object'`
   },
 
-  prepareEndEmployeeStatus(database: D1Database): D1PreparedStatement {
-    return database.prepare(`INSERT INTO company_employee_status_period_versions
+  endEmployeeStatus(payload: string): SQL {
+    return sql`INSERT INTO company_employee_status_period_versions
         (period_id, revision, employment_period_id, employee_id, status, starts_on, ends_on,
          is_void, recorded_by_action_id, recorded_at)
         SELECT json_extract(value, '$.termination.status.periodId'), 2,
@@ -43,46 +55,85 @@ export const lifecycleChanges = Object.freeze({
           json_extract(value, '$.termination.status.status'), json_extract(value, '$.termination.status.startsOn'),
           json_extract(value, '$.termination.status.endsOn'), 0, json_extract(value, '$.termination.actionId'),
           CAST(json_extract(value, '$.recordedAt') / 1000 AS INTEGER)
-        FROM json_each(?1) WHERE json_type(value, '$.termination') = 'object'`)
+        FROM json_each(${payload}) WHERE json_type(value, '$.termination') = 'object'`
   },
 
-  prepareAdvanceTerminationRevision(database: D1Database): D1PreparedStatement {
-    return database.prepare(`UPDATE company_employee_lifecycle_revisions SET revision = revision + 1,
+  advanceTerminationRevision(payload: string): SQL {
+    return sql`UPDATE company_employee_lifecycle_revisions SET revision = revision + 1,
         updated_at = (SELECT CAST(json_extract(value, '$.recordedAt') / 1000 AS INTEGER)
-          FROM json_each(?1) WHERE json_extract(value, '$.employeeId') = employee_id)
+          FROM json_each(${payload}) WHERE json_extract(value, '$.employeeId') = employee_id)
         WHERE EXISTS (
-          SELECT 1 FROM json_each(?1)
+          SELECT 1 FROM json_each(${payload})
           WHERE json_type(value, '$.termination') = 'object'
             AND json_extract(value, '$.employeeId') = employee_id
             AND json_extract(value, '$.lifecycleRevision') = revision + 1
-        )`)
+        )`
   },
 
-  prepareAdvanceEmploymentRevision(database: D1Database): D1PreparedStatement {
-    return database.prepare(`UPDATE company_employee_lifecycle_revisions SET revision = revision + 1, updated_at = ?1
-        WHERE employee_id = ?2 AND revision = ?3`)
+  advanceEmploymentRevision(
+    input: Readonly<{ updatedAt: number; employeeId: string; expectedRevision: number }>,
+  ): SQL {
+    return sql`UPDATE company_employee_lifecycle_revisions SET revision = revision + 1, updated_at = ${input.updatedAt}
+        WHERE employee_id = ${input.employeeId} AND revision = ${input.expectedRevision}`
   },
 
-  prepareRecordEmploymentAction(database: D1Database): D1PreparedStatement {
-    return database.prepare(`INSERT INTO company_personnel_actions
+  recordEmploymentAction(
+    input: Readonly<{
+      actionId: string
+      employeeId: string
+      kind: string
+      eventOn: string
+      recordedAt: number
+      recordedByAccountId: string
+      correctsActionId: string | null
+      operationId: string
+      payloadFingerprint: string
+      summaryJson: string
+    }>,
+  ): SQL {
+    return sql`INSERT INTO company_personnel_actions
         (id, employee_id, kind, event_on, recorded_at, recorded_by_account_id, requested_by_employee_id,
          source_type, source_application_id, corrects_action_id, operation_id, payload_fingerprint, summary_json)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL, 'system', NULL, ?7, ?8, ?9, ?10)`)
+        VALUES (${input.actionId}, ${input.employeeId}, ${input.kind}, ${input.eventOn}, ${input.recordedAt}, ${input.recordedByAccountId}, NULL, 'system', NULL, ${input.correctsActionId}, ${input.operationId}, ${input.payloadFingerprint}, ${input.summaryJson})`
   },
 
-  prepareAppendEmployeeStatus(database: D1Database): D1PreparedStatement {
-    return database.prepare(`INSERT INTO company_employee_status_period_versions
+  appendEmployeeStatus(
+    input: Readonly<{
+      periodId: string
+      revision: number
+      employmentPeriodId: string
+      employeeId: string
+      status: string
+      startsOn: string
+      endsOn: string | null
+      isVoid: number
+      recordedByActionId: string
+      recordedAt: number
+    }>,
+  ): SQL {
+    return sql`INSERT INTO company_employee_status_period_versions
         (period_id, revision, employment_period_id, employee_id, status, starts_on, ends_on, is_void, recorded_by_action_id, recorded_at)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`)
+        VALUES (${input.periodId}, ${input.revision}, ${input.employmentPeriodId}, ${input.employeeId}, ${input.status}, ${input.startsOn}, ${input.endsOn}, ${input.isVoid}, ${input.recordedByActionId}, ${input.recordedAt})`
   },
 
-  prepareRecordInitialAction(database: D1Database): D1PreparedStatement {
-    return database.prepare(`INSERT INTO company_personnel_actions
+  recordInitialAction(
+    input: Readonly<{
+      actionId: string
+      employeeId: string
+      eventOn: string
+      recordedAt: number
+      recordedByAccountId: string | null
+      operationId: string
+      payloadFingerprint: string
+      summaryJson: string
+    }>,
+  ): SQL {
+    return sql`INSERT INTO company_personnel_actions
           (id, employee_id, kind, event_on, recorded_at, recorded_by_account_id, requested_by_employee_id,
            source_type, source_application_id, corrects_action_id, operation_id, payload_fingerprint, summary_json)
-          SELECT ?1, ?2, 'initial_state', ?3, ?4, ?5, NULL, 'system', NULL, NULL, ?6, ?7, ?8
-          WHERE NOT EXISTS (SELECT 1 FROM company_personnel_actions WHERE employee_id = ?2)
-            AND NOT EXISTS (SELECT 1 FROM company_employment_period_versions WHERE employee_id = ?2)
-            AND NOT EXISTS (SELECT 1 FROM company_employee_lifecycle_revisions WHERE employee_id = ?2)`)
+          SELECT ${input.actionId}, ${input.employeeId}, 'initial_state', ${input.eventOn}, ${input.recordedAt}, ${input.recordedByAccountId}, NULL, 'system', NULL, NULL, ${input.operationId}, ${input.payloadFingerprint}, ${input.summaryJson}
+          WHERE NOT EXISTS (SELECT 1 FROM company_personnel_actions WHERE employee_id = ${input.employeeId})
+            AND NOT EXISTS (SELECT 1 FROM company_employment_period_versions WHERE employee_id = ${input.employeeId})
+            AND NOT EXISTS (SELECT 1 FROM company_employee_lifecycle_revisions WHERE employee_id = ${input.employeeId})`
   },
 })

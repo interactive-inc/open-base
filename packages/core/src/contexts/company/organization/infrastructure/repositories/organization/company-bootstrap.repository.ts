@@ -163,24 +163,34 @@ export class CompanyBootstrapRepository {
       ),
       ...companyResources.beginning,
       ...initialWorkforce.identityStatements,
-      profileChanges.prepareLinkBootstrapEmployee(this.c.env.DB).bind(write.accountId, employeeId),
-      profileChanges
-        .prepareRegisterBootstrapProfile(this.c.env.DB)
-        .bind(write.accountId, write.employeeName, recordedAt),
-      lifecycleChanges
-        .prepareRecordBootstrapAction(this.c.env.DB)
-        .bind(
+      toD1Statement(
+        this.c.env.DB,
+        profileChanges.linkBootstrapEmployee({ accountId: write.accountId, employeeId }),
+      ),
+      toD1Statement(
+        this.c.env.DB,
+        profileChanges.registerBootstrapProfile({
+          accountId: write.accountId,
+          displayName: write.employeeName,
+          recordedAt,
+        }),
+      ),
+      toD1Statement(
+        this.c.env.DB,
+        lifecycleChanges.recordBootstrapAction({
           actionId,
           employeeId,
-          write.effectiveOn,
-          actionRecordedAt,
-          write.accountId,
-          digest.toString(),
+          eventOn: write.effectiveOn,
+          recordedAt: actionRecordedAt,
+          recordedByAccountId: write.accountId,
+          payloadFingerprint: digest.toString(),
           summaryJson,
-        ),
-      lifecycleChanges
-        .prepareInitializeBootstrapRevision(this.c.env.DB)
-        .bind(employeeId, actionRecordedAt),
+        }),
+      ),
+      toD1Statement(
+        this.c.env.DB,
+        lifecycleChanges.initializeBootstrapRevision({ employeeId, updatedAt: actionRecordedAt }),
+      ),
       ...initialWorkforce.employmentStatements,
       ...initialWorkforce.commitStatements,
       toD1Statement(

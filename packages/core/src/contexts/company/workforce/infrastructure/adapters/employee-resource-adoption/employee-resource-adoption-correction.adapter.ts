@@ -1,3 +1,4 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { journalChanges } from "@/database/statements/company/revision/journal-changes"
 import type { EmployeeResourceAdoptionConfirmation } from "@/contexts/company/workforce/domain/values/employee-resource-adoption-correction.value"
 import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
@@ -46,16 +47,21 @@ export class EmployeeResourceAdoptionCorrectionAdapter {
       const payload = `[${rows.join(",")}]`
       if (new TextEncoder().encode(payload).length > 1_750_000) return this.invalid()
       statements.push(
-        journalChanges
-          .prepareAppendCorrection(this.c)
-          .bind(
+        toD1Statement(
+          this.c,
+          journalChanges.appendCorrection({
             payload,
-            props.organizationRevision + index,
-            index === 0 ? props.commandId : `${props.partCommandPrefix}:${index}`,
-          ),
-        journalChanges
-          .prepareAdvanceCorrectionHead(this.c)
-          .bind(payload, props.organizationRevision + index),
+            organizationRevision: props.organizationRevision + index,
+            commandId: index === 0 ? props.commandId : `${props.partCommandPrefix}:${index}`,
+          }),
+        ),
+        toD1Statement(
+          this.c,
+          journalChanges.advanceCorrectionHead({
+            payload,
+            organizationRevision: props.organizationRevision + index,
+          }),
+        ),
       )
     }
     if (statements.length > 40) return this.invalid()

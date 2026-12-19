@@ -1,3 +1,5 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
 import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
 import { z } from "zod"
@@ -16,12 +18,12 @@ export class CompanyEmploymentResourceHistoryAdapter {
   async read(
     resource: Readonly<{ organizationId: string; id: string }>,
   ): Promise<ReadonlyArray<CompanyEmploymentResourceHistoryEntry> | Error> {
-    const rows = await this.c
-      .prepare(`SELECT revision, state, effective_from, effective_to, attributes_json, corrects_revision
-      FROM company_resource_revisions WHERE organization_id = ?1 AND resource_type = 'employment' AND resource_id = ?2
-      ORDER BY revision`)
-      .bind(resource.organizationId, resource.id)
-      .all()
+    const rows = await toD1Statement(
+      this.c,
+      sql`SELECT revision, state, effective_from, effective_to, attributes_json, corrects_revision
+      FROM company_resource_revisions WHERE organization_id = ${resource.organizationId} AND resource_type = 'employment' AND resource_id = ${resource.id}
+      ORDER BY revision`,
+    ).all()
     if (!rows.success) return new Error("failed to read employment resource history")
     const parsed = z
       .array(
@@ -71,18 +73,15 @@ export class CompanyEmploymentResourceHistoryAdapter {
     ) {
       return new Error("invalid employment history query")
     }
-    const rows = await this.c
-      .prepare(`SELECT resource_id, revision, state, effective_from, effective_to, attributes_json, corrects_revision
+    const rows = await toD1Statement(
+      this.c,
+      sql`SELECT resource_id, revision, state, effective_from, effective_to, attributes_json, corrects_revision
       FROM company_resource_revisions
-      WHERE organization_id = ?1 AND resource_type = 'employment'
-        AND resource_id IN (SELECT value FROM json_each(?2))
-        AND organization_revision <= ?3
-      ORDER BY resource_id, revision`)
-      .bind(
-        input.organizationId,
-        JSON.stringify([...new Set(input.employmentIds)]),
-        input.organizationRevision,
-      )
+      WHERE organization_id = ${input.organizationId} AND resource_type = 'employment'
+        AND resource_id IN (SELECT value FROM json_each(${JSON.stringify([...new Set(input.employmentIds)])}))
+        AND organization_revision <= ${input.organizationRevision}
+      ORDER BY resource_id, revision`,
+    )
       .all()
       .catch((cause: unknown) =>
         cause instanceof Error ? cause : new Error("failed to read employment resource histories"),

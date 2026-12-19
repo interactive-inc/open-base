@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
 import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
@@ -26,13 +28,11 @@ export async function findCompanyEmployeeIdByCode(
     })
   if (effectiveOn instanceof Error) return effectiveOn
   try {
-    const rows = await input.database
-      .prepare(
-        `${companyEmployeeProfileSql()}
-         SELECT id FROM employee_profiles WHERE employee_code = ?2 LIMIT 2`,
-      )
-      .bind(effectiveOn, input.employeeCode)
-      .all<{ id: string }>()
+    const rows = await toD1Statement(
+      input.database,
+      sql`${companyEmployeeProfileSql(effectiveOn)}
+         SELECT id FROM employee_profiles WHERE employee_code = ${input.employeeCode} LIMIT 2`,
+    ).all<{ id: string }>()
     if (rows.results.length > 1) return new Error("Company employee code is ambiguous")
     const row = rows.results[0]
     return row === undefined ? null : restoreWorkforceId("employee", row.id)

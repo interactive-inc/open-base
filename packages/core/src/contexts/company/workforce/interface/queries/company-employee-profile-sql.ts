@@ -1,7 +1,8 @@
+import { sql, type SQL } from "drizzle-orm"
 import { companyEffectiveResourceRevisionSql } from "@/contexts/company/revision/interface/queries/company-effective-resource-revision-sql"
 
 /**
- * ?1 の会社営業日に、従業員ごとの正本から氏名、従業員 code、連絡先を読む CTE を返す。
+ * businessDate の会社営業日に、従業員ごとの正本から氏名、従業員 code、連絡先を読む CTE を返す。
  *
  * 公開履歴へ接続済みの従業員は、公開した Person と従業員の resource から読む。退職者と入社前の従業員も
  * 対象にするので、会社営業日に有効な版を優先し、無ければ最も新しい版を使う。選んだ従業員の版が
@@ -11,16 +12,19 @@ import { companyEffectiveResourceRevisionSql } from "@/contexts/company/revision
  *
  * 利用側は最後の CTE `employee_profiles` に対して SELECT を続ける。
  */
-export function companyEmployeeProfileSql(): string {
-  return `WITH ranked_profiles AS (
+export function companyEmployeeProfileSql(businessDate: string): SQL {
+  return sql`WITH ranked_profiles AS (
     SELECT resource.*, row_number() OVER (
       PARTITION BY organization_id, resource_type, resource_id
-      ORDER BY CASE WHEN effective_from <= ?1 AND (effective_to IS NULL OR ?1 < effective_to)
+      ORDER BY CASE WHEN effective_from <= ${businessDate} AND (effective_to IS NULL OR ${businessDate} < effective_to)
           THEN 0 ELSE 1 END,
         effective_from DESC, revision DESC) AS profile_rank
     FROM company_resource_revisions AS resource
     WHERE resource_type IN ('person', 'employee')
-      AND ${companyEffectiveResourceRevisionSql("resource")}
+      AND ${
+        // 版の選び方は別名だけを埋め込む固定の条件。値を含まない。
+        sql.raw(companyEffectiveResourceRevisionSql("resource"))
+      }
   ),
   profiles AS (SELECT * FROM ranked_profiles WHERE profile_rank = 1 AND state = 'active'),
   connected_employees AS (

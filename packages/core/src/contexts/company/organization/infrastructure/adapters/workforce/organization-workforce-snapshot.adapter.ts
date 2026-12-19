@@ -60,14 +60,13 @@ export class OrganizationWorkforceSnapshotAdapter implements WorkforceSnapshotRe
         timeZone: this.c.env.COMPANY_TIME_ZONE,
       })
     if (effectiveOn instanceof Error) throw effectiveOn
-    return this.c.env.DB.prepare(
-      `${companyEmployeeProfileSql()}
+    return toD1Statement(
+      this.c.env.DB,
+      sql`${companyEmployeeProfileSql(effectiveOn)}
        SELECT id, employee_code AS employeeCode, official_name AS officialName, email, phone
        FROM employee_profiles
        ORDER BY id`,
-    )
-      .bind(effectiveOn)
-      .all<EmployeeRow>()
+    ).all<EmployeeRow>()
   }
 
   async readAllSnapshot(asOf?: CalendarDate): Promise<WorkforceSnapshotReadResult> {

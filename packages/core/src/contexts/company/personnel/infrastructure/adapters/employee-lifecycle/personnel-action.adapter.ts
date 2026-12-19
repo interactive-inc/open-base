@@ -1,3 +1,9 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import {
+  employeeStatusPeriodVersions,
+  personnelActions,
+} from "@/database/schema/company/personnel/employee-lifecycle"
+import { sql } from "drizzle-orm"
 import { restoreOrgResponsibilityType } from "@/contexts/company/workforce/domain/definitions/restore-org-responsibility-type.definition"
 import type {
   EmployeeStatusPeriod,
@@ -204,6 +210,14 @@ const actionColumns = `
   id, employee_id, kind, event_on, recorded_at, recorded_by_account_id,
   requested_by_employee_id, source_type, source_application_id, corrects_action_id,
   operation_id, payload_fingerprint, summary_json`
+// 列の一覧は上の固定の文字列だけから作る。値を含まない。
+const selectedActionColumns = sql.raw(actionColumns)
+const qualifiedActionColumns = sql.raw(
+  actionColumns
+    .split(",")
+    .map((column) => `action.${column.trim()}`)
+    .join(", "),
+)
 type Context = CompanyContext
 
 export class PersonnelActionAdapter {
@@ -228,15 +242,14 @@ export class PersonnelActionAdapter {
   }): Promise<number | CompanyOperationError> {
     try {
       return (
-        (await this.c.env.DB.prepare(
-          `SELECT COALESCE(MAX(rowid), 0) AS max_row_id
-             FROM company_personnel_actions
-             WHERE employee_id = ?1
-               AND (?2 IS NULL OR event_on >= ?2)
-               AND (?3 IS NULL OR event_on <= ?3)`,
-        )
-          .bind(props.employeeId, props.from, props.to)
-          .first<number>("max_row_id")) ?? 0
+        (await toD1Statement(
+          this.c.env.DB,
+          sql`SELECT COALESCE(MAX(rowid), 0) AS max_row_id
+             FROM ${personnelActions}
+             WHERE employee_id = ${props.employeeId}
+               AND (${props.from} IS NULL OR event_on >= ${props.from})
+               AND (${props.to} IS NULL OR event_on <= ${props.to})`,
+        ).first<number>("max_row_id")) ?? 0
       )
     } catch (cause) {
       return repositoryError(cause)
@@ -252,41 +265,29 @@ export class PersonnelActionAdapter {
     limit: number
   }): Promise<ReadonlyArray<PersonnelActionListRecord> | CompanyOperationError> {
     try {
-      const rows = await this.c.env.DB.prepare(
-        `SELECT action.rowid AS action_row_id, ${actionColumns
-          .split(",")
-          .map((column) => `action.${column.trim()}`)
-          .join(", ")},
+      const position = props.position
+      const rows = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT action.rowid AS action_row_id, ${qualifiedActionColumns},
                 EXISTS (
-                  SELECT 1 FROM company_personnel_actions AS correction
+                  SELECT 1 FROM ${personnelActions} AS correction
                   WHERE correction.corrects_action_id = action.id
-                    AND correction.rowid <= ?4
+                    AND correction.rowid <= ${props.anchorRowId}
                 ) AS is_corrected
-           FROM company_personnel_actions AS action
-           WHERE action.employee_id = ?1
-             AND (?2 IS NULL OR action.event_on >= ?2)
-             AND (?3 IS NULL OR action.event_on <= ?3)
-             AND action.rowid <= ?4
+           FROM ${personnelActions} AS action
+           WHERE action.employee_id = ${props.employeeId}
+             AND (${props.from} IS NULL OR action.event_on >= ${props.from})
+             AND (${props.to} IS NULL OR action.event_on <= ${props.to})
+             AND action.rowid <= ${props.anchorRowId}
              AND (
-               ?5 IS NULL
-               OR action.event_on < ?5
-               OR (action.event_on = ?5 AND action.recorded_at < ?6)
-               OR (action.event_on = ?5 AND action.recorded_at = ?6 AND action.id < ?7)
+               ${position?.eventOn ?? null} IS NULL
+               OR action.event_on < ${position?.eventOn ?? null}
+               OR (action.event_on = ${position?.eventOn ?? null} AND action.recorded_at < ${position?.recordedAt ?? null})
+               OR (action.event_on = ${position?.eventOn ?? null} AND action.recorded_at = ${position?.recordedAt ?? null} AND action.id < ${position?.id ?? null})
              )
            ORDER BY action.event_on DESC, action.recorded_at DESC, action.id DESC
-           LIMIT ?8`,
-      )
-        .bind(
-          props.employeeId,
-          props.from,
-          props.to,
-          props.anchorRowId,
-          props.position?.eventOn ?? null,
-          props.position?.recordedAt ?? null,
-          props.position?.id ?? null,
-          props.limit,
-        )
-        .all<PersonnelActionListRow>()
+           LIMIT ${props.limit}`,
+      ).all<PersonnelActionListRow>()
       const result: Array<PersonnelActionListRecord> = []
       for (const row of rows.results) {
         const action = toAction(row)
@@ -304,11 +305,10 @@ export class PersonnelActionAdapter {
     value: string,
   ): Promise<PersonnelActionRecord | null | CompanyOperationError> {
     try {
-      const row = await this.c.env.DB.prepare(
-        `SELECT ${actionColumns} FROM company_personnel_actions WHERE ${column} = ?1`,
-      )
-        .bind(value)
-        .first<PersonnelActionRow>()
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT ${selectedActionColumns} FROM ${personnelActions} WHERE ${sql.identifier(column)} = ${value}`,
+      ).first<PersonnelActionRow>()
 
       return row === null ? null : toAction(row)
     } catch (cause) {
@@ -319,11 +319,10 @@ export class PersonnelActionAdapter {
   async hasCorrection(actionId: string): Promise<boolean | CompanyOperationError> {
     try {
       return (
-        ((await this.c.env.DB.prepare(
-          "SELECT COUNT(*) AS count FROM company_personnel_actions WHERE corrects_action_id = ?1",
-        )
-          .bind(actionId)
-          .first<number>("count")) ?? 0) > 0
+        ((await toD1Statement(
+          this.c.env.DB,
+          sql`SELECT COUNT(*) AS count FROM ${personnelActions} WHERE corrects_action_id = ${actionId}`,
+        ).first<number>("count")) ?? 0) > 0
       )
     } catch (cause) {
       return repositoryError(cause)
@@ -336,31 +335,27 @@ export class PersonnelActionAdapter {
     try {
       const db = this.c.env.DB
       const [employmentRows, statusRows, assignmentRows, responsibilityRows] = await Promise.all([
-        db
-          .prepare(
-            `SELECT period_id, revision, employee_id, starts_on, ends_on, is_void,
+        toD1Statement(
+          db,
+          sql`SELECT period_id, revision, employee_id, starts_on, ends_on, is_void,
                     recorded_by_action_id, recorded_at
              FROM company_employment_period_versions
              WHERE period_id IN (
-               SELECT period_id FROM company_employment_period_versions WHERE recorded_by_action_id = ?1
+               SELECT period_id FROM company_employment_period_versions WHERE recorded_by_action_id = ${actionId}
              ) ORDER BY period_id, revision`,
-          )
-          .bind(actionId)
-          .all<EmploymentVersionRow>(),
-        db
-          .prepare(
-            `SELECT period_id, revision, employment_period_id, employee_id, status,
+        ).all<EmploymentVersionRow>(),
+        toD1Statement(
+          db,
+          sql`SELECT period_id, revision, employment_period_id, employee_id, status,
                     starts_on, ends_on, is_void, recorded_by_action_id, recorded_at
-             FROM company_employee_status_period_versions
+             FROM ${employeeStatusPeriodVersions}
              WHERE period_id IN (
-               SELECT period_id FROM company_employee_status_period_versions WHERE recorded_by_action_id = ?1
+               SELECT period_id FROM ${employeeStatusPeriodVersions} WHERE recorded_by_action_id = ${actionId}
              ) ORDER BY period_id, revision`,
-          )
-          .bind(actionId)
-          .all<StatusVersionRow>(),
-        db
-          .prepare(
-            `SELECT period_id, revision, employment_id, employee_id, organization_unit_id,
+        ).all<StatusVersionRow>(),
+        toD1Statement(
+          db,
+          sql`SELECT period_id, revision, employment_id, employee_id, organization_unit_id,
                     (
                       SELECT unit.code
                       FROM company_organization_unit_period_versions AS unit
@@ -380,14 +375,12 @@ export class PersonnelActionAdapter {
                     is_void, recorded_by_action_id, recorded_at
              FROM company_organization_assignment_period_versions AS assignment
              WHERE period_id IN (
-               SELECT period_id FROM company_organization_assignment_period_versions WHERE recorded_by_action_id = ?1
+               SELECT period_id FROM company_organization_assignment_period_versions WHERE recorded_by_action_id = ${actionId}
              ) ORDER BY period_id, revision`,
-          )
-          .bind(actionId)
-          .all<AssignmentVersionRow>(),
-        db
-          .prepare(
-            `SELECT period_id, revision, employment_id, employee_id, organization_unit_id,
+        ).all<AssignmentVersionRow>(),
+        toD1Statement(
+          db,
+          sql`SELECT period_id, revision, employment_id, employee_id, organization_unit_id,
                     (
                       SELECT unit.code
                       FROM company_organization_unit_period_versions AS unit
@@ -407,11 +400,9 @@ export class PersonnelActionAdapter {
                     starts_on, ends_on, is_void, recorded_by_action_id, recorded_at
              FROM company_organization_responsibility_period_versions AS responsibility
              WHERE period_id IN (
-               SELECT period_id FROM company_organization_responsibility_period_versions WHERE recorded_by_action_id = ?1
+               SELECT period_id FROM company_organization_responsibility_period_versions WHERE recorded_by_action_id = ${actionId}
              ) ORDER BY period_id, revision`,
-          )
-          .bind(actionId)
-          .all<ResponsibilityVersionRow>(),
+        ).all<ResponsibilityVersionRow>(),
       ])
 
       return [

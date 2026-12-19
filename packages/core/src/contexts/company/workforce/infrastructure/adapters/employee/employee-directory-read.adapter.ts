@@ -1,4 +1,5 @@
 import { and, eq, sql, type SQL } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core"
 import type { PersistedEmploymentStatus } from "@/contexts/company/employment/domain/definitions/employment-status.definition"
 import type { EmploymentType } from "@/contexts/company/employment/domain/definitions/employment-type.definition"
@@ -84,7 +85,7 @@ export class CompanyEmployeeDirectoryReadAdapter {
     const resolvedCount = column("resolved_count")
     const bindingCount = column("binding_count")
     const candidateType = column("employment_type")
-    const body = sql.join(companyEmploymentStateTableSql().split("?1").map(sql.raw), sql`${asOf}`)
+    const body = companyEmploymentStateTableSql(asOf)
     const typeOrUnbound = (predicate: SQL) =>
       sql<boolean>`(${resolvedCount} = 1 AND (${bindingCount} = 0
         OR (${bindingCount} = 1 AND ${predicate})))`
@@ -127,7 +128,7 @@ export class CompanyEmployeeDirectoryReadAdapter {
     if (bindingError !== null) return bindingError
     try {
       const database = "prepare" in c.database ? drizzle(c.database) : c.database
-      const history = sql.join(companyEmploymentStateSql().split("?1").map(sql.raw), sql`${asOf}`)
+      const history = companyEmploymentStateSql(asOf)
       const rows = await database.select({
         id: sql<string>`id`,
         official_name: sql<string>`official_name`,
@@ -151,11 +152,11 @@ export class CompanyEmployeeDirectoryReadAdapter {
   }
 
   findById(employeeId: EmployeeId): Promise<CompanyEmployeeDirectoryEntry | null | Error> {
-    return this.find("employee.id = ?2", employeeId)
+    return this.find(sql`employee.id = ${employeeId}`)
   }
 
   findByCode(employeeCode: string): Promise<CompanyEmployeeDirectoryEntry | null | Error> {
-    return this.find("employee.employee_code = ?2", employeeCode)
+    return this.find(sql`employee.employee_code = ${employeeCode}`)
   }
 
   async findForEmployeeIds(
@@ -168,14 +169,15 @@ export class CompanyEmployeeDirectoryReadAdapter {
 
     try {
       const statements: D1PreparedStatement[] = []
+      // 営業日は断片の中で何度も束縛されるので、D1 の束縛数の上限に掛からないよう ID は JSON で渡す。
       for (let offset = 0; offset < unique.length; offset += 99) {
         const chunk = unique.slice(offset, offset + 99)
-        const placeholders = chunk.map((_, index) => `?${index + 2}`).join(", ")
         statements.push(
-          this.c.env.DB.prepare(
-            `${companyEmployeeDirectorySql()} ${this.selectSql()} ${this.fromSql()}
-             WHERE employee.id IN (${placeholders}) ORDER BY employee.id`,
-          ).bind(businessDate, ...chunk),
+          toD1Statement(
+            this.c.env.DB,
+            sql`${companyEmployeeDirectorySql(businessDate)} ${this.selectSql()} ${this.fromSql()}
+             WHERE employee.id IN (SELECT value FROM json_each(${JSON.stringify(chunk)})) ORDER BY employee.id`,
+          ),
         )
       }
       const [binding, ...snapshots] = await this.c.env.DB.batch([
@@ -212,12 +214,13 @@ export class CompanyEmployeeDirectoryReadAdapter {
     if (businessDate instanceof Error) return businessDate
 
     const statements: D1PreparedStatement[] = []
+    // 営業日は断片の中で何度も束縛されるので、D1 の束縛数の上限に掛からないよう ID は JSON で渡す。
     for (let offset = 0; offset < unique.length; offset += 99) {
       const chunk = unique.slice(offset, offset + 99)
-      const placeholders = chunk.map((_, index) => `?${index + 2}`).join(", ")
       statements.push(
-        this.c.env.DB.prepare(
-          `${companyEmployeeDirectorySql()} ${this.selectSql()}, link.account_id
+        toD1Statement(
+          this.c.env.DB,
+          sql`${companyEmployeeDirectorySql(businessDate)} ${this.selectSql()}, link.account_id
          ${this.fromSql()}
          JOIN company_account_employee_resource_bindings AS link ON link.employee_id = employee.id
          JOIN company_resource_revisions AS link_revision
@@ -229,14 +232,14 @@ export class CompanyEmployeeDirectoryReadAdapter {
              WHERE current_link.organization_id = link.organization_id
                AND current_link.resource_type = 'account-employee-link'
                AND current_link.resource_id = link.resource_id
-               AND current_link.effective_from <= ?1
+               AND current_link.effective_from <= ${businessDate}
              ORDER BY current_link.effective_from DESC, current_link.revision DESC LIMIT 1)
            AND link_revision.state = 'active'
-           AND (link_revision.effective_to IS NULL OR ?1 < link_revision.effective_to)
+           AND (link_revision.effective_to IS NULL OR ${businessDate} < link_revision.effective_to)
            AND json_extract(link_revision.attributes_json, '$.accountId') = link.account_id
            AND json_extract(link_revision.attributes_json, '$.employeeId') = link.employee_id
-         WHERE link.account_id IN (${placeholders}) ORDER BY link.account_id`,
-        ).bind(businessDate, ...chunk),
+         WHERE link.account_id IN (SELECT value FROM json_each(${JSON.stringify(chunk)})) ORDER BY link.account_id`,
+        ),
       )
     }
 
@@ -293,31 +296,31 @@ export class CompanyEmployeeDirectoryReadAdapter {
     const businessDate = this.businessDate()
     if (businessDate instanceof Error) return businessDate
 
-    const conditions: string[] = []
-    const values: Array<string | number> = [businessDate]
-    if (input.organizationUnit !== null) {
-      conditions.push("(unit.code = ? OR unit.official_name = ?)")
-      values.push(input.organizationUnit, input.organizationUnit)
-    }
-    if (input.status !== null) {
-      conditions.push("(employment.status = ? OR employment.is_valid = 0)")
-      values.push(
-        input.status === "active" ? "ACTIVE" : input.status === "leave" ? "ON_LEAVE" : "TERMINATED",
+    const conditions: SQL[] = []
+    if (input.organizationUnit !== null)
+      conditions.push(
+        sql`(unit.code = ${input.organizationUnit} OR unit.official_name = ${input.organizationUnit})`,
       )
+    if (input.status !== null) {
+      const status =
+        input.status === "active" ? "ACTIVE" : input.status === "leave" ? "ON_LEAVE" : "TERMINATED"
+      conditions.push(sql`(employment.status = ${status} OR employment.is_valid = 0)`)
     }
-    const where = conditions.length === 0 ? "" : `WHERE ${conditions.join(" AND ")}`
-    const source = `${this.fromSql()} ${where}`
+    const where = conditions.length === 0 ? sql`` : sql`WHERE ${sql.join(conditions, sql` AND `)}`
+    const source = sql`${this.fromSql()} ${where}`
 
     try {
       const [binding, ...snapshot] = await this.c.env.DB.batch([
         publicEmployeeBindingStatement(this.c.env.DB),
-        this.c.env.DB.prepare(
-          `${companyEmployeeDirectorySql()} ${this.selectSql()} ${source}
-           ORDER BY employee.employee_code, employee.id${input.query === null ? " LIMIT ? OFFSET ?" : ""}`,
-        ).bind(...values, ...(input.query === null ? [input.limit, input.offset] : [])),
-        this.c.env.DB.prepare(
-          `${companyEmployeeDirectorySql()} SELECT count(*) AS total ${source}`,
-        ).bind(...values),
+        toD1Statement(
+          this.c.env.DB,
+          sql`${companyEmployeeDirectorySql(businessDate)} ${this.selectSql()} ${source}
+           ORDER BY employee.employee_code, employee.id${input.query === null ? sql` LIMIT ${input.limit} OFFSET ${input.offset}` : sql``}`,
+        ),
+        toD1Statement(
+          this.c.env.DB,
+          sql`${companyEmployeeDirectorySql(businessDate)} SELECT count(*) AS total ${source}`,
+        ),
       ])
       const bindingError = checkPublicEmployeeBindings(binding)
       if (bindingError !== null) return bindingError
@@ -369,20 +372,18 @@ export class CompanyEmployeeDirectoryReadAdapter {
     }
   }
 
-  private async find(
-    predicate: string,
-    value: EmployeeId | string,
-  ): Promise<CompanyEmployeeDirectoryEntry | null | Error> {
+  private async find(predicate: SQL): Promise<CompanyEmployeeDirectoryEntry | null | Error> {
     const businessDate = this.businessDate()
     if (businessDate instanceof Error) return businessDate
 
     try {
       const [binding, rows] = await this.c.env.DB.batch([
         publicEmployeeBindingStatement(this.c.env.DB),
-        this.c.env.DB.prepare(
-          `${companyEmployeeDirectorySql()} ${this.selectSql()} ${this.fromSql()}
+        toD1Statement(
+          this.c.env.DB,
+          sql`${companyEmployeeDirectorySql(businessDate)} ${this.selectSql()} ${this.fromSql()}
            WHERE ${predicate} LIMIT 2`,
-        ).bind(businessDate, value),
+        ),
       ])
       const bindingError = checkPublicEmployeeBindings(binding)
       if (bindingError !== null) return bindingError
@@ -405,8 +406,8 @@ export class CompanyEmployeeDirectoryReadAdapter {
     })
   }
 
-  private selectSql(): string {
-    return `SELECT employee.id, employee.official_name, employee.employee_code,
+  private selectSql(): SQL {
+    return sql`SELECT employee.id, employee.official_name, employee.employee_code,
       employee.email, employee.phone,
       employment.id AS employment_id, employment.status AS employment_status,
       employment.is_valid AS employment_valid,
@@ -417,8 +418,8 @@ export class CompanyEmployeeDirectoryReadAdapter {
       unit.matching_count AS unit_count`
   }
 
-  private fromSql(): string {
-    return `FROM current_employees AS employee
+  private fromSql(): SQL {
+    return sql`FROM current_employees AS employee
       LEFT JOIN current_employment AS employment ON employment.employee_id = employee.id
       LEFT JOIN current_assignment AS assignment ON assignment.employee_id = employee.id
       LEFT JOIN current_unit AS unit ON unit.organization_unit_id = assignment.organization_unit_id`

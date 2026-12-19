@@ -1,21 +1,25 @@
+import { sql, type SQL } from "drizzle-orm"
 import { companyEffectiveResourceRevisionSql } from "@/contexts/company/revision/interface/queries/company-effective-resource-revision-sql"
 
 /**
- * ?1の会社営業日に有効な雇用と状態を、各期間の最新訂正から組み合わせる。
+ * businessDate の会社営業日に有効な雇用と状態を、各期間の最新訂正から組み合わせる。
  * 人物と従業員の版は正本の時点参照と同じ規則で選び、訂正された版を氏名や連絡先に使わない。
  */
-export function companyEmploymentStateSql(): string {
-  return `WITH ranked_workforce_resources AS (
+export function companyEmploymentStateSql(businessDate: string): SQL {
+  return sql`WITH ranked_workforce_resources AS (
     SELECT resource.*,
       row_number() OVER (PARTITION BY organization_id, resource_type, resource_id
         ORDER BY effective_from DESC, revision DESC) AS effective_rank
     FROM company_resource_revisions AS resource
-    WHERE resource_type IN ('person', 'employee') AND effective_from <= ?1
-      AND ${companyEffectiveResourceRevisionSql("resource")}
+    WHERE resource_type IN ('person', 'employee') AND effective_from <= ${businessDate}
+      AND ${
+        // 版の選び方は別名だけを埋め込む固定の条件。値を含まない。
+        sql.raw(companyEffectiveResourceRevisionSql("resource"))
+      }
   ),
   current_workforce_resources AS (
     SELECT * FROM ranked_workforce_resources
-    WHERE effective_rank = 1 AND state = 'active' AND (effective_to IS NULL OR ?1 < effective_to)
+    WHERE effective_rank = 1 AND state = 'active' AND (effective_to IS NULL OR ${businessDate} < effective_to)
   ),
   current_employees AS (
     SELECT binding.employee_id AS id,
@@ -57,10 +61,10 @@ export function companyEmploymentStateSql(): string {
       ON status.employment_period_id = employment.period_id
      AND status.employee_id = employment.employee_id
      AND status.is_void = 0
-     AND status.starts_on <= ?1
-     AND (status.ends_on IS NULL OR ?1 < status.ends_on)
+     AND status.starts_on <= ${businessDate}
+     AND (status.ends_on IS NULL OR ${businessDate} < status.ends_on)
     WHERE employment.is_void = 0
-      AND employment.starts_on <= ?1
-      AND (employment.ends_on IS NULL OR ?1 < employment.ends_on)
+      AND employment.starts_on <= ${businessDate}
+      AND (employment.ends_on IS NULL OR ${businessDate} < employment.ends_on)
   )`
 }

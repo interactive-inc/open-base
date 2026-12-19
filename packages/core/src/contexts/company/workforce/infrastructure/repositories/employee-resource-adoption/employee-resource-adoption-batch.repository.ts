@@ -1,3 +1,9 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import {
+  companyEmployeeResourceAdoptions,
+  companyWorkforceResourceBindings,
+} from "@/database/schema/company/workforce/resource-bindings"
+import { sql } from "drizzle-orm"
 import { journalChanges } from "@/database/statements/company/revision/journal-changes"
 import { EMPLOYEE_RESOURCE_ADOPTION_BATCH_MAX_BYTES } from "@/contexts/company/workforce/domain/catalogs/employee-resource-adoption-batch-limit.catalog"
 import type { EmployeeResourceAdoptionBatchEntity } from "@/contexts/company/workforce/domain/entities/employee-resource-adoption-batch.entity"
@@ -97,15 +103,16 @@ export class EmployeeResourceAdoptionBatchRepository {
         : []
       const statements: D1PreparedStatement[] = [
         ...payloads.map((payload) => snapshots.prepareBatchGuard(payload)),
-        journalChanges
-          .prepareRecordAdoptionReceipt(this.c.env.DB)
-          .bind(
-            `employee-adoption-batch:${command.props.commandId}`,
+        toD1Statement(
+          this.c.env.DB,
+          journalChanges.recordAdoptionReceipt({
+            commandId: `employee-adoption-batch:${command.props.commandId}`,
             fingerprint,
-            command.props.expectedRevision,
-            command.props.expectedRevision + 1,
-            command.props.recordedAt,
-          ),
+            expectedRevision: command.props.expectedRevision,
+            organizationRevision: command.props.expectedRevision + 1,
+            recordedAt: command.props.recordedAt,
+          }),
+        ),
         ...terminationStatements,
         ...correctionStatements,
         ...payloads.map((payload) => this.prepareBindings(payload)),
@@ -215,22 +222,29 @@ export class EmployeeResourceAdoptionBatchRepository {
       const expectedRevision = command.props.expectedRevision + index
       if (index > 0)
         statements.push(
-          journalChanges
-            .prepareRecordAdoptionReceipt(this.c.env.DB)
-            .bind(
-              `employee-adoption-batch-part:${fingerprint}:${index}`,
+          toD1Statement(
+            this.c.env.DB,
+            journalChanges.recordAdoptionReceipt({
+              commandId: `employee-adoption-batch-part:${fingerprint}:${index}`,
               fingerprint,
               expectedRevision,
-              expectedRevision + 1,
-              command.props.recordedAt,
-            ),
+              organizationRevision: expectedRevision + 1,
+              recordedAt: command.props.recordedAt,
+            }),
+          ),
         )
       statements.push(
-        journalChanges
-          .prepareAdvanceAdoptionRevision(this.c.env.DB)
-          .bind(expectedRevision + 1, command.props.recordedAt, expectedRevision),
-        this.c.env.DB.prepare(
-          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END",
+        toD1Statement(
+          this.c.env.DB,
+          journalChanges.advanceAdoptionRevision({
+            revision: expectedRevision + 1,
+            updatedAt: command.props.recordedAt,
+            expectedRevision,
+          }),
+        ),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END`,
         ),
       )
     }
@@ -238,20 +252,23 @@ export class EmployeeResourceAdoptionBatchRepository {
   }
 
   private prepareBindings(payload: string): D1PreparedStatement {
-    return this.c.env.DB.prepare(`INSERT INTO company_workforce_resource_bindings
+    return toD1Statement(
+      this.c.env.DB,
+      sql`INSERT INTO ${companyWorkforceResourceBindings}
       (resource_type, resource_id, organization_id, employee_id, resource_revision, lifecycle_revision, last_action_id)
       SELECT json_extract(binding.value, '$.type'), json_extract(binding.value, '$.id'),
-        '${COMPANY_DEFAULT_ORGANIZATION_ID}', json_extract(employee.value, '$.employeeId'),
+        ${COMPANY_DEFAULT_ORGANIZATION_ID}, json_extract(employee.value, '$.employeeId'),
         json_extract(binding.value, '$.revision'), json_extract(employee.value, '$.lifecycleRevision'),
         json_extract(employee.value, '$.termination.actionId')
-      FROM json_each(?1) AS employee, json_each(employee.value, '$.bindings') AS binding
-      ORDER BY json_extract(binding.value, '$.type'), json_extract(binding.value, '$.id')`).bind(
-      payload,
+      FROM json_each(${payload}) AS employee, json_each(employee.value, '$.bindings') AS binding
+      ORDER BY json_extract(binding.value, '$.type'), json_extract(binding.value, '$.id')`,
     )
   }
 
   private prepareReceipts(payload: string): D1PreparedStatement {
-    return this.c.env.DB.prepare(`INSERT INTO company_employee_resource_adoptions
+    return toD1Statement(
+      this.c.env.DB,
+      sql`INSERT INTO ${companyEmployeeResourceAdoptions}
       (command_id, employee_id, fingerprint, actor_account_id, reason, expected_revision, organization_revision,
        observed_on, snapshot_digest, source_json, recorded_at)
       SELECT json_extract(value, '$.commandId'), json_extract(value, '$.employeeId'),
@@ -259,18 +276,19 @@ export class EmployeeResourceAdoptionBatchRepository {
         json_extract(value, '$.reason'), json_extract(value, '$.expectedRevision'),
         json_extract(value, '$.organizationRevision'), json_extract(value, '$.observedOn'),
         json_extract(value, '$.snapshotDigest'), json_extract(value, '$.sourceJson'),
-        json_extract(value, '$.recordedAt') FROM json_each(?1)`).bind(payload)
+        json_extract(value, '$.recordedAt') FROM json_each(${payload})`,
+    )
   }
 
   private async replay(
     command: EmployeeResourceAdoptionBatchEntity,
     fingerprint: string,
   ): Promise<EmployeeResourceAdoptionBatchResult | CompanyConflictError | null> {
-    const row =
-      await this.c.env.DB.prepare(`SELECT fingerprint, organization_revision FROM company_command_receipts
-      WHERE organization_id = '${COMPANY_DEFAULT_ORGANIZATION_ID}' AND command_id = ?1`)
-        .bind(`employee-adoption-batch:${command.props.commandId}`)
-        .first()
+    const row = await toD1Statement(
+      this.c.env.DB,
+      sql`SELECT fingerprint, organization_revision FROM company_command_receipts
+      WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND command_id = ${`employee-adoption-batch:${command.props.commandId}`}`,
+    ).first()
     if (row === null) return null
     const receipt = z
       .object({ fingerprint: z.string(), organization_revision: z.number().int().positive() })

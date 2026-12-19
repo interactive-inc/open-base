@@ -1,3 +1,7 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { personnelActions } from "@/database/schema/company/personnel/employee-lifecycle"
+
 type Context = D1Database
 
 export type RegisteredEmployeeByOperation = Readonly<{
@@ -17,14 +21,14 @@ export class FindRegisteredEmployeeByOperationAdapter {
 
   async find(operationId: string): Promise<RegisteredEmployeeByOperation | null | Error> {
     try {
-      const row = await this.c
-        .prepare(
-          // 登録の command が公開した版と照合する。登録後の改名や表の列に左右されない。
-          `SELECT action.kind, action.payload_fingerprint, action.recorded_by_account_id,
+      // 登録の command が公開した版と照合する。登録後の改名や表の列に左右されない。
+      const row = await toD1Statement(
+        this.c,
+        sql`SELECT action.kind, action.payload_fingerprint, action.recorded_by_account_id,
                 json_extract(employee.attributes_json, '$.employeeCode') AS employee_code,
                 json_extract(person.attributes_json, '$.officialName') AS official_name,
                 link.account_id
-           FROM company_personnel_actions AS action
+           FROM ${personnelActions} AS action
            JOIN company_resource_revisions AS employee ON employee.resource_type = 'employee'
              AND employee.resource_id = action.employee_id
              AND employee.command_id = 'initial-workforce:' || action.id
@@ -33,17 +37,15 @@ export class FindRegisteredEmployeeByOperationAdapter {
              AND person.resource_id = json_extract(employee.attributes_json, '$.personId')
              AND person.command_id = employee.command_id
            JOIN company_account_employee_resource_bindings AS link ON link.employee_id = action.employee_id
-          WHERE action.operation_id = ?1`,
-        )
-        .bind(operationId)
-        .first<{
-          kind: string
-          payload_fingerprint: string
-          recorded_by_account_id: string | null
-          employee_code: string
-          official_name: string
-          account_id: string
-        }>()
+          WHERE action.operation_id = ${operationId}`,
+      ).first<{
+        kind: string
+        payload_fingerprint: string
+        recorded_by_account_id: string | null
+        employee_code: string
+        official_name: string
+        account_id: string
+      }>()
       if (row === null) return null
       return {
         kind: row.kind,

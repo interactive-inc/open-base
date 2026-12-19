@@ -1,3 +1,6 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { companyWorkforceResourceBindings } from "@/database/schema/company/workforce/resource-bindings"
+import { sql } from "drizzle-orm"
 import { z } from "zod"
 import type { EmployeeProfileSnapshot } from "@/contexts/company/workforce/domain/entities/employee-profile-change.entity"
 import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
@@ -41,48 +44,51 @@ export class EmployeeProfileSnapshotAdapter {
     }>,
   ): Promise<EmployeeProfileSnapshot | null | Error> {
     try {
-      const row = await this.c
-        .prepare(`WITH snapshot AS (
-        SELECT coalesce(?3, revision) AS revision FROM company_organizations
-        WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}' AND (?3 IS NULL OR revision >= ?3)
+      const at = input.organizationRevision
+      // 版の選び方は別名と会社版の列だけを埋め込む固定の条件。値を含まない。
+      const effective = sql.raw(
+        companyEffectiveResourceRevisionSql("resource", "snapshot.revision"),
+      )
+      const row = await toD1Statement(
+        this.c,
+        sql`WITH snapshot AS (
+        SELECT ${at === undefined ? sql`revision` : sql`${at}`} AS revision FROM company_organizations
+        WHERE id = ${COMPANY_DEFAULT_ORGANIZATION_ID}${at === undefined ? sql`` : sql` AND revision >= ${at}`}
       ), employee AS (
         SELECT resource.* FROM company_resource_revisions AS resource
         JOIN company_workforce_resource_bindings AS binding
           ON binding.organization_id = resource.organization_id
           AND binding.resource_id = resource.resource_id AND binding.resource_type = 'employee'
         CROSS JOIN snapshot
-        WHERE binding.employee_id = ?1 AND resource.organization_id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'
+        WHERE binding.employee_id = ${input.employeeId} AND resource.organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID}
           AND resource.resource_type = 'employee' AND resource.organization_revision <= snapshot.revision
-          AND resource.effective_from <= ?2
-          AND ${companyEffectiveResourceRevisionSql("resource", "snapshot.revision")}
+          AND resource.effective_from <= ${input.effectiveOn}
+          AND ${effective}
         ORDER BY resource.effective_from DESC, resource.revision DESC LIMIT 1
       ), person AS (
         SELECT resource.* FROM company_resource_revisions AS resource CROSS JOIN snapshot
         JOIN employee ON resource.resource_id = json_extract(employee.attributes_json, '$.personId')
-        WHERE resource.organization_id = '${COMPANY_DEFAULT_ORGANIZATION_ID}' AND resource.resource_type = 'person'
-          AND resource.organization_revision <= snapshot.revision AND resource.effective_from <= ?2
-          AND employee.state = 'active' AND (employee.effective_to IS NULL OR employee.effective_to > ?2)
-          AND ${companyEffectiveResourceRevisionSql("resource", "snapshot.revision")}
+        WHERE resource.organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND resource.resource_type = 'person'
+          AND resource.organization_revision <= snapshot.revision AND resource.effective_from <= ${input.effectiveOn}
+          AND employee.state = 'active' AND (employee.effective_to IS NULL OR employee.effective_to > ${input.effectiveOn})
+          AND ${effective}
         ORDER BY resource.effective_from DESC, resource.revision DESC LIMIT 1
       ) SELECT snapshot.revision AS organization_revision,
         (SELECT max(revision) FROM company_resource_revisions
-          WHERE organization_id = '${COMPANY_DEFAULT_ORGANIZATION_ID}' AND resource_type = 'person'
+          WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND resource_type = 'person'
             AND resource_id = person.resource_id AND organization_revision <= snapshot.revision) AS person_revision,
         person.revision AS effective_revision, person.resource_id AS person_id,
         json_extract(employee.attributes_json, '$.employeeCode') AS employee_code,
         person.effective_from, person.effective_to, person.attributes_json
       FROM snapshot CROSS JOIN employee CROSS JOIN person
-      WHERE person.state = 'active' AND (person.effective_to IS NULL OR person.effective_to > ?2)`)
-        .bind(input.employeeId, input.effectiveOn, input.organizationRevision ?? null)
-        .first<unknown>()
+      WHERE person.state = 'active' AND (person.effective_to IS NULL OR person.effective_to > ${input.effectiveOn})`,
+      ).first<unknown>()
       if (row === null) {
         if (input.organizationRevision === undefined) {
-          const binding = await this.c
-            .prepare(
-              "SELECT 1 AS present FROM company_workforce_resource_bindings WHERE employee_id = ?1 AND resource_type = 'employee'",
-            )
-            .bind(input.employeeId)
-            .first<unknown>()
+          const binding = await toD1Statement(
+            this.c,
+            sql`SELECT 1 AS present FROM ${companyWorkforceResourceBindings} WHERE employee_id = ${input.employeeId} AND resource_type = 'employee'`,
+          ).first<unknown>()
           if (binding !== null) return new Error("bound employee has no effective public profile")
         }
         return null

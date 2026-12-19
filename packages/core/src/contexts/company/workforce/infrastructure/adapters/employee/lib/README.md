@@ -1,6 +1,6 @@
 # 従業員の期間参照
 
-会社営業日を `?1` に束縛し、雇用・状態・主務・組織単位の最新revisionから半開区間のsnapshotを組み立てる。公開入口は `companyEmploymentStateSql`、`companyEmploymentStateTableSql`、`companyEmployeeDirectorySql`、`companyEmployeeProfileSql`。認可方針、書込み、製品固有の表示は持たない。
+会社営業日を引数で受け取り、雇用・状態・主務・組織単位の最新revisionから半開区間のsnapshotを組み立てる Drizzle の `SQL` 断片を返す。公開入口は `companyEmploymentStateSql`、`companyEmploymentStateTableSql`、`companyEmployeeDirectorySql`、`companyEmployeeProfileSql`。利用側は自分の `sql` の中へ断片を埋め込み、営業日は断片が束縛する。認可方針、書込み、製品固有の表示は持たない。
 
 利用側は欠落・重複の検査結果を確認し、評価できないsnapshotを拒否する。表示用の雇用statusへfallbackしない。
 

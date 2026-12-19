@@ -1,3 +1,5 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 import { assignmentChanges } from "@/database/statements/company/organization/assignment-changes"
 import { openCompanyAssignmentResourceHistory } from "@/contexts/company/organization/interface/operations/open-company-assignment-resource-history"
 import type { PersonnelActionPersistenceProps } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/lib/personnel-action-persistence-props"
@@ -57,17 +59,17 @@ export class CompanyAssignmentJournalAdapter {
         .filter((mutation) => mutation.periodType === "assignment")
         .filter((mutation) => mutation.after.employeeId === props.action.employeeId)
       if (mutations.length === 0) return { resources: [], bindings: [], periodIds: new Set() }
-      const selected = await this.c
-        .prepare(`SELECT period.*, binding.resource_id, binding.period_revision,
+      const selected = await toD1Statement(
+        this.c,
+        sql`SELECT period.*, binding.resource_id, binding.period_revision,
         resource.resource_revision, resource.employee_id AS source_employee_id
         FROM company_assignment_period_bindings binding
         JOIN company_assignment_resource_bindings resource ON resource.resource_id = binding.resource_id
         JOIN company_organization_assignment_period_versions period ON period.period_id = binding.period_id
-        WHERE resource.employee_id = ?1 AND period.revision = (
+        WHERE resource.employee_id = ${props.action.employeeId} AND period.revision = (
           SELECT max(latest.revision) FROM company_organization_assignment_period_versions latest WHERE latest.period_id = period.period_id)
-        ORDER BY period.period_id`)
-        .bind(props.action.employeeId)
-        .all()
+        ORDER BY period.period_id`,
+      ).all()
       if (!selected.success) return new CompanyUnexpectedError("公開所属の対応を参照できません")
       const rows = z.array(rowSchema).safeParse(selected.results)
       if (!rows.success)
@@ -90,11 +92,11 @@ export class CompanyAssignmentJournalAdapter {
         }),
       )
       if (affected.size === 0 && props.prospectiveEmployee === undefined) {
-        const employee = await this.c
-          .prepare(`SELECT organization_id FROM company_workforce_resource_bindings
-          WHERE resource_type = 'employee' AND resource_id = ?1`)
-          .bind(props.action.employeeId)
-          .first<{ organization_id: string }>()
+        const employee = await toD1Statement(
+          this.c,
+          sql`SELECT organization_id FROM company_workforce_resource_bindings
+          WHERE resource_type = 'employee' AND resource_id = ${props.action.employeeId}`,
+        ).first<{ organization_id: string }>()
         if (employee === null) return { resources: [], bindings: [], periodIds: new Set() }
         if (employee.organization_id !== COMPANY_DEFAULT_ORGANIZATION_ID)
           return new CompanyValidationError(
@@ -122,11 +124,11 @@ export class CompanyAssignmentJournalAdapter {
         const resourceId =
           binding?.resource_id ?? deterministicCompanyId("assignment", period.periodId)
         if (binding === undefined) {
-          const unit = await this.c
-            .prepare(`SELECT organization_id FROM company_organization_resource_bindings
-            WHERE organization_unit_id = ?1`)
-            .bind(period.organizationUnitId)
-            .first<{ organization_id: string }>()
+          const unit = await toD1Statement(
+            this.c,
+            sql`SELECT organization_id FROM company_organization_resource_bindings
+            WHERE organization_unit_id = ${period.organizationUnitId}`,
+          ).first<{ organization_id: string }>()
           if (unit?.organization_id !== COMPANY_DEFAULT_ORGANIZATION_ID)
             return new CompanyValidationError(
               "異動先の組織履歴が未接続です",
@@ -180,9 +182,15 @@ export class CompanyAssignmentJournalAdapter {
         const revision = change.resources.at(-1)?.revision ?? history.length
         resources.push(...change.resources)
         bindings.push(
-          assignmentChanges
-            .prepareBindAssignment(this.c)
-            .bind(resourceId, props.action.employeeId, revision, props.action.recordedAt * 1000),
+          toD1Statement(
+            this.c,
+            assignmentChanges.bindAssignment({
+              resourceId,
+              employeeId: props.action.employeeId,
+              resourceRevision: revision,
+              recordedAt: props.action.recordedAt * 1000,
+            }),
+          ),
         )
         for (const period of periods.values()) {
           const source = [...history, ...change.resources]
@@ -195,9 +203,15 @@ export class CompanyAssignmentJournalAdapter {
           if (source === undefined)
             return new CompanyUnexpectedError("所属期間の公開履歴がありません")
           bindings.push(
-            assignmentChanges
-              .prepareBindAssignmentPeriod(this.c)
-              .bind(period.periodId, resourceId, period.revision, source.revision),
+            toD1Statement(
+              this.c,
+              assignmentChanges.bindAssignmentPeriod({
+                periodId: period.periodId,
+                resourceId,
+                periodRevision: period.revision,
+                sourceRevision: source.revision,
+              }),
+            ),
           )
         }
       }

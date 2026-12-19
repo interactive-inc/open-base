@@ -1,3 +1,5 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 import { CompanyAccountProfileEntity } from "@/contexts/company/profile/domain/entities/company-account-profile.entity"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
@@ -13,13 +15,12 @@ export function prepareCompanyAccountProfileRename(
   )
   const timestamp = input.now.getTime()
 
-  return database
-    .prepare(
-      `INSERT INTO company_account_profiles (
+  return toD1Statement(
+    database,
+    sql`INSERT INTO company_account_profiles (
          organization_id, account_id, display_name, created_at, updated_at
-       ) VALUES (?1, ?2, ?3, ?4, ?4)
+       ) VALUES (${COMPANY_DEFAULT_ORGANIZATION_ID}, ${input.accountId}, ${displayName}, ${timestamp}, ${timestamp})
        ON CONFLICT (organization_id, account_id)
-       DO UPDATE SET display_name = ?3, updated_at = ?4`,
-    )
-    .bind(COMPANY_DEFAULT_ORGANIZATION_ID, input.accountId, displayName, timestamp)
+       DO UPDATE SET display_name = ${displayName}, updated_at = ${timestamp}`,
+  )
 }

@@ -1,3 +1,5 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 import { workforceChanges } from "@/database/statements/company/workforce/workforce-changes"
 import { openPublishedInitialWorkforce } from "@/contexts/company/workforce/interface/operations/open-published-initial-workforce"
 import { abortWhenPreviousStatementChangedNoRows } from "@/lib/database/abort-when-previous-statement-changed-no-rows"
@@ -48,17 +50,20 @@ export class CompanyEmploymentJournalAdapter {
   ): Promise<PreparedCompanyEmploymentJournal | CompanyOperationError> {
     try {
       const snapshot = await this.c.batch([
-        this.c
-          .prepare(`SELECT organization_id, resource_revision, lifecycle_revision
-          FROM company_workforce_resource_bindings WHERE resource_type = 'employee' AND resource_id = ?1`)
-          .bind(props.action.employeeId),
-        this.c.prepare(
-          `SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
+        toD1Statement(
+          this.c,
+          sql`SELECT organization_id, resource_revision, lifecycle_revision
+          FROM company_workforce_resource_bindings WHERE resource_type = 'employee' AND resource_id = ${props.action.employeeId}`,
         ),
-        this.c
-          .prepare(`SELECT resource_id, organization_id, resource_revision, lifecycle_revision
-          FROM company_workforce_resource_bindings WHERE resource_type = 'employment' AND employee_id = ?1`)
-          .bind(props.action.employeeId),
+        toD1Statement(
+          this.c,
+          sql`SELECT revision FROM company_organizations WHERE id = ${COMPANY_DEFAULT_ORGANIZATION_ID}`,
+        ),
+        toD1Statement(
+          this.c,
+          sql`SELECT resource_id, organization_id, resource_revision, lifecycle_revision
+          FROM company_workforce_resource_bindings WHERE resource_type = 'employment' AND employee_id = ${props.action.employeeId}`,
+        ),
       ])
       if (snapshot.length !== 3 || snapshot.some((result) => !result.success))
         return new CompanyUnexpectedError("公開雇用の版を参照できません")
@@ -129,11 +134,10 @@ export class CompanyEmploymentJournalAdapter {
         }
         // 接続の完了を記録した会社では、未接続の従業員への発令は旧台帳だけを変える経路になる。
         // 公開履歴と食い違う記録を作らないよう拒否し、記録の前なら保存時にも同じ条件を再検査する。
-        const completed = await this.c
-          .prepare(
-            `SELECT 1 FROM company_workforce_connection_completions WHERE organization_id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
-          )
-          .first()
+        const completed = await toD1Statement(
+          this.c,
+          sql`SELECT 1 FROM company_workforce_connection_completions WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID}`,
+        ).first()
         if (completed !== null)
           return new CompanyValidationError(
             "公開履歴へ接続していない従業員には発令できません",
@@ -141,10 +145,13 @@ export class CompanyEmploymentJournalAdapter {
           )
         return {
           statements: [
-            this.c.prepare(`SELECT CASE WHEN EXISTS (
+            toD1Statement(
+              this.c,
+              sql`SELECT CASE WHEN EXISTS (
               SELECT 1 FROM company_workforce_connection_completions
-              WHERE organization_id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'
-            ) THEN json_extract('', '$') ELSE 1 END`),
+              WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID}
+            ) THEN json_extract('', '$') ELSE 1 END`,
+            ),
           ],
           bindings: [],
           resources: [],
@@ -169,13 +176,14 @@ export class CompanyEmploymentJournalAdapter {
       const resources: ResourceRevisionValue[] = []
       const bindings: D1PreparedStatement[] = []
       const statements: D1PreparedStatement[] = [
-        workforceChanges
-          .prepareCheckWorkforceRevision(this.c)
-          .bind(
-            props.action.employeeId,
-            employee.data.resource_revision,
-            props.revisions.employeeRevision,
-          ),
+        toD1Statement(
+          this.c,
+          workforceChanges.checkWorkforceRevision({
+            employeeId: props.action.employeeId,
+            resourceRevision: employee.data.resource_revision,
+            lifecycleRevision: props.revisions.employeeRevision,
+          }),
+        ),
         abortWhenPreviousStatementChangedNoRows(this.c),
       ]
       const affected = new Set(
@@ -247,23 +255,29 @@ export class CompanyEmploymentJournalAdapter {
         if (resourceRevision === undefined)
           return new CompanyUnexpectedError("公開雇用の結果revisionがありません")
         bindings.push(
-          workforceChanges
-            .prepareBindEmployment(this.c)
-            .bind(
-              employmentId,
+          toD1Statement(
+            this.c,
+            workforceChanges.bindEmployment({
+              resourceId: employmentId,
               organizationId,
-              props.action.employeeId,
+              employeeId: props.action.employeeId,
               resourceRevision,
-              props.revisions.employeeRevision + 1,
-              props.action.id,
-            ),
+              lifecycleRevision: props.revisions.employeeRevision + 1,
+              lastActionId: props.action.id,
+            }),
+          ),
         )
         bindings.push(abortWhenPreviousStatementChangedNoRows(this.c))
       }
       bindings.push(
-        workforceChanges
-          .prepareAdvanceWorkforceRevision(this.c)
-          .bind(props.revisions.employeeRevision + 1, props.action.employeeId, organizationId),
+        toD1Statement(
+          this.c,
+          workforceChanges.advanceWorkforceRevision({
+            lifecycleRevision: props.revisions.employeeRevision + 1,
+            employeeId: props.action.employeeId,
+            organizationId,
+          }),
+        ),
       )
       return { statements, bindings, resources, organizationRevision: revision.data.revision }
     } catch (cause) {

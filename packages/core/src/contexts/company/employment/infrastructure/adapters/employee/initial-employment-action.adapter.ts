@@ -1,3 +1,4 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { lifecycleChanges } from "@/database/statements/company/personnel/lifecycle-changes"
 import { abortWhenPreviousStatementChangedNoRows } from "@/lib/database/abort-when-previous-statement-changed-no-rows"
 import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
@@ -68,22 +69,27 @@ export class InitialEmploymentActionAdapter {
     return {
       actionId,
       statements: [
-        lifecycleChanges
-          .prepareRecordInitialAction(this.c)
-          .bind(
+        toD1Statement(
+          this.c,
+          lifecycleChanges.recordInitialAction({
             actionId,
-            props.employeeId,
-            props.effectiveOn,
+            employeeId: props.employeeId,
+            eventOn: props.effectiveOn,
             recordedAt,
-            props.actorAccountId,
-            props.operationId,
-            fingerprint.toString(),
-            summary.toString(),
-          ),
+            recordedByAccountId: props.actorAccountId,
+            operationId: props.operationId,
+            payloadFingerprint: fingerprint.toString(),
+            summaryJson: summary.toString(),
+          }),
+        ),
         abortWhenPreviousStatementChangedNoRows(this.c),
-        lifecycleChanges
-          .prepareInitializeBootstrapRevision(this.c)
-          .bind(props.employeeId, recordedAt),
+        toD1Statement(
+          this.c,
+          lifecycleChanges.initializeBootstrapRevision({
+            employeeId: props.employeeId,
+            updatedAt: recordedAt,
+          }),
+        ),
       ],
     }
   }

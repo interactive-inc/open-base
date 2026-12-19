@@ -1,3 +1,5 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 import { CompanyEmploymentMovementsValue } from "@/contexts/company/employment/domain/values/company-employment-movements.value"
 import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
 import { CompanySnapshotRevisionError } from "@/contexts/company/kernel/domain/errors"
@@ -32,28 +34,32 @@ export class CompanyEmploymentMovementsRepository {
       return new CompanySnapshotRevisionError()
     try {
       const snapshot = await this.c.env.DB.batch([
-        this.c.env.DB.prepare("SELECT revision FROM company_organizations WHERE id = ?1").bind(
-          props.organizationId,
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT revision FROM company_organizations WHERE id = ${props.organizationId}`,
         ),
-        this.c.env.DB.prepare(`SELECT resource_id, revision, state, effective_from, effective_to, attributes_json
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT resource_id, revision, state, effective_from, effective_to, attributes_json
           FROM company_resource_revisions
-          WHERE organization_id = ?1 AND resource_type = 'employment' AND organization_revision <= ?2
-          ORDER BY resource_id, revision`).bind(props.organizationId, props.organizationRevision),
-        this.c.env.DB.prepare(`SELECT count(*) AS missing FROM company_employments employment
+          WHERE organization_id = ${props.organizationId} AND resource_type = 'employment' AND organization_revision <= ${props.organizationRevision}
+          ORDER BY resource_id, revision`,
+        ),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT count(*) AS missing FROM company_employments employment
           LEFT JOIN company_workforce_resource_bindings binding
             ON binding.resource_type = 'employment' AND binding.resource_id = employment.id
-          WHERE (binding.organization_id = ?1 OR (binding.organization_id IS NULL AND ?1 = '${COMPANY_DEFAULT_ORGANIZATION_ID}'))
+          WHERE (binding.organization_id = ${props.organizationId} OR (binding.organization_id IS NULL AND ${props.organizationId} = ${COMPANY_DEFAULT_ORGANIZATION_ID}))
             AND NOT EXISTS (SELECT 1 FROM company_resource_revisions creation
-              WHERE creation.organization_id = ?1 AND creation.resource_type = 'employment'
+              WHERE creation.organization_id = ${props.organizationId} AND creation.resource_type = 'employment'
                 AND creation.resource_id = employment.id AND creation.revision = 1
-                AND creation.organization_revision > ?2
+                AND creation.organization_revision > ${props.organizationRevision}
                 AND json_extract(creation.attributes_json, '$.employeeId') = employment.employee_id)
             AND NOT EXISTS (SELECT 1 FROM company_resource_revisions resource
-              WHERE resource.organization_id = ?1 AND resource.resource_type = 'employment'
-                AND resource.resource_id = employment.id AND resource.organization_revision <= ?2
-                AND json_extract(resource.attributes_json, '$.employeeId') = employment.employee_id)`).bind(
-          props.organizationId,
-          props.organizationRevision,
+              WHERE resource.organization_id = ${props.organizationId} AND resource.resource_type = 'employment'
+                AND resource.resource_id = employment.id AND resource.organization_revision <= ${props.organizationRevision}
+                AND json_extract(resource.attributes_json, '$.employeeId') = employment.employee_id)`,
         ),
       ])
       if (snapshot.length !== 3 || snapshot.some((part) => !part.success))

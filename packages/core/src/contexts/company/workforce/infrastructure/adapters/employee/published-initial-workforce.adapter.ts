@@ -1,3 +1,6 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { companyWorkforceResourceBindings } from "@/database/schema/company/workforce/resource-bindings"
+import { sql } from "drizzle-orm"
 import { openCompanyResourceJournal } from "@/contexts/company/revision/interface/operations/open-company-resource-journal"
 import { openCompanyEmploymentResourceProjection } from "@/contexts/company/employment/interface/operations/open-company-employment-resource-projection"
 import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
@@ -90,17 +93,19 @@ export class PublishedInitialWorkforceAdapter {
       identityStatements: [...journal.statements, ...identity],
       employmentStatements,
       commitStatements: [
-        this.c
-          .prepare(`UPDATE company_workforce_resource_bindings
-          SET lifecycle_revision = ?1, last_action_id = ?2
-          WHERE resource_type = 'employee' AND resource_id = ?3`)
-          .bind(props.lifecycleRevision, props.actionId, props.employeeId),
+        toD1Statement(
+          this.c,
+          sql`UPDATE ${companyWorkforceResourceBindings}
+          SET lifecycle_revision = ${props.lifecycleRevision}, last_action_id = ${props.actionId}
+          WHERE resource_type = 'employee' AND resource_id = ${props.employeeId}`,
+        ),
         abortWhenPreviousStatementChangedNoRows(this.c),
-        this.c
-          .prepare(`INSERT INTO company_workforce_resource_bindings
+        toD1Statement(
+          this.c,
+          sql`INSERT INTO ${companyWorkforceResourceBindings}
           (resource_type, resource_id, organization_id, employee_id, resource_revision, lifecycle_revision, last_action_id)
-          VALUES ('employment', ?1, '${COMPANY_DEFAULT_ORGANIZATION_ID}', ?2, 1, ?3, ?4)`)
-          .bind(props.employmentId, props.employeeId, props.lifecycleRevision, props.actionId),
+          VALUES ('employment', ${props.employmentId}, ${COMPANY_DEFAULT_ORGANIZATION_ID}, ${props.employeeId}, 1, ${props.lifecycleRevision}, ${props.actionId})`,
+        ),
         journal.commit,
       ],
       organizationRevision: props.expectedOrganizationRevision + 1,

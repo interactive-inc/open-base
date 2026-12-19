@@ -1,3 +1,6 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { companyDefinitionResourceAdoptions } from "@/database/schema/company/workforce/resource-bindings"
+import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { CompanyUnavailableError } from "@/contexts/company/kernel/domain/errors"
 import { DefinitionResourceAdoptionSnapshotValue } from "@/contexts/company/workforce/domain/values/definition-resource-adoption-snapshot.value"
@@ -13,12 +16,13 @@ export class DefinitionResourceAdoptionReadAdapter {
 
   async find(commandId: string) {
     try {
-      const row = await this.c.env.DB.prepare(`SELECT command_id, resource_type, resource_id,
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT command_id, resource_type, resource_id,
         definition_id, actor_account_id, reason, organization_revision, observed_on,
-        snapshot_digest, source_json, recorded_at FROM company_definition_resource_adoptions
-        WHERE organization_id = '${COMPANY_DEFAULT_ORGANIZATION_ID}' AND command_id = ?1`)
-        .bind(commandId)
-        .first()
+        snapshot_digest, source_json, recorded_at FROM ${companyDefinitionResourceAdoptions}
+        WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND command_id = ${commandId}`,
+      ).first()
       if (row === null) return null
       const record = z
         .object({

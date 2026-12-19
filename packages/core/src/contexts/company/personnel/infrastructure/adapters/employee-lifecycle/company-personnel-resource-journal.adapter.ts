@@ -1,3 +1,5 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
 import { openCompanyResponsibilityJournal } from "@/contexts/company/organization/interface/operations/open-company-responsibility-journal"
 import { openCompanyResourceJournal } from "@/contexts/company/revision/interface/operations/open-company-resource-journal"
@@ -228,13 +230,13 @@ export class CompanyPersonnelResourceJournalAdapter {
       const original =
         props.action.correctsActionId === null
           ? null
-          : await this.c
-              .prepare(`
+          : await toD1Statement(
+              this.c,
+              sql`
         SELECT min(revision) AS first_revision, max(revision) AS last_revision FROM company_resource_revisions
-        WHERE organization_id = '${COMPANY_DEFAULT_ORGANIZATION_ID}' AND resource_type = ?1 AND resource_id = ?2
-          AND substr(command_id, 1, length(?3)) = ?3`)
-              .bind(first.type, first.id, prefix)
-              .first<{ first_revision: number | null; last_revision: number | null }>()
+        WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND resource_type = ${first.type} AND resource_id = ${first.id}
+          AND substr(command_id, 1, length(${prefix})) = ${prefix}`,
+            ).first<{ first_revision: number | null; last_revision: number | null }>()
       const firstRevision = original?.first_revision ?? null
       const lastRevision = original?.last_revision ?? null
       if (lastRevision !== null && versions.some((resource) => resource.revision > lastRevision))

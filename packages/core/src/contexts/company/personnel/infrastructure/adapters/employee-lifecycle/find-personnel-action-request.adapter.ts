@@ -1,3 +1,6 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { personnelActionRequests } from "@/database/schema/company/personnel/employee-lifecycle"
+import { sql } from "drizzle-orm"
 import { readSystemWorkflowReferences } from "@/contexts/system/workflow/interface/operations/read-system-workflow-references"
 import { companyEmployeeProfileSql } from "@/contexts/company/workforce/interface/queries/company-employee-profile-sql"
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
@@ -28,8 +31,9 @@ async function findPersonnelActionRequest(
     })
     if (effectiveOn instanceof Error)
       return new CompanyUnexpectedError("人事変更申請を取得できません", { cause: effectiveOn })
-    const row = await context.env.DB.prepare(
-      `${companyEmployeeProfileSql()}
+    const row = await toD1Statement(
+      context.env.DB,
+      sql`${companyEmployeeProfileSql(effectiveOn)}
        SELECT request.id, request.application_id, request.system_proposal_series_id,
               request.target_employee_id, request.target_department_code,
               COALESCE(target.employee_code, json_extract(request.subject_snapshot_json, '$.employeeCode'))
@@ -42,33 +46,31 @@ async function findPersonnelActionRequest(
               requester.official_name AS requested_by_employee_name,
               request.base_employee_revision, request.base_organization_revision, request.base_company_revision,
               request.created_at, request.applied_action_id, request.withdrawn_at
-       FROM company_personnel_action_requests AS request
+       FROM ${personnelActionRequests} AS request
        LEFT JOIN employee_profiles AS target ON target.id = request.target_employee_id
        JOIN employee_profiles AS requester ON requester.id = request.requested_by_employee_id
-       WHERE ${byId ? "request.id" : "request.application_id"} = ?2`,
-    )
-      .bind(effectiveOn, byId ? selector.id : selector.applicationId)
-      .first<{
-        id: string
-        application_id: number
-        system_proposal_series_id: string | null
-        target_employee_id: EmployeeId | null
-        target_department_code: string | null
-        target_employee_code: string | null
-        target_employee_name: string | null
-        kind: string
-        payload_json: string
-        payload_fingerprint: string | null
-        requested_by_employee_id: EmployeeId
-        requested_by_employee_code: string
-        requested_by_employee_name: string | null
-        base_employee_revision: number | null
-        base_organization_revision: number | null
-        base_company_revision: number | null
-        created_at: number
-        applied_action_id: string | null
-        withdrawn_at: number | null
-      }>()
+       WHERE ${byId ? sql`request.id` : sql`request.application_id`} = ${byId ? selector.id : selector.applicationId}`,
+    ).first<{
+      id: string
+      application_id: number
+      system_proposal_series_id: string | null
+      target_employee_id: EmployeeId | null
+      target_department_code: string | null
+      target_employee_code: string | null
+      target_employee_name: string | null
+      kind: string
+      payload_json: string
+      payload_fingerprint: string | null
+      requested_by_employee_id: EmployeeId
+      requested_by_employee_code: string
+      requested_by_employee_name: string | null
+      base_employee_revision: number | null
+      base_organization_revision: number | null
+      base_company_revision: number | null
+      created_at: number
+      applied_action_id: string | null
+      withdrawn_at: number | null
+    }>()
     if (row === null) return null
     if (row.requested_by_employee_name === null)
       return new CompanyUnexpectedError("人事変更申請の申請者を解決できません")

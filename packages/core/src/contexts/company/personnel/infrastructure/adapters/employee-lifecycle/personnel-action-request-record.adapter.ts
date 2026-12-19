@@ -1,3 +1,6 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { personnelActionRequests } from "@/database/schema/company/personnel/employee-lifecycle"
+import { sql } from "drizzle-orm"
 import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 type Context = D1Database
@@ -49,39 +52,24 @@ export class PersonnelActionRequestRecordAdapter {
    * 申請番号は同じbatchで採番された提案番号を読む。採番が無ければ行を作らない。
    */
   prepareInsert(record: PersonnelActionRequestRecord): D1PreparedStatement {
-    return this.c
-      .prepare(
-        `INSERT INTO company_personnel_action_requests
+    return toD1Statement(
+      this.c,
+      sql`INSERT INTO ${personnelActionRequests}
              (id, application_id, system_proposal_series_id, target_employee_id,
               subject_snapshot_json, target_department_code, kind, payload_json,
               payload_fingerprint, requested_by_employee_id, base_employee_revision,
               base_organization_revision, base_company_revision, created_at, applied_action_id)
-           VALUES (?1, (SELECT number FROM system_proposal_numbers WHERE series_id = ?2),
-                   ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, NULL)`,
-      )
-      .bind(
-        record.id,
-        record.systemProposalSeriesId,
-        record.targetEmployeeId,
-        record.subjectSnapshotJson,
-        record.targetDepartmentCode,
-        record.kind,
-        record.payloadJson,
-        record.payloadFingerprint,
-        record.requestedByEmployeeId,
-        record.baseEmployeeRevision,
-        record.baseOrganizationRevision,
-        record.baseCompanyRevision,
-        record.createdAt,
-      )
+           VALUES (${record.id}, (SELECT number FROM system_proposal_numbers WHERE series_id = ${record.systemProposalSeriesId}),
+                   ${record.systemProposalSeriesId}, ${record.targetEmployeeId}, ${record.subjectSnapshotJson}, ${record.targetDepartmentCode}, ${record.kind}, ${record.payloadJson}, ${record.payloadFingerprint}, ${record.requestedByEmployeeId}, ${record.baseEmployeeRevision}, ${record.baseOrganizationRevision}, ${record.baseCompanyRevision}, ${record.createdAt}, NULL)`,
+    )
   }
 
   /** 申請を新しい順に返す。対象者の番号と氏名は申請時のsnapshotから取り出す。 */
   async list(): Promise<ReadonlyArray<PersonnelActionRequestRow> | Error> {
     try {
-      const rows = await this.c
-        .prepare(
-          `SELECT request.id, request.application_id, request.system_proposal_series_id,
+      const rows = await toD1Statement(
+        this.c,
+        sql`SELECT request.id, request.application_id, request.system_proposal_series_id,
                 request.target_employee_id, request.target_department_code,
                 json_extract(request.subject_snapshot_json, '$.employeeCode')
                   AS target_employee_code,
@@ -91,10 +79,9 @@ export class PersonnelActionRequestRecordAdapter {
                 request.requested_by_employee_id,
                 request.base_employee_revision, request.base_organization_revision, request.base_company_revision,
                 request.created_at, request.applied_action_id, request.withdrawn_at
-         FROM company_personnel_action_requests AS request
+         FROM ${personnelActionRequests} AS request
          ORDER BY request.created_at DESC, request.id DESC`,
-        )
-        .all<PersonnelActionRequestRow>()
+      ).all<PersonnelActionRequestRow>()
       return rows.success ? rows.results : new Error("personnel action requests are unavailable")
     } catch (cause) {
       return new Error("personnel action requests are unavailable", { cause })

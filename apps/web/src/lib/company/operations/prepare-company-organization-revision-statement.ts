@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
 
 /**
@@ -19,11 +21,10 @@ export function prepareCompanyOrganizationRevisionStatement(
   ) {
     return new Error("Invalid Company organization revision guard")
   }
-  return input.database
-    .prepare(
-      `SELECT CASE WHEN EXISTS (
-         SELECT 1 FROM company_organizations WHERE id = ?1 AND revision = ?2
+  return toD1Statement(
+    input.database,
+    sql`SELECT CASE WHEN EXISTS (
+         SELECT 1 FROM company_organizations WHERE id = ${input.organizationId} AND revision = ${input.expectedRevision}
        ) THEN 1 ELSE json_extract('', '$') END AS revision_guard`,
-    )
-    .bind(input.organizationId, input.expectedRevision)
+  )
 }

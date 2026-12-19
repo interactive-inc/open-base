@@ -1,3 +1,5 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
 import type { EmployeeProfileChangeEntity } from "@/contexts/company/workforce/domain/entities/employee-profile-change.entity"
 import type { EmployeeProfileVersion } from "@/contexts/company/workforce/domain/definitions/employee-profile-version.definition"
@@ -64,11 +66,10 @@ export class EmployeeProfileRepository {
       if (today instanceof Error)
         return new CompanyUnexpectedError("会社の日付を確認できません", { cause: today })
       if (today !== input.profile.effectiveOn) {
-        const receipt = await this.c.env.DB.prepare(
-          `SELECT 1 AS present FROM company_command_receipts WHERE organization_id = '${COMPANY_DEFAULT_ORGANIZATION_ID}' AND command_id = ?1`,
-        )
-          .bind(change.commandId)
-          .first<unknown>()
+        const receipt = await toD1Statement(
+          this.c.env.DB,
+          sql`SELECT 1 AS present FROM company_command_receipts WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND command_id = ${change.commandId}`,
+        ).first<unknown>()
         if (receipt === null)
           return new CompanyConflictError(
             "日付が変わりました。再読み込みしてください",

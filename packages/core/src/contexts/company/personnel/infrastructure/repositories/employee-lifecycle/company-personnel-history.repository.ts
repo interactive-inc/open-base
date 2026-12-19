@@ -1,3 +1,6 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { personnelActions } from "@/database/schema/company/personnel/employee-lifecycle"
+import { sql } from "drizzle-orm"
 import { CompanyPersonnelEventEntity } from "@/contexts/company/personnel/domain/entities/company-personnel-event.entity"
 import {
   CompanyUnavailableError,
@@ -80,32 +83,26 @@ export class CompanyPersonnelHistoryRepository {
           .nonnegative()
           .max(Number.MAX_SAFE_INTEGER)
           .parse(
-            await this.c.env.DB.prepare(
-              "SELECT COALESCE(MAX(rowid), 0) AS anchor FROM company_personnel_actions",
+            await toD1Statement(
+              this.c.env.DB,
+              sql`SELECT COALESCE(MAX(rowid), 0) AS anchor FROM ${personnelActions}`,
             ).first<number>("anchor"),
           )
-      const rows = await this.c.env.DB.prepare(`
+      const rows = await toD1Statement(
+        this.c.env.DB,
+        sql`
         SELECT action.*, action.rowid AS sequence,
-          (SELECT correction.id FROM company_personnel_actions correction
-           WHERE correction.corrects_action_id = action.id AND correction.rowid <= ?1) AS corrected_by_action_id
-        FROM company_personnel_actions action
-        WHERE action.rowid <= ?1 AND (?2 IS NULL OR action.rowid < ?2)
-          AND (?3 IS NULL OR action.employee_id = ?3)
-          AND (?4 IS NULL OR action.id = ?4)
-          AND (?5 IS NULL OR action.event_on >= ?5)
-          AND (?6 IS NULL OR action.event_on <= ?6)
-        ORDER BY action.rowid DESC LIMIT ?7
-      `)
-        .bind(
-          anchor,
-          cursor?.before ?? null,
-          input.employeeId,
-          input.id,
-          input.from,
-          input.to,
-          input.limit + 1,
-        )
-        .all()
+          (SELECT correction.id FROM ${personnelActions} correction
+           WHERE correction.corrects_action_id = action.id AND correction.rowid <= ${anchor}) AS corrected_by_action_id
+        FROM ${personnelActions} action
+        WHERE action.rowid <= ${anchor} AND (${cursor?.before ?? null} IS NULL OR action.rowid < ${cursor?.before ?? null})
+          AND (${input.employeeId} IS NULL OR action.employee_id = ${input.employeeId})
+          AND (${input.id} IS NULL OR action.id = ${input.id})
+          AND (${input.from} IS NULL OR action.event_on >= ${input.from})
+          AND (${input.to} IS NULL OR action.event_on <= ${input.to})
+        ORDER BY action.rowid DESC LIMIT ${input.limit + 1}
+      `,
+      ).all()
       if (!rows.success) throw new Error("Personnel history query failed")
       const data = []
       for (const row of rows.results.slice(0, input.limit)) {

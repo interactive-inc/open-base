@@ -1,22 +1,37 @@
-/** 同一バッチに組み込む文を準備する。実行と監査は呼び出し元がまとめる。 */
+import { sql, type SQL } from "drizzle-orm"
+
+/** 同一バッチに組み込む文を値ごと組み立てる。実行と監査は呼び出し元がまとめる。 */
 export const workforceChanges = Object.freeze({
-  prepareBindEmployment(database: D1Database): D1PreparedStatement {
-    return database.prepare(`INSERT INTO company_workforce_resource_bindings
+  bindEmployment(
+    input: Readonly<{
+      resourceId: string
+      organizationId: string
+      employeeId: string
+      resourceRevision: number
+      lifecycleRevision: number
+      lastActionId: string
+    }>,
+  ): SQL {
+    return sql`INSERT INTO company_workforce_resource_bindings
         (resource_type, resource_id, organization_id, employee_id, resource_revision, lifecycle_revision, last_action_id)
-        VALUES ('employment', ?1, ?2, ?3, ?4, ?5, ?6)
+        VALUES ('employment', ${input.resourceId}, ${input.organizationId}, ${input.employeeId}, ${input.resourceRevision}, ${input.lifecycleRevision}, ${input.lastActionId})
         ON CONFLICT (resource_type, resource_id) DO UPDATE SET resource_revision = excluded.resource_revision,
           lifecycle_revision = excluded.lifecycle_revision, last_action_id = excluded.last_action_id
         WHERE company_workforce_resource_bindings.organization_id = excluded.organization_id
-          AND company_workforce_resource_bindings.employee_id = excluded.employee_id`)
+          AND company_workforce_resource_bindings.employee_id = excluded.employee_id`
   },
 
-  prepareCheckWorkforceRevision(database: D1Database): D1PreparedStatement {
-    return database.prepare(`UPDATE company_workforce_resource_bindings SET lifecycle_revision = lifecycle_revision
-          WHERE resource_type = 'employee' AND resource_id = ?1 AND resource_revision = ?2 AND lifecycle_revision = ?3`)
+  checkWorkforceRevision(
+    input: Readonly<{ employeeId: string; resourceRevision: number; lifecycleRevision: number }>,
+  ): SQL {
+    return sql`UPDATE company_workforce_resource_bindings SET lifecycle_revision = lifecycle_revision
+          WHERE resource_type = 'employee' AND resource_id = ${input.employeeId} AND resource_revision = ${input.resourceRevision} AND lifecycle_revision = ${input.lifecycleRevision}`
   },
 
-  prepareAdvanceWorkforceRevision(database: D1Database): D1PreparedStatement {
-    return database.prepare(`UPDATE company_workforce_resource_bindings SET lifecycle_revision = ?1
-        WHERE employee_id = ?2 AND organization_id = ?3`)
+  advanceWorkforceRevision(
+    input: Readonly<{ lifecycleRevision: number; employeeId: string; organizationId: string }>,
+  ): SQL {
+    return sql`UPDATE company_workforce_resource_bindings SET lifecycle_revision = ${input.lifecycleRevision}
+        WHERE employee_id = ${input.employeeId} AND organization_id = ${input.organizationId}`
   },
 })

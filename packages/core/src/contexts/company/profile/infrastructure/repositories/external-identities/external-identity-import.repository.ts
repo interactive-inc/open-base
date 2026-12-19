@@ -1,3 +1,10 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import {
+  companyAccountProfiles,
+  companyExternalIdentityImports,
+  companyExternalIdentitySources,
+} from "@/database/schema/company/profile/profiles"
+import { sql } from "drizzle-orm"
 import { journalChanges } from "@/database/statements/company/revision/journal-changes"
 import { openPrincipalDirectory } from "@/contexts/system/identity/interface/operations/open-principal-directory"
 import { openAccountDirectory } from "@/contexts/system/identity/interface/operations/open-account-directory"
@@ -168,34 +175,30 @@ export class ExternalIdentityImportRepository {
         statements.push(
           ...prepared.flatMap((item) => item.after),
           ...authorization,
-          journalChanges
-            .prepareAdvanceImportRevision(database)
-            .bind(organizationId, now.getTime(), command.props.expectedRevision),
+          toD1Statement(
+            database,
+            journalChanges.advanceImportRevision({
+              organizationId,
+              updatedAt: now.getTime(),
+              expectedRevision: command.props.expectedRevision,
+            }),
+          ),
         )
       }
       statements.push(
-        database.prepare(
-          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok",
+        toD1Statement(
+          database,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
         ),
       )
       statements.push(
-        database
-          .prepare(`INSERT INTO company_external_identity_imports
+        toD1Statement(
+          database,
+          sql`INSERT INTO ${companyExternalIdentityImports}
         (organization_id, command_id, fingerprint, organization_revision, result_json, recorded_at,
           actor_account_id, machine_credential_id, reason, expected_revision)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`)
-          .bind(
-            organizationId,
-            command.props.commandId,
-            fingerprint,
-            command.props.expectedRevision + 1,
-            JSON.stringify(summary),
-            now.getTime(),
-            actor.accountId,
-            actor.credentialId,
-            command.props.reason,
-            command.props.expectedRevision,
-          ),
+        VALUES (${organizationId}, ${command.props.commandId}, ${fingerprint}, ${command.props.expectedRevision + 1}, ${JSON.stringify(summary)}, ${now.getTime()}, ${actor.accountId}, ${actor.credentialId}, ${command.props.reason}, ${command.props.expectedRevision})`,
+        ),
       )
       try {
         const written = await database.batch(statements)
@@ -250,11 +253,10 @@ export class ExternalIdentityImportRepository {
     const source =
       current === null
         ? null
-        : await this.c.env.DB.prepare(
-            "SELECT source_revision, source_digest, organization_id FROM company_external_identity_sources WHERE identity_id = ?1",
-          )
-            .bind(current.identityId)
-            .first<Source>()
+        : await toD1Statement(
+            this.c.env.DB,
+            sql`SELECT source_revision, source_digest, organization_id FROM ${companyExternalIdentitySources} WHERE identity_id = ${current.identityId}`,
+          ).first<Source>()
     if (source !== null && source.organization_id !== organizationId) return { kind: "forbidden" }
     if (source !== null && input.sourceRevision <= source.source_revision) {
       if (
@@ -291,11 +293,12 @@ export class ExternalIdentityImportRepository {
     if (links instanceof Error) return { kind: "unavailable", cause: links }
     const currentLink = links[0]
     if (currentLink === undefined) return { kind: "conflict", reason: "unbound_workforce" }
-    const link = await this.c.env.DB.prepare(`SELECT resource_id AS employee_id
+    const link = await toD1Statement(
+      this.c.env.DB,
+      sql`SELECT resource_id AS employee_id
       FROM company_workforce_resource_bindings
-      WHERE resource_type = 'employee' AND employee_id = ?1 AND organization_id = ?2`)
-      .bind(currentLink.employeeId, organizationId)
-      .first<{ employee_id: string }>()
+      WHERE resource_type = 'employee' AND employee_id = ${currentLink.employeeId} AND organization_id = ${organizationId}`,
+    ).first<{ employee_id: string }>()
     if (link === null) return { kind: "conflict", reason: "unbound_workforce" }
     const repository = openCompanyResources({ database: this.c.env.DB })
     const employees = await repository.findMany({
@@ -319,10 +322,11 @@ export class ExternalIdentityImportRepository {
     if (!people.ok) return { kind: "unavailable", cause: people.cause }
     const person = people.resources[0]
     if (person === undefined) return { kind: "conflict", reason: "person_period" }
-    const latestRevision = await this.c.env.DB.prepare(`SELECT revision FROM company_resource_heads
-      WHERE organization_id = ?1 AND resource_type = 'person' AND resource_id = ?2`)
-      .bind(organizationId, person.id)
-      .first<number>("revision")
+    const latestRevision = await toD1Statement(
+      this.c.env.DB,
+      sql`SELECT revision FROM company_resource_heads
+      WHERE organization_id = ${organizationId} AND resource_type = 'person' AND resource_id = ${person.id}`,
+    ).first<number>("revision")
     if (latestRevision === null) return { kind: "conflict", reason: "person_period" }
     const attachmentAdapter = openSystemIdentityAttachment(this.c)
     if (current === null) {
@@ -486,12 +490,10 @@ export class ExternalIdentityImportRepository {
       newAccountEmail: input.email,
       before: [account.accountStatement, ...account.identityStatements],
       after: [
-        this.c.env.DB.prepare(`INSERT INTO company_account_profiles
-          (organization_id, account_id, display_name, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?4)`).bind(
-          organizationId,
-          account.accountId,
-          input.name,
-          context.now.getTime(),
+        toD1Statement(
+          this.c.env.DB,
+          sql`INSERT INTO ${companyAccountProfiles}
+          (organization_id, account_id, display_name, created_at, updated_at) VALUES (${organizationId}, ${account.accountId}, ${input.name}, ${context.now.getTime()}, ${context.now.getTime()})`,
         ),
         ...this.sourceStatements(
           account.identityId,
@@ -513,20 +515,17 @@ export class ExternalIdentityImportRepository {
     now: Date,
   ): ReadonlyArray<D1PreparedStatement> {
     return [
-      this.c.env.DB.prepare(`INSERT INTO company_external_identity_sources
-      (identity_id, organization_id, source_revision, source_digest, updated_at) VALUES (?1, ?2, ?3, ?4, ?5)
+      toD1Statement(
+        this.c.env.DB,
+        sql`INSERT INTO ${companyExternalIdentitySources}
+      (identity_id, organization_id, source_revision, source_digest, updated_at) VALUES (${identityId}, ${organizationId}, ${revision}, ${digest}, ${now.getTime()})
       ON CONFLICT(identity_id) DO UPDATE SET source_revision = excluded.source_revision,
         source_digest = excluded.source_digest, updated_at = excluded.updated_at
-      WHERE company_external_identity_sources.source_revision = ?6 AND company_external_identity_sources.organization_id = ?2`).bind(
-        identityId,
-        organizationId,
-        revision,
-        digest,
-        now.getTime(),
-        previous,
+      WHERE company_external_identity_sources.source_revision = ${previous} AND company_external_identity_sources.organization_id = ${organizationId}`,
       ),
-      this.c.env.DB.prepare(
-        "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok",
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
       ),
     ]
   }
@@ -558,20 +557,20 @@ export class ExternalIdentityImportRepository {
   }
 
   private async revision(): Promise<number | null> {
-    return this.c.env.DB.prepare("SELECT revision FROM company_organizations WHERE id = ?1")
-      .bind(organizationId)
-      .first<number>("revision")
+    return toD1Statement(
+      this.c.env.DB,
+      sql`SELECT revision FROM company_organizations WHERE id = ${organizationId}`,
+    ).first<number>("revision")
   }
 
   private async replay(
     commandId: string,
     fingerprint: string,
   ): Promise<ExternalIdentityImportResult | null> {
-    const receipt = await this.c.env.DB.prepare(
-      "SELECT fingerprint, organization_revision, result_json FROM company_external_identity_imports WHERE organization_id = ?1 AND command_id = ?2",
-    )
-      .bind(organizationId, commandId)
-      .first<{ fingerprint: string; organization_revision: number; result_json: string }>()
+    const receipt = await toD1Statement(
+      this.c.env.DB,
+      sql`SELECT fingerprint, organization_revision, result_json FROM ${companyExternalIdentityImports} WHERE organization_id = ${organizationId} AND command_id = ${commandId}`,
+    ).first<{ fingerprint: string; organization_revision: number; result_json: string }>()
     if (receipt === null) return null
     if (receipt.fingerprint !== fingerprint) return { kind: "conflict", reason: "command_id" }
     return {

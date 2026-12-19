@@ -1,3 +1,9 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import {
+  companyOrganizations,
+  companyResourceRevisions,
+} from "@/database/schema/company/revision/journal"
+import { sql, type SQL } from "drizzle-orm"
 import type { ReferencePeriod } from "@/contexts/company/revision/domain/definitions/reference-period.definition"
 import {
   type CompanyJsonObject,
@@ -22,37 +28,29 @@ type CompanyResourceRow = Readonly<{
   attributes_json: string
 }>
 
-type CompanyResourceCandidateFilter = Readonly<{ condition: string; binds: ReadonlyArray<string> }>
-
-function placeholders(values: ReadonlyArray<unknown>): string {
-  return values.map(() => "?").join(", ")
-}
-
 /**
  * 属性で絞る照会は、版を選ぶ前にその値を一度でも持った resource へ候補を狭める。
  * 版の選択は resource ごとに閉じるので、選ばれた版が条件を満たす resource は必ず候補に残り、結果は変わらない。
  * 種別と JSON path を文字列のまま書くのは、部分式索引（company_resource_revisions_*_lookup_idx）に一致させるため。
  */
-function toCandidateFilters(
-  query: CompanyResourceQuery,
-): ReadonlyArray<CompanyResourceCandidateFilter> {
+function toCandidateFilters(query: CompanyResourceQuery): ReadonlyArray<SQL> {
   const lookups = [
     { type: "account-employee-link", path: "$.accountId", values: query.accountLinkAccountIds },
     { type: "account-employee-link", path: "$.employeeId", values: query.accountLinkEmployeeIds },
     { type: "employment", path: "$.employeeId", values: query.employmentEmployeeIds },
-  ]
-  const filters: CompanyResourceCandidateFilter[] = []
+  ] as const
+  const filters: SQL[] = []
   for (const lookup of lookups) {
     if (lookup.values === undefined) continue
-    filters.push({
-      condition: `AND resource.resource_id IN (
+    // 種別と path は上の固定の一覧だけから埋め込む。束縛すると部分式索引に一致しない。
+    const type = sql.raw(`'${lookup.type}'`)
+    const path = sql.raw(`'${lookup.path}'`)
+    filters.push(sql`AND resource.resource_id IN (
         SELECT candidate.resource_id FROM company_resource_revisions AS candidate
-         WHERE candidate.organization_id = ?
-           AND candidate.resource_type = '${lookup.type}'
-           AND json_extract(candidate.attributes_json, '${lookup.path}') IN (SELECT value FROM json_each(?))
-      )`,
-      binds: [query.organizationId, JSON.stringify(lookup.values)],
-    })
+         WHERE candidate.organization_id = ${query.organizationId}
+           AND candidate.resource_type = ${type}
+           AND json_extract(candidate.attributes_json, ${path}) IN (SELECT value FROM json_each(${JSON.stringify(lookup.values)}))
+      )`)
   }
   return filters
 }
@@ -116,71 +114,68 @@ export class CompanyRevisionReaderAdapter {
     }
 
     try {
-      const binds: unknown[] = []
+      const effectiveOn = query.effectiveOn ?? null
       // ID と種別の上限をそれぞれ許容し、時点・会社の条件を足しても D1 の bind 上限を超えない。
-      const conditions = ["resource_type IN (SELECT value FROM json_each(?))"]
-      binds.push(JSON.stringify(query.types))
-      if (query.ids !== undefined && query.ids.length > 0) {
-        conditions.push("resource_id IN (SELECT value FROM json_each(?))")
-        binds.push(JSON.stringify(query.ids))
-      }
+      const conditions = (alias: SQL) => [
+        sql`${alias}resource_type IN (SELECT value FROM json_each(${JSON.stringify(query.types)}))`,
+        ...(query.ids !== undefined && query.ids.length > 0
+          ? [
+              sql`${alias}resource_id IN (SELECT value FROM json_each(${JSON.stringify(query.ids)}))`,
+            ]
+          : []),
+      ]
+      const resourceConditions = sql.join(conditions(sql`resource.`), sql` AND `)
 
       // code は版を選んだ後で絞る。先に絞ると改名済みの旧版が復活する。
       const codeCondition =
         query.codes === undefined
-          ? ""
-          : "AND json_extract(attributes_json, '$.code') IN (SELECT value FROM json_each(?))"
-      const codeBinds = query.codes === undefined ? [] : [JSON.stringify(query.codes)]
+          ? sql``
+          : sql`AND json_extract(attributes_json, '$.code') IN (SELECT value FROM json_each(${JSON.stringify(query.codes)}))`
       const resourceEmployeeIds = query.employmentEmployeeIds ?? query.accountLinkEmployeeIds
       const resourceEmployeeCondition =
         resourceEmployeeIds === undefined
-          ? ""
-          : "AND json_extract(attributes_json, '$.employeeId') IN (SELECT value FROM json_each(?))"
-      const resourceEmployeeBinds =
-        resourceEmployeeIds === undefined ? [] : [JSON.stringify(resourceEmployeeIds)]
+          ? sql``
+          : sql`AND json_extract(attributes_json, '$.employeeId') IN (SELECT value FROM json_each(${JSON.stringify(resourceEmployeeIds)}))`
       const accountCondition =
         query.accountLinkAccountIds === undefined
-          ? ""
-          : "AND json_extract(attributes_json, '$.accountId') IN (SELECT value FROM json_each(?))"
-      const accountBinds =
-        query.accountLinkAccountIds === undefined
-          ? []
-          : [JSON.stringify(query.accountLinkAccountIds)]
+          ? sql``
+          : sql`AND json_extract(attributes_json, '$.accountId') IN (SELECT value FROM json_each(${JSON.stringify(query.accountLinkAccountIds)}))`
       const effectiveEndCondition =
-        query.includeEnded === true ? "" : "AND (effective_to IS NULL OR effective_to > ?)"
+        query.includeEnded === true
+          ? sql``
+          : sql`AND (effective_to IS NULL OR effective_to > ${effectiveOn})`
       const candidateFilters = toCandidateFilters(query)
-      const candidateCondition = candidateFilters.map((filter) => filter.condition).join("\n")
-      const candidateBinds = candidateFilters.flatMap((filter) => filter.binds)
+      const candidateCondition = sql.join([...candidateFilters], sql`\n`)
       // 候補で絞るときは、単項 + で会社版の範囲条件を索引に使わせない。統計の無いDBでは、会社版の範囲で
       // 組織の全版を読む索引が、候補の resource を一意索引で引く計画より先に選ばれるため。
       const revisionColumn =
         candidateFilters.length === 0
-          ? "resource.organization_revision"
-          : "+resource.organization_revision"
+          ? sql`resource.organization_revision`
+          : sql`+resource.organization_revision`
 
       const resourceStatement =
         query.organizationRevision !== undefined
-          ? this.c.database
-              .prepare(
-                `WITH date_ranked AS (
+          ? toD1Statement(
+              this.c.database,
+              sql`WITH date_ranked AS (
                  SELECT resource.*,
                         row_number() OVER (
                           PARTITION BY resource.resource_type, resource.resource_id,
-                            CASE WHEN ? IS NULL OR resource.resource_type = 'organization-unit'
+                            CASE WHEN ${effectiveOn} IS NULL OR resource.resource_type = 'organization-unit'
                               THEN NULL ELSE resource.effective_from END
                           ORDER BY resource.revision DESC
                         ) AS date_rank
                    FROM company_resource_revisions resource
-                  WHERE resource.organization_id = ?
-                    AND ${revisionColumn} <= ?
-                    AND (? IS NULL OR resource.resource_type = 'organization-unit' OR resource.effective_from <= ?)
-                    AND ${conditions.map((condition) => `resource.${condition}`).join(" AND ")}
+                  WHERE resource.organization_id = ${query.organizationId}
+                    AND ${revisionColumn} <= ${query.organizationRevision}
+                    AND (${effectiveOn} IS NULL OR resource.resource_type = 'organization-unit' OR resource.effective_from <= ${effectiveOn})
+                    AND ${resourceConditions}
                     ${candidateCondition}
                ), ranked_resources AS (
                  SELECT date_ranked.*,
                         row_number() OVER (
                           PARTITION BY resource_type, resource_id
-                          ORDER BY CASE WHEN ? IS NULL OR resource_type = 'organization-unit'
+                          ORDER BY CASE WHEN ${effectiveOn} IS NULL OR resource_type = 'organization-unit'
                             THEN NULL ELSE effective_from END DESC, revision DESC
                         ) AS effective_rank
                    FROM date_ranked
@@ -191,63 +186,39 @@ export class CompanyRevisionReaderAdapter {
                          AND correction.resource_type = date_ranked.resource_type
                          AND correction.resource_id = date_ranked.resource_id
                          AND correction.corrects_revision = date_ranked.revision
-                         AND correction.organization_revision <= ?
+                         AND correction.organization_revision <= ${query.organizationRevision}
                     )
                )
                SELECT organization_id, resource_type, resource_id, revision, state,
                       effective_from, effective_to, attributes_json
                  FROM ranked_resources
                 WHERE effective_rank = 1 AND state = 'active'
-                  AND (? IS NULL OR (effective_from <= ? ${effectiveEndCondition}))
+                  AND (${effectiveOn} IS NULL OR (effective_from <= ${effectiveOn} ${effectiveEndCondition}))
                 ${codeCondition}
                 ${resourceEmployeeCondition}
                 ${accountCondition}
                   ORDER BY resource_type, resource_id`,
-              )
-              .bind(
-                query.effectiveOn ?? null,
-                query.organizationId,
-                query.organizationRevision,
-                query.effectiveOn ?? null,
-                query.effectiveOn ?? null,
-                ...binds,
-                ...candidateBinds,
-                query.effectiveOn ?? null,
-                query.organizationRevision,
-                query.effectiveOn ?? null,
-                query.effectiveOn ?? null,
-                ...(query.includeEnded === true ? [] : [query.effectiveOn ?? null]),
-                ...codeBinds,
-                ...resourceEmployeeBinds,
-                ...accountBinds,
-              )
+            )
           : query.effectiveOn === undefined
-            ? this.c.database
-                .prepare(
-                  `SELECT organization_id, resource_type, resource_id, revision, state,
+            ? toD1Statement(
+                this.c.database,
+                sql`SELECT organization_id, resource_type, resource_id, revision, state,
                         effective_from, effective_to, attributes_json
                    FROM company_resource_heads
-                  WHERE organization_id = ?
+                  WHERE organization_id = ${query.organizationId}
                     AND state = 'active'
-                    AND ${conditions.join(" AND ")}
+                    AND ${sql.join(conditions(sql``), sql` AND `)}
                   ${codeCondition}
                   ${resourceEmployeeCondition}
                   ${accountCondition}
                   ORDER BY resource_type, resource_id`,
-                )
-                .bind(
-                  query.organizationId,
-                  ...binds,
-                  ...codeBinds,
-                  ...resourceEmployeeBinds,
-                  ...accountBinds,
-                )
-            : this.c.database
-                .prepare(
-                  `WITH snapshot AS (
+              )
+            : toD1Statement(
+                this.c.database,
+                sql`WITH snapshot AS (
                    SELECT revision
                      FROM company_organizations
-                    WHERE id = ?
+                    WHERE id = ${query.organizationId}
                  ),
                  date_ranked AS (
                    SELECT resource.organization_id,
@@ -266,10 +237,10 @@ export class CompanyRevisionReaderAdapter {
                           ) AS date_rank
                      FROM company_resource_revisions AS resource
                      CROSS JOIN snapshot
-                    WHERE resource.organization_id = ?
+                    WHERE resource.organization_id = ${query.organizationId}
                       AND ${revisionColumn} <= snapshot.revision
-                      AND (resource.resource_type = 'organization-unit' OR resource.effective_from <= ?)
-                      AND ${conditions.map((condition) => `resource.${condition}`).join(" AND ")}
+                      AND (resource.resource_type = 'organization-unit' OR resource.effective_from <= ${query.effectiveOn})
+                      AND ${resourceConditions}
                     ${candidateCondition}
                  ), ranked_resources AS (
                    SELECT date_ranked.*,
@@ -293,30 +264,19 @@ export class CompanyRevisionReaderAdapter {
                    FROM ranked_resources
                   WHERE effective_rank = 1
                     AND state = 'active'
-                    AND effective_from <= ?
+                    AND effective_from <= ${query.effectiveOn}
                     ${effectiveEndCondition}
                   ${codeCondition}
                   ${resourceEmployeeCondition}
                   ${accountCondition}
                   ORDER BY resource_type, resource_id`,
-                )
-                .bind(
-                  query.organizationId,
-                  query.organizationId,
-                  query.effectiveOn,
-                  ...binds,
-                  ...candidateBinds,
-                  query.effectiveOn,
-                  ...(query.includeEnded === true ? [] : [query.effectiveOn]),
-                  ...codeBinds,
-                  ...resourceEmployeeBinds,
-                  ...accountBinds,
-                )
+              )
 
       const [revisionResult, resourceResult] = await this.c.database.batch([
-        this.c.database
-          .prepare("SELECT revision FROM company_organizations WHERE id = ?")
-          .bind(query.organizationId),
+        toD1Statement(
+          this.c.database,
+          sql`SELECT revision FROM ${companyOrganizations} WHERE id = ${query.organizationId}`,
+        ),
         resourceStatement,
       ])
       const revisionRow = revisionResult?.results[0]
@@ -364,16 +324,16 @@ export class CompanyRevisionReaderAdapter {
     ids: readonly string[],
   ): Promise<readonly ReferencePeriod[]> {
     if (!ids.length) return []
-    const result = await this.c.database
-      .prepare(`SELECT organization_id AS organizationId, resource_type AS type, resource_id AS id, revision, state,
+    const result = await toD1Statement(
+      this.c.database,
+      sql`SELECT organization_id AS organizationId, resource_type AS type, resource_id AS id, revision, state,
      effective_from AS effectiveFrom,effective_to AS effectiveTo FROM (
        SELECT organization_id,resource_type,resource_id,revision,state,effective_from,effective_to,
        row_number() OVER (PARTITION BY resource_type,resource_id,effective_from ORDER BY revision DESC) AS rank
-       FROM company_resource_revisions
-       WHERE organization_id=?1 AND organization_revision<=?2 AND resource_id IN (SELECT value FROM json_each(?3))
-     ) WHERE rank=1`)
-      .bind(organizationId, revision, JSON.stringify(ids))
-      .all<ReferencePeriod>()
+       FROM ${companyResourceRevisions}
+       WHERE organization_id=${organizationId} AND organization_revision<=${revision} AND resource_id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))
+     ) WHERE rank=1`,
+    ).all<ReferencePeriod>()
     if (!result.success) throw new Error("Company reference history unavailable")
     return result.results
   }
@@ -407,15 +367,18 @@ export class CompanyRevisionReaderAdapter {
     types: ReadonlyArray<CompanyResourceType>,
     revision: number,
   ): Promise<ReadonlyArray<ResourceRevisionValue> | Error> {
-    const history = await this.c.database
-      .prepare(`SELECT organization_id, resource_type, resource_id, revision, state,
+    const history = await toD1Statement(
+      this.c.database,
+      sql`SELECT organization_id, resource_type, resource_id, revision, state,
                       effective_from, effective_to, attributes_json
-                 FROM company_resource_revisions
-                WHERE organization_id = ? AND resource_type IN (${placeholders(types)})
-                  AND organization_revision <= ?
-                ORDER BY resource_type, resource_id, revision`)
-      .bind(organizationId, ...types, revision)
-      .all<CompanyResourceRow>()
+                 FROM ${companyResourceRevisions}
+                WHERE organization_id = ${organizationId} AND resource_type IN (${sql.join(
+                  types.map((type) => sql`${type}`),
+                  sql`, `,
+                )})
+                  AND organization_revision <= ${revision}
+                ORDER BY resource_type, resource_id, revision`,
+    ).all<CompanyResourceRow>()
     if (!history.success) return new Error("Company resource history is unavailable")
     const resources: ResourceRevisionValue[] = []
     for (const row of history.results) {

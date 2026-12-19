@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
 import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
@@ -35,14 +37,12 @@ export async function readCompanyEmployeeProfiles(
     })
   if (effectiveOn instanceof Error) return effectiveOn
   try {
-    const rows = await input.database
-      .prepare(
-        `${companyEmployeeProfileSql()}
+    const rows = await toD1Statement(
+      input.database,
+      sql`${companyEmployeeProfileSql(effectiveOn)}
          SELECT id, official_name, employee_code FROM employee_profiles
-         WHERE id IN (SELECT value FROM json_each(?2))`,
-      )
-      .bind(effectiveOn, JSON.stringify(ids))
-      .all<{ id: string; official_name: string | null; employee_code: string | null }>()
+         WHERE id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
+    ).all<{ id: string; official_name: string | null; employee_code: string | null }>()
     return new Map(
       rows.results.map((row) => [
         restoreWorkforceId("employee", row.id),

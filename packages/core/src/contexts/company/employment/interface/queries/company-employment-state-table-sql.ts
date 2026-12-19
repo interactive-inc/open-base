@@ -1,13 +1,14 @@
+import { sql, type SQL } from "drizzle-orm"
 import { companyEmploymentStateSql } from "@/contexts/company/employment/interface/queries/company-employment-state-sql"
 
 /**
- * ?1の会社営業日について、雇用1件につき1行の氏名・在籍状態・雇用区分の材料を返す。
+ * businessDate の会社営業日について、雇用1件につき1行の氏名・在籍状態・雇用区分の材料を返す。
  * 行は company_employments の id と employee_id を持ち、相関しない派生表として1文につき1回だけ計算される。
  * 在籍状態は従業員単位の曖昧さ（現行の雇用や状態期間が複数）をそのまま NULL にする。
  * 雇用区分は未接続の判定を呼び出し側の行ごとの式へ残すため、件数と候補値だけを返す。
  */
-export function companyEmploymentStateTableSql(): string {
-  return `${companyEmploymentStateSql()},
+export function companyEmploymentStateTableSql(businessDate: string): SQL {
+  return sql`${companyEmploymentStateSql(businessDate)},
   employee_names AS (
     SELECT id AS employee_id, count(*) AS employee_count,
       CASE WHEN count(*) = 1 AND typeof(min(official_name)) = 'text'
@@ -31,13 +32,13 @@ export function companyEmploymentStateTableSql(): string {
   terminated_pairs AS (
     SELECT DISTINCT employee_id, period_id AS employment_id
     FROM latest_employment_periods
-    WHERE is_void = 0 AND ends_on <= ?1
+    WHERE is_void = 0 AND ends_on <= ${businessDate}
   ),
   resolved_employment_periods AS (
     SELECT period_id, employee_id,
-      CASE WHEN ends_on <= ?1 THEN date(ends_on, '-1 day') ELSE ?1 END AS read_on
+      CASE WHEN ends_on <= ${businessDate} THEN date(ends_on, '-1 day') ELSE ${businessDate} END AS read_on
     FROM latest_employment_periods
-    WHERE is_void = 0 AND starts_on <= ?1
+    WHERE is_void = 0 AND starts_on <= ${businessDate}
   ),
   resolved_counts AS (
     SELECT period_id, employee_id, count(*) AS resolved_count

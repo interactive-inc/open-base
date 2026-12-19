@@ -12,6 +12,7 @@ import {
   companyResourceRevisions,
   companyResourceHeads,
 } from "@/database/schema/company/revision/journal"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { PreparedCompanyResourceJournal } from "@/contexts/company/revision/interface/ports/journal"
 
 type Context = Readonly<{
@@ -37,10 +38,7 @@ export class CompanyResourceJournalAdapter {
     if (d1 === undefined) return new Error("D1 statement preparation is unavailable")
     const journal = await this.build(change, atomicPayload)
     if (journal instanceof Error) return journal
-    const prepare = (statement: CompanyResourceJournalStatement) => {
-      const query = statement.toSQL()
-      return d1.prepare(query.sql).bind(...query.params)
-    }
+    const prepare = (statement: CompanyResourceJournalStatement) => toD1Statement(d1, statement)
     return {
       fingerprint: journal.fingerprint,
       statements: journal.statements.map(prepare),

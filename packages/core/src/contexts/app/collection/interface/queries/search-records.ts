@@ -10,10 +10,12 @@ import type { AppActor } from "@/contexts/app/collection/domain/definitions/comm
 import {
   collectionEvents,
   collectionPublications,
+  collectionRecords,
+  collectionValues,
   collectionVersions,
 } from "@/database/schema/app/collection/collections"
 import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { sql } from "drizzle-orm"
+import { sql, type SQL } from "drizzle-orm"
 
 type Context = {
   extensionSource?: string | undefined
@@ -45,8 +47,8 @@ type Row = {
   state: string
   version: number
 }
-const match =
-  "v.organization_id=r.organization_id AND v.app_id=r.app_id AND v.collection_id=r.collection_id AND v.record_id=r.record_id AND v.field_id=?"
+const match = (field: string) =>
+  sql`v.organization_id=r.organization_id AND v.app_id=r.app_id AND v.collection_id=r.collection_id AND v.record_id=r.record_id AND v.field_id=${field}`
 export async function searchRecords(
   { database, actor, guards, employeeDate, extensionSource, auditSearch, observeSearch }: Context,
   input: unknown,
@@ -70,9 +72,8 @@ export async function searchRecords(
     publication.version,
   )
   if (typeof prepared === "string") return prepared
-  const { sql: text, parameters, fields } = prepared
-  // 検索文は参照列と会社の名簿の断片を位置引数で合成するため、文字列のまま実行する。
-  const statement = database.prepare(text).bind(...parameters)
+  const { query: search, fields } = prepared
+  const statement = toD1Statement(database, search)
   const batch = await database.batch<Row>([...guards, statement])
   const { results: rows, meta } = batch[guards.length]!
   observeSearch?.({
@@ -130,7 +131,8 @@ export function compileRecordSearch(
   definition: z.infer<typeof appDefinition>,
   version: number,
 ) {
-  const scope = [actor.organizationId, query.appId]
+  const { organizationId } = actor
+  const { appId } = query
   const collection = definition.collections.find((c) => c.id === query.collectionId)
   if (
     !collection ||
@@ -151,44 +153,31 @@ export function compileRecordSearch(
     (query.standard && !extensionSource)
   )
     return "forbidden"
-  const conditions = [
-    "r.organization_id=?",
-    "r.app_id=?",
-    "r.collection_id=?",
-    "r.state=?",
-    "?=(SELECT max(version) FROM collection_publications WHERE organization_id=? AND app_id=?)",
+  const conditions: SQL[] = [
+    sql`r.organization_id=${organizationId}`,
+    sql`r.app_id=${appId}`,
+    sql`r.collection_id=${collection.id}`,
+    sql`r.state=${query.state}`,
+    sql`${version}=(SELECT max(version) FROM ${collectionPublications} WHERE organization_id=${organizationId} AND app_id=${appId})`,
   ]
-  const args: (string | number)[] = [...scope, collection.id, query.state, version, ...scope]
-  if (!actor.canManage && collection.access === "self" && actor.employeeId) {
-    conditions.push("r.owner_id=?")
-    args.push(actor.employeeId)
-  }
-  if (query.standard?.name) {
-    conditions.push("instr(lower(r.base_name),lower(?))>0")
-    args.push(query.standard.name)
-  }
-  if (query.standard?.status) {
-    conditions.push("r.base_status=?")
-    args.push(query.standard.status)
-  }
-  if (query.recordId) {
-    conditions.push("r.record_id=?")
-    args.push(query.recordId)
-  }
+  if (!actor.canManage && collection.access === "self" && actor.employeeId)
+    conditions.push(sql`r.owner_id=${actor.employeeId}`)
+  if (query.standard?.name)
+    conditions.push(sql`instr(lower(r.base_name),lower(${query.standard.name}))>0`)
+  if (query.standard?.status) conditions.push(sql`r.base_status=${query.standard.status}`)
+  if (query.recordId) conditions.push(sql`r.record_id=${query.recordId}`)
   for (const { field, operator, value } of query.filters) {
     const spec = fields.get(field)
     if (!spec) return "forbidden"
-    args.push(...scope, collection.id, field)
-    const candidates =
-      "SELECT v.record_id FROM collection_values v WHERE v.organization_id=? AND v.app_id=? AND v.collection_id=? AND v.field_id=?"
+    const candidates = sql`SELECT v.record_id FROM ${collectionValues} v WHERE v.organization_id=${organizationId} AND v.app_id=${appId} AND v.collection_id=${collection.id} AND v.field_id=${field}`
     if (operator === "cleared") {
       if (value !== undefined) return "invalid"
-      conditions.push("r.record_id IN (" + candidates + " AND v.scalar='null')")
+      conditions.push(sql`r.record_id IN (${candidates} AND v.scalar='null')`)
       continue
     }
     if (operator === "missing") {
       if (value !== undefined) return "invalid"
-      conditions.push("r.record_id NOT IN (" + candidates + ")")
+      conditions.push(sql`r.record_id NOT IN (${candidates})`)
       continue
     }
     if (
@@ -198,22 +187,19 @@ export function compileRecordSearch(
       value === undefined
     )
       return "invalid"
-    let comparison = "v.scalar=?"
+    let comparison: SQL
     if (operator === "contains") {
       if (spec.kind !== "text" || typeof value !== "string" || !value.length) return "invalid"
-      comparison = "instr(json_extract(v.scalar,'$'),?)>0"
-      args.push(value)
+      comparison = sql`instr(json_extract(v.scalar,'$'),${value})>0`
     } else if (operator === "gte" || operator === "lte") {
       if (spec.kind !== "number" && spec.kind !== "date") return "invalid"
-      comparison =
-        (spec.kind === "number" ? "v.numeric_value" : "v.scalar") +
-        (operator === "gte" ? ">=?" : "<=?")
-      args.push(typeof value === "number" ? value : JSON.stringify(value))
-    } else args.push(JSON.stringify(value))
-    conditions.push("r.record_id IN (" + candidates + " AND " + comparison + ")")
+      const bound = typeof value === "number" ? value : JSON.stringify(value)
+      const column = spec.kind === "number" ? sql`v.numeric_value` : sql`v.scalar`
+      comparison = operator === "gte" ? sql`${column}>=${bound}` : sql`${column}<=${bound}`
+    } else comparison = sql`v.scalar=${JSON.stringify(value)}`
+    conditions.push(sql`r.record_id IN (${candidates} AND ${comparison})`)
   }
-  let occupancy = "NULL"
-  const occupancyArgs: string[] = []
+  let occupancy = sql`NULL`
   if (query.occupancy) {
     const { collectionId, field, occupied } = query.occupancy
     const source = definition.collections.find((c) => c.id === collectionId)
@@ -225,13 +211,8 @@ export function compileRecordSearch(
       (!actor.canManage && (source?.access !== "self" || reference.visibility !== "members"))
     )
       return "forbidden"
-    occupancy =
-      "EXISTS (SELECT 1 FROM collection_values v WHERE v.organization_id=r.organization_id AND v.app_id=r.app_id AND v.collection_id=? AND v.field_id=? AND v.claim=json_quote(r.record_id))"
-    occupancyArgs.push(collectionId, field)
-    if (occupied !== undefined) {
-      conditions.push(occupancy + "=?")
-      args.push(...occupancyArgs, occupied ? 1 : 0)
-    }
+    occupancy = sql`EXISTS (SELECT 1 FROM ${collectionValues} v WHERE v.organization_id=r.organization_id AND v.app_id=r.app_id AND v.collection_id=${collectionId} AND v.field_id=${field} AND v.claim=json_quote(r.record_id))`
+    if (occupied !== undefined) conditions.push(sql`${occupancy}=${occupied ? 1 : 0}`)
   }
   const refs = referenceQuery({
     definition,
@@ -242,59 +223,27 @@ export function compileRecordSearch(
   })
   if (!refs) return "forbidden"
   conditions.push(...refs.filters)
-  args.push(...refs.filterArgs)
-  let order = refs.order || "r.record_id"
+  let order = refs.order ?? sql`r.record_id`
   if (query.standard?.orderByName) {
     if (query.sort || refs.order) return "invalid"
-    order =
-      "r.base_name " + (query.standard.orderByName === "desc" ? "DESC" : "ASC") + ",r.record_id"
+    order = sql`r.base_name ${query.standard.orderByName === "desc" ? sql`DESC` : sql`ASC`},r.record_id`
   }
   if (query.sort) {
     const spec = fields.get(query.sort.field)
     if (!spec || spec.many) return "forbidden"
-    const column = spec.kind === "number" ? "v.numeric_value" : "json_extract(v.scalar,'$')"
-    order =
-      "(SELECT " +
-      column +
-      " FROM collection_values v WHERE " +
-      match +
-      ") " +
-      (query.sort.direction === "desc" ? "DESC" : "ASC") +
-      " NULLS LAST,r.record_id"
-    args.push(spec.id)
+    const column = spec.kind === "number" ? sql`v.numeric_value` : sql`json_extract(v.scalar,'$')`
+    order = sql`(SELECT ${column} FROM ${collectionValues} v WHERE ${match(spec.id)}) ${query.sort.direction === "desc" ? sql`DESC` : sql`ASC`} NULLS LAST,r.record_id`
   }
-  const sourceArgs = [...scope, collection.id, version, ...scope, collection.id]
   const source = extensionSource
-    ? `(SELECT ? AS organization_id,? AS app_id,? AS collection_id,b.record_id,
+    ? sql`(SELECT ${organizationId} AS organization_id,${appId} AS app_id,${collection.id} AS collection_id,b.record_id,
     b.revision as standard_revision,b.name AS base_name,b.status AS base_status,json_object('name',b.name,'status',b.status,'revision',b.revision) AS standard,
-    coalesce(x.values_json,'{}') AS values_json,coalesce(x.revision,0) AS revision,coalesce(x.version,?) AS version,
+    coalesce(x.values_json,'{}') AS values_json,coalesce(x.revision,0) AS revision,coalesce(x.version,${version}) AS version,
     coalesce(x.state,'active') AS state,x.created_at,x.ended_at
-    FROM (${extensionSource}) b LEFT JOIN collection_records x ON x.organization_id=? AND x.app_id=? AND x.collection_id=? AND x.record_id=b.record_id)`
-    : "collection_records"
-  const text =
-    refs.prefix +
-    (extensionSource ? "SELECT r.standard_revision,r.standard," : "SELECT NULL AS standard,") +
-    refs.select +
-    " AS expanded,r.created_at,r.ended_at,r.record_id,r.values_json,r.revision,r.state,r.version," +
-    occupancy +
-    " AS occupied FROM " +
-    source +
-    " r " +
-    refs.joins +
-    " WHERE " +
-    conditions.join(" AND ") +
-    " ORDER BY " +
-    order +
-    " LIMIT ? OFFSET ?"
-  const parameters = [
-    ...refs.prefixArgs,
-    ...refs.selectArgs,
-    ...occupancyArgs,
-    ...(extensionSource ? sourceArgs : []),
-    ...refs.joinArgs,
-    ...args,
-    query.limit + 1,
-    query.offset,
-  ]
-  return { sql: text, parameters, fields }
+    FROM (${
+      // 拡張の列は所有者が公開する固定の問い合わせで、外から来た値を含まない。
+      sql.raw(extensionSource)
+    }) b LEFT JOIN ${collectionRecords} x ON x.organization_id=${organizationId} AND x.app_id=${appId} AND x.collection_id=${collection.id} AND x.record_id=b.record_id)`
+    : collectionRecords
+  const statement = sql`${refs.prefix}${extensionSource ? sql`SELECT r.standard_revision,r.standard,` : sql`SELECT NULL AS standard,`}${refs.select} AS expanded,r.created_at,r.ended_at,r.record_id,r.values_json,r.revision,r.state,r.version,${occupancy} AS occupied FROM ${source} r ${refs.joins} WHERE ${sql.join(conditions, sql` AND `)} ORDER BY ${order} LIMIT ${query.limit + 1} OFFSET ${query.offset}`
+  return { query: statement, fields }
 }

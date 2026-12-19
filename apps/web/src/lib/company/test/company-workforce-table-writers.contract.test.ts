@@ -10,7 +10,7 @@ const productionFiles = productionSources("company")
   .sort()
 
 const WRITES_WORKFORCE_TABLE =
-  /(?:INSERT(?:\s+OR\s+[A-Z]+)?\s+INTO|UPDATE|DELETE\s+FROM)\s+company_(?:employees|employments|account_employee_links)\b|\.(?:insert|update|delete)\(\s*(?:employees|employments|accountEmployeeLinks)\s*\)/u
+  /(?:INSERT(?:\s+OR\s+[A-Z]+)?\s+INTO|UPDATE|DELETE\s+FROM)\s+(?:company_(?:employees|employments|account_employee_links)\b|\$\{(?:employees|employments|accountEmployeeLinks)\})|\.(?:insert|update|delete)\(\s*(?:employees|employments|accountEmployeeLinks)\s*\)/u
 
 /**
  * 従業員、雇用、Account との対応の表は、公開 resource の投影として書く。

@@ -897,7 +897,7 @@ describe("Company reporting graph through organization changes", () => {
     const prepare = f.database.prepare.bind(f.database)
     const failure = vi.spyOn(f.database, "prepare").mockImplementation((sql) => {
       if (
-        sql.includes("FROM company_resource_revisions") &&
+        /FROM "?company_resource_revisions"?/.test(sql) &&
         sql.includes("organization_revision <= ?")
       )
         throw new Error("Reporting history unavailable")

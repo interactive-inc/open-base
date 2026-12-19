@@ -1,3 +1,9 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import {
+  employeeLifecycleRevisions,
+  personnelActions,
+} from "@/database/schema/company/personnel/employee-lifecycle"
+import { sql } from "drizzle-orm"
 import {
   CompanyPersonnelEventEntity,
   type CompanyEmploymentEffect,
@@ -32,10 +38,10 @@ export type CompanyEmploymentEffectSnapshot = Readonly<{
   period: Period | null
   observedOn: string
 }>
-const selectEvent = `SELECT action.rowid AS sequence, action.id, action.employee_id, action.kind,
+const selectEvent = sql`SELECT action.rowid AS sequence, action.id, action.employee_id, action.kind,
  action.event_on, action.recorded_at, action.payload_fingerprint, action.corrects_action_id, action.summary_json,
  (SELECT correction.id FROM company_personnel_actions correction WHERE correction.corrects_action_id = action.id) AS corrected_by_action_id
- FROM company_personnel_actions action`
+ FROM ${personnelActions} action`
 
 /** 追記済み人事発令を読み、雇用効果の保存直前に同じ履歴版を照合する。 */
 export class CompanyPersonnelEventRepository {
@@ -57,11 +63,10 @@ export class CompanyPersonnelEventRepository {
     )
       return this.unavailable()
     try {
-      const rows = await this.c.env.DB.prepare(
-        `${selectEvent} WHERE action.rowid > ?1 AND action.recorded_at >= ?2 ORDER BY action.rowid LIMIT ?3`,
-      )
-        .bind(input.after, input.recordedSince, input.limit)
-        .all<Row>()
+      const rows = await toD1Statement(
+        this.c.env.DB,
+        sql`${selectEvent} WHERE action.rowid > ${input.after} AND action.recorded_at >= ${input.recordedSince} ORDER BY action.rowid LIMIT ${input.limit}`,
+      ).all<Row>()
       if (!rows.success) return this.unavailable()
       const events: CompanyPersonnelEventEntity[] = []
       for (const row of rows.results) {
@@ -77,9 +82,10 @@ export class CompanyPersonnelEventRepository {
 
   async find(id: string): Promise<CompanyPersonnelEventEntity | null | Error> {
     try {
-      const row = await this.c.env.DB.prepare(`${selectEvent} WHERE action.id = ?1`)
-        .bind(id)
-        .first<Row>()
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`${selectEvent} WHERE action.id = ${id}`,
+      ).first<Row>()
       return row === null ? null : this.restore(row)
     } catch (cause) {
       return this.unavailable(cause)
@@ -93,11 +99,10 @@ export class CompanyPersonnelEventRepository {
     const event = await this.find(id)
     if (event === null || event instanceof Error) return event
     try {
-      const employeeRevision = await this.c.env.DB.prepare(
-        "SELECT revision FROM company_employee_lifecycle_revisions WHERE employee_id = ?1",
-      )
-        .bind(event.props.employeeId)
-        .first<number>("revision")
+      const employeeRevision = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT revision FROM ${employeeLifecycleRevisions} WHERE employee_id = ${event.props.employeeId}`,
+      ).first<number>("revision")
       if (employeeRevision === null) return this.unavailable()
       const effect = event.employmentEffect()
       const base = { event, employeeRevision, observedOn }
@@ -108,20 +113,20 @@ export class CompanyPersonnelEventRepository {
         return { ...base, effect, period: null, status: "superseded" }
       if (effect.effectiveOn > observedOn)
         return { ...base, effect, period: null, status: "future" }
-      const source =
-        await this.c.env.DB.prepare(`SELECT DISTINCT period_id FROM company_employment_period_versions
-        WHERE employee_id = ?1 AND recorded_by_action_id = ?2 AND is_void = 0
-          AND ((?3 = 'retired' AND ends_on = ?4) OR (?3 <> 'retired' AND starts_on = ?4))`)
-          .bind(event.props.employeeId, event.props.id, effect.kind, effect.effectiveOn)
-          .all<{ period_id: string }>()
+      const source = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT DISTINCT period_id FROM company_employment_period_versions
+        WHERE employee_id = ${event.props.employeeId} AND recorded_by_action_id = ${event.props.id} AND is_void = 0
+          AND ((${effect.kind} = 'retired' AND ends_on = ${effect.effectiveOn}) OR (${effect.kind} <> 'retired' AND starts_on = ${effect.effectiveOn}))`,
+      ).all<{ period_id: string }>()
       if (!source.success) return this.unavailable()
       if (source.results.length !== 1 || source.results[0] === undefined)
         return { ...base, effect, period: null, status: "unresolved" }
-      const period =
-        await this.c.env.DB.prepare(`SELECT period_id, revision, starts_on, ends_on, is_void
-        FROM company_employment_period_versions WHERE period_id = ?1 ORDER BY revision DESC LIMIT 1`)
-          .bind(source.results[0].period_id)
-          .first<Period>()
+      const period = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT period_id, revision, starts_on, ends_on, is_void
+        FROM company_employment_period_versions WHERE period_id = ${source.results[0].period_id} ORDER BY revision DESC LIMIT 1`,
+      ).first<Period>()
       if (period === null) return this.unavailable()
       if (period.is_void !== 0) return { ...base, effect, period, status: "obsolete" }
       if (effect.kind !== "retired") {
@@ -131,12 +136,12 @@ export class CompanyPersonnelEventRepository {
           (period.ends_on === null || observedOn < period.ends_on)
         return { ...base, effect, period, status: active ? "ready" : "obsolete" }
       }
-      const active =
-        await this.c.env.DB.prepare(`SELECT count(*) AS total FROM company_employment_period_versions period
-        WHERE employee_id = ?1 AND is_void = 0 AND starts_on <= ?2 AND (ends_on IS NULL OR ?2 < ends_on)
-          AND revision = (SELECT max(current.revision) FROM company_employment_period_versions current WHERE current.period_id = period.period_id)`)
-          .bind(event.props.employeeId, observedOn)
-          .first<number>("total")
+      const active = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT count(*) AS total FROM company_employment_period_versions period
+        WHERE employee_id = ${event.props.employeeId} AND is_void = 0 AND starts_on <= ${observedOn} AND (ends_on IS NULL OR ${observedOn} < ends_on)
+          AND revision = (SELECT max(current.revision) FROM company_employment_period_versions current WHERE current.period_id = period.period_id)`,
+      ).first<number>("total")
       if (active === null) return this.unavailable()
       return {
         ...base,
@@ -150,19 +155,14 @@ export class CompanyPersonnelEventRepository {
   }
 
   prepareGuard(snapshot: CompanyEmploymentEffectSnapshot): D1PreparedStatement {
-    return this.c.env.DB.prepare(`SELECT CASE WHEN EXISTS (
-      SELECT 1 FROM company_personnel_actions action JOIN company_employee_lifecycle_revisions employee ON employee.employee_id = action.employee_id
-      WHERE action.id = ?1 AND action.employee_id = ?2 AND action.payload_fingerprint = ?3 AND employee.revision = ?4
-        AND (SELECT correction.id FROM company_personnel_actions correction WHERE correction.corrects_action_id = action.id) IS ?5
-        AND (?6 IS NULL OR (SELECT max(revision) FROM company_employment_period_versions WHERE period_id = ?6) = ?7)
-      ) THEN 1 ELSE json_extract('{}', 'company_personnel_event_changed') END AS ok`).bind(
-      snapshot.event.props.id,
-      snapshot.event.props.employeeId,
-      snapshot.event.props.fingerprint,
-      snapshot.employeeRevision,
-      snapshot.event.props.correctedByActionId,
-      snapshot.period?.period_id ?? null,
-      snapshot.period?.revision ?? null,
+    return toD1Statement(
+      this.c.env.DB,
+      sql`SELECT CASE WHEN EXISTS (
+      SELECT 1 FROM ${personnelActions} action JOIN ${employeeLifecycleRevisions} employee ON employee.employee_id = action.employee_id
+      WHERE action.id = ${snapshot.event.props.id} AND action.employee_id = ${snapshot.event.props.employeeId} AND action.payload_fingerprint = ${snapshot.event.props.fingerprint} AND employee.revision = ${snapshot.employeeRevision}
+        AND (SELECT correction.id FROM ${personnelActions} correction WHERE correction.corrects_action_id = action.id) IS ${snapshot.event.props.correctedByActionId}
+        AND (${snapshot.period?.period_id ?? null} IS NULL OR (SELECT max(revision) FROM company_employment_period_versions WHERE period_id = ${snapshot.period?.period_id ?? null}) = ${snapshot.period?.revision ?? null})
+      ) THEN 1 ELSE json_extract('{}', 'company_personnel_event_changed') END AS ok`,
     )
   }
 

@@ -1,3 +1,5 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 import { assignmentChanges } from "@/database/statements/company/organization/assignment-changes"
 import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
 import type { PersonnelActionPersistenceProps } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/lib/personnel-action-persistence-props"
@@ -52,10 +54,10 @@ export class CompanyPersonnelReportingJournalAdapter {
         database: this.c,
       }).findReportingRelationHistory(COMPANY_DEFAULT_ORGANIZATION_ID, organizationRevision)
       if (history instanceof Error) throw history
-      const selected = await this.c
-        .prepare("SELECT * FROM company_personnel_reporting_bindings WHERE employee_id = ?1")
-        .bind(props.action.employeeId)
-        .all()
+      const selected = await toD1Statement(
+        this.c,
+        sql`SELECT * FROM company_personnel_reporting_bindings WHERE employee_id = ${props.action.employeeId}`,
+      ).all()
       if (!selected.success) throw new Error("Reporting bindings are unavailable")
       const existing = z.array(bindingSchema).parse(selected.results)
       const scopes = [...existing]
@@ -166,16 +168,17 @@ export class CompanyPersonnelReportingJournalAdapter {
         resources.push(...change.resources)
         if (!existing.includes(scope) && change.resources.length > 0)
           bindings.push(
-            assignmentChanges
-              .prepareBindReportingRelation(this.c)
-              .bind(
-                scope.resource_id,
-                scope.employee_id,
-                scope.employment_id,
-                scope.organization_unit_id,
-                scope.assignment_type,
-                props.action.id,
-              ),
+            toD1Statement(
+              this.c,
+              assignmentChanges.bindReportingRelation({
+                resourceId: scope.resource_id,
+                employeeId: scope.employee_id,
+                employmentId: scope.employment_id,
+                organizationUnitId: scope.organization_unit_id,
+                assignmentType: scope.assignment_type,
+                recordedByActionId: props.action.id,
+              }),
+            ),
           )
       }
       if (props.projection.mutations.some((mutation) => mutation.periodType === "employment")) {
@@ -273,12 +276,12 @@ export class CompanyPersonnelReportingJournalAdapter {
   private async correctionRevisions(actionId: string | null) {
     if (actionId === null) return []
     const prefix = `lifecycle:${actionId}:`
-    const result = await this.c
-      .prepare(`SELECT resource_id, revision FROM company_resource_revisions
-      WHERE organization_id = '${COMPANY_DEFAULT_ORGANIZATION_ID}' AND resource_type = 'reporting-relation'
-        AND substr(command_id, 1, length(?1)) = ?1`)
-      .bind(prefix)
-      .all()
+    const result = await toD1Statement(
+      this.c,
+      sql`SELECT resource_id, revision FROM company_resource_revisions
+      WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND resource_type = 'reporting-relation'
+        AND substr(command_id, 1, length(${prefix})) = ${prefix}`,
+    ).all()
     if (!result.success) return new Error("Original reporting revisions are unavailable")
     return z
       .array(z.object({ resource_id: z.string(), revision: z.number().int().positive() }))
@@ -294,19 +297,20 @@ export class CompanyPersonnelReportingJournalAdapter {
     const timeline = CompanyReportingRelationTimelineValue.create([...history, ...resources])
     if (timeline instanceof Error)
       return new CompanyValidationError("指揮命令の履歴が不正です", "lifecycle_projection_mismatch")
-    const selected = await this.c
-      .prepare(`SELECT period_id, employee_id, manager_employee_id,
+    const selected = await toD1Statement(
+      this.c,
+      sql`SELECT period_id, employee_id, manager_employee_id,
       organization_unit_id, starts_on, ends_on FROM company_organization_assignment_period_versions period
       WHERE period.revision = (SELECT max(latest.revision) FROM company_organization_assignment_period_versions latest
-        WHERE latest.period_id = period.period_id) AND period.is_void = 0 AND period.manager_employee_id IS NOT NULL`)
-      .all<{
-        period_id: string
-        employee_id: string
-        manager_employee_id: string
-        organization_unit_id: string
-        starts_on: string
-        ends_on: string | null
-      }>()
+        WHERE latest.period_id = period.period_id) AND period.is_void = 0 AND period.manager_employee_id IS NOT NULL`,
+    ).all<{
+      period_id: string
+      employee_id: string
+      manager_employee_id: string
+      organization_unit_id: string
+      starts_on: string
+      ends_on: string | null
+    }>()
     if (!selected.success) throw new Error("Legacy reporting periods are unavailable")
     const mutations = props.projection.mutations.filter(
       (mutation) => mutation.periodType === "assignment",
@@ -348,15 +352,16 @@ export class CompanyPersonnelReportingJournalAdapter {
         "未接続の所属と公開の上長関係が重複しています",
         "lifecycle_projection_mismatch",
       )
-    const employment = await this.c
-      .prepare(`SELECT employee_id, starts_on, ends_on FROM company_employment_period_versions period
+    const employment = await toD1Statement(
+      this.c,
+      sql`SELECT employee_id, starts_on, ends_on FROM company_employment_period_versions period
       WHERE period.revision = (SELECT max(latest.revision) FROM company_employment_period_versions latest
-        WHERE latest.period_id = period.period_id) AND period.is_void = 0`)
-      .all<{
-        employee_id: string
-        starts_on: string
-        ends_on: string | null
-      }>()
+        WHERE latest.period_id = period.period_id) AND period.is_void = 0`,
+    ).all<{
+      employee_id: string
+      starts_on: string
+      ends_on: string | null
+    }>()
     if (!employment.success) throw new Error("Reporting employment periods are unavailable")
     const employments = [
       ...employment.results
@@ -379,12 +384,12 @@ export class CompanyPersonnelReportingJournalAdapter {
           }),
       ),
     ]
-    const connected = await this.c
-      .prepare(`SELECT resource_id FROM company_workforce_resource_bindings
-      WHERE organization_id = '${COMPANY_DEFAULT_ORGANIZATION_ID}' AND resource_type = 'employee'
-        AND resource_id IN (SELECT value FROM json_each(?1))`)
-      .bind(JSON.stringify(managers))
-      .all<{ resource_id: string }>()
+    const connected = await toD1Statement(
+      this.c,
+      sql`SELECT resource_id FROM company_workforce_resource_bindings
+      WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND resource_type = 'employee'
+        AND resource_id IN (SELECT value FROM json_each(${JSON.stringify(managers)}))`,
+    ).all<{ resource_id: string }>()
     if (!connected.success) throw new Error("Manager resource bindings are unavailable")
     if (managers.some((id) => !connected.results.some((row) => row.resource_id === id)))
       return new CompanyValidationError(

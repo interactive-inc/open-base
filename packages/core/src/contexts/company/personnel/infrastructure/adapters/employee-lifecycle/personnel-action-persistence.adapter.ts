@@ -1,3 +1,12 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import {
+  employeeLifecycleRevisions,
+  employeeStatusPeriodVersions,
+  lifecycleOutbox,
+  personnelActionRequests,
+  personnelActions,
+} from "@/database/schema/company/personnel/employee-lifecycle"
+import { sql } from "drizzle-orm"
 import { assignmentChanges } from "@/database/statements/company/organization/assignment-changes"
 import { employmentChanges } from "@/database/statements/company/employment/employment-changes"
 import { type ExecutionAuthorizationSnapshot } from "@/contexts/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
@@ -106,132 +115,127 @@ function mutationStatements(
         // 一時的に戻す。期間の版と最終の値は、batch の最後に投影が書く。
         if (!context.restoring || mutation.before === null) return []
         return [
-          employmentChanges
-            .prepareEndEmployment(db)
-            .bind(
-              period.employmentId,
-              period.endsOn,
-              period.isVoid ? 1 : 0,
-              period.recordedAt * 1_000,
-            ),
+          toD1Statement(
+            db,
+            employmentChanges.endEmployment({
+              employmentId: period.employmentId,
+              endsOn: period.endsOn,
+              isVoid: period.isVoid ? 1 : 0,
+              updatedAt: period.recordedAt * 1_000,
+            }),
+          ),
         ]
       }
       return [
-        employmentChanges
-          .prepareAppendEmploymentPeriod(db)
-          .bind(
-            period.periodId,
-            period.revision,
-            period.employeeId,
-            period.startsOn,
-            period.endsOn,
-            period.isVoid ? 1 : 0,
-            period.recordedByActionId,
-            period.recordedAt,
-          ),
+        toD1Statement(
+          db,
+          employmentChanges.appendEmploymentPeriod({
+            periodId: period.periodId,
+            revision: period.revision,
+            employeeId: period.employeeId,
+            startsOn: period.startsOn,
+            endsOn: period.endsOn,
+            isVoid: period.isVoid ? 1 : 0,
+            recordedByActionId: period.recordedByActionId,
+            recordedAt: period.recordedAt,
+          }),
+        ),
         ...(mutation.before === null
           ? [
-              employmentChanges
-                .prepareRegisterEmployment(db)
-                .bind(
-                  period.employmentId,
-                  period.employeeId,
-                  period.startsOn,
-                  period.endsOn,
-                  period.isVoid ? 1 : 0,
-                  period.recordedAt * 1_000,
-                  context.newEmploymentType,
-                ),
+              toD1Statement(
+                db,
+                employmentChanges.registerEmployment({
+                  employmentId: period.employmentId,
+                  employeeId: period.employeeId,
+                  startsOn: period.startsOn,
+                  endsOn: period.endsOn,
+                  isVoid: period.isVoid ? 1 : 0,
+                  recordedAt: period.recordedAt * 1_000,
+                  employmentType: context.newEmploymentType,
+                }),
+              ),
             ]
           : []),
-        employmentChanges
-          .prepareEndEmployment(db)
-          .bind(
-            period.employmentId,
-            period.endsOn,
-            period.isVoid ? 1 : 0,
-            period.recordedAt * 1_000,
-          ),
+        toD1Statement(
+          db,
+          employmentChanges.endEmployment({
+            employmentId: period.employmentId,
+            endsOn: period.endsOn,
+            isVoid: period.isVoid ? 1 : 0,
+            updatedAt: period.recordedAt * 1_000,
+          }),
+        ),
       ]
     }
     case "status": {
       const period = mutation.after
       if (context.projectedEmploymentIds.has(period.employmentPeriodId)) return []
       return [
-        db
-          .prepare(
-            `INSERT INTO company_employee_status_period_versions
+        toD1Statement(
+          db,
+          sql`INSERT INTO ${employeeStatusPeriodVersions}
              (period_id, revision, employment_period_id, employee_id, status,
               starts_on, ends_on, is_void, recorded_by_action_id, recorded_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`,
-          )
-          .bind(
-            period.periodId,
-            period.revision,
-            period.employmentPeriodId,
-            period.employeeId,
-            period.status,
-            period.startsOn,
-            period.endsOn,
-            period.isVoid ? 1 : 0,
-            period.recordedByActionId,
-            period.recordedAt,
-          ),
-        employmentChanges
-          .prepareChangeEmploymentStatus(db)
-          .bind(
-            period.employmentPeriodId,
-            period.status === "active" ? "ACTIVE" : "ON_LEAVE",
-            period.recordedAt * 1_000,
-            period.isVoid ? 1 : 0,
-            period.startsOn,
-            context.businessDate,
-            period.endsOn,
-          ),
+             VALUES (${period.periodId}, ${period.revision}, ${period.employmentPeriodId}, ${period.employeeId}, ${period.status}, ${period.startsOn}, ${period.endsOn}, ${period.isVoid ? 1 : 0}, ${period.recordedByActionId}, ${period.recordedAt})`,
+        ),
+        toD1Statement(
+          db,
+          employmentChanges.changeEmploymentStatus({
+            employmentId: period.employmentPeriodId,
+            status: period.status === "active" ? "ACTIVE" : "ON_LEAVE",
+            updatedAt: period.recordedAt * 1_000,
+            isVoid: period.isVoid ? 1 : 0,
+            startsOn: period.startsOn,
+            businessDate: context.businessDate,
+            endsOn: period.endsOn,
+          }),
+        ),
       ]
     }
     case "assignment": {
       const period = mutation.after
       return [
-        assignmentChanges
-          .prepareAppendAssignmentPeriod(db)
-          .bind(
-            period.periodId,
-            period.revision,
-            period.employmentPeriodId,
-            period.employeeId,
-            period.organizationUnitId,
-            period.assignmentType === "primary" ? "PRIMARY" : "CONCURRENT",
-            period.positionTitle,
-            context.publicAssignmentPeriodIds.has(period.periodId)
+        toD1Statement(
+          db,
+          assignmentChanges.appendAssignmentPeriod({
+            periodId: period.periodId,
+            revision: period.revision,
+            employmentId: period.employmentPeriodId,
+            employeeId: period.employeeId,
+            organizationUnitId: period.organizationUnitId,
+            assignmentType: period.assignmentType === "primary" ? "PRIMARY" : "CONCURRENT",
+            positionTitle: period.positionTitle,
+            managerEmployeeId: context.publicAssignmentPeriodIds.has(period.periodId)
               ? null
               : period.managerEmployeeId,
-            period.startsOn,
-            period.endsOn,
-            period.isVoid ? 1 : 0,
-            period.recordedByActionId,
-            period.recordedAt * 1_000,
-          ),
+            startsOn: period.startsOn,
+            endsOn: period.endsOn,
+            isVoid: period.isVoid ? 1 : 0,
+            recordedByActionId: period.recordedByActionId,
+            recordedAt: period.recordedAt * 1_000,
+          }),
+        ),
       ]
     }
     case "responsibility": {
       const period = mutation.after
       return [
-        assignmentChanges
-          .prepareAppendResponsibilityPeriod(db)
-          .bind(
-            period.periodId,
-            period.revision,
-            period.employmentId,
-            period.employeeId,
-            period.organizationUnitId,
-            period.startsOn,
-            period.endsOn,
-            period.isVoid ? 1 : 0,
-            period.recordedByActionId,
-            period.recordedAt * 1_000,
-            toWorkforceResponsibilityType(period.responsibilityType),
-          ),
+        toD1Statement(
+          db,
+          assignmentChanges.appendResponsibilityPeriod({
+            periodId: period.periodId,
+            revision: period.revision,
+            employmentId: period.employmentId,
+            employeeId: period.employeeId,
+            organizationUnitId: period.organizationUnitId,
+            startsOn: period.startsOn,
+            endsOn: period.endsOn,
+            isVoid: period.isVoid ? 1 : 0,
+            recordedByActionId: period.recordedByActionId,
+            recordedAt: period.recordedAt * 1_000,
+            responsibilityType: toWorkforceResponsibilityType(period.responsibilityType),
+          }),
+        ),
       ]
     }
   }
@@ -413,66 +417,52 @@ function preparePersistenceStatements(
 
   if (props.projection.affectsOrganization) {
     statements.push(
-      assignmentChanges.prepareRegisterOrganizationChange(db).bind(
-        props.action.id,
-        props.revisions.organizationRevision,
-        canonicalMutations.length,
-        props.action.recordedAt * 1_000,
-        String(props.command.session.accountId),
-        `personnel_action:${props.action.kind}`,
-        stableLifecycleJson([
-          {
-            context: "company",
-            kind: "personnel_action",
-            id: props.action.id,
-            version: String(nextEmployeeRevision),
-          },
-        ]),
+      toD1Statement(
+        db,
+        assignmentChanges.registerOrganizationChange({
+          id: props.action.id,
+          expectedRevision: props.revisions.organizationRevision,
+          changeCount: canonicalMutations.length,
+          recordedAt: props.action.recordedAt * 1_000,
+          actorAccountId: String(props.command.session.accountId),
+          reason: `personnel_action:${props.action.kind}`,
+          evidenceReferencesJson: stableLifecycleJson([
+            {
+              context: "company",
+              kind: "personnel_action",
+              id: props.action.id,
+              version: String(nextEmployeeRevision),
+            },
+          ]),
+        }),
       ),
     )
   }
 
   statements.push(
-    db
-      .prepare(
-        `INSERT OR IGNORE INTO company_employee_lifecycle_revisions
-           (employee_id, revision, updated_at) VALUES (?1, 0, ?2)`,
-      )
-      .bind(props.action.employeeId, props.action.recordedAt),
-    db
-      .prepare(
-        `UPDATE company_employee_lifecycle_revisions
-         SET revision = revision + 1, updated_at = ?1
-         WHERE employee_id = ?2 AND revision = ?3`,
-      )
-      .bind(props.action.recordedAt, props.action.employeeId, props.revisions.employeeRevision),
+    toD1Statement(
+      db,
+      sql`INSERT OR IGNORE INTO ${employeeLifecycleRevisions}
+           (employee_id, revision, updated_at) VALUES (${props.action.employeeId}, 0, ${props.action.recordedAt})`,
+    ),
+    toD1Statement(
+      db,
+      sql`UPDATE ${employeeLifecycleRevisions}
+         SET revision = revision + 1, updated_at = ${props.action.recordedAt}
+         WHERE employee_id = ${props.action.employeeId} AND revision = ${props.revisions.employeeRevision}`,
+    ),
     abortWhenPreviousStatementChangedNoRows(db),
   )
 
   statements.push(
-    db
-      .prepare(
-        `INSERT INTO company_personnel_actions
+    toD1Statement(
+      db,
+      sql`INSERT INTO ${personnelActions}
            (id, employee_id, kind, event_on, recorded_at, recorded_by_account_id,
             requested_by_employee_id, source_type, source_application_id,
             corrects_action_id, operation_id, payload_fingerprint, summary_json)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)`,
-      )
-      .bind(
-        props.action.id,
-        props.action.employeeId,
-        props.action.kind,
-        props.action.eventOn,
-        props.action.recordedAt,
-        props.action.recordedByAccountId,
-        props.action.requestedByEmployeeId,
-        props.action.sourceType,
-        props.action.sourceApplicationId,
-        props.action.correctsActionId,
-        props.action.operationId,
-        props.action.payloadFingerprint,
-        stableLifecycleJson(props.action.summary),
-      ),
+         VALUES (${props.action.id}, ${props.action.employeeId}, ${props.action.kind}, ${props.action.eventOn}, ${props.action.recordedAt}, ${props.action.recordedByAccountId}, ${props.action.requestedByEmployeeId}, ${props.action.sourceType}, ${props.action.sourceApplicationId}, ${props.action.correctsActionId}, ${props.action.operationId}, ${props.action.payloadFingerprint}, ${stableLifecycleJson(props.action.summary)})`,
+    ),
     abortWhenPreviousStatementChangedNoRows(db),
     // 訂正では元の発令を戻し終えてから新しい雇用を開く。同じ従業員の有効な雇用を並べない。
     ...persistenceMutations.flatMap((mutation, index) => [
@@ -491,26 +481,20 @@ function preparePersistenceStatements(
 
   if (props.projection.affectsOrganization) {
     statements.push(
-      assignmentChanges.prepareCompleteOrganizationChange(db).bind(props.action.id),
+      toD1Statement(db, assignmentChanges.completeOrganizationChange(props.action.id)),
       abortWhenPreviousStatementChangedNoRows(db),
     )
   }
 
   if (props.action.kind === "hire" || props.action.kind === "retired") {
     statements.push(
-      db
-        .prepare(
-          `INSERT INTO company_lifecycle_outbox_entries
+      toD1Statement(
+        db,
+        sql`INSERT INTO ${lifecycleOutbox}
              (personnel_action_id, effect_type, payload_json, attempt_count,
               next_attempt_at, processed_at, last_error_code, created_at)
-           VALUES (?1, ?2, ?3, 0, ?4, NULL, NULL, ?4)`,
-        )
-        .bind(
-          props.action.id,
-          props.action.kind,
-          stableLifecycleJson({ actionId: props.action.id, employeeId: props.action.employeeId }),
-          props.action.recordedAt,
-        ),
+           VALUES (${props.action.id}, ${props.action.kind}, ${stableLifecycleJson({ actionId: props.action.id, employeeId: props.action.employeeId })}, 0, ${props.action.recordedAt}, NULL, NULL, ${props.action.recordedAt})`,
+      ),
     )
   }
 
@@ -561,11 +545,12 @@ export class PersonnelActionPersistenceAdapter {
     if (statements instanceof CompanyOperationError) return statements
     if (props.command.expectedCompanyRevision !== undefined) {
       statements.unshift(
-        this.c.env.DB.prepare(
-          `SELECT CASE WHEN EXISTS (
-          SELECT 1 FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}' AND revision = ?
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN EXISTS (
+          SELECT 1 FROM company_organizations WHERE id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND revision = ${props.command.expectedCompanyRevision}
         ) THEN 1 ELSE json_extract('', '$') END`,
-        ).bind(props.command.expectedCompanyRevision),
+        ),
       )
     }
     return { statements, action }
@@ -659,16 +644,12 @@ export class PersonnelActionPersistenceAdapter {
       operationStatements: [
         ...props.executionGuards,
         ...statements,
-        this.c.env.DB.prepare(
-          `UPDATE company_personnel_action_requests
-             SET applied_action_id = ?2, target_employee_id = ?4
-             WHERE id = ?1 AND application_id = ?3
+        toD1Statement(
+          this.c.env.DB,
+          sql`UPDATE ${personnelActionRequests}
+             SET applied_action_id = ${props.persistence.action.id}, target_employee_id = ${props.persistence.action.employeeId}
+             WHERE id = ${props.request.id} AND application_id = ${props.request.applicationId}
                AND applied_action_id IS NULL AND withdrawn_at IS NULL`,
-        ).bind(
-          props.request.id,
-          props.persistence.action.id,
-          props.request.applicationId,
-          props.persistence.action.employeeId,
         ),
         abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
       ],

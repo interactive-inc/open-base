@@ -1,3 +1,5 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import type { WorkforceBaselineState } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
 import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
@@ -12,14 +14,13 @@ type BaselineRow = Readonly<{
 async function readWorkforceBaselineStates(
   database: D1Database,
 ): Promise<ReadonlyMap<EmployeeId, WorkforceBaselineState>> {
-  const rows = await database
-    .prepare(
-      `SELECT employee_id, event_on, json_extract(summary_json, '$.status') AS status
+  const rows = await toD1Statement(
+    database,
+    sql`SELECT employee_id, event_on, json_extract(summary_json, '$.status') AS status
          FROM company_personnel_actions
          WHERE kind = 'initial_state'
          ORDER BY employee_id, recorded_at, id`,
-    )
-    .all<BaselineRow>()
+  ).all<BaselineRow>()
   const states = new Map<EmployeeId, WorkforceBaselineState>()
   for (const row of rows.results) {
     const employeeId = row.employee_id

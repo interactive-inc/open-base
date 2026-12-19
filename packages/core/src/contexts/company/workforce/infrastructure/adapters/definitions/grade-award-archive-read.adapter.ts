@@ -1,3 +1,5 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 import { z } from "zod"
 import { CompanyUnavailableError } from "@/contexts/company/kernel/domain/errors"
 import { GradeAwardSourceSnapshotValue } from "@/contexts/company/workforce/domain/values/grade-award-source-snapshot.value"
@@ -25,11 +27,10 @@ export class GradeAwardArchiveReadAdapter {
 
   async find(commandId: string) {
     try {
-      const row = await this.c.env.DB.prepare(
-        `SELECT * FROM company_grade_award_archives WHERE organization_id = '${COMPANY_DEFAULT_ORGANIZATION_ID}' AND command_id = ?1`,
-      )
-        .bind(commandId)
-        .first()
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT * FROM company_grade_award_archives WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND command_id = ${commandId}`,
+      ).first()
       if (row === null) return null
       const record = recordSchema.parse(row)
       const source = await GradeAwardSourceSnapshotValue.create(record.source_json)
@@ -58,11 +59,10 @@ export class GradeAwardArchiveReadAdapter {
 
   async findByEmployee(employeeId: string) {
     try {
-      const row = await this.c.env.DB.prepare(
-        `SELECT command_id FROM company_grade_award_archives WHERE organization_id = '${COMPANY_DEFAULT_ORGANIZATION_ID}' AND employee_id = ?1`,
-      )
-        .bind(employeeId)
-        .first<{ command_id: string }>()
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT command_id FROM company_grade_award_archives WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND employee_id = ${employeeId}`,
+      ).first<{ command_id: string }>()
       if (row === null) return null
       return this.find(row.command_id)
     } catch (cause) {

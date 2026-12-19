@@ -6,6 +6,8 @@ import { inspectApplication } from "@/contexts/app/collection/interface/queries/
 import { countLocalD1Queries } from "@system/test/local-d1/count-local-d1-queries.test-support"
 import { searchRecords } from "@/contexts/app/collection/interface/queries/search-records"
 import { test, expect } from "vitest"
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { AppRepository } from "@/contexts/app/collection/infrastructure/repositories/app.repository"
 import { ChangeApp } from "@/contexts/app/collection/application/change-app"
@@ -289,20 +291,16 @@ test("参照先で絞り込み並べ替えても一件・十件・百件でSQL�
         1,
       )
       if (typeof prepared === "string") throw new Error(prepared)
-      const { sql, parameters } = prepared
-      const plan = await database
-        .prepare("EXPLAIN QUERY PLAN " + sql)
-        .bind(...parameters)
-        .all<{ detail: string }>()
+      const { query } = prepared
+      const plan = await toD1Statement(database, sql`EXPLAIN QUERY PLAN ${query}`).all<{
+        detail: string
+      }>()
       const steps = plan.results.map((row) => row.detail)
       const timings: number[] = []
       let reads = 0
       for (let trial = 0; trial < 11; trial++) {
         const start = performance.now()
-        const result = await database
-          .prepare(sql)
-          .bind(...parameters)
-          .all()
+        const result = await toD1Statement(database, query).all()
         const elapsed = performance.now() - start
         if (trial > 0) timings.push(elapsed)
         reads = result.meta.rows_read

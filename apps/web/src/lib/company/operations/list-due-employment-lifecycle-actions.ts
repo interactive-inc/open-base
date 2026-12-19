@@ -1,3 +1,6 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+
 export type DueEmploymentLifecycleAction = Readonly<{
   sequence: number
   actionId: string
@@ -40,28 +43,20 @@ export async function listDueEmploymentLifecycleActions(
   )
     return new Error("invalid employment lifecycle action window")
   try {
-    const rows = await input.database
-      .prepare(
-        `SELECT action.rowid AS sequence, action.id, action.payload_fingerprint
+    const rows = await toD1Statement(
+      input.database,
+      sql`SELECT action.rowid AS sequence, action.id, action.payload_fingerprint
          FROM company_personnel_actions action
-         WHERE action.rowid > ?5 AND action.recorded_at >= ?1 AND action.recorded_at <= ?2
+         WHERE action.rowid > ${input.afterSequence} AND action.recorded_at >= ${input.recordedFrom} AND action.recorded_at <= ${input.recordedUntil}
            AND (action.kind IN ('hire', 'rehire', 'retired') OR (action.kind = 'corrected' AND json_extract(action.summary_json, '$.replacementKind') IN ('hire', 'rehire', 'retired')))
            AND (CASE
              WHEN action.kind = 'retired' THEN date(action.event_on, '+1 day')
              WHEN action.kind = 'corrected' AND json_extract(action.summary_json, '$.replacementKind') = 'retired' THEN date(json_extract(action.summary_json, '$.replacementEventOn'), '+1 day')
              WHEN action.kind = 'corrected' THEN json_extract(action.summary_json, '$.replacementEventOn')
-             ELSE action.event_on END <= ?3
+             ELSE action.event_on END <= ${input.observedOn}
              OR (action.kind = 'corrected' AND json_extract(action.summary_json, '$.replacementEventOn') IS NULL))
-         ORDER BY action.rowid LIMIT ?4`,
-      )
-      .bind(
-        input.recordedFrom,
-        input.recordedUntil,
-        input.observedOn,
-        input.limit,
-        input.afterSequence,
-      )
-      .all<{ sequence: number; id: string; payload_fingerprint: string }>()
+         ORDER BY action.rowid LIMIT ${input.limit}`,
+    ).all<{ sequence: number; id: string; payload_fingerprint: string }>()
     if (!rows.success) return new Error("employment lifecycle actions are unavailable")
     const actions: DueEmploymentLifecycleAction[] = []
     for (const row of rows.results) {

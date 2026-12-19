@@ -1,3 +1,9 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import {
+  companyEmployeeResourceAdoptions,
+  companyWorkforceResourceBindings,
+} from "@/database/schema/company/workforce/resource-bindings"
+import { sql } from "drizzle-orm"
 import { journalChanges } from "@/database/statements/company/revision/journal-changes"
 import { openCompanyResourceJournal } from "@/contexts/company/revision/interface/operations/open-company-resource-journal"
 import type { EmployeeResourceAdoptionSnapshotValue } from "@/contexts/company/workforce/domain/values/employee-resource-adoption-snapshot.value"
@@ -125,20 +131,29 @@ export class EmployeeResourceAdoptionRepository {
     const organizationRevision = command.props.expectedRevision + 1
     await this.c.env.DB.batch([
       new EmployeeResourceAdoptionSnapshotAdapter(this.c.env.DB).prepareGuard(snapshot),
-      journalChanges
-        .prepareRecordAdoptionReceipt(this.c.env.DB)
-        .bind(
-          `employee-connection:${fingerprint}`,
+      toD1Statement(
+        this.c.env.DB,
+        journalChanges.recordAdoptionReceipt({
+          commandId: `employee-connection:${fingerprint}`,
           fingerprint,
-          command.props.expectedRevision,
+          expectedRevision: command.props.expectedRevision,
           organizationRevision,
-          command.props.recordedAt,
-        ),
+          recordedAt: command.props.recordedAt,
+        }),
+      ),
       ...this.prepareBindings(command, snapshot),
-      journalChanges
-        .prepareAdvanceAdoptionRevision(this.c.env.DB)
-        .bind(organizationRevision, command.props.recordedAt, command.props.expectedRevision),
-      this.c.env.DB.prepare("SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END"),
+      toD1Statement(
+        this.c.env.DB,
+        journalChanges.advanceAdoptionRevision({
+          revision: organizationRevision,
+          updatedAt: command.props.recordedAt,
+          expectedRevision: command.props.expectedRevision,
+        }),
+      ),
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END`,
+      ),
       this.prepareReceipt({ command, snapshot, fingerprint, organizationRevision }),
     ])
     return { employeeId: command.props.employeeId, organizationRevision, replayed: false }
@@ -160,14 +175,11 @@ export class EmployeeResourceAdoptionRepository {
           ),
       )
       .map((resource) =>
-        this.c.env.DB.prepare(`INSERT INTO company_workforce_resource_bindings
+        toD1Statement(
+          this.c.env.DB,
+          sql`INSERT INTO ${companyWorkforceResourceBindings}
       (resource_type, resource_id, organization_id, employee_id, resource_revision, lifecycle_revision, last_action_id)
-      VALUES (?1, ?2, '${COMPANY_DEFAULT_ORGANIZATION_ID}', ?3, ?4, ?5, NULL)`).bind(
-          resource.type,
-          resource.id,
-          command.props.employeeId,
-          resource.revision,
-          snapshot.props.value.lifecycleRevision,
+      VALUES (${resource.type}, ${resource.id}, ${COMPANY_DEFAULT_ORGANIZATION_ID}, ${command.props.employeeId}, ${resource.revision}, ${snapshot.props.value.lifecycleRevision}, NULL)`,
         ),
       )
   }
@@ -180,21 +192,12 @@ export class EmployeeResourceAdoptionRepository {
       organizationRevision: number
     }>,
   ): D1PreparedStatement {
-    return this.c.env.DB.prepare(`INSERT INTO company_employee_resource_adoptions
+    return toD1Statement(
+      this.c.env.DB,
+      sql`INSERT INTO ${companyEmployeeResourceAdoptions}
       (command_id, employee_id, fingerprint, actor_account_id, reason, expected_revision, organization_revision,
        observed_on, snapshot_digest, source_json, recorded_at)
-      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`).bind(
-      props.command.props.commandId,
-      props.command.props.employeeId,
-      props.fingerprint,
-      props.command.props.actorAccountId,
-      props.command.props.reason,
-      props.command.props.expectedRevision,
-      props.organizationRevision,
-      props.command.props.observedOn,
-      props.snapshot.props.digest,
-      props.snapshot.props.sourceJson,
-      props.command.props.recordedAt,
+      VALUES (${props.command.props.commandId}, ${props.command.props.employeeId}, ${props.fingerprint}, ${props.command.props.actorAccountId}, ${props.command.props.reason}, ${props.command.props.expectedRevision}, ${props.organizationRevision}, ${props.command.props.observedOn}, ${props.snapshot.props.digest}, ${props.snapshot.props.sourceJson}, ${props.command.props.recordedAt})`,
     )
   }
 
@@ -202,10 +205,11 @@ export class EmployeeResourceAdoptionRepository {
     commandId: string,
     fingerprint: string,
   ): Promise<EmployeeResourceAdoptionResult | CompanyConflictError | null> {
-    const row = await this.c.env.DB.prepare(`SELECT fingerprint, employee_id, organization_revision
-      FROM company_employee_resource_adoptions WHERE command_id = ?1`)
-      .bind(commandId)
-      .first()
+    const row = await toD1Statement(
+      this.c.env.DB,
+      sql`SELECT fingerprint, employee_id, organization_revision
+      FROM ${companyEmployeeResourceAdoptions} WHERE command_id = ${commandId}`,
+    ).first()
     if (row === null) return null
     const receipt = receiptSchema.parse(row)
     if (receipt.fingerprint !== fingerprint) return this.conflict()
@@ -221,12 +225,13 @@ export class EmployeeResourceAdoptionRepository {
       .filter((resource) => resource.revision === 1)
       .map((resource) => ({ type: resource.type, id: resource.id }))
     return (
-      (await this.c.env.DB.prepare(`SELECT 1 AS present FROM company_resource_heads AS head
-      JOIN json_each(?1) AS requested ON head.resource_type = json_extract(requested.value, '$.type')
+      (await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT 1 AS present FROM company_resource_heads AS head
+      JOIN json_each(${JSON.stringify(keys)}) AS requested ON head.resource_type = json_extract(requested.value, '$.type')
         AND head.resource_id = json_extract(requested.value, '$.id')
-      WHERE head.organization_id = '${COMPANY_DEFAULT_ORGANIZATION_ID}' LIMIT 1`)
-        .bind(JSON.stringify(keys))
-        .first()) !== null
+      WHERE head.organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} LIMIT 1`,
+      ).first()) !== null
     )
   }
 

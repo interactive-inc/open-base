@@ -1,3 +1,7 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { employments } from "@/database/schema/company/employment/employment"
+import { employmentPeriodVersions } from "@/database/schema/company/employment/employment-periods"
+import { sql } from "drizzle-orm"
 import { workforceChanges } from "@/database/statements/company/workforce/workforce-changes"
 import { lifecycleChanges } from "@/database/statements/company/personnel/lifecycle-changes"
 import { abortWhenPreviousStatementChangedNoRows } from "@/lib/database/abort-when-previous-statement-changed-no-rows"
@@ -85,27 +89,32 @@ export class CompanyEmploymentResourceProjectionAdapter {
     ])
     if (timeline instanceof Error) return timeline
     const snapshot = await this.c.batch([
-      this.c
-        .prepare(`SELECT organization_id, resource_revision, lifecycle_revision, last_action_id
-        FROM company_workforce_resource_bindings WHERE resource_type = 'employment' AND resource_id = ?1`)
-        .bind(resource.id),
-      this.c
-        .prepare(`SELECT revision FROM company_employee_lifecycle_revisions WHERE employee_id = ?1`)
-        .bind(timeline.employeeId),
-      this.c
-        .prepare(`SELECT period_id, revision, employee_id, starts_on, ends_on, is_void
-        FROM company_employment_period_versions WHERE period_id = ?1 ORDER BY revision DESC LIMIT 1`)
-        .bind(resource.id),
-      this.c
-        .prepare(`SELECT period_id, revision, employee_id, status, starts_on, ends_on, is_void
-        FROM company_employee_status_period_versions AS period WHERE employment_period_id = ?1
+      toD1Statement(
+        this.c,
+        sql`SELECT organization_id, resource_revision, lifecycle_revision, last_action_id
+        FROM company_workforce_resource_bindings WHERE resource_type = 'employment' AND resource_id = ${resource.id}`,
+      ),
+      toD1Statement(
+        this.c,
+        sql`SELECT revision FROM company_employee_lifecycle_revisions WHERE employee_id = ${timeline.employeeId}`,
+      ),
+      toD1Statement(
+        this.c,
+        sql`SELECT period_id, revision, employee_id, starts_on, ends_on, is_void
+        FROM ${employmentPeriodVersions} WHERE period_id = ${resource.id} ORDER BY revision DESC LIMIT 1`,
+      ),
+      toD1Statement(
+        this.c,
+        sql`SELECT period_id, revision, employee_id, status, starts_on, ends_on, is_void
+        FROM company_employee_status_period_versions AS period WHERE employment_period_id = ${resource.id}
           AND NOT EXISTS (SELECT 1 FROM company_employee_status_period_versions AS newer
-            WHERE newer.period_id = period.period_id AND newer.revision > period.revision)`)
-        .bind(resource.id),
-      this.c
-        .prepare(`SELECT organization_id, resource_revision, lifecycle_revision, last_action_id
-        FROM company_workforce_resource_bindings WHERE resource_type = 'employee' AND resource_id = ?1`)
-        .bind(timeline.employeeId),
+            WHERE newer.period_id = period.period_id AND newer.revision > period.revision)`,
+      ),
+      toD1Statement(
+        this.c,
+        sql`SELECT organization_id, resource_revision, lifecycle_revision, last_action_id
+        FROM company_workforce_resource_bindings WHERE resource_type = 'employee' AND resource_id = ${timeline.employeeId}`,
+      ),
     ])
     if (snapshot.length !== 5 || snapshot.some((part) => !part.success))
       return new Error("failed to read workforce projection snapshot")
@@ -207,32 +216,42 @@ export class CompanyEmploymentResourceProjectionAdapter {
     if (props.recordedBy === undefined) {
       if (revision.data === null && props.revisionOffset === 0) {
         statements.push(
-          lifecycleChanges
-            .prepareInitializeBootstrapRevision(this.c)
-            .bind(timeline.employeeId, recordedAt),
+          toD1Statement(
+            this.c,
+            lifecycleChanges.initializeBootstrapRevision({
+              employeeId: timeline.employeeId,
+              updatedAt: recordedAt,
+            }),
+          ),
         )
       }
       statements.push(
-        lifecycleChanges
-          .prepareAdvanceEmploymentRevision(this.c)
-          .bind(recordedAt, timeline.employeeId, expectedRevision),
+        toD1Statement(
+          this.c,
+          lifecycleChanges.advanceEmploymentRevision({
+            updatedAt: recordedAt,
+            employeeId: timeline.employeeId,
+            expectedRevision,
+          }),
+        ),
       )
       statements.push(abortWhenPreviousStatementChangedNoRows(this.c))
       statements.push(
-        lifecycleChanges
-          .prepareRecordEmploymentAction(this.c)
-          .bind(
+        toD1Statement(
+          this.c,
+          lifecycleChanges.recordEmploymentAction({
             actionId,
-            timeline.employeeId,
-            actionKind,
-            resource.effectiveFrom,
+            employeeId: timeline.employeeId,
+            kind: actionKind,
+            eventOn: resource.effectiveFrom,
             recordedAt,
-            props.change.actorAccountId,
-            null,
-            `resource:${props.fingerprint}:${props.change.resources.indexOf(resource)}`,
-            props.fingerprint,
-            summary.toString(),
-          ),
+            recordedByAccountId: props.change.actorAccountId,
+            correctsActionId: null,
+            operationId: `resource:${props.fingerprint}:${props.change.resources.indexOf(resource)}`,
+            payloadFingerprint: props.fingerprint,
+            summaryJson: summary.toString(),
+          }),
+        ),
       )
     }
     const businessDate = props.recordedBy?.businessDate
@@ -262,45 +281,29 @@ export class CompanyEmploymentResourceProjectionAdapter {
             : "ACTIVE"
     if (binding.data === null) {
       statements.push(
-        this.c
-          .prepare(`INSERT INTO company_employments
+        toD1Statement(
+          this.c,
+          sql`INSERT INTO ${employments}
         (id, employee_id, contract_name, employment_type, hire_date, status, termination_date, created_at, updated_at)
-        SELECT ?1, ?2, coalesce(?3, employee.official_name), ?4, ?5, ?6,
-          CASE WHEN ?7 IS NULL THEN NULL ELSE date(?7, '-1 day') END, ?8, ?8
-        FROM company_employees AS employee WHERE employee.id = ?2`)
-          .bind(
-            resource.id,
-            timeline.employeeId,
-            resource.readNullableText("officialName") ?? null,
-            timeline.employmentType,
-            startsOn,
-            status,
-            endsOn,
-            props.change.recordedAt,
-          ),
+        SELECT ${resource.id}, ${timeline.employeeId}, coalesce(${resource.readNullableText("officialName") ?? null}, employee.official_name), ${timeline.employmentType}, ${startsOn}, ${status},
+          CASE WHEN ${endsOn} IS NULL THEN NULL ELSE date(${endsOn}, '-1 day') END, ${props.change.recordedAt}, ${props.change.recordedAt}
+        FROM company_employees AS employee WHERE employee.id = ${timeline.employeeId}`,
+        ),
       )
     } else {
       statements.push(
-        this.c
-          .prepare(`UPDATE company_employments SET
-        contract_name = coalesce(?1, contract_name), employment_type = ?2,
-        hire_date = CASE WHEN ?10 = 1 THEN hire_date ELSE ?3 END,
-        status = coalesce(?4, status),
-        termination_date = CASE WHEN ?5 = 1 THEN termination_date WHEN ?6 IS NULL THEN NULL ELSE date(?6, '-1 day') END,
-        updated_at = max(updated_at, ?7) WHERE id = ?8 AND employee_id = ?9`)
-          .bind(
-            resource.readNullableText("officialName") ?? null,
-            timeline.employmentType,
-            startsOn,
-            status,
-            isVoid ? 1 : 0,
-            endsOn,
-            props.change.recordedAt,
-            resource.id,
-            timeline.employeeId,
-            // 人事発令は既存の雇用の開始日を変えない。開始日の訂正は公開履歴の訂正として扱う。
-            props.recordedBy === undefined ? 0 : 1,
-          ),
+        toD1Statement(
+          this.c,
+          sql`UPDATE ${employments} SET
+        contract_name = coalesce(${resource.readNullableText("officialName") ?? null}, contract_name), employment_type = ${timeline.employmentType},
+        hire_date = CASE WHEN ${
+          // 人事発令は既存の雇用の開始日を変えない。開始日の訂正は公開履歴の訂正として扱う。
+          props.recordedBy === undefined ? 0 : 1
+        } = 1 THEN hire_date ELSE ${startsOn} END,
+        status = coalesce(${status}, status),
+        termination_date = CASE WHEN ${isVoid ? 1 : 0} = 1 THEN termination_date WHEN ${endsOn} IS NULL THEN NULL ELSE date(${endsOn}, '-1 day') END,
+        updated_at = max(updated_at, ${props.change.recordedAt}) WHERE id = ${resource.id} AND employee_id = ${timeline.employeeId}`,
+        ),
       )
     }
     statements.push(abortWhenPreviousStatementChangedNoRows(this.c))
@@ -313,20 +316,12 @@ export class CompanyEmploymentResourceProjectionAdapter {
       previous.data.is_void === (isVoid ? 1 : 0)
     if (!employmentPeriodUnchanged) {
       statements.push(
-        this.c
-          .prepare(`INSERT INTO company_employment_period_versions
+        toD1Statement(
+          this.c,
+          sql`INSERT INTO ${employmentPeriodVersions}
         (period_id, revision, employee_id, starts_on, ends_on, is_void, recorded_by_action_id, recorded_at)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`)
-          .bind(
-            resource.id,
-            (previous.data?.revision ?? 0) + 1,
-            timeline.employeeId,
-            startsOn,
-            endsOn,
-            isVoid ? 1 : 0,
-            actionId,
-            recordedAt,
-          ),
+        VALUES (${resource.id}, ${(previous.data?.revision ?? 0) + 1}, ${timeline.employeeId}, ${startsOn}, ${endsOn}, ${isVoid ? 1 : 0}, ${actionId}, ${recordedAt})`,
+        ),
       )
     }
     const statusStatements = await this.statusStatements({
@@ -341,16 +336,17 @@ export class CompanyEmploymentResourceProjectionAdapter {
     // 人事発令は公開履歴を書いた後に同じbindingを自分で進める。版を参照するので先には書けない。
     if (props.recordedBy === undefined) {
       statements.push(
-        workforceChanges
-          .prepareBindEmployment(this.c)
-          .bind(
-            resource.id,
-            resource.organizationId,
-            timeline.employeeId,
-            resource.revision,
-            expectedRevision + 1,
-            actionId,
-          ),
+        toD1Statement(
+          this.c,
+          workforceChanges.bindEmployment({
+            resourceId: resource.id,
+            organizationId: resource.organizationId,
+            employeeId: timeline.employeeId,
+            resourceRevision: resource.revision,
+            lifecycleRevision: expectedRevision + 1,
+            lastActionId: actionId,
+          }),
+        ),
       )
     }
     return statements
@@ -399,20 +395,21 @@ export class CompanyEmploymentResourceProjectionAdapter {
       )
         continue
       statements.push(
-        lifecycleChanges
-          .prepareAppendEmployeeStatus(this.c)
-          .bind(
+        toD1Statement(
+          this.c,
+          lifecycleChanges.appendEmployeeStatus({
             periodId,
-            (previous?.revision ?? 0) + 1,
-            props.timeline.employmentId,
-            props.timeline.employeeId,
+            revision: (previous?.revision ?? 0) + 1,
+            employmentPeriodId: props.timeline.employmentId,
+            employeeId: props.timeline.employeeId,
             status,
             startsOn,
             endsOn,
-            current === undefined ? 1 : 0,
-            props.actionId,
-            props.recordedAt,
-          ),
+            isVoid: current === undefined ? 1 : 0,
+            recordedByActionId: props.actionId,
+            recordedAt: props.recordedAt,
+          }),
+        ),
       )
     }
     return statements

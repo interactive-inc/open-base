@@ -1,15 +1,15 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { companyEmployeeProfileSql } from "@/contexts/company/workforce/interface/queries/company-employee-profile-sql"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
 import { expect, test } from "vitest"
 
 async function profile(database: D1Database, employeeId: string) {
-  return database
-    .prepare(
-      `${companyEmployeeProfileSql()}
-       SELECT official_name, employee_code, email, phone FROM employee_profiles WHERE id = ?2`,
-    )
-    .bind("2030-06-01", employeeId)
-    .first<Record<string, string | null>>()
+  return toD1Statement(
+    database,
+    sql`${companyEmployeeProfileSql("2030-06-01")}
+       SELECT official_name, employee_code, email, phone FROM employee_profiles WHERE id = ${employeeId}`,
+  ).first<Record<string, string | null>>()
 }
 
 test("接続済みの従業員は、表の列が食い違っても公開 resource の値を返す", async () => {
