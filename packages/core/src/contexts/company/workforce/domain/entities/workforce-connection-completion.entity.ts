@@ -1,6 +1,6 @@
 import { z } from "zod"
-import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const schema = z
   .object({

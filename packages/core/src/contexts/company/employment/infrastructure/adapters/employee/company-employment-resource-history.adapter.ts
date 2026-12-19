@@ -1,7 +1,7 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
-import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
+import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
 import { z } from "zod"
 
 const date = z.string().refine(isCalendarDate)

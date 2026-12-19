@@ -1,21 +1,21 @@
 import {
   zAccountId,
   type AccountId,
-} from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { InvalidSessionError } from "@/contexts/system/identity/domain/errors"
+} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { InvalidSessionError } from "@open-base/core/system/identity/domain/errors"
 import {
   zSessionFamilyId,
   type SessionFamilyId,
-} from "@/contexts/system/identity/domain/schemas/auth/session-family-id.schema"
+} from "@open-base/core/system/identity/domain/schemas/auth/session-family-id.schema"
 import {
   zSessionId,
   type SessionId,
-} from "@/contexts/system/identity/domain/schemas/auth/session-id.schema"
+} from "@open-base/core/system/identity/domain/schemas/auth/session-id.schema"
 import {
   zSessionTokenHash,
   type SessionTokenHash,
-} from "@/contexts/system/identity/domain/schemas/auth/session-token-hash.schema"
-import type { SessionUseRejection } from "@/contexts/system/identity/domain/definitions/auth/session-use-rejection.definition"
+} from "@open-base/core/system/identity/domain/schemas/auth/session-token-hash.schema"
+import type { SessionUseRejection } from "@open-base/core/system/identity/domain/definitions/auth/session-use-rejection.definition"
 import { z } from "zod"
 
 const propsSchema = z

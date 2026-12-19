@@ -1,11 +1,11 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
-import { CompanyEmploymentMovementsValue } from "@/contexts/company/employment/domain/values/company-employment-movements.value"
-import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { CompanySnapshotRevisionError } from "@/contexts/company/kernel/domain/errors"
+import { CompanyEmploymentMovementsValue } from "@open-base/core/company/employment/domain/values/company-employment-movements.value"
+import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { CompanySnapshotRevisionError } from "@open-base/core/company/kernel/domain/errors"
 import { z } from "zod"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const rowSchema = z.object({
   resource_id: z.string(),

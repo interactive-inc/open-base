@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
-import { bookingCatalogRevisions as bookings } from "@/database/schema/asset/booking/bookings"
-import { batchGuard } from "@/lib/d1/batch-guard"
+import { bookingCatalogRevisions as bookings } from "@open-base/core/database/schema/asset/booking/bookings"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 
 export function requireUnbookedFacility(db: D1Database, id: string, now: Date) {
   return batchGuard(

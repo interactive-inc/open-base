@@ -1,4 +1,4 @@
-import { InvalidMcpRedirectUriConfigurationError } from "@/contexts/system/identity/domain/errors"
+import { InvalidMcpRedirectUriConfigurationError } from "@open-base/core/system/identity/domain/errors"
 
 export type McpRedirectUriConfigurationProps = Readonly<{
   productionRedirectUris: ReadonlyArray<string>

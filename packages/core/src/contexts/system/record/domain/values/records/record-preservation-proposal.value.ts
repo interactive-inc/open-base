@@ -1,16 +1,16 @@
 import {
   restoreAttachmentPreservationSnapshot,
   type AttachmentPreservationSnapshot,
-} from "@/contexts/system/attachment/domain/policies/restore-attachment-preservation-snapshot.policy"
+} from "@open-base/core/system/attachment/domain/policies/restore-attachment-preservation-snapshot.policy"
 import {
   recordPreservationIntentSchema,
   recordPreservationRequestSchema,
-} from "@/contexts/system/record/domain/schemas/records/record-preservation-input.schema"
-import { PreservedRecordSourceValue } from "@/contexts/system/record/domain/values/records/preserved-record-source.value"
-import { PreservedRecordEntity } from "@/contexts/system/record/domain/entities/preserved-record.entity"
-import { PreservedRecordDisclosurePolicyEntity } from "@/contexts/system/record/domain/entities/preserved-record-disclosure-policy.entity"
-import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
-import { ProposalDigestValue } from "@/contexts/system/workflow/domain/values/workflow/proposal-digest.value"
+} from "@open-base/core/system/record/domain/schemas/records/record-preservation-input.schema"
+import { PreservedRecordSourceValue } from "@open-base/core/system/record/domain/values/records/preserved-record-source.value"
+import { PreservedRecordEntity } from "@open-base/core/system/record/domain/entities/preserved-record.entity"
+import { PreservedRecordDisclosurePolicyEntity } from "@open-base/core/system/record/domain/entities/preserved-record-disclosure-policy.entity"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
 
 type Props = Readonly<{
   canonical: CanonicalSystemJsonValue

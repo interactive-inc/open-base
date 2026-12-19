@@ -1,10 +1,10 @@
 import { sql } from "drizzle-orm"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 import {
   companyBootstrapReceipts,
   companyProfileChangeReceipts,
-} from "@/database/schema/company/organization/receipts"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+} from "@open-base/core/database/schema/company/organization/receipts"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 type ProfileChangeReceipt = Readonly<{
   organizationId: string

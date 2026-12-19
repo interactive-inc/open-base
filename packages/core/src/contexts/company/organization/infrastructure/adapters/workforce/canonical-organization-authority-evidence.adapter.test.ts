@@ -3,10 +3,10 @@ import { expect, test } from "vitest"
 import type {
   OrganizationalAuthorityAssignmentManagementEvidence,
   OrganizationalAuthorityReportingRelationEvidence,
-} from "@/contexts/company/organization/domain/definitions/organizational-authority.definition"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import { CanonicalOrganizationAuthorityEvidenceAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/canonical-organization-authority-evidence.adapter"
+} from "@open-base/core/company/organization/domain/definitions/organizational-authority.definition"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { CanonicalOrganizationAuthorityEvidenceAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/canonical-organization-authority-evidence.adapter"
 
 const assignment: OrganizationalAuthorityAssignmentManagementEvidence = {
   employeeId: restoreWorkforceId("employee", testLiteralId("employee-subject")),

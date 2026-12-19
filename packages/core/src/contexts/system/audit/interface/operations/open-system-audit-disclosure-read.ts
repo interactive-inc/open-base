@@ -1,4 +1,4 @@
-import { SystemAuditDisclosureReadAdapter } from "@/contexts/system/audit/infrastructure/adapters/audit/system-audit-disclosure-read.adapter"
+import { SystemAuditDisclosureReadAdapter } from "@open-base/core/system/audit/infrastructure/adapters/audit/system-audit-disclosure-read.adapter"
 
 export type SystemAuditDisclosureReadPort = Pick<SystemAuditDisclosureReadAdapter, "prepare">
 

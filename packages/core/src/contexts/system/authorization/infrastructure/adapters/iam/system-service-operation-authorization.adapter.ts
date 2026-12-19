@@ -1,8 +1,8 @@
 import { sql, type SQL } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { permissionKeySchema } from "@/lib/validation/permission-key.schema"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { permissionKeySchema } from "@open-base/core/lib/validation/permission-key.schema"
 
 type Context = SystemD1Context
 type Snapshot = Readonly<{

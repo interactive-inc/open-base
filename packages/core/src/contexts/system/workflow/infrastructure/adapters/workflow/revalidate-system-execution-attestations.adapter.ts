@@ -1,11 +1,11 @@
 import { sql, type SQL } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { SystemD1ProposalAdapter } from "@/contexts/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { SystemD1ProposalAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
 import {
   type SystemAttestationView,
   type SystemDecisionTaskView,
-} from "@/contexts/system/workflow/interface/ports/task-views"
+} from "@open-base/core/system/workflow/interface/ports/task-views"
 
 type Context = SystemD1Context
 

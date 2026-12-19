@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { SystemCliIdentityRedirectUriValue } from "@/contexts/system/identity/domain/values/oauth/system-cli-identity-redirect-uri.value"
+import { SystemCliIdentityRedirectUriValue } from "@open-base/core/system/identity/domain/values/oauth/system-cli-identity-redirect-uri.value"
 
 describe("SystemCliIdentityRedirectUriValue", () => {
   test("HTTPS originから固定callbackを作る", () => {

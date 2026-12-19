@@ -1,10 +1,10 @@
-import { InvalidSystemAuditEventError } from "@/contexts/system/audit/domain/errors"
+import { InvalidSystemAuditEventError } from "@open-base/core/system/audit/domain/errors"
 import type {
   SystemAuditIdentifier,
   SystemAuditOutcome,
   SystemAuditEventInput,
   SystemAuditEventProps,
-} from "@/contexts/system/audit/domain/definitions/audit-event.definition"
+} from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
 
 const vocabularyPattern = /^[a-z][a-z0-9_-]*(?:[.:][a-z][a-z0-9_-]*)*$/u
 

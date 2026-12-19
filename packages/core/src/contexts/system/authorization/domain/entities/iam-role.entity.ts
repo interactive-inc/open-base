@@ -1,10 +1,10 @@
-import { InvalidIamRoleError } from "@/contexts/system/authorization/domain/errors"
+import { InvalidIamRoleError } from "@open-base/core/system/authorization/domain/errors"
 import {
   iamRoleIdSchema,
   iamRoleKeySchema,
   type IamRoleId,
-} from "@/contexts/system/authorization/domain/schemas/iam/iam-role.schema"
-import { permissionKeySchema } from "@/lib/validation/permission-key.schema"
+} from "@open-base/core/system/authorization/domain/schemas/iam/iam-role.schema"
+import { permissionKeySchema } from "@open-base/core/lib/validation/permission-key.schema"
 import { z } from "zod"
 
 const propsSchema = z

@@ -1,21 +1,21 @@
 import {
   ResourceRevisionValue,
   type ResourceRevisionInput,
-} from "@/contexts/company/revision/domain/values/resource-revision.value"
+} from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import {
   EmployeeResourceAdoptionEntity,
   type EmployeeResourceAdoptionInput,
-} from "@/contexts/company/workforce/domain/entities/employee-resource-adoption.entity"
+} from "@open-base/core/company/workforce/domain/entities/employee-resource-adoption.entity"
 import {
   EmployeeResourceAdoptionTerminationValue,
   type EmployeeResourceAdoptionTerminationInput,
-} from "@/contexts/company/workforce/domain/values/employee-resource-adoption-termination.value"
-import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { CompanyResourceEffectiveHistoryValue } from "@/contexts/company/revision/domain/values/company-resource-effective-history.value"
-import { CompanyEmploymentResourceTimelineValue } from "@/contexts/company/employment/domain/values/company-employment-resource-timeline.value"
-import type { EmployeeResourceAdoptionSnapshotValue } from "@/contexts/company/workforce/domain/values/employee-resource-adoption-snapshot.value"
-import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
+} from "@open-base/core/company/workforce/domain/values/employee-resource-adoption-termination.value"
+import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CompanyResourceEffectiveHistoryValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-history.value"
+import { CompanyEmploymentResourceTimelineValue } from "@open-base/core/company/employment/domain/values/company-employment-resource-timeline.value"
+import type { EmployeeResourceAdoptionSnapshotValue } from "@open-base/core/company/workforce/domain/values/employee-resource-adoption-snapshot.value"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 
 type Context = Omit<EmployeeResourceAdoptionInput, "resources" | "reuseExistingHistory"> &
   Readonly<{ actorAccountId: string; recordedAt: number }>

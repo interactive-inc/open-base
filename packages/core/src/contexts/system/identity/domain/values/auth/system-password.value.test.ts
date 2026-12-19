@@ -1,5 +1,5 @@
-import { InvalidSystemPasswordError } from "@/contexts/system/identity/domain/errors"
-import { SystemPasswordValue } from "@/contexts/system/identity/domain/values/auth/system-password.value"
+import { InvalidSystemPasswordError } from "@open-base/core/system/identity/domain/errors"
+import { SystemPasswordValue } from "@open-base/core/system/identity/domain/values/auth/system-password.value"
 import { expect, test } from "vitest"
 
 test("System passwordは12文字以上200文字以下のパスフレーズを受理する", () => {

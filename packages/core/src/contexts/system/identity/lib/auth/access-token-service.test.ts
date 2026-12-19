@@ -1,7 +1,7 @@
 import {
   AccessTokenService,
   type AccessTokenProfile,
-} from "@/contexts/system/identity/lib/auth/access-token-service"
+} from "@open-base/core/system/identity/lib/auth/access-token-service"
 import { describe, expect, test } from "vitest"
 
 const secret = "shared-test-secret"

@@ -3,9 +3,9 @@ import {
   parseApplicationWorkflow,
   zApplicationWorkflow,
   zWorkflowApproverSelector,
-} from "@/contexts/company/organization/domain/definitions/company-procedure-workflow.definition"
-import { createCompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/company-procedure-decision.policy"
-import { parseCompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/parse-company-procedure-decision.policy"
+} from "@open-base/core/company/organization/domain/definitions/company-procedure-workflow.definition"
+import { createCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/company-procedure-decision.policy"
+import { parseCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/parse-company-procedure-decision.policy"
 
 const employee = { type: "employee", employee_code: "REVIEWER" }
 const role = { type: "role", role_key: "reviewer" }

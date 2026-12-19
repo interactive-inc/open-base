@@ -1,23 +1,23 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { accountChanges } from "@/database/statements/system/identity/account-changes"
-import { openSystemPasskeyEnrollment } from "@/contexts/system/identity/interface/operations/open-system-passkey-enrollment"
-import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
-import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { accountChanges } from "@open-base/core/database/statements/system/identity/account-changes"
+import { openSystemPasskeyEnrollment } from "@open-base/core/system/identity/interface/operations/open-system-passkey-enrollment"
+import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
 import {
   zAccountId,
   type AccountId,
-} from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import {
   zIdentityId,
   type IdentityId,
-} from "@/contexts/system/identity/domain/schemas/identity/identity-id.schema"
-import type { IdentitySubject } from "@/contexts/system/identity/domain/schemas/identity/identity-subject.schema"
+} from "@open-base/core/system/identity/domain/schemas/identity/identity-id.schema"
+import type { IdentitySubject } from "@open-base/core/system/identity/domain/schemas/identity/identity-subject.schema"
 import {
   roleBindingIdSchema,
   type RoleBindingId,
-} from "@/contexts/system/authorization/domain/schemas/iam/role-binding.schema"
-import type { SystemD1Context } from "@/lib/database/execution-context"
+} from "@open-base/core/system/authorization/domain/schemas/iam/role-binding.schema"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 
 type RootRoleRow = Readonly<{ id: string }>
 

@@ -1,9 +1,12 @@
-import type { SystemClockContext, SystemD1Context } from "@/lib/database/execution-context"
-import type { SystemReadAuthentication } from "@/contexts/system/identity/domain/definitions/system-read-authentication.definition"
-import { zSessionFamilyId } from "@/contexts/system/identity/domain/schemas/auth/session-family-id.schema"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { CreateSystemBrowserLoginCodeAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/create-system-browser-login-code.adapter"
-import { systemLoginCodeHash } from "@/contexts/system/identity/lib/auth/system-login-code-hash"
+import type {
+  SystemClockContext,
+  SystemD1Context,
+} from "@open-base/core/lib/database/execution-context"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/definitions/system-read-authentication.definition"
+import { zSessionFamilyId } from "@open-base/core/system/identity/domain/schemas/auth/session-family-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { CreateSystemBrowserLoginCodeAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/create-system-browser-login-code.adapter"
+import { systemLoginCodeHash } from "@open-base/core/system/identity/lib/auth/system-login-code-hash"
 import { z } from "zod"
 
 type Context = SystemClockContext & SystemD1Context

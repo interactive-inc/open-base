@@ -1,9 +1,9 @@
-import type { ReviewSheetRepository } from "@/contexts/talent/review/infrastructure/repositories/review-sheet.repository"
-import type { ReviewWorkflowAdapter } from "@/contexts/talent/review/infrastructure/adapters/review-workflow.adapter"
-import type { ReviewAccessAdapter } from "@/contexts/talent/review/infrastructure/adapters/review-access.adapter"
-import type { ReviewCommand } from "@/contexts/talent/review/configuration/review-context"
-import type { ReviewSheetCommandInput } from "@/contexts/talent/review/domain/values/review-command.value"
-import { ReviewError } from "@/contexts/talent/review/domain/errors"
+import type { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
+import type { ReviewWorkflowAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-workflow.adapter"
+import type { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
+import type { ReviewCommand } from "@open-base/core/talent/review/configuration/review-context"
+import type { ReviewSheetCommandInput } from "@open-base/core/talent/review/domain/values/review-command.value"
+import { ReviewError } from "@open-base/core/talent/review/domain/errors"
 
 type Context = Readonly<{
   repository: Pick<ReviewSheetRepository, "find" | "replay" | "save" | "verify" | "guard">

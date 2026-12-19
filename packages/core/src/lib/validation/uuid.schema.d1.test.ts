@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest"
-import { uuidCheckPredicate, uuidSchema } from "@/lib/validation/uuid.schema"
+import { uuidCheckPredicate, uuidSchema } from "@open-base/core/lib/validation/uuid.schema"
 import { type LocalD1, startLocalD1 } from "@system/test/local-d1/start-local-d1.test-support"
 
 /**

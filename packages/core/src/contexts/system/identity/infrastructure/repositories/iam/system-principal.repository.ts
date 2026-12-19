@@ -1,9 +1,9 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { SystemPrincipalEntity } from "@/contexts/system/identity/domain/entities/system-principal.entity"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { SystemActorPrincipalGuardAdapter } from "@/contexts/system/identity/infrastructure/adapters/iam/system-actor-principal-guard.adapter"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { SystemPrincipalEntity } from "@open-base/core/system/identity/domain/entities/system-principal.entity"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { SystemActorPrincipalGuardAdapter } from "@open-base/core/system/identity/infrastructure/adapters/iam/system-actor-principal-guard.adapter"
 
 type PrincipalRow = Readonly<{
   id: string

@@ -1,7 +1,7 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
-import { CompanyAccountProfileEntity } from "@/contexts/company/profile/domain/entities/company-account-profile.entity"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CompanyAccountProfileEntity } from "@open-base/core/company/profile/domain/entities/company-account-profile.entity"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 /** Account の更新と同じ D1 batch へ載せる、表示名を Account 名へ揃える文を返す公開境界。 */
 export function prepareCompanyAccountProfileRename(

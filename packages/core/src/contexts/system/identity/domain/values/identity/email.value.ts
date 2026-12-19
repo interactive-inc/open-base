@@ -1,4 +1,4 @@
-import { InvalidEmailError } from "@/contexts/system/identity/domain/errors"
+import { InvalidEmailError } from "@open-base/core/system/identity/domain/errors"
 import { z } from "zod"
 
 export class EmailValue {

@@ -1,9 +1,9 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
-import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
-import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { RecordCoveragePageEntity } from "@/contexts/system/record/domain/entities/record-coverage-page.entity"
+import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { RecordCoveragePageEntity } from "@open-base/core/system/record/domain/entities/record-coverage-page.entity"
 
 type Context = SystemD1Context & Readonly<{ assertions: ReadonlyArray<D1PreparedStatement> }>
 

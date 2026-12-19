@@ -1,4 +1,4 @@
-import { isOrgResponsibilityType } from "@/contexts/company/kernel/domain/definitions/org-responsibility-type.definition"
+import { isOrgResponsibilityType } from "@open-base/core/company/kernel/domain/definitions/org-responsibility-type.definition"
 import { describe, expect, test } from "vitest"
 
 describe("OrgResponsibilityType", () => {

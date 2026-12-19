@@ -1,7 +1,7 @@
-import type { PersonnelActionInput } from "@/contexts/company/personnel/domain/definitions/lifecycle-types.definition"
-import { personnelPositionReferenceSchema } from "@/contexts/company/personnel/domain/definitions/personnel-position-reference.definition"
-import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import type { PersonnelActionInput } from "@open-base/core/company/personnel/domain/definitions/lifecycle-types.definition"
+import { personnelPositionReferenceSchema } from "@open-base/core/company/personnel/domain/definitions/personnel-position-reference.definition"
+import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 /** 人事発令の役職根拠を、確定する会社版と発効日に一致させる。 */
 export function validatePersonnelPositionReference(props: {

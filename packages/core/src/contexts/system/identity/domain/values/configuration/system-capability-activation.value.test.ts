@@ -1,9 +1,9 @@
 import {
   REQUIRED_SYSTEM_CAPABILITY_NAMES,
   SYSTEM_CAPABILITY_NAMES,
-} from "@/contexts/system/identity/domain/catalogs/configuration/system-capability.catalog"
-import { InvalidSystemCapabilityActivationError } from "@/contexts/system/identity/domain/errors"
-import { SystemCapabilityActivationValue } from "@/contexts/system/identity/domain/values/configuration/system-capability-activation.value"
+} from "@open-base/core/system/identity/domain/catalogs/configuration/system-capability.catalog"
+import { InvalidSystemCapabilityActivationError } from "@open-base/core/system/identity/domain/errors"
+import { SystemCapabilityActivationValue } from "@open-base/core/system/identity/domain/values/configuration/system-capability-activation.value"
 import { describe, expect, test } from "vitest"
 
 describe("SystemCapabilityActivationValue", () => {

@@ -1,9 +1,9 @@
-import type { SystemSessionAuditContext } from "@/contexts/system/audit/domain/definitions/audit/system-session-audit-context.definition"
-import type { AccountSessionRejection } from "@/contexts/system/identity/domain/policies/account-session.policy"
-import type { SessionFamilyId } from "@/contexts/system/identity/domain/schemas/auth/session-family-id.schema"
-import type { SessionId } from "@/contexts/system/identity/domain/schemas/auth/session-id.schema"
-import type { SessionTokenHash } from "@/contexts/system/identity/domain/schemas/auth/session-token-hash.schema"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import type { SystemSessionAuditContext } from "@open-base/core/system/audit/domain/definitions/audit/system-session-audit-context.definition"
+import type { AccountSessionRejection } from "@open-base/core/system/identity/domain/policies/account-session.policy"
+import type { SessionFamilyId } from "@open-base/core/system/identity/domain/schemas/auth/session-family-id.schema"
+import type { SessionId } from "@open-base/core/system/identity/domain/schemas/auth/session-id.schema"
+import type { SessionTokenHash } from "@open-base/core/system/identity/domain/schemas/auth/session-token-hash.schema"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 
 export type SystemSessionMaterial = Readonly<{
   generateSessionId: () => SessionId | Error

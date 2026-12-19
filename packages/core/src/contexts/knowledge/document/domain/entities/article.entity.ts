@@ -3,7 +3,7 @@ import {
   articleContentSchema,
   articleCommandSchema,
   type ArticleCommand,
-} from "@/contexts/knowledge/document/domain/article-command"
+} from "@open-base/core/knowledge/document/domain/article-command"
 
 export const articleSnapshotSchema = z.strictObject({
   id: z.uuid(),

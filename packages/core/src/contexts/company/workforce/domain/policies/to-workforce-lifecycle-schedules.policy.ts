@@ -1,15 +1,15 @@
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { toWorkforceResponsibilityType } from "@/contexts/company/workforce/domain/definitions/to-workforce-responsibility-type.definition"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { toWorkforceResponsibilityType } from "@open-base/core/company/workforce/domain/definitions/to-workforce-responsibility-type.definition"
 import type {
   WorkforceLifecycleSchedule,
   WorkforcePeriodVersion,
-} from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
+} from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
 import type {
   LifecyclePeriodBase,
   LifecycleSchedule,
-} from "@/contexts/company/kernel/domain/definitions/lifecycle-schedule.definition"
-import { normalizeLifecycleSchedule } from "@/contexts/company/workforce/domain/definitions/normalize-lifecycle-schedule.definition"
+} from "@open-base/core/company/kernel/domain/definitions/lifecycle-schedule.definition"
+import { normalizeLifecycleSchedule } from "@open-base/core/company/workforce/domain/definitions/normalize-lifecycle-schedule.definition"
 
 function periodVersion(period: LifecyclePeriodBase): WorkforcePeriodVersion {
   return {

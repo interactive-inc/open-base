@@ -1,4 +1,4 @@
-import { AccountEntity } from "@/contexts/system/identity/domain/entities/account.entity"
+import { AccountEntity } from "@open-base/core/system/identity/domain/entities/account.entity"
 
 export type AccountSnapshot = Readonly<
   Pick<AccountEntity, "closedAt" | "createdAt" | "id" | "status" | "tokenVersion" | "updatedAt">

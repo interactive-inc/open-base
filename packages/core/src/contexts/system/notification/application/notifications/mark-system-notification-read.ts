@@ -1,11 +1,11 @@
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import {
   InvalidNotificationDeliveryError,
   type InvalidNotificationDeliveryReason,
-} from "@/contexts/system/notification/domain/errors"
-import type { NotificationDeliveryEntity } from "@/contexts/system/notification/domain/entities/notification-delivery.entity"
-import type { NotificationDeliveryId } from "@/contexts/system/notification/domain/schemas/notifications/notification-delivery-id.schema"
-import type { SystemNotificationRepository } from "@/contexts/system/notification/infrastructure/repositories/notifications/system-notification.repository"
+} from "@open-base/core/system/notification/domain/errors"
+import type { NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
+import type { NotificationDeliveryId } from "@open-base/core/system/notification/domain/schemas/notifications/notification-delivery-id.schema"
+import type { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/notifications/system-notification.repository"
 
 type Props = Readonly<{
   notificationRepository: Pick<SystemNotificationRepository, "markDeliveryRead">

@@ -1,4 +1,4 @@
-import { isUniqueConstraintError } from "@/lib/d1/is-unique-constraint-error"
+import { isUniqueConstraintError } from "@open-base/core/lib/d1/is-unique-constraint-error"
 import { describe, expect, test } from "vitest"
 
 describe("isUniqueConstraintError", () => {

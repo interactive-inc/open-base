@@ -1,24 +1,24 @@
 import {
   zAccountId,
   type AccountId,
-} from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { InvalidSystemProposalError } from "@/contexts/system/workflow/domain/errors"
+} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
 import {
   procedureKeySchema,
   type ProcedureKey,
-} from "@/contexts/system/workflow/domain/schemas/workflow/procedure-key.schema"
+} from "@open-base/core/system/workflow/domain/schemas/workflow/procedure-key.schema"
 import {
   proposalDigestSchema,
   type ProposalDigest,
-} from "@/contexts/system/workflow/domain/schemas/workflow/system-case-reference.schema"
-import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
+} from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 import {
   proposalIdSchema,
   proposalSeriesIdSchema,
   type ProposalId,
   type ProposalSeriesId,
-} from "@/contexts/system/workflow/domain/schemas/workflow/proposal-id.schema"
-import { ProposalDigestValue } from "@/contexts/system/workflow/domain/values/workflow/proposal-digest.value"
+} from "@open-base/core/system/workflow/domain/schemas/workflow/proposal-id.schema"
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
 import { z } from "zod"
 
 const propsSchema = z

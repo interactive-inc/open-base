@@ -1,5 +1,5 @@
-import { generateSystemTotpCode } from "@/contexts/system/identity/lib/auth/generate-system-totp-code"
-import { systemTotpStepAt } from "@/contexts/system/identity/lib/auth/system-totp-step-at"
+import { generateSystemTotpCode } from "@open-base/core/system/identity/lib/auth/generate-system-totp-code"
+import { systemTotpStepAt } from "@open-base/core/system/identity/lib/auth/system-totp-step-at"
 
 /** 端末の時計のずれを前後1区間（30秒）まで許す。 */
 const ALLOWED_STEP_DRIFT = 1

@@ -3,16 +3,16 @@ import { describe, expect, test } from "vitest"
 import {
   OrganizationStructureValue,
   type OrganizationUnitPeriod,
-} from "@/contexts/company/organization/domain/values/organization-structure.value"
+} from "@open-base/core/company/organization/domain/values/organization-structure.value"
 import {
   WorkforceScheduleEntity,
   type EmploymentPeriod,
   type OrgAssignmentPeriod,
   type WorkforceScheduleProps,
-} from "@/contexts/company/organization/domain/entities/workforce-schedule.entity"
-import { validateWorkforceOrganization } from "@/contexts/company/organization/domain/policies/workforce-organization.policy"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/organization/domain/entities/workforce-schedule.entity"
+import { validateWorkforceOrganization } from "@open-base/core/company/organization/domain/policies/workforce-organization.policy"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 const managerId = restoreWorkforceId("employee", testLiteralId("employee-manager"))
 const memberId = restoreWorkforceId("employee", testLiteralId("employee-member"))

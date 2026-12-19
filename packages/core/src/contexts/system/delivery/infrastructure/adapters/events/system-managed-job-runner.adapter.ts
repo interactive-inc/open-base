@@ -1,13 +1,13 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { openPrincipalSecrets } from "@/contexts/system/identity/interface/operations/open-principal-secrets"
-import { openSystemServiceOperationAuthorization } from "@/contexts/system/authorization/interface/operations/open-system-service-operation-authorization"
-import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
-import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import type { SystemDeliveryEntity } from "@/contexts/system/delivery/domain/entities/system-delivery.entity"
-import { SystemDeliveryRepository } from "@/contexts/system/delivery/infrastructure/repositories/events/system-delivery.repository"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { openPrincipalSecrets } from "@open-base/core/system/identity/interface/operations/open-principal-secrets"
+import { openSystemServiceOperationAuthorization } from "@open-base/core/system/authorization/interface/operations/open-system-service-operation-authorization"
+import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { SystemDeliveryEntity } from "@open-base/core/system/delivery/domain/entities/system-delivery.entity"
+import { SystemDeliveryRepository } from "@open-base/core/system/delivery/infrastructure/repositories/events/system-delivery.repository"
 
 const systemManagedJobAuditActions = Object.freeze({
   claimed: SYSTEM_AUDIT_ACTIONS.systemManagedJobClaimed,

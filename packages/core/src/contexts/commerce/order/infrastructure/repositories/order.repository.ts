@@ -1,15 +1,15 @@
-import { loadCatalogRevision } from "@/lib/d1/load-catalog-revision"
+import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
 import { sql } from "drizzle-orm"
-import { orderCatalogRevisions } from "@/database/schema/commerce/order/orders"
-import { type OrderCommand } from "@/contexts/commerce/order/domain/order-command"
+import { orderCatalogRevisions } from "@open-base/core/database/schema/commerce/order/orders"
+import { type OrderCommand } from "@open-base/core/commerce/order/domain/order-command"
 import {
   orderSnapshotSchema,
   type OrderSnapshot,
   type OrderEntity,
-} from "@/contexts/commerce/order/domain/entities/order.entity"
-import { saveCatalogRevision } from "@/lib/d1/save-catalog-revision"
-import { readCatalogRevisions } from "@/lib/d1/read-catalog-revisions"
-import type { CatalogStorageContext, CatalogQuery } from "@/lib/d1/catalog-storage"
+} from "@open-base/core/commerce/order/domain/entities/order.entity"
+import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
+import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
+import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: orderCatalogRevisions, target: "order" }
 export class OrderRepository {

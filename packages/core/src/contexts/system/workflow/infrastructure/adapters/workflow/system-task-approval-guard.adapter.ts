@@ -1,7 +1,7 @@
 import { sql, type SQL } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import type { SystemTaskApprovalTarget } from "@/contexts/system/workflow/interface/ports/task-approval"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { SystemTaskApprovalTarget } from "@open-base/core/system/workflow/interface/ports/task-approval"
 
 type Context = SystemD1Context & Readonly<{ approvalTask?: SystemTaskApprovalTarget }>
 

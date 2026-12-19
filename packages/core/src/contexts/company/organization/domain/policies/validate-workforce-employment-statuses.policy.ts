@@ -1,10 +1,10 @@
-import { activeWorkforcePeriods } from "@/contexts/company/workforce/domain/policies/active-workforce-periods.policy"
-import { WorkforceInvariantViolationValue } from "@/contexts/company/organization/domain/values/workforce-invariant-violation.value"
-import { findWorkforceEmployment } from "@/contexts/company/workforce/domain/policies/find-workforce-employment.policy"
-import { workforcePeriodContainsPeriod } from "@/contexts/company/workforce/domain/policies/workforce-period-contains-period.policy"
-import { workforcePeriodsHaveOverlap } from "@/contexts/company/workforce/domain/policies/workforce-periods-have-overlap.policy"
-import type { WorkforceInvariantViolation } from "@/contexts/company/organization/domain/definitions/workforce-invariant.definition"
-import type { WorkforceLifecycleSchedule } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
+import { activeWorkforcePeriods } from "@open-base/core/company/workforce/domain/policies/active-workforce-periods.policy"
+import { WorkforceInvariantViolationValue } from "@open-base/core/company/organization/domain/values/workforce-invariant-violation.value"
+import { findWorkforceEmployment } from "@open-base/core/company/workforce/domain/policies/find-workforce-employment.policy"
+import { workforcePeriodContainsPeriod } from "@open-base/core/company/workforce/domain/policies/workforce-period-contains-period.policy"
+import { workforcePeriodsHaveOverlap } from "@open-base/core/company/workforce/domain/policies/workforce-periods-have-overlap.policy"
+import type { WorkforceInvariantViolation } from "@open-base/core/company/organization/domain/definitions/workforce-invariant.definition"
+import type { WorkforceLifecycleSchedule } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
 
 export function validateWorkforceEmploymentStatuses(
   schedule: WorkforceLifecycleSchedule,

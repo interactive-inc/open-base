@@ -1,7 +1,7 @@
-import { type AttachmentPreservationSnapshot } from "@/contexts/system/attachment/domain/policies/restore-attachment-preservation-snapshot.policy"
-import { PreservedRecordSourceValue } from "@/contexts/system/record/domain/values/records/preserved-record-source.value"
+import { type AttachmentPreservationSnapshot } from "@open-base/core/system/attachment/domain/policies/restore-attachment-preservation-snapshot.policy"
+import { PreservedRecordSourceValue } from "@open-base/core/system/record/domain/values/records/preserved-record-source.value"
 import type { z } from "zod"
-import { preservedRecordSnapshotSchema } from "@/contexts/system/record/domain/schemas/records/record-preservation-input.schema"
+import { preservedRecordSnapshotSchema } from "@open-base/core/system/record/domain/schemas/records/record-preservation-input.schema"
 
 type Props = z.output<typeof preservedRecordSnapshotSchema>
 

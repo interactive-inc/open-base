@@ -1,9 +1,9 @@
-import { SystemAttachmentError } from "@/contexts/system/attachment/domain/errors"
+import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import {
   attachmentErasureRequestBodySchema,
   type AttachmentErasureRequestBody,
   type AttachmentErasureScope,
-} from "@/contexts/system/attachment/domain/schemas/attachments/attachment-erasure-request.schema"
+} from "@open-base/core/system/attachment/domain/schemas/attachments/attachment-erasure-request.schema"
 
 export const ATTACHMENT_ERASURE_OPERATION_KEY = "system.attachment.erase"
 

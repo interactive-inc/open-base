@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
-import { counterpartyCatalogRevisions as counterparties } from "@/database/schema/party/counterparty/counterparties"
-import { batchGuard } from "@/lib/d1/batch-guard"
+import { counterpartyCatalogRevisions as counterparties } from "@open-base/core/database/schema/party/counterparty/counterparties"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 
 export function requireCustomerVersion(db: D1Database, id: string, revision: number, name: string) {
   return batchGuard(

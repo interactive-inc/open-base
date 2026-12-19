@@ -404,8 +404,8 @@ export function inspectImports(file: string, text: string, owner: string | null,
 }
 
 /**
- * webとscriptsの `@/` はwebのsrcだけを指す。tscは一つのpathsでcoreの内部の `@/` も解決するため、
- * webのsrcに無い `@/` はcoreへ届いてしまう。coreはpackage名で参照させる。
+ * webとscriptsの `@/` はwebのsrcだけを指す。coreはpackage名で参照させる。
+ * `vi.mock` の文字列は型検査で解決されないため、ここで確かめる。
  */
 export function inspectWebSourceAlias(
   file: string,

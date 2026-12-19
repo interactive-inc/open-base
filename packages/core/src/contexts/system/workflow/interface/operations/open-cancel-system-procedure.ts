@@ -1,4 +1,4 @@
-import { CancelSystemProcedure } from "@/contexts/system/workflow/application/workflow/cancel-system-procedure"
+import { CancelSystemProcedure } from "@open-base/core/system/workflow/application/workflow/cancel-system-procedure"
 
 export type CancelSystemProcedurePort = Pick<CancelSystemProcedure, "run">
 

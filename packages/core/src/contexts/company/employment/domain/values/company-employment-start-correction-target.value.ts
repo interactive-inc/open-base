@@ -1,7 +1,7 @@
-import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
-import { CompanyEmploymentResourceTimelineValue } from "@/contexts/company/employment/domain/values/company-employment-resource-timeline.value"
-import { CompanyResourceEffectiveHistoryValue } from "@/contexts/company/revision/domain/values/company-resource-effective-history.value"
+import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
+import { CompanyEmploymentResourceTimelineValue } from "@open-base/core/company/employment/domain/values/company-employment-resource-timeline.value"
+import { CompanyResourceEffectiveHistoryValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-history.value"
 
 type HistoricalEmployment = ResourceRevisionInput & Readonly<{ correctsRevision?: number | null }>
 

@@ -1,11 +1,11 @@
-import { OrganizationInvariantViolationValue } from "@/contexts/company/organization/domain/values/organization-invariant-violation.value"
-import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
-import { isValidOrganizationUnitText } from "@/contexts/company/organization/domain/definitions/is-valid-organization-unit-text.definition"
-import type { OrganizationInvariantViolation } from "@/contexts/company/organization/domain/definitions/organization-invariant.definition"
+import { OrganizationInvariantViolationValue } from "@open-base/core/company/organization/domain/values/organization-invariant-violation.value"
+import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
+import { isValidOrganizationUnitText } from "@open-base/core/company/organization/domain/definitions/is-valid-organization-unit-text.definition"
+import type { OrganizationInvariantViolation } from "@open-base/core/company/organization/domain/definitions/organization-invariant.definition"
 import {
   organizationUnitKinds,
   type OrganizationUnitPeriod,
-} from "@/contexts/company/organization/domain/definitions/organization-unit.definition"
+} from "@open-base/core/company/organization/domain/definitions/organization-unit.definition"
 
 export function validateOrganizationUnitPeriods(
   periods: ReadonlyArray<OrganizationUnitPeriod>,

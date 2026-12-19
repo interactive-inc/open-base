@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { RecordCoveragePageEntity } from "@/contexts/system/record/domain/entities/record-coverage-page.entity"
+import { RecordCoveragePageEntity } from "@open-base/core/system/record/domain/entities/record-coverage-page.entity"
 
 const source = {
   sourceNamespace: "example-source",

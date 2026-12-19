@@ -2,19 +2,19 @@ import {
   type OrganizationRevisionReadResult,
   type OrganizationUnitReadPort,
   type OrganizationUnitSnapshotReadResult,
-} from "@/contexts/company/organization/domain/definitions/organization-change.definition"
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
-import { InvalidOrganizationLifecycleStateError } from "@/contexts/company/organization/domain/errors"
-import { WorkforceSnapshotChangedError } from "@/contexts/company/workforce/domain/errors"
-import { projectOrganizationUnitSnapshot } from "@/contexts/company/organization/lib/workforce/organization-unit-row.adapter"
+} from "@open-base/core/company/organization/domain/definitions/organization-change.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import { InvalidOrganizationLifecycleStateError } from "@open-base/core/company/organization/domain/errors"
+import { WorkforceSnapshotChangedError } from "@open-base/core/company/workforce/domain/errors"
+import { projectOrganizationUnitSnapshot } from "@open-base/core/company/organization/lib/workforce/organization-unit-row.adapter"
 import {
   organizationChangeOperations,
   organizationLifecycleStates,
   organizationUnitPeriodVersions,
-} from "@/database/schema/company/organization/organization"
+} from "@open-base/core/database/schema/company/organization/organization"
 import { asc, eq } from "drizzle-orm"
 import type { DrizzleD1Database } from "drizzle-orm/d1"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
 
 type OrganizationDatabase = Pick<
   DrizzleD1Database<{

@@ -1,4 +1,4 @@
-import { OrganizationUnitReadAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
+import { OrganizationUnitReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
 
 export type OrganizationUnitsPort = Pick<
   OrganizationUnitReadAdapter,

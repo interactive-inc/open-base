@@ -1,6 +1,6 @@
-import type { CompanyPermissionKey } from "@/contexts/company/workforce/domain/catalogs/iam/company-permission-key.catalog"
-import type { CompanyResourceType } from "@/contexts/company/revision/domain/catalogs/company-resource-type.catalog"
-import type { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
+import type { CompanyPermissionKey } from "@open-base/core/company/workforce/domain/catalogs/iam/company-permission-key.catalog"
+import type { CompanyResourceType } from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
+import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 
 /**
  * 定義の資源種別ごとに要求するCompany権限。いずれか一つを持てば書き込める。

@@ -1,11 +1,11 @@
-import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
-import { zOrganizationChangeOperationId } from "@/contexts/company/kernel/domain/definitions/workforce-id-validation.definition"
-import { periodContainsDate } from "@/contexts/company/kernel/domain/definitions/period-contains-date.definition"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import { fingerprintOrganizationUnitCommand } from "@/contexts/company/organization/domain/definitions/fingerprint-organization-unit-command.definition"
-import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { OrganizationWorkforceChangeEntity } from "@/contexts/company/organization/domain/entities/organization-workforce-change.entity"
+import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
+import { zOrganizationChangeOperationId } from "@open-base/core/company/kernel/domain/definitions/workforce-id-validation.definition"
+import { periodContainsDate } from "@open-base/core/company/kernel/domain/definitions/period-contains-date.definition"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import { fingerprintOrganizationUnitCommand } from "@open-base/core/company/organization/domain/definitions/fingerprint-organization-unit-command.definition"
+import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { OrganizationWorkforceChangeEntity } from "@open-base/core/company/organization/domain/entities/organization-workforce-change.entity"
 import {
   CompanyConflictError,
   CompanyForbiddenError,
@@ -13,13 +13,13 @@ import {
   CompanyOperationError,
   CompanyUnavailableError,
   CompanyValidationError,
-} from "@/contexts/company/kernel/domain/errors"
-import type { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import { OrganizationWorkforceSnapshotAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-workforce-snapshot.adapter"
-import { OrganizationUnitReadAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
-import { OrganizationWorkforceChangeRepository } from "@/contexts/company/organization/infrastructure/repositories/organization/organization-workforce-change.repository"
-import { ValidateOrganizationChange } from "@/contexts/company/organization/lib/workforce/validate-organization-change"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+} from "@open-base/core/company/kernel/domain/errors"
+import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
+import { OrganizationWorkforceSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-workforce-snapshot.adapter"
+import { OrganizationUnitReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
+import { OrganizationWorkforceChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization/organization-workforce-change.repository"
+import { ValidateOrganizationChange } from "@open-base/core/company/organization/lib/workforce/validate-organization-change"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 type Context = Readonly<{
   actor: CompanyActorValue

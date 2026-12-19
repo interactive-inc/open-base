@@ -1,20 +1,20 @@
-import type { SystemSignedInSession } from "@/contexts/system/identity/interface/request-environment/system-signed-in-session-channel"
+import type { SystemSignedInSession } from "@open-base/core/system/identity/interface/request-environment/system-signed-in-session-channel"
 import {
   ResolveExternalAccessTokenAccountAdapter,
   type ExternalAccessTokenAccountResolution,
-} from "@/contexts/system/identity/infrastructure/adapters/auth/resolve-external-access-token-account.adapter"
-import type { SystemD1Context } from "@/lib/database/execution-context"
+} from "@open-base/core/system/identity/infrastructure/adapters/auth/resolve-external-access-token-account.adapter"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 import type {
   SystemExternalIdentityContext,
   SystemJwtSecretContext,
-} from "@/contexts/system/identity/configuration/system-context"
-import type { AccessTokenClaims } from "@/contexts/system/identity/domain/schemas/auth/access-token-claims.schema"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { SystemAccessTokenSecretValue } from "@/contexts/system/identity/domain/values/auth/system-access-token-secret.value"
-import { SystemAccessTokenStateAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/system-access-token-state.adapter"
-import { AccessTokenService } from "@/contexts/system/identity/lib/auth/access-token-service"
-import { SYSTEM_ACCESS_TOKEN_PROFILE } from "@/contexts/system/identity/lib/auth/system-access-token-profile"
-import type { SystemReadAuthentication } from "@/contexts/system/identity/domain/definitions/system-read-authentication.definition"
+} from "@open-base/core/system/identity/configuration/system-context"
+import type { AccessTokenClaims } from "@open-base/core/system/identity/domain/schemas/auth/access-token-claims.schema"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { SystemAccessTokenSecretValue } from "@open-base/core/system/identity/domain/values/auth/system-access-token-secret.value"
+import { SystemAccessTokenStateAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-access-token-state.adapter"
+import { AccessTokenService } from "@open-base/core/system/identity/lib/auth/access-token-service"
+import { SYSTEM_ACCESS_TOKEN_PROFILE } from "@open-base/core/system/identity/lib/auth/system-access-token-profile"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/definitions/system-read-authentication.definition"
 
 type Bindings = (SystemD1Context & SystemExternalIdentityContext & SystemJwtSecretContext)["env"]
 

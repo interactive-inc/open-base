@@ -1,7 +1,7 @@
-import { restoreAuditEvent } from "@/contexts/system/audit/domain/policies/restore-audit-event.policy"
-import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { recordSourceFreezeSnapshotSchema } from "@/contexts/system/record/domain/schemas/records/record-source-freeze.schema"
+import { restoreAuditEvent } from "@open-base/core/system/audit/domain/policies/restore-audit-event.policy"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { recordSourceFreezeSnapshotSchema } from "@open-base/core/system/record/domain/schemas/records/record-source-freeze.schema"
 import type { z } from "zod"
 
 type Snapshot = z.output<typeof recordSourceFreezeSnapshotSchema>

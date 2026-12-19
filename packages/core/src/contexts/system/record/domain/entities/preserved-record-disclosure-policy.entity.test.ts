@@ -1,4 +1,4 @@
-import { PreservedRecordDisclosurePolicyEntity } from "@/contexts/system/record/domain/entities/preserved-record-disclosure-policy.entity"
+import { PreservedRecordDisclosurePolicyEntity } from "@open-base/core/system/record/domain/entities/preserved-record-disclosure-policy.entity"
 import { expect, test } from "vitest"
 
 const grant = {

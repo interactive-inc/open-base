@@ -1,4 +1,4 @@
-import { SystemStepUpGrantEntity } from "@/contexts/system/identity/domain/entities/system-step-up-grant.entity"
+import { SystemStepUpGrantEntity } from "@open-base/core/system/identity/domain/entities/system-step-up-grant.entity"
 import { describe, expect, test } from "vitest"
 
 const accountId = "12345678-1234-4abc-8def-1234567890ab" as const

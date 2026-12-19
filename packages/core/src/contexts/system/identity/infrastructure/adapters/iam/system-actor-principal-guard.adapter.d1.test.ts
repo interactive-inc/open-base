@@ -1,10 +1,10 @@
 import {
   zAccountId,
   type AccountId,
-} from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { SystemMachineCredentialEntity } from "@/contexts/system/identity/domain/entities/system-machine-credential.entity"
-import { SystemMachineCredentialRepository } from "@/contexts/system/identity/infrastructure/repositories/iam/system-machine-credential.repository"
-import { SystemPrincipalRepository } from "@/contexts/system/identity/infrastructure/repositories/iam/system-principal.repository"
+} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { SystemMachineCredentialEntity } from "@open-base/core/system/identity/domain/entities/system-machine-credential.entity"
+import { SystemMachineCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/iam/system-machine-credential.repository"
+import { SystemPrincipalRepository } from "@open-base/core/system/identity/infrastructure/repositories/iam/system-principal.repository"
 import { testAccountId, testLiteralId } from "@system/test/system-test-id.test-support"
 import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
 import { describe, expect, test } from "vitest"

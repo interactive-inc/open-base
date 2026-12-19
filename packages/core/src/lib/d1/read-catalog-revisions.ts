@@ -5,8 +5,8 @@ import type {
   CatalogQuery,
   CatalogStorage,
   CatalogStorageContext,
-} from "@/lib/d1/catalog-storage"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+} from "@open-base/core/lib/d1/catalog-storage"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /**
  * 台帳の版を一覧する。表には別名 `current` を付けるので、絞り込みは `current` で外側の行を参照できる。

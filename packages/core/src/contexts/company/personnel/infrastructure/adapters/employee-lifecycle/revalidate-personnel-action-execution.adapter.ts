@@ -1,8 +1,8 @@
-import { openRevalidateCompanyProcedureExecution } from "@/contexts/company/organization/interface/operations/open-revalidate-company-procedure-execution"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import type { CompanyPersonnelSession } from "@/contexts/company/personnel/domain/definitions/company-personnel-session.definition"
-import type { PersonnelActionRequestRecord } from "@/contexts/company/personnel/domain/definitions/personnel-action-request-record.definition"
-import type { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
+import { openRevalidateCompanyProcedureExecution } from "@open-base/core/company/organization/interface/operations/open-revalidate-company-procedure-execution"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import type { CompanyPersonnelSession } from "@open-base/core/company/personnel/domain/definitions/company-personnel-session.definition"
+import type { PersonnelActionRequestRecord } from "@open-base/core/company/personnel/domain/definitions/personnel-action-request-record.definition"
+import type { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 
 type Context = CompanyContext
 type Input = Readonly<{

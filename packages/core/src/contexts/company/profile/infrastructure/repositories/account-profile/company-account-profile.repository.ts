@@ -1,9 +1,9 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { companyAccountProfiles } from "@/database/schema/company/profile/profiles"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { companyAccountProfiles } from "@open-base/core/database/schema/company/profile/profiles"
 import { sql } from "drizzle-orm"
-import { CompanyAccountProfileEntity } from "@/contexts/company/profile/domain/entities/company-account-profile.entity"
-import { CompanyAccountNameManagedByEmployeeError } from "@/contexts/company/profile/domain/errors"
-import { CompanyAccountProfileRenameGuardAdapter } from "@/contexts/company/profile/infrastructure/adapters/account-profile/company-account-profile-rename-guard.adapter"
+import { CompanyAccountProfileEntity } from "@open-base/core/company/profile/domain/entities/company-account-profile.entity"
+import { CompanyAccountNameManagedByEmployeeError } from "@open-base/core/company/profile/domain/errors"
+import { CompanyAccountProfileRenameGuardAdapter } from "@open-base/core/company/profile/infrastructure/adapters/account-profile/company-account-profile-rename-guard.adapter"
 import { drizzle } from "drizzle-orm/d1"
 
 export type FindCompanyAccountProfileProps = Readonly<{

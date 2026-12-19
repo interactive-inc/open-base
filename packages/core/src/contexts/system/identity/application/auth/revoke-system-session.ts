@@ -1,8 +1,8 @@
-import { createSessionAudit } from "@/contexts/system/identity/domain/policies/create-session-audit.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import type { SystemSessionAuditContext } from "@/contexts/system/audit/domain/definitions/audit/system-session-audit-context.definition"
-import type { SystemSessionMaterial } from "@/contexts/system/identity/domain/definitions/auth/system-session-issuance.definition"
-import type { SystemSessionRepository } from "@/contexts/system/identity/infrastructure/repositories/auth/system-session.repository"
+import { createSessionAudit } from "@open-base/core/system/identity/domain/policies/create-session-audit.policy"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import type { SystemSessionAuditContext } from "@open-base/core/system/audit/domain/definitions/audit/system-session-audit-context.definition"
+import type { SystemSessionMaterial } from "@open-base/core/system/identity/domain/definitions/auth/system-session-issuance.definition"
+import type { SystemSessionRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-session.repository"
 
 type Props = Readonly<{
   sessionRepository: Pick<SystemSessionRepository, "find" | "revokeFamilyWithAudit">

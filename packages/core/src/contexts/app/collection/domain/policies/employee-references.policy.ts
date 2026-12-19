@@ -1,5 +1,5 @@
-import type { CollectionDefinition } from "@/contexts/app/collection/domain/definitions/collection.definition"
-import type { AppRow } from "@/contexts/app/collection/domain/entities/app-change.entity"
+import type { CollectionDefinition } from "@open-base/core/app/collection/domain/definitions/collection.definition"
+import type { AppRow } from "@open-base/core/app/collection/domain/entities/app-change.entity"
 
 export function employeeReferences(collection: CollectionDefinition, row: AppRow) {
   const ids = new Set<string>()

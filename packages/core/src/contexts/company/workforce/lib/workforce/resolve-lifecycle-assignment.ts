@@ -1,5 +1,5 @@
-import type { OrgAssignmentPeriod } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
-import type { LifecycleAssignmentState } from "@/contexts/company/workforce/domain/definitions/employee-lifecycle-state.definition"
+import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
+import type { LifecycleAssignmentState } from "@open-base/core/company/workforce/domain/definitions/employee-lifecycle-state.definition"
 
 type Props = Readonly<{
   assignment: OrgAssignmentPeriod

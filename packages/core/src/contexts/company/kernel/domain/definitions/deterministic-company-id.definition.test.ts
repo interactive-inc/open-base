@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { expect, test } from "vitest"
-import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
-import { uuidSchema } from "@/lib/validation/uuid.schema"
+import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
+import { uuidSchema } from "@open-base/core/lib/validation/uuid.schema"
 
 test("同じ入力から同じ version 8 の UUID を作り、SHA-256 の先頭と一致する", () => {
   for (const input of ["", "a", "x".repeat(55), "x".repeat(56), "y".repeat(200), "日本語"]) {

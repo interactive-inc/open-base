@@ -4,12 +4,12 @@ import {
   systemIdentityBindings,
   systemIdentityProfiles,
   systemPasswordCredentials,
-} from "@/database/schema/system/identity/system-core"
+} from "@open-base/core/database/schema/system/identity/system-core"
 import {
   systemIamRolePermissions,
   systemIamRoles,
   systemRoleBindings,
-} from "@/database/schema/system/authorization/roles"
+} from "@open-base/core/database/schema/system/authorization/roles"
 
 export const systemAccountsRelations = relations(systemAccounts, (helpers) => ({
   identities: helpers.many(systemIdentityBindings),

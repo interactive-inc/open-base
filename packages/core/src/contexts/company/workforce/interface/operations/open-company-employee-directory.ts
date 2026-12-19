@@ -1,4 +1,4 @@
-import { CompanyEmployeeDirectoryReadAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
+import { CompanyEmployeeDirectoryReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
 
 /** 業務 context が使う、従業員名簿の読取の口。 */
 export type CompanyEmployeeDirectory = Pick<

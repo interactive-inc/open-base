@@ -1,8 +1,8 @@
-import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
-import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
-import type { EmploymentType } from "@/contexts/company/employment/domain/definitions/employment-type.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
+import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import type { EmploymentType } from "@open-base/core/company/employment/domain/definitions/employment-type.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 /** 新しい従業員と最初の雇用の宣言。 */
 type InitialWorkforceDeclaration = Readonly<{

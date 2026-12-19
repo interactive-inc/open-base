@@ -1,14 +1,14 @@
-import { loadCatalogRevision } from "@/lib/d1/load-catalog-revision"
+import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
 import { sql } from "drizzle-orm"
-import { bookingCatalogRevisions } from "@/database/schema/asset/booking/bookings"
+import { bookingCatalogRevisions } from "@open-base/core/database/schema/asset/booking/bookings"
 import {
   bookingSnapshotSchema,
   type BookingEntity,
   type BookingSnapshot,
-} from "@/contexts/asset/booking/domain/entities/booking.entity"
-import { readCatalogRevisions } from "@/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@/lib/d1/save-catalog-revision"
-import type { CatalogStorageContext, CatalogQuery } from "@/lib/d1/catalog-storage"
+} from "@open-base/core/asset/booking/domain/entities/booking.entity"
+import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
+import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
+import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: bookingCatalogRevisions, target: "booking" }
 export class BookingRepository {

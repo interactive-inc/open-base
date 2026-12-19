@@ -1,12 +1,12 @@
-import { StoreEncryptedAttachmentAdapter } from "@/contexts/system/attachment/infrastructure/adapters/attachments/store-encrypted-attachment.adapter"
+import { StoreEncryptedAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/store-encrypted-attachment.adapter"
 import type {
   AttachmentStorageCommand,
   StoredAttachment,
-} from "@/contexts/system/attachment/domain/definitions/attachments/attachment-storage.definition"
-import { SystemAttachmentError } from "@/contexts/system/attachment/domain/errors"
-import { validateAttachmentContent } from "@/contexts/system/attachment/domain/policies/attachment-content.policy"
-import type { SystemAttachmentStorageContext } from "@/contexts/system/identity/configuration/system-context"
-import type { SystemDatabaseContext } from "@/lib/database/execution-context"
+} from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-storage.definition"
+import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
+import { validateAttachmentContent } from "@open-base/core/system/attachment/domain/policies/attachment-content.policy"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/configuration/system-context"
+import type { SystemDatabaseContext } from "@open-base/core/lib/database/execution-context"
 
 type Context = SystemDatabaseContext & SystemAttachmentStorageContext
 

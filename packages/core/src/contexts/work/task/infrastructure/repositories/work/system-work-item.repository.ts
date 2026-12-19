@@ -1,12 +1,12 @@
 import { sql } from "drizzle-orm"
-import { taskRevisions, tasks } from "@/database/schema/work/task/tasks"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { SystemWorkItemEntity } from "@/contexts/work/task/domain/entities/system-work-item.entity"
-import { SystemWorkItemError } from "@/contexts/work/task/domain/errors"
-import type { SystemWorkAuthorization } from "@/contexts/work/task/infrastructure/adapters/work/system-work-authorization.adapter"
-import { abortWhenPreviousStatementChangedNoRows } from "@/lib/database/abort-when-previous-statement-changed-no-rows"
+import { taskRevisions, tasks } from "@open-base/core/database/schema/work/task/tasks"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { SystemWorkItemEntity } from "@open-base/core/work/task/domain/entities/system-work-item.entity"
+import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
+import type { SystemWorkAuthorization } from "@open-base/core/work/task/infrastructure/adapters/work/system-work-authorization.adapter"
+import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 
 type Context = SystemD1Context & Readonly<{ authorization: SystemWorkAuthorization }>
 type Row = Readonly<{ snapshot_json: string; access_command: string }>

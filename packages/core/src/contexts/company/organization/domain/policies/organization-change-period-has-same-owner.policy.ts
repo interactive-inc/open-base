@@ -1,4 +1,4 @@
-import type { OrganizationChangeVersionedPeriod } from "@/contexts/company/organization/domain/definitions/organization-change-versioned-period.definition"
+import type { OrganizationChangeVersionedPeriod } from "@open-base/core/company/organization/domain/definitions/organization-change-versioned-period.definition"
 
 export function organizationChangePeriodHasSameOwner(
   left: OrganizationChangeVersionedPeriod,

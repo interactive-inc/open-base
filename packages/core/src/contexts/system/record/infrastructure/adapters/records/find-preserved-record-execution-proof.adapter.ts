@@ -1,22 +1,22 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
-import { restoreSystemCaseSnapshot } from "@/contexts/system/workflow/domain/policies/restore-system-case-snapshot.policy"
-import { restoreProposalSnapshot } from "@/contexts/system/workflow/domain/policies/restore-proposal-snapshot.policy"
-import { restoreExecutionAuthorizationSnapshot } from "@/contexts/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
-import { restoreAttachmentPreservationSnapshot } from "@/contexts/system/attachment/domain/policies/restore-attachment-preservation-snapshot.policy"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { PreservedRecordEntity } from "@/contexts/system/record/domain/entities/preserved-record.entity"
-import { PreservedRecordDisclosurePolicyEntity } from "@/contexts/system/record/domain/entities/preserved-record-disclosure-policy.entity"
-import { PreservedRecordExecutionProofValue } from "@/contexts/system/record/domain/values/records/preserved-record-execution-proof.value"
+import { restoreSystemCaseSnapshot } from "@open-base/core/system/workflow/domain/policies/restore-system-case-snapshot.policy"
+import { restoreProposalSnapshot } from "@open-base/core/system/workflow/domain/policies/restore-proposal-snapshot.policy"
+import { restoreExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
+import { restoreAttachmentPreservationSnapshot } from "@open-base/core/system/attachment/domain/policies/restore-attachment-preservation-snapshot.policy"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { PreservedRecordEntity } from "@open-base/core/system/record/domain/entities/preserved-record.entity"
+import { PreservedRecordDisclosurePolicyEntity } from "@open-base/core/system/record/domain/entities/preserved-record-disclosure-policy.entity"
+import { PreservedRecordExecutionProofValue } from "@open-base/core/system/record/domain/values/records/preserved-record-execution-proof.value"
 import {
   systemCaseIdSchema,
   systemCaseStatusSchema,
-} from "@/contexts/system/workflow/domain/schemas/workflow/system-case.schema"
+} from "@open-base/core/system/workflow/domain/schemas/workflow/system-case.schema"
 import {
   proposalDigestSchema,
   systemCaseReferenceSchema,
-} from "@/contexts/system/workflow/domain/schemas/workflow/system-case-reference.schema"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+} from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import { z } from "zod"
 
 type Context = SystemD1Context & Readonly<{ assertions: ReadonlyArray<D1PreparedStatement> }>

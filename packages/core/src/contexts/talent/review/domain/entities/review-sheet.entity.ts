@@ -1,11 +1,11 @@
 import { z } from "zod"
-import { ReviewError } from "@/contexts/talent/review/domain/errors"
+import { ReviewError } from "@open-base/core/talent/review/domain/errors"
 import {
   reviewEvaluationPolicySchema,
   standardReviewEvaluationPolicy,
   ReviewEvaluationPolicyValue,
   type ReviewEvaluationPolicyData,
-} from "@/contexts/talent/review/domain/values/review-evaluation-policy.value"
+} from "@open-base/core/talent/review/domain/values/review-evaluation-policy.value"
 
 export const goalSchema = z.strictObject({
   id: z.uuid(),

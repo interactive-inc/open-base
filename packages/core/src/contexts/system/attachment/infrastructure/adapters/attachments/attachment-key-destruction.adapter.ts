@@ -1,12 +1,12 @@
 import { sql, type SQL } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
 import type {
   AttachmentErasureTargets,
   AttachmentKeyDestructionPort,
-} from "@/contexts/system/attachment/domain/definitions/attachments/attachment-key-destruction.definition"
-import type { AttachmentErasureScope } from "@/contexts/system/attachment/domain/schemas/attachments/attachment-erasure-request.schema"
+} from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-key-destruction.definition"
+import type { AttachmentErasureScope } from "@open-base/core/system/attachment/domain/schemas/attachments/attachment-erasure-request.schema"
 
 type Context = SystemD1Context
 type TargetRow = Readonly<{ id: string; erased: number; preserved: number }>

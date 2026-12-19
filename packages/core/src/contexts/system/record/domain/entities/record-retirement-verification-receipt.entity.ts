@@ -1,11 +1,11 @@
-import { restoreAuditEvent } from "@/contexts/system/audit/domain/policies/restore-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { recordStorageKeyFingerprintsSchema } from "@/contexts/system/record/domain/schemas/records/record-storage-key-fingerprint.schema"
+import { restoreAuditEvent } from "@open-base/core/system/audit/domain/policies/restore-audit-event.policy"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { recordStorageKeyFingerprintsSchema } from "@open-base/core/system/record/domain/schemas/records/record-storage-key-fingerprint.schema"
 import { z } from "zod"
-import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
-import { ProposalDigestValue } from "@/contexts/system/workflow/domain/values/workflow/proposal-digest.value"
-import type { RecordRetirementVerificationPlanEntity } from "@/contexts/system/record/domain/entities/record-retirement-verification-plan.entity"
-import type { RecordCoveragePageEntity } from "@/contexts/system/record/domain/entities/record-coverage-page.entity"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
+import type { RecordRetirementVerificationPlanEntity } from "@open-base/core/system/record/domain/entities/record-retirement-verification-plan.entity"
+import type { RecordCoveragePageEntity } from "@open-base/core/system/record/domain/entities/record-coverage-page.entity"
 
 const digestSchema = z.string().regex(/^[0-9a-f]{64}$/)
 const receiptSchema = z

@@ -1,9 +1,9 @@
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import type { SystemAuditJsonValue } from "@/contexts/system/audit/domain/definitions/audit/system-audit-json-value.definition"
-import { StableSystemAuditJsonValue } from "@/contexts/system/audit/domain/values/audit/stable-system-audit-json.value"
-import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
-import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { SystemAuditJsonValue } from "@open-base/core/system/audit/domain/definitions/audit/system-audit-json-value.definition"
+import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
+import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
 
 export function createOidcAudit(
   props: Readonly<{

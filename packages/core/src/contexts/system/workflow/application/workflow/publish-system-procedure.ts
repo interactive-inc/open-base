@@ -1,7 +1,7 @@
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { InvalidSystemProposalError } from "@/contexts/system/workflow/domain/errors"
-import { ProcedureDefinitionEntity } from "@/contexts/system/workflow/domain/entities/procedure-definition.entity"
-import type { SystemProcedureRepository } from "@/contexts/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
+import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
+import type { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
 
 export type PublishSystemProcedureCommand = Readonly<{
   key: string

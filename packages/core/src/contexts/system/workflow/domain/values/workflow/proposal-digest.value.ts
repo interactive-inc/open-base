@@ -1,9 +1,9 @@
-import { InvalidSystemProposalError } from "@/contexts/system/workflow/domain/errors"
-import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
+import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 import {
   proposalDigestSchema,
   type ProposalDigest,
-} from "@/contexts/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+} from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
 
 /** canonical proposal JSONと一対一に対応する、変更不能なSHA-256 digest。 */
 export class ProposalDigestValue {

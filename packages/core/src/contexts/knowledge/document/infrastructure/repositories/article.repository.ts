@@ -1,16 +1,16 @@
 import { and, eq, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
-import { documentCatalogRevisions } from "@/database/schema/knowledge/document/documents"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { documentCatalogRevisions } from "@open-base/core/database/schema/knowledge/document/documents"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
   articleSnapshotSchema,
   type ArticleEntity,
   type ArticleSnapshot,
-} from "@/contexts/knowledge/document/domain/entities/article.entity"
-import type { ArticleCommand } from "@/contexts/knowledge/document/domain/article-command"
-import { readCatalogRevisions } from "@/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@/lib/d1/save-catalog-revision"
-import type { CatalogStorageContext, CatalogQuery } from "@/lib/d1/catalog-storage"
+} from "@open-base/core/knowledge/document/domain/entities/article.entity"
+import type { ArticleCommand } from "@open-base/core/knowledge/document/domain/article-command"
+import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
+import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
+import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: documentCatalogRevisions, target: "article" }
 function audience(row: string, who: string) {

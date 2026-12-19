@@ -1,21 +1,21 @@
-import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
-import { companyOperationId } from "@/contexts/company/kernel/domain/definitions/company-operation-id.definition"
-import { restoreOrgResponsibilityType } from "@/contexts/company/workforce/domain/definitions/restore-org-responsibility-type.definition"
+import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
+import { companyOperationId } from "@open-base/core/company/kernel/domain/definitions/company-operation-id.definition"
+import { restoreOrgResponsibilityType } from "@open-base/core/company/workforce/domain/definitions/restore-org-responsibility-type.definition"
 import { z } from "zod"
-import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import {
   CompanyConflictError,
   CompanyValidationError,
-} from "@/contexts/company/kernel/domain/errors"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
-import type { OrgResponsibilityPeriod } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
-import type { ResponsibilityResourceAdoptionSnapshotValue } from "@/contexts/company/organization/domain/values/responsibility-resource-adoption-snapshot.value"
-import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
-import { ProposalDigestValue } from "@/contexts/system/workflow/domain/values/workflow/proposal-digest.value"
-import { ResponsibilityResourceConnectionValue } from "@/contexts/company/organization/domain/values/responsibility-resource-connection.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+} from "@open-base/core/company/kernel/domain/errors"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
+import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
+import type { ResponsibilityResourceAdoptionSnapshotValue } from "@open-base/core/company/organization/domain/values/responsibility-resource-adoption-snapshot.value"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
+import { ResponsibilityResourceConnectionValue } from "@open-base/core/company/organization/domain/values/responsibility-resource-connection.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const schema = z
   .object({

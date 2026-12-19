@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { accountChanges } from "@/database/statements/system/identity/account-changes"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { accountChanges } from "@open-base/core/database/statements/system/identity/account-changes"
 
 type Context = Readonly<{
   database: D1Database

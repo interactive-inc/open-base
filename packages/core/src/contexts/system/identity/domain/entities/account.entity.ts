@@ -1,12 +1,12 @@
 import {
   zAccountId,
   type AccountId,
-} from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import {
   accountStatusSchema,
   type AccountStatus,
-} from "@/contexts/system/identity/domain/schemas/iam/account-status.schema"
-import { InvalidAccountError } from "@/contexts/system/identity/domain/errors"
+} from "@open-base/core/system/identity/domain/schemas/iam/account-status.schema"
+import { InvalidAccountError } from "@open-base/core/system/identity/domain/errors"
 import { z } from "zod"
 
 const propsSchema = z

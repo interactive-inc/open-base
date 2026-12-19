@@ -1,12 +1,12 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { companyWorkforceResourceBindings } from "@/database/schema/company/workforce/resource-bindings"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { companyWorkforceResourceBindings } from "@open-base/core/database/schema/company/workforce/resource-bindings"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
-import type { EmployeeProfileSnapshot } from "@/contexts/company/workforce/domain/entities/employee-profile-change.entity"
-import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
-import { companyEffectiveResourceRevisionSql } from "@/contexts/company/revision/interface/queries/company-effective-resource-revision-sql"
+import type { EmployeeProfileSnapshot } from "@open-base/core/company/workforce/domain/entities/employee-profile-change.entity"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { companyEffectiveResourceRevisionSql } from "@open-base/core/company/revision/interface/queries/company-effective-resource-revision-sql"
 
 type Context = D1Database
 const rowSchema = z.object({

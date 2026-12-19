@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { isAbortedByGuard } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/lib/is-aborted-by-guard"
+import { isAbortedByGuard } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/lib/is-aborted-by-guard"
 
 test("公開履歴と人事発令の競合をD1のcause経由でも識別する", () => {
   expect(

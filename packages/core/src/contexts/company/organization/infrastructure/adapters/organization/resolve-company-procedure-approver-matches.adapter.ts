@@ -1,9 +1,9 @@
-import type { OrganizationalAuthorityCriterion } from "@/contexts/company/organization/domain/definitions/organizational-authority-candidate.definition"
-import type { WorkflowApproverMatch } from "@/contexts/company/organization/domain/definitions/company-procedure-approver.definition"
-import type { WorkflowApproverSelector } from "@/contexts/company/organization/domain/definitions/company-procedure-workflow.definition"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import { ResolveOrganizationalAuthorityCandidatesAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/resolve-organizational-authority-candidates.adapter"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import type { OrganizationalAuthorityCriterion } from "@open-base/core/company/organization/domain/definitions/organizational-authority-candidate.definition"
+import type { WorkflowApproverMatch } from "@open-base/core/company/organization/domain/definitions/company-procedure-approver.definition"
+import type { WorkflowApproverSelector } from "@open-base/core/company/organization/domain/definitions/company-procedure-workflow.definition"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import { ResolveOrganizationalAuthorityCandidatesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/resolve-organizational-authority-candidates.adapter"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 function toCompanyCriterion(selector: WorkflowApproverSelector): OrganizationalAuthorityCriterion {
   if (selector.type === "employee") {

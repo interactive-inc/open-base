@@ -1,10 +1,10 @@
-import { PasswordResetRequestApplicationError } from "@/contexts/system/identity/application/errors"
-import type { PasswordResetEmailAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/password-reset-email.adapter"
-import { hashPasswordResetToken } from "@/contexts/system/identity/lib/auth/hash-password-reset-token"
-import { generateOpaqueToken } from "@/contexts/system/identity/lib/auth/generate-opaque-token"
-import type { CreateSystemPasswordResetChallengeAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/create-system-password-reset-challenge.adapter"
-import { StableSystemAuditJsonValue } from "@/contexts/system/audit/domain/values/audit/stable-system-audit-json.value"
-import type { SystemRequestAudit } from "@/contexts/system/identity/configuration/system-context"
+import { PasswordResetRequestApplicationError } from "@open-base/core/system/identity/application/errors"
+import type { PasswordResetEmailAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/password-reset-email.adapter"
+import { hashPasswordResetToken } from "@open-base/core/system/identity/lib/auth/hash-password-reset-token"
+import { generateOpaqueToken } from "@open-base/core/system/identity/lib/auth/generate-opaque-token"
+import type { CreateSystemPasswordResetChallengeAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/create-system-password-reset-challenge.adapter"
+import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
+import type { SystemRequestAudit } from "@open-base/core/system/identity/configuration/system-context"
 
 type Recipient = Readonly<{
   accountId: string

@@ -1,11 +1,11 @@
 import {
   CompanyChangeValue,
   type CompanyChangeInput,
-} from "@/contexts/company/revision/domain/values/company-change.value"
-import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
-import { basicWorkforceResourceTypes } from "@/contexts/company/revision/domain/catalogs/company-resource-type.catalog"
-import { canApplyOrganizationChange } from "@/contexts/company/organization/domain/policies/can-apply-organization-change.policy"
-import type { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
+} from "@open-base/core/company/revision/domain/values/company-change.value"
+import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
+import { basicWorkforceResourceTypes } from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
+import { canApplyOrganizationChange } from "@open-base/core/company/organization/domain/policies/can-apply-organization-change.policy"
+import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 
 export class OrganizationChangeEntity {
   readonly #entry: CompanyChangeValue

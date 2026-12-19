@@ -1,6 +1,6 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { companyWorkforceResourceBindings } from "@/database/schema/company/workforce/resource-bindings"
-import { employees } from "@/database/schema/company/workforce/employee"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { companyWorkforceResourceBindings } from "@open-base/core/database/schema/company/workforce/resource-bindings"
+import { employees } from "@open-base/core/database/schema/company/workforce/employee"
 import { sql } from "drizzle-orm"
 
 /**

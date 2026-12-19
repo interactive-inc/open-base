@@ -1,4 +1,4 @@
-import type { OrganizationalAuthorityManagementEdgeEvidence } from "@/contexts/company/organization/domain/definitions/organizational-authority.definition"
+import type { OrganizationalAuthorityManagementEdgeEvidence } from "@open-base/core/company/organization/domain/definitions/organizational-authority.definition"
 
 export function compareOrganizationalAuthorityManagementRelations(
   left: OrganizationalAuthorityManagementEdgeEvidence,

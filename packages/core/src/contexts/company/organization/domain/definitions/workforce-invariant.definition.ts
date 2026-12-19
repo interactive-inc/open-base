@@ -1,9 +1,9 @@
-import type { OrganizationUnitPeriod } from "@/contexts/company/organization/domain/definitions/organization-unit.definition"
-import type { WorkforceInvariantViolationValue } from "@/contexts/company/organization/domain/values/workforce-invariant-violation.value"
+import type { OrganizationUnitPeriod } from "@open-base/core/company/organization/domain/definitions/organization-unit.definition"
+import type { WorkforceInvariantViolationValue } from "@open-base/core/company/organization/domain/values/workforce-invariant-violation.value"
 import type {
   WorkforceLifecycleSchedule,
   WorkforceSchedule,
-} from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
+} from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
 
 export const workforceInvariantCodes = [
   "invalid_employee",

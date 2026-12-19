@@ -1,8 +1,8 @@
 import type {
   ApplicationWorkflow,
   ApplicationWorkflowStep,
-} from "@/contexts/company/organization/domain/definitions/company-procedure-workflow.definition"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/organization/domain/definitions/company-procedure-workflow.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 export type WorkflowApplicant = {
   employeeId: EmployeeId

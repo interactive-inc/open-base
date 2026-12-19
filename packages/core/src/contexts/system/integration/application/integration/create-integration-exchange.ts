@@ -1,8 +1,8 @@
-import { IntegrationExchangeEntity } from "@/contexts/system/integration/domain/entities/integration-exchange.entity"
+import { IntegrationExchangeEntity } from "@open-base/core/system/integration/domain/entities/integration-exchange.entity"
 import type {
   SystemIntegrationExchangeRepository,
   SystemIntegrationExchangeWriteResult,
-} from "@/contexts/system/integration/infrastructure/repositories/integration/system-integration-exchange.repository"
+} from "@open-base/core/system/integration/infrastructure/repositories/integration/system-integration-exchange.repository"
 
 type Context = Readonly<{
   write: SystemIntegrationExchangeRepository["write"]

@@ -1,8 +1,8 @@
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import type { EmployeeRelation } from "@/contexts/company/organization/domain/definitions/employee-relation.definition"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import { resolveWorkforceEmployeeRelation } from "@/contexts/company/organization/domain/policies/resolve-workforce-employee-relation.policy"
-import { ReadCanonicalOrganizationStateAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/read-canonical-organization-state.adapter"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import type { EmployeeRelation } from "@open-base/core/company/organization/domain/definitions/employee-relation.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { resolveWorkforceEmployeeRelation } from "@open-base/core/company/organization/domain/policies/resolve-workforce-employee-relation.policy"
+import { ReadCanonicalOrganizationStateAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/read-canonical-organization-state.adapter"
 
 type Context = CompanyContext
 

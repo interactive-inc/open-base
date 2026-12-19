@@ -1,24 +1,24 @@
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import {
   createSystemDecisionTask,
   type StartSystemProcedureTask,
-} from "@/contexts/system/workflow/domain/policies/decision-task.policy"
+} from "@open-base/core/system/workflow/domain/policies/decision-task.policy"
 import {
   InvalidSystemProposalError,
   InvalidSystemWorkflowError,
-} from "@/contexts/system/workflow/domain/errors"
-import { ProposalEntity } from "@/contexts/system/workflow/domain/entities/proposal.entity"
+} from "@open-base/core/system/workflow/domain/errors"
+import { ProposalEntity } from "@open-base/core/system/workflow/domain/entities/proposal.entity"
 import {
   createProposalId,
   type ProposalId,
-} from "@/contexts/system/workflow/domain/schemas/workflow/proposal-id.schema"
-import type { SystemCaseReference } from "@/contexts/system/workflow/domain/schemas/workflow/system-case-reference.schema"
-import { SystemCaseEntity } from "@/contexts/system/workflow/domain/entities/system-case.entity"
+} from "@open-base/core/system/workflow/domain/schemas/workflow/proposal-id.schema"
+import type { SystemCaseReference } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+import { SystemCaseEntity } from "@open-base/core/system/workflow/domain/entities/system-case.entity"
 import {
   createSystemCaseId,
   type SystemCaseId,
-} from "@/contexts/system/workflow/domain/schemas/workflow/system-case.schema"
-import type { SystemWorkflowWriter } from "@/contexts/system/workflow/domain/definitions/workflow/system-workflow-writer.definition"
+} from "@open-base/core/system/workflow/domain/schemas/workflow/system-case.schema"
+import type { SystemWorkflowWriter } from "@open-base/core/system/workflow/domain/definitions/workflow/system-workflow-writer.definition"
 
 type Deps = Readonly<{
   createProposalId?: () => ProposalId

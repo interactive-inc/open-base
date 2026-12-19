@@ -1,5 +1,5 @@
 import { testLiteralId } from "@/lib/system/test/system-test-id.test-support"
-import { toSystemNotificationMessage } from "@/contexts/system/notification/infrastructure/repositories/notifications/lib/to-system-notification-message"
+import { toSystemNotificationMessage } from "@open-base/core/system/notification/infrastructure/repositories/notifications/lib/to-system-notification-message"
 import { describe, expect, test } from "vitest"
 
 describe("toSystemNotificationMessage", () => {

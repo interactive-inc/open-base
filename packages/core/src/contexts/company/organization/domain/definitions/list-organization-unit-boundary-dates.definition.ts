@@ -1,5 +1,5 @@
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
-import type { OrganizationUnitPeriod } from "@/contexts/company/organization/domain/definitions/organization-unit.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import type { OrganizationUnitPeriod } from "@open-base/core/company/organization/domain/definitions/organization-unit.definition"
 
 export function listOrganizationUnitBoundaryDates(
   periods: ReadonlyArray<OrganizationUnitPeriod>,

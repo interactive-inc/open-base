@@ -1,4 +1,4 @@
-import type { OrganizationChangeSet } from "@/contexts/company/organization/domain/definitions/organization-change.definition"
+import type { OrganizationChangeSet } from "@open-base/core/company/organization/domain/definitions/organization-change.definition"
 
 export function organizationChangeHasCanonicalOperation(change: OrganizationChangeSet): boolean {
   return (

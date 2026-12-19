@@ -1,10 +1,10 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { SystemAuditDisclosurePolicyEntity } from "@/contexts/system/audit/domain/entities/system-audit-disclosure-policy.entity"
-import { SystemAuditDisclosureError } from "@/contexts/system/audit/domain/errors"
-import { SystemAuditEventRepository } from "@/contexts/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
-import { abortWhenPreviousStatementChangedNoRows } from "@/lib/database/abort-when-previous-statement-changed-no-rows"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { SystemAuditDisclosurePolicyEntity } from "@open-base/core/system/audit/domain/entities/system-audit-disclosure-policy.entity"
+import { SystemAuditDisclosureError } from "@open-base/core/system/audit/domain/errors"
+import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 
 type Context = SystemD1Context & Readonly<{ assertions: ReadonlyArray<D1PreparedStatement> }>
 

@@ -1,5 +1,5 @@
-import { employeeSnapshot } from "@/contexts/company/workforce/domain/definitions/employee-snapshot.definition"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { employeeSnapshot } from "@open-base/core/company/workforce/domain/definitions/employee-snapshot.definition"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
 import { expect, test } from "vitest"
 
 test("組織へ渡す従業員の値に、更新操作や台帳内部の項目を含めない", () => {

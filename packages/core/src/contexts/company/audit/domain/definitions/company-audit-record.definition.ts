@@ -1,14 +1,14 @@
-import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
-import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
-import type { SystemJsonValue } from "@/contexts/system/audit/domain/definitions/audit/system-json-value.definition"
+import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
+import type { SystemJsonValue } from "@open-base/core/system/audit/domain/definitions/audit/system-json-value.definition"
 import {
   CompanyPayloadTooLargeError,
   CompanyValidationError,
-} from "@/contexts/company/kernel/domain/errors"
+} from "@open-base/core/company/kernel/domain/errors"
 import {
   zAccountId,
   type AccountId,
-} from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import { z } from "zod"
 
 export const auditOutcomeSchema = z.enum(["succeeded", "denied", "failed"])

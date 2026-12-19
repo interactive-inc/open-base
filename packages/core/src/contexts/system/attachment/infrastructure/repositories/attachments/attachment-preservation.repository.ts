@@ -1,9 +1,9 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
-import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { AttachmentPreservationEntity } from "@/contexts/system/attachment/domain/entities/attachment-preservation.entity"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { AttachmentPreservationEntity } from "@open-base/core/system/attachment/domain/entities/attachment-preservation.entity"
 
 type Context = SystemD1Context & Readonly<{ assertions: ReadonlyArray<D1PreparedStatement> }>
 const projection = sql`json_object('id', id, 'attachmentId', attachment_id, 'sha256', plaintext_sha256,

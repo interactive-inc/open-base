@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite"
 import { describe, expect, test } from "vitest"
-import { uuidCheckPredicate, uuidSchema } from "@/lib/validation/uuid.schema"
+import { uuidCheckPredicate, uuidSchema } from "@open-base/core/lib/validation/uuid.schema"
 
 /** 版・variant・区切り・文字種・桁の境界を網羅する入力。 */
 const uuidProbeValues: ReadonlyArray<string> = [

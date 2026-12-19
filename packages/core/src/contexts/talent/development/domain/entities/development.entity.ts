@@ -2,7 +2,7 @@ import { z } from "zod"
 import {
   developmentCommandSchema,
   type DevelopmentCommand,
-} from "@/contexts/talent/development/domain/development-command"
+} from "@open-base/core/talent/development/domain/development-command"
 
 export const developmentSnapshotSchema = z.strictObject({
   id: z.uuid(),

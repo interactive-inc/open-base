@@ -1,7 +1,7 @@
-import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import type { CompanyResourceType } from "@/contexts/company/revision/domain/catalogs/company-resource-type.catalog"
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
-import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import type { CompanyResourceType } from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 
 export type CompanyResourceQuery = Readonly<{
   organizationId: string

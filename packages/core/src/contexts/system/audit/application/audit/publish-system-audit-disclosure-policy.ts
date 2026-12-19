@@ -1,7 +1,7 @@
-import { SystemAuditDisclosurePolicyEntity } from "@/contexts/system/audit/domain/entities/system-audit-disclosure-policy.entity"
-import { auditDisclosureCommandSchema } from "@/contexts/system/audit/domain/schemas/audit/system-audit-disclosure-policy.schema"
-import { SystemAuditDisclosureError } from "@/contexts/system/audit/domain/errors"
-import type { SystemAuditDisclosurePolicyRepository } from "@/contexts/system/audit/infrastructure/repositories/audit/system-audit-disclosure-policy.repository"
+import { SystemAuditDisclosurePolicyEntity } from "@open-base/core/system/audit/domain/entities/system-audit-disclosure-policy.entity"
+import { auditDisclosureCommandSchema } from "@open-base/core/system/audit/domain/schemas/audit/system-audit-disclosure-policy.schema"
+import { SystemAuditDisclosureError } from "@open-base/core/system/audit/domain/errors"
+import type { SystemAuditDisclosurePolicyRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-disclosure-policy.repository"
 
 type Context = Readonly<{ repository: SystemAuditDisclosurePolicyRepository }>
 

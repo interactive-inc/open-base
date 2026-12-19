@@ -1,20 +1,20 @@
-import { restoreExecutionAuthorizationSnapshot } from "@/contexts/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
-import { openAuthorizedExecution } from "@/contexts/system/workflow/interface/operations/open-authorized-execution"
-import { prepareSystemReadAuthorization } from "@/contexts/system/authorization/interface/operations/prepare-system-read-authorization"
-import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
-import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { createExecutionAuthorizationId } from "@/contexts/system/workflow/domain/schemas/workflow/execution-authorization-id.schema"
-import type { SystemReadAuthentication } from "@/contexts/system/identity/domain/definitions/system-read-authentication.definition"
-import type { SystemProposalView } from "@/contexts/system/workflow/domain/definitions/workflow/system-proposal-view.definition"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { SystemFeaturePermission } from "@/contexts/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
+import { restoreExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
+import { openAuthorizedExecution } from "@open-base/core/system/workflow/interface/operations/open-authorized-execution"
+import { prepareSystemReadAuthorization } from "@open-base/core/system/authorization/interface/operations/prepare-system-read-authorization"
+import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { createExecutionAuthorizationId } from "@open-base/core/system/workflow/domain/schemas/workflow/execution-authorization-id.schema"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/definitions/system-read-authentication.definition"
+import type { SystemProposalView } from "@open-base/core/system/workflow/domain/definitions/workflow/system-proposal-view.definition"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { SystemFeaturePermission } from "@open-base/core/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
 import {
   ATTACHMENT_ERASURE_OPERATION_KEY,
   AttachmentErasureRequestValue,
-} from "@/contexts/system/attachment/domain/values/attachments/attachment-erasure-request.value"
-import { AttachmentErasureError } from "@/contexts/system/attachment/application/attachments/errors"
-import { AttachmentKeyDestructionAdapter } from "@/contexts/system/attachment/infrastructure/adapters/attachments/attachment-key-destruction.adapter"
+} from "@open-base/core/system/attachment/domain/values/attachments/attachment-erasure-request.value"
+import { AttachmentErasureError } from "@open-base/core/system/attachment/application/attachments/errors"
+import { AttachmentKeyDestructionAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-key-destruction.adapter"
 
 type Context = SystemD1Context
 

@@ -2,9 +2,9 @@ import type {
   SystemClockContext,
   SystemDatabase,
   SystemDatabaseContext,
-} from "@/lib/database/execution-context"
-import { systemAuthenticationAttempts } from "@/database/schema/system/identity/system-core"
-import { LoginRateLimitKeyValue } from "@/contexts/system/identity/domain/values/auth/login-rate-limit-key.value"
+} from "@open-base/core/lib/database/execution-context"
+import { systemAuthenticationAttempts } from "@open-base/core/database/schema/system/identity/system-core"
+import { LoginRateLimitKeyValue } from "@open-base/core/system/identity/domain/values/auth/login-rate-limit-key.value"
 import { and, count, eq, gt, isNull, lte } from "drizzle-orm"
 
 /**

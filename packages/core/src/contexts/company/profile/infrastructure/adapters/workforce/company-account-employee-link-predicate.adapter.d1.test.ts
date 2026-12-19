@@ -2,10 +2,10 @@ import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { describe, expect, test } from "vitest"
 import { drizzle } from "drizzle-orm/d1"
 import { sql } from "drizzle-orm"
-import { CompanyAccountEmployeeLinkPredicateAdapter } from "@/contexts/company/profile/infrastructure/adapters/workforce/company-account-employee-link-predicate.adapter"
+import { CompanyAccountEmployeeLinkPredicateAdapter } from "@open-base/core/company/profile/infrastructure/adapters/workforce/company-account-employee-link-predicate.adapter"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 describe("Company Account対応のSQL条件", () => {
   test("旧対応を使わず、公開履歴の取消と同日訂正を反映する", async () => {

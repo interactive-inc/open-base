@@ -1,5 +1,5 @@
-import { InvalidCalendarDateError } from "@/contexts/company/kernel/domain/errors"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { InvalidCalendarDateError } from "@open-base/core/company/kernel/domain/errors"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { expect, test } from "vitest"
 
 test("実在する暦日を復元する", () => {

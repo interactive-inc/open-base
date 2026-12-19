@@ -1,4 +1,4 @@
-import { normalizeSystemTotpRecoveryCode } from "@/contexts/system/identity/lib/auth/normalize-system-totp-recovery-code"
+import { normalizeSystemTotpRecoveryCode } from "@open-base/core/system/identity/lib/auth/normalize-system-totp-recovery-code"
 
 /** 復旧コードを保存用の hash へ変換する。正規化してから取るので、入力の揺れで一致しなくなることはない。 */
 export async function hashSystemTotpRecoveryCode(input: string): Promise<string | Error> {

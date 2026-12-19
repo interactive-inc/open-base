@@ -1,35 +1,35 @@
-import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
-import { openCompanyResourceJournal } from "@/contexts/company/revision/interface/operations/open-company-resource-journal"
-import { projectOrganizationUnit } from "@/contexts/company/organization/domain/policies/project-organization-unit.policy"
-import { companyOperationId } from "@/contexts/company/kernel/domain/definitions/company-operation-id.definition"
-import type { OrganizationResourceAdoptionEntity } from "@/contexts/company/organization/domain/entities/organization-resource-adoption.entity"
-import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
+import { openCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
+import { projectOrganizationUnit } from "@open-base/core/company/organization/domain/policies/project-organization-unit.policy"
+import { companyOperationId } from "@open-base/core/company/kernel/domain/definitions/company-operation-id.definition"
+import type { OrganizationResourceAdoptionEntity } from "@open-base/core/company/organization/domain/entities/organization-resource-adoption.entity"
+import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import {
   CompanyConflictError,
   CompanyNotFoundError,
   CompanyUnavailableError,
   CompanyValidationError,
   type CompanyOperationError,
-} from "@/contexts/company/kernel/domain/errors"
-import { OrganizationResourceAdoptionSnapshotAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/organization-resource-adoption-snapshot.adapter"
-import type { OrganizationResourceAdoptionSnapshotValue } from "@/contexts/company/organization/domain/values/organization-resource-adoption-snapshot.value"
-import { validateCompanyOrganizationChange } from "@/contexts/company/organization/domain/policies/company-organization.policy"
-import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
-import { ProposalDigestValue } from "@/contexts/system/workflow/domain/values/workflow/proposal-digest.value"
+} from "@open-base/core/company/kernel/domain/errors"
+import { OrganizationResourceAdoptionSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/organization-resource-adoption-snapshot.adapter"
+import type { OrganizationResourceAdoptionSnapshotValue } from "@open-base/core/company/organization/domain/values/organization-resource-adoption-snapshot.value"
+import { validateCompanyOrganizationChange } from "@open-base/core/company/organization/domain/policies/company-organization.policy"
+import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
 import { drizzle } from "drizzle-orm/d1"
 import { z } from "zod"
-import { OrganizationWorkforceChangeEntity } from "@/contexts/company/organization/domain/entities/organization-workforce-change.entity"
-import { OrganizationUnitChangeStatementAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/organization-unit-change-statement.adapter"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { OrganizationWorkforceChangeEntity } from "@open-base/core/company/organization/domain/entities/organization-workforce-change.entity"
+import { OrganizationUnitChangeStatementAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/organization-unit-change-statement.adapter"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 import { sql } from "drizzle-orm"
 import {
   companyOrganizationResourceAdoptions,
   companyOrganizationResourceBindings,
-} from "@/database/schema/company/organization/resources"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+} from "@open-base/core/database/schema/company/organization/resources"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 type Context = Readonly<{ env: Readonly<{ DB: D1Database; COMPANY_TIME_ZONE?: string }> }>
 export type OrganizationResourceAdoptionResult = Readonly<{

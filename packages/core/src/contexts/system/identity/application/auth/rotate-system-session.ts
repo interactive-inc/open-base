@@ -1,18 +1,18 @@
-import { createSessionAudit } from "@/contexts/system/identity/domain/policies/create-session-audit.policy"
-import { createSessionRotationAudits } from "@/contexts/system/identity/domain/policies/create-session-rotation-audits.policy"
-import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { SystemAccountRepository } from "@/contexts/system/identity/infrastructure/repositories/auth/system-account.repository"
-import type { SystemSessionAuditContext } from "@/contexts/system/audit/domain/definitions/audit/system-session-audit-context.definition"
+import { createSessionAudit } from "@open-base/core/system/identity/domain/policies/create-session-audit.policy"
+import { createSessionRotationAudits } from "@open-base/core/system/identity/domain/policies/create-session-rotation-audits.policy"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { SystemAccountRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-account.repository"
+import type { SystemSessionAuditContext } from "@open-base/core/system/audit/domain/definitions/audit/system-session-audit-context.definition"
 import type {
   SystemAccessTokenIssuer,
   SystemSessionMaterial,
-} from "@/contexts/system/identity/domain/definitions/auth/system-session-issuance.definition"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import type { SessionId } from "@/contexts/system/identity/domain/schemas/auth/session-id.schema"
-import { SessionRotationValue } from "@/contexts/system/identity/domain/values/auth/session-rotation.value"
-import { SessionEntity } from "@/contexts/system/identity/domain/entities/session.entity"
-import type { SystemSessionRepository } from "@/contexts/system/identity/infrastructure/repositories/auth/system-session.repository"
+} from "@open-base/core/system/identity/domain/definitions/auth/system-session-issuance.definition"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { SessionId } from "@open-base/core/system/identity/domain/schemas/auth/session-id.schema"
+import { SessionRotationValue } from "@open-base/core/system/identity/domain/values/auth/session-rotation.value"
+import { SessionEntity } from "@open-base/core/system/identity/domain/entities/session.entity"
+import type { SystemSessionRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-session.repository"
 
 export type SystemAuditEventAppender = Readonly<{
   append: (event: SystemAuditEventProps) => Promise<void | Error>

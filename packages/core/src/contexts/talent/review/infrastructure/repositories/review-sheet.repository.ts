@@ -1,14 +1,17 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
-import { reviewSheetRevisions, reviewSheets } from "@/database/schema/talent/review/review"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import {
+  reviewSheetRevisions,
+  reviewSheets,
+} from "@open-base/core/database/schema/talent/review/review"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type {
   ReviewContext,
   ReviewCommand,
-} from "@/contexts/talent/review/configuration/review-context"
-import { ReviewSheetEntity } from "@/contexts/talent/review/domain/entities/review-sheet.entity"
-import { ReviewError } from "@/contexts/talent/review/domain/errors"
-import { abortWhenPreviousStatementChangedNoRows } from "@/lib/database/abort-when-previous-statement-changed-no-rows"
+} from "@open-base/core/talent/review/configuration/review-context"
+import { ReviewSheetEntity } from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
+import { ReviewError } from "@open-base/core/talent/review/domain/errors"
+import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 
 export class ReviewSheetRepository {
   constructor(private readonly c: ReviewContext) {}

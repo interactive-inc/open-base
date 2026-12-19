@@ -1,4 +1,4 @@
-import { InvalidSystemAccessTokenSecretError } from "@/contexts/system/identity/domain/errors"
+import { InvalidSystemAccessTokenSecretError } from "@open-base/core/system/identity/domain/errors"
 
 /** 推測可能な署名鍵と公開済みplaceholderを拒否する署名鍵Value Object。 */
 export class SystemAccessTokenSecretValue {

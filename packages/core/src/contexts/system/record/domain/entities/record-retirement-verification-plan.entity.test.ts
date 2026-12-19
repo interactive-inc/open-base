@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { RecordRetirementVerificationPlanEntity } from "@/contexts/system/record/domain/entities/record-retirement-verification-plan.entity"
+import { RecordRetirementVerificationPlanEntity } from "@open-base/core/system/record/domain/entities/record-retirement-verification-plan.entity"
 
 const input = () => ({
   id: crypto.randomUUID(),

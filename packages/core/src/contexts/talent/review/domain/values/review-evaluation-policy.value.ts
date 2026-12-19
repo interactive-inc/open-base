@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { ReviewError } from "@/contexts/talent/review/domain/errors"
+import { ReviewError } from "@open-base/core/talent/review/domain/errors"
 
 export const standardReviewEvaluationPolicy = {
   version: 1 as const,

@@ -1,9 +1,9 @@
 import { and, eq, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
-import { orderCatalogRevisions as orders } from "@/database/schema/commerce/order/orders"
-import { orderSnapshotSchema } from "@/contexts/commerce/order/domain/entities/order.entity"
-import { batchGuard } from "@/lib/d1/batch-guard"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { orderCatalogRevisions as orders } from "@open-base/core/database/schema/commerce/order/orders"
+import { orderSnapshotSchema } from "@open-base/core/commerce/order/domain/entities/order.entity"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 export async function readConfirmedOrder(db: D1Database, id: string, lineNumber: number) {
   const row = await toD1Statement(

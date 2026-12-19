@@ -1,5 +1,5 @@
-import type { AttachmentStatus } from "@/contexts/system/attachment/domain/definitions/attachments/attachment-status.definition"
-import { systemAuditEvents } from "@/database/schema/system/audit/audit"
+import type { AttachmentStatus } from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-status.definition"
+import { systemAuditEvents } from "@open-base/core/database/schema/system/audit/audit"
 import { sql } from "drizzle-orm"
 import type { InferSelectModel } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core"

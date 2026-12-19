@@ -1,5 +1,5 @@
-import type { PersonnelActionInput } from "@/contexts/company/personnel/domain/definitions/lifecycle-types.definition"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import type { PersonnelActionInput } from "@open-base/core/company/personnel/domain/definitions/lifecycle-types.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 export type PersonnelActionRequestStatus = "pending" | "approved" | "rejected" | "withdrawn"
 

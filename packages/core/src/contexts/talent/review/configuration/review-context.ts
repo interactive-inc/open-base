@@ -1,7 +1,7 @@
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import type { SystemReadAuthentication } from "@/contexts/system/identity/domain/definitions/system-read-authentication.definition"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/definitions/system-read-authentication.definition"
 
 export type ReviewContext = CompanyContext &
   Readonly<{

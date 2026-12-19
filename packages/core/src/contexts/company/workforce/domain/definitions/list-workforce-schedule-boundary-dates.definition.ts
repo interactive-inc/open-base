@@ -1,5 +1,5 @@
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
-import type { WorkforceLifecycleSchedule } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import type { WorkforceLifecycleSchedule } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
 
 export function listWorkforceScheduleBoundaryDates(
   schedules: ReadonlyArray<WorkforceLifecycleSchedule>,

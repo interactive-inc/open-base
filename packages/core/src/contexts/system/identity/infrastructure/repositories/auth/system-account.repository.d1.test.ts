@@ -1,9 +1,9 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { testAccountId } from "@/lib/system/test/system-test-id.test-support"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { AccountEntity } from "@/contexts/system/identity/domain/entities/account.entity"
-import { InvalidAccountError } from "@/contexts/system/identity/domain/errors"
-import { SystemAccountRepository } from "@/contexts/system/identity/infrastructure/repositories/auth/system-account.repository"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { AccountEntity } from "@open-base/core/system/identity/domain/entities/account.entity"
+import { InvalidAccountError } from "@open-base/core/system/identity/domain/errors"
+import { SystemAccountRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-account.repository"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { describe, expect, vi, test } from "vitest"
 

@@ -1,4 +1,4 @@
-import type { OrganizationInvariantCode } from "@/contexts/company/organization/domain/definitions/organization-invariant.definition"
+import type { OrganizationInvariantCode } from "@open-base/core/company/organization/domain/definitions/organization-invariant.definition"
 
 export class OrganizationInvariantViolationValue {
   constructor(

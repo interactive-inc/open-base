@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest"
 import { eq, sql } from "drizzle-orm"
 import { QueryBuilder, integer, sqliteTable, text } from "drizzle-orm/sqlite-core"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const records = sqliteTable("example_records", {
   recordId: text("record_id").notNull(),

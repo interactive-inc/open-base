@@ -4,7 +4,7 @@ import {
   type RecordValues,
   referenceId,
   recordValues,
-} from "@/contexts/app/collection/domain/definitions/collection.definition"
+} from "@open-base/core/app/collection/domain/definitions/collection.definition"
 
 const scalar = {
   text: z.string().trim().min(1),

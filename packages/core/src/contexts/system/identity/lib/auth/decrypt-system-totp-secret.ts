@@ -1,5 +1,5 @@
-import type { SystemTotpCredentialEntity } from "@/contexts/system/identity/domain/entities/system-totp-credential.entity"
-import { SystemTotpSecretCipher } from "@/contexts/system/identity/lib/auth/system-totp-secret-cipher"
+import type { SystemTotpCredentialEntity } from "@open-base/core/system/identity/domain/entities/system-totp-credential.entity"
+import { SystemTotpSecretCipher } from "@open-base/core/system/identity/lib/auth/system-totp-secret-cipher"
 
 /** 登録に保存した暗号文から、認証アプリと共有する秘密鍵を取り出す。 */
 export async function decryptSystemTotpSecret(

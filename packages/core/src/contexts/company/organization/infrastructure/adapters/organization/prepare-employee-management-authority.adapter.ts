@@ -1,10 +1,10 @@
-import { openCompanyEmployeeDirectory } from "@/contexts/company/workforce/interface/operations/open-company-employee-directory"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import { CompanyAuthoritySnapshotGuardAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-authority-snapshot-guard.adapter"
-import { ResolveCanonicalOrganizationAuthorityAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/resolve-canonical-organization-authority.adapter"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { openCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { CompanyAuthoritySnapshotGuardAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-authority-snapshot-guard.adapter"
+import { ResolveCanonicalOrganizationAuthorityAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/resolve-canonical-organization-authority.adapter"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 
 type Context = CompanyContext
 

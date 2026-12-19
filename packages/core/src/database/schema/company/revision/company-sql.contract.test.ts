@@ -1,4 +1,4 @@
-import { readSchemaSql } from "@/lib/database/schema.test-support"
+import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { describe, expect, test } from "vitest"
 import { DatabaseSync } from "node:sqlite"
 

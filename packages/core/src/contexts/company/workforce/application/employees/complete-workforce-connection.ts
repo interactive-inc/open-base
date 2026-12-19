@@ -1,11 +1,11 @@
 import {
   WorkforceConnectionCompletionEntity,
   type WorkforceConnectionCompletionInput,
-} from "@/contexts/company/workforce/domain/entities/workforce-connection-completion.entity"
-import { CompanyForbiddenError } from "@/contexts/company/kernel/domain/errors"
-import type { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import type { WorkforceConnectionCompletionRepository } from "@/contexts/company/workforce/infrastructure/repositories/employee/workforce-connection-completion.repository"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+} from "@open-base/core/company/workforce/domain/entities/workforce-connection-completion.entity"
+import { CompanyForbiddenError } from "@open-base/core/company/kernel/domain/errors"
+import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
+import type { WorkforceConnectionCompletionRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee/workforce-connection-completion.repository"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 type Context = Readonly<{
   actor: CompanyActorValue

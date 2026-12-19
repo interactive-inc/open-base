@@ -1,9 +1,9 @@
-import { AssetEntity } from "@/contexts/asset/equipment/domain/entities/asset.entity"
+import { AssetEntity } from "@open-base/core/asset/equipment/domain/entities/asset.entity"
 import {
   assetCommandSchema,
   type AssetCommand,
-} from "@/contexts/asset/equipment/domain/asset-command"
-import type { AssetRepository } from "@/contexts/asset/equipment/infrastructure/repositories/asset.repository"
+} from "@open-base/core/asset/equipment/domain/asset-command"
+import type { AssetRepository } from "@open-base/core/asset/equipment/infrastructure/repositories/asset.repository"
 
 export async function saveAsset(
   repository: AssetRepository,

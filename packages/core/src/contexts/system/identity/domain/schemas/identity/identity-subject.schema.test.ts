@@ -1,4 +1,4 @@
-import { identitySubjectSchema } from "@/contexts/system/identity/domain/schemas/identity/identity-subject.schema"
+import { identitySubjectSchema } from "@open-base/core/system/identity/domain/schemas/identity/identity-subject.schema"
 import { describe, expect, test } from "vitest"
 
 describe("identitySubjectSchema", () => {

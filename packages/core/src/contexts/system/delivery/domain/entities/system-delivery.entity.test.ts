@@ -1,7 +1,7 @@
 import { testAccountId } from "@/lib/system/test/system-test-id.test-support"
-import { SystemDeliveryEntity } from "@/contexts/system/delivery/domain/entities/system-delivery.entity"
-import { InvalidSystemDeliveryError } from "@/contexts/system/delivery/domain/errors"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { SystemDeliveryEntity } from "@open-base/core/system/delivery/domain/entities/system-delivery.entity"
+import { InvalidSystemDeliveryError } from "@open-base/core/system/delivery/domain/errors"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import { describe, expect, test } from "vitest"
 
 const start = new Date("2026-01-01T00:00:00.000Z")

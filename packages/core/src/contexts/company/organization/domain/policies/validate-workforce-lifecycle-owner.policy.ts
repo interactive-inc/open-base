@@ -1,6 +1,6 @@
-import { WorkforceInvariantViolationValue } from "@/contexts/company/organization/domain/values/workforce-invariant-violation.value"
-import type { WorkforceInvariantViolation } from "@/contexts/company/organization/domain/definitions/workforce-invariant.definition"
-import type { WorkforceLifecycleSchedule } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
+import { WorkforceInvariantViolationValue } from "@open-base/core/company/organization/domain/values/workforce-invariant-violation.value"
+import type { WorkforceInvariantViolation } from "@open-base/core/company/organization/domain/definitions/workforce-invariant.definition"
+import type { WorkforceLifecycleSchedule } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
 
 export function validateWorkforceLifecycleOwner(
   schedule: WorkforceLifecycleSchedule,

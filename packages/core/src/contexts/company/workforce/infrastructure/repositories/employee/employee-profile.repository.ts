@@ -1,19 +1,19 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import type { EmployeeProfileChangeEntity } from "@/contexts/company/workforce/domain/entities/employee-profile-change.entity"
-import type { EmployeeProfileVersion } from "@/contexts/company/workforce/domain/definitions/employee-profile-version.definition"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import type { EmployeeProfileChangeEntity } from "@open-base/core/company/workforce/domain/entities/employee-profile-change.entity"
+import type { EmployeeProfileVersion } from "@open-base/core/company/workforce/domain/definitions/employee-profile-version.definition"
 import {
   CompanyConflictError,
   CompanyOperationError,
   CompanyUnexpectedError,
   CompanyValidationError,
-} from "@/contexts/company/kernel/domain/errors"
-import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import { EmployeeProfileSnapshotAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee/employee-profile-snapshot.adapter"
-import type { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
-import type { CompanyResourceWriteResult } from "@/contexts/company/revision/interface/ports/company-resources"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+} from "@open-base/core/company/kernel/domain/errors"
+import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { EmployeeProfileSnapshotAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-profile-snapshot.adapter"
+import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
+import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/interface/ports/company-resources"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 type Context = Readonly<{
   env: CompanyContext["env"]

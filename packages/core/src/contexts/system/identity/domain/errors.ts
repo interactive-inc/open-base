@@ -1,4 +1,4 @@
-import { DomainError } from "@/lib/errors"
+import { DomainError } from "@open-base/core/lib/errors"
 
 export const invalidAccountReasons = Object.freeze([
   "account_closed",

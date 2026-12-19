@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { companyEmployeeProfileSql } from "@/contexts/company/workforce/interface/queries/company-employee-profile-sql"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { companyEmployeeProfileSql } from "@open-base/core/company/workforce/interface/queries/company-employee-profile-sql"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
 import { expect, test } from "vitest"
 

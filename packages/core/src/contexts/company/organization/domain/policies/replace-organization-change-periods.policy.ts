@@ -1,6 +1,6 @@
-import { OrganizationChangeValidationError } from "@/contexts/company/organization/domain/errors"
-import { organizationChangePeriodHasSameOwner } from "@/contexts/company/organization/domain/policies/organization-change-period-has-same-owner.policy"
-import type { OrganizationChangeVersionedPeriod } from "@/contexts/company/organization/domain/definitions/organization-change-versioned-period.definition"
+import { OrganizationChangeValidationError } from "@open-base/core/company/organization/domain/errors"
+import { organizationChangePeriodHasSameOwner } from "@open-base/core/company/organization/domain/policies/organization-change-period-has-same-owner.policy"
+import type { OrganizationChangeVersionedPeriod } from "@open-base/core/company/organization/domain/definitions/organization-change-versioned-period.definition"
 
 export function replaceOrganizationChangePeriods<TPeriod extends OrganizationChangeVersionedPeriod>(
   current: ReadonlyArray<TPeriod>,

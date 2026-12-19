@@ -1,9 +1,9 @@
 import {
   quotationCommandSchema,
   type QuotationCommand,
-} from "@/contexts/commerce/quotation/domain/quotation-command"
-import { QuotationEntity } from "@/contexts/commerce/quotation/domain/entities/quotation.entity"
-import type { QuotationRepository } from "@/contexts/commerce/quotation/infrastructure/repositories/quotation.repository"
+} from "@open-base/core/commerce/quotation/domain/quotation-command"
+import { QuotationEntity } from "@open-base/core/commerce/quotation/domain/entities/quotation.entity"
+import type { QuotationRepository } from "@open-base/core/commerce/quotation/infrastructure/repositories/quotation.repository"
 
 export async function saveQuotation(
   repository: QuotationRepository,

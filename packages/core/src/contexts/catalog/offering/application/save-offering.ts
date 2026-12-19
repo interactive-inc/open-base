@@ -1,9 +1,9 @@
 import {
   offeringCommandSchema,
   type OfferingCommand,
-} from "@/contexts/catalog/offering/domain/offering-command"
-import { OfferingEntity } from "@/contexts/catalog/offering/domain/entities/offering.entity"
-import type { OfferingRepository } from "@/contexts/catalog/offering/infrastructure/repositories/offering.repository"
+} from "@open-base/core/catalog/offering/domain/offering-command"
+import { OfferingEntity } from "@open-base/core/catalog/offering/domain/entities/offering.entity"
+import type { OfferingRepository } from "@open-base/core/catalog/offering/infrastructure/repositories/offering.repository"
 
 export async function saveOffering(
   repository: OfferingRepository,

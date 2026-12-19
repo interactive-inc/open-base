@@ -1,5 +1,5 @@
-import { openCompanyRevisionRepository } from "@/contexts/company/revision/interface/operations/open-company-revision-repository"
-import { OrganizationRevisionProjectionAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/organization-revision-projection.adapter"
+import { openCompanyRevisionRepository } from "@open-base/core/company/revision/interface/operations/open-company-revision-repository"
+import { OrganizationRevisionProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/organization-revision-projection.adapter"
 
 export type CompanyRevisionStorage = Omit<
   Parameters<typeof openCompanyRevisionRepository>[0],

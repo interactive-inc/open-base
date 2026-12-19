@@ -1,12 +1,12 @@
 import {
   zAccountId,
   type AccountId,
-} from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { InvalidSystemWorkflowError } from "@/contexts/system/workflow/domain/errors"
+} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 import {
   proposalDigestSchema,
   type ProposalDigest,
-} from "@/contexts/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+} from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
 import { z } from "zod"
 
 const propsSchema = z

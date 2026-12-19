@@ -2,11 +2,11 @@ import type {
   SystemClockContext,
   SystemD1Context,
   SystemDatabaseContext,
-} from "@/lib/database/execution-context"
-import { matchSystemTotpFactor } from "@/contexts/system/identity/lib/auth/match-system-totp-factor"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { LoginRateLimitAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/login-rate-limit.adapter"
-import { SystemTotpCredentialRepository } from "@/contexts/system/identity/infrastructure/repositories/auth/system-totp-credential.repository"
+} from "@open-base/core/lib/database/execution-context"
+import { matchSystemTotpFactor } from "@open-base/core/system/identity/lib/auth/match-system-totp-factor"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { LoginRateLimitAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/login-rate-limit.adapter"
+import { SystemTotpCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-totp-credential.repository"
 
 type Context = SystemD1Context & SystemDatabaseContext & SystemClockContext
 

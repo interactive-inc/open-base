@@ -1,6 +1,6 @@
-import { SystemPermission } from "@/contexts/system/authorization/domain/catalogs/iam/system-permission.catalog"
-import type { PermissionValue } from "@/contexts/system/authorization/domain/values/iam/permission.value"
-import { evaluateSystemAccessPolicy } from "@/contexts/system/authorization/domain/policies/evaluate-system-access.policy"
+import { SystemPermission } from "@open-base/core/system/authorization/domain/catalogs/iam/system-permission.catalog"
+import type { PermissionValue } from "@open-base/core/system/authorization/domain/values/iam/permission.value"
+import { evaluateSystemAccessPolicy } from "@open-base/core/system/authorization/domain/policies/evaluate-system-access.policy"
 
 /**
  * API が解決した権限集合を、context が特定 scope で判定するための小さな読み取り専用 checker。

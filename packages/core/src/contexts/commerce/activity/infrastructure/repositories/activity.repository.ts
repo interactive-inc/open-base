@@ -1,14 +1,14 @@
-import { readCatalogSnapshot } from "@/lib/d1/read-catalog-snapshot"
+import { readCatalogSnapshot } from "@open-base/core/lib/d1/read-catalog-snapshot"
 import { sql } from "drizzle-orm"
-import { activityCatalogRevisions } from "@/database/schema/commerce/activity/activities"
+import { activityCatalogRevisions } from "@open-base/core/database/schema/commerce/activity/activities"
 import {
   activityCommandSchema,
   type ActivityCommand,
-} from "@/contexts/commerce/activity/domain/activity-command"
-import type { ActivityEntity } from "@/contexts/commerce/activity/domain/entities/activity.entity"
-import { saveCatalogRevision } from "@/lib/d1/save-catalog-revision"
-import { readCatalogRevisions } from "@/lib/d1/read-catalog-revisions"
-import type { CatalogStorageContext, CatalogQuery } from "@/lib/d1/catalog-storage"
+} from "@open-base/core/commerce/activity/domain/activity-command"
+import type { ActivityEntity } from "@open-base/core/commerce/activity/domain/entities/activity.entity"
+import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
+import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
+import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: activityCatalogRevisions, target: "activity" }
 export class ActivityRepository {

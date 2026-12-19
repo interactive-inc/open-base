@@ -1,4 +1,4 @@
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 
 /**
  * 検証済みBearerの発行元と期限。値の取得元で署名・issuer・audienceを検証する。

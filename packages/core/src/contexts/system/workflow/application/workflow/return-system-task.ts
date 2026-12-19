@@ -1,13 +1,13 @@
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import type {
   SystemWorkflowDecisionResult,
   SystemWorkflowWriter,
-} from "@/contexts/system/workflow/domain/definitions/workflow/system-workflow-writer.definition"
-import type { SystemDecisionTaskBundle } from "@/contexts/system/workflow/domain/definitions/workflow/system-decision-task-bundle.definition"
-import { HumanAttestationEntity } from "@/contexts/system/workflow/domain/entities/human-attestation.entity"
-import { InvalidSystemWorkflowError } from "@/contexts/system/workflow/domain/errors"
-import type { ProposalDigest } from "@/contexts/system/workflow/domain/schemas/workflow/system-case-reference.schema"
-import type { SystemCaseId } from "@/contexts/system/workflow/domain/schemas/workflow/system-case.schema"
+} from "@open-base/core/system/workflow/domain/definitions/workflow/system-workflow-writer.definition"
+import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/definitions/workflow/system-decision-task-bundle.definition"
+import { HumanAttestationEntity } from "@open-base/core/system/workflow/domain/entities/human-attestation.entity"
+import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
+import type { ProposalDigest } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+import type { SystemCaseId } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case.schema"
 
 export type ReturnSystemTaskCommand = Readonly<{
   caseId: SystemCaseId

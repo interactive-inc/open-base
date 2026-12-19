@@ -1,10 +1,10 @@
 import { and, eq, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
-import { quotationCatalogRevisions as quotations } from "@/database/schema/commerce/quotation/quotations"
-import { quotationCommandSchema } from "@/contexts/commerce/quotation/domain/quotation-command"
-import { QuotationEntity } from "@/contexts/commerce/quotation/domain/entities/quotation.entity"
-import { batchGuard } from "@/lib/d1/batch-guard"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { quotationCatalogRevisions as quotations } from "@open-base/core/database/schema/commerce/quotation/quotations"
+import { quotationCommandSchema } from "@open-base/core/commerce/quotation/domain/quotation-command"
+import { QuotationEntity } from "@open-base/core/commerce/quotation/domain/entities/quotation.entity"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 export async function readSubmittedQuotation(db: D1Database, id: string, revision: number) {
   const row = await toD1Statement(

@@ -1,5 +1,5 @@
-import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
-import { SystemWorkItemError } from "@/contexts/work/task/domain/errors"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
+import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 
 /** 作業の対象と内容を同じ正規化規則で固定する。 */
 export class SystemWorkDigestValue {

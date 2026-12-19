@@ -1,7 +1,10 @@
 import { and, desc, eq, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
-import type { CatalogRevisionTable, CatalogStorageContext } from "@/lib/d1/catalog-storage"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import type {
+  CatalogRevisionTable,
+  CatalogStorageContext,
+} from "@open-base/core/lib/d1/catalog-storage"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 type Row = Readonly<{ revision: number; snapshot_json: string; recorded_at: string }>
 

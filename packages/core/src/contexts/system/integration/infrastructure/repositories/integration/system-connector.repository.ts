@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { SystemConnectorEntity } from "@/contexts/system/integration/domain/entities/system-connector.entity"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { SystemConnectorEntity } from "@open-base/core/system/integration/domain/entities/system-connector.entity"
 
 export type SystemConnectorWriteResult =
   | Readonly<{ kind: "created"; connector: SystemConnectorEntity }>

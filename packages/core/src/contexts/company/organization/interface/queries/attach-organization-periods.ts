@@ -1,17 +1,17 @@
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { InvalidOrganizationPeriodProjectionError } from "@/contexts/company/organization/domain/errors"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { InvalidOrganizationPeriodProjectionError } from "@open-base/core/company/organization/domain/errors"
 import type {
   OrgAssignmentPeriod,
   OrgResponsibilityPeriod,
   WorkforceScheduleProps,
-} from "@/contexts/company/organization/domain/entities/workforce-schedule.entity"
-import type { WorkforceLifecycleSchedule } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
+} from "@open-base/core/company/organization/domain/entities/workforce-schedule.entity"
+import type { WorkforceLifecycleSchedule } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
 import {
   orgAssignmentTypes,
   type OrgAssignmentType,
-} from "@/contexts/company/workforce/domain/definitions/org-assignment-type.definition"
-import { isOrgResponsibilityType } from "@/contexts/company/workforce/domain/definitions/is-org-responsibility-type.definition"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
+} from "@open-base/core/company/workforce/domain/definitions/org-assignment-type.definition"
+import { isOrgResponsibilityType } from "@open-base/core/company/workforce/domain/definitions/is-org-responsibility-type.definition"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
 
 type PeriodProjectionRow = Readonly<{
   periodId: string

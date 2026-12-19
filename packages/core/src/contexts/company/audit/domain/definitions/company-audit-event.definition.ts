@@ -6,14 +6,14 @@ import {
   type CompanyAuditDetail,
   type CompanyAuditRecord,
   type CompanyAuditSummary,
-} from "@/contexts/company/audit/domain/definitions/company-audit-record.definition"
-import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
+} from "@open-base/core/company/audit/domain/definitions/company-audit-record.definition"
+import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
 import {
   zAccountId,
   type AccountId,
-} from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import { zEmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id-validation.definition"
+} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { zEmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id-validation.definition"
 import { z } from "zod"
 
 export const auditActionSchema = z.enum([

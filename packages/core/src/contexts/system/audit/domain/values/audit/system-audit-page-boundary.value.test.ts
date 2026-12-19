@@ -1,4 +1,4 @@
-import { SystemAuditPageBoundaryValue } from "@/contexts/system/audit/domain/values/audit/system-audit-page-boundary.value"
+import { SystemAuditPageBoundaryValue } from "@open-base/core/system/audit/domain/values/audit/system-audit-page-boundary.value"
 import { describe, expect, test } from "vitest"
 
 const eventId = "0190a001-0000-7000-8000-000000000001"

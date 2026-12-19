@@ -1,4 +1,4 @@
-import type { AccountStatus } from "@/contexts/system/identity/domain/schemas/iam/account-status.schema"
+import type { AccountStatus } from "@open-base/core/system/identity/domain/schemas/iam/account-status.schema"
 
 export type AccountSessionRejection =
   | "account_inactive"

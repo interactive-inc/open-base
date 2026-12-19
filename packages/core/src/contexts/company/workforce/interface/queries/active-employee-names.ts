@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm"
-import { companyEmployeeDirectorySql } from "@/contexts/company/workforce/infrastructure/adapters/employee/lib/company-employee-directory-sql"
+import { companyEmployeeDirectorySql } from "@open-base/core/company/workforce/infrastructure/adapters/employee/lib/company-employee-directory-sql"
 
 /** businessDate の会社営業日に在籍する従業員の名簿を CTE `app_directory` で返す。名簿の閲覧資格と会社範囲は呼出側で検査する。 */
 export function activeEmployeeNames(businessDate: string): SQL {

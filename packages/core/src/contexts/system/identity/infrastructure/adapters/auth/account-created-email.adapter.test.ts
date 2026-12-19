@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { AccountCreatedEmailAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/account-created-email.adapter"
+import { AccountCreatedEmailAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/account-created-email.adapter"
 
 test("buildAccountCreatedEmail: email の HTML 特殊文字をエスケープする", () => {
   const content = AccountCreatedEmailAdapter.build({

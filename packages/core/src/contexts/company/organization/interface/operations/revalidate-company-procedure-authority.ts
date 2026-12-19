@@ -1,4 +1,4 @@
-import { RevalidateCompanyProcedureAuthorityAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/revalidate-company-procedure-authority.adapter"
+import { RevalidateCompanyProcedureAuthorityAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/revalidate-company-procedure-authority.adapter"
 
 /** 手続きの判断資格を再検査する公開境界。 */
 export function revalidateCompanyProcedureAuthority(

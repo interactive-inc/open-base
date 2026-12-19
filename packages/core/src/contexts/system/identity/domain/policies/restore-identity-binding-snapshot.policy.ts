@@ -1,4 +1,4 @@
-import { IdentityBindingEntity } from "@/contexts/system/identity/domain/entities/identity-binding.entity"
+import { IdentityBindingEntity } from "@open-base/core/system/identity/domain/entities/identity-binding.entity"
 
 export type IdentityBindingSnapshot = Readonly<
   Pick<

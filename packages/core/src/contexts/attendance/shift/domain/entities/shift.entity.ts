@@ -1,11 +1,11 @@
-import type { ApprovedSubmission } from "@/contexts/system/workflow/domain/values/approved-submission.value"
+import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import { z } from "zod"
-import { calendarDate } from "@/lib/text/calendar-date"
+import { calendarDate } from "@open-base/core/lib/text/calendar-date"
 import {
   shiftCommandSchema,
   timelineSchema,
   type ShiftCommand,
-} from "@/contexts/attendance/shift/domain/shift-command"
+} from "@open-base/core/attendance/shift/domain/shift-command"
 
 const instant = z.iso.datetime({ precision: 3 })
 export const shiftSnapshotSchema = z.strictObject({

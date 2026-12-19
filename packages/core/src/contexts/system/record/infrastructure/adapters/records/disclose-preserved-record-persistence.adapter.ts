@@ -1,14 +1,14 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
-import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
-import { prepareAttachmentContentReadGuard } from "@/contexts/system/attachment/interface/operations/prepare-attachment-content-read-guard"
-import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
+import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { prepareAttachmentContentReadGuard } from "@open-base/core/system/attachment/interface/operations/prepare-attachment-content-read-guard"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
 import { z } from "zod"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import type { PreservedRecordDisclosurePolicyEntity } from "@/contexts/system/record/domain/entities/preserved-record-disclosure-policy.entity"
-import type { AttachmentProof } from "@/contexts/system/attachment/interface/ports/attachment-proof"
-import { PreservedRecordRepository } from "@/contexts/system/record/infrastructure/repositories/records/preserved-record.repository"
-import { PreservedRecordDisclosurePolicyRepository } from "@/contexts/system/record/infrastructure/repositories/records/preserved-record-disclosure-policy.repository"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { PreservedRecordDisclosurePolicyEntity } from "@open-base/core/system/record/domain/entities/preserved-record-disclosure-policy.entity"
+import type { AttachmentProof } from "@open-base/core/system/attachment/interface/ports/attachment-proof"
+import { PreservedRecordRepository } from "@open-base/core/system/record/infrastructure/repositories/records/preserved-record.repository"
+import { PreservedRecordDisclosurePolicyRepository } from "@open-base/core/system/record/infrastructure/repositories/records/preserved-record-disclosure-policy.repository"
 
 type Context = SystemD1Context &
   Readonly<{ assertions: readonly [D1PreparedStatement, ...D1PreparedStatement[]] }>

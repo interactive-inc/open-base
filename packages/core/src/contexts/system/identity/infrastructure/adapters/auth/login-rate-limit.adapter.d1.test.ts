@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, vi, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1"
-import type { SystemClockContext, SystemDatabaseContext } from "@/lib/database/execution-context"
-import { LoginRateLimitAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/login-rate-limit.adapter"
-import * as schema from "@/database/schema/system/identity/system-core"
+import type {
+  SystemClockContext,
+  SystemDatabaseContext,
+} from "@open-base/core/lib/database/execution-context"
+import { LoginRateLimitAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/login-rate-limit.adapter"
+import * as schema from "@open-base/core/database/schema/system/identity/system-core"
 
 // 同じD1を使う複数のインスタンスで、試行回数の上限と集計期間の境界を検証する。
 const WINDOW_MS = 15 * 60 * 1000

@@ -1,8 +1,8 @@
-import type { HumanAttestationEntity } from "@/contexts/system/workflow/domain/entities/human-attestation.entity"
-import type { ProposalEntity } from "@/contexts/system/workflow/domain/entities/proposal.entity"
-import type { SystemCaseEntity } from "@/contexts/system/workflow/domain/entities/system-case.entity"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import type { SystemDecisionTaskBundle } from "@/contexts/system/workflow/domain/definitions/workflow/system-decision-task-bundle.definition"
+import type { HumanAttestationEntity } from "@open-base/core/system/workflow/domain/entities/human-attestation.entity"
+import type { ProposalEntity } from "@open-base/core/system/workflow/domain/entities/proposal.entity"
+import type { SystemCaseEntity } from "@open-base/core/system/workflow/domain/entities/system-case.entity"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/definitions/workflow/system-decision-task-bundle.definition"
 
 export type SystemWorkflowDecisionPersistence = Readonly<{
   attestation: HumanAttestationEntity

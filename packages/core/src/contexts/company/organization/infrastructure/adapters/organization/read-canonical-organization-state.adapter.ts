@@ -1,16 +1,16 @@
-import { CompanyReportingRelationsReadAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/company-reporting-relations-read.adapter"
-import { ReadOrganizationWorkforceState } from "@/contexts/company/organization/lib/workforce/read-organization-workforce-state"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
-import { OrganizationUnitReadAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
-import { OrganizationWorkforceSnapshotAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-workforce-snapshot.adapter"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
+import { CompanyReportingRelationsReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/company-reporting-relations-read.adapter"
+import { ReadOrganizationWorkforceState } from "@open-base/core/company/organization/lib/workforce/read-organization-workforce-state"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import { OrganizationUnitReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
+import { OrganizationWorkforceSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-workforce-snapshot.adapter"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
 import {
   CompanyConflictError,
   CompanyUnavailableError,
   CompanyUnexpectedError,
-} from "@/contexts/company/kernel/domain/errors"
-import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
+} from "@open-base/core/company/kernel/domain/errors"
+import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
 
 /** 既存App向けに、会社営業日時点の検証済みcanonical Company snapshotを一度だけ読む。 */
 async function readCanonicalOrganizationState(c: CompanyContext, asOf?: CalendarDate) {

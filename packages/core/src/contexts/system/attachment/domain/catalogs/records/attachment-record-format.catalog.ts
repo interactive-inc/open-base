@@ -1,4 +1,4 @@
-import { ATTACHMENT_MAX_BYTE_SIZE } from "@/contexts/system/attachment/domain/catalogs/attachments/attachment-content.catalog"
+import { ATTACHMENT_MAX_BYTE_SIZE } from "@open-base/core/system/attachment/domain/catalogs/attachments/attachment-content.catalog"
 
 export const ATTACHMENT_RECORD_FORMAT_ID = "system-attachment-record"
 export const ATTACHMENT_RECORD_MAGIC = "ATF1"

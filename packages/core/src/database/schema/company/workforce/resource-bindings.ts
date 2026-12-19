@@ -8,13 +8,13 @@ import {
   text,
   unique,
 } from "drizzle-orm/sqlite-core"
-import { systemAccounts } from "@/database/schema/system/identity/system-core"
-import { employees } from "@/database/schema/company/workforce/employee"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { employees } from "@open-base/core/database/schema/company/workforce/employee"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 import {
   companyResourceHeads,
   companyCommandReceipts,
-} from "@/database/schema/company/revision/journal"
+} from "@open-base/core/database/schema/company/revision/journal"
 
 export const companyWorkforceResourceBindings = sqliteTable(
   "company_workforce_resource_bindings",

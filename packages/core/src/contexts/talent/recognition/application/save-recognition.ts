@@ -1,9 +1,9 @@
-import { RecognitionEntity } from "@/contexts/talent/recognition/domain/entities/recognition.entity"
+import { RecognitionEntity } from "@open-base/core/talent/recognition/domain/entities/recognition.entity"
 import {
   recognitionCommandSchema,
   type RecognitionCommand,
-} from "@/contexts/talent/recognition/domain/recognition-command"
-import type { RecognitionRepository } from "@/contexts/talent/recognition/infrastructure/repositories/recognition.repository"
+} from "@open-base/core/talent/recognition/domain/recognition-command"
+import type { RecognitionRepository } from "@open-base/core/talent/recognition/infrastructure/repositories/recognition.repository"
 
 export async function saveRecognition(
   repository: RecognitionRepository,

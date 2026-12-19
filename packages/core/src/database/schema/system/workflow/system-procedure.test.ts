@@ -1,8 +1,8 @@
-import { readColumnNames, readSchemaSql } from "@/lib/database/schema.test-support"
+import { readColumnNames, readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { describe, expect, test } from "vitest"
 import { DatabaseSync } from "node:sqlite"
 import { getTableConfig } from "drizzle-orm/sqlite-core"
-import { systemProcedureSchema } from "@/database/schema/system/workflow/system-procedure"
+import { systemProcedureSchema } from "@open-base/core/database/schema/system/workflow/system-procedure"
 import { readReleasedSystemMigration } from "@system/test/read-released-system-migration.test-support"
 import { expectReleasedSystemSchema } from "@system/test/expect-released-system-schema.test-support"
 

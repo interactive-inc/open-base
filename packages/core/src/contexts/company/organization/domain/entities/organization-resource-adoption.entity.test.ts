@@ -1,12 +1,12 @@
 import { expect, test } from "vitest"
-import { OrganizationResourceAdoptionEntity } from "@/contexts/company/organization/domain/entities/organization-resource-adoption.entity"
-import type { OrganizationResourceAdoptionInput } from "@/contexts/company/organization/domain/entities/organization-resource-adoption.entity"
-import { OrganizationResourceAdoptionSnapshotValue } from "@/contexts/company/organization/domain/values/organization-resource-adoption-snapshot.value"
-import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
-import { companyOperationId } from "@/contexts/company/kernel/domain/definitions/company-operation-id.definition"
-import { COMPANY_ROOT_ORGANIZATION_UNIT_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { OrganizationResourceAdoptionEntity } from "@open-base/core/company/organization/domain/entities/organization-resource-adoption.entity"
+import type { OrganizationResourceAdoptionInput } from "@open-base/core/company/organization/domain/entities/organization-resource-adoption.entity"
+import { OrganizationResourceAdoptionSnapshotValue } from "@open-base/core/company/organization/domain/values/organization-resource-adoption-snapshot.value"
+import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
+import { companyOperationId } from "@open-base/core/company/kernel/domain/definitions/company-operation-id.definition"
+import { COMPANY_ROOT_ORGANIZATION_UNIT_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 async function adopt(
   isInitialization: boolean,

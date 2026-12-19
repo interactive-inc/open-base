@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { personnelActions } from "@/database/schema/company/personnel/employee-lifecycle"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { personnelActions } from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
 
 type Context = D1Database
 

@@ -1,32 +1,32 @@
-import { openAccountDirectory } from "@/contexts/system/identity/interface/operations/open-account-directory"
-import { readWorkforceBaselineStates } from "@/contexts/company/workforce/interface/operations/read-workforce-baseline-states"
-import { openCompanyAccountEmployeeLinksRead } from "@/contexts/company/profile/interface/operations/open-company-account-employee-links-read"
-import { openEmployeeLifecycle } from "@/contexts/company/organization/interface/operations/open-employee-lifecycle"
-import { companyEmployeeProfileSql } from "@/contexts/company/workforce/interface/queries/company-employee-profile-sql"
-import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
+import { openAccountDirectory } from "@open-base/core/system/identity/interface/operations/open-account-directory"
+import { readWorkforceBaselineStates } from "@open-base/core/company/workforce/interface/operations/read-workforce-baseline-states"
+import { openCompanyAccountEmployeeLinksRead } from "@open-base/core/company/profile/interface/operations/open-company-account-employee-links-read"
+import { openEmployeeLifecycle } from "@open-base/core/company/organization/interface/operations/open-employee-lifecycle"
+import { companyEmployeeProfileSql } from "@open-base/core/company/workforce/interface/queries/company-employee-profile-sql"
+import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
 import type {
   WorkforceSnapshotReadPort,
   WorkforceSnapshotReadResult,
-} from "@/contexts/company/organization/domain/definitions/organization-change.definition"
-import { toWorkforceLifecycleSchedules } from "@/contexts/company/workforce/domain/policies/to-workforce-lifecycle-schedules.policy"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
-import type { WorkforceLifecycleSchedule } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
+} from "@open-base/core/company/organization/domain/definitions/organization-change.definition"
+import { toWorkforceLifecycleSchedules } from "@open-base/core/company/workforce/domain/policies/to-workforce-lifecycle-schedules.policy"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
+import type { WorkforceLifecycleSchedule } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
 import {
   attachOrganizationPeriods,
   type OrgAssignmentProjectionRow,
   type OrgResponsibilityProjectionRow,
-} from "@/contexts/company/organization/interface/queries/attach-organization-periods"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/organization/interface/queries/attach-organization-periods"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 import { sql } from "drizzle-orm"
 import {
   organizationAssignmentPeriodVersions,
   organizationResponsibilityPeriodVersions,
-} from "@/database/schema/company/organization/organization"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+} from "@open-base/core/database/schema/company/organization/organization"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 type EmployeeRow = Readonly<{
   id: EmployeeId

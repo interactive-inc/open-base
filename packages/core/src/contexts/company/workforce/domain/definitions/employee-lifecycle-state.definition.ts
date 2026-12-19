@@ -1,10 +1,10 @@
-import type { LifecycleEmployeeStatus } from "@/contexts/company/workforce/domain/definitions/lifecycle-employee-status.definition"
+import type { LifecycleEmployeeStatus } from "@open-base/core/company/workforce/domain/definitions/lifecycle-employee-status.definition"
 import type {
   EmployeeId,
   EmploymentId,
   OrganizationUnitId,
   WorkforcePeriodId,
-} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 export type LifecycleAssignmentState = {
   periodId: WorkforcePeriodId

@@ -1,13 +1,13 @@
 import { testLiteralId } from "@/lib/system/test/system-test-id.test-support"
 import { expect, test } from "vitest"
-import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { ResponsibilityResourceConnectionValue } from "@/contexts/company/organization/domain/values/responsibility-resource-connection.value"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import { restoreOrgResponsibilityType } from "@/contexts/company/workforce/domain/definitions/restore-org-responsibility-type.definition"
-import type { OrgResponsibilityPeriod } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { ResponsibilityResourceConnectionValue } from "@open-base/core/company/organization/domain/values/responsibility-resource-connection.value"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { restoreOrgResponsibilityType } from "@open-base/core/company/workforce/domain/definitions/restore-org-responsibility-type.definition"
+import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const source = {
   employeeId: restoreWorkforceId("employee", testLiteralId("employee:1")),

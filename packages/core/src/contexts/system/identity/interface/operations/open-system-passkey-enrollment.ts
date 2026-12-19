@@ -1,4 +1,4 @@
-import { SystemPasskeyEnrollmentAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/system-passkey-enrollment.adapter"
+import { SystemPasskeyEnrollmentAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-passkey-enrollment.adapter"
 
 export type SystemPasskeyEnrollmentPort = Pick<SystemPasskeyEnrollmentAdapter, "prepare">
 

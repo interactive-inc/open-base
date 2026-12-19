@@ -1,31 +1,31 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
-import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
-import { openCompanyResponsibilityJournal } from "@/contexts/company/organization/interface/operations/open-company-responsibility-journal"
-import { openCompanyResourceJournal } from "@/contexts/company/revision/interface/operations/open-company-resource-journal"
-import { openCompanyEmploymentResourceProjection } from "@/contexts/company/employment/interface/operations/open-company-employment-resource-projection"
-import type { OrgResponsibilityPeriod } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
-import type { OrgResponsibilityPeriod as LifecycleResponsibilityPeriod } from "@/contexts/company/kernel/domain/definitions/lifecycle-schedule.definition"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { toWorkforceResponsibilityType } from "@/contexts/company/workforce/domain/definitions/to-workforce-responsibility-type.definition"
-import type { PersonnelActionPersistenceProps } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/lib/personnel-action-persistence-props"
-import type { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
-import { CompanyEmploymentDependentChangeValue } from "@/contexts/company/employment/domain/values/company-employment-dependent-change.value"
-import { CompanyEmploymentJournalAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/company-employment-journal.adapter"
-import { CompanyAssignmentJournalAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/company-assignment-journal.adapter"
-import { CompanyPersonnelReportingJournalAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/company-personnel-reporting-journal.adapter"
+import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
+import { openCompanyResponsibilityJournal } from "@open-base/core/company/organization/interface/operations/open-company-responsibility-journal"
+import { openCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
+import { openCompanyEmploymentResourceProjection } from "@open-base/core/company/employment/interface/operations/open-company-employment-resource-projection"
+import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
+import type { OrgResponsibilityPeriod as LifecycleResponsibilityPeriod } from "@open-base/core/company/kernel/domain/definitions/lifecycle-schedule.definition"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { toWorkforceResponsibilityType } from "@open-base/core/company/workforce/domain/definitions/to-workforce-responsibility-type.definition"
+import type { PersonnelActionPersistenceProps } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/lib/personnel-action-persistence-props"
+import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
+import { CompanyEmploymentDependentChangeValue } from "@open-base/core/company/employment/domain/values/company-employment-dependent-change.value"
+import { CompanyEmploymentJournalAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/company-employment-journal.adapter"
+import { CompanyAssignmentJournalAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/company-assignment-journal.adapter"
+import { CompanyPersonnelReportingJournalAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/company-personnel-reporting-journal.adapter"
 import {
   CompanyConflictError,
   CompanyResourceValidationError,
   CompanyOperationError,
   CompanyUnexpectedError,
   CompanyValidationError,
-} from "@/contexts/company/kernel/domain/errors"
+} from "@open-base/core/company/kernel/domain/errors"
 import { drizzle } from "drizzle-orm/d1"
-import type { PersonnelActionSummary } from "@/contexts/company/personnel/domain/definitions/personnel-action-summary.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import type { PersonnelActionSummary } from "@open-base/core/company/personnel/domain/definitions/personnel-action-summary.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 type Context = D1Database
 

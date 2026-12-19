@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest"
-import { PermissionValue } from "@/contexts/system/authorization/domain/values/iam/permission.value"
-import { createScopedPermissionChecker } from "@/contexts/system/authorization/domain/policies/scoped-permission.policy"
+import { PermissionValue } from "@open-base/core/system/authorization/domain/values/iam/permission.value"
+import { createScopedPermissionChecker } from "@open-base/core/system/authorization/domain/policies/scoped-permission.policy"
 
 const read = PermissionValue.known("resource:read")
 const write = PermissionValue.known("resource:write")

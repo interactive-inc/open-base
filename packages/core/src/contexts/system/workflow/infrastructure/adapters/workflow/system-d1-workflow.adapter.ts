@@ -1,14 +1,14 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { abortWhenPreviousStatementChangedNoRows } from "@/lib/database/abort-when-previous-statement-changed-no-rows"
-import { isAbortedByGuard } from "@/lib/database/is-aborted-by-guard"
-import type { SystemDecisionTaskBundle } from "@/contexts/system/workflow/domain/definitions/workflow/system-decision-task-bundle.definition"
-import type { SystemD1Context } from "@/lib/database/execution-context"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
+import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
+import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/definitions/workflow/system-decision-task-bundle.definition"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 import type {
   SystemWorkflowDecisionPersistence,
   SystemWorkflowDecisionResult,
   SystemWorkflowWriter,
-} from "@/contexts/system/workflow/domain/definitions/workflow/system-workflow-writer.definition"
+} from "@open-base/core/system/workflow/domain/definitions/workflow/system-workflow-writer.definition"
 
 type DecisionStateRow = Readonly<{
   case_status: "pending" | "approved" | "rejected" | "returned"

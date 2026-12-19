@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { SystemCredentialIssuanceAuthorityAdapter } from "@/contexts/system/identity/infrastructure/adapters/identity/system-credential-issuance-authority.adapter"
+import { SystemCredentialIssuanceAuthorityAdapter } from "@open-base/core/system/identity/infrastructure/adapters/identity/system-credential-issuance-authority.adapter"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
 

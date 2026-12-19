@@ -1,10 +1,10 @@
-import { OrderEntity } from "@/contexts/commerce/order/domain/entities/order.entity"
+import { OrderEntity } from "@open-base/core/commerce/order/domain/entities/order.entity"
 import {
   orderCommandSchema,
   type OrderCommand,
-} from "@/contexts/commerce/order/domain/order-command"
-import type { ApprovalEvidence } from "@/contexts/commerce/order/domain/approval"
-import type { OrderRepository } from "@/contexts/commerce/order/infrastructure/repositories/order.repository"
+} from "@open-base/core/commerce/order/domain/order-command"
+import type { ApprovalEvidence } from "@open-base/core/commerce/order/domain/approval"
+import type { OrderRepository } from "@open-base/core/commerce/order/infrastructure/repositories/order.repository"
 
 export async function saveOrder(
   repository: OrderRepository,

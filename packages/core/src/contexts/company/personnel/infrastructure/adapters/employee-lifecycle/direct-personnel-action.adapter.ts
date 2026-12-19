@@ -1,44 +1,44 @@
-import { validateOrganizationChange } from "@/contexts/company/organization/interface/operations/validate-organization-change"
-import { openOrganizationWorkforceSnapshot } from "@/contexts/company/organization/interface/operations/open-organization-workforce-snapshot"
-import { openOrganizationUnits } from "@/contexts/company/organization/interface/operations/open-organization-units"
-import { validatePersonnelPositionReference } from "@/contexts/company/personnel/domain/policies/validate-personnel-position-reference.policy"
+import { validateOrganizationChange } from "@open-base/core/company/organization/interface/operations/validate-organization-change"
+import { openOrganizationWorkforceSnapshot } from "@open-base/core/company/organization/interface/operations/open-organization-workforce-snapshot"
+import { openOrganizationUnits } from "@open-base/core/company/organization/interface/operations/open-organization-units"
+import { validatePersonnelPositionReference } from "@open-base/core/company/personnel/domain/policies/validate-personnel-position-reference.policy"
 import type {
   LifecycleSchedule,
   LifecycleVersionMutation,
-} from "@/contexts/company/kernel/domain/definitions/lifecycle-schedule.definition"
+} from "@open-base/core/company/kernel/domain/definitions/lifecycle-schedule.definition"
 import {
   projectPersonnelAction,
   type PersonnelActionProjection,
-} from "@/contexts/company/personnel/domain/policies/project-personnel-action.policy"
-import type { PersonnelActionInput } from "@/contexts/company/personnel/domain/definitions/lifecycle-types.definition"
-import { fingerprintPersonnelAction } from "@/contexts/company/personnel/domain/definitions/fingerprint-personnel-action.definition"
+} from "@open-base/core/company/personnel/domain/policies/project-personnel-action.policy"
+import type { PersonnelActionInput } from "@open-base/core/company/personnel/domain/definitions/lifecycle-types.definition"
+import { fingerprintPersonnelAction } from "@open-base/core/company/personnel/domain/definitions/fingerprint-personnel-action.definition"
 import type {
   OrganizationChangeSet,
   WorkforceSnapshotReadPort,
-} from "@/contexts/company/organization/domain/definitions/organization-change.definition"
-import { toWorkforceLifecycleSchedules } from "@/contexts/company/workforce/domain/policies/to-workforce-lifecycle-schedules.policy"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { toWorkforceResponsibilityType } from "@/contexts/company/workforce/domain/definitions/to-workforce-responsibility-type.definition"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import { openEmployeeLifecycle } from "@/contexts/company/organization/interface/operations/open-employee-lifecycle"
+} from "@open-base/core/company/organization/domain/definitions/organization-change.definition"
+import { toWorkforceLifecycleSchedules } from "@open-base/core/company/workforce/domain/policies/to-workforce-lifecycle-schedules.policy"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { toWorkforceResponsibilityType } from "@open-base/core/company/workforce/domain/definitions/to-workforce-responsibility-type.definition"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import { openEmployeeLifecycle } from "@open-base/core/company/organization/interface/operations/open-employee-lifecycle"
 import {
   PersonnelActionAdapter,
   type PersonnelActionRecord,
-} from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action.adapter"
+} from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action.adapter"
 import {
   CompanyOperationError,
   CompanyConflictError,
   CompanyForbiddenError,
   CompanyUnavailableError,
   CompanyValidationError,
-} from "@/contexts/company/kernel/domain/errors"
-import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
+} from "@open-base/core/company/kernel/domain/errors"
+import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
 import { z } from "zod"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import type { DirectPersonnelActionCommand } from "@/contexts/company/personnel/domain/definitions/direct-personnel-action-command.definition"
-import { PersonnelActionPersistenceAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-persistence.adapter"
-import type { PersonnelActionPersistenceProps } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/lib/personnel-action-persistence-props"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import type { DirectPersonnelActionCommand } from "@open-base/core/company/personnel/domain/definitions/direct-personnel-action-command.definition"
+import { PersonnelActionPersistenceAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-persistence.adapter"
+import type { PersonnelActionPersistenceProps } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/lib/personnel-action-persistence-props"
 
 type Context = CompanyContext
 

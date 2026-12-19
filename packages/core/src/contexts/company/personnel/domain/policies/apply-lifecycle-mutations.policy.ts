@@ -1,10 +1,10 @@
-import { latestVisiblePeriods } from "@/contexts/company/workforce/domain/definitions/latest-visible-periods.definition"
+import { latestVisiblePeriods } from "@open-base/core/company/workforce/domain/definitions/latest-visible-periods.definition"
 import type {
   LifecyclePeriodBase,
   LifecycleSchedule,
   LifecycleVersionMutation,
-} from "@/contexts/company/kernel/domain/definitions/lifecycle-schedule.definition"
-import { normalizeLifecycleSchedule } from "@/contexts/company/workforce/domain/definitions/normalize-lifecycle-schedule.definition"
+} from "@open-base/core/company/kernel/domain/definitions/lifecycle-schedule.definition"
+import { normalizeLifecycleSchedule } from "@open-base/core/company/workforce/domain/definitions/normalize-lifecycle-schedule.definition"
 
 function applyPeriodMutation<T extends LifecyclePeriodBase>(
   periods: ReadonlyArray<T>,

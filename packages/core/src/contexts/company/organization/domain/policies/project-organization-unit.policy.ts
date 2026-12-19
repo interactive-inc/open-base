@@ -1,10 +1,10 @@
 import {
   organizationUnitKinds,
   type OrganizationUnitPeriod,
-} from "@/contexts/company/organization/domain/values/organization-structure.value"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
-import type { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
+} from "@open-base/core/company/organization/domain/values/organization-structure.value"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
+import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 
 export function projectOrganizationUnit(
   resource: ResourceRevisionValue,

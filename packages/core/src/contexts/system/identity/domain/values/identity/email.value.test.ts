@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { EmailValue } from "@/contexts/system/identity/domain/values/identity/email.value"
+import { EmailValue } from "@open-base/core/system/identity/domain/values/identity/email.value"
 
 describe("EmailValue", () => {
   test("前後空白を除去し小文字化する", () => {

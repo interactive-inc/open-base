@@ -1,20 +1,20 @@
 import {
   restoreHumanAttestationSnapshot,
   type HumanAttestationSnapshot,
-} from "@/contexts/system/workflow/domain/policies/restore-human-attestation-snapshot.policy"
-import { restoreDecisionTaskSnapshot } from "@/contexts/system/workflow/domain/policies/restore-decision-task-snapshot.policy"
-import { openSystemProposals } from "@/contexts/system/workflow/interface/operations/open-system-proposals"
-import { prepareSystemCaseReadGuard } from "@/contexts/system/workflow/interface/operations/prepare-system-case-read-guard"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import type { PreservedRecordExecutionProofValue } from "@/contexts/system/record/domain/values/records/preserved-record-execution-proof.value"
-import { PreservedRecordDisclosureDeniedError } from "@/contexts/system/record/domain/errors"
-import { canReadSystemProposalHistory } from "@/contexts/system/workflow/domain/policies/can-read-system-proposal-history.policy"
-import { SystemFeaturePermission } from "@/contexts/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { PreparePreservedRecordAttestationsAdapter } from "@/contexts/system/record/infrastructure/adapters/records/prepare-preserved-record-attestations.adapter"
-import { PreparePreservedRecordCandidatesAdapter } from "@/contexts/system/record/infrastructure/adapters/records/prepare-preserved-record-candidates.adapter"
-import { PreparePreservedRecordDelegationsAdapter } from "@/contexts/system/record/infrastructure/adapters/records/prepare-preserved-record-delegations.adapter"
-import { PreparePreservedRecordTasksAdapter } from "@/contexts/system/record/infrastructure/adapters/records/prepare-preserved-record-tasks.adapter"
+} from "@open-base/core/system/workflow/domain/policies/restore-human-attestation-snapshot.policy"
+import { restoreDecisionTaskSnapshot } from "@open-base/core/system/workflow/domain/policies/restore-decision-task-snapshot.policy"
+import { openSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { prepareSystemCaseReadGuard } from "@open-base/core/system/workflow/interface/operations/prepare-system-case-read-guard"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { PreservedRecordExecutionProofValue } from "@open-base/core/system/record/domain/values/records/preserved-record-execution-proof.value"
+import { PreservedRecordDisclosureDeniedError } from "@open-base/core/system/record/domain/errors"
+import { canReadSystemProposalHistory } from "@open-base/core/system/workflow/domain/policies/can-read-system-proposal-history.policy"
+import { SystemFeaturePermission } from "@open-base/core/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { PreparePreservedRecordAttestationsAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/prepare-preserved-record-attestations.adapter"
+import { PreparePreservedRecordCandidatesAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/prepare-preserved-record-candidates.adapter"
+import { PreparePreservedRecordDelegationsAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/prepare-preserved-record-delegations.adapter"
+import { PreparePreservedRecordTasksAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/prepare-preserved-record-tasks.adapter"
 
 type Context = SystemD1Context
 type Input = Readonly<{

@@ -1,6 +1,6 @@
-import { CompanyTimeZoneError } from "@/contexts/company/workforce/domain/errors"
-import { type CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
-import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
+import { CompanyTimeZoneError } from "@open-base/core/company/workforce/domain/errors"
+import { type CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
 
 /** UTC instant と会社タイムゾーンから Company の営業日を解決する。 */
 export function resolveCompanyBusinessDate(props: {

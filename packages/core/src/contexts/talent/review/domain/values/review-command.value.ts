@@ -3,7 +3,7 @@ import {
   goalSchema,
   assessmentSchema,
   selfAssessmentSchema,
-} from "@/contexts/talent/review/domain/entities/review-sheet.entity"
+} from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
 
 const common = {
   expected_revision: z.number().int().positive(),

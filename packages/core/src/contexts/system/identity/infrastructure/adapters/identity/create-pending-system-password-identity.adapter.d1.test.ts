@@ -1,6 +1,6 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { passwordResetTokenHashSchema } from "@/contexts/system/identity/domain/schemas/auth/password-reset-token-hash.schema"
-import { CreatePendingSystemPasswordIdentityAdapter } from "@/contexts/system/identity/infrastructure/adapters/identity/create-pending-system-password-identity.adapter"
+import { passwordResetTokenHashSchema } from "@open-base/core/system/identity/domain/schemas/auth/password-reset-token-hash.schema"
+import { CreatePendingSystemPasswordIdentityAdapter } from "@open-base/core/system/identity/infrastructure/adapters/identity/create-pending-system-password-identity.adapter"
 import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
 import { describe, expect, test } from "vitest"
 

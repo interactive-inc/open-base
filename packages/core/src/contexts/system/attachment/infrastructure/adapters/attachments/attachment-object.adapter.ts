@@ -1,6 +1,6 @@
-import type { AttachmentBytes } from "@/contexts/system/attachment/domain/definitions/attachments/attachment-bytes.definition"
-import { SystemAttachmentError } from "@/contexts/system/attachment/domain/errors"
-import type { SystemAttachmentStorageContext } from "@/contexts/system/identity/configuration/system-context"
+import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-bytes.definition"
+import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/configuration/system-context"
 
 type Context = SystemAttachmentStorageContext
 

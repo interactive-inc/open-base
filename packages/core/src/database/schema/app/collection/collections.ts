@@ -1,8 +1,8 @@
-import { systemAuditEvents } from "@/database/schema/system/audit/audit"
+import { systemAuditEvents } from "@open-base/core/database/schema/system/audit/audit"
 import {
   systemPrincipals,
   systemMachineCredentials,
-} from "@/database/schema/system/identity/system-principal"
+} from "@open-base/core/database/schema/system/identity/system-principal"
 import {
   sqliteTable,
   text,
@@ -13,9 +13,9 @@ import {
   index,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core"
-import { companyOrganizations } from "@/database/schema/company/revision/journal"
-import { employees } from "@/database/schema/company/workforce/employee"
-import { systemAccounts } from "@/database/schema/system/identity/system-core"
+import { companyOrganizations } from "@open-base/core/database/schema/company/revision/journal"
+import { employees } from "@open-base/core/database/schema/company/workforce/employee"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
 
 export const collectionEvents = sqliteTable(
   "collection_events",

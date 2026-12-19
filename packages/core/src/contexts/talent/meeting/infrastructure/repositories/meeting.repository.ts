@@ -1,14 +1,14 @@
 import { sql } from "drizzle-orm"
-import { meetingCatalogRevisions } from "@/database/schema/talent/meeting/meetings"
+import { meetingCatalogRevisions } from "@open-base/core/database/schema/talent/meeting/meetings"
 import {
   meetingSnapshotSchema,
   type MeetingSnapshot,
   type MeetingEntity,
-} from "@/contexts/talent/meeting/domain/entities/meeting.entity"
-import { loadEmployeeRevision } from "@/lib/d1/load-employee-revision"
-import { readCatalogRevisions } from "@/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@/lib/d1/save-catalog-revision"
-import type { CatalogStorageContext, CatalogQuery } from "@/lib/d1/catalog-storage"
+} from "@open-base/core/talent/meeting/domain/entities/meeting.entity"
+import { loadEmployeeRevision } from "@open-base/core/lib/d1/load-employee-revision"
+import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
+import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
+import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: meetingCatalogRevisions, target: "meeting" }
 export class MeetingRepository {

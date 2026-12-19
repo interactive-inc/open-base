@@ -1,9 +1,9 @@
-import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
-import type { LifecycleSchedule } from "@/contexts/company/kernel/domain/definitions/lifecycle-schedule.definition"
-import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/definitions/lifecycle-schedule.definition"
+import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
 
 type Props = Readonly<{
   employeeId: string

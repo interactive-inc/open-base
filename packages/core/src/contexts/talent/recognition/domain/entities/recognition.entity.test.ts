@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { RecognitionEntity } from "@/contexts/talent/recognition/domain/entities/recognition.entity"
+import { RecognitionEntity } from "@open-base/core/talent/recognition/domain/entities/recognition.entity"
 
 test("月をまたぐ取消は元の付与月と宛先を保持する", () => {
   const sender = crypto.randomUUID()

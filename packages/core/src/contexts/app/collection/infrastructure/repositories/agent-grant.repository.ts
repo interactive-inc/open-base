@@ -1,13 +1,13 @@
-import { AgentGrantEntity } from "@/contexts/app/collection/domain/entities/agent-grant.entity"
-import { grantOperations } from "@/contexts/app/collection/domain/definitions/agent-grant.definition"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { AgentGrantEntity } from "@open-base/core/app/collection/domain/entities/agent-grant.entity"
+import { grantOperations } from "@open-base/core/app/collection/domain/definitions/agent-grant.definition"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import {
   collectionAgentGrants,
   collectionAgentRevocations,
   collectionFields,
   collectionPublications,
-} from "@/database/schema/app/collection/collections"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+} from "@open-base/core/database/schema/app/collection/collections"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 
 type LiveGrant = Readonly<{

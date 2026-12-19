@@ -2,7 +2,7 @@ import {
   ApplicationBadRequestError,
   ApplicationForbiddenError,
   ApplicationNotFoundError,
-} from "@/contexts/system/identity/application/errors"
+} from "@open-base/core/system/identity/application/errors"
 import { expect, test } from "vitest"
 
 test("application errors preserve HTTP status, response body, layer, and cause", () => {

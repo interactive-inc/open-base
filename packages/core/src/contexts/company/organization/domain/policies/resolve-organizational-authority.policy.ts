@@ -1,14 +1,14 @@
-import { isOrganizationalAuthorityStateEligible } from "@/contexts/company/organization/domain/policies/is-organizational-authority-state-eligible.policy"
-import type { OrganizationalAuthorityError } from "@/contexts/company/organization/domain/errors"
+import { isOrganizationalAuthorityStateEligible } from "@open-base/core/company/organization/domain/policies/is-organizational-authority-state-eligible.policy"
+import type { OrganizationalAuthorityError } from "@open-base/core/company/organization/domain/errors"
 import type {
   OrganizationalAuthorityCandidate,
   OrganizationalAuthorityProjection,
   OrganizationalAuthorityResolution,
-} from "@/contexts/company/organization/domain/definitions/organizational-authority.definition"
-import { resolveOrganizationalAuthorityCriterion } from "@/contexts/company/organization/domain/policies/resolve-organizational-authority-criterion.policy"
-import { validateOrganizationalAuthorityProjection } from "@/contexts/company/organization/domain/policies/validate-organizational-authority-projection.policy"
-import type { AccountEmployeeLink } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/organization/domain/definitions/organizational-authority.definition"
+import { resolveOrganizationalAuthorityCriterion } from "@open-base/core/company/organization/domain/policies/resolve-organizational-authority-criterion.policy"
+import { validateOrganizationalAuthorityProjection } from "@open-base/core/company/organization/domain/policies/validate-organizational-authority-projection.policy"
+import type { AccountEmployeeLink } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 /** Companyの固定済みWorkforce projectionだけから組織上の判断候補を解決する。 */
 export function resolveOrganizationalAuthority(

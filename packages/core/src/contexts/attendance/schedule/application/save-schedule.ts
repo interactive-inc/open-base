@@ -1,10 +1,10 @@
-import type { ApprovedSubmission } from "@/contexts/system/workflow/domain/values/approved-submission.value"
-import { ScheduleEntity } from "@/contexts/attendance/schedule/domain/entities/schedule.entity"
+import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import { ScheduleEntity } from "@open-base/core/attendance/schedule/domain/entities/schedule.entity"
 import {
   scheduleCommandSchema,
   type ScheduleCommand,
-} from "@/contexts/attendance/schedule/domain/schedule-command"
-import type { ScheduleRepository } from "@/contexts/attendance/schedule/infrastructure/repositories/schedule.repository"
+} from "@open-base/core/attendance/schedule/domain/schedule-command"
+import type { ScheduleRepository } from "@open-base/core/attendance/schedule/infrastructure/repositories/schedule.repository"
 
 export async function saveSchedule(
   repository: ScheduleRepository,

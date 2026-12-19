@@ -1,10 +1,10 @@
-import { consumeExecutionAuthorization } from "@/contexts/system/workflow/domain/policies/consume-execution-authorization.policy"
-import { type ExecutionAuthorizationSnapshot } from "@/contexts/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
-import { restoreAuditEvent } from "@/contexts/system/audit/domain/policies/restore-audit-event.policy"
-import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { consumeExecutionAuthorization } from "@open-base/core/system/workflow/domain/policies/consume-execution-authorization.policy"
+import { type ExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
+import { restoreAuditEvent } from "@open-base/core/system/audit/domain/policies/restore-audit-event.policy"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
 import { z } from "zod"
-import type { RecordRetirementProposalValue } from "@/contexts/system/record/domain/values/records/record-retirement-proposal.value"
+import type { RecordRetirementProposalValue } from "@open-base/core/system/record/domain/values/records/record-retirement-proposal.value"
 
 const identifier = z.string().trim().min(1).max(255)
 const digest = z.string().regex(/^[0-9a-f]{64}$/)

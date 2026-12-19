@@ -1,4 +1,4 @@
-import { identityProviderSchema } from "@/contexts/system/identity/domain/schemas/identity/identity-provider.schema"
+import { identityProviderSchema } from "@open-base/core/system/identity/domain/schemas/identity/identity-provider.schema"
 import { describe, expect, test } from "vitest"
 
 describe("identityProviderSchema", () => {

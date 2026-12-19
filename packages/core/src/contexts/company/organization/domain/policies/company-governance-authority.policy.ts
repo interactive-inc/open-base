@@ -1,6 +1,6 @@
-import type { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { CompanyGovernanceAuthorityError } from "@/contexts/company/organization/domain/errors"
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
+import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { CompanyGovernanceAuthorityError } from "@open-base/core/company/organization/domain/errors"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
 
 export type CompanyGovernanceScope =
   | Readonly<{

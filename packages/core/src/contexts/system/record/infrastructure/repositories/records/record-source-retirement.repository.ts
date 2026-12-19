@@ -1,10 +1,10 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
-import { type ExecutionAuthorizationSnapshot } from "@/contexts/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
-import { openAuthorizedExecution } from "@/contexts/system/workflow/interface/operations/open-authorized-execution"
-import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { RecordSourceRetirementEntity } from "@/contexts/system/record/domain/entities/record-source-retirement.entity"
+import { type ExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
+import { openAuthorizedExecution } from "@open-base/core/system/workflow/interface/operations/open-authorized-execution"
+import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { RecordSourceRetirementEntity } from "@open-base/core/system/record/domain/entities/record-source-retirement.entity"
 
 type Context = SystemD1Context &
   Readonly<{

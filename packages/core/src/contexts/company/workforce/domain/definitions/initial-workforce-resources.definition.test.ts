@@ -1,6 +1,6 @@
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { initialWorkforceResources } from "@/contexts/company/workforce/domain/definitions/initial-workforce-resources.definition"
-import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { initialWorkforceResources } from "@open-base/core/company/workforce/domain/definitions/initial-workforce-resources.definition"
+import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
 import { expect, test } from "vitest"
 
 const declaration = {

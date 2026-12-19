@@ -2,7 +2,7 @@ import { z } from "zod"
 import {
   bookingCommandSchema,
   type BookingCommand,
-} from "@/contexts/asset/booking/domain/booking-command"
+} from "@open-base/core/asset/booking/domain/booking-command"
 
 export const bookingSnapshotSchema = bookingCommandSchema.extend({ reserved_by: z.uuid() })
 export type BookingSnapshot = z.infer<typeof bookingSnapshotSchema>

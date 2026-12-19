@@ -1,4 +1,4 @@
-import { SystemPrincipalSecretService } from "@/contexts/system/identity/lib/auth/system-principal-secret-service"
+import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
 
 const TOKEN_PATTERN = /^[0-9a-f]{64}$/
 

@@ -1,14 +1,14 @@
-import { createSessionAudit } from "@/contexts/system/identity/domain/policies/create-session-audit.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { createSessionAudit } from "@open-base/core/system/identity/domain/policies/create-session-audit.policy"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
 import type {
   IssueSystemSessionCommand,
   IssueSystemSessionResult,
   SystemAccessTokenIssuer,
   SystemSessionMaterial,
-} from "@/contexts/system/identity/domain/definitions/auth/system-session-issuance.definition"
-import { SessionEntity } from "@/contexts/system/identity/domain/entities/session.entity"
-import { SystemAccountRepository } from "@/contexts/system/identity/infrastructure/repositories/auth/system-account.repository"
-import type { SystemSessionRepository } from "@/contexts/system/identity/infrastructure/repositories/auth/system-session.repository"
+} from "@open-base/core/system/identity/domain/definitions/auth/system-session-issuance.definition"
+import { SessionEntity } from "@open-base/core/system/identity/domain/entities/session.entity"
+import { SystemAccountRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-account.repository"
+import type { SystemSessionRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-session.repository"
 
 export type SystemSessionIssuanceAdapterContext = Readonly<{
   accountRepository: Pick<SystemAccountRepository, "find">

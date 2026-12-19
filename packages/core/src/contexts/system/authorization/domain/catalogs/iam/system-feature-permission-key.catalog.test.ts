@@ -1,4 +1,4 @@
-import { SYSTEM_FEATURE_PERMISSION_KEYS } from "@/contexts/system/authorization/domain/catalogs/iam/system-feature-permission-key.catalog"
+import { SYSTEM_FEATURE_PERMISSION_KEYS } from "@open-base/core/system/authorization/domain/catalogs/iam/system-feature-permission-key.catalog"
 import { expect, test } from "vitest"
 
 test("System feature permission keys are exactly the non-core System vocabulary, no duplicates", () => {

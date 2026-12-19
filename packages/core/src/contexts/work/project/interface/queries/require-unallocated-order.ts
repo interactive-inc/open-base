@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm"
-import { batchGuard } from "@/lib/d1/batch-guard"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 
 export function requireUnallocatedOrder(db: D1Database, id: string) {
   return batchGuard(

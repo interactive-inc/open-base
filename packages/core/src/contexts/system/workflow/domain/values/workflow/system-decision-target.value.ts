@@ -1,6 +1,6 @@
 import { z } from "zod"
-import { proposalDigestSchema } from "@/contexts/system/workflow/domain/schemas/workflow/system-case-reference.schema"
-import { InvalidSystemWorkflowError } from "@/contexts/system/workflow/domain/errors"
+import { proposalDigestSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 
 const propsSchema = z
   .object({

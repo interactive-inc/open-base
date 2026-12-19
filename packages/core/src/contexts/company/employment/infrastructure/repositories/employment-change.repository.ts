@@ -1,7 +1,7 @@
-import type { CompanyResourceWriteResult } from "@/contexts/company/revision/interface/ports/company-resources"
-import type { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
-import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
-import { EmploymentChangeEntity } from "@/contexts/company/employment/domain/entities/employment-change.entity"
+import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/interface/ports/company-resources"
+import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
+import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
+import { EmploymentChangeEntity } from "@open-base/core/company/employment/domain/entities/employment-change.entity"
 
 type Context = Readonly<{
   append: (change: CompanyChangeValue) => Promise<CompanyResourceWriteResult>

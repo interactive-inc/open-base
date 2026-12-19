@@ -1,4 +1,4 @@
-import type { SystemDatabase } from "@/lib/database/execution-context"
+import type { SystemDatabase } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
 

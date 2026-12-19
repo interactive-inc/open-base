@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest"
-import { InvalidSystemProposalError } from "@/contexts/system/workflow/domain/errors"
-import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
+import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 
 function serializeCanonicalSystemJson(value: unknown): string | InvalidSystemProposalError {
   const canonical = CanonicalSystemJsonValue.create(value)

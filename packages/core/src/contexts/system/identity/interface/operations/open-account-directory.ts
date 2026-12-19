@@ -1,4 +1,4 @@
-import { SystemAccountRepository } from "@/contexts/system/identity/infrastructure/repositories/auth/system-account.repository"
+import { SystemAccountRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-account.repository"
 
 export type AccountDirectoryPort = Pick<SystemAccountRepository, "find" | "findMany">
 

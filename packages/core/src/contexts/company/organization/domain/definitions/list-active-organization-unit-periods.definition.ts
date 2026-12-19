@@ -1,4 +1,4 @@
-import type { OrganizationUnitPeriod } from "@/contexts/company/organization/domain/definitions/organization-unit.definition"
+import type { OrganizationUnitPeriod } from "@open-base/core/company/organization/domain/definitions/organization-unit.definition"
 
 export function listActiveOrganizationUnitPeriods(
   periods: ReadonlyArray<OrganizationUnitPeriod>,

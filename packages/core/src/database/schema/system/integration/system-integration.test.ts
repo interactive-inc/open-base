@@ -1,5 +1,5 @@
-import { readColumnNames, readSchemaSql } from "@/lib/database/schema.test-support"
-import { systemIntegrationSchema } from "@/database/schema/system/integration/system-integration"
+import { readColumnNames, readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
+import { systemIntegrationSchema } from "@open-base/core/database/schema/system/integration/system-integration"
 import { describe, expect, test } from "vitest"
 import { DatabaseSync } from "node:sqlite"
 import { getTableConfig, SQLiteSyncDialect } from "drizzle-orm/sqlite-core"

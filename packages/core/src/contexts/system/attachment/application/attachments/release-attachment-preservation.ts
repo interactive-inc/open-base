@@ -1,6 +1,6 @@
-import type { AttachmentPreservationRepository } from "@/contexts/system/attachment/infrastructure/repositories/attachments/attachment-preservation.repository"
-import { SystemAttachmentError } from "@/contexts/system/attachment/domain/errors"
-import { attachmentPreservationReleaseCommandSchema } from "@/contexts/system/attachment/domain/schemas/attachments/attachment-preservation.schema"
+import type { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachments/attachment-preservation.repository"
+import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
+import { attachmentPreservationReleaseCommandSchema } from "@open-base/core/system/attachment/domain/schemas/attachments/attachment-preservation.schema"
 
 type Context = Readonly<{ repository: AttachmentPreservationRepository }>
 

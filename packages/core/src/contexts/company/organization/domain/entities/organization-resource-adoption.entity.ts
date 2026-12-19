@@ -1,18 +1,18 @@
-import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
-import { companyOperationId } from "@/contexts/company/kernel/domain/definitions/company-operation-id.definition"
+import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
+import { companyOperationId } from "@open-base/core/company/kernel/domain/definitions/company-operation-id.definition"
 import { z } from "zod"
-import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
-import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
+import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import {
   CompanyConflictError,
   CompanyValidationError,
-} from "@/contexts/company/kernel/domain/errors"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import type { OrganizationResourceAdoptionSnapshotValue } from "@/contexts/company/organization/domain/values/organization-resource-adoption-snapshot.value"
+} from "@open-base/core/company/kernel/domain/errors"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import type { OrganizationResourceAdoptionSnapshotValue } from "@open-base/core/company/organization/domain/values/organization-resource-adoption-snapshot.value"
 import {
   COMPANY_DEFAULT_ORGANIZATION_ID,
   COMPANY_ROOT_ORGANIZATION_UNIT_ID,
-} from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+} from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const schema = z
   .object({

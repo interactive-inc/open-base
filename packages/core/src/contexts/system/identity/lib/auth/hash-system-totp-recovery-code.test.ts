@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest"
-import { generateSystemTotpRecoveryCodes } from "@/contexts/system/identity/lib/auth/generate-system-totp-recovery-codes"
-import { hashSystemTotpRecoveryCode } from "@/contexts/system/identity/lib/auth/hash-system-totp-recovery-code"
-import { normalizeSystemTotpRecoveryCode } from "@/contexts/system/identity/lib/auth/normalize-system-totp-recovery-code"
+import { generateSystemTotpRecoveryCodes } from "@open-base/core/system/identity/lib/auth/generate-system-totp-recovery-codes"
+import { hashSystemTotpRecoveryCode } from "@open-base/core/system/identity/lib/auth/hash-system-totp-recovery-code"
+import { normalizeSystemTotpRecoveryCode } from "@open-base/core/system/identity/lib/auth/normalize-system-totp-recovery-code"
 
 describe("hashSystemTotpRecoveryCode", () => {
   test("読み違えやすい文字を含まない 10 個の異なるコードを作る", () => {

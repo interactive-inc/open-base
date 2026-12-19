@@ -1,5 +1,5 @@
-import { AccountEntity } from "@/contexts/system/identity/domain/entities/account.entity"
-import type { AccountStatus } from "@/contexts/system/identity/domain/schemas/iam/account-status.schema"
+import { AccountEntity } from "@open-base/core/system/identity/domain/entities/account.entity"
+import type { AccountStatus } from "@open-base/core/system/identity/domain/schemas/iam/account-status.schema"
 
 export function changeAccountAccess(
   current: Parameters<typeof AccountEntity.create>[0],

@@ -1,10 +1,10 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { AccountEntity } from "@/contexts/system/identity/domain/entities/account.entity"
-import type { IdentityProvider } from "@/contexts/system/identity/domain/schemas/identity/identity-provider.schema"
-import { IdentityBindingEntity } from "@/contexts/system/identity/domain/entities/identity-binding.entity"
-import type { IdentitySubject } from "@/contexts/system/identity/domain/schemas/identity/identity-subject.schema"
-import type { SystemD1Context } from "@/lib/database/execution-context"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { AccountEntity } from "@open-base/core/system/identity/domain/entities/account.entity"
+import type { IdentityProvider } from "@open-base/core/system/identity/domain/schemas/identity/identity-provider.schema"
+import { IdentityBindingEntity } from "@open-base/core/system/identity/domain/entities/identity-binding.entity"
+import type { IdentitySubject } from "@open-base/core/system/identity/domain/schemas/identity/identity-subject.schema"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 
 type Row = Readonly<{
   account_id: unknown

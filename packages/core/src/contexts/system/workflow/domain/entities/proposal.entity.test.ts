@@ -1,9 +1,9 @@
 import { testLiteralId } from "@/lib/system/test/system-test-id.test-support"
 import { describe, expect, test } from "vitest"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { InvalidSystemProposalError } from "@/contexts/system/workflow/domain/errors"
-import { ProposalEntity } from "@/contexts/system/workflow/domain/entities/proposal.entity"
-import { proposalIdSchema } from "@/contexts/system/workflow/domain/schemas/workflow/proposal-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
+import { ProposalEntity } from "@open-base/core/system/workflow/domain/entities/proposal.entity"
+import { proposalIdSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/proposal-id.schema"
 
 const accountId = zAccountId.parse("d5858208-e680-4db8-a05d-8bf4f900c24e")
 

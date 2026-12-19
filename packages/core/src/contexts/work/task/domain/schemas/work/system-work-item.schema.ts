@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 
 const instant = z.iso.datetime().transform((value) => new Date(value).toISOString())
 const reason = z.string().trim().min(1).max(1000)

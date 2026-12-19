@@ -1,4 +1,4 @@
-import type { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 
 const resourceOrder = [
   "legal-entity",

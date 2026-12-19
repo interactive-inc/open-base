@@ -1,7 +1,7 @@
-import type { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import type { OrgResponsibilityPeriod } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
-import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
+import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 export type CompanyResponsibilitySource = Readonly<{
   employeeId: OrgResponsibilityPeriod["employeeId"]

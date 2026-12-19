@@ -1,4 +1,4 @@
-import { SystemPrincipalSecretService } from "@/contexts/system/identity/lib/auth/system-principal-secret-service"
+import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
 
 export type PrincipalSecretsPort = Pick<
   SystemPrincipalSecretService,

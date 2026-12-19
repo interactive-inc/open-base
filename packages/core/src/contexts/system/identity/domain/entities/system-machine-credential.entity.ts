@@ -1,4 +1,4 @@
-import { InvalidSystemPrincipalError } from "@/contexts/system/identity/domain/errors"
+import { InvalidSystemPrincipalError } from "@open-base/core/system/identity/domain/errors"
 import { z } from "zod"
 
 const propsSchema = z

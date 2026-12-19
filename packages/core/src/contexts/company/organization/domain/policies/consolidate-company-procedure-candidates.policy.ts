@@ -1,4 +1,4 @@
-import type { WorkflowStepCandidateSnapshot } from "@/contexts/company/organization/domain/definitions/company-procedure-step-snapshot.definition"
+import type { WorkflowStepCandidateSnapshot } from "@open-base/core/company/organization/domain/definitions/company-procedure-step-snapshot.definition"
 
 /** Accountごとに通常候補を優先し、双方の資格根拠を保持する。 */
 export function consolidateCompanyProcedureCandidates(

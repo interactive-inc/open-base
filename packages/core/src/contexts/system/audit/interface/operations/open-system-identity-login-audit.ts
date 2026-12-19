@@ -1,4 +1,4 @@
-import { SystemIdentityLoginAuditAdapter } from "@/contexts/system/audit/infrastructure/adapters/audit/system-identity-login-audit.adapter"
+import { SystemIdentityLoginAuditAdapter } from "@open-base/core/system/audit/infrastructure/adapters/audit/system-identity-login-audit.adapter"
 
 export type SystemIdentityLoginAuditPort = Pick<SystemIdentityLoginAuditAdapter, "recordDenied">
 

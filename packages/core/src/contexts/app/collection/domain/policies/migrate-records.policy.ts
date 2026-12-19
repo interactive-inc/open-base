@@ -1,10 +1,10 @@
 import type {
   AppDefinition,
   RecordValues,
-} from "@/contexts/app/collection/domain/definitions/collection.definition"
-import type { AppMigration } from "@/contexts/app/collection/domain/definitions/command.definition"
-import type { AppRow } from "@/contexts/app/collection/domain/entities/app-change.entity"
-import { RecordEntity } from "@/contexts/app/collection/domain/entities/record.entity"
+} from "@open-base/core/app/collection/domain/definitions/collection.definition"
+import type { AppMigration } from "@open-base/core/app/collection/domain/definitions/command.definition"
+import type { AppRow } from "@open-base/core/app/collection/domain/entities/app-change.entity"
+import { RecordEntity } from "@open-base/core/app/collection/domain/entities/record.entity"
 
 export function migrateRecords(
   previous: AppDefinition,

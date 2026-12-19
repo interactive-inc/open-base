@@ -1,9 +1,9 @@
 import { expect, test } from "vitest"
-import { ApplyOrganizationChange } from "@/contexts/company/organization/application/organization/apply-organization-change"
-import type { CompanyChangeInput } from "@/contexts/company/revision/domain/values/company-change.value"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { ApplyOrganizationChange } from "@open-base/core/company/organization/application/organization/apply-organization-change"
+import type { CompanyChangeInput } from "@open-base/core/company/revision/domain/values/company-change.value"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const actor = CompanyActorValue.restore({
   accountId: "c0975461-26d2-43a1-86d2-124bd000d9c9",

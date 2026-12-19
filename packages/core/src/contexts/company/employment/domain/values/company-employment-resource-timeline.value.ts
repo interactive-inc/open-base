@@ -1,8 +1,8 @@
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
-import type { EmploymentType } from "@/contexts/company/employment/domain/definitions/employment-type.definition"
-import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { CompanyResourceEffectiveHistoryValue } from "@/contexts/company/revision/domain/values/company-resource-effective-history.value"
-import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import type { EmploymentType } from "@open-base/core/company/employment/domain/definitions/employment-type.definition"
+import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { CompanyResourceEffectiveHistoryValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-history.value"
+import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 
 type StatusPeriod = Readonly<{
   startsOn: CalendarDate

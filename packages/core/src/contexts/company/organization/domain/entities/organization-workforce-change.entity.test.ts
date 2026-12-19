@@ -2,10 +2,10 @@ import { testLiteralId } from "@/lib/system/test/system-test-id.test-support"
 import {
   OrganizationWorkforceChangeEntity,
   type OrganizationWorkforceChangeProps,
-} from "@/contexts/company/organization/domain/entities/organization-workforce-change.entity"
-import { OrganizationChangeValidationError } from "@/contexts/company/organization/domain/errors"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/organization/domain/entities/organization-workforce-change.entity"
+import { OrganizationChangeValidationError } from "@open-base/core/company/organization/domain/errors"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 import { describe, expect, test } from "vitest"
 
 const operationId = restoreWorkforceId(

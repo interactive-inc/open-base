@@ -1,8 +1,8 @@
 import type {
   OrgAssignmentPeriod,
   OrgResponsibilityPeriod,
-} from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
-import type { OrganizationWorkforceChangeEntity } from "@/contexts/company/organization/domain/entities/organization-workforce-change.entity"
+} from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
+import type { OrganizationWorkforceChangeEntity } from "@open-base/core/company/organization/domain/entities/organization-workforce-change.entity"
 import { sql } from "drizzle-orm"
 import {
   organizationAssignmentPeriodVersions,
@@ -10,8 +10,8 @@ import {
   organizationResponsibilityPeriodVersions,
   organizationUnitPeriodVersions,
   organizationUnits,
-} from "@/database/schema/company/organization/organization"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+} from "@open-base/core/database/schema/company/organization/organization"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 type Context = D1Database
 

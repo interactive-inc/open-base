@@ -1,12 +1,15 @@
-import { openVerifyAttachmentContent } from "@/contexts/system/attachment/interface/operations/open-verify-attachment-content"
-import { prepareAttachmentContentReadGuard } from "@/contexts/system/attachment/interface/operations/prepare-attachment-content-read-guard"
-import { openAttachmentLookup } from "@/contexts/system/attachment/interface/operations/open-attachment-lookup"
-import type { SystemD1Context, SystemDatabaseContext } from "@/lib/database/execution-context"
-import type { SystemAttachmentStorageContext } from "@/contexts/system/identity/configuration/system-context"
-import { AttachmentRecordContentValue } from "@/contexts/system/record/domain/values/records/attachment-record-content.value"
-import { PreservedRecordSourceValue } from "@/contexts/system/record/domain/values/records/preserved-record-source.value"
-import { PreservedRecordContentValue } from "@/contexts/system/record/domain/values/records/preserved-record-content.value"
-import { ATTACHMENT_RECORD_FORMAT_ID } from "@/contexts/system/attachment/domain/catalogs/records/attachment-record-format.catalog"
+import { openVerifyAttachmentContent } from "@open-base/core/system/attachment/interface/operations/open-verify-attachment-content"
+import { prepareAttachmentContentReadGuard } from "@open-base/core/system/attachment/interface/operations/prepare-attachment-content-read-guard"
+import { openAttachmentLookup } from "@open-base/core/system/attachment/interface/operations/open-attachment-lookup"
+import type {
+  SystemD1Context,
+  SystemDatabaseContext,
+} from "@open-base/core/lib/database/execution-context"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/configuration/system-context"
+import { AttachmentRecordContentValue } from "@open-base/core/system/record/domain/values/records/attachment-record-content.value"
+import { PreservedRecordSourceValue } from "@open-base/core/system/record/domain/values/records/preserved-record-source.value"
+import { PreservedRecordContentValue } from "@open-base/core/system/record/domain/values/records/preserved-record-content.value"
+import { ATTACHMENT_RECORD_FORMAT_ID } from "@open-base/core/system/attachment/domain/catalogs/records/attachment-record-format.catalog"
 import { z } from "zod"
 
 type Context = SystemD1Context &

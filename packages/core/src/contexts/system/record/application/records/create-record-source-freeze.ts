@@ -1,6 +1,6 @@
-import { RecordSourceFreezeEntity } from "@/contexts/system/record/domain/entities/record-source-freeze.entity"
-import { recordSourceFreezeCommandSchema } from "@/contexts/system/record/domain/schemas/records/record-source-freeze.schema"
-import type { RecordSourceFreezeRepository } from "@/contexts/system/record/infrastructure/repositories/records/record-source-freeze.repository"
+import { RecordSourceFreezeEntity } from "@open-base/core/system/record/domain/entities/record-source-freeze.entity"
+import { recordSourceFreezeCommandSchema } from "@open-base/core/system/record/domain/schemas/records/record-source-freeze.schema"
+import type { RecordSourceFreezeRepository } from "@open-base/core/system/record/infrastructure/repositories/records/record-source-freeze.repository"
 
 type Context = Readonly<{ repository: RecordSourceFreezeRepository }>
 type Result =

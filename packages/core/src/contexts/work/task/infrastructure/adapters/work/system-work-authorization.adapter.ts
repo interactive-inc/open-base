@@ -1,15 +1,18 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { openPrincipalSecrets } from "@/contexts/system/identity/interface/operations/open-principal-secrets"
-import type { SystemClockContext, SystemD1Context } from "@/lib/database/execution-context"
-import type { SystemReadAuthentication } from "@/contexts/system/identity/domain/definitions/system-read-authentication.definition"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { openPrincipalSecrets } from "@open-base/core/system/identity/interface/operations/open-principal-secrets"
+import type {
+  SystemClockContext,
+  SystemD1Context,
+} from "@open-base/core/lib/database/execution-context"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/definitions/system-read-authentication.definition"
 import {
   systemWorkActorSchema,
   systemWorkAuthenticationSchema,
   type SystemWorkActor,
   type SystemWorkAuthentication,
-} from "@/contexts/work/task/domain/schemas/work/system-work-item.schema"
-import { SystemWorkItemError } from "@/contexts/work/task/domain/errors"
+} from "@open-base/core/work/task/domain/schemas/work/system-work-item.schema"
+import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 
 type Context = SystemD1Context &
   SystemClockContext &

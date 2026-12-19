@@ -1,4 +1,4 @@
-import { SYSTEM_PERMISSION_KEYS } from "@/contexts/system/authorization/domain/catalogs/iam/system-permission-key.catalog"
+import { SYSTEM_PERMISSION_KEYS } from "@open-base/core/system/authorization/domain/catalogs/iam/system-permission-key.catalog"
 import { expect, test } from "vitest"
 
 test("portable System IAM core owns only the universal permission keys", () => {

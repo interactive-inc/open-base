@@ -1,13 +1,16 @@
-import { prepareSystemReadAuthorization } from "@/contexts/system/authorization/interface/operations/prepare-system-read-authorization"
-import { PreparePreservedRecordRetentionGuardAdapter } from "@/contexts/system/record/infrastructure/adapters/records/prepare-preserved-record-retention-guard.adapter"
-import { PreservedRecordRepository } from "@/contexts/system/record/infrastructure/repositories/records/preserved-record.repository"
-import type { SystemD1Context, SystemDatabaseContext } from "@/lib/database/execution-context"
-import type { SystemAttachmentStorageContext } from "@/contexts/system/identity/configuration/system-context"
-import type { SystemReadAuthentication } from "@/contexts/system/identity/domain/definitions/system-read-authentication.definition"
-import { SystemFeaturePermission } from "@/contexts/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
-import { PreservedRecordSourceValue } from "@/contexts/system/record/domain/values/records/preserved-record-source.value"
-import { DisclosePreservedRecordContent } from "@/contexts/system/record/application/records/disclose-preserved-record-content"
-import { DisclosePreservedRecordPersistenceAdapter } from "@/contexts/system/record/infrastructure/adapters/records/disclose-preserved-record-persistence.adapter"
+import { prepareSystemReadAuthorization } from "@open-base/core/system/authorization/interface/operations/prepare-system-read-authorization"
+import { PreparePreservedRecordRetentionGuardAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/prepare-preserved-record-retention-guard.adapter"
+import { PreservedRecordRepository } from "@open-base/core/system/record/infrastructure/repositories/records/preserved-record.repository"
+import type {
+  SystemD1Context,
+  SystemDatabaseContext,
+} from "@open-base/core/lib/database/execution-context"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/configuration/system-context"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/definitions/system-read-authentication.definition"
+import { SystemFeaturePermission } from "@open-base/core/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
+import { PreservedRecordSourceValue } from "@open-base/core/system/record/domain/values/records/preserved-record-source.value"
+import { DisclosePreservedRecordContent } from "@open-base/core/system/record/application/records/disclose-preserved-record-content"
+import { DisclosePreservedRecordPersistenceAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/disclose-preserved-record-persistence.adapter"
 
 type Context = SystemD1Context &
   SystemDatabaseContext &

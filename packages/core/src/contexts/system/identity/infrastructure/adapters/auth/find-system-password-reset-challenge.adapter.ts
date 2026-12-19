@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { PasswordResetTokenHash } from "@/contexts/system/identity/domain/schemas/auth/password-reset-token-hash.schema"
-import type { SystemD1Context } from "@/lib/database/execution-context"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { PasswordResetTokenHash } from "@open-base/core/system/identity/domain/schemas/auth/password-reset-token-hash.schema"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 
 export type SystemPasswordResetChallenge = Readonly<{
   id: string

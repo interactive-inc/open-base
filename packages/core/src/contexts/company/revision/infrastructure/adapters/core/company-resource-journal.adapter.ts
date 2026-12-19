@@ -1,8 +1,8 @@
-import type { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
-import { compareCompanyResourcePersistence } from "@/contexts/company/revision/domain/definitions/compare-company-resource-persistence.definition"
-import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
-import { ProposalDigestValue } from "@/contexts/system/workflow/domain/values/workflow/proposal-digest.value"
+import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
+import { compareCompanyResourcePersistence } from "@open-base/core/company/revision/domain/definitions/compare-company-resource-persistence.definition"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
 import { and, eq, sql } from "drizzle-orm"
 import type { DrizzleD1Database } from "drizzle-orm/d1"
 import type { BatchItem } from "drizzle-orm/batch"
@@ -11,9 +11,9 @@ import {
   companyCommandReceipts,
   companyResourceRevisions,
   companyResourceHeads,
-} from "@/database/schema/company/revision/journal"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { PreparedCompanyResourceJournal } from "@/contexts/company/revision/interface/ports/journal"
+} from "@open-base/core/database/schema/company/revision/journal"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { PreparedCompanyResourceJournal } from "@open-base/core/company/revision/interface/ports/journal"
 
 type Context = Readonly<{
   database: Pick<DrizzleD1Database, "insert" | "update">

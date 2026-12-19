@@ -1,9 +1,9 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { InitialAccountProfileStatementAdapter } from "@/contexts/company/profile/infrastructure/adapters/account-profile/initial-account-profile-statement.adapter"
-import { FindRegisteredEmployeeByOperationAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/find-registered-employee-by-operation.adapter"
+import { InitialAccountProfileStatementAdapter } from "@open-base/core/company/profile/infrastructure/adapters/account-profile/initial-account-profile-statement.adapter"
+import { FindRegisteredEmployeeByOperationAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/find-registered-employee-by-operation.adapter"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { expect, test } from "vitest"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 async function createDatabase(): Promise<D1Database> {
   const database = await createLocalD1Database({ schema: "" })

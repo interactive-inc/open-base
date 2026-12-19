@@ -1,5 +1,5 @@
-import type { AppActor } from "@/contexts/app/collection/domain/definitions/command.definition"
-import type { HistoryExceptionCommand } from "@/contexts/app/collection/domain/definitions/history-exception.definition"
+import type { AppActor } from "@open-base/core/app/collection/domain/definitions/command.definition"
+import type { HistoryExceptionCommand } from "@open-base/core/app/collection/domain/definitions/history-exception.definition"
 
 export class HistoryExceptionEntity {
   private constructor(

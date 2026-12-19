@@ -1,29 +1,29 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
   companyEmployeeResourceAdoptions,
   companyWorkforceResourceBindings,
-} from "@/database/schema/company/workforce/resource-bindings"
+} from "@open-base/core/database/schema/company/workforce/resource-bindings"
 import { sql } from "drizzle-orm"
-import { journalChanges } from "@/database/statements/company/revision/journal-changes"
-import { EMPLOYEE_RESOURCE_ADOPTION_BATCH_MAX_BYTES } from "@/contexts/company/workforce/domain/catalogs/employee-resource-adoption-batch-limit.catalog"
-import type { EmployeeResourceAdoptionBatchEntity } from "@/contexts/company/workforce/domain/entities/employee-resource-adoption-batch.entity"
-import type { EmployeeResourceAdoptionConfirmation } from "@/contexts/company/workforce/domain/values/employee-resource-adoption-correction.value"
-import { EmployeeResourceAdoptionTerminationAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee-resource-adoption/employee-resource-adoption-termination.adapter"
-import { EmployeeResourceAdoptionCorrectionAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee-resource-adoption/employee-resource-adoption-correction.adapter"
-import type { EmployeeResourceAdoptionSnapshotValue } from "@/contexts/company/workforce/domain/values/employee-resource-adoption-snapshot.value"
+import { journalChanges } from "@open-base/core/database/statements/company/revision/journal-changes"
+import { EMPLOYEE_RESOURCE_ADOPTION_BATCH_MAX_BYTES } from "@open-base/core/company/workforce/domain/catalogs/employee-resource-adoption-batch-limit.catalog"
+import type { EmployeeResourceAdoptionBatchEntity } from "@open-base/core/company/workforce/domain/entities/employee-resource-adoption-batch.entity"
+import type { EmployeeResourceAdoptionConfirmation } from "@open-base/core/company/workforce/domain/values/employee-resource-adoption-correction.value"
+import { EmployeeResourceAdoptionTerminationAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee-resource-adoption/employee-resource-adoption-termination.adapter"
+import { EmployeeResourceAdoptionCorrectionAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee-resource-adoption/employee-resource-adoption-correction.adapter"
+import type { EmployeeResourceAdoptionSnapshotValue } from "@open-base/core/company/workforce/domain/values/employee-resource-adoption-snapshot.value"
 import {
   CompanyConflictError,
   CompanyNotFoundError,
   CompanyUnavailableError,
   CompanyValidationError,
   type CompanyOperationError,
-} from "@/contexts/company/kernel/domain/errors"
-import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import { EmployeeResourceAdoptionSnapshotAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee-resource-adoption/employee-resource-adoption-snapshot.adapter"
-import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
-import { ProposalDigestValue } from "@/contexts/system/workflow/domain/values/workflow/proposal-digest.value"
+} from "@open-base/core/company/kernel/domain/errors"
+import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { EmployeeResourceAdoptionSnapshotAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee-resource-adoption/employee-resource-adoption-snapshot.adapter"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 type Context = Readonly<{ env: Readonly<{ DB: D1Database; COMPANY_TIME_ZONE?: string }> }>
 export type EmployeeResourceAdoptionBatchResult = Readonly<{

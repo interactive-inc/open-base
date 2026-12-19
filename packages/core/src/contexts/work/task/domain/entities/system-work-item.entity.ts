@@ -1,8 +1,8 @@
-import { restoreAuditEvent } from "@/contexts/system/audit/domain/policies/restore-audit-event.policy"
-import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { SystemWorkItemError } from "@/contexts/work/task/domain/errors"
-import { SystemWorkDigestValue } from "@/contexts/work/task/domain/values/work/system-work-digest.value"
+import { restoreAuditEvent } from "@open-base/core/system/audit/domain/policies/restore-audit-event.policy"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
+import { SystemWorkDigestValue } from "@open-base/core/work/task/domain/values/work/system-work-digest.value"
 import {
   systemWorkCommandSchema,
   systemWorkItemSchema,
@@ -12,7 +12,7 @@ import {
   type SystemWorkAuthentication,
   type SystemWorkCommand,
   type SystemWorkItem,
-} from "@/contexts/work/task/domain/schemas/work/system-work-item.schema"
+} from "@open-base/core/work/task/domain/schemas/work/system-work-item.schema"
 
 const systemWorkAuditActions = Object.freeze({
   create: SYSTEM_AUDIT_ACTIONS.systemWorkCreate,

@@ -1,7 +1,7 @@
 import {
   InfrastructureError,
   type InfrastructureErrorContext,
-} from "@/contexts/system/identity/infrastructure/errors"
+} from "@open-base/core/system/identity/infrastructure/errors"
 import { expect, test } from "vitest"
 
 class TestInfrastructureError extends InfrastructureError {

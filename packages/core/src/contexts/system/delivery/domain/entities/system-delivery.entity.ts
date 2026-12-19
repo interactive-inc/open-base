@@ -1,5 +1,5 @@
-import { InvalidSystemDeliveryError } from "@/contexts/system/delivery/domain/errors"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { InvalidSystemDeliveryError } from "@open-base/core/system/delivery/domain/errors"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import { z } from "zod"
 
 const propsSchema = z

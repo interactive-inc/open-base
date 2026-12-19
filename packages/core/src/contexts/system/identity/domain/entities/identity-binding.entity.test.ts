@@ -1,7 +1,7 @@
 import { testLiteralId } from "@/lib/system/test/system-test-id.test-support"
 import { describe, expect, test } from "vitest"
-import { IdentityBindingEntity } from "@/contexts/system/identity/domain/entities/identity-binding.entity"
-import { InvalidIdentityBindingError } from "@/contexts/system/identity/domain/errors"
+import { IdentityBindingEntity } from "@open-base/core/system/identity/domain/entities/identity-binding.entity"
+import { InvalidIdentityBindingError } from "@open-base/core/system/identity/domain/errors"
 
 const CREATED_AT = new Date("2026-08-11T00:00:00.000Z")
 const ACTIVATED_AT = new Date("2026-08-11T00:01:00.000Z")

@@ -1,12 +1,12 @@
 import { z } from "zod"
 import { expect, test } from "vitest"
-import { VerifyAttachmentContentAdapter } from "@/contexts/system/attachment/infrastructure/adapters/attachments/verify-attachment-content.adapter"
-import { encryptAttachment } from "@/contexts/system/attachment/application/attachments/lib/encrypt-attachment"
-import { AttachmentKekRegistry } from "@/contexts/system/attachment/application/attachments/lib/attachment-kek-registry"
+import { VerifyAttachmentContentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/verify-attachment-content.adapter"
+import { encryptAttachment } from "@open-base/core/system/attachment/application/attachments/lib/encrypt-attachment"
+import { AttachmentKekRegistry } from "@open-base/core/system/attachment/application/attachments/lib/attachment-kek-registry"
 import { createSystemAttachmentTestKekEnvironment } from "@system/test/create-system-attachment-test-kek-environment.test-support"
 import { SystemAttachmentTestBucket } from "@system/test/system-attachment-test-bucket.test-support"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
-import type { SystemAttachmentRow } from "@/database/schema/system/attachment/system-attachment"
+import type { SystemAttachmentRow } from "@open-base/core/database/schema/system/attachment/system-attachment"
 
 test("一般添付の実バイトを検証し、欠落・改変・サイズ不一致・鍵の欠損を拒否する", async () => {
   const keys = createSystemAttachmentTestKekEnvironment()

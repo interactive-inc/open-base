@@ -1,4 +1,4 @@
-import { ProposalEntity } from "@/contexts/system/workflow/domain/entities/proposal.entity"
+import { ProposalEntity } from "@open-base/core/system/workflow/domain/entities/proposal.entity"
 
 export type ProposalSnapshot = Readonly<
   Pick<

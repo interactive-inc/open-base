@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest"
-import { periodsContainPeriod } from "@/contexts/company/workforce/domain/definitions/periods-contain-period.definition"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { periodsContainPeriod } from "@open-base/core/company/workforce/domain/definitions/periods-contain-period.definition"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
 
 function period(startsOn: string, endsOn: string | null) {
   return {

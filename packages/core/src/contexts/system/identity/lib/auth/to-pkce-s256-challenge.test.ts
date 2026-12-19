@@ -1,4 +1,4 @@
-import { toPkceS256Challenge } from "@/contexts/system/identity/lib/auth/to-pkce-s256-challenge"
+import { toPkceS256Challenge } from "@open-base/core/system/identity/lib/auth/to-pkce-s256-challenge"
 import { expect, test } from "vitest"
 
 test("RFC 7636 Appendix Bの既知ベクタを導出する", async () => {

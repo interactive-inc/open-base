@@ -1,5 +1,5 @@
-import { InvalidSystemPrincipalError } from "@/contexts/system/identity/domain/errors"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { InvalidSystemPrincipalError } from "@open-base/core/system/identity/domain/errors"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import { z } from "zod"
 
 const propsSchema = z

@@ -1,11 +1,11 @@
-import { openTaskApprovalGuard } from "@/contexts/system/workflow/interface/operations/open-task-approval-guard"
-import { openAttachmentKekFingerprint } from "@/contexts/system/attachment/interface/operations/open-attachment-kek-fingerprint"
-import { type SystemTaskApprovalTarget } from "@/contexts/system/workflow/interface/ports/task-approval"
+import { openTaskApprovalGuard } from "@open-base/core/system/workflow/interface/operations/open-task-approval-guard"
+import { openAttachmentKekFingerprint } from "@open-base/core/system/attachment/interface/operations/open-attachment-kek-fingerprint"
+import { type SystemTaskApprovalTarget } from "@open-base/core/system/workflow/interface/ports/task-approval"
 import { z } from "zod"
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { PrepareRecordRetirementCoverageAdapter } from "@/contexts/system/record/infrastructure/adapters/records/prepare-record-retirement-coverage.adapter"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { PrepareRecordRetirementCoverageAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/prepare-record-retirement-coverage.adapter"
 
 type Context = SystemD1Context &
   Readonly<{

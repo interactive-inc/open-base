@@ -1,14 +1,14 @@
-import type { ReviewContext } from "@/contexts/talent/review/configuration/review-context"
+import type { ReviewContext } from "@open-base/core/talent/review/configuration/review-context"
 import {
   REVIEW_COMPLETION_KEYS,
   ReviewAccessAdapter,
-} from "@/contexts/talent/review/infrastructure/adapters/review-access.adapter"
-import { ReviewSheetRepository } from "@/contexts/talent/review/infrastructure/repositories/review-sheet.repository"
-import { openSystemProposals } from "@/contexts/system/workflow/interface/operations/open-system-proposals"
-import { prepareCompanyProcedureDecision } from "@/contexts/company/organization/interface/operations/prepare-company-procedure-decision"
-import { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
-import { ReviewError } from "@/contexts/talent/review/domain/errors"
-import { prepareSystemCaseReadGuard } from "@/contexts/system/workflow/interface/operations/prepare-system-case-read-guard"
+} from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
+import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
+import { openSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { prepareCompanyProcedureDecision } from "@open-base/core/company/organization/interface/operations/prepare-company-procedure-decision"
+import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
+import { ReviewError } from "@open-base/core/talent/review/domain/errors"
+import { prepareSystemCaseReadGuard } from "@open-base/core/system/workflow/interface/operations/prepare-system-case-read-guard"
 
 /** Systemの担当案件を、現在も判断資格のある評価シートだけへ絞るread model。 */
 export class ReviewInboxAdapter {

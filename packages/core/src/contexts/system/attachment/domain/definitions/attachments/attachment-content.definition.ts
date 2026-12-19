@@ -1,4 +1,4 @@
-import type { ATTACHMENT_CONTENT_TYPES } from "@/contexts/system/attachment/domain/catalogs/attachments/attachment-content.catalog"
+import type { ATTACHMENT_CONTENT_TYPES } from "@open-base/core/system/attachment/domain/catalogs/attachments/attachment-content.catalog"
 
 export type AttachmentContentType = (typeof ATTACHMENT_CONTENT_TYPES)[number]
 

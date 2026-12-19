@@ -1,5 +1,5 @@
-import { InvalidSessionError } from "@/contexts/system/identity/domain/errors"
-import { SessionEntity } from "@/contexts/system/identity/domain/entities/session.entity"
+import { InvalidSessionError } from "@open-base/core/system/identity/domain/errors"
+import { SessionEntity } from "@open-base/core/system/identity/domain/entities/session.entity"
 
 /** 旧SessionEntityの消費と後継SessionEntityの作成を不可分な永続化意図として表す。 */
 export class SessionRotationValue {

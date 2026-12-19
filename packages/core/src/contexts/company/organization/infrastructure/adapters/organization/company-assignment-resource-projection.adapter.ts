@@ -1,21 +1,21 @@
-import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
-import type { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
-import type { OrgAssignmentPeriod } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
+import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
+import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
+import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
 import type {
   PersonnelActionId,
   WorkforcePeriodId,
-} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import { CompanyAssignmentResourceTimelineValue } from "@/contexts/company/organization/domain/values/company-assignment-resource-timeline.value"
-import { CompanyAssignmentResourceHistoryAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-assignment-resource-history.adapter"
-import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
+} from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { CompanyAssignmentResourceTimelineValue } from "@open-base/core/company/organization/domain/values/company-assignment-resource-timeline.value"
+import { CompanyAssignmentResourceHistoryAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-assignment-resource-history.adapter"
+import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 import { sql } from "drizzle-orm"
-import { organizationAssignmentPeriodVersions } from "@/database/schema/company/organization/organization"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { organizationAssignmentPeriodVersions } from "@open-base/core/database/schema/company/organization/organization"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const date = z.string().refine(isCalendarDate)
 const periodRow = z.object({

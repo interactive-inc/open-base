@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { isAbortedByGuard } from "@/lib/database/is-aborted-by-guard"
+import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
 
 describe("isAbortedByGuard", () => {
   test("意図的なmalformed JSONだけをguard abortとして判定する", () => {

@@ -1,5 +1,5 @@
-import type { CompanyAccountProfileEntity } from "@/contexts/company/profile/domain/entities/company-account-profile.entity"
-import type { CompanyAccountProfilePort } from "@/contexts/company/profile/infrastructure/repositories/account-profile/company-account-profile.repository"
+import type { CompanyAccountProfileEntity } from "@open-base/core/company/profile/domain/entities/company-account-profile.entity"
+import type { CompanyAccountProfilePort } from "@open-base/core/company/profile/infrastructure/repositories/account-profile/company-account-profile.repository"
 
 type UpdateCompanyAccountProfileContext = CompanyAccountProfilePort
 type Context = UpdateCompanyAccountProfileContext

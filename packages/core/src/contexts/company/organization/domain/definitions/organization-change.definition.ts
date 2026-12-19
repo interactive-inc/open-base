@@ -1,18 +1,18 @@
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
 import type {
   OrganizationUnitPeriod,
   OrganizationUnitSnapshot,
-} from "@/contexts/company/organization/domain/definitions/organization-unit.definition"
+} from "@open-base/core/company/organization/domain/definitions/organization-unit.definition"
 import type {
   OrgAssignmentPeriod,
   OrgResponsibilityPeriod,
   WorkforceSchedule,
-} from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
+} from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
 import type {
   OrganizationUnitId,
   PersonnelActionId,
-} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import type { OrganizationChangeValidationError } from "@/contexts/company/organization/domain/errors"
+} from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import type { OrganizationChangeValidationError } from "@open-base/core/company/organization/domain/errors"
 
 export type OrganizationUnitIdentity = Readonly<{
   id: OrganizationUnitId

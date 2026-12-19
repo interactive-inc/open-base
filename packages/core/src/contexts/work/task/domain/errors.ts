@@ -1,4 +1,4 @@
-import { DomainError } from "@/lib/errors"
+import { DomainError } from "@open-base/core/lib/errors"
 
 export class SystemWorkItemError extends DomainError {
   constructor(

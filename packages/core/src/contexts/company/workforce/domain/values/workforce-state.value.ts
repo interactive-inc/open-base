@@ -2,19 +2,19 @@ import type {
   OrgAssignmentPeriod,
   OrgResponsibilityPeriod,
   WorkforcePeriodVersion,
-} from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
-import { InvalidWorkforceStateError } from "@/contexts/company/workforce/domain/errors"
-import { isOrgResponsibilityType } from "@/contexts/company/kernel/domain/definitions/org-responsibility-type.definition"
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
-import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
+} from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
+import { InvalidWorkforceStateError } from "@open-base/core/company/workforce/domain/errors"
+import { isOrgResponsibilityType } from "@open-base/core/company/kernel/domain/definitions/org-responsibility-type.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
 import {
   employmentStatuses,
   type EmploymentStatus,
-} from "@/contexts/company/employment/domain/definitions/employment-status.definition"
+} from "@open-base/core/company/employment/domain/definitions/employment-status.definition"
 import type {
   EmployeeId,
   EmploymentId,
-} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 export type WorkforceStateProps = Readonly<{
   employeeId: EmployeeId

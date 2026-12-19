@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { attachmentPreservationCommandSchema } from "@/contexts/system/attachment/domain/schemas/attachments/attachment-preservation.schema"
+import { attachmentPreservationCommandSchema } from "@open-base/core/system/attachment/domain/schemas/attachments/attachment-preservation.schema"
 
 export const preservedRecordSnapshotSchema = z
   .object({

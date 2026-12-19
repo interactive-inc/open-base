@@ -1,4 +1,4 @@
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
 
 /** 半開区間 [startsOn, endsOn) に暦日が含まれるか判定する。 */
 export function periodContainsDate(

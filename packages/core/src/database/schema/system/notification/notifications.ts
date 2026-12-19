@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm"
 import type { InferSelectModel } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
-import { systemAccounts } from "@/database/schema/system/identity/system-core"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
 
 /** 受信者と既読状態を持たないimmutableなplain-text notification message。 */
 export const systemNotificationMessages = sqliteTable(

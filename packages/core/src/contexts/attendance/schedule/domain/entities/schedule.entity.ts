@@ -1,10 +1,10 @@
-import type { ApprovedSubmission } from "@/contexts/system/workflow/domain/values/approved-submission.value"
+import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import { z } from "zod"
-import { calendarDate } from "@/lib/text/calendar-date"
+import { calendarDate } from "@open-base/core/lib/text/calendar-date"
 import {
   scheduleCommandSchema,
   type ScheduleCommand,
-} from "@/contexts/attendance/schedule/domain/schedule-command"
+} from "@open-base/core/attendance/schedule/domain/schedule-command"
 
 export const scheduleSnapshotSchema = z.strictObject({
   id: z.uuid(),

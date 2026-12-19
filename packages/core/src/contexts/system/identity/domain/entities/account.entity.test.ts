@@ -1,6 +1,6 @@
 import { testAccountId } from "@/lib/system/test/system-test-id.test-support"
-import { AccountEntity } from "@/contexts/system/identity/domain/entities/account.entity"
-import { InvalidAccountError } from "@/contexts/system/identity/domain/errors"
+import { AccountEntity } from "@open-base/core/system/identity/domain/entities/account.entity"
+import { InvalidAccountError } from "@open-base/core/system/identity/domain/errors"
 import { describe, expect, test } from "vitest"
 
 const CREATED_AT = new Date("2026-08-11T00:00:00.000Z")

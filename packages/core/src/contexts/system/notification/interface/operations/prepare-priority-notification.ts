@@ -1,7 +1,7 @@
-import { SystemNotificationRepository } from "@/contexts/system/notification/infrastructure/repositories/notifications/system-notification.repository"
-import { NotificationDeliveryEntity } from "@/contexts/system/notification/domain/entities/notification-delivery.entity"
-import { NotificationMessageEntity } from "@/contexts/system/notification/domain/entities/notification-message.entity"
-import { NotificationDeliveryBatchValue } from "@/contexts/system/notification/domain/values/notifications/notification-delivery-batch.value"
+import { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/notifications/system-notification.repository"
+import { NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
+import { NotificationMessageEntity } from "@open-base/core/system/notification/domain/entities/notification-message.entity"
+import { NotificationDeliveryBatchValue } from "@open-base/core/system/notification/domain/values/notifications/notification-delivery-batch.value"
 
 export function preparePriorityNotification(
   database: D1Database,

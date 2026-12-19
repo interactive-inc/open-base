@@ -1,7 +1,7 @@
-import { inTransaction } from "@/lib/database/sqlite-transaction.test-support"
+import { inTransaction } from "@open-base/core/lib/database/sqlite-transaction.test-support"
 import { DatabaseSync } from "node:sqlite"
 import { describe, expect, test } from "vitest"
-import { splitSqlStatements } from "@/lib/database/split-sql-statements"
+import { splitSqlStatements } from "@open-base/core/lib/database/split-sql-statements"
 
 describe("SQL migrationの文境界", () => {
   test("文字列・識別子・コメント内のセミコロンで分割しない", () => {

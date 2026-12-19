@@ -1,9 +1,9 @@
 import type { InferSelectModel } from "drizzle-orm"
 import { sql } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core"
-import { organizationUnitKinds } from "@/contexts/company/organization/domain/definitions/organization-unit.definition"
-import { orgAssignmentTypes } from "@/contexts/company/workforce/domain/definitions/org-assignment-type.definition"
-import { organizationLifecycleState } from "@/database/schema/company/organization/lifecycle"
+import { organizationUnitKinds } from "@open-base/core/company/organization/domain/definitions/organization-unit.definition"
+import { orgAssignmentTypes } from "@open-base/core/company/workforce/domain/definitions/org-assignment-type.definition"
+import { organizationLifecycleState } from "@open-base/core/database/schema/company/organization/lifecycle"
 
 /** 一つの原子的な組織変更。expected revision競合と部分適用をDB境界で拒否する。 */
 export const organizationChangeOperations = sqliteTable(

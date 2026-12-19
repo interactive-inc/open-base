@@ -1,6 +1,6 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { SystemAccessTokenStateAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/system-access-token-state.adapter"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { SystemAccessTokenStateAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-access-token-state.adapter"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
 import { describe, expect, test } from "vitest"
 import { drizzle } from "drizzle-orm/d1"

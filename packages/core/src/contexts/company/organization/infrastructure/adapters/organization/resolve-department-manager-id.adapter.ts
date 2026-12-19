@@ -1,7 +1,7 @@
-import { ReadCanonicalOrganizationStateAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/read-canonical-organization-state.adapter"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import { ReadCanonicalOrganizationStateAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/read-canonical-organization-state.adapter"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 /** canonical AssignmentとMANAGER Responsibilityから指定時点の一意な部門長を解決する。 */
 async function resolveDepartmentManagerId(

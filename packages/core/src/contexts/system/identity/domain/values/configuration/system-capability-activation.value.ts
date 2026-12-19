@@ -2,11 +2,11 @@ import {
   REQUIRED_SYSTEM_CAPABILITY_NAMES,
   SYSTEM_CAPABILITY_NAMES,
   type SystemCapabilityName,
-} from "@/contexts/system/identity/domain/catalogs/configuration/system-capability.catalog"
+} from "@open-base/core/system/identity/domain/catalogs/configuration/system-capability.catalog"
 import {
   InvalidSystemCapabilityActivationError,
   type SystemCapabilityActivationProblem,
-} from "@/contexts/system/identity/domain/errors"
+} from "@open-base/core/system/identity/domain/errors"
 
 type Props = Readonly<{
   implementedCapabilities: ReadonlyArray<string>

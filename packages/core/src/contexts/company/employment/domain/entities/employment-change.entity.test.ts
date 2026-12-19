@@ -1,9 +1,9 @@
 import { test, expect } from "vitest"
-import { EmploymentChangeEntity } from "@/contexts/company/employment/domain/entities/employment-change.entity"
-import { EmploymentChangeRepository } from "@/contexts/company/employment/infrastructure/repositories/employment-change.repository"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import type { CompanyChangeInput } from "@/contexts/company/revision/domain/values/company-change.value"
-import type { EmploymentActor } from "@/contexts/company/employment/interface/ports/employment-actor"
+import { EmploymentChangeEntity } from "@open-base/core/company/employment/domain/entities/employment-change.entity"
+import { EmploymentChangeRepository } from "@open-base/core/company/employment/infrastructure/repositories/employment-change.repository"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import type { CompanyChangeInput } from "@open-base/core/company/revision/domain/values/company-change.value"
+import type { EmploymentActor } from "@open-base/core/company/employment/interface/ports/employment-actor"
 
 const actor: EmploymentActor = {
   accountId: "actor",

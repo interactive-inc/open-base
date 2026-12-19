@@ -1,7 +1,7 @@
-import type { OrganizationChangeSet } from "@/contexts/company/organization/domain/definitions/organization-change.definition"
-import { OrganizationChangeValidationError } from "@/contexts/company/organization/domain/errors"
-import type { OrganizationUnitPeriod } from "@/contexts/company/organization/domain/definitions/organization-unit.definition"
-import type { OrganizationUnitId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import type { OrganizationChangeSet } from "@open-base/core/company/organization/domain/definitions/organization-change.definition"
+import { OrganizationChangeValidationError } from "@open-base/core/company/organization/domain/errors"
+import type { OrganizationUnitPeriod } from "@open-base/core/company/organization/domain/definitions/organization-unit.definition"
+import type { OrganizationUnitId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 export function validateOrganizationChangeIdentities(
   currentPeriods: ReadonlyArray<OrganizationUnitPeriod>,

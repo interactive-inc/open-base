@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
-import { auditDisclosureFieldSchema } from "@/contexts/system/audit/domain/schemas/audit/system-audit-disclosure-policy.schema"
-import type { SystemAuditDisclosureValue } from "@/contexts/system/audit/domain/values/audit/system-audit-disclosure.value"
+import { auditDisclosureFieldSchema } from "@open-base/core/system/audit/domain/schemas/audit/system-audit-disclosure-policy.schema"
+import type { SystemAuditDisclosureValue } from "@open-base/core/system/audit/domain/values/audit/system-audit-disclosure.value"
 import type { z } from "zod"
 
 type Context = Readonly<{ value: SystemAuditDisclosureValue }>

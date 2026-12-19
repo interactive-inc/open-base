@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { recordPreservationRequestSchema } from "@/contexts/system/record/domain/schemas/records/record-preservation-input.schema"
+import { recordPreservationRequestSchema } from "@open-base/core/system/record/domain/schemas/records/record-preservation-input.schema"
 
 const request = {
   reason: "Preserve original records",

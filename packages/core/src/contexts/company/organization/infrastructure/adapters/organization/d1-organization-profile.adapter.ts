@@ -1,10 +1,10 @@
-import { isCompanyLocaleAndTimeZone } from "@/contexts/company/kernel/domain/definitions/is-company-locale-and-time-zone.definition"
+import { isCompanyLocaleAndTimeZone } from "@open-base/core/company/kernel/domain/definitions/is-company-locale-and-time-zone.definition"
 import { z } from "zod"
-import { OrganizationProfileValue } from "@/contexts/company/organization/domain/values/organization-profile.value"
-import { lifecycleSha256 } from "@/contexts/company/workforce/domain/definitions/lifecycle-sha256.definition"
-import { organizationProfileSnapshotSql } from "@/contexts/company/organization/infrastructure/adapters/organization/lib/organization-profile-snapshot-sql"
+import { OrganizationProfileValue } from "@open-base/core/company/organization/domain/values/organization-profile.value"
+import { lifecycleSha256 } from "@open-base/core/company/workforce/domain/definitions/lifecycle-sha256.definition"
+import { organizationProfileSnapshotSql } from "@open-base/core/company/organization/infrastructure/adapters/organization/lib/organization-profile-snapshot-sql"
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const sourceSchema = z.object({
   organizationId: z.string(),

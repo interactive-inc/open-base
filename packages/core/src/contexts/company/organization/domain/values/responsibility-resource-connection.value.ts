@@ -1,10 +1,10 @@
-import type { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
-import type { OrgResponsibilityPeriod } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
+import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
+import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
 import {
   CompanyResponsibilityResourceTimelineValue,
   type CompanyResponsibilitySource,
-} from "@/contexts/company/organization/domain/values/company-responsibility-resource-timeline.value"
+} from "@open-base/core/company/organization/domain/values/company-responsibility-resource-timeline.value"
 
 type Span = Pick<OrgResponsibilityPeriod, "startsOn" | "endsOn">
 type Props = Readonly<{

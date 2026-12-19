@@ -3,7 +3,7 @@ import {
   appKey,
   applicationId,
   referenceId,
-} from "@/contexts/app/collection/domain/definitions/collection.definition"
+} from "@open-base/core/app/collection/domain/definitions/collection.definition"
 
 export const appSearch = z.strictObject({
   appId: applicationId,

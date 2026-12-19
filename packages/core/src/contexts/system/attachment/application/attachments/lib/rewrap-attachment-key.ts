@@ -1,11 +1,11 @@
-import { importAesKey } from "@/contexts/system/attachment/application/attachments/lib/import-aes-key"
-import { toBase64 } from "@/lib/crypto/to-base64"
-import { unwrapDek } from "@/contexts/system/attachment/application/attachments/lib/unwrap-dek"
-import type { AttachmentKek } from "@/contexts/system/attachment/application/attachments/lib/attachment-kek-registry"
+import { importAesKey } from "@open-base/core/system/attachment/application/attachments/lib/import-aes-key"
+import { toBase64 } from "@open-base/core/lib/crypto/to-base64"
+import { unwrapDek } from "@open-base/core/system/attachment/application/attachments/lib/unwrap-dek"
+import type { AttachmentKek } from "@open-base/core/system/attachment/application/attachments/lib/attachment-kek-registry"
 import {
   type WrappedKeyMaterial,
   ATTACHMENT_IV_BYTE_LENGTH,
-} from "@/contexts/system/attachment/application/attachments/lib/attachment-key-material"
+} from "@open-base/core/system/attachment/application/attachments/lib/attachment-key-material"
 
 /**
  * KEK ローテーションの包み直し。DEK を旧 KEK で取り出して新 KEK で包み直すだけで、

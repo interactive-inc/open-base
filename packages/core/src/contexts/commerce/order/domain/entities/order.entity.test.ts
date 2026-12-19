@@ -1,7 +1,7 @@
 import { expect, test } from "vitest"
-import { OrderEntity } from "@/contexts/commerce/order/domain/entities/order.entity"
-import type { ApprovalEvidence } from "@/contexts/commerce/order/domain/approval"
-import type { OrderCommand } from "@/contexts/commerce/order/domain/order-command"
+import { OrderEntity } from "@open-base/core/commerce/order/domain/entities/order.entity"
+import type { ApprovalEvidence } from "@open-base/core/commerce/order/domain/approval"
+import type { OrderCommand } from "@open-base/core/commerce/order/domain/order-command"
 
 const command: OrderCommand = {
   id: crypto.randomUUID(),

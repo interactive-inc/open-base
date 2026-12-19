@@ -1,10 +1,10 @@
 import type {
   ValidateWorkforceSchedulesProps,
   WorkforceInvariantViolation,
-} from "@/contexts/company/organization/domain/definitions/workforce-invariant.definition"
-import { WorkforceInvariantViolationValue } from "@/contexts/company/organization/domain/values/workforce-invariant-violation.value"
-import { validateWorkforceEmployee } from "@/contexts/company/organization/domain/policies/validate-workforce-employee.policy"
-import { validateWorkforceLifecycleSchedules } from "@/contexts/company/organization/domain/policies/validate-workforce-lifecycle-schedules.policy"
+} from "@open-base/core/company/organization/domain/definitions/workforce-invariant.definition"
+import { WorkforceInvariantViolationValue } from "@open-base/core/company/organization/domain/values/workforce-invariant-violation.value"
+import { validateWorkforceEmployee } from "@open-base/core/company/organization/domain/policies/validate-workforce-employee.policy"
+import { validateWorkforceLifecycleSchedules } from "@open-base/core/company/organization/domain/policies/validate-workforce-lifecycle-schedules.policy"
 
 export function validateWorkforceSchedules(
   props: ValidateWorkforceSchedulesProps,

@@ -1,7 +1,7 @@
 import {
   contactCommandSchema,
   type ContactCommand,
-} from "@/contexts/party/contact/domain/contact-command"
+} from "@open-base/core/party/contact/domain/contact-command"
 
 export class ContactEntity {
   private constructor(readonly command: Readonly<ContactCommand>) {}

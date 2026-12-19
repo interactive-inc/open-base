@@ -1,9 +1,9 @@
 import { z } from "zod"
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { CompanySnapshotRevisionError } from "@/contexts/company/kernel/domain/errors"
-import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { CompanySnapshotRevisionError } from "@open-base/core/company/kernel/domain/errors"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
 
 type Context = D1Database
 

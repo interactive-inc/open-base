@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { RecordSourceFreezeEntity } from "@/contexts/system/record/domain/entities/record-source-freeze.entity"
+import { RecordSourceFreezeEntity } from "@open-base/core/system/record/domain/entities/record-source-freeze.entity"
 
 const initial = {
   id: "00000000-0000-4000-8000-000000000001",

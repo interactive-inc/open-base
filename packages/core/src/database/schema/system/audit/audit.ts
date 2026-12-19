@@ -1,10 +1,10 @@
-import type { SystemAuditOutcome } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
-import type { auditDisclosurePolicySchema } from "@/contexts/system/audit/domain/schemas/audit/system-audit-disclosure-policy.schema"
+import type { SystemAuditOutcome } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
+import type { auditDisclosurePolicySchema } from "@open-base/core/system/audit/domain/schemas/audit/system-audit-disclosure-policy.schema"
 import type { z } from "zod"
 import { sql } from "drizzle-orm"
 import type { InferSelectModel } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
-import { systemAccounts } from "@/database/schema/system/identity/system-core"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
 
 /** AccountEntity lifecycle後も残るappend-onlyなsecurity audit envelope。 */
 export const systemAuditEvents = sqliteTable(

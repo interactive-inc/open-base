@@ -1,15 +1,15 @@
-import { definitionImpact } from "@/contexts/app/collection/domain/policies/definition-impact.policy"
+import { definitionImpact } from "@open-base/core/app/collection/domain/policies/definition-impact.policy"
 import type { z } from "zod"
-import type { AppActor } from "@/contexts/app/collection/domain/definitions/command.definition"
-import { appDefinition } from "@/contexts/app/collection/domain/definitions/collection.definition"
-import type { inspectApp } from "@/contexts/app/collection/domain/definitions/inspect.definition"
+import type { AppActor } from "@open-base/core/app/collection/domain/definitions/command.definition"
+import { appDefinition } from "@open-base/core/app/collection/domain/definitions/collection.definition"
+import type { inspectApp } from "@open-base/core/app/collection/domain/definitions/inspect.definition"
 import {
   collectionEvents,
   collectionMigrationRows,
   collectionPublications,
   collectionVersions,
-} from "@/database/schema/app/collection/collections"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+} from "@open-base/core/database/schema/app/collection/collections"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 
 type Context = {

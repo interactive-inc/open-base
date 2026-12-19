@@ -1,4 +1,4 @@
-import { ReadSystemWorkflowReferencesAdapter } from "@/contexts/system/workflow/infrastructure/adapters/workflow/read-system-workflow-references.adapter"
+import { ReadSystemWorkflowReferencesAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/read-system-workflow-references.adapter"
 
 export function readSystemWorkflowReferences(
   context: ConstructorParameters<typeof ReadSystemWorkflowReferencesAdapter>[0],

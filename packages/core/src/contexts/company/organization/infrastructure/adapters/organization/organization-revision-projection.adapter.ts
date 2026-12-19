@@ -1,10 +1,10 @@
-import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
-import { openCompanyWorkforceResourceProjection } from "@/contexts/company/workforce/interface/operations/open-company-workforce-resource-projection"
-import { CompanyOrganizationResourceProjectionAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-organization-resource-projection.adapter"
-import { validateCompanyOrganizationChange } from "@/contexts/company/organization/domain/policies/company-organization.policy"
-import type { CompanyResourceType } from "@/contexts/company/revision/domain/catalogs/company-resource-type.catalog"
-import type { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
-import type { CompanyResourceWriteResult } from "@/contexts/company/revision/interface/ports/company-resources"
+import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
+import { openCompanyWorkforceResourceProjection } from "@open-base/core/company/workforce/interface/operations/open-company-workforce-resource-projection"
+import { CompanyOrganizationResourceProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-organization-resource-projection.adapter"
+import { validateCompanyOrganizationChange } from "@open-base/core/company/organization/domain/policies/company-organization.policy"
+import type { CompanyResourceType } from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
+import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
+import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/interface/ports/company-resources"
 
 export class OrganizationRevisionProjectionAdapter {
   constructor(private readonly c: Readonly<{ database: D1Database }>) {}

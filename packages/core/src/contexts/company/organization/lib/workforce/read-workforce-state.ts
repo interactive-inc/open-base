@@ -1,22 +1,22 @@
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
-import { type OrganizationUnitReadPort } from "@/contexts/company/organization/domain/definitions/organization-change.definition"
-import { type OrganizationInvariantViolation } from "@/contexts/company/organization/domain/definitions/organization-invariant.definition"
-import { validateOrganizationUnitSnapshot } from "@/contexts/company/organization/domain/policies/validate-organization-unit-snapshot.policy"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import { type OrganizationUnitReadPort } from "@open-base/core/company/organization/domain/definitions/organization-change.definition"
+import { type OrganizationInvariantViolation } from "@open-base/core/company/organization/domain/definitions/organization-invariant.definition"
+import { validateOrganizationUnitSnapshot } from "@open-base/core/company/organization/domain/policies/validate-organization-unit-snapshot.policy"
 import {
   resolveWorkforceStateAt,
   type WorkforceStateAt,
-} from "@/contexts/company/workforce/domain/policies/resolve-workforce-state.policy"
+} from "@open-base/core/company/workforce/domain/policies/resolve-workforce-state.policy"
 import {
   WorkforceStateResolutionError,
   WorkforceSnapshotChangedError,
-} from "@/contexts/company/workforce/domain/errors"
-import { validateWorkforceLifecycleSchedule } from "@/contexts/company/organization/domain/policies/validate-workforce-lifecycle-schedule.policy"
-import type { WorkforceInvariantViolation } from "@/contexts/company/organization/domain/definitions/workforce-invariant.definition"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/workforce/domain/errors"
+import { validateWorkforceLifecycleSchedule } from "@open-base/core/company/organization/domain/policies/validate-workforce-lifecycle-schedule.policy"
+import type { WorkforceInvariantViolation } from "@open-base/core/company/organization/domain/definitions/workforce-invariant.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 import type {
   WorkforceLifecycleReadPort,
   WorkforceLifecycleReadPortResult,
-} from "@/contexts/company/workforce/domain/definitions/lifecycle-read.definition"
+} from "@open-base/core/company/workforce/domain/definitions/lifecycle-read.definition"
 
 export type ReadWorkforceStateResult =
   | Readonly<{ kind: "found"; state: WorkforceStateAt; organizationRevision: number }>

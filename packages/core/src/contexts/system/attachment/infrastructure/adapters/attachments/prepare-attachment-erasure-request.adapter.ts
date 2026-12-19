@@ -1,17 +1,17 @@
-import { prepareSystemReadAuthorization } from "@/contexts/system/authorization/interface/operations/prepare-system-read-authorization"
-import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
-import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import type { SystemReadAuthentication } from "@/contexts/system/identity/domain/definitions/system-read-authentication.definition"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { SystemFeaturePermission } from "@/contexts/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
+import { prepareSystemReadAuthorization } from "@open-base/core/system/authorization/interface/operations/prepare-system-read-authorization"
+import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/definitions/system-read-authentication.definition"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { SystemFeaturePermission } from "@open-base/core/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
 import {
   attachmentErasureScopeSchema,
   type AttachmentErasureRequestBody,
-} from "@/contexts/system/attachment/domain/schemas/attachments/attachment-erasure-request.schema"
-import { AttachmentErasureRequestValue } from "@/contexts/system/attachment/domain/values/attachments/attachment-erasure-request.value"
-import { AttachmentErasureError } from "@/contexts/system/attachment/application/attachments/errors"
-import { AttachmentKeyDestructionAdapter } from "@/contexts/system/attachment/infrastructure/adapters/attachments/attachment-key-destruction.adapter"
+} from "@open-base/core/system/attachment/domain/schemas/attachments/attachment-erasure-request.schema"
+import { AttachmentErasureRequestValue } from "@open-base/core/system/attachment/domain/values/attachments/attachment-erasure-request.value"
+import { AttachmentErasureError } from "@open-base/core/system/attachment/application/attachments/errors"
+import { AttachmentKeyDestructionAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-key-destruction.adapter"
 import { z } from "zod"
 
 type Context = SystemD1Context

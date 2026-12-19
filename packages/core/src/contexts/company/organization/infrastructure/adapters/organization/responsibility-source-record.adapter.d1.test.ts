@@ -1,8 +1,8 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { ResponsibilitySourceRecordAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/responsibility-source-record.adapter"
+import { ResponsibilitySourceRecordAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/responsibility-source-record.adapter"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { expect, test } from "vitest"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const source = {
   organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,

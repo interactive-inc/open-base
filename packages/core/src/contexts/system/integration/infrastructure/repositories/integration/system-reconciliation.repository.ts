@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import type { ExternalAssertionEntity } from "@/contexts/system/integration/domain/entities/external-assertion.entity"
-import type { ReconciliationRunEntity } from "@/contexts/system/integration/domain/entities/reconciliation-run.entity"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { ExternalAssertionEntity } from "@open-base/core/system/integration/domain/entities/external-assertion.entity"
+import type { ReconciliationRunEntity } from "@open-base/core/system/integration/domain/entities/reconciliation-run.entity"
 
 export type SystemReconciliationWriteResult =
   | Readonly<{ kind: "written"; run: ReconciliationRunEntity }>

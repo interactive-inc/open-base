@@ -1,4 +1,4 @@
-import type { SystemFeaturePermissionKey } from "@/contexts/system/authorization/domain/catalogs/iam/system-feature-permission-key.catalog"
+import type { SystemFeaturePermissionKey } from "@open-base/core/system/authorization/domain/catalogs/iam/system-feature-permission-key.catalog"
 
 type PermissionEntry = {
   key: SystemFeaturePermissionKey

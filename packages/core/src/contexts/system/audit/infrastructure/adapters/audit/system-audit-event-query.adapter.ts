@@ -1,16 +1,16 @@
-import type { SystemAuditOutcome } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
+import type { SystemAuditOutcome } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
 import {
   systemAuditDisclosedEventSchema,
   type SystemAuditDisclosedEvent,
-} from "@/contexts/system/audit/domain/schemas/audit/system-audit-disclosed-event.schema"
-import { SystemAuditPageBoundaryValue } from "@/contexts/system/audit/domain/values/audit/system-audit-page-boundary.value"
-import { SystemAuditDisclosureSqlAdapter } from "@/contexts/system/audit/infrastructure/adapters/audit/system-audit-disclosure-sql.adapter"
-import type { PreparedSystemAuditDisclosure } from "@/contexts/system/audit/interface/ports/audit-disclosure"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { systemAuditEvents } from "@/database/schema/system/audit/audit"
+} from "@open-base/core/system/audit/domain/schemas/audit/system-audit-disclosed-event.schema"
+import { SystemAuditPageBoundaryValue } from "@open-base/core/system/audit/domain/values/audit/system-audit-page-boundary.value"
+import { SystemAuditDisclosureSqlAdapter } from "@open-base/core/system/audit/infrastructure/adapters/audit/system-audit-disclosure-sql.adapter"
+import type { PreparedSystemAuditDisclosure } from "@open-base/core/system/audit/interface/ports/audit-disclosure"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { systemAuditEvents } from "@open-base/core/database/schema/system/audit/audit"
 import { and, sql, type SQL } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 export type SystemAuditEventPage = Readonly<{
   events: ReadonlyArray<SystemAuditDisclosedEvent>

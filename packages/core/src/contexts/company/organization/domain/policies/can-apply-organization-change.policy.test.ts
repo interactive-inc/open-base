@@ -1,15 +1,15 @@
 import { describe, expect, test } from "vitest"
-import type { CompanyPermissionKey } from "@/contexts/company/workforce/domain/catalogs/iam/company-permission-key.catalog"
+import type { CompanyPermissionKey } from "@open-base/core/company/workforce/domain/catalogs/iam/company-permission-key.catalog"
 import {
   companyResourceTypes,
   type CompanyResourceType,
-} from "@/contexts/company/revision/domain/catalogs/company-resource-type.catalog"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
-import { canApplyOrganizationChange } from "@/contexts/company/organization/domain/policies/can-apply-organization-change.policy"
+} from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { canApplyOrganizationChange } from "@open-base/core/company/organization/domain/policies/can-apply-organization-change.policy"
 import {
   CompanyActorValue,
   type CompanyCapability,
-} from "@/contexts/company/workforce/domain/values/company-actor.value"
+} from "@open-base/core/company/workforce/domain/values/company-actor.value"
 
 function actor(
   capabilities: ReadonlyArray<CompanyCapability>,

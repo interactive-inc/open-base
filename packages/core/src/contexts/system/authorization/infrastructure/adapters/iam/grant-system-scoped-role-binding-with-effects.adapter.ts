@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { accountChanges } from "@/database/statements/system/identity/account-changes"
-import { RevokeSystemScopedRoleBindingAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/revoke-system-scoped-role-binding.adapter"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { accountChanges } from "@open-base/core/database/statements/system/identity/account-changes"
+import { RevokeSystemScopedRoleBindingAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/revoke-system-scoped-role-binding.adapter"
 
 type Context = Readonly<{
   database: D1Database

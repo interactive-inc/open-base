@@ -1,4 +1,4 @@
-import type { AttachmentBytes } from "@/contexts/system/attachment/domain/definitions/attachments/attachment-bytes.definition"
+import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-bytes.definition"
 
 /** 平文の整合性検証に使うダイジェスト。 */
 export async function toSha256Hex(bytes: AttachmentBytes): Promise<string> {

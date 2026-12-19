@@ -1,12 +1,12 @@
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
-import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
-import type { CompanyResourceCorrection } from "@/contexts/company/revision/domain/values/company-change.value"
-import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
-import { CompanyEmploymentJournalChangeValue } from "@/contexts/company/employment/domain/values/company-employment-journal-change.value"
-import { CompanyEmploymentResourceTimelineValue } from "@/contexts/company/employment/domain/values/company-employment-resource-timeline.value"
-import { CompanyEmploymentStartCorrectionTargetValue } from "@/contexts/company/employment/domain/values/company-employment-start-correction-target.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
+import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-change.value"
+import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
+import { CompanyEmploymentJournalChangeValue } from "@open-base/core/company/employment/domain/values/company-employment-journal-change.value"
+import { CompanyEmploymentResourceTimelineValue } from "@open-base/core/company/employment/domain/values/company-employment-resource-timeline.value"
+import { CompanyEmploymentStartCorrectionTargetValue } from "@open-base/core/company/employment/domain/values/company-employment-start-correction-target.value"
 
 type HistoricalEmployment = ResourceRevisionInput & Readonly<{ correctsRevision?: number | null }>
 

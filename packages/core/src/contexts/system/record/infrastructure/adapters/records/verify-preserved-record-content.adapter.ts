@@ -1,10 +1,10 @@
-import { openVerifyAttachmentContent } from "@/contexts/system/attachment/interface/operations/open-verify-attachment-content"
-import { openAttachmentLookup } from "@/contexts/system/attachment/interface/operations/open-attachment-lookup"
-import { RECORD_BINARY_CONTENT_TYPE } from "@/contexts/system/attachment/domain/catalogs/records/record-payload-format.catalog"
-import type { SystemAttachmentStorageContext } from "@/contexts/system/identity/configuration/system-context"
-import type { SystemDatabaseContext } from "@/lib/database/execution-context"
-import type { PreservedRecordEntity } from "@/contexts/system/record/domain/entities/preserved-record.entity"
-import { PreservedRecordPayloadValue } from "@/contexts/system/record/domain/values/records/preserved-record-payload.value"
+import { openVerifyAttachmentContent } from "@open-base/core/system/attachment/interface/operations/open-verify-attachment-content"
+import { openAttachmentLookup } from "@open-base/core/system/attachment/interface/operations/open-attachment-lookup"
+import { RECORD_BINARY_CONTENT_TYPE } from "@open-base/core/system/attachment/domain/catalogs/records/record-payload-format.catalog"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/configuration/system-context"
+import type { SystemDatabaseContext } from "@open-base/core/lib/database/execution-context"
+import type { PreservedRecordEntity } from "@open-base/core/system/record/domain/entities/preserved-record.entity"
+import { PreservedRecordPayloadValue } from "@open-base/core/system/record/domain/values/records/preserved-record-payload.value"
 
 type Context = SystemDatabaseContext & SystemAttachmentStorageContext
 

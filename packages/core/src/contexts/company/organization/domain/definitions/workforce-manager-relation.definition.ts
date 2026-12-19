@@ -1,4 +1,4 @@
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 export type WorkforceManagerRelation = Readonly<{
   employeeId: EmployeeId

@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { reconciliationJobs } from "@/database/statements/system/delivery/reconciliation-jobs"
-import { preparePriorityNotification } from "@/contexts/system/notification/interface/operations/prepare-priority-notification"
-import { listSystemPermissionHolderAccounts } from "@/contexts/system/authorization/interface/operations/list-system-permission-holder-accounts"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { reconciliationJobs } from "@open-base/core/database/statements/system/delivery/reconciliation-jobs"
+import { preparePriorityNotification } from "@open-base/core/system/notification/interface/operations/prepare-priority-notification"
+import { listSystemPermissionHolderAccounts } from "@open-base/core/system/authorization/interface/operations/list-system-permission-holder-accounts"
 import { z } from "zod"
 import {
   ATTACHMENT_RECONCILIATION_JOB_NAME,
@@ -11,8 +11,8 @@ import {
   ATTACHMENT_RECONCILIATION_RECIPIENT_PERMISSIONS,
   ATTACHMENT_RECONCILIATION_REPORTED_ID_LIMIT,
   ATTACHMENT_RECONCILIATION_SOURCE_TYPE,
-} from "@/contexts/system/attachment/domain/catalogs/attachments/attachment-reconciliation.catalog"
-import { AttachmentObjectAdapter } from "@/contexts/system/attachment/infrastructure/adapters/attachments/attachment-object.adapter"
+} from "@open-base/core/system/attachment/domain/catalogs/attachments/attachment-reconciliation.catalog"
+import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-object.adapter"
 
 type Context = Readonly<{
   env: Readonly<{ DB: D1Database; ATTACHMENTS?: R2Bucket }>

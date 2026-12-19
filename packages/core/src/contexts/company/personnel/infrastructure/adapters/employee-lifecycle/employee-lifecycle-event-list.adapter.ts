@@ -1,18 +1,18 @@
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import { decodeEmployeeLifecycleEventCursor } from "@/contexts/company/personnel/domain/definitions/decode-employee-lifecycle-event-cursor.definition"
-import { encodeEmployeeLifecycleEventCursor } from "@/contexts/company/personnel/domain/definitions/encode-employee-lifecycle-event-cursor.definition"
-import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
-import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import { decodeEmployeeLifecycleEventCursor } from "@open-base/core/company/personnel/domain/definitions/decode-employee-lifecycle-event-cursor.definition"
+import { encodeEmployeeLifecycleEventCursor } from "@open-base/core/company/personnel/domain/definitions/encode-employee-lifecycle-event-cursor.definition"
+import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
+import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 import {
   CompanyOperationError,
   CompanyUnavailableError,
   CompanyValidationError,
-} from "@/contexts/company/kernel/domain/errors"
+} from "@open-base/core/company/kernel/domain/errors"
 import {
   PersonnelActionAdapter,
   type PersonnelActionListRecord,
-} from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action.adapter"
+} from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action.adapter"
 
 export type EmployeeLifecycleEvent = PersonnelActionListRecord & {
   displayStatus: "correction" | "corrected" | "scheduled" | "confirmed"

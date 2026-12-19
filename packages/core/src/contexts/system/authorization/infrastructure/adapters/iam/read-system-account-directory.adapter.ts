@@ -1,10 +1,10 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
   restoreAccountSnapshot,
   type AccountSnapshot,
-} from "@/contexts/system/identity/domain/policies/restore-account-snapshot.policy"
-import type { SystemAccountDirectoryEntry } from "@/contexts/system/authorization/domain/definitions/system-iam-read-models.definition"
+} from "@open-base/core/system/identity/domain/policies/restore-account-snapshot.policy"
+import type { SystemAccountDirectoryEntry } from "@open-base/core/system/authorization/domain/definitions/system-iam-read-models.definition"
 
 type Context = D1Database
 type Row = Readonly<{

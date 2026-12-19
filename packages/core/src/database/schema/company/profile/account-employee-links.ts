@@ -1,9 +1,9 @@
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 import type { InferSelectModel } from "drizzle-orm"
 import { sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { systemAccounts } from "@/database/schema/system/identity/system-core"
-import { employees } from "@/database/schema/company/workforce/employee"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { employees } from "@open-base/core/database/schema/company/workforce/employee"
 
 /** Companyが所有するSystem Accountと従業員台帳の1対1対応。 */
 export const accountEmployeeLinks = sqliteTable(

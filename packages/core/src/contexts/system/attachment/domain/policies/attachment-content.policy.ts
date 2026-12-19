@@ -2,12 +2,12 @@ import {
   ATTACHMENT_CONTENT_TYPES,
   ATTACHMENT_MAX_BYTE_SIZE,
   ATTACHMENT_MAX_FILE_NAME_LENGTH,
-} from "@/contexts/system/attachment/domain/catalogs/attachments/attachment-content.catalog"
+} from "@open-base/core/system/attachment/domain/catalogs/attachments/attachment-content.catalog"
 import type {
   AttachmentContentInput,
   AttachmentContentType,
   AttachmentContentViolation,
-} from "@/contexts/system/attachment/domain/definitions/attachments/attachment-content.definition"
+} from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-content.definition"
 
 function isAttachmentContentType(value: string): value is AttachmentContentType {
   return ATTACHMENT_CONTENT_TYPES.some((contentType) => contentType === value)

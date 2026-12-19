@@ -1,9 +1,12 @@
-import type { SystemClockContext, SystemD1Context } from "@/lib/database/execution-context"
-import { SystemTotpLoginChallengeEntity } from "@/contexts/system/identity/domain/entities/system-totp-login-challenge.entity"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { SystemTotpLoginChallengeRepository } from "@/contexts/system/identity/infrastructure/repositories/auth/system-totp-login-challenge.repository"
-import { generateOpaqueToken } from "@/contexts/system/identity/lib/auth/generate-opaque-token"
-import { systemLoginCodeHash } from "@/contexts/system/identity/lib/auth/system-login-code-hash"
+import type {
+  SystemClockContext,
+  SystemD1Context,
+} from "@open-base/core/lib/database/execution-context"
+import { SystemTotpLoginChallengeEntity } from "@open-base/core/system/identity/domain/entities/system-totp-login-challenge.entity"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { SystemTotpLoginChallengeRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-totp-login-challenge.repository"
+import { generateOpaqueToken } from "@open-base/core/system/identity/lib/auth/generate-opaque-token"
+import { systemLoginCodeHash } from "@open-base/core/system/identity/lib/auth/system-login-code-hash"
 
 type Context = SystemD1Context & SystemClockContext
 

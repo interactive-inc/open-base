@@ -1,4 +1,4 @@
-import { ExternalIdentityImportEntity } from "@/contexts/company/profile/domain/entities/external-identity-import.entity"
+import { ExternalIdentityImportEntity } from "@open-base/core/company/profile/domain/entities/external-identity-import.entity"
 import { describe, expect, test } from "vitest"
 
 const identity = {

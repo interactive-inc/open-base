@@ -1,5 +1,5 @@
-import { InvalidSystemProposalError } from "@/contexts/system/workflow/domain/errors"
-import type { SystemJsonValue } from "@/contexts/system/audit/domain/definitions/audit/system-json-value.definition"
+import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
+import type { SystemJsonValue } from "@open-base/core/system/audit/domain/definitions/audit/system-json-value.definition"
 
 const maximumJsonBytes = 1_000_000
 const maximumJsonDepth = 100

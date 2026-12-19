@@ -1,20 +1,20 @@
-import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
-import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
+import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
 import type {
   SystemClockContext,
   SystemD1Context,
   SystemDatabaseContext,
-} from "@/lib/database/execution-context"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { LoginRateLimitAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/login-rate-limit.adapter"
-import { SystemTotpCredentialRepository } from "@/contexts/system/identity/infrastructure/repositories/auth/system-totp-credential.repository"
+} from "@open-base/core/lib/database/execution-context"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { LoginRateLimitAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/login-rate-limit.adapter"
+import { SystemTotpCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-totp-credential.repository"
 import {
   matchSystemTotpFactor,
   type SystemTotpChangeRejection,
-} from "@/contexts/system/identity/lib/auth/match-system-totp-factor"
-import { generateSystemTotpRecoveryCodes } from "@/contexts/system/identity/lib/auth/generate-system-totp-recovery-codes"
-import { hashSystemTotpRecoveryCode } from "@/contexts/system/identity/lib/auth/hash-system-totp-recovery-code"
+} from "@open-base/core/system/identity/lib/auth/match-system-totp-factor"
+import { generateSystemTotpRecoveryCodes } from "@open-base/core/system/identity/lib/auth/generate-system-totp-recovery-codes"
+import { hashSystemTotpRecoveryCode } from "@open-base/core/system/identity/lib/auth/hash-system-totp-recovery-code"
 
 type Context = SystemD1Context & SystemDatabaseContext & SystemClockContext
 

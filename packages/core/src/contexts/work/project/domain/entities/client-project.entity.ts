@@ -2,8 +2,8 @@ import { z } from "zod"
 import {
   clientProjectCommandSchema,
   type ClientProjectCommand,
-} from "@/contexts/work/project/domain/client-project-command"
-import { ClientProjectError } from "@/contexts/work/project/domain/errors"
+} from "@open-base/core/work/project/domain/client-project-command"
+import { ClientProjectError } from "@open-base/core/work/project/domain/errors"
 
 const source = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("local") }),

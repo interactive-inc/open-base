@@ -1,12 +1,12 @@
-import { openSystemHumanOperationAuthorization } from "@/contexts/system/authorization/interface/operations/open-system-human-operation-authorization"
-import { prepareSystemReadAuthorization } from "@/contexts/system/authorization/interface/operations/prepare-system-read-authorization"
-import { openSystemAuditDisclosureRead } from "@/contexts/system/audit/interface/operations/open-system-audit-disclosure-read"
+import { openSystemHumanOperationAuthorization } from "@open-base/core/system/authorization/interface/operations/open-system-human-operation-authorization"
+import { prepareSystemReadAuthorization } from "@open-base/core/system/authorization/interface/operations/prepare-system-read-authorization"
+import { openSystemAuditDisclosureRead } from "@open-base/core/system/audit/interface/operations/open-system-audit-disclosure-read"
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import type { SystemReadAuthentication } from "@/contexts/system/identity/domain/definitions/system-read-authentication.definition"
-import { PreservedRecordDisclosureDeniedError } from "@/contexts/system/record/domain/errors"
-import { SystemFeaturePermission } from "@/contexts/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/definitions/system-read-authentication.definition"
+import { PreservedRecordDisclosureDeniedError } from "@open-base/core/system/record/domain/errors"
+import { SystemFeaturePermission } from "@open-base/core/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
 
 type Context = SystemD1Context &
   Readonly<{

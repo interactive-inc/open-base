@@ -1,4 +1,4 @@
-import { SystemIdentityAttachmentAdapter } from "@/contexts/system/attachment/infrastructure/adapters/identity/system-identity-attachment.adapter"
+import { SystemIdentityAttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/identity/system-identity-attachment.adapter"
 
 export type SystemIdentityAttachmentPort = Pick<
   SystemIdentityAttachmentAdapter,

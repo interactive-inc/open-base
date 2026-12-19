@@ -1,12 +1,12 @@
 import { sql, type SQL } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { z } from "zod"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { SystemAuditDisclosurePolicyEntity } from "@/contexts/system/audit/domain/entities/system-audit-disclosure-policy.entity"
-import { SystemAuditDisclosureValue } from "@/contexts/system/audit/domain/values/audit/system-audit-disclosure.value"
-import { SystemAuditDisclosureError } from "@/contexts/system/audit/domain/errors"
-import { permissionKeySchema } from "@/lib/validation/permission-key.schema"
-import type { PreparedSystemAuditDisclosure } from "@/contexts/system/audit/interface/ports/audit-disclosure"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { SystemAuditDisclosurePolicyEntity } from "@open-base/core/system/audit/domain/entities/system-audit-disclosure-policy.entity"
+import { SystemAuditDisclosureValue } from "@open-base/core/system/audit/domain/values/audit/system-audit-disclosure.value"
+import { SystemAuditDisclosureError } from "@open-base/core/system/audit/domain/errors"
+import { permissionKeySchema } from "@open-base/core/lib/validation/permission-key.schema"
+import type { PreparedSystemAuditDisclosure } from "@open-base/core/system/audit/interface/ports/audit-disclosure"
 
 type Context = SystemD1Context
 

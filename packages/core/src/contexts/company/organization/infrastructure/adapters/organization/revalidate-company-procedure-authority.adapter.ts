@@ -1,10 +1,10 @@
-import type { ApplicationWorkflowStep } from "@/contexts/company/organization/domain/definitions/company-procedure-workflow.definition"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import { ResolveCompanyProcedureApproverMatchesAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/resolve-company-procedure-approver-matches.adapter"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import type { SystemDecisionTaskView } from "@/contexts/system/workflow/interface/ports/task-views"
-import { ResolveCompanyGovernanceTaskAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/resolve-company-governance-task.adapter"
+import type { ApplicationWorkflowStep } from "@open-base/core/company/organization/domain/definitions/company-procedure-workflow.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import { ResolveCompanyProcedureApproverMatchesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/resolve-company-procedure-approver-matches.adapter"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { SystemDecisionTaskView } from "@open-base/core/system/workflow/interface/ports/task-views"
+import { ResolveCompanyGovernanceTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/resolve-company-governance-task.adapter"
 
 type Context = CompanyContext
 

@@ -1,9 +1,9 @@
-import { ExternalAssertionEntity } from "@/contexts/system/integration/domain/entities/external-assertion.entity"
-import { ReconciliationRunEntity } from "@/contexts/system/integration/domain/entities/reconciliation-run.entity"
+import { ExternalAssertionEntity } from "@open-base/core/system/integration/domain/entities/external-assertion.entity"
+import { ReconciliationRunEntity } from "@open-base/core/system/integration/domain/entities/reconciliation-run.entity"
 import type {
   SystemReconciliationRepository,
   SystemReconciliationWriteResult,
-} from "@/contexts/system/integration/infrastructure/repositories/integration/system-reconciliation.repository"
+} from "@open-base/core/system/integration/infrastructure/repositories/integration/system-reconciliation.repository"
 
 type Context = Readonly<{
   write: SystemReconciliationRepository["write"]

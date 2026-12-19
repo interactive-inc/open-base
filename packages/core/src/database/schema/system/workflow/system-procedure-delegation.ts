@@ -1,7 +1,7 @@
-import type { ProcedureKey } from "@/contexts/system/workflow/domain/schemas/workflow/procedure-key.schema"
-import type { DelegationId } from "@/contexts/system/workflow/domain/schemas/workflow/delegation-id.schema"
-import { systemDelegations } from "@/database/schema/system/workflow/system-workflow"
-import { systemProcedureDefinitions } from "@/database/schema/system/workflow/system-procedure"
+import type { ProcedureKey } from "@open-base/core/system/workflow/domain/schemas/workflow/procedure-key.schema"
+import type { DelegationId } from "@open-base/core/system/workflow/domain/schemas/workflow/delegation-id.schema"
+import { systemDelegations } from "@open-base/core/database/schema/system/workflow/system-workflow"
+import { systemProcedureDefinitions } from "@open-base/core/database/schema/system/workflow/system-procedure"
 import { integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 
 /** System DelegationEntityを特定のProcedureへ限定する任意scope。 */

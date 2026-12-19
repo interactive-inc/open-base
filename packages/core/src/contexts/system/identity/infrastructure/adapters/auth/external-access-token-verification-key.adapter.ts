@@ -1,5 +1,5 @@
-import { SystemIdentityIssuerValue } from "@/contexts/system/identity/domain/values/identity/system-identity-issuer.value"
-import { SystemIdentityVerificationKeyAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/system-identity-verification-key.adapter"
+import { SystemIdentityIssuerValue } from "@open-base/core/system/identity/domain/values/identity/system-identity-issuer.value"
+import { SystemIdentityVerificationKeyAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-identity-verification-key.adapter"
 import { createRemoteJWKSet, type JWTVerifyGetKey } from "jose"
 import { z } from "zod"
 

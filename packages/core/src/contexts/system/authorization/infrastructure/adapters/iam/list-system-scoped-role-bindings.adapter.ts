@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { RoleBindingEntity } from "@/contexts/system/authorization/domain/entities/role-binding.entity"
-import type { SystemScopedRoleBinding } from "@/contexts/system/authorization/domain/definitions/system-iam-read-models.definition"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { RoleBindingEntity } from "@open-base/core/system/authorization/domain/entities/role-binding.entity"
+import type { SystemScopedRoleBinding } from "@open-base/core/system/authorization/domain/definitions/system-iam-read-models.definition"
 
 type Context = D1Database
 

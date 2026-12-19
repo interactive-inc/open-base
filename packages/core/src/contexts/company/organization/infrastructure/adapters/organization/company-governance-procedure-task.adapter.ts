@@ -1,12 +1,12 @@
 import type {
   CompanyGovernanceAuthorityQualification,
   CompanyGovernanceAuthorityResolution,
-} from "@/contexts/company/organization/domain/policies/company-governance-authority.policy"
-import { CompanyGovernanceAuthorityError } from "@/contexts/company/organization/domain/errors"
-import type { StartSystemProcedureTask } from "@/contexts/system/workflow/domain/policies/decision-task.policy"
-import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
-import { ProposalDigestValue } from "@/contexts/system/workflow/domain/values/workflow/proposal-digest.value"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+} from "@open-base/core/company/organization/domain/policies/company-governance-authority.policy"
+import { CompanyGovernanceAuthorityError } from "@open-base/core/company/organization/domain/errors"
+import type { StartSystemProcedureTask } from "@open-base/core/system/workflow/domain/policies/decision-task.policy"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 
 type Command = Readonly<{
   resolution: CompanyGovernanceAuthorityResolution

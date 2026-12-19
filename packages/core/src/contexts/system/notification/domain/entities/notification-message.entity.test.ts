@@ -1,6 +1,6 @@
 import { testAccountId, testLiteralId } from "@/lib/system/test/system-test-id.test-support"
-import { InvalidNotificationMessageError } from "@/contexts/system/notification/domain/errors"
-import { NotificationMessageEntity } from "@/contexts/system/notification/domain/entities/notification-message.entity"
+import { InvalidNotificationMessageError } from "@open-base/core/system/notification/domain/errors"
+import { NotificationMessageEntity } from "@open-base/core/system/notification/domain/entities/notification-message.entity"
 import { describe, expect, test } from "vitest"
 
 const validProps = {

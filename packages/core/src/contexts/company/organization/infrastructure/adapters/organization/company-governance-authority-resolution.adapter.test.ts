@@ -1,12 +1,12 @@
 import { testDerivedId } from "@system/test/system-test-id.test-support"
 import { expect, test } from "vitest"
-import { CompanyGovernanceAuthorityResolutionAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-governance-authority-resolution.adapter"
+import { CompanyGovernanceAuthorityResolutionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-governance-authority-resolution.adapter"
 import {
   ResourceRevisionValue,
   type CompanyJsonObject,
-} from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+} from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const asOf = restoreCalendarDate("2030-01-01")
 function resource(type: ResourceRevisionValue["type"], id: string, attributes: CompanyJsonObject) {

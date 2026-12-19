@@ -1,5 +1,5 @@
-import { IamRoleEntity } from "@/contexts/system/authorization/domain/entities/iam-role.entity"
-import { InvalidIamRoleError } from "@/contexts/system/authorization/domain/errors"
+import { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
+import { InvalidIamRoleError } from "@open-base/core/system/authorization/domain/errors"
 import { describe, expect, test } from "vitest"
 
 const CREATED_AT = new Date("2026-08-11T00:00:00.000Z")

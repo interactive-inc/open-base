@@ -2,7 +2,7 @@ import { z } from "zod"
 import {
   surveyCommandSchema,
   type SurveyCommand,
-} from "@/contexts/talent/survey/domain/survey-command"
+} from "@open-base/core/talent/survey/domain/survey-command"
 
 export const surveySnapshotSchema = z.strictObject({
   id: z.uuid(),

@@ -1,5 +1,5 @@
-import type { SystemEmailContext } from "@/contexts/system/identity/configuration/system-context"
-import { escapeHtml } from "@/lib/text/escape-html"
+import type { SystemEmailContext } from "@open-base/core/system/identity/configuration/system-context"
+import { escapeHtml } from "@open-base/core/lib/text/escape-html"
 
 type BuildProps = Readonly<{ origin: string; token: string; email: string; senderName: string }>
 type SendProps = Readonly<{ to: string; origin: string; token: string }>

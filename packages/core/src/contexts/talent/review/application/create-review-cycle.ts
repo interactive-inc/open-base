@@ -1,8 +1,8 @@
-import { ReviewCycleEntity } from "@/contexts/talent/review/domain/entities/review-cycle.entity"
-import type { ReviewCommand } from "@/contexts/talent/review/configuration/review-context"
-import type { ReviewCycleRepository } from "@/contexts/talent/review/infrastructure/repositories/review-cycle.repository"
-import type { ReviewAccessAdapter } from "@/contexts/talent/review/infrastructure/adapters/review-access.adapter"
-import type { ReviewWorkflowAdapter } from "@/contexts/talent/review/infrastructure/adapters/review-workflow.adapter"
+import { ReviewCycleEntity } from "@open-base/core/talent/review/domain/entities/review-cycle.entity"
+import type { ReviewCommand } from "@open-base/core/talent/review/configuration/review-context"
+import type { ReviewCycleRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-cycle.repository"
+import type { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
+import type { ReviewWorkflowAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-workflow.adapter"
 
 type Context = Readonly<{
   repository: Pick<ReviewCycleRepository, "save">

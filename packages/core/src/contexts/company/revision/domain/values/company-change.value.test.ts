@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest"
-import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
-import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
+import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const employee = {
   organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,

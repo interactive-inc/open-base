@@ -1,20 +1,20 @@
 import type { z } from "zod"
-import { referenceQuery } from "@/contexts/app/collection/interface/queries/reference-query"
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
+import { referenceQuery } from "@open-base/core/app/collection/interface/queries/reference-query"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
 import {
   appDefinition,
   recordValues,
-} from "@/contexts/app/collection/domain/definitions/collection.definition"
-import { appSearch } from "@/contexts/app/collection/domain/definitions/search.definition"
-import type { AppActor } from "@/contexts/app/collection/domain/definitions/command.definition"
+} from "@open-base/core/app/collection/domain/definitions/collection.definition"
+import { appSearch } from "@open-base/core/app/collection/domain/definitions/search.definition"
+import type { AppActor } from "@open-base/core/app/collection/domain/definitions/command.definition"
 import {
   collectionEvents,
   collectionPublications,
   collectionRecords,
   collectionValues,
   collectionVersions,
-} from "@/database/schema/app/collection/collections"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+} from "@open-base/core/database/schema/app/collection/collections"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql, type SQL } from "drizzle-orm"
 
 type Context = {

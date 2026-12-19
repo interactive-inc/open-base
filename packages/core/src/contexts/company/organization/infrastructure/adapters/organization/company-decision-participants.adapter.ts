@@ -1,9 +1,9 @@
-import { openEmployeeAccess } from "@/contexts/company/workforce/interface/operations/open-employee-access"
-import { openCompanyAccountEmployeeLinksRead } from "@/contexts/company/profile/interface/operations/open-company-account-employee-links-read"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
-import type { CompanyGovernanceAuthorityCandidate } from "@/contexts/company/organization/domain/policies/company-governance-authority.policy"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { openEmployeeAccess } from "@open-base/core/company/workforce/interface/operations/open-employee-access"
+import { openCompanyAccountEmployeeLinksRead } from "@open-base/core/company/profile/interface/operations/open-company-account-employee-links-read"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import type { CompanyGovernanceAuthorityCandidate } from "@open-base/core/company/organization/domain/policies/company-governance-authority.policy"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
 
 type Context = Readonly<{ env: CompanyContext["env"] }>
 type Props = Readonly<{

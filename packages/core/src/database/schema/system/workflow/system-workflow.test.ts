@@ -1,5 +1,5 @@
-import { readColumnNames, readSchemaSql } from "@/lib/database/schema.test-support"
-import { systemWorkflowSchema } from "@/database/schema/system/workflow/system-workflow"
+import { readColumnNames, readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
+import { systemWorkflowSchema } from "@open-base/core/database/schema/system/workflow/system-workflow"
 import { describe, expect, test } from "vitest"
 import { DatabaseSync } from "node:sqlite"
 import { getTableConfig } from "drizzle-orm/sqlite-core"

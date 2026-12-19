@@ -1,19 +1,22 @@
-import { hashPassword } from "@/contexts/system/identity/lib/auth/hash-password"
-import { SystemPasswordValue } from "@/contexts/system/identity/domain/values/auth/system-password.value"
+import { hashPassword } from "@open-base/core/system/identity/lib/auth/hash-password"
+import { SystemPasswordValue } from "@open-base/core/system/identity/domain/values/auth/system-password.value"
 import {
   PasswordResetTokenInvalidApplicationError,
   PepperSecretMissingApplicationError,
   SystemAuthPersistenceApplicationError,
-} from "@/contexts/system/identity/application/errors"
-import { hashPasswordResetToken } from "@/contexts/system/identity/lib/auth/hash-password-reset-token"
-import { FindSystemPasswordResetChallengeAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/find-system-password-reset-challenge.adapter"
-import { CompleteSystemPasswordResetChallengeAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/complete-system-password-reset-challenge.adapter"
-import { StableSystemAuditJsonValue } from "@/contexts/system/audit/domain/values/audit/stable-system-audit-json.value"
-import type { SystemClockContext, SystemD1Context } from "@/lib/database/execution-context"
+} from "@open-base/core/system/identity/application/errors"
+import { hashPasswordResetToken } from "@open-base/core/system/identity/lib/auth/hash-password-reset-token"
+import { FindSystemPasswordResetChallengeAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/find-system-password-reset-challenge.adapter"
+import { CompleteSystemPasswordResetChallengeAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/complete-system-password-reset-challenge.adapter"
+import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
+import type {
+  SystemClockContext,
+  SystemD1Context,
+} from "@open-base/core/lib/database/execution-context"
 import type {
   SystemPasswordHashContext,
   SystemRequestAuditContext,
-} from "@/contexts/system/identity/configuration/system-context"
+} from "@open-base/core/system/identity/configuration/system-context"
 
 type Props = Readonly<{
   rawToken: string

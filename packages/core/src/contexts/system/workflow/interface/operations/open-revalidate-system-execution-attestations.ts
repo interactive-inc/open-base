@@ -1,4 +1,4 @@
-import { RevalidateSystemExecutionAttestationsAdapter } from "@/contexts/system/workflow/infrastructure/adapters/workflow/revalidate-system-execution-attestations.adapter"
+import { RevalidateSystemExecutionAttestationsAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/revalidate-system-execution-attestations.adapter"
 
 export type RevalidateSystemExecutionAttestationsPort = Pick<
   RevalidateSystemExecutionAttestationsAdapter,

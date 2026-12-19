@@ -1,4 +1,4 @@
-import type { AppDefinition } from "@/contexts/app/collection/domain/definitions/collection.definition"
+import type { AppDefinition } from "@open-base/core/app/collection/domain/definitions/collection.definition"
 
 export function compatibleDefinition(previous: AppDefinition, next: AppDefinition) {
   return previous.collections.every((before) => {

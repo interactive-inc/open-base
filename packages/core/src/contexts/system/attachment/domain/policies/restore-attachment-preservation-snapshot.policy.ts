@@ -1,4 +1,4 @@
-import { AttachmentPreservationEntity } from "@/contexts/system/attachment/domain/entities/attachment-preservation.entity"
+import { AttachmentPreservationEntity } from "@open-base/core/system/attachment/domain/entities/attachment-preservation.entity"
 
 export type AttachmentPreservationSnapshot = Readonly<
   Pick<AttachmentPreservationEntity, "audit" | "snapshot">

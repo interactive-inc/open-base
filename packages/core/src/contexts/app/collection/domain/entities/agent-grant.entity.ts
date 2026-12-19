@@ -1,8 +1,8 @@
 import {
   type GrantCommand,
   operationPermissions,
-} from "@/contexts/app/collection/domain/definitions/agent-grant.definition"
-import type { AppActor } from "@/contexts/app/collection/domain/definitions/command.definition"
+} from "@open-base/core/app/collection/domain/definitions/agent-grant.definition"
+import type { AppActor } from "@open-base/core/app/collection/domain/definitions/command.definition"
 
 export class AgentGrantEntity {
   private constructor(

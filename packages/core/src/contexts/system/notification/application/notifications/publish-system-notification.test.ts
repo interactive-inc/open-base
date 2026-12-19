@@ -1,8 +1,8 @@
-import { PublishSystemNotification } from "@/contexts/system/notification/application/notifications/publish-system-notification"
-import { NotificationDeliveryBatchValue } from "@/contexts/system/notification/domain/values/notifications/notification-delivery-batch.value"
-import { NotificationDeliveryEntity } from "@/contexts/system/notification/domain/entities/notification-delivery.entity"
-import { NotificationMessageEntity } from "@/contexts/system/notification/domain/entities/notification-message.entity"
-import type { SystemNotificationRepository } from "@/contexts/system/notification/infrastructure/repositories/notifications/system-notification.repository"
+import { PublishSystemNotification } from "@open-base/core/system/notification/application/notifications/publish-system-notification"
+import { NotificationDeliveryBatchValue } from "@open-base/core/system/notification/domain/values/notifications/notification-delivery-batch.value"
+import { NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
+import { NotificationMessageEntity } from "@open-base/core/system/notification/domain/entities/notification-message.entity"
+import type { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/notifications/system-notification.repository"
 import { describe, expect, test } from "vitest"
 import { testAccountId, testLiteralId } from "@system/test/system-test-id.test-support"
 

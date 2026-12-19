@@ -2,7 +2,7 @@ import { z } from "zod"
 import {
   appKey,
   referenceId,
-} from "@/contexts/app/collection/domain/definitions/collection.definition"
+} from "@open-base/core/app/collection/domain/definitions/collection.definition"
 
 const common = { appId: appKey, exceptionId: z.uuid(), reason: z.string().trim().min(1).max(500) }
 export const historyException = z.discriminatedUnion("action", [

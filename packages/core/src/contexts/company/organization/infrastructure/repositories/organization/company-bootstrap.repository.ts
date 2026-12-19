@@ -1,33 +1,33 @@
-import { OrganizationReceiptsAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/organization-receipts.adapter"
-import { lifecycleChanges } from "@/database/statements/company/personnel/lifecycle-changes"
-import { profileChanges } from "@/database/statements/company/profile/profile-changes"
-import { openPublishedInitialWorkforce } from "@/contexts/company/workforce/interface/operations/open-published-initial-workforce"
-import type { CompanyBootstrapEntity } from "@/contexts/company/organization/domain/entities/company-bootstrap.entity"
+import { OrganizationReceiptsAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/organization-receipts.adapter"
+import { lifecycleChanges } from "@open-base/core/database/statements/company/personnel/lifecycle-changes"
+import { profileChanges } from "@open-base/core/database/statements/company/profile/profile-changes"
+import { openPublishedInitialWorkforce } from "@open-base/core/company/workforce/interface/operations/open-published-initial-workforce"
+import type { CompanyBootstrapEntity } from "@open-base/core/company/organization/domain/entities/company-bootstrap.entity"
 import {
   CompanyConflictError,
   CompanyUnavailableError,
   CompanyValidationError,
   type CompanyOperationError,
-} from "@/contexts/company/kernel/domain/errors"
-import { InitialCompanyResourceJournalAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/initial-company-resource-journal.adapter"
-import { OrganizationResourceAdoptionSnapshotAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/organization-resource-adoption-snapshot.adapter"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
-import { ProposalDigestValue } from "@/contexts/system/workflow/domain/values/workflow/proposal-digest.value"
+} from "@open-base/core/company/kernel/domain/errors"
+import { InitialCompanyResourceJournalAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/initial-company-resource-journal.adapter"
+import { OrganizationResourceAdoptionSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/organization-resource-adoption-snapshot.adapter"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
-import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
 import { sql } from "drizzle-orm"
-import { organizationLifecycleState } from "@/database/schema/company/organization/lifecycle"
+import { organizationLifecycleState } from "@open-base/core/database/schema/company/organization/lifecycle"
 import {
   organizationAssignmentPeriodVersions,
   organizationChangeOperations,
   organizationResponsibilityPeriodVersions,
   organizationUnitPeriodVersions,
   organizationUnits,
-} from "@/database/schema/company/organization/organization"
-import { companyBootstrapReceipts } from "@/database/schema/company/organization/receipts"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+} from "@open-base/core/database/schema/company/organization/organization"
+import { companyBootstrapReceipts } from "@open-base/core/database/schema/company/organization/receipts"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 type Context = Readonly<{
   env: Readonly<{ DB: D1Database; COMPANY_TIME_ZONE?: string }>

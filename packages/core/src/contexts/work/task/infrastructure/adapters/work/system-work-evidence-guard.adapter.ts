@@ -1,9 +1,9 @@
 import { sql } from "drizzle-orm"
-import { taskEvidence } from "@/database/schema/work/task/tasks"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import type { AttachmentProof } from "@/contexts/system/attachment/interface/ports/attachment-proof"
-import { SystemWorkItemError } from "@/contexts/work/task/domain/errors"
+import { taskEvidence } from "@open-base/core/database/schema/work/task/tasks"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { AttachmentProof } from "@open-base/core/system/attachment/interface/ports/attachment-proof"
+import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 
 type Context = SystemD1Context
 

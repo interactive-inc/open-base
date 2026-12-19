@@ -1,14 +1,14 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
   employeeLifecycleRevisions,
   personnelActions,
-} from "@/database/schema/company/personnel/employee-lifecycle"
+} from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
 import { sql } from "drizzle-orm"
 import {
   CompanyPersonnelEventEntity,
   type CompanyEmploymentEffect,
-} from "@/contexts/company/personnel/domain/entities/company-personnel-event.entity"
-import { CompanyUnavailableError } from "@/contexts/company/kernel/domain/errors"
+} from "@open-base/core/company/personnel/domain/entities/company-personnel-event.entity"
+import { CompanyUnavailableError } from "@open-base/core/company/kernel/domain/errors"
 
 type Context = Readonly<{ env: Readonly<{ DB: D1Database }> }>
 type Row = Readonly<{

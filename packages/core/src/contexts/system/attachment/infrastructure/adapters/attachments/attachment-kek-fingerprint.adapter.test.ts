@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 import { z } from "zod"
-import { AttachmentKekFingerprintAdapter } from "@/contexts/system/attachment/infrastructure/adapters/attachments/attachment-kek-fingerprint.adapter"
+import { AttachmentKekFingerprintAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-kek-fingerprint.adapter"
 import { createSystemAttachmentTestKekEnvironment } from "@system/test/create-system-attachment-test-kek-environment.test-support"
 
 const keyMap = (version: number) =>

@@ -1,14 +1,14 @@
-import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
+import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
 import type {
   CompanyReportingRelationsReadPort,
   CompanyReportingRelationsReadResult,
-} from "@/contexts/company/organization/domain/definitions/company-reporting-relations-read.definition"
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
-import type { OrganizationalAuthorityReportingRelationEvidence } from "@/contexts/company/organization/domain/definitions/organizational-authority.definition"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+} from "@open-base/core/company/organization/domain/definitions/company-reporting-relations-read.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import type { OrganizationalAuthorityReportingRelationEvidence } from "@open-base/core/company/organization/domain/definitions/organizational-authority.definition"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 type Context = D1Database
 

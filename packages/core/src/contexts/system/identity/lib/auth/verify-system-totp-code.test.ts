@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest"
-import { buildSystemTotpKeyUri } from "@/contexts/system/identity/lib/auth/build-system-totp-key-uri"
-import { generateSystemTotpCode } from "@/contexts/system/identity/lib/auth/generate-system-totp-code"
-import { generateSystemTotpSecret } from "@/contexts/system/identity/lib/auth/generate-system-totp-secret"
-import { systemTotpStepAt } from "@/contexts/system/identity/lib/auth/system-totp-step-at"
-import { verifySystemTotpCode } from "@/contexts/system/identity/lib/auth/verify-system-totp-code"
+import { buildSystemTotpKeyUri } from "@open-base/core/system/identity/lib/auth/build-system-totp-key-uri"
+import { generateSystemTotpCode } from "@open-base/core/system/identity/lib/auth/generate-system-totp-code"
+import { generateSystemTotpSecret } from "@open-base/core/system/identity/lib/auth/generate-system-totp-secret"
+import { systemTotpStepAt } from "@open-base/core/system/identity/lib/auth/system-totp-step-at"
+import { verifySystemTotpCode } from "@open-base/core/system/identity/lib/auth/verify-system-totp-code"
 
 /** RFC 6238 付録 B の SHA-1 の鍵（ASCII の "12345678901234567890"）を base32 にしたもの。 */
 const RFC_SECRET = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"

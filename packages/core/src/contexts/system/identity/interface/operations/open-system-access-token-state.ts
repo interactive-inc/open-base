@@ -1,4 +1,4 @@
-import { SystemAccessTokenStateAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/system-access-token-state.adapter"
+import { SystemAccessTokenStateAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-access-token-state.adapter"
 
 export type SystemAccessTokenStatePort = Pick<SystemAccessTokenStateAdapter, "resolve">
 

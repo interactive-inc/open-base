@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /** 招待本体の保存境界。業務固有の付随情報は呼び出し側が同じ D1 batch に加える。 */
 export function prepareSystemAccountInvitationCreation(

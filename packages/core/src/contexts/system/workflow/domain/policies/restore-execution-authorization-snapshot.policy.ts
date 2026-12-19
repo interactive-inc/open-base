@@ -1,4 +1,4 @@
-import { ExecutionAuthorizationEntity } from "@/contexts/system/workflow/domain/entities/execution-authorization.entity"
+import { ExecutionAuthorizationEntity } from "@open-base/core/system/workflow/domain/entities/execution-authorization.entity"
 
 export type ExecutionAuthorizationSnapshot = Readonly<
   Pick<

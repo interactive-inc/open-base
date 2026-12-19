@@ -1,20 +1,20 @@
-import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
-import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
+import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
 import type {
   SystemClockContext,
   SystemD1Context,
   SystemDatabaseContext,
-} from "@/lib/database/execution-context"
+} from "@open-base/core/lib/database/execution-context"
 import {
   matchSystemTotpFactor,
   type SystemTotpFactorMethod,
-} from "@/contexts/system/identity/lib/auth/match-system-totp-factor"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { LoginRateLimitAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/login-rate-limit.adapter"
-import { SystemTotpCredentialRepository } from "@/contexts/system/identity/infrastructure/repositories/auth/system-totp-credential.repository"
-import { SystemTotpLoginChallengeRepository } from "@/contexts/system/identity/infrastructure/repositories/auth/system-totp-login-challenge.repository"
-import { systemLoginCodeHash } from "@/contexts/system/identity/lib/auth/system-login-code-hash"
+} from "@open-base/core/system/identity/lib/auth/match-system-totp-factor"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { LoginRateLimitAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/login-rate-limit.adapter"
+import { SystemTotpCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-totp-credential.repository"
+import { SystemTotpLoginChallengeRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-totp-login-challenge.repository"
+import { systemLoginCodeHash } from "@open-base/core/system/identity/lib/auth/system-login-code-hash"
 
 type Context = SystemD1Context & SystemDatabaseContext & SystemClockContext
 

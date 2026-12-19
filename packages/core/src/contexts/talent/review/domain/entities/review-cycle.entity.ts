@@ -1,10 +1,10 @@
 import { z } from "zod"
-import { ReviewError } from "@/contexts/talent/review/domain/errors"
+import { ReviewError } from "@open-base/core/talent/review/domain/errors"
 import {
   reviewEvaluationPolicySchema,
   standardReviewEvaluationPolicy,
   ReviewEvaluationPolicyValue,
-} from "@/contexts/talent/review/domain/values/review-evaluation-policy.value"
+} from "@open-base/core/talent/review/domain/values/review-evaluation-policy.value"
 
 const date = z.iso.date()
 export const cycleSchema = z.strictObject({

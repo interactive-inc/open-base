@@ -1,10 +1,10 @@
-import { InvalidCompanyActorError } from "@/contexts/company/workforce/domain/errors"
+import { InvalidCompanyActorError } from "@open-base/core/company/workforce/domain/errors"
 import {
   COMPANY_PERMISSION_KEYS,
   type CompanyPermissionKey,
-} from "@/contexts/company/workforce/domain/catalogs/iam/company-permission-key.catalog"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/workforce/domain/catalogs/iam/company-permission-key.catalog"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 export const companyCapabilities = [
   "company:read",

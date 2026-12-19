@@ -1,14 +1,14 @@
-import { openCompanyEmployeeDirectory } from "@/contexts/company/workforce/interface/operations/open-company-employee-directory"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
-import type { CompanyEmployeeDirectoryEntry } from "@/contexts/company/workforce/domain/definitions/employee-directory-entry.definition"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import { openCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import type { CompanyEmployeeDirectoryEntry } from "@open-base/core/company/workforce/domain/definitions/employee-directory-entry.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 import {
   CompanyConflictError,
   CompanyUnavailableError,
-} from "@/contexts/company/kernel/domain/errors"
-import { CompanyReportingRelationsReadAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/company-reporting-relations-read.adapter"
-import { OrganizationUnitReadAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
+} from "@open-base/core/company/kernel/domain/errors"
+import { CompanyReportingRelationsReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/company-reporting-relations-read.adapter"
+import { OrganizationUnitReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
 
 type Context = CompanyContext
 

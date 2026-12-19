@@ -1,12 +1,12 @@
 import {
   clientProjectCommandSchema,
   type ClientProjectCommand,
-} from "@/contexts/work/project/domain/client-project-command"
+} from "@open-base/core/work/project/domain/client-project-command"
 import {
   ClientProjectEntity,
   type ReferenceSource,
-} from "@/contexts/work/project/domain/entities/client-project.entity"
-import type { ClientProjectRepository } from "@/contexts/work/project/infrastructure/repositories/client-project.repository"
+} from "@open-base/core/work/project/domain/entities/client-project.entity"
+import type { ClientProjectRepository } from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
 
 export type ProjectChecks = {
   prepareAllocation: (

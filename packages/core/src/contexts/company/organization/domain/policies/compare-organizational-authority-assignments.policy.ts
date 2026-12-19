@@ -1,4 +1,4 @@
-import type { OrgAssignmentPeriod } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
+import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
 
 export function compareOrganizationalAuthorityAssignments(
   left: OrgAssignmentPeriod,

@@ -1,5 +1,5 @@
-import { InvalidWorkforceIdError } from "@/contexts/company/kernel/domain/errors"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import { InvalidWorkforceIdError } from "@open-base/core/company/kernel/domain/errors"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 import { describe, expect, test } from "vitest"
 
 describe("restoreWorkforceId", () => {

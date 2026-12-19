@@ -1,4 +1,4 @@
-import { SystemRoleCatalogRepository } from "@/contexts/system/authorization/infrastructure/repositories/iam/system-role-catalog.repository"
+import { SystemRoleCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-role-catalog.repository"
 
 export type RoleDirectoryPort = Pick<SystemRoleCatalogRepository, "findMany">
 

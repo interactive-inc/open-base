@@ -1,10 +1,10 @@
-import type { PersonnelActionKind } from "@/contexts/company/personnel/domain/definitions/lifecycle-types.definition"
+import type { PersonnelActionKind } from "@open-base/core/company/personnel/domain/definitions/lifecycle-types.definition"
 import type {
   EmployeeId,
   EmploymentId,
   PersonnelActionId,
-} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+} from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import type { InferSelectModel } from "drizzle-orm"
 import { sql } from "drizzle-orm"
 import { check, integer, sqliteTable, text, uniqueIndex, unique } from "drizzle-orm/sqlite-core"

@@ -1,10 +1,10 @@
-import type { CompanyResourceType } from "@/contexts/company/revision/domain/catalogs/company-resource-type.catalog"
+import type { CompanyResourceType } from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
 import {
   CompanyChangeValue,
   type CompanyChangeInput,
-} from "@/contexts/company/revision/domain/values/company-change.value"
-import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
-import type { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
+} from "@open-base/core/company/revision/domain/values/company-change.value"
+import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
+import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 
 const resourceTypes: ReadonlyArray<CompanyResourceType> = ["account-employee-link"]
 

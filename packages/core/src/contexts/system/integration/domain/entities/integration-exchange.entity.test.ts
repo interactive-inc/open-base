@@ -1,4 +1,4 @@
-import { IntegrationExchangeEntity } from "@/contexts/system/integration/domain/entities/integration-exchange.entity"
+import { IntegrationExchangeEntity } from "@open-base/core/system/integration/domain/entities/integration-exchange.entity"
 import { describe, expect, test } from "vitest"
 
 const pending = Object.freeze({

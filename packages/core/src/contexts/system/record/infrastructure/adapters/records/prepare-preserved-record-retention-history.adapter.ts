@@ -1,9 +1,9 @@
-import { type AttachmentPreservationSnapshot } from "@/contexts/system/attachment/domain/policies/restore-attachment-preservation-snapshot.policy"
-import { openAttachmentPreservation } from "@/contexts/system/attachment/interface/operations/open-attachment-preservation"
+import { type AttachmentPreservationSnapshot } from "@open-base/core/system/attachment/domain/policies/restore-attachment-preservation-snapshot.policy"
+import { openAttachmentPreservation } from "@open-base/core/system/attachment/interface/operations/open-attachment-preservation"
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import type { PreservedRecordEntity } from "@/contexts/system/record/domain/entities/preserved-record.entity"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { PreservedRecordEntity } from "@open-base/core/system/record/domain/entities/preserved-record.entity"
 
 type Context = SystemD1Context & Readonly<{ assertions: ReadonlyArray<D1PreparedStatement> }>
 function snapshotSql(attachmentId: string) {

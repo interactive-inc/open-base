@@ -1,12 +1,12 @@
 import {
   ExternalIdentityImportEntity,
   type ExternalIdentityImportInput,
-} from "@/contexts/company/profile/domain/entities/external-identity-import.entity"
+} from "@open-base/core/company/profile/domain/entities/external-identity-import.entity"
 import {
   ExternalIdentityImportRepository,
   type ExternalIdentityImportResult,
-} from "@/contexts/company/profile/infrastructure/repositories/external-identities/external-identity-import.repository"
-import type { SystemMachineOperationActor } from "@/contexts/system/authorization/interface/ports/machine-actor"
+} from "@open-base/core/company/profile/infrastructure/repositories/external-identities/external-identity-import.repository"
+import type { SystemMachineOperationActor } from "@open-base/core/system/authorization/interface/ports/machine-actor"
 
 type Context = Readonly<{
   repository: ExternalIdentityImportRepository

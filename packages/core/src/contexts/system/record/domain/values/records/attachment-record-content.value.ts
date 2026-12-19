@@ -1,12 +1,12 @@
 import { z } from "zod"
-import { attachmentEvidenceSchema } from "@/contexts/system/attachment/domain/definitions/attachments/attachment-evidence.definition"
-import { ATTACHMENT_MAX_BYTE_SIZE } from "@/contexts/system/attachment/domain/catalogs/attachments/attachment-content.catalog"
+import { attachmentEvidenceSchema } from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-evidence.definition"
+import { ATTACHMENT_MAX_BYTE_SIZE } from "@open-base/core/system/attachment/domain/catalogs/attachments/attachment-content.catalog"
 import {
   ATTACHMENT_RECORD_MAGIC,
   ATTACHMENT_RECORD_PREFIX_SIZE,
   ATTACHMENT_RECORD_HEADER_MAX_SIZE,
   ATTACHMENT_RECORD_MAX_SIZE,
-} from "@/contexts/system/attachment/domain/catalogs/records/attachment-record-format.catalog"
+} from "@open-base/core/system/attachment/domain/catalogs/records/attachment-record-format.catalog"
 
 const metadataSchema = attachmentEvidenceSchema
   .extend({

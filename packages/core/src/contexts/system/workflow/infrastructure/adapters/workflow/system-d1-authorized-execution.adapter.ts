@@ -1,10 +1,10 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { consumeExecutionAuthorization } from "@/contexts/system/workflow/domain/policies/consume-execution-authorization.policy"
-import { abortWhenPreviousStatementChangedNoRows } from "@/lib/database/abort-when-previous-statement-changed-no-rows"
-import type { ExecutionAuthorizationSnapshot } from "@/contexts/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
-import type { ProposalDigest } from "@/contexts/system/workflow/domain/schemas/workflow/system-case-reference.schema"
-import type { SystemD1Context } from "@/lib/database/execution-context"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { consumeExecutionAuthorization } from "@open-base/core/system/workflow/domain/policies/consume-execution-authorization.policy"
+import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
+import type { ExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
+import type { ProposalDigest } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 
 type Context = SystemD1Context
 

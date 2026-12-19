@@ -1,4 +1,4 @@
-import { canReadSystemProposalHistory } from "@/contexts/system/workflow/domain/policies/can-read-system-proposal-history.policy"
+import { canReadSystemProposalHistory } from "@open-base/core/system/workflow/domain/policies/can-read-system-proposal-history.policy"
 import { expect, test } from "vitest"
 
 test("履歴開示は閲覧権限を必須とし、申請者・判断者・代理元か明示した全件閲覧に限る", () => {

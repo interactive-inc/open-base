@@ -1,11 +1,11 @@
 import {
   ResponsibilityResourceAdoptionEntity,
   type ResponsibilityResourceAdoptionInput,
-} from "@/contexts/company/organization/domain/entities/responsibility-resource-adoption.entity"
-import { CompanyForbiddenError } from "@/contexts/company/kernel/domain/errors"
-import type { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import type { ResponsibilityResourceAdoptionRepository } from "@/contexts/company/organization/infrastructure/repositories/organization/responsibility-resource-adoption.repository"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+} from "@open-base/core/company/organization/domain/entities/responsibility-resource-adoption.entity"
+import { CompanyForbiddenError } from "@open-base/core/company/kernel/domain/errors"
+import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
+import type { ResponsibilityResourceAdoptionRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization/responsibility-resource-adoption.repository"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 type Context = Readonly<{
   actor: CompanyActorValue

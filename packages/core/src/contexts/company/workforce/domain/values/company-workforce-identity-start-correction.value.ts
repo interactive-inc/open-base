@@ -1,8 +1,8 @@
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
-import type { CompanyResourceCorrection } from "@/contexts/company/revision/domain/values/company-change.value"
-import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
-import { CompanyResourceEffectiveHistoryValue } from "@/contexts/company/revision/domain/values/company-resource-effective-history.value"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import type { CompanyResourceCorrection } from "@open-base/core/company/revision/domain/values/company-change.value"
+import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
+import { CompanyResourceEffectiveHistoryValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-history.value"
 
 type HistoricalIdentity = ResourceRevisionInput & Readonly<{ correctsRevision?: number | null }>
 

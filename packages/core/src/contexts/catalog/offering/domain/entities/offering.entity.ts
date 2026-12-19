@@ -1,7 +1,7 @@
 import {
   offeringCommandSchema,
   type OfferingCommand,
-} from "@/contexts/catalog/offering/domain/offering-command"
+} from "@open-base/core/catalog/offering/domain/offering-command"
 
 export class OfferingEntity {
   private constructor(readonly command: Readonly<OfferingCommand>) {}

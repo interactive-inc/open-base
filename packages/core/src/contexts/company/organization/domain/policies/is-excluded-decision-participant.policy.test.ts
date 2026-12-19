@@ -1,5 +1,5 @@
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import { isExcludedDecisionParticipant } from "@/contexts/company/organization/domain/policies/is-excluded-decision-participant.policy"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { isExcludedDecisionParticipant } from "@open-base/core/company/organization/domain/policies/is-excluded-decision-participant.policy"
 import { describe, expect, test } from "vitest"
 
 const requester = restoreWorkforceId("employee", "00000000-0000-4000-8000-000000000001")

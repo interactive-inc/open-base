@@ -1,7 +1,10 @@
 import { and, eq } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
-import type { CatalogRevisionTable, CatalogStorageContext } from "@/lib/d1/catalog-storage"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import type {
+  CatalogRevisionTable,
+  CatalogStorageContext,
+} from "@open-base/core/lib/d1/catalog-storage"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /** 指定した版の記録を読む。版 0 はまだ記録が無いことを表す。 */
 export async function readCatalogSnapshot<T>(

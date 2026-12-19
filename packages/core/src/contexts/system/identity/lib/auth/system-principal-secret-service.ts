@@ -1,4 +1,4 @@
-import { generateOpaqueToken } from "@/contexts/system/identity/lib/auth/generate-opaque-token"
+import { generateOpaqueToken } from "@open-base/core/system/identity/lib/auth/generate-opaque-token"
 import { z } from "zod"
 
 const zSecretHash = z.string().regex(/^[0-9a-f]{64}$/)

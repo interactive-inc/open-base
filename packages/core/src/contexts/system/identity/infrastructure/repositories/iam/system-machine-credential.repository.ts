@@ -1,12 +1,12 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
   zAccountId,
   type AccountId,
-} from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { SystemMachineCredentialEntity } from "@/contexts/system/identity/domain/entities/system-machine-credential.entity"
-import { SystemActorPrincipalGuardAdapter } from "@/contexts/system/identity/infrastructure/adapters/iam/system-actor-principal-guard.adapter"
+} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { SystemMachineCredentialEntity } from "@open-base/core/system/identity/domain/entities/system-machine-credential.entity"
+import { SystemActorPrincipalGuardAdapter } from "@open-base/core/system/identity/infrastructure/adapters/iam/system-actor-principal-guard.adapter"
 
 type CredentialRow = Readonly<{
   id: string

@@ -1,5 +1,5 @@
-import { InvalidOidcClientRegistryError } from "@/contexts/system/identity/domain/errors"
-import { OidcClientRegistryValue } from "@/contexts/system/identity/domain/values/oauth/oidc-client-registry.value"
+import { InvalidOidcClientRegistryError } from "@open-base/core/system/identity/domain/errors"
+import { OidcClientRegistryValue } from "@open-base/core/system/identity/domain/values/oauth/oidc-client-registry.value"
 import { describe, expect, test } from "vitest"
 
 const registryProps = {

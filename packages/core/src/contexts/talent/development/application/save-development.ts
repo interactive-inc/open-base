@@ -1,9 +1,9 @@
-import { DevelopmentEntity } from "@/contexts/talent/development/domain/entities/development.entity"
+import { DevelopmentEntity } from "@open-base/core/talent/development/domain/entities/development.entity"
 import {
   developmentCommandSchema,
   type DevelopmentCommand,
-} from "@/contexts/talent/development/domain/development-command"
-import type { DevelopmentRepository } from "@/contexts/talent/development/infrastructure/repositories/development.repository"
+} from "@open-base/core/talent/development/domain/development-command"
+import type { DevelopmentRepository } from "@open-base/core/talent/development/infrastructure/repositories/development.repository"
 
 export async function saveDevelopment(
   repository: DevelopmentRepository,

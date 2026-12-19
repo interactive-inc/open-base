@@ -1,8 +1,8 @@
 import { testAccountId, testLiteralId } from "@system/test/system-test-id.test-support"
-import { DismissSystemNotification } from "@/contexts/system/notification/application/notifications/dismiss-system-notification"
-import { NotificationDeliveryEntity } from "@/contexts/system/notification/domain/entities/notification-delivery.entity"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { notificationDeliveryIdSchema } from "@/contexts/system/notification/domain/schemas/notifications/notification-delivery-id.schema"
+import { DismissSystemNotification } from "@open-base/core/system/notification/application/notifications/dismiss-system-notification"
+import { NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { notificationDeliveryIdSchema } from "@open-base/core/system/notification/domain/schemas/notifications/notification-delivery-id.schema"
 import { describe, expect, test } from "vitest"
 
 const deliveryId = notificationDeliveryIdSchema.parse(testLiteralId("delivery-1"))

@@ -1,12 +1,12 @@
 import {
   ReviewSheetEntity,
   type ReviewGoal,
-} from "@/contexts/talent/review/domain/entities/review-sheet.entity"
-import { ReviewError } from "@/contexts/talent/review/domain/errors"
-import type { ReviewCommand } from "@/contexts/talent/review/configuration/review-context"
-import type { ReviewSheetRepository } from "@/contexts/talent/review/infrastructure/repositories/review-sheet.repository"
-import type { ReviewCycleRepository } from "@/contexts/talent/review/infrastructure/repositories/review-cycle.repository"
-import type { ReviewAccessAdapter } from "@/contexts/talent/review/infrastructure/adapters/review-access.adapter"
+} from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
+import { ReviewError } from "@open-base/core/talent/review/domain/errors"
+import type { ReviewCommand } from "@open-base/core/talent/review/configuration/review-context"
+import type { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
+import type { ReviewCycleRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-cycle.repository"
+import type { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 
 type Context = Readonly<{
   repository: Pick<ReviewSheetRepository, "save">

@@ -1,4 +1,4 @@
-import { SystemAuditEventRepository } from "@/contexts/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
 
 export type AuditWriterPort = Pick<SystemAuditEventRepository, "append" | "prepareAppend">
 

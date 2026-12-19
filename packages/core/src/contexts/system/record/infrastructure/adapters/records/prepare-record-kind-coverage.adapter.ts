@@ -1,9 +1,9 @@
 import { z } from "zod"
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { RecordSourceFreezeRepository } from "@/contexts/system/record/infrastructure/repositories/records/record-source-freeze.repository"
-import { RecordCoveragePageEntity } from "@/contexts/system/record/domain/entities/record-coverage-page.entity"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { RecordSourceFreezeRepository } from "@open-base/core/system/record/infrastructure/repositories/records/record-source-freeze.repository"
+import { RecordCoveragePageEntity } from "@open-base/core/system/record/domain/entities/record-coverage-page.entity"
 
 type Context = SystemD1Context & Readonly<{ assertions: ReadonlyArray<D1PreparedStatement> }>
 type Scope = Readonly<{

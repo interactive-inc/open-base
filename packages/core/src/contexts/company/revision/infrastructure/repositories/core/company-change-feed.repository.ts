@@ -1,16 +1,16 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
   companyOrganizations,
   companyResourceRevisions,
-} from "@/database/schema/company/revision/journal"
+} from "@open-base/core/database/schema/company/revision/journal"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
-import { CompanyChangeRecordEntity } from "@/contexts/company/revision/domain/entities/company-change-record.entity"
-import { CompanySnapshotRevisionError } from "@/contexts/company/kernel/domain/errors"
+import { CompanyChangeRecordEntity } from "@open-base/core/company/revision/domain/entities/company-change-record.entity"
+import { CompanySnapshotRevisionError } from "@open-base/core/company/kernel/domain/errors"
 import {
   companyResourceTypes,
   type CompanyResourceType,
-} from "@/contexts/company/revision/domain/catalogs/company-resource-type.catalog"
+} from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
 
 type Context = D1Database
 

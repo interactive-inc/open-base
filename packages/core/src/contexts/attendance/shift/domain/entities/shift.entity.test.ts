@@ -2,8 +2,8 @@ import { expect, test } from "vitest"
 import {
   ShiftEntity,
   type ShiftSnapshot,
-} from "@/contexts/attendance/shift/domain/entities/shift.entity"
-import type { ShiftCommand } from "@/contexts/attendance/shift/domain/shift-command"
+} from "@open-base/core/attendance/shift/domain/entities/shift.entity"
+import type { ShiftCommand } from "@open-base/core/attendance/shift/domain/shift-command"
 
 const employee = crypto.randomUUID()
 const id = crypto.randomUUID()

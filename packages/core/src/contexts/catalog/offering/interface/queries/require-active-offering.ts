@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
-import { offeringCatalogRevisions as offerings } from "@/database/schema/catalog/offering/offerings"
-import { batchGuard } from "@/lib/d1/batch-guard"
+import { offeringCatalogRevisions as offerings } from "@open-base/core/database/schema/catalog/offering/offerings"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 
 /** 保存と同じバッチで最新の版を検査する。対象なし・利用停止なら全体を取り消す。 */
 export function requireActiveOffering(db: D1Database, id: string, date: string) {

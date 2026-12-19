@@ -1,8 +1,8 @@
-import { activeWorkforcePeriods } from "@/contexts/company/workforce/domain/policies/active-workforce-periods.policy"
+import { activeWorkforcePeriods } from "@open-base/core/company/workforce/domain/policies/active-workforce-periods.policy"
 import type {
   EmploymentPeriod,
   WorkforceLifecycleSchedule,
-} from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
+} from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
 
 export function findWorkforceEmployment(
   schedule: WorkforceLifecycleSchedule,

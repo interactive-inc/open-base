@@ -1,4 +1,4 @@
-import { ResolveLiveEmployeeAccessAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee/resolve-live-employee-access.adapter"
+import { ResolveLiveEmployeeAccessAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/resolve-live-employee-access.adapter"
 
 export type EmployeeAccessPort = Pick<
   ResolveLiveEmployeeAccessAdapter,

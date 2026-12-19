@@ -1,13 +1,13 @@
-import { type AttachmentPreservationSnapshot } from "@/contexts/system/attachment/domain/policies/restore-attachment-preservation-snapshot.policy"
-import { restoreAuditEvent } from "@/contexts/system/audit/domain/policies/restore-audit-event.policy"
-import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import type { FinalizePreservedRecordPersistenceAdapter } from "@/contexts/system/record/infrastructure/adapters/records/finalize-preserved-record-persistence.adapter"
-import type { SystemDatabaseContext } from "@/lib/database/execution-context"
-import type { SystemAttachmentStorageContext } from "@/contexts/system/identity/configuration/system-context"
-import type { PreservedRecordEntity } from "@/contexts/system/record/domain/entities/preserved-record.entity"
-import type { PreservedRecordDisclosurePolicyEntity } from "@/contexts/system/record/domain/entities/preserved-record-disclosure-policy.entity"
-import { VerifyPreservedRecordContentAdapter } from "@/contexts/system/record/infrastructure/adapters/records/verify-preserved-record-content.adapter"
+import { type AttachmentPreservationSnapshot } from "@open-base/core/system/attachment/domain/policies/restore-attachment-preservation-snapshot.policy"
+import { restoreAuditEvent } from "@open-base/core/system/audit/domain/policies/restore-audit-event.policy"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import type { FinalizePreservedRecordPersistenceAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/finalize-preserved-record-persistence.adapter"
+import type { SystemDatabaseContext } from "@open-base/core/lib/database/execution-context"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/configuration/system-context"
+import type { PreservedRecordEntity } from "@open-base/core/system/record/domain/entities/preserved-record.entity"
+import type { PreservedRecordDisclosurePolicyEntity } from "@open-base/core/system/record/domain/entities/preserved-record-disclosure-policy.entity"
+import { VerifyPreservedRecordContentAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/verify-preserved-record-content.adapter"
 
 type Context = SystemDatabaseContext &
   SystemAttachmentStorageContext &

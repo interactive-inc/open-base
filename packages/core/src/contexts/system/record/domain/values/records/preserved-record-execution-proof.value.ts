@@ -1,10 +1,10 @@
-import { type SystemCaseSnapshot } from "@/contexts/system/workflow/domain/policies/restore-system-case-snapshot.policy"
-import { type ProposalSnapshot } from "@/contexts/system/workflow/domain/policies/restore-proposal-snapshot.policy"
-import { type ExecutionAuthorizationSnapshot } from "@/contexts/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
-import { type AttachmentPreservationSnapshot } from "@/contexts/system/attachment/domain/policies/restore-attachment-preservation-snapshot.policy"
-import type { PreservedRecordEntity } from "@/contexts/system/record/domain/entities/preserved-record.entity"
-import type { PreservedRecordDisclosurePolicyEntity } from "@/contexts/system/record/domain/entities/preserved-record-disclosure-policy.entity"
-import { RecordPreservationProposalValue } from "@/contexts/system/record/domain/values/records/record-preservation-proposal.value"
+import { type SystemCaseSnapshot } from "@open-base/core/system/workflow/domain/policies/restore-system-case-snapshot.policy"
+import { type ProposalSnapshot } from "@open-base/core/system/workflow/domain/policies/restore-proposal-snapshot.policy"
+import { type ExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
+import { type AttachmentPreservationSnapshot } from "@open-base/core/system/attachment/domain/policies/restore-attachment-preservation-snapshot.policy"
+import type { PreservedRecordEntity } from "@open-base/core/system/record/domain/entities/preserved-record.entity"
+import type { PreservedRecordDisclosurePolicyEntity } from "@open-base/core/system/record/domain/entities/preserved-record-disclosure-policy.entity"
+import { RecordPreservationProposalValue } from "@open-base/core/system/record/domain/values/records/record-preservation-proposal.value"
 
 type Input = Readonly<{
   record: PreservedRecordEntity

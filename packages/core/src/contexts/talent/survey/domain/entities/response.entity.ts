@@ -2,7 +2,7 @@ import { z } from "zod"
 import {
   responseCommandSchema,
   type ResponseCommand,
-} from "@/contexts/talent/survey/domain/response-command"
+} from "@open-base/core/talent/survey/domain/response-command"
 
 export const responseSnapshotSchema = z.strictObject({
   id: z.uuid(),

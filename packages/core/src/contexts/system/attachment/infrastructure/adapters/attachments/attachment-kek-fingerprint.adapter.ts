@@ -1,4 +1,4 @@
-import { AttachmentKekRegistry } from "@/contexts/system/attachment/application/attachments/lib/attachment-kek-registry"
+import { AttachmentKekRegistry } from "@open-base/core/system/attachment/application/attachments/lib/attachment-kek-registry"
 
 type Context = Readonly<{ env: Readonly<{ ATTACHMENT_KEKS?: string }> }>
 

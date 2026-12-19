@@ -1,4 +1,4 @@
-import { SystemAuditJsonError } from "@/contexts/system/audit/domain/errors"
+import { SystemAuditJsonError } from "@open-base/core/system/audit/domain/errors"
 
 const maximumAuditJsonBytes = 65_536
 const maximumAuditJsonDepth = 100

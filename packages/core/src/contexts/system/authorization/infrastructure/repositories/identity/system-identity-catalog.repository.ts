@@ -1,15 +1,15 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { accountChanges } from "@/database/statements/system/identity/account-changes"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { accountChanges } from "@open-base/core/database/statements/system/identity/account-changes"
 import {
   restoreIdentityBindingSnapshot,
   type IdentityBindingSnapshot,
-} from "@/contexts/system/identity/domain/policies/restore-identity-binding-snapshot.policy"
-import { SystemLastRootGuardAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-last-root-guard.adapter"
-import { SystemActorAccountCoverageAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-actor-account-coverage.adapter"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import type { IdentityId } from "@/contexts/system/identity/domain/schemas/identity/identity-id.schema"
-import type { SystemD1Context } from "@/lib/database/execution-context"
+} from "@open-base/core/system/identity/domain/policies/restore-identity-binding-snapshot.policy"
+import { SystemLastRootGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-last-root-guard.adapter"
+import { SystemActorAccountCoverageAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-actor-account-coverage.adapter"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { IdentityId } from "@open-base/core/system/identity/domain/schemas/identity/identity-id.schema"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 
 type IdentityRow = Readonly<{
   id: unknown

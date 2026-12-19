@@ -1,4 +1,4 @@
-import { ResolveBearerAccountAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/resolve-bearer-account.adapter"
+import { ResolveBearerAccountAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/resolve-bearer-account.adapter"
 import { createSystemExternalAccessToken } from "@system/test/create-system-external-access-token.test-support"
 import {
   createSystemIdentityTestKey,

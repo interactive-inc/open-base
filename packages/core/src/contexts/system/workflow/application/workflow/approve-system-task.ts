@@ -1,10 +1,10 @@
 import type {
   SystemWorkflowDecisionResult,
   SystemWorkflowWriter,
-} from "@/contexts/system/workflow/domain/definitions/workflow/system-workflow-writer.definition"
-import { HumanAttestationEntity } from "@/contexts/system/workflow/domain/entities/human-attestation.entity"
-import { InvalidSystemWorkflowError } from "@/contexts/system/workflow/domain/errors"
-import type { ApproveSystemTaskCommand } from "@/contexts/system/workflow/interface/ports/task-decision"
+} from "@open-base/core/system/workflow/domain/definitions/workflow/system-workflow-writer.definition"
+import { HumanAttestationEntity } from "@open-base/core/system/workflow/domain/entities/human-attestation.entity"
+import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
+import type { ApproveSystemTaskCommand } from "@open-base/core/system/workflow/interface/ports/task-decision"
 
 type Context = SystemWorkflowWriter
 

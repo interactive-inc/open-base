@@ -1,14 +1,14 @@
 import { sql } from "drizzle-orm"
-import { surveyCatalogRevisions } from "@/database/schema/talent/survey/surveys"
+import { surveyCatalogRevisions } from "@open-base/core/database/schema/talent/survey/surveys"
 import {
   surveySnapshotSchema,
   type SurveySnapshot,
   type SurveyEntity,
-} from "@/contexts/talent/survey/domain/entities/survey.entity"
-import { loadEmployeeRevision } from "@/lib/d1/load-employee-revision"
-import { readCatalogRevisions } from "@/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@/lib/d1/save-catalog-revision"
-import type { CatalogStorageContext, CatalogQuery } from "@/lib/d1/catalog-storage"
+} from "@open-base/core/talent/survey/domain/entities/survey.entity"
+import { loadEmployeeRevision } from "@open-base/core/lib/d1/load-employee-revision"
+import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
+import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
+import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: surveyCatalogRevisions, target: "survey" }
 export class SurveyRepository {

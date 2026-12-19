@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { toEmployeeSearchKey } from "@/contexts/company/workforce/infrastructure/adapters/employee/lib/to-employee-search-key"
+import { toEmployeeSearchKey } from "@open-base/core/company/workforce/infrastructure/adapters/employee/lib/to-employee-search-key"
 
 test("空白・全角半角・ひらがなとカタカナ・英字の大小をそろえる", () => {
   expect(toEmployeeSearchKey("山田　太郎")).toBe(toEmployeeSearchKey("山田太郎"))

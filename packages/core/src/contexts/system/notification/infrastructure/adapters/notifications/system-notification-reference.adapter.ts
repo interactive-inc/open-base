@@ -1,10 +1,10 @@
-import type { SystemDatabase } from "@/lib/database/execution-context"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import type { SystemDatabase } from "@open-base/core/lib/database/execution-context"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import {
   systemNotificationDeliveries as deliveries,
   systemNotificationMessages as messages,
   systemNotificationResourceScopes as scopes,
-} from "@/database/schema/system/notification/notifications"
+} from "@open-base/core/database/schema/system/notification/notifications"
 import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm"
 
 /** 可視性の判定に使う配信と不透明な操作・範囲の参照。本文は含めない。 */

@@ -2,7 +2,7 @@ import { z } from "zod"
 import {
   meetingCommandSchema,
   type MeetingCommand,
-} from "@/contexts/talent/meeting/domain/meeting-command"
+} from "@open-base/core/talent/meeting/domain/meeting-command"
 
 export const meetingSnapshotSchema = z.strictObject({
   id: z.uuid(),

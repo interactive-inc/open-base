@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { SystemTotpSecretCipher } from "@/contexts/system/identity/lib/auth/system-totp-secret-cipher"
+import { SystemTotpSecretCipher } from "@open-base/core/system/identity/lib/auth/system-totp-secret-cipher"
 
 const ACCOUNT_ID = "00000000-0000-4000-8000-000000000001"
 const OTHER_ACCOUNT_ID = "00000000-0000-4000-8000-000000000002"

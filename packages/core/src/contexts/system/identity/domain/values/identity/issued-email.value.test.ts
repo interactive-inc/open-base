@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { IssuedEmailValue } from "@/contexts/system/identity/domain/values/identity/issued-email.value"
+import { IssuedEmailValue } from "@open-base/core/system/identity/domain/values/identity/issued-email.value"
 
 const domain = "accounts.example"
 

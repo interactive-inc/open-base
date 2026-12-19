@@ -1,11 +1,11 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { openTaskApprovalGuard } from "@/contexts/system/workflow/interface/operations/open-task-approval-guard"
-import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
-import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
-import { type SystemTaskApprovalTarget } from "@/contexts/system/workflow/interface/ports/task-approval"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { RecordSourceFreezeEntity } from "@/contexts/system/record/domain/entities/record-source-freeze.entity"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { openTaskApprovalGuard } from "@open-base/core/system/workflow/interface/operations/open-task-approval-guard"
+import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
+import { type SystemTaskApprovalTarget } from "@open-base/core/system/workflow/interface/ports/task-approval"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { RecordSourceFreezeEntity } from "@open-base/core/system/record/domain/entities/record-source-freeze.entity"
 
 type Context = SystemD1Context &
   Readonly<{

@@ -1,8 +1,8 @@
-import { InvalidWorkforceIdError } from "@/contexts/company/kernel/domain/errors"
+import { InvalidWorkforceIdError } from "@open-base/core/company/kernel/domain/errors"
 import type {
   WorkforceId,
   WorkforceIdKind,
-} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 const WORKFORCE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/
 

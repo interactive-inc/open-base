@@ -1,17 +1,17 @@
-import { periodContainsDate } from "@/contexts/company/kernel/domain/definitions/period-contains-date.definition"
-import { compareWorkforcePeriods } from "@/contexts/company/workforce/domain/policies/compare-workforce-periods.policy"
-import { WorkforceStateResolutionError } from "@/contexts/company/workforce/domain/errors"
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
+import { periodContainsDate } from "@open-base/core/company/kernel/domain/definitions/period-contains-date.definition"
+import { compareWorkforcePeriods } from "@open-base/core/company/workforce/domain/policies/compare-workforce-periods.policy"
+import { WorkforceStateResolutionError } from "@open-base/core/company/workforce/domain/errors"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
 import type {
   OrgAssignmentPeriod,
   OrgResponsibilityPeriod,
   WorkforceLifecycleSchedule,
-} from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
-import type { EmploymentStatus } from "@/contexts/company/employment/domain/definitions/employment-status.definition"
+} from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
+import type { EmploymentStatus } from "@open-base/core/company/employment/domain/definitions/employment-status.definition"
 import type {
   EmployeeId,
   EmploymentId,
-} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 export type WorkforceStateAt = Readonly<{
   employeeId: EmployeeId

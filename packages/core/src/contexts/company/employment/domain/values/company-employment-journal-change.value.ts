@@ -2,16 +2,16 @@ import {
   ResourceRevisionValue,
   type CompanyJsonObject,
   type ResourceRevisionInput,
-} from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { CompanyResourceEffectiveHistoryValue } from "@/contexts/company/revision/domain/values/company-resource-effective-history.value"
-import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
+} from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { CompanyResourceEffectiveHistoryValue } from "@open-base/core/company/revision/domain/values/company-resource-effective-history.value"
+import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import type {
   EmploymentPeriod,
   EmployeeStatusPeriod,
-} from "@/contexts/company/kernel/domain/definitions/lifecycle-schedule.definition"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
-import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
+} from "@open-base/core/company/kernel/domain/definitions/lifecycle-schedule.definition"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 
 type Props = Readonly<{
   organizationId: string

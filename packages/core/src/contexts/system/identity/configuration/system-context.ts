@@ -1,6 +1,6 @@
-import type { SystemReadAuthentication } from "@/contexts/system/identity/domain/definitions/system-read-authentication.definition"
-import type { AccessTokenClaims } from "@/contexts/system/identity/domain/schemas/auth/access-token-claims.schema"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/definitions/system-read-authentication.definition"
+import type { AccessTokenClaims } from "@open-base/core/system/identity/domain/schemas/auth/access-token-claims.schema"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 
 export type SystemAuthorizationContext = Readonly<{
   var: Readonly<{

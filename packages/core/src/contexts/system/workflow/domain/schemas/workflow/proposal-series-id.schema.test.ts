@@ -1,5 +1,5 @@
-import { createProposalSeriesIdFromDigest } from "@/contexts/system/workflow/domain/schemas/workflow/proposal-series-id.schema"
-import { proposalDigestSchema } from "@/contexts/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+import { createProposalSeriesIdFromDigest } from "@open-base/core/system/workflow/domain/schemas/workflow/proposal-series-id.schema"
+import { proposalDigestSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
 import { describe, expect, test } from "vitest"
 
 describe("ProposalSeriesId", () => {

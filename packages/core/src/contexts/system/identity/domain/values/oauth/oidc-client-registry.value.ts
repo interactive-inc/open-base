@@ -1,4 +1,4 @@
-import { InvalidOidcClientRegistryError } from "@/contexts/system/identity/domain/errors"
+import { InvalidOidcClientRegistryError } from "@open-base/core/system/identity/domain/errors"
 
 export type OidcClient = Readonly<{
   id: string

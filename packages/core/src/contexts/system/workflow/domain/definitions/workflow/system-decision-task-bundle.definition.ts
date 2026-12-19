@@ -1,6 +1,6 @@
-import type { DecisionTaskCandidateEntity } from "@/contexts/system/workflow/domain/entities/decision-task-candidate.entity"
-import type { DecisionTaskEntity } from "@/contexts/system/workflow/domain/entities/decision-task.entity"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import type { DecisionTaskCandidateEntity } from "@open-base/core/system/workflow/domain/entities/decision-task-candidate.entity"
+import type { DecisionTaskEntity } from "@open-base/core/system/workflow/domain/entities/decision-task.entity"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 
 export type SystemDecisionTaskExclusion = Readonly<{
   accountId: AccountId

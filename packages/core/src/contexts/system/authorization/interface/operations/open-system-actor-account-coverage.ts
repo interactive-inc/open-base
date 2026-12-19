@@ -1,4 +1,4 @@
-import { SystemActorAccountCoverageAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-actor-account-coverage.adapter"
+import { SystemActorAccountCoverageAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-actor-account-coverage.adapter"
 
 export type SystemActorAccountCoveragePort = Pick<
   SystemActorAccountCoverageAdapter,

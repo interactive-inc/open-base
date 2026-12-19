@@ -1,5 +1,5 @@
-import { InvalidSystemTotpCredentialError } from "@/contexts/system/identity/domain/errors"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { InvalidSystemTotpCredentialError } from "@open-base/core/system/identity/domain/errors"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import { z } from "zod"
 
 const MAX_RECOVERY_CODES = 10

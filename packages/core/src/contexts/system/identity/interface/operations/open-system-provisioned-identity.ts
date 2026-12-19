@@ -1,4 +1,4 @@
-import { SystemProvisionedIdentityAdapter } from "@/contexts/system/identity/infrastructure/adapters/identity/system-provisioned-identity.adapter"
+import { SystemProvisionedIdentityAdapter } from "@open-base/core/system/identity/infrastructure/adapters/identity/system-provisioned-identity.adapter"
 
 export type SystemProvisionedIdentityPort = Pick<
   SystemProvisionedIdentityAdapter,

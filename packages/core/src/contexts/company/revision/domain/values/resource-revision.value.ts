@@ -1,11 +1,11 @@
-import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
-import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
+import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
 import {
   companyResourceTypes,
   type CompanyResourceType,
-} from "@/contexts/company/revision/domain/catalogs/company-resource-type.catalog"
-import { isCanonicalCompanyResourceAttributes } from "@/contexts/company/revision/domain/definitions/is-canonical-company-resource-attributes.definition"
+} from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
+import { isCanonicalCompanyResourceAttributes } from "@open-base/core/company/revision/domain/definitions/is-canonical-company-resource-attributes.definition"
 
 export type CompanyResourceState = "active" | "void"
 export type CompanyJson =

@@ -1,4 +1,4 @@
-import { InvalidWorkforceIdError } from "@/contexts/company/kernel/domain/errors"
+import { InvalidWorkforceIdError } from "@open-base/core/company/kernel/domain/errors"
 import type { $brand } from "zod"
 
 export type WorkforceIdKind =

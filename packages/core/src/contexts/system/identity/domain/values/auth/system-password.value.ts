@@ -1,4 +1,4 @@
-import { InvalidSystemPasswordError } from "@/contexts/system/identity/domain/errors"
+import { InvalidSystemPasswordError } from "@open-base/core/system/identity/domain/errors"
 
 /**
  * パスフレーズを許容し、compositionごとの複雑性規則をSystem credentialへ持ち込まない。

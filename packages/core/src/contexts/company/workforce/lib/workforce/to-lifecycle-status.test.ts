@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { toLifecycleStatus } from "@/contexts/company/workforce/lib/workforce/to-lifecycle-status"
+import { toLifecycleStatus } from "@open-base/core/company/workforce/lib/workforce/to-lifecycle-status"
 
 test("Workforceの在籍状態をlifecycleの公開語彙へ変換する", () => {
   expect(toLifecycleStatus("PRE_HIRE")).toBe("prehire")

@@ -1,4 +1,8 @@
-import { type ApplicationError, type ConflictError, UnavailableError } from "@/lib/errors"
+import {
+  type ApplicationError,
+  type ConflictError,
+  UnavailableError,
+} from "@open-base/core/lib/errors"
 
 export type GuardedSaveFailure<Guard = D1PreparedStatement> = Readonly<{
   database: { batch(guards: Guard[]): Promise<ReadonlyArray<{ success: boolean }>> }

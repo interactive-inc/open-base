@@ -1,10 +1,10 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { companyDefinitionResourceAdoptions } from "@/database/schema/company/workforce/resource-bindings"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { companyDefinitionResourceAdoptions } from "@open-base/core/database/schema/company/workforce/resource-bindings"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
-import { CompanyUnavailableError } from "@/contexts/company/kernel/domain/errors"
-import { DefinitionResourceAdoptionSnapshotValue } from "@/contexts/company/workforce/domain/values/definition-resource-adoption-snapshot.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CompanyUnavailableError } from "@open-base/core/company/kernel/domain/errors"
+import { DefinitionResourceAdoptionSnapshotValue } from "@open-base/core/company/workforce/domain/values/definition-resource-adoption-snapshot.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 type Context = Readonly<{ env: Readonly<{ DB: D1Database }> }>
 

@@ -1,14 +1,17 @@
 import { sql } from "drizzle-orm"
-import { routineDefinitions, routineRuns } from "@/database/schema/work/routine/routines"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import {
+  routineDefinitions,
+  routineRuns,
+} from "@open-base/core/database/schema/work/routine/routines"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { z } from "zod"
 import type {
   definitionInput,
   definitionQuery,
   executionInput,
   executionQuery,
-} from "@/contexts/work/routine/domain/work-input"
-import { WorkExecutionConflict } from "@/contexts/work/routine/domain/errors"
+} from "@open-base/core/work/routine/domain/work-input"
+import { WorkExecutionConflict } from "@open-base/core/work/routine/domain/errors"
 
 type StorageContext = Readonly<{
   database: D1Database

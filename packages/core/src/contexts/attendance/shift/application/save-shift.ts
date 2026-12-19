@@ -1,10 +1,10 @@
-import type { ApprovedSubmission } from "@/contexts/system/workflow/domain/values/approved-submission.value"
-import { ShiftEntity } from "@/contexts/attendance/shift/domain/entities/shift.entity"
+import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import { ShiftEntity } from "@open-base/core/attendance/shift/domain/entities/shift.entity"
 import {
   shiftCommandSchema,
   type ShiftCommand,
-} from "@/contexts/attendance/shift/domain/shift-command"
-import type { ShiftRepository } from "@/contexts/attendance/shift/infrastructure/repositories/shift.repository"
+} from "@open-base/core/attendance/shift/domain/shift-command"
+import type { ShiftRepository } from "@open-base/core/attendance/shift/infrastructure/repositories/shift.repository"
 
 export async function saveShift(
   repository: ShiftRepository,

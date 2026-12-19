@@ -1,9 +1,9 @@
-import { SurveyEntity } from "@/contexts/talent/survey/domain/entities/survey.entity"
+import { SurveyEntity } from "@open-base/core/talent/survey/domain/entities/survey.entity"
 import {
   surveyCommandSchema,
   type SurveyCommand,
-} from "@/contexts/talent/survey/domain/survey-command"
-import type { SurveyRepository } from "@/contexts/talent/survey/infrastructure/repositories/survey.repository"
+} from "@open-base/core/talent/survey/domain/survey-command"
+import type { SurveyRepository } from "@open-base/core/talent/survey/infrastructure/repositories/survey.repository"
 
 export async function saveSurvey(
   repository: SurveyRepository,

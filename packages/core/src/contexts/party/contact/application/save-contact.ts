@@ -1,9 +1,9 @@
 import {
   contactCommandSchema,
   type ContactCommand,
-} from "@/contexts/party/contact/domain/contact-command"
-import { ContactEntity } from "@/contexts/party/contact/domain/entities/contact.entity"
-import type { ContactRepository } from "@/contexts/party/contact/infrastructure/repositories/contact.repository"
+} from "@open-base/core/party/contact/domain/contact-command"
+import { ContactEntity } from "@open-base/core/party/contact/domain/entities/contact.entity"
+import type { ContactRepository } from "@open-base/core/party/contact/infrastructure/repositories/contact.repository"
 
 export async function saveContact(
   repository: ContactRepository,

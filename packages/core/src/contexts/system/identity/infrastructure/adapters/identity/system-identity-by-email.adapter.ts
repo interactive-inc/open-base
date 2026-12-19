@@ -1,14 +1,14 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
   zAccountId,
   type AccountId,
-} from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import {
   zIdentityId,
   type IdentityId,
-} from "@/contexts/system/identity/domain/schemas/identity/identity-id.schema"
-import type { SystemD1Context } from "@/lib/database/execution-context"
+} from "@open-base/core/system/identity/domain/schemas/identity/identity-id.schema"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 
 export type SystemIdentityByEmail = Readonly<{
   accountId: AccountId

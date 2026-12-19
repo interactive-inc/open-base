@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm"
-import { openTaskApprovalGuard } from "@/contexts/system/workflow/interface/operations/open-task-approval-guard"
-import { type SystemTaskApprovalTarget } from "@/contexts/system/workflow/interface/ports/task-approval"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { PrepareRecordRetirementCoverageAdapter } from "@/contexts/system/record/infrastructure/adapters/records/prepare-record-retirement-coverage.adapter"
+import { openTaskApprovalGuard } from "@open-base/core/system/workflow/interface/operations/open-task-approval-guard"
+import { type SystemTaskApprovalTarget } from "@open-base/core/system/workflow/interface/ports/task-approval"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { PrepareRecordRetirementCoverageAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/prepare-record-retirement-coverage.adapter"
 
 type Context = SystemD1Context &
   Readonly<{

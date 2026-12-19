@@ -1,4 +1,4 @@
-import { PermissionValue } from "@/contexts/system/authorization/domain/values/iam/permission.value"
+import { PermissionValue } from "@open-base/core/system/authorization/domain/values/iam/permission.value"
 
 /** Company が所有する会社・組織・雇用の権限語彙。 */
 export const CompanyPermission = Object.freeze({

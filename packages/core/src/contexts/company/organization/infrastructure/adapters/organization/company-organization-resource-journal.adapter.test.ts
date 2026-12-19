@@ -1,6 +1,6 @@
-import type { OrganizationWorkforceChangeEntity } from "@/contexts/company/organization/domain/entities/organization-workforce-change.entity"
-import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
-import { CompanyOrganizationResourceJournalAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-organization-resource-journal.adapter"
+import type { OrganizationWorkforceChangeEntity } from "@open-base/core/company/organization/domain/entities/organization-workforce-change.entity"
+import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
+import { CompanyOrganizationResourceJournalAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-organization-resource-journal.adapter"
 import { describe, expect, test } from "vitest"
 
 /** 拒否が接続台帳の状態に依存しないことを示すため、DBへ触れた時点で失敗させる。 */

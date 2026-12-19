@@ -1,13 +1,13 @@
-import { organizationUnits } from "@/database/schema/company/organization/organization"
+import { organizationUnits } from "@open-base/core/database/schema/company/organization/organization"
 import { sql } from "drizzle-orm"
 import { check, foreignKey, integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core"
-import { systemAccounts } from "@/database/schema/system/identity/system-core"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 import {
   companyOrganizations,
   companyResourceHeads,
   companyCommandReceipts,
-} from "@/database/schema/company/revision/journal"
+} from "@open-base/core/database/schema/company/revision/journal"
 
 export const companyOrganizationResourceBindings = sqliteTable(
   "company_organization_resource_bindings",

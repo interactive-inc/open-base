@@ -1,7 +1,7 @@
 import { test, expect } from "vitest"
-import { CompanyRevisionEntity } from "@/contexts/company/revision/domain/entities/company-revision.entity"
-import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CompanyRevisionEntity } from "@open-base/core/company/revision/domain/entities/company-revision.entity"
+import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
 
 const person = {
   organizationId: "org",

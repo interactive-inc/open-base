@@ -1,7 +1,7 @@
-import type { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import type { OrganizationRelation } from "@/contexts/company/organization/domain/definitions/organization-relation.definition"
-import { hasManagementCycle } from "@/contexts/company/organization/domain/definitions/has-management-cycle.definition"
-import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
+import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import type { OrganizationRelation } from "@open-base/core/company/organization/domain/definitions/organization-relation.definition"
+import { hasManagementCycle } from "@open-base/core/company/organization/domain/definitions/has-management-cycle.definition"
+import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 
 type Props = Readonly<{ relations: ReadonlyArray<OrganizationRelation> }>
 

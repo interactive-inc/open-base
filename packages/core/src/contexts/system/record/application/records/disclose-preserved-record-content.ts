@@ -1,11 +1,11 @@
-import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import type { DisclosePreservedRecordPersistenceAdapter } from "@/contexts/system/record/infrastructure/adapters/records/disclose-preserved-record-persistence.adapter"
-import { PreservedRecordDisclosureDeniedError } from "@/contexts/system/record/domain/errors"
-import type { SystemDatabaseContext } from "@/lib/database/execution-context"
-import type { SystemAttachmentStorageContext } from "@/contexts/system/identity/configuration/system-context"
-import { VerifyPreservedRecordContentAdapter } from "@/contexts/system/record/infrastructure/adapters/records/verify-preserved-record-content.adapter"
-import { preservedRecordDisclosureCommandSchema } from "@/contexts/system/record/domain/schemas/records/preserved-record-disclosure-command.schema"
+import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import type { DisclosePreservedRecordPersistenceAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/disclose-preserved-record-persistence.adapter"
+import { PreservedRecordDisclosureDeniedError } from "@open-base/core/system/record/domain/errors"
+import type { SystemDatabaseContext } from "@open-base/core/lib/database/execution-context"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/configuration/system-context"
+import { VerifyPreservedRecordContentAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/verify-preserved-record-content.adapter"
+import { preservedRecordDisclosureCommandSchema } from "@open-base/core/system/record/domain/schemas/records/preserved-record-disclosure-command.schema"
 
 type Context = SystemDatabaseContext &
   SystemAttachmentStorageContext &

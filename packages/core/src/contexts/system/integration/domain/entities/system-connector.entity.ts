@@ -1,5 +1,5 @@
-import { InvalidSystemIntegrationError } from "@/contexts/system/integration/domain/errors"
-import { uuidSchema } from "@/lib/validation/uuid.schema"
+import { InvalidSystemIntegrationError } from "@open-base/core/system/integration/domain/errors"
+import { uuidSchema } from "@open-base/core/lib/validation/uuid.schema"
 import { z } from "zod"
 
 const connectorPropsSchema = z

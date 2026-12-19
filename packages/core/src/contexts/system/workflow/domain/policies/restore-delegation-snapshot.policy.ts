@@ -1,4 +1,4 @@
-import { DelegationEntity } from "@/contexts/system/workflow/domain/entities/delegation.entity"
+import { DelegationEntity } from "@open-base/core/system/workflow/domain/entities/delegation.entity"
 
 export type DelegationSnapshot = Readonly<
   Pick<DelegationEntity, "delegateAccountId" | "delegatorAccountId" | "isActiveAt">

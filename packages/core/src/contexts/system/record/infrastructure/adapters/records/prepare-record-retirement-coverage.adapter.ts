@@ -1,11 +1,11 @@
 import { sql, type SQL } from "drizzle-orm"
-import { openTaskApprovalGuard } from "@/contexts/system/workflow/interface/operations/open-task-approval-guard"
-import { type SystemTaskApprovalTarget } from "@/contexts/system/workflow/interface/ports/task-approval"
+import { openTaskApprovalGuard } from "@open-base/core/system/workflow/interface/operations/open-task-approval-guard"
+import { type SystemTaskApprovalTarget } from "@open-base/core/system/workflow/interface/ports/task-approval"
 import { z } from "zod"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { RecordRetirementVerificationPlanRepository } from "@/contexts/system/record/infrastructure/repositories/records/record-retirement-verification-plan.repository"
-import { RecordRetirementVerificationReceiptRepository } from "@/contexts/system/record/infrastructure/repositories/records/record-retirement-verification-receipt.repository"
-import { RecordSourceFreezeRepository } from "@/contexts/system/record/infrastructure/repositories/records/record-source-freeze.repository"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { RecordRetirementVerificationPlanRepository } from "@open-base/core/system/record/infrastructure/repositories/records/record-retirement-verification-plan.repository"
+import { RecordRetirementVerificationReceiptRepository } from "@open-base/core/system/record/infrastructure/repositories/records/record-retirement-verification-receipt.repository"
+import { RecordSourceFreezeRepository } from "@open-base/core/system/record/infrastructure/repositories/records/record-source-freeze.repository"
 
 type Context = SystemD1Context &
   Readonly<{

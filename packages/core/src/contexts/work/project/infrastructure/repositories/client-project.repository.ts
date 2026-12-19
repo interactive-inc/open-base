@@ -1,12 +1,15 @@
 import { sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
-import { projectRecords, projectRevisions } from "@/database/schema/work/project/projects"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { ClientProjectEntity } from "@/contexts/work/project/domain/entities/client-project.entity"
-import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
-import type { ClientProjectCommand } from "@/contexts/work/project/domain/client-project-command"
-import { ClientProjectError } from "@/contexts/work/project/domain/errors"
-import { prepareSystemAuditEventAppend } from "@/contexts/system/audit/interface/operations/prepare-system-audit-event-append"
+import {
+  projectRecords,
+  projectRevisions,
+} from "@open-base/core/database/schema/work/project/projects"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { ClientProjectEntity } from "@open-base/core/work/project/domain/entities/client-project.entity"
+import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
+import type { ClientProjectCommand } from "@open-base/core/work/project/domain/client-project-command"
+import { ClientProjectError } from "@open-base/core/work/project/domain/errors"
+import { prepareSystemAuditEventAppend } from "@open-base/core/system/audit/interface/operations/prepare-system-audit-event-append"
 
 type Context = Readonly<{
   disclose: (target: string, records: readonly { id: string; revision: number }[]) => Promise<void>

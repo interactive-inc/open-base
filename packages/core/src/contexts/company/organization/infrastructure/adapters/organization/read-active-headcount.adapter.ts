@@ -1,5 +1,5 @@
-import { ReadCanonicalOrganizationStateAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/read-canonical-organization-state.adapter"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
+import { ReadCanonicalOrganizationStateAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/read-canonical-organization-state.adapter"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
 
 export type ActiveHeadcount = Readonly<{
   total: number

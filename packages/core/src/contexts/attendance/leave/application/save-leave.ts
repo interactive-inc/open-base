@@ -1,9 +1,9 @@
-import { LeaveEntity } from "@/contexts/attendance/leave/domain/entities/leave.entity"
+import { LeaveEntity } from "@open-base/core/attendance/leave/domain/entities/leave.entity"
 import {
   leaveCommandSchema,
   type LeaveCommand,
-} from "@/contexts/attendance/leave/domain/leave-command"
-import type { LeaveRepository } from "@/contexts/attendance/leave/infrastructure/repositories/leave.repository"
+} from "@open-base/core/attendance/leave/domain/leave-command"
+import type { LeaveRepository } from "@open-base/core/attendance/leave/infrastructure/repositories/leave.repository"
 
 export async function saveLeave(
   repository: LeaveRepository,

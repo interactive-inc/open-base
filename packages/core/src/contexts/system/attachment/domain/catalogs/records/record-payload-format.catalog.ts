@@ -1,4 +1,4 @@
-import { ATTACHMENT_RECORD_MAX_SIZE } from "@/contexts/system/attachment/domain/catalogs/records/attachment-record-format.catalog"
+import { ATTACHMENT_RECORD_MAX_SIZE } from "@open-base/core/system/attachment/domain/catalogs/records/attachment-record-format.catalog"
 
 export const RECORD_CONTENT_MAX_SIZE = ATTACHMENT_RECORD_MAX_SIZE
 

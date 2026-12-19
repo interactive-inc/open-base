@@ -1,10 +1,10 @@
-import { compareOrganizationalAuthorityManagementRelations } from "@/contexts/company/organization/domain/policies/compare-organizational-authority-management-relations.policy"
-import type { OrganizationalAuthorityCandidateEvidence } from "@/contexts/company/organization/domain/definitions/organizational-authority-candidate-evidence.definition"
+import { compareOrganizationalAuthorityManagementRelations } from "@open-base/core/company/organization/domain/policies/compare-organizational-authority-management-relations.policy"
+import type { OrganizationalAuthorityCandidateEvidence } from "@open-base/core/company/organization/domain/definitions/organizational-authority-candidate-evidence.definition"
 import type {
   OrganizationalAuthorityManagementEdgeEvidence,
   OrganizationalAuthorityProjection,
-} from "@/contexts/company/organization/domain/definitions/organizational-authority.definition"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/organization/domain/definitions/organizational-authority.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 export function listOrganizationalAuthorityManagementChainCandidates(props: {
   managementRelations: OrganizationalAuthorityProjection["managementRelations"]

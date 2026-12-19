@@ -1,4 +1,4 @@
-import type { PreservedRecordSourceValue } from "@/contexts/system/record/domain/values/records/preserved-record-source.value"
+import type { PreservedRecordSourceValue } from "@open-base/core/system/record/domain/values/records/preserved-record-source.value"
 
 /** 原記録のバイト列を変換せず、確認済みdigestと照合して固定する。 */
 export class PreservedRecordContentValue {

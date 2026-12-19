@@ -1,4 +1,4 @@
-import { SessionEntity } from "@/contexts/system/identity/domain/entities/session.entity"
+import { SessionEntity } from "@open-base/core/system/identity/domain/entities/session.entity"
 import { z } from "zod"
 
 const storageRowSchema = z

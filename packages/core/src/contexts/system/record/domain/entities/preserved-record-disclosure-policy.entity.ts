@@ -1,4 +1,4 @@
-import { preservedRecordDisclosurePolicySchema } from "@/contexts/system/record/domain/schemas/records/record-preservation-input.schema"
+import { preservedRecordDisclosurePolicySchema } from "@open-base/core/system/record/domain/schemas/records/record-preservation-input.schema"
 import { z } from "zod"
 
 const requestSchema = z

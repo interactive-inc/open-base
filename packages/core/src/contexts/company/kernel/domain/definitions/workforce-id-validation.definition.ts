@@ -1,9 +1,9 @@
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
 import type {
   EmployeeId,
   OrganizationUnitId,
   PersonnelActionId,
-} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 import { z } from "zod"
 
 /** HTTP・永続化境界の文字列をcanonical Employee IDへ復元する。 */

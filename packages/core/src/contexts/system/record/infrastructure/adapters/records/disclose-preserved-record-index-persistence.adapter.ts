@@ -1,13 +1,13 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
-import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
-import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
+import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
 import type { z } from "zod"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import type { preservedRecordSearchSchema } from "@/contexts/system/record/domain/schemas/records/preserved-record-search.schema"
-import type { PreservedRecordDisclosurePolicyEntity } from "@/contexts/system/record/domain/entities/preserved-record-disclosure-policy.entity"
-import { SearchPreservedRecordsAdapter } from "@/contexts/system/record/infrastructure/adapters/records/search-preserved-records.adapter"
-import { PreservedRecordDisclosurePolicyRepository } from "@/contexts/system/record/infrastructure/repositories/records/preserved-record-disclosure-policy.repository"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { preservedRecordSearchSchema } from "@open-base/core/system/record/domain/schemas/records/preserved-record-search.schema"
+import type { PreservedRecordDisclosurePolicyEntity } from "@open-base/core/system/record/domain/entities/preserved-record-disclosure-policy.entity"
+import { SearchPreservedRecordsAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/search-preserved-records.adapter"
+import { PreservedRecordDisclosurePolicyRepository } from "@open-base/core/system/record/infrastructure/repositories/records/preserved-record-disclosure-policy.repository"
 
 type Context = SystemD1Context &
   Readonly<{

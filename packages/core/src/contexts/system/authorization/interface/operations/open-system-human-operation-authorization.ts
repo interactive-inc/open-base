@@ -1,4 +1,4 @@
-import { SystemHumanOperationAuthorizationAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-human-operation-authorization.adapter"
+import { SystemHumanOperationAuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-human-operation-authorization.adapter"
 
 export type SystemHumanOperationAuthorizationPort = Pick<
   SystemHumanOperationAuthorizationAdapter,

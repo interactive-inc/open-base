@@ -1,10 +1,10 @@
-import type { AttachmentBytes } from "@/contexts/system/attachment/domain/definitions/attachments/attachment-bytes.definition"
-import { SystemAttachmentError } from "@/contexts/system/attachment/domain/errors"
-import { fromBase64 } from "@/contexts/system/attachment/application/attachments/lib/from-base64"
-import { importAesKey } from "@/contexts/system/attachment/application/attachments/lib/import-aes-key"
-import { unwrapDek } from "@/contexts/system/attachment/application/attachments/lib/unwrap-dek"
-import type { AttachmentKek } from "@/contexts/system/attachment/application/attachments/lib/attachment-kek-registry"
-import type { WrappedKeyMaterial } from "@/contexts/system/attachment/application/attachments/lib/attachment-key-material"
+import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-bytes.definition"
+import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
+import { fromBase64 } from "@open-base/core/system/attachment/application/attachments/lib/from-base64"
+import { importAesKey } from "@open-base/core/system/attachment/application/attachments/lib/import-aes-key"
+import { unwrapDek } from "@open-base/core/system/attachment/application/attachments/lib/unwrap-dek"
+import type { AttachmentKek } from "@open-base/core/system/attachment/application/attachments/lib/attachment-kek-registry"
+import type { WrappedKeyMaterial } from "@open-base/core/system/attachment/application/attachments/lib/attachment-key-material"
 
 /** 暗号文を復号する。鍵破棄済み（wrappedDek が無い）ものはここへ来る前に拒否する。 */
 export async function decryptAttachment(

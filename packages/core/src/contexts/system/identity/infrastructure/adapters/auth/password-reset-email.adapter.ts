@@ -1,4 +1,4 @@
-import type { SystemEmailContext } from "@/contexts/system/identity/configuration/system-context"
+import type { SystemEmailContext } from "@open-base/core/system/identity/configuration/system-context"
 
 type BuildProps = Readonly<{ origin: string; token: string; senderName: string }>
 type SendProps = Readonly<{ origin: string; token: string; to: string }>

@@ -5,9 +5,9 @@ import {
   RECORD_BINARY_MAX_SIZE,
   RECORD_JSON_MAX_SIZE,
   RECORD_CONTENT_MAX_SIZE,
-} from "@/contexts/system/attachment/domain/catalogs/records/record-payload-format.catalog"
-import { PreservedRecordSourceValue } from "@/contexts/system/record/domain/values/records/preserved-record-source.value"
-import { PreservedRecordContentValue } from "@/contexts/system/record/domain/values/records/preserved-record-content.value"
+} from "@open-base/core/system/attachment/domain/catalogs/records/record-payload-format.catalog"
+import { PreservedRecordSourceValue } from "@open-base/core/system/record/domain/values/records/preserved-record-source.value"
+import { PreservedRecordContentValue } from "@open-base/core/system/record/domain/values/records/preserved-record-content.value"
 import { z } from "zod"
 
 const payloadSchema = z

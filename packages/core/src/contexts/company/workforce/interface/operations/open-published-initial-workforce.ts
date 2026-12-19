@@ -1,4 +1,4 @@
-import { PublishedInitialWorkforceAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee/published-initial-workforce.adapter"
+import { PublishedInitialWorkforceAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/published-initial-workforce.adapter"
 
 export type PublishedInitialWorkforcePort = Pick<PublishedInitialWorkforceAdapter, "prepare">
 

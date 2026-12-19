@@ -1,7 +1,7 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
-import { employmentChanges } from "@/database/statements/company/employment/employment-changes"
-import { lifecycleChanges } from "@/database/statements/company/personnel/lifecycle-changes"
+import { employmentChanges } from "@open-base/core/database/statements/company/employment/employment-changes"
+import { lifecycleChanges } from "@open-base/core/database/statements/company/personnel/lifecycle-changes"
 
 type Context = D1Database
 

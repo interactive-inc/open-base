@@ -1,4 +1,4 @@
-import { NotificationMessageEntity } from "@/contexts/system/notification/domain/entities/notification-message.entity"
+import { NotificationMessageEntity } from "@open-base/core/system/notification/domain/entities/notification-message.entity"
 
 /** untrustedなD1 rowをcanonical Notification Messageへfail closedに変換する。 */
 export function toSystemNotificationMessage(row: unknown): NotificationMessageEntity | Error {

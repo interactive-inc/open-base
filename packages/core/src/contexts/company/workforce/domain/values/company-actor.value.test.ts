@@ -1,5 +1,5 @@
-import { InvalidCompanyActorError } from "@/contexts/company/workforce/domain/errors"
-import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
+import { InvalidCompanyActorError } from "@open-base/core/company/workforce/domain/errors"
+import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { describe, expect, test } from "vitest"
 
 describe("CompanyActorValue", () => {

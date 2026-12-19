@@ -1,41 +1,41 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
   auditBatchDecisions,
   auditEventEmployeeContexts,
   auditLogs,
-} from "@/database/schema/company/audit/audit"
-import { companyAuditEventAppends } from "@/database/schema/company/audit/audit-appends"
+} from "@open-base/core/database/schema/company/audit/audit"
+import { companyAuditEventAppends } from "@open-base/core/database/schema/company/audit/audit-appends"
 import { sql, type SQL } from "drizzle-orm"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import { zEmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id-validation.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { zEmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id-validation.definition"
 import type {
   AuditEventDetail,
   AuditEventRecord,
   AuditEventSummary,
-} from "@/contexts/company/audit/domain/definitions/company-audit-event.definition"
+} from "@open-base/core/company/audit/domain/definitions/company-audit-event.definition"
 import {
   auditClientNameSchema,
   auditOutcomeSchema,
   type AuditOutcome,
-} from "@/contexts/company/audit/domain/definitions/company-audit-record.definition"
+} from "@open-base/core/company/audit/domain/definitions/company-audit-record.definition"
 import {
   AuditCursor,
   type AuditCursorAnchor,
   type AuditCursorPosition,
-} from "@/contexts/company/audit/domain/definitions/audit-cursor.definition"
-import { AuditCsvByteCounter } from "@/contexts/company/audit/domain/definitions/audit-csv-byte-counter.definition"
-import { AUDIT_CSV_MAX_BYTES } from "@/contexts/company/audit/domain/definitions/to-audit-csv-row.definition"
-import { abortWhenPreviousStatementChangedNoRows } from "@/lib/database/abort-when-previous-statement-changed-no-rows"
+} from "@open-base/core/company/audit/domain/definitions/audit-cursor.definition"
+import { AuditCsvByteCounter } from "@open-base/core/company/audit/domain/definitions/audit-csv-byte-counter.definition"
+import { AUDIT_CSV_MAX_BYTES } from "@open-base/core/company/audit/domain/definitions/to-audit-csv-row.definition"
+import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import {
   CompanyPayloadTooLargeError,
   CompanyUnavailableError,
   CompanyValidationError,
-} from "@/contexts/company/kernel/domain/errors"
+} from "@open-base/core/company/kernel/domain/errors"
 import { z } from "zod"
 import {
   zAccountId,
   type AccountId,
-} from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 
 /**
  * 監査イベントの読取り元。公開する識別子は event_id であり、主キーの id は UUID である。

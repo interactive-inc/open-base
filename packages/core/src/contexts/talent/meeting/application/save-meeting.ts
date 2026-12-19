@@ -1,9 +1,9 @@
-import { MeetingEntity } from "@/contexts/talent/meeting/domain/entities/meeting.entity"
+import { MeetingEntity } from "@open-base/core/talent/meeting/domain/entities/meeting.entity"
 import {
   meetingCommandSchema,
   type MeetingCommand,
-} from "@/contexts/talent/meeting/domain/meeting-command"
-import type { MeetingRepository } from "@/contexts/talent/meeting/infrastructure/repositories/meeting.repository"
+} from "@open-base/core/talent/meeting/domain/meeting-command"
+import type { MeetingRepository } from "@open-base/core/talent/meeting/infrastructure/repositories/meeting.repository"
 
 export async function saveMeeting(
   repository: MeetingRepository,

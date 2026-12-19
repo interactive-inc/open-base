@@ -1,6 +1,6 @@
-import type { RecordProcedureDecisionContext } from "@/contexts/system/record/configuration/record-procedure-decision-context"
-import type { SystemAttestationView } from "@/contexts/system/workflow/interface/ports/task-views"
-import type { SystemProposalView } from "@/contexts/system/workflow/domain/definitions/workflow/system-proposal-view.definition"
+import type { RecordProcedureDecisionContext } from "@open-base/core/system/record/configuration/record-procedure-decision-context"
+import type { SystemAttestationView } from "@open-base/core/system/workflow/interface/ports/task-views"
+import type { SystemProposalView } from "@open-base/core/system/workflow/domain/definitions/workflow/system-proposal-view.definition"
 
 /** 撤去対象と、保存済み判断の再送時に現在の会社資格を検査する接続を受け取る。 */
 export type RecordRetirementDecisionContext = RecordProcedureDecisionContext &

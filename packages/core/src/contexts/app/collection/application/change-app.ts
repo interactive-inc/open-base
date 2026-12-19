@@ -1,9 +1,9 @@
-import { AppChangeEntity } from "@/contexts/app/collection/domain/entities/app-change.entity"
+import { AppChangeEntity } from "@open-base/core/app/collection/domain/entities/app-change.entity"
 import {
   appCommand,
   type AppActor,
-} from "@/contexts/app/collection/domain/definitions/command.definition"
-import type { AppRepository } from "@/contexts/app/collection/infrastructure/repositories/app.repository"
+} from "@open-base/core/app/collection/domain/definitions/command.definition"
+import type { AppRepository } from "@open-base/core/app/collection/infrastructure/repositories/app.repository"
 
 type Context = Readonly<{
   actor: AppActor

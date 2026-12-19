@@ -1,5 +1,5 @@
-import type { AppDefinition } from "@/contexts/app/collection/domain/definitions/collection.definition"
-import { compatibleDefinition } from "@/contexts/app/collection/domain/policies/compatible-definition.policy"
+import type { AppDefinition } from "@open-base/core/app/collection/domain/definitions/collection.definition"
+import { compatibleDefinition } from "@open-base/core/app/collection/domain/policies/compatible-definition.policy"
 
 export function definitionImpact(previous: AppDefinition | null, next: AppDefinition) {
   const collections = []

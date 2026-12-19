@@ -1,25 +1,25 @@
 import { sql } from "drizzle-orm"
-import { openTaskApprovalGuard } from "@/contexts/system/workflow/interface/operations/open-task-approval-guard"
-import { openSystemProposals } from "@/contexts/system/workflow/interface/operations/open-system-proposals"
-import { openCompanyEmployeeDirectory } from "@/contexts/company/workforce/interface/operations/open-company-employee-directory"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import { openTaskApprovalGuard } from "@open-base/core/system/workflow/interface/operations/open-task-approval-guard"
+import { openSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { openCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 import {
   CompanyConflictError,
   CompanyForbiddenError,
   CompanyUnexpectedError,
   CompanyOperationError,
-} from "@/contexts/company/kernel/domain/errors"
-import { parseCompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/parse-company-procedure-decision.policy"
-import { CompanyAuthoritySnapshotGuardAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-authority-snapshot-guard.adapter"
-import { RevalidateCompanyProcedureAuthorityAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/revalidate-company-procedure-authority.adapter"
-import { ResolveCompanyProcedureTaskAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/resolve-company-procedure-task.adapter"
-import type { SystemProposalView } from "@/contexts/system/workflow/domain/definitions/workflow/system-proposal-view.definition"
-import { SystemDecisionTargetValue } from "@/contexts/system/workflow/domain/values/workflow/system-decision-target.value"
-import { createSystemDecisionTask } from "@/contexts/system/workflow/domain/policies/decision-task.policy"
-import type { SystemDecisionTaskBundle } from "@/contexts/system/workflow/domain/definitions/workflow/system-decision-task-bundle.definition"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { systemCaseIdSchema } from "@/contexts/system/workflow/domain/schemas/workflow/system-case.schema"
+} from "@open-base/core/company/kernel/domain/errors"
+import { parseCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/parse-company-procedure-decision.policy"
+import { CompanyAuthoritySnapshotGuardAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-authority-snapshot-guard.adapter"
+import { RevalidateCompanyProcedureAuthorityAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/revalidate-company-procedure-authority.adapter"
+import { ResolveCompanyProcedureTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/resolve-company-procedure-task.adapter"
+import type { SystemProposalView } from "@open-base/core/system/workflow/domain/definitions/workflow/system-proposal-view.definition"
+import { SystemDecisionTargetValue } from "@open-base/core/system/workflow/domain/values/workflow/system-decision-target.value"
+import { createSystemDecisionTask } from "@open-base/core/system/workflow/domain/policies/decision-task.policy"
+import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/definitions/workflow/system-decision-task-bundle.definition"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { systemCaseIdSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case.schema"
 
 type Context = CompanyContext
 type Input = Readonly<{

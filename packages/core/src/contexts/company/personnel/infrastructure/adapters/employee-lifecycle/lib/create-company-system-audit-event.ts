@@ -1,8 +1,8 @@
-import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
-import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
-import { StableSystemAuditJsonValue } from "@/contexts/system/audit/domain/values/audit/stable-system-audit-json.value"
-import type { SystemRequestAudit } from "@/contexts/system/identity/configuration/system-context"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
+import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
+import type { SystemRequestAudit } from "@open-base/core/system/identity/configuration/system-context"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 /** Company の重要操作を canonical System 監査イベントへ変換する。 */
 export function createCompanySystemAuditEvent(input: {

@@ -5,7 +5,7 @@ import {
   applicationId,
   recordValues,
   referenceId,
-} from "@/contexts/app/collection/domain/definitions/collection.definition"
+} from "@open-base/core/app/collection/domain/definitions/collection.definition"
 
 const version = z.int().positive()
 const common = {

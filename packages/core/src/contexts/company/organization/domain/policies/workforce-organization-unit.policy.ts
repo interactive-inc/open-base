@@ -1,6 +1,6 @@
-import type { OrganizationStructureValue } from "@/contexts/company/organization/domain/values/organization-structure.value"
-import type { WorkforceScheduleEntity } from "@/contexts/company/organization/domain/entities/workforce-schedule.entity"
-import type { WorkforceInvariantViolation } from "@/contexts/company/organization/domain/definitions/workforce-invariant.definition"
+import type { OrganizationStructureValue } from "@open-base/core/company/organization/domain/values/organization-structure.value"
+import type { WorkforceScheduleEntity } from "@open-base/core/company/organization/domain/entities/workforce-schedule.entity"
+import type { WorkforceInvariantViolation } from "@open-base/core/company/organization/domain/definitions/workforce-invariant.definition"
 
 /** 一人のWorkforce scheduleが参照する組織単位の全期間が組織構造に含まれるか検証する。 */
 export function validateWorkforceOrganizationUnit(

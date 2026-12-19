@@ -1,8 +1,8 @@
-import type { SystemTotpCredentialEntity } from "@/contexts/system/identity/domain/entities/system-totp-credential.entity"
-import { hashSystemTotpRecoveryCode } from "@/contexts/system/identity/lib/auth/hash-system-totp-recovery-code"
-import { normalizeSystemTotpRecoveryCode } from "@/contexts/system/identity/lib/auth/normalize-system-totp-recovery-code"
-import { decryptSystemTotpSecret } from "@/contexts/system/identity/lib/auth/decrypt-system-totp-secret"
-import { verifySystemTotpCode } from "@/contexts/system/identity/lib/auth/verify-system-totp-code"
+import type { SystemTotpCredentialEntity } from "@open-base/core/system/identity/domain/entities/system-totp-credential.entity"
+import { hashSystemTotpRecoveryCode } from "@open-base/core/system/identity/lib/auth/hash-system-totp-recovery-code"
+import { normalizeSystemTotpRecoveryCode } from "@open-base/core/system/identity/lib/auth/normalize-system-totp-recovery-code"
+import { decryptSystemTotpSecret } from "@open-base/core/system/identity/lib/auth/decrypt-system-totp-secret"
+import { verifySystemTotpCode } from "@open-base/core/system/identity/lib/auth/verify-system-totp-code"
 
 export type SystemTotpFactorMethod = "totp" | "recovery_code"
 

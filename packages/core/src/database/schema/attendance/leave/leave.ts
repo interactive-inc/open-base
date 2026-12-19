@@ -1,5 +1,5 @@
 import { sqliteTable, text, integer, primaryKey, unique } from "drizzle-orm/sqlite-core"
-import { systemAccounts } from "@/database/schema/system/identity/system-core"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
 
 export const leaveCatalogRevisions = sqliteTable(
   "leave_catalog_revisions",

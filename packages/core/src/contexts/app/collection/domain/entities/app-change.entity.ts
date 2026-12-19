@@ -1,12 +1,12 @@
 import type {
   AppCommand,
   AppActor,
-} from "@/contexts/app/collection/domain/definitions/command.definition"
+} from "@open-base/core/app/collection/domain/definitions/command.definition"
 import type {
   AppDefinition,
   RecordValues,
-} from "@/contexts/app/collection/domain/definitions/collection.definition"
-import { RecordEntity } from "@/contexts/app/collection/domain/entities/record.entity"
+} from "@open-base/core/app/collection/domain/definitions/collection.definition"
+import { RecordEntity } from "@open-base/core/app/collection/domain/entities/record.entity"
 
 export type AppRow = Readonly<{
   collectionId: string

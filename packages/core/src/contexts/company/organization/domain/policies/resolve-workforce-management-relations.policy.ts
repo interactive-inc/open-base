@@ -1,10 +1,10 @@
-import { OrganizationalAuthorityError } from "@/contexts/company/organization/domain/errors"
+import { OrganizationalAuthorityError } from "@open-base/core/company/organization/domain/errors"
 import type {
   OrganizationalAuthorityManagementEdgeEvidence,
   OrganizationalAuthorityReportingRelationEvidence,
-} from "@/contexts/company/organization/domain/definitions/organizational-authority.definition"
-import { listAssignmentManagementRelations } from "@/contexts/company/organization/domain/policies/list-assignment-management-relations.policy"
-import type { WorkforceStateAt } from "@/contexts/company/workforce/domain/policies/resolve-workforce-state.policy"
+} from "@open-base/core/company/organization/domain/definitions/organizational-authority.definition"
+import { listAssignmentManagementRelations } from "@open-base/core/company/organization/domain/policies/list-assignment-management-relations.policy"
+import type { WorkforceStateAt } from "@open-base/core/company/workforce/domain/policies/resolve-workforce-state.policy"
 
 /** 未移行の所属と公開関係が同じ管理範囲を所有するときは、重複や上書きを推測しない。 */
 export function resolveWorkforceManagementRelations(

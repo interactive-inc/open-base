@@ -3,7 +3,7 @@ import {
   appKey,
   applicationId,
   referenceId,
-} from "@/contexts/app/collection/domain/definitions/collection.definition"
+} from "@open-base/core/app/collection/domain/definitions/collection.definition"
 
 const limit = z.int().min(1).max(50).default(20)
 export const inspectApp = z.discriminatedUnion("view", [

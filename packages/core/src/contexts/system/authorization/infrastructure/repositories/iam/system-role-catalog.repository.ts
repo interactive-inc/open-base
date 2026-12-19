@@ -1,12 +1,12 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { accountChanges } from "@/database/statements/system/identity/account-changes"
-import { SystemActorRoleGuardAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-actor-role-guard.adapter"
-import { SystemLastRootGuardAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-last-root-guard.adapter"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { IamRoleEntity } from "@/contexts/system/authorization/domain/entities/iam-role.entity"
-import type { IamRoleId } from "@/contexts/system/authorization/domain/schemas/iam/iam-role.schema"
-import type { SystemD1Context } from "@/lib/database/execution-context"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { accountChanges } from "@open-base/core/database/statements/system/identity/account-changes"
+import { SystemActorRoleGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-actor-role-guard.adapter"
+import { SystemLastRootGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-last-root-guard.adapter"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
+import type { IamRoleId } from "@open-base/core/system/authorization/domain/schemas/iam/iam-role.schema"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 
 type RoleRow = Readonly<{
   id: unknown

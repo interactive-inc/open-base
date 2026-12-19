@@ -1,13 +1,13 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
-import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
 import {
   type AccountId,
   zAccountId,
-} from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import type { SystemD1Context } from "@/lib/database/execution-context"
+} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 
 type Context = SystemD1Context
 

@@ -1,25 +1,25 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
-import { assignmentChanges } from "@/database/statements/company/organization/assignment-changes"
-import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
-import type { PersonnelActionPersistenceProps } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/lib/personnel-action-persistence-props"
-import type { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import type { OrgAssignmentPeriod } from "@/contexts/company/kernel/domain/definitions/lifecycle-schedule.definition"
-import type { OrganizationRelation } from "@/contexts/company/organization/domain/definitions/organization-relation.definition"
-import { CompanyPersonnelReportingChangeValue } from "@/contexts/company/organization/domain/values/company-personnel-reporting-change.value"
-import { CompanyReportingEmploymentChangeValue } from "@/contexts/company/organization/domain/values/company-reporting-employment-change.value"
-import { CompanyReportingRelationTimelineValue } from "@/contexts/company/organization/domain/values/company-reporting-relation-timeline.value"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { periodsContainPeriod } from "@/contexts/company/workforce/domain/definitions/periods-contain-period.definition"
+import { assignmentChanges } from "@open-base/core/database/statements/company/organization/assignment-changes"
+import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
+import type { PersonnelActionPersistenceProps } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/lib/personnel-action-persistence-props"
+import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import type { OrgAssignmentPeriod } from "@open-base/core/company/kernel/domain/definitions/lifecycle-schedule.definition"
+import type { OrganizationRelation } from "@open-base/core/company/organization/domain/definitions/organization-relation.definition"
+import { CompanyPersonnelReportingChangeValue } from "@open-base/core/company/organization/domain/values/company-personnel-reporting-change.value"
+import { CompanyReportingEmploymentChangeValue } from "@open-base/core/company/organization/domain/values/company-reporting-employment-change.value"
+import { CompanyReportingRelationTimelineValue } from "@open-base/core/company/organization/domain/values/company-reporting-relation-timeline.value"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { periodsContainPeriod } from "@open-base/core/company/workforce/domain/definitions/periods-contain-period.definition"
 import {
   CompanyConflictError,
   CompanyOperationError,
   CompanyUnexpectedError,
   CompanyValidationError,
-} from "@/contexts/company/kernel/domain/errors"
+} from "@open-base/core/company/kernel/domain/errors"
 import { z } from "zod"
-import type { PersonnelActionSummary } from "@/contexts/company/personnel/domain/definitions/personnel-action-summary.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import type { PersonnelActionSummary } from "@open-base/core/company/personnel/domain/definitions/personnel-action-summary.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const bindingSchema = z.object({
   resource_id: z.string(),

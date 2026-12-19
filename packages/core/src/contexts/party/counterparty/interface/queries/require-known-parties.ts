@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
-import { counterpartyCatalogRevisions as counterparties } from "@/database/schema/party/counterparty/counterparties"
-import { batchGuard } from "@/lib/d1/batch-guard"
+import { counterpartyCatalogRevisions as counterparties } from "@open-base/core/database/schema/party/counterparty/counterparties"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 
 /** 退職済みの所属も記録できるよう、利用停止済みの取引先も含めて存在を検査する。 */
 export function requireKnownParties(db: D1Database, ids: readonly string[]) {

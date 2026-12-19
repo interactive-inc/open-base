@@ -1,7 +1,7 @@
-import { OrganizationInvariantViolationValue } from "@/contexts/company/organization/domain/values/organization-invariant-violation.value"
-import type { OrganizationInvariantViolation } from "@/contexts/company/organization/domain/definitions/organization-invariant.definition"
-import type { OrganizationUnitPeriod } from "@/contexts/company/organization/domain/definitions/organization-unit.definition"
-import { workforcePeriodsOverlap } from "@/contexts/company/workforce/domain/policies/workforce-periods-overlap.policy"
+import { OrganizationInvariantViolationValue } from "@open-base/core/company/organization/domain/values/organization-invariant-violation.value"
+import type { OrganizationInvariantViolation } from "@open-base/core/company/organization/domain/definitions/organization-invariant.definition"
+import type { OrganizationUnitPeriod } from "@open-base/core/company/organization/domain/definitions/organization-unit.definition"
+import { workforcePeriodsOverlap } from "@open-base/core/company/workforce/domain/policies/workforce-periods-overlap.policy"
 
 export function validateOrganizationUnitOverlaps(
   periods: ReadonlyArray<OrganizationUnitPeriod>,

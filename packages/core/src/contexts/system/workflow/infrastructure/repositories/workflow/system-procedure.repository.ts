@@ -1,12 +1,12 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { abortWhenPreviousStatementChangedNoRows } from "@/lib/database/abort-when-previous-statement-changed-no-rows"
-import { isAbortedByGuard } from "@/lib/database/is-aborted-by-guard"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { InvalidSystemProposalError } from "@/contexts/system/workflow/domain/errors"
-import { ProcedureDefinitionEntity } from "@/contexts/system/workflow/domain/entities/procedure-definition.entity"
-import type { ProcedureKey } from "@/contexts/system/workflow/domain/schemas/workflow/procedure-key.schema"
-import type { SystemD1Context } from "@/lib/database/execution-context"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
+import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
+import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
+import type { ProcedureKey } from "@open-base/core/system/workflow/domain/schemas/workflow/procedure-key.schema"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 
 type ProcedureRow = Readonly<{
   procedure_key: string

@@ -1,20 +1,20 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { employeeLifecycleRevisions } from "@/database/schema/company/personnel/employee-lifecycle"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { employeeLifecycleRevisions } from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
 import { sql } from "drizzle-orm"
-import { companyEmploymentStateSql } from "@/contexts/company/employment/interface/queries/company-employment-state-sql"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
+import { companyEmploymentStateSql } from "@open-base/core/company/employment/interface/queries/company-employment-state-sql"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
 import {
   CompanyOperationError,
   CompanyUnexpectedError,
-} from "@/contexts/company/kernel/domain/errors"
+} from "@open-base/core/company/kernel/domain/errors"
 import type {
   EmployeeId,
   EmploymentId,
   OrganizationUnitId,
   WorkforcePeriodId,
-} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
-import type { EmployeeLifecycleState } from "@/contexts/company/workforce/domain/definitions/employee-lifecycle-state.definition"
+} from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
+import type { EmployeeLifecycleState } from "@open-base/core/company/workforce/domain/definitions/employee-lifecycle-state.definition"
 
 type EmployeeRow = {
   id: EmployeeId

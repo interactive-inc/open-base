@@ -1,11 +1,11 @@
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
 import {
   auditDisclosureCommandSchema,
   auditDisclosurePolicySchema,
-} from "@/contexts/system/audit/domain/schemas/audit/system-audit-disclosure-policy.schema"
+} from "@open-base/core/system/audit/domain/schemas/audit/system-audit-disclosure-policy.schema"
 import type { z } from "zod"
-import { SystemAuditEventEntity } from "@/contexts/system/audit/domain/entities/system-audit-event.entity"
-import { SystemAuditDisclosureError } from "@/contexts/system/audit/domain/errors"
+import { SystemAuditEventEntity } from "@open-base/core/system/audit/domain/entities/system-audit-event.entity"
+import { SystemAuditDisclosureError } from "@open-base/core/system/audit/domain/errors"
 
 type Props = z.output<typeof auditDisclosurePolicySchema>
 

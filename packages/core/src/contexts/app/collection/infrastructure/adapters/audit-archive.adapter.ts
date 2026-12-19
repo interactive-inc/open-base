@@ -3,15 +3,15 @@ import {
   envelopeDigest,
   genesis,
   verifyCheckpoint,
-} from "@/contexts/app/collection/domain/values/audit-checkpoint.value"
-import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
-import { prepareSystemAuditEventAppend } from "@/contexts/system/audit/interface/operations/prepare-system-audit-event-append"
+} from "@open-base/core/app/collection/domain/values/audit-checkpoint.value"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
+import { prepareSystemAuditEventAppend } from "@open-base/core/system/audit/interface/operations/prepare-system-audit-event-append"
 import {
   collectionAuditQueue,
   collectionAuditReceipts,
   collectionAuditVerification,
-} from "@/database/schema/app/collection/collections"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+} from "@open-base/core/database/schema/app/collection/collections"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { and, asc, desc, eq, gt, sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
 

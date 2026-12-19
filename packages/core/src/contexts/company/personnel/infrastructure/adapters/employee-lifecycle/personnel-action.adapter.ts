@@ -1,36 +1,36 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
   employeeStatusPeriodVersions,
   personnelActions,
-} from "@/database/schema/company/personnel/employee-lifecycle"
+} from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
 import { sql } from "drizzle-orm"
-import { restoreOrgResponsibilityType } from "@/contexts/company/workforce/domain/definitions/restore-org-responsibility-type.definition"
+import { restoreOrgResponsibilityType } from "@open-base/core/company/workforce/domain/definitions/restore-org-responsibility-type.definition"
 import type {
   EmployeeStatusPeriod,
   EmploymentPeriod,
   LifecycleVersionMutation,
   OrgAssignmentPeriod,
   OrgResponsibilityPeriod,
-} from "@/contexts/company/kernel/domain/definitions/lifecycle-schedule.definition"
+} from "@open-base/core/company/kernel/domain/definitions/lifecycle-schedule.definition"
 import {
   personnelActionSummarySchema,
   type PersonnelActionSummary,
-} from "@/contexts/company/personnel/domain/definitions/personnel-action-summary.definition"
-import type { PersonnelActionKind } from "@/contexts/company/personnel/domain/definitions/lifecycle-types.definition"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
+} from "@open-base/core/company/personnel/domain/definitions/personnel-action-summary.definition"
+import type { PersonnelActionKind } from "@open-base/core/company/personnel/domain/definitions/lifecycle-types.definition"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
 import {
   CompanyOperationError,
   CompanyUnexpectedError,
-} from "@/contexts/company/kernel/domain/errors"
+} from "@open-base/core/company/kernel/domain/errors"
 import {
   zAccountId,
   type AccountId,
-} from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import type {
   EmployeeId,
   EmploymentId,
-} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
+} from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
 
 export type PersonnelActionRecord = {
   id: string

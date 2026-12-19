@@ -1,7 +1,7 @@
 import { testLiteralId } from "@/lib/system/test/system-test-id.test-support"
-import { EmployeeEntity } from "@/contexts/company/workforce/domain/entities/employee.entity"
-import { InvalidEmployeeError } from "@/contexts/company/workforce/domain/errors"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import { EmployeeEntity } from "@open-base/core/company/workforce/domain/entities/employee.entity"
+import { InvalidEmployeeError } from "@open-base/core/company/workforce/domain/errors"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 import { describe, expect, test } from "vitest"
 
 const canonical = {

@@ -1,9 +1,9 @@
 import {
   activityCommandSchema,
   type ActivityCommand,
-} from "@/contexts/commerce/activity/domain/activity-command"
-import { ActivityEntity } from "@/contexts/commerce/activity/domain/entities/activity.entity"
-import type { ActivityRepository } from "@/contexts/commerce/activity/infrastructure/repositories/activity.repository"
+} from "@open-base/core/commerce/activity/domain/activity-command"
+import { ActivityEntity } from "@open-base/core/commerce/activity/domain/entities/activity.entity"
+import type { ActivityRepository } from "@open-base/core/commerce/activity/infrastructure/repositories/activity.repository"
 
 export async function saveActivity(
   repository: ActivityRepository,

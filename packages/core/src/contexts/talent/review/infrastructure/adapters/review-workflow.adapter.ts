@@ -1,37 +1,37 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { decideWorkflowTask } from "@/contexts/system/workflow/interface/operations/decide-workflow-task"
-import { openProcedureStart } from "@/contexts/system/workflow/interface/operations/open-procedure-start"
-import { openCancelSystemProcedure } from "@/contexts/system/workflow/interface/operations/open-cancel-system-procedure"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { decideWorkflowTask } from "@open-base/core/system/workflow/interface/operations/decide-workflow-task"
+import { openProcedureStart } from "@open-base/core/system/workflow/interface/operations/open-procedure-start"
+import { openCancelSystemProcedure } from "@open-base/core/system/workflow/interface/operations/open-cancel-system-procedure"
 import type {
   ReviewContext,
   ReviewCommand,
-} from "@/contexts/talent/review/configuration/review-context"
+} from "@open-base/core/talent/review/configuration/review-context"
 import {
   ReviewSheetEntity,
   type ReviewPhase,
   type ReviewAssessment,
-} from "@/contexts/talent/review/domain/entities/review-sheet.entity"
-import type { ReviewCycleEntity } from "@/contexts/talent/review/domain/entities/review-cycle.entity"
-import { ReviewError } from "@/contexts/talent/review/domain/errors"
-import { ReviewSheetRepository } from "@/contexts/talent/review/infrastructure/repositories/review-sheet.repository"
-import { ReviewCycleRepository } from "@/contexts/talent/review/infrastructure/repositories/review-cycle.repository"
+} from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
+import type { ReviewCycleEntity } from "@open-base/core/talent/review/domain/entities/review-cycle.entity"
+import { ReviewError } from "@open-base/core/talent/review/domain/errors"
+import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
+import { ReviewCycleRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-cycle.repository"
 import {
   REVIEW_COMPLETION_KEYS,
   ReviewAccessAdapter,
-} from "@/contexts/talent/review/infrastructure/adapters/review-access.adapter"
-import { openSystemProcedures } from "@/contexts/system/workflow/interface/operations/open-system-procedures"
-import { openSystemProposals } from "@/contexts/system/workflow/interface/operations/open-system-proposals"
-import { openSystemWorkflow } from "@/contexts/system/workflow/interface/operations/open-system-workflow"
-import { prepareNewProcedure } from "@/contexts/system/workflow/interface/operations/prepare-new-procedure"
-import { procedureKeySchema } from "@/contexts/system/workflow/domain/schemas/workflow/procedure-key.schema"
-import { createCompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/company-procedure-decision.policy"
-import { parseCompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/parse-company-procedure-decision.policy"
-import { zApplicationWorkflow } from "@/contexts/company/organization/domain/definitions/company-procedure-workflow.definition"
-import { openCompanyEmployeeDirectory } from "@/contexts/company/workforce/interface/operations/open-company-employee-directory"
-import { resolveCompanyProcedureTask } from "@/contexts/company/organization/interface/operations/resolve-company-procedure-task"
-import { prepareCompanyProcedureDecision } from "@/contexts/company/organization/interface/operations/prepare-company-procedure-decision"
-import { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
+} from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
+import { openSystemProcedures } from "@open-base/core/system/workflow/interface/operations/open-system-procedures"
+import { openSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { openSystemWorkflow } from "@open-base/core/system/workflow/interface/operations/open-system-workflow"
+import { prepareNewProcedure } from "@open-base/core/system/workflow/interface/operations/prepare-new-procedure"
+import { procedureKeySchema } from "@open-base/core/system/workflow/domain/schemas/workflow/procedure-key.schema"
+import { createCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/company-procedure-decision.policy"
+import { parseCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/parse-company-procedure-decision.policy"
+import { zApplicationWorkflow } from "@open-base/core/company/organization/domain/definitions/company-procedure-workflow.definition"
+import { openCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { resolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/operations/resolve-company-procedure-task"
+import { prepareCompanyProcedureDecision } from "@open-base/core/company/organization/interface/operations/prepare-company-procedure-decision"
+import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 
 export type ReviewDecisionTarget = {
   proposal_version: number

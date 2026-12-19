@@ -1,13 +1,13 @@
 import { testLiteralId } from "@/lib/system/test/system-test-id.test-support"
 import { describe, expect, test } from "vitest"
-import { validateWorkforceManagers } from "@/contexts/company/organization/domain/policies/validate-workforce-managers.policy"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import { validateWorkforceManagers } from "@open-base/core/company/organization/domain/policies/validate-workforce-managers.policy"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 import type {
   OrgAssignmentPeriod,
   WorkforceLifecycleSchedule,
-} from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
+} from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
 
 function employee(name: string): EmployeeId {
   return restoreWorkforceId("employee", testLiteralId(`employee-${name}`))

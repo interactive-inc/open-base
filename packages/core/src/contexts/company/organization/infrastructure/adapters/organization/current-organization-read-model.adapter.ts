@@ -1,18 +1,18 @@
-import { ReadCompanySnapshotEmployeesAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/read-company-snapshot-employees.adapter"
-import { CompanyReportingRelationsReadAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/company-reporting-relations-read.adapter"
-import { periodContainsDate } from "@/contexts/company/kernel/domain/definitions/period-contains-date.definition"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import type { WorkforceStateAt } from "@/contexts/company/workforce/domain/policies/resolve-workforce-state.policy"
+import { ReadCompanySnapshotEmployeesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/read-company-snapshot-employees.adapter"
+import { CompanyReportingRelationsReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/company-reporting-relations-read.adapter"
+import { periodContainsDate } from "@open-base/core/company/kernel/domain/definitions/period-contains-date.definition"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import type { WorkforceStateAt } from "@open-base/core/company/workforce/domain/policies/resolve-workforce-state.policy"
 import type {
   EmployeeId,
   OrganizationUnitId,
-} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import { OrganizationUnitReadAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
-import { OrganizationWorkforceSnapshotAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-workforce-snapshot.adapter"
-import { ReadOrganizationWorkforceState } from "@/contexts/company/organization/lib/workforce/read-organization-workforce-state"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import { CompanyUnavailableError } from "@/contexts/company/kernel/domain/errors"
-import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
+} from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { OrganizationUnitReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
+import { OrganizationWorkforceSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-workforce-snapshot.adapter"
+import { ReadOrganizationWorkforceState } from "@open-base/core/company/organization/lib/workforce/read-organization-workforce-state"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import { CompanyUnavailableError } from "@open-base/core/company/kernel/domain/errors"
+import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
 
 export type CurrentOrganizationAssignment = {
   departmentCode: string

@@ -1,8 +1,11 @@
 import { sql } from "drizzle-orm"
 import type { InferSelectModel } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
-import { systemIamRoles, systemRoleBindings } from "@/database/schema/system/authorization/roles"
-import { systemAccounts } from "@/database/schema/system/identity/system-core"
+import {
+  systemIamRoles,
+  systemRoleBindings,
+} from "@open-base/core/database/schema/system/authorization/roles"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
 
 export const systemAccountInvitations = sqliteTable(
   "system_account_invitations",

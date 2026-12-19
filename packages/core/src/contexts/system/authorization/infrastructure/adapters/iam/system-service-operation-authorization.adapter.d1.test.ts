@@ -1,9 +1,9 @@
-import { readSchemaSql } from "@/lib/database/schema.test-support"
+import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { prepareSystemServiceOperationAuthorization } from "@/lib/system/operations/prepare-system-service-operation-authorization"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { SystemServiceOperationAuthorizationAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-service-operation-authorization.adapter"
+import { SystemServiceOperationAuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-service-operation-authorization.adapter"
 
 async function fixture() {
   const database = await createLocalD1Database({ schema: "" })

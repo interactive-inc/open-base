@@ -1,9 +1,9 @@
-import { ArticleEntity } from "@/contexts/knowledge/document/domain/entities/article.entity"
+import { ArticleEntity } from "@open-base/core/knowledge/document/domain/entities/article.entity"
 import {
   articleCommandSchema,
   type ArticleCommand,
-} from "@/contexts/knowledge/document/domain/article-command"
-import type { ArticleRepository } from "@/contexts/knowledge/document/infrastructure/repositories/article.repository"
+} from "@open-base/core/knowledge/document/domain/article-command"
+import type { ArticleRepository } from "@open-base/core/knowledge/document/infrastructure/repositories/article.repository"
 
 export async function saveArticle(
   repository: ArticleRepository,

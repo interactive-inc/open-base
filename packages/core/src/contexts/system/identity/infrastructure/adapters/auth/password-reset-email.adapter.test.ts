@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { PasswordResetEmailAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/password-reset-email.adapter"
+import { PasswordResetEmailAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/password-reset-email.adapter"
 
 describe("buildPasswordResetEmail", () => {
   test("再設定リンクに origin とトークンを埋め込む", () => {

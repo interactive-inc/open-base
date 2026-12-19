@@ -1,11 +1,11 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { openSystemAccessTokenState } from "@/contexts/system/identity/interface/operations/open-system-access-token-state"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { SystemD1AuthorizationAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-authorization.adapter"
-import { roleBindingResourceSchema } from "@/contexts/system/authorization/domain/schemas/iam/role-binding.schema"
-import { permissionKeySchema } from "@/lib/validation/permission-key.schema"
-import type { SystemMachineOperationActor } from "@/contexts/system/authorization/interface/ports/machine-actor"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { openSystemAccessTokenState } from "@open-base/core/system/identity/interface/operations/open-system-access-token-state"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-authorization.adapter"
+import { roleBindingResourceSchema } from "@open-base/core/system/authorization/domain/schemas/iam/role-binding.schema"
+import { permissionKeySchema } from "@open-base/core/lib/validation/permission-key.schema"
+import type { SystemMachineOperationActor } from "@open-base/core/system/authorization/interface/ports/machine-actor"
 
 type Context = SystemD1Context
 

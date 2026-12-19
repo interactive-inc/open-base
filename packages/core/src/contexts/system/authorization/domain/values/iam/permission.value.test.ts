@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { PermissionValue } from "@/contexts/system/authorization/domain/values/iam/permission.value"
+import { PermissionValue } from "@open-base/core/system/authorization/domain/values/iam/permission.value"
 
 describe("PermissionValue", () => {
   test("accepts a namespaced permission and caches parsed values", () => {

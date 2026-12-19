@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { getAccountSessionRejection } from "@/contexts/system/identity/domain/policies/account-session.policy"
+import { getAccountSessionRejection } from "@open-base/core/system/identity/domain/policies/account-session.policy"
 
 describe("getAccountSessionRejection", () => {
   test("activeかつ同じ安全なtoken versionならSessionを許可する", () => {

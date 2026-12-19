@@ -1,9 +1,9 @@
 import {
   customerCommandSchema,
   type CustomerCommand,
-} from "@/contexts/party/counterparty/domain/customer-command"
-import { CustomerEntity } from "@/contexts/party/counterparty/domain/entities/customer.entity"
-import type { CustomerRepository } from "@/contexts/party/counterparty/infrastructure/repositories/customer.repository"
+} from "@open-base/core/party/counterparty/domain/customer-command"
+import { CustomerEntity } from "@open-base/core/party/counterparty/domain/entities/customer.entity"
+import type { CustomerRepository } from "@open-base/core/party/counterparty/infrastructure/repositories/customer.repository"
 
 export async function saveCustomer(
   repository: CustomerRepository,

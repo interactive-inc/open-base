@@ -1,5 +1,5 @@
-import { CompanyAccountDisplayNameProjectionAdapter } from "@/contexts/company/profile/infrastructure/adapters/account-profile/company-account-display-name-projection.adapter"
-import { companyAccountProfiles } from "@/database/schema/company/profile/profiles"
+import { CompanyAccountDisplayNameProjectionAdapter } from "@open-base/core/company/profile/infrastructure/adapters/account-profile/company-account-display-name-projection.adapter"
+import { companyAccountProfiles } from "@open-base/core/database/schema/company/profile/profiles"
 import { and, asc, inArray, sql } from "drizzle-orm"
 import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1"
 import { z } from "zod"

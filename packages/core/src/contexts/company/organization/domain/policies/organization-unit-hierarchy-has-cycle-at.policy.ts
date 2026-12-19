@@ -1,7 +1,7 @@
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
-import type { OrganizationUnitPeriod } from "@/contexts/company/organization/domain/definitions/organization-unit.definition"
-import { periodContainsDate } from "@/contexts/company/kernel/domain/definitions/period-contains-date.definition"
-import type { OrganizationUnitId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import type { OrganizationUnitPeriod } from "@open-base/core/company/organization/domain/definitions/organization-unit.definition"
+import { periodContainsDate } from "@open-base/core/company/kernel/domain/definitions/period-contains-date.definition"
+import type { OrganizationUnitId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 export function organizationUnitHierarchyHasCycleAt(
   periods: ReadonlyArray<OrganizationUnitPeriod>,

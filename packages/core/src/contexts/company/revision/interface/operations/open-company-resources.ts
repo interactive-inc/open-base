@@ -1,4 +1,4 @@
-import { CompanyRevisionReaderAdapter } from "@/contexts/company/revision/infrastructure/adapters/company-revision-reader.adapter"
+import { CompanyRevisionReaderAdapter } from "@open-base/core/company/revision/infrastructure/adapters/company-revision-reader.adapter"
 
 export type CompanyResourcesPort = Pick<
   CompanyRevisionReaderAdapter,

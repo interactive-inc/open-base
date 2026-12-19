@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { hasManagementCycle } from "@/contexts/company/organization/domain/definitions/has-management-cycle.definition"
+import { hasManagementCycle } from "@open-base/core/company/organization/domain/definitions/has-management-cycle.definition"
 
 describe("hasManagementCycle", () => {
   test("accepts an empty graph and managers with no outgoing relations", () => {

@@ -1,9 +1,9 @@
-import { openAccountDirectory } from "@/contexts/system/identity/interface/operations/open-account-directory"
+import { openAccountDirectory } from "@open-base/core/system/identity/interface/operations/open-account-directory"
 import {
   zAccountId,
   type AccountId,
-} from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
+} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
 
 /** Company の操作主体が active な canonical System Account かを確認する。 */
 async function resolveActiveSystemAccountId(

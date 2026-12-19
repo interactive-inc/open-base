@@ -1,8 +1,8 @@
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import type { SystemSessionAuditContext } from "@/contexts/system/audit/domain/definitions/audit/system-session-audit-context.definition"
-import type { SessionRotationAuditEvents } from "@/contexts/system/identity/domain/definitions/auth/session-rotation-audit-events.definition"
-import type { SessionRotationValue } from "@/contexts/system/identity/domain/values/auth/session-rotation.value"
-import { createSessionAudit } from "@/contexts/system/identity/domain/policies/create-session-audit.policy"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import type { SystemSessionAuditContext } from "@open-base/core/system/audit/domain/definitions/audit/system-session-audit-context.definition"
+import type { SessionRotationAuditEvents } from "@open-base/core/system/identity/domain/definitions/auth/session-rotation-audit-events.definition"
+import type { SessionRotationValue } from "@open-base/core/system/identity/domain/values/auth/session-rotation.value"
+import { createSessionAudit } from "@open-base/core/system/identity/domain/policies/create-session-audit.policy"
 
 export function createSessionRotationAudits(
   rotation: SessionRotationValue,

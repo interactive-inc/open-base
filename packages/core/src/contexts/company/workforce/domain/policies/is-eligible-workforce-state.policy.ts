@@ -1,4 +1,4 @@
-import type { WorkforceStateAt } from "@/contexts/company/workforce/domain/policies/resolve-workforce-state.policy"
+import type { WorkforceStateAt } from "@open-base/core/company/workforce/domain/policies/resolve-workforce-state.policy"
 
 export function isEligibleWorkforceState(
   state: WorkforceStateAt | undefined,

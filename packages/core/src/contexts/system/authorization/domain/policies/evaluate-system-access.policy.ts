@@ -1,4 +1,4 @@
-import { SystemPermission } from "@/contexts/system/authorization/domain/catalogs/iam/system-permission.catalog"
+import { SystemPermission } from "@open-base/core/system/authorization/domain/catalogs/iam/system-permission.catalog"
 
 export type SystemAuthorityEvidence = Readonly<{
   context: string

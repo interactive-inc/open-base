@@ -1,25 +1,25 @@
-import { readWorkforceBaselineStates } from "@/contexts/company/workforce/interface/operations/read-workforce-baseline-states"
+import { readWorkforceBaselineStates } from "@open-base/core/company/workforce/interface/operations/read-workforce-baseline-states"
 import type {
   WorkforceLifecycleReadPort,
   WorkforceLifecycleReadPortResult,
-} from "@/contexts/company/workforce/domain/definitions/lifecycle-read.definition"
-import { toWorkforceLifecycleSchedules } from "@/contexts/company/workforce/domain/policies/to-workforce-lifecycle-schedules.policy"
-import type { WorkforceLifecycleSchedule } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import { EmployeeLifecycleAdapter } from "@/contexts/company/organization/infrastructure/adapters/employee-lifecycle/employee-lifecycle.adapter"
+} from "@open-base/core/company/workforce/domain/definitions/lifecycle-read.definition"
+import { toWorkforceLifecycleSchedules } from "@open-base/core/company/workforce/domain/policies/to-workforce-lifecycle-schedules.policy"
+import type { WorkforceLifecycleSchedule } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { EmployeeLifecycleAdapter } from "@open-base/core/company/organization/infrastructure/adapters/employee-lifecycle/employee-lifecycle.adapter"
 import {
   attachOrganizationPeriods,
   type OrgAssignmentProjectionRow,
   type OrgResponsibilityProjectionRow,
-} from "@/contexts/company/organization/interface/queries/attach-organization-periods"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
+} from "@open-base/core/company/organization/interface/queries/attach-organization-periods"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import { sql } from "drizzle-orm"
 import {
   organizationAssignmentPeriodVersions,
   organizationResponsibilityPeriodVersions,
-} from "@/database/schema/company/organization/organization"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+} from "@open-base/core/database/schema/company/organization/organization"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 type AssignmentRow = Omit<OrgAssignmentProjectionRow, "isVoid"> & Readonly<{ isVoid: number }>
 type ResponsibilityRow = Omit<OrgResponsibilityProjectionRow, "isVoid"> &

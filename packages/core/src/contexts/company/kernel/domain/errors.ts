@@ -1,5 +1,5 @@
-import { type WorkforceIdKind } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import { DomainError } from "@/lib/errors"
+import { type WorkforceIdKind } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { DomainError } from "@open-base/core/lib/errors"
 
 export type CompanyResourceValidationCode =
   | "invalid_identifier"

@@ -1,7 +1,7 @@
 import {
   activityCommandSchema,
   type ActivityCommand,
-} from "@/contexts/commerce/activity/domain/activity-command"
+} from "@open-base/core/commerce/activity/domain/activity-command"
 
 export class ActivityEntity {
   private constructor(readonly command: Readonly<ActivityCommand>) {}

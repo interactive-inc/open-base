@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest"
 import { drizzle } from "drizzle-orm/d1"
-import { CompanyAccountProfileRenameGuardAdapter } from "@/contexts/company/profile/infrastructure/adapters/account-profile/company-account-profile-rename-guard.adapter"
+import { CompanyAccountProfileRenameGuardAdapter } from "@open-base/core/company/profile/infrastructure/adapters/account-profile/company-account-profile-rename-guard.adapter"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 
 describe("Companyの表示名所有者ガード", () => {

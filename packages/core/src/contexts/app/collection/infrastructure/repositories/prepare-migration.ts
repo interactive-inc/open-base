@@ -1,18 +1,18 @@
-import { employeeReferences } from "@/contexts/app/collection/domain/policies/employee-references.policy"
-import type { AppDefinition } from "@/contexts/app/collection/domain/definitions/collection.definition"
-import type { AppMigration } from "@/contexts/app/collection/domain/definitions/command.definition"
-import { recordValues } from "@/contexts/app/collection/domain/definitions/collection.definition"
-import type { AppRow } from "@/contexts/app/collection/domain/entities/app-change.entity"
-import { migrateRecords } from "@/contexts/app/collection/domain/policies/migrate-records.policy"
-import { projectFields } from "@/contexts/app/collection/infrastructure/repositories/project-record"
+import { employeeReferences } from "@open-base/core/app/collection/domain/policies/employee-references.policy"
+import type { AppDefinition } from "@open-base/core/app/collection/domain/definitions/collection.definition"
+import type { AppMigration } from "@open-base/core/app/collection/domain/definitions/command.definition"
+import { recordValues } from "@open-base/core/app/collection/domain/definitions/collection.definition"
+import type { AppRow } from "@open-base/core/app/collection/domain/entities/app-change.entity"
+import { migrateRecords } from "@open-base/core/app/collection/domain/policies/migrate-records.policy"
+import { projectFields } from "@open-base/core/app/collection/infrastructure/repositories/project-record"
 import {
   collectionEmployeeLinks,
   collectionMigrationRows,
   collectionRecordLinks,
   collectionRecords,
   collectionValues,
-} from "@/database/schema/app/collection/collections"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+} from "@open-base/core/database/schema/app/collection/collections"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 
 type Props = {

@@ -1,4 +1,4 @@
-import { SystemTaskApprovalGuardAdapter } from "@/contexts/system/workflow/infrastructure/adapters/workflow/system-task-approval-guard.adapter"
+import { SystemTaskApprovalGuardAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-task-approval-guard.adapter"
 
 export type TaskApprovalGuardPort = Pick<SystemTaskApprovalGuardAdapter, "prepare">
 

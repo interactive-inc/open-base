@@ -1,4 +1,4 @@
-import type { AccessTokenProfile } from "@/contexts/system/identity/lib/auth/access-token-service"
+import type { AccessTokenProfile } from "@open-base/core/system/identity/lib/auth/access-token-service"
 
 export const SYSTEM_ACCESS_TOKEN_ISSUER = "urn:system:account"
 export const SYSTEM_ACCESS_TOKEN_AUDIENCE = "urn:system:api"

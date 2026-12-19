@@ -1,18 +1,18 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
-import { prepareLinkRecordAttachment } from "@/database/statements/system/attachment/record-attachment"
+import { prepareLinkRecordAttachment } from "@open-base/core/database/statements/system/attachment/record-attachment"
 import {
   restoreAttachmentPreservationSnapshot,
   type AttachmentPreservationSnapshot,
-} from "@/contexts/system/attachment/domain/policies/restore-attachment-preservation-snapshot.policy"
-import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
-import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
-import { RecordPreservationProposalValue } from "@/contexts/system/record/domain/values/records/record-preservation-proposal.value"
-import { PreservedRecordDisclosurePolicyEntity } from "@/contexts/system/record/domain/entities/preserved-record-disclosure-policy.entity"
-import type { AttachmentProof } from "@/contexts/system/attachment/interface/ports/attachment-proof"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { PreservedRecordEntity } from "@/contexts/system/record/domain/entities/preserved-record.entity"
-import { abortWhenPreviousStatementChangedNoRows } from "@/lib/database/abort-when-previous-statement-changed-no-rows"
+} from "@open-base/core/system/attachment/domain/policies/restore-attachment-preservation-snapshot.policy"
+import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
+import { RecordPreservationProposalValue } from "@open-base/core/system/record/domain/values/records/record-preservation-proposal.value"
+import { PreservedRecordDisclosurePolicyEntity } from "@open-base/core/system/record/domain/entities/preserved-record-disclosure-policy.entity"
+import type { AttachmentProof } from "@open-base/core/system/attachment/interface/ports/attachment-proof"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { PreservedRecordEntity } from "@open-base/core/system/record/domain/entities/preserved-record.entity"
+import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 
 type Context = SystemD1Context & Readonly<{ assertions: ReadonlyArray<D1PreparedStatement> }>
 

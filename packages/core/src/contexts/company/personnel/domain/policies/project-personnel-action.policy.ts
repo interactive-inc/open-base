@@ -1,10 +1,10 @@
 import type {
   LifecycleDepartmentReference,
   LifecycleEmployeeReference,
-} from "@/contexts/company/organization/domain/definitions/lifecycle-references.definition"
-import { toWorkforceResponsibilityType } from "@/contexts/company/workforce/domain/definitions/to-workforce-responsibility-type.definition"
-import { applyLifecycleMutations } from "@/contexts/company/personnel/domain/policies/apply-lifecycle-mutations.policy"
-import { containsDate } from "@/contexts/company/kernel/domain/definitions/contains-date.definition"
+} from "@open-base/core/company/organization/domain/definitions/lifecycle-references.definition"
+import { toWorkforceResponsibilityType } from "@open-base/core/company/workforce/domain/definitions/to-workforce-responsibility-type.definition"
+import { applyLifecycleMutations } from "@open-base/core/company/personnel/domain/policies/apply-lifecycle-mutations.policy"
+import { containsDate } from "@open-base/core/company/kernel/domain/definitions/contains-date.definition"
 import type {
   EmployeeStatusPeriod,
   EmploymentPeriod,
@@ -12,31 +12,31 @@ import type {
   LifecycleVersionMutation,
   OrgAssignmentPeriod,
   OrgResponsibilityPeriod,
-} from "@/contexts/company/kernel/domain/definitions/lifecycle-schedule.definition"
-import { normalizeLifecycleSchedule } from "@/contexts/company/workforce/domain/definitions/normalize-lifecycle-schedule.definition"
+} from "@open-base/core/company/kernel/domain/definitions/lifecycle-schedule.definition"
+import { normalizeLifecycleSchedule } from "@open-base/core/company/workforce/domain/definitions/normalize-lifecycle-schedule.definition"
 import {
   personnelActionInputSchema,
   type PersonnelActionInput,
-} from "@/contexts/company/personnel/domain/definitions/lifecycle-types.definition"
+} from "@open-base/core/company/personnel/domain/definitions/lifecycle-types.definition"
 import {
   personnelActionSummarySchema,
   type PersonnelActionSummary,
-} from "@/contexts/company/personnel/domain/definitions/personnel-action-summary.definition"
-import { validateLifecycleSchedules } from "@/contexts/company/organization/domain/policies/validate-lifecycle-schedule.policy"
-import { nextCalendarDate } from "@/contexts/company/kernel/domain/definitions/next-calendar-date.definition"
+} from "@open-base/core/company/personnel/domain/definitions/personnel-action-summary.definition"
+import { validateLifecycleSchedules } from "@open-base/core/company/organization/domain/policies/validate-lifecycle-schedule.policy"
+import { nextCalendarDate } from "@open-base/core/company/kernel/domain/definitions/next-calendar-date.definition"
 import {
   CompanyOperationError,
   CompanyConflictError,
   CompanyValidationError,
-} from "@/contexts/company/kernel/domain/errors"
+} from "@open-base/core/company/kernel/domain/errors"
 import type {
   EmployeeId,
   OrganizationUnitId,
-} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
-import type { EmploymentType } from "@/contexts/company/employment/domain/definitions/employment-type.definition"
-import { splitAssignmentManagerPeriod } from "@/contexts/company/organization/domain/policies/split-assignment-manager-period.policy"
-import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
+} from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
+import type { EmploymentType } from "@open-base/core/company/employment/domain/definitions/employment-type.definition"
+import { splitAssignmentManagerPeriod } from "@open-base/core/company/organization/domain/policies/split-assignment-manager-period.policy"
+import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
 
 export type PersonnelActionProjection = {
   newEmploymentType: EmploymentType | null

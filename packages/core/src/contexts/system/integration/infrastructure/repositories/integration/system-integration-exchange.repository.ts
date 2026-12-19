@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { IntegrationExchangeEntity } from "@/contexts/system/integration/domain/entities/integration-exchange.entity"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { IntegrationExchangeEntity } from "@open-base/core/system/integration/domain/entities/integration-exchange.entity"
 
 export type SystemIntegrationExchangeWriteResult =
   | Readonly<{ kind: "written"; exchange: IntegrationExchangeEntity; replayed: boolean }>

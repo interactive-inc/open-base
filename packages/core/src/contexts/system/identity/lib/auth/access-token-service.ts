@@ -2,8 +2,8 @@ import {
   ACCESS_TOKEN_TYPE,
   type AccessTokenClaims,
   zAccessTokenClaims,
-} from "@/contexts/system/identity/domain/schemas/auth/access-token-claims.schema"
-import { SystemAccessTokenSecretValue } from "@/contexts/system/identity/domain/values/auth/system-access-token-secret.value"
+} from "@open-base/core/system/identity/domain/schemas/auth/access-token-claims.schema"
+import { SystemAccessTokenSecretValue } from "@open-base/core/system/identity/domain/values/auth/system-access-token-secret.value"
 import { jwtVerify, SignJWT } from "jose"
 
 export type AccessTokenProfile = Readonly<{

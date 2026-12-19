@@ -1,15 +1,15 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import {
   proposalDigestSchema,
   type ProposalDigest,
-} from "@/contexts/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+} from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
 import {
   systemCaseStatusSchema,
   type SystemCaseStatus,
-} from "@/contexts/system/workflow/domain/schemas/workflow/system-case.schema"
-import type { SystemD1Context } from "@/lib/database/execution-context"
+} from "@open-base/core/system/workflow/domain/schemas/workflow/system-case.schema"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 
 export type SystemWorkflowReference = Readonly<{
   number: number

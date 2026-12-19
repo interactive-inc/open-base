@@ -1,4 +1,4 @@
-import { SystemPrincipalRepository } from "@/contexts/system/identity/infrastructure/repositories/iam/system-principal.repository"
+import { SystemPrincipalRepository } from "@open-base/core/system/identity/infrastructure/repositories/iam/system-principal.repository"
 
 export type PrincipalDirectoryPort = Pick<SystemPrincipalRepository, "find" | "findMany">
 

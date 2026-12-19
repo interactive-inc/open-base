@@ -1,10 +1,10 @@
-import { openPrincipalSecrets } from "@/contexts/system/identity/interface/operations/open-principal-secrets"
-import { openSystemHumanOperationAuthorization } from "@/contexts/system/authorization/interface/operations/open-system-human-operation-authorization"
-import { prepareSystemReadAuthorization } from "@/contexts/system/authorization/interface/operations/prepare-system-read-authorization"
+import { openPrincipalSecrets } from "@open-base/core/system/identity/interface/operations/open-principal-secrets"
+import { openSystemHumanOperationAuthorization } from "@open-base/core/system/authorization/interface/operations/open-system-human-operation-authorization"
+import { prepareSystemReadAuthorization } from "@open-base/core/system/authorization/interface/operations/prepare-system-read-authorization"
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import type { SystemReadAuthentication } from "@/contexts/system/identity/domain/definitions/system-read-authentication.definition"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/definitions/system-read-authentication.definition"
 
 type Context = SystemD1Context
 type StepUp = Readonly<{ accountId: string; tokenHash: string; now: number }>

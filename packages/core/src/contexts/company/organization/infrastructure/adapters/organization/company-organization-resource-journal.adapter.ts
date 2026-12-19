@@ -1,18 +1,18 @@
-import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
-import { openCompanyResourceJournal } from "@/contexts/company/revision/interface/operations/open-company-resource-journal"
-import type { OrganizationWorkforceChangeEntity } from "@/contexts/company/organization/domain/entities/organization-workforce-change.entity"
-import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
+import { openCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
+import type { OrganizationWorkforceChangeEntity } from "@open-base/core/company/organization/domain/entities/organization-workforce-change.entity"
+import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import {
   CompanyUnavailableError,
   CompanyValidationError,
   type CompanyOperationError,
-} from "@/contexts/company/kernel/domain/errors"
-import { validateCompanyOrganizationChange } from "@/contexts/company/organization/domain/policies/company-organization.policy"
+} from "@open-base/core/company/kernel/domain/errors"
+import { validateCompanyOrganizationChange } from "@open-base/core/company/organization/domain/policies/company-organization.policy"
 import { drizzle } from "drizzle-orm/d1"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 import { sql } from "drizzle-orm"
-import { companyOrganizationResourceBindings } from "@/database/schema/company/organization/resources"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { companyOrganizationResourceBindings } from "@open-base/core/database/schema/company/organization/resources"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 type Context = D1Database
 

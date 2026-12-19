@@ -1,7 +1,7 @@
-import type { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import type { OrgAssignmentPeriod } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
-import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
-import { CompanyAssignmentResourceTimelineValue } from "@/contexts/company/organization/domain/values/company-assignment-resource-timeline.value"
+import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
+import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
+import { CompanyAssignmentResourceTimelineValue } from "@open-base/core/company/organization/domain/values/company-assignment-resource-timeline.value"
 
 type Span = Pick<
   OrgAssignmentPeriod,

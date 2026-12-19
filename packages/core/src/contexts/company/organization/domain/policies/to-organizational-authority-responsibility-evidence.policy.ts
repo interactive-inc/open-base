@@ -1,8 +1,8 @@
 import type {
   OrganizationalAuthorityProjection,
   OrganizationalAuthorityResponsibilityEvidence,
-} from "@/contexts/company/organization/domain/definitions/organizational-authority.definition"
-import type { OrgResponsibilityPeriod } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
+} from "@open-base/core/company/organization/domain/definitions/organizational-authority.definition"
+import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
 
 export function toOrganizationalAuthorityResponsibilityEvidence(
   responsibility: OrgResponsibilityPeriod,

@@ -1,10 +1,10 @@
 import {
   restoreHumanAttestationSnapshot,
   type HumanAttestationSnapshot,
-} from "@/contexts/system/workflow/domain/policies/restore-human-attestation-snapshot.policy"
+} from "@open-base/core/system/workflow/domain/policies/restore-human-attestation-snapshot.policy"
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@/lib/database/execution-context"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 import { z } from "zod"
 
 type Context = SystemD1Context

@@ -1,5 +1,5 @@
-import { InvalidOrganizationResponsibilityTypeError } from "@/contexts/company/workforce/domain/errors"
-import { restoreOrgResponsibilityType } from "@/contexts/company/workforce/domain/definitions/restore-org-responsibility-type.definition"
+import { InvalidOrganizationResponsibilityTypeError } from "@open-base/core/company/workforce/domain/errors"
+import { restoreOrgResponsibilityType } from "@open-base/core/company/workforce/domain/definitions/restore-org-responsibility-type.definition"
 import { expect, test } from "vitest"
 
 test("安定した大文字の責任区分を復元する", () => {

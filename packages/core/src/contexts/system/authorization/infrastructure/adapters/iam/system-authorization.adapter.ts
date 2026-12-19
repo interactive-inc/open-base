@@ -1,11 +1,11 @@
 import { sql, type SQL } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { IamRoleEntity } from "@/contexts/system/authorization/domain/entities/iam-role.entity"
-import { RoleBindingEntity } from "@/contexts/system/authorization/domain/entities/role-binding.entity"
-import type { RoleBindingResource } from "@/contexts/system/authorization/domain/schemas/iam/role-binding.schema"
-import { systemResourceScopeKey } from "@/contexts/system/authorization/domain/definitions/system-resource-scope-key.definition"
-import type { SystemD1Context } from "@/lib/database/execution-context"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
+import { RoleBindingEntity } from "@open-base/core/system/authorization/domain/entities/role-binding.entity"
+import type { RoleBindingResource } from "@open-base/core/system/authorization/domain/schemas/iam/role-binding.schema"
+import { systemResourceScopeKey } from "@open-base/core/system/authorization/domain/definitions/system-resource-scope-key.definition"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 
 export type SystemAuthorizationGraph = Readonly<{
   roles: ReadonlyArray<IamRoleEntity>

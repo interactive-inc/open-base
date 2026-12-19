@@ -1,4 +1,4 @@
-import { ResolveActiveSystemAccountIdAdapter } from "@/contexts/company/profile/infrastructure/adapters/account-profile/resolve-active-system-account-id.adapter"
+import { ResolveActiveSystemAccountIdAdapter } from "@open-base/core/company/profile/infrastructure/adapters/account-profile/resolve-active-system-account-id.adapter"
 
 export function resolveActiveSystemAccountId(
   context: ConstructorParameters<typeof ResolveActiveSystemAccountIdAdapter>[0],

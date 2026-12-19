@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /**
  * 条件が真でなければ、同じバッチ全体を取り消す文を作る。

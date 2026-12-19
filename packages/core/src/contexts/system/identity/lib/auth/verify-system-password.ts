@@ -1,4 +1,4 @@
-import { verifyPassword } from "@/contexts/system/identity/lib/auth/verify-password"
+import { verifyPassword } from "@open-base/core/system/identity/lib/auth/verify-password"
 
 /** Web Cryptoの失敗をSystem applicationが扱えるError値へ変換する。 */
 export async function verifySystemPassword(

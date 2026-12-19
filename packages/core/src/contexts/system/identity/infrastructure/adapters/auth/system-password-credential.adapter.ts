@@ -1,13 +1,13 @@
-import { AccountEntity } from "@/contexts/system/identity/domain/entities/account.entity"
-import { IdentityBindingEntity } from "@/contexts/system/identity/domain/entities/identity-binding.entity"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import type { IdentityId } from "@/contexts/system/identity/domain/schemas/identity/identity-id.schema"
-import type { IdentitySubject } from "@/contexts/system/identity/domain/schemas/identity/identity-subject.schema"
+import { AccountEntity } from "@open-base/core/system/identity/domain/entities/account.entity"
+import { IdentityBindingEntity } from "@open-base/core/system/identity/domain/entities/identity-binding.entity"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { IdentityId } from "@open-base/core/system/identity/domain/schemas/identity/identity-id.schema"
+import type { IdentitySubject } from "@open-base/core/system/identity/domain/schemas/identity/identity-subject.schema"
 import {
   systemAccounts,
   systemIdentityBindings,
   systemPasswordCredentials,
-} from "@/database/schema/system/identity/system-core"
+} from "@open-base/core/database/schema/system/identity/system-core"
 import { and, asc, desc, eq, gt, isNotNull, isNull, lte, or } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
 

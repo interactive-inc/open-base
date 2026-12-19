@@ -1,15 +1,15 @@
-import type { OrganizationUnitPeriod } from "@/contexts/company/organization/domain/definitions/organization-unit.definition"
-import type { LifecycleSchedule } from "@/contexts/company/kernel/domain/definitions/lifecycle-schedule.definition"
-import { toWorkforceLifecycleSchedules } from "@/contexts/company/workforce/domain/policies/to-workforce-lifecycle-schedules.policy"
+import type { OrganizationUnitPeriod } from "@open-base/core/company/organization/domain/definitions/organization-unit.definition"
+import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/definitions/lifecycle-schedule.definition"
+import { toWorkforceLifecycleSchedules } from "@open-base/core/company/workforce/domain/policies/to-workforce-lifecycle-schedules.policy"
 import type {
   WorkforceInvariantCode,
   WorkforceInvariantViolation,
-} from "@/contexts/company/organization/domain/definitions/workforce-invariant.definition"
-import { validateWorkforceLifecycleSchedules } from "@/contexts/company/organization/domain/policies/validate-workforce-lifecycle-schedules.policy"
+} from "@open-base/core/company/organization/domain/definitions/workforce-invariant.definition"
+import { validateWorkforceLifecycleSchedules } from "@open-base/core/company/organization/domain/policies/validate-workforce-lifecycle-schedules.policy"
 import {
   CompanyOperationError,
   CompanyConflictError,
-} from "@/contexts/company/kernel/domain/errors"
+} from "@open-base/core/company/kernel/domain/errors"
 
 type ValidateLifecycleSchedulesProps = {
   schedules: ReadonlyArray<LifecycleSchedule>

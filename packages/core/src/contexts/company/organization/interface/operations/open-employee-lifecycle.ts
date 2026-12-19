@@ -1,4 +1,4 @@
-import { EmployeeLifecycleAdapter } from "@/contexts/company/organization/infrastructure/adapters/employee-lifecycle/employee-lifecycle.adapter"
+import { EmployeeLifecycleAdapter } from "@open-base/core/company/organization/infrastructure/adapters/employee-lifecycle/employee-lifecycle.adapter"
 
 export type EmployeeLifecyclePort = Pick<
   EmployeeLifecycleAdapter,

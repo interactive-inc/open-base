@@ -1,4 +1,4 @@
-import type { OrgAssignmentPeriod } from "@/contexts/company/kernel/domain/definitions/lifecycle-schedule.definition"
+import type { OrgAssignmentPeriod } from "@open-base/core/company/kernel/domain/definitions/lifecycle-schedule.definition"
 
 type Props = {
   assignment: OrgAssignmentPeriod

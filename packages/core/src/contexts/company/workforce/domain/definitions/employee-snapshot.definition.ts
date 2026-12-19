@@ -1,6 +1,6 @@
-import { isCanonicalEmployeeText } from "@/contexts/company/kernel/domain/definitions/is-canonical-employee-text.definition"
-import { InvalidEmployeeError } from "@/contexts/company/workforce/domain/errors"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import { isCanonicalEmployeeText } from "@open-base/core/company/kernel/domain/definitions/is-canonical-employee-text.definition"
+import { InvalidEmployeeError } from "@open-base/core/company/workforce/domain/errors"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 export type EmployeeProps = Readonly<{
   id: EmployeeId

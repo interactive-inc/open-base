@@ -1,5 +1,5 @@
-import { agreementSchema } from "@/contexts/commerce/order/domain/agreement"
-import type { OrderCommand } from "@/contexts/commerce/order/domain/order-command"
+import { agreementSchema } from "@open-base/core/commerce/order/domain/agreement"
+import type { OrderCommand } from "@open-base/core/commerce/order/domain/order-command"
 
 export type ApprovalEvidence = {
   procedure: string

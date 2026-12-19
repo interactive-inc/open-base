@@ -1,21 +1,21 @@
 import {
   RECORD_BINARY_CONTENT_TYPE,
   RECORD_BINARY_MAX_SIZE,
-} from "@/contexts/system/attachment/domain/catalogs/records/record-payload-format.catalog"
-import { encryptAttachment } from "@/contexts/system/attachment/application/attachments/lib/encrypt-attachment"
-import { AttachmentKekRegistry } from "@/contexts/system/attachment/application/attachments/lib/attachment-kek-registry"
-import { AttachmentObjectAdapter } from "@/contexts/system/attachment/infrastructure/adapters/attachments/attachment-object.adapter"
-import { AttachmentAdapter } from "@/contexts/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
+} from "@open-base/core/system/attachment/domain/catalogs/records/record-payload-format.catalog"
+import { encryptAttachment } from "@open-base/core/system/attachment/application/attachments/lib/encrypt-attachment"
+import { AttachmentKekRegistry } from "@open-base/core/system/attachment/application/attachments/lib/attachment-kek-registry"
+import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-object.adapter"
+import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
 import {
   ATTACHMENT_MAX_BYTE_SIZE,
   ATTACHMENT_MAX_FILE_NAME_LENGTH,
-} from "@/contexts/system/attachment/domain/catalogs/attachments/attachment-content.catalog"
+} from "@open-base/core/system/attachment/domain/catalogs/attachments/attachment-content.catalog"
 import type {
   AttachmentStorageCommand,
   StoredAttachment,
-} from "@/contexts/system/attachment/domain/definitions/attachments/attachment-storage.definition"
-import type { SystemAttachmentStorageContext } from "@/contexts/system/identity/configuration/system-context"
-import type { SystemDatabaseContext } from "@/lib/database/execution-context"
+} from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-storage.definition"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/configuration/system-context"
+import type { SystemDatabaseContext } from "@open-base/core/lib/database/execution-context"
 
 type Context = SystemDatabaseContext & SystemAttachmentStorageContext
 

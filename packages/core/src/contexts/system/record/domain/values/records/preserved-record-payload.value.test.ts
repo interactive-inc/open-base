@@ -1,6 +1,6 @@
-import { RECORD_CONTENT_MAX_SIZE } from "@/contexts/system/attachment/domain/catalogs/records/record-payload-format.catalog"
-import { PreservedRecordPayloadValue } from "@/contexts/system/record/domain/values/records/preserved-record-payload.value"
-import { PreservedRecordSourceValue } from "@/contexts/system/record/domain/values/records/preserved-record-source.value"
+import { RECORD_CONTENT_MAX_SIZE } from "@open-base/core/system/attachment/domain/catalogs/records/record-payload-format.catalog"
+import { PreservedRecordPayloadValue } from "@open-base/core/system/record/domain/values/records/preserved-record-payload.value"
+import { PreservedRecordSourceValue } from "@open-base/core/system/record/domain/values/records/preserved-record-source.value"
 import { expect, test } from "vitest"
 
 const sourceInput = {

@@ -1,10 +1,10 @@
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { AccountEntity } from "@/contexts/system/identity/domain/entities/account.entity"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { AccountEntity } from "@open-base/core/system/identity/domain/entities/account.entity"
 import {
   getAccountSessionRejection,
   type AccountSessionRejection,
-} from "@/contexts/system/identity/domain/policies/account-session.policy"
-import { systemAccounts } from "@/database/schema/system/identity/system-core"
+} from "@open-base/core/system/identity/domain/policies/account-session.policy"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
 import { eq, sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
 

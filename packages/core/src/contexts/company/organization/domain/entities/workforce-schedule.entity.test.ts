@@ -7,11 +7,11 @@ import {
   type OrgAssignmentPeriod,
   type OrgResponsibilityPeriod,
   type WorkforceScheduleProps,
-} from "@/contexts/company/organization/domain/entities/workforce-schedule.entity"
-import { restoreOrgResponsibilityType } from "@/contexts/company/workforce/domain/definitions/restore-org-responsibility-type.definition"
-import type { OrgResponsibilityType } from "@/contexts/company/kernel/domain/definitions/org-responsibility-type.definition"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/organization/domain/entities/workforce-schedule.entity"
+import { restoreOrgResponsibilityType } from "@open-base/core/company/workforce/domain/definitions/restore-org-responsibility-type.definition"
+import type { OrgResponsibilityType } from "@open-base/core/company/kernel/domain/definitions/org-responsibility-type.definition"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 const employeeId = restoreWorkforceId("employee", testLiteralId("employee-member"))
 const unitId = restoreWorkforceId("organization_unit", testLiteralId("unit-root"))

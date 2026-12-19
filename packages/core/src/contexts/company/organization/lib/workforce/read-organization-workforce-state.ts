@@ -1,27 +1,27 @@
 import {
   type WorkforceSnapshotReadPort,
   type OrganizationUnitReadPort,
-} from "@/contexts/company/organization/domain/definitions/organization-change.definition"
+} from "@open-base/core/company/organization/domain/definitions/organization-change.definition"
 import {
   WorkforceSnapshotChangedError,
   type WorkforceStateResolutionError,
-} from "@/contexts/company/workforce/domain/errors"
-import type { OrganizationalAuthorityError } from "@/contexts/company/organization/domain/errors"
-import type { CompanyReportingRelationsReadPort } from "@/contexts/company/organization/domain/definitions/company-reporting-relations-read.definition"
-import type { OrganizationalAuthorityManagementEdgeEvidence } from "@/contexts/company/organization/domain/definitions/organizational-authority.definition"
-import type { AccountEmployeeLink } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
-import { resolveWorkforceManagementRelations } from "@/contexts/company/organization/domain/policies/resolve-workforce-management-relations.policy"
-import { validateOrganizationalAuthorityProjection } from "@/contexts/company/organization/domain/policies/validate-organizational-authority-projection.policy"
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
-import type { OrganizationUnitSnapshot } from "@/contexts/company/organization/domain/definitions/organization-unit.definition"
+} from "@open-base/core/company/workforce/domain/errors"
+import type { OrganizationalAuthorityError } from "@open-base/core/company/organization/domain/errors"
+import type { CompanyReportingRelationsReadPort } from "@open-base/core/company/organization/domain/definitions/company-reporting-relations-read.definition"
+import type { OrganizationalAuthorityManagementEdgeEvidence } from "@open-base/core/company/organization/domain/definitions/organizational-authority.definition"
+import type { AccountEmployeeLink } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
+import { resolveWorkforceManagementRelations } from "@open-base/core/company/organization/domain/policies/resolve-workforce-management-relations.policy"
+import { validateOrganizationalAuthorityProjection } from "@open-base/core/company/organization/domain/policies/validate-organizational-authority-projection.policy"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import type { OrganizationUnitSnapshot } from "@open-base/core/company/organization/domain/definitions/organization-unit.definition"
 import {
   resolveWorkforceStateAt,
   type WorkforceStateAt,
-} from "@/contexts/company/workforce/domain/policies/resolve-workforce-state.policy"
-import { type OrganizationInvariantViolation } from "@/contexts/company/organization/domain/definitions/organization-invariant.definition"
-import { validateOrganizationUnitSnapshot } from "@/contexts/company/organization/domain/policies/validate-organization-unit-snapshot.policy"
-import type { WorkforceInvariantViolation } from "@/contexts/company/organization/domain/definitions/workforce-invariant.definition"
-import { validateWorkforceSchedules } from "@/contexts/company/organization/domain/policies/validate-workforce-schedules.policy"
+} from "@open-base/core/company/workforce/domain/policies/resolve-workforce-state.policy"
+import { type OrganizationInvariantViolation } from "@open-base/core/company/organization/domain/definitions/organization-invariant.definition"
+import { validateOrganizationUnitSnapshot } from "@open-base/core/company/organization/domain/policies/validate-organization-unit-snapshot.policy"
+import type { WorkforceInvariantViolation } from "@open-base/core/company/organization/domain/definitions/workforce-invariant.definition"
+import { validateWorkforceSchedules } from "@open-base/core/company/organization/domain/policies/validate-workforce-schedules.policy"
 
 export type ReadOrganizationWorkforceStateResult =
   | Readonly<{

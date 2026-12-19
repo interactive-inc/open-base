@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { SystemIdentityIssuerValue } from "@/contexts/system/identity/domain/values/identity/system-identity-issuer.value"
+import { SystemIdentityIssuerValue } from "@open-base/core/system/identity/domain/values/identity/system-identity-issuer.value"
 
 type Props = {
   code: string

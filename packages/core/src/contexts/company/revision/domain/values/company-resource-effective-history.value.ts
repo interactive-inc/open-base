@@ -1,8 +1,8 @@
 import {
   ResourceRevisionValue,
   type ResourceRevisionInput,
-} from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
+} from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 
 type HistoricalResource = ResourceRevisionInput & Readonly<{ correctsRevision?: number | null }>
 

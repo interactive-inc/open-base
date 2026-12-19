@@ -1,6 +1,6 @@
-import type { WorkflowApproverSelector } from "@/contexts/company/organization/domain/definitions/company-procedure-workflow.definition"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import type { WorkflowApproverSelector } from "@open-base/core/company/organization/domain/definitions/company-procedure-workflow.definition"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 export type WorkflowAccount = Readonly<{
   employeeId: EmployeeId

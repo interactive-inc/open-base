@@ -1,8 +1,8 @@
-import { readSchemaSql } from "@/lib/database/schema.test-support"
+import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { DatabaseSync } from "node:sqlite"
 import { expect, test } from "vitest"
 import { getTableConfig } from "drizzle-orm/sqlite-core"
-import { taskRevisions } from "@/database/schema/work/task/tasks"
+import { taskRevisions } from "@open-base/core/database/schema/work/task/tasks"
 
 test("work revision declarations match the indexes and unique constraint in canonical SQL", () => {
   using database = new DatabaseSync(":memory:")

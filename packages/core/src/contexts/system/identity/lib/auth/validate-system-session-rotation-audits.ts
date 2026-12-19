@@ -1,6 +1,6 @@
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import type { SessionRotationAuditEvents } from "@/contexts/system/identity/domain/definitions/auth/session-rotation-audit-events.definition"
-import type { SessionRotationValue } from "@/contexts/system/identity/domain/values/auth/session-rotation.value"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import type { SessionRotationAuditEvents } from "@open-base/core/system/identity/domain/definitions/auth/session-rotation-audit-events.definition"
+import type { SessionRotationValue } from "@open-base/core/system/identity/domain/values/auth/session-rotation.value"
 
 /** rotation各decisionの監査が同じ操作と主体を表すことを検証する。 */
 export function validateSystemSessionRotationAudits(

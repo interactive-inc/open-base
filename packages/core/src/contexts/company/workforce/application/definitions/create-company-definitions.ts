@@ -1,9 +1,9 @@
-import { DefinitionChangeEntity } from "@/contexts/company/workforce/domain/entities/definition-change.entity"
-import type { DefinitionChangeRepository } from "@/contexts/company/workforce/infrastructure/repositories/definition-change.repository"
-import { type CompanyChangeInput } from "@/contexts/company/revision/domain/values/company-change.value"
-import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
-import type { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import type { CompanyResourceWriteResult } from "@/contexts/company/revision/interface/ports/company-resources"
+import { DefinitionChangeEntity } from "@open-base/core/company/workforce/domain/entities/definition-change.entity"
+import type { DefinitionChangeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/definition-change.repository"
+import { type CompanyChangeInput } from "@open-base/core/company/revision/domain/values/company-change.value"
+import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
+import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
+import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/interface/ports/company-resources"
 
 type Result =
   | CompanyResourceWriteResult

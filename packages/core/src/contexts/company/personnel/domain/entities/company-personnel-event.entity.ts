@@ -1,7 +1,7 @@
-import { personnelActionKindSchema } from "@/contexts/company/personnel/domain/definitions/lifecycle-types.definition"
-import { personnelActionSummarySchema } from "@/contexts/company/personnel/domain/definitions/personnel-action-summary.definition"
-import { nextCalendarDate } from "@/contexts/company/kernel/domain/definitions/next-calendar-date.definition"
-import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
+import { personnelActionKindSchema } from "@open-base/core/company/personnel/domain/definitions/lifecycle-types.definition"
+import { personnelActionSummarySchema } from "@open-base/core/company/personnel/domain/definitions/personnel-action-summary.definition"
+import { nextCalendarDate } from "@open-base/core/company/kernel/domain/definitions/next-calendar-date.definition"
+import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { z } from "zod"
 
 const schema = z

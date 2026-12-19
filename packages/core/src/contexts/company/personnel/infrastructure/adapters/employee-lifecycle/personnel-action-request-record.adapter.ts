@@ -1,7 +1,7 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { personnelActionRequests } from "@/database/schema/company/personnel/employee-lifecycle"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { personnelActionRequests } from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
 import { sql } from "drizzle-orm"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 type Context = D1Database
 

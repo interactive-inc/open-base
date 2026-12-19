@@ -1,4 +1,4 @@
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import { describe, expect, test } from "vitest"
 
 describe("AccountId value", () => {

@@ -1,10 +1,10 @@
-import type { AccountEmployeeLink } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
+import type { AccountEmployeeLink } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
 import type {
   EmployeeId,
   SystemAccountId,
-} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import { AccountEmployeeLinkResolutionError } from "@/contexts/company/profile/domain/errors"
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
+} from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { AccountEmployeeLinkResolutionError } from "@open-base/core/company/profile/domain/errors"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
 
 export type AccountEmployeeLinkQuery =
   | Readonly<{ kind: "by_account"; accountId: SystemAccountId; asOf?: CalendarDate }>

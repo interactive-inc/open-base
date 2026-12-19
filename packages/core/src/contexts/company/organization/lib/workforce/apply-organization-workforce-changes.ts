@@ -1,7 +1,7 @@
-import type { OrganizationChangeSet } from "@/contexts/company/organization/domain/definitions/organization-change.definition"
-import { OrganizationChangeValidationError } from "@/contexts/company/organization/domain/errors"
-import { replaceOrganizationChangePeriods } from "@/contexts/company/organization/domain/policies/replace-organization-change-periods.policy"
-import type { WorkforceSchedule } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
+import type { OrganizationChangeSet } from "@open-base/core/company/organization/domain/definitions/organization-change.definition"
+import { OrganizationChangeValidationError } from "@open-base/core/company/organization/domain/errors"
+import { replaceOrganizationChangePeriods } from "@open-base/core/company/organization/domain/policies/replace-organization-change-periods.policy"
+import type { WorkforceSchedule } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
 
 export function applyOrganizationWorkforceChanges(
   schedules: ReadonlyArray<WorkforceSchedule>,

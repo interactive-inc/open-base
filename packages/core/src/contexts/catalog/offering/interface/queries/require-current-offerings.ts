@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
-import { offeringCatalogRevisions as offerings } from "@/database/schema/catalog/offering/offerings"
-import { batchGuard } from "@/lib/d1/batch-guard"
+import { offeringCatalogRevisions as offerings } from "@open-base/core/database/schema/catalog/offering/offerings"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 
 /** 各明細の品名と版を検証する。価格は見積ごとの提示条件なので標準価格で上書きしない。 */
 export function requireCurrentOfferings(

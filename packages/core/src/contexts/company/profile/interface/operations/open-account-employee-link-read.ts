@@ -1,4 +1,4 @@
-import { AccountEmployeeLinkReadAdapter } from "@/contexts/company/profile/infrastructure/adapters/workforce/account-employee-link-read.adapter"
+import { AccountEmployeeLinkReadAdapter } from "@open-base/core/company/profile/infrastructure/adapters/workforce/account-employee-link-read.adapter"
 
 export type AccountEmployeeLinkReadPort = Pick<AccountEmployeeLinkReadAdapter, "find">
 

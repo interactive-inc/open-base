@@ -1,4 +1,4 @@
-import { InvalidOidcIssuerError } from "@/contexts/system/identity/domain/errors"
+import { InvalidOidcIssuerError } from "@open-base/core/system/identity/domain/errors"
 
 export type OidcIssuerConfiguration = Readonly<{
   issuersByHostname: Readonly<Record<string, string>>

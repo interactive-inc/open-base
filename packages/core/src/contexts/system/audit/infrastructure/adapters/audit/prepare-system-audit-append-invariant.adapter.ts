@@ -1,10 +1,10 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
 import {
   DENIED_AUDIT_WINDOW_MILLISECONDS,
   DENIED_AUDIT_LIMIT_PER_WINDOW,
-} from "@/contexts/system/audit/domain/definitions/audit/denied-audit-limit.definition"
+} from "@open-base/core/system/audit/domain/definitions/audit/denied-audit-limit.definition"
 
 type PrepareSystemAuditAppendInvariantAdapterContext = D1Database
 type Context = PrepareSystemAuditAppendInvariantAdapterContext

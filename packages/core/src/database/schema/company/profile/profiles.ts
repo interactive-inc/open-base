@@ -3,9 +3,9 @@ import { check, index, integer, sqliteTable, text, unique } from "drizzle-orm/sq
 import {
   systemAccounts,
   systemIdentityBindings,
-} from "@/database/schema/system/identity/system-core"
-import { systemMachineCredentials } from "@/database/schema/system/identity/system-principal"
-import { companyOrganizations } from "@/database/schema/company/revision/journal"
+} from "@open-base/core/database/schema/system/identity/system-core"
+import { systemMachineCredentials } from "@open-base/core/database/schema/system/identity/system-principal"
+import { companyOrganizations } from "@open-base/core/database/schema/company/revision/journal"
 
 /** Company内でAccountを表示するときのプロフィール。認証主体のSystem Accountへ表示名を持たせない。 */
 export const companyAccountProfiles = sqliteTable(

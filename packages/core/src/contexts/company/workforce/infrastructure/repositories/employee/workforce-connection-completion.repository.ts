@@ -1,16 +1,16 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { employees } from "@/database/schema/company/workforce/employee"
-import { companyWorkforceResourceBindings } from "@/database/schema/company/workforce/resource-bindings"
-import { companyWorkforceConnectionCompletions } from "@/database/schema/company/workforce/connections"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { employees } from "@open-base/core/database/schema/company/workforce/employee"
+import { companyWorkforceResourceBindings } from "@open-base/core/database/schema/company/workforce/resource-bindings"
+import { companyWorkforceConnectionCompletions } from "@open-base/core/database/schema/company/workforce/connections"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
-import type { WorkforceConnectionCompletionEntity } from "@/contexts/company/workforce/domain/entities/workforce-connection-completion.entity"
+import type { WorkforceConnectionCompletionEntity } from "@open-base/core/company/workforce/domain/entities/workforce-connection-completion.entity"
 import {
   CompanyConflictError,
   CompanyUnavailableError,
   type CompanyOperationError,
-} from "@/contexts/company/kernel/domain/errors"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+} from "@open-base/core/company/kernel/domain/errors"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 type Context = D1Database
 

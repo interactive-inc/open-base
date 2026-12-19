@@ -1,36 +1,36 @@
-import { openOrganizationUnits } from "@/contexts/company/organization/interface/operations/open-organization-units"
-import { restoreOrgResponsibilityType } from "@/contexts/company/workforce/domain/definitions/restore-org-responsibility-type.definition"
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
+import { openOrganizationUnits } from "@open-base/core/company/organization/interface/operations/open-organization-units"
+import { restoreOrgResponsibilityType } from "@open-base/core/company/workforce/domain/definitions/restore-org-responsibility-type.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
 import type {
   EmployeeStatusPeriod,
   EmploymentPeriod,
   LifecycleSchedule,
   OrgAssignmentPeriod,
   OrgResponsibilityPeriod,
-} from "@/contexts/company/kernel/domain/definitions/lifecycle-schedule.definition"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
+} from "@open-base/core/company/kernel/domain/definitions/lifecycle-schedule.definition"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
 import type {
   LifecycleDepartmentReference,
   LifecycleEmployeeReference,
-} from "@/contexts/company/organization/domain/definitions/lifecycle-references.definition"
+} from "@open-base/core/company/organization/domain/definitions/lifecycle-references.definition"
 import {
   CompanyOperationError,
   CompanyUnexpectedError,
-} from "@/contexts/company/kernel/domain/errors"
+} from "@open-base/core/company/kernel/domain/errors"
 import type {
   EmployeeId,
   EmploymentId,
   PersonnelActionId,
-} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
+} from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
 import { sql } from "drizzle-orm"
-import { organizationLifecycleState } from "@/database/schema/company/organization/lifecycle"
+import { organizationLifecycleState } from "@open-base/core/database/schema/company/organization/lifecycle"
 import {
   organizationAssignmentPeriodVersions,
   organizationResponsibilityPeriodVersions,
   organizationUnitPeriodVersions,
-} from "@/database/schema/company/organization/organization"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+} from "@open-base/core/database/schema/company/organization/organization"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 type EmploymentRow = {
   period_id: string

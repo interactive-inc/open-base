@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm"
-import { companyEmploymentStateSql } from "@/contexts/company/employment/interface/queries/company-employment-state-sql"
+import { companyEmploymentStateSql } from "@open-base/core/company/employment/interface/queries/company-employment-state-sql"
 
 /**
  * businessDate の会社営業日について、雇用1件につき1行の氏名・在籍状態・雇用区分の材料を返す。

@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { zCompanyProcedureGovernanceAuthority } from "@/contexts/company/organization/domain/definitions/company-procedure-governance-authority.definition"
+import { zCompanyProcedureGovernanceAuthority } from "@open-base/core/company/organization/domain/definitions/company-procedure-governance-authority.definition"
 
 const code = z
   .string()

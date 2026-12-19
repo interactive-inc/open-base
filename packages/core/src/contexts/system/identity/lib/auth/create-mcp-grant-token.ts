@@ -1,4 +1,4 @@
-import { signJwtToken } from "@/contexts/system/identity/lib/auth/sign-jwt-token"
+import { signJwtToken } from "@open-base/core/system/identity/lib/auth/sign-jwt-token"
 
 const MAX_AGE_SECONDS = 120
 

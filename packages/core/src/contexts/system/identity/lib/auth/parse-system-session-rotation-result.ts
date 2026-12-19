@@ -1,5 +1,5 @@
-import type { SessionRotationAuditEvents } from "@/contexts/system/identity/domain/definitions/auth/session-rotation-audit-events.definition"
-import type { RefreshTokenRotationDecision } from "@/contexts/system/identity/domain/definitions/auth/refresh-token-rotation-decision.definition"
+import type { SessionRotationAuditEvents } from "@open-base/core/system/identity/domain/definitions/auth/session-rotation-audit-events.definition"
+import type { RefreshTokenRotationDecision } from "@open-base/core/system/identity/domain/definitions/auth/refresh-token-rotation-decision.definition"
 
 /** D1 RETURNINGのevent IDをclosedなrotation decisionへ変換する。 */
 export function parseSystemSessionRotationResult(

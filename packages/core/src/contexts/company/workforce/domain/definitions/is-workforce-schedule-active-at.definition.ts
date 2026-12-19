@@ -1,7 +1,7 @@
-import { activeWorkforcePeriods } from "@/contexts/company/workforce/domain/policies/active-workforce-periods.policy"
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
-import { periodContainsDate } from "@/contexts/company/kernel/domain/definitions/period-contains-date.definition"
-import type { WorkforceLifecycleSchedule } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
+import { activeWorkforcePeriods } from "@open-base/core/company/workforce/domain/policies/active-workforce-periods.policy"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import { periodContainsDate } from "@open-base/core/company/kernel/domain/definitions/period-contains-date.definition"
+import type { WorkforceLifecycleSchedule } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
 
 export function isWorkforceScheduleActiveAt(
   schedule: WorkforceLifecycleSchedule,

@@ -1,4 +1,4 @@
-import { ValidateOrganizationChange } from "@/contexts/company/organization/lib/workforce/validate-organization-change"
+import { ValidateOrganizationChange } from "@open-base/core/company/organization/lib/workforce/validate-organization-change"
 
 export function validateOrganizationChange(
   context: ConstructorParameters<typeof ValidateOrganizationChange>[0],

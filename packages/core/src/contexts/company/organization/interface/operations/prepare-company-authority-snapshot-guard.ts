@@ -1,4 +1,4 @@
-import { CompanyAuthoritySnapshotGuardAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-authority-snapshot-guard.adapter"
+import { CompanyAuthoritySnapshotGuardAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-authority-snapshot-guard.adapter"
 
 /** 読み取った Account 対応と従業員 code が確定まで変わらないことを検査する文を返す公開境界。 */
 export function prepareCompanyAuthoritySnapshotGuard(

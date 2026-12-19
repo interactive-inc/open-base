@@ -1,9 +1,9 @@
 import { testAccountId } from "@system/test/system-test-id.test-support"
 import { describe, expect, test } from "vitest"
-import { SystemWorkItemEntity } from "@/contexts/work/task/domain/entities/system-work-item.entity"
-import { SystemWorkItemError } from "@/contexts/work/task/domain/errors"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import type { SystemWorkActor } from "@/contexts/work/task/domain/schemas/work/system-work-item.schema"
+import { SystemWorkItemEntity } from "@open-base/core/work/task/domain/entities/system-work-item.entity"
+import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { SystemWorkActor } from "@open-base/core/work/task/domain/schemas/work/system-work-item.schema"
 
 const owner = {
   accountId: zAccountId.parse(testAccountId("owner")),

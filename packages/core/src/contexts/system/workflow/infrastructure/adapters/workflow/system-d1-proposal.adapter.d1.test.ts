@@ -1,8 +1,8 @@
-import { readSchemaSql } from "@/lib/database/schema.test-support"
+import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { SystemD1ProposalAdapter } from "@/contexts/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { SystemD1ProposalAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import { expect, test } from "vitest"
 
 const caseId = "4f1c2d3e-5a6b-4c7d-8e9f-0a1b2c3d4e5f"

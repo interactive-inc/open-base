@@ -1,4 +1,4 @@
-import { HumanAttestationEntity } from "@/contexts/system/workflow/domain/entities/human-attestation.entity"
+import { HumanAttestationEntity } from "@open-base/core/system/workflow/domain/entities/human-attestation.entity"
 
 export type HumanAttestationSnapshot = Readonly<
   Pick<

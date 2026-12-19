@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { organizationProfileVersionSchema } from "@/contexts/company/organization/domain/definitions/organization-profile-version.definition"
+import { organizationProfileVersionSchema } from "@open-base/core/company/organization/domain/definitions/organization-profile-version.definition"
 
 const schema = z
   .object({

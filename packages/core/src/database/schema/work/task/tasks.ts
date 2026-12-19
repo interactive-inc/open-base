@@ -8,10 +8,10 @@ import {
   unique,
   type AnySQLiteColumn,
 } from "drizzle-orm/sqlite-core"
-import { systemAccounts } from "@/database/schema/system/identity/system-core"
-import { systemAuditEvents } from "@/database/schema/system/audit/audit"
-import { systemPrincipals } from "@/database/schema/system/identity/system-principal"
-import { systemAttachments } from "@/database/schema/system/attachment/system-attachment"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { systemAuditEvents } from "@open-base/core/database/schema/system/audit/audit"
+import { systemPrincipals } from "@open-base/core/database/schema/system/identity/system-principal"
+import { systemAttachments } from "@open-base/core/database/schema/system/attachment/system-attachment"
 
 export const tasks = sqliteTable(
   "tasks",

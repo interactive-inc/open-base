@@ -1,8 +1,8 @@
 import {
   proposalSeriesIdSchema,
   type ProposalSeriesId,
-} from "@/contexts/system/workflow/domain/schemas/workflow/proposal-id.schema"
-import type { ProposalDigest } from "@/contexts/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+} from "@open-base/core/system/workflow/domain/schemas/workflow/proposal-id.schema"
+import type { ProposalDigest } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
 
 /**
  * 同じ要求の再送が同じ提案系列を指すよう、要求の digest から決まる UUID（RFC 9562 の version 8）を作る。

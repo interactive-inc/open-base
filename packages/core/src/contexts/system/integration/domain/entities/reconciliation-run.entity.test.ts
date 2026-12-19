@@ -1,4 +1,4 @@
-import { ReconciliationRunEntity } from "@/contexts/system/integration/domain/entities/reconciliation-run.entity"
+import { ReconciliationRunEntity } from "@open-base/core/system/integration/domain/entities/reconciliation-run.entity"
 import { describe, expect, test } from "vitest"
 
 describe("ReconciliationRunEntity", () => {

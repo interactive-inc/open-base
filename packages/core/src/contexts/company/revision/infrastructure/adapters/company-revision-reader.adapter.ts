@@ -1,21 +1,21 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
   companyOrganizations,
   companyResourceRevisions,
-} from "@/database/schema/company/revision/journal"
+} from "@open-base/core/database/schema/company/revision/journal"
 import { sql, type SQL } from "drizzle-orm"
-import type { ReferencePeriod } from "@/contexts/company/revision/domain/definitions/reference-period.definition"
+import type { ReferencePeriod } from "@open-base/core/company/revision/domain/definitions/reference-period.definition"
 import {
   type CompanyJsonObject,
   ResourceRevisionValue,
-} from "@/contexts/company/revision/domain/values/resource-revision.value"
-import type { CompanyResourceType } from "@/contexts/company/revision/domain/catalogs/company-resource-type.catalog"
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
-import { CompanySnapshotRevisionError } from "@/contexts/company/kernel/domain/errors"
+} from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import type { CompanyResourceType } from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import { CompanySnapshotRevisionError } from "@open-base/core/company/kernel/domain/errors"
 import type {
   CompanyResourceQuery,
   CompanyResourceReadResult,
-} from "@/contexts/company/revision/interface/ports/company-resources"
+} from "@open-base/core/company/revision/interface/ports/company-resources"
 
 type CompanyResourceRow = Readonly<{
   organization_id: string

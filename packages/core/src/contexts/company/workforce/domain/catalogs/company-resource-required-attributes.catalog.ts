@@ -1,4 +1,4 @@
-import type { CompanyResourceType } from "@/contexts/company/revision/domain/catalogs/company-resource-type.catalog"
+import type { CompanyResourceType } from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
 
 export const companyResourceRequiredAttributes = {
   "legal-entity": ["officialName", "jurisdictionCountryCode", "defaultCurrencyCode"],

@@ -1,4 +1,4 @@
-import type { SystemBatchJobStatus } from "@/contexts/system/delivery/domain/schemas/batch/system-batch-job-status.schema"
+import type { SystemBatchJobStatus } from "@open-base/core/system/delivery/domain/schemas/batch/system-batch-job-status.schema"
 import { sql } from "drizzle-orm"
 import type { InferSelectModel } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core"

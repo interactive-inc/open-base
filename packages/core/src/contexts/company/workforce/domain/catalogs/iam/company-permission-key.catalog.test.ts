@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
-import { COMPANY_PERMISSION_KEYS } from "@/contexts/company/workforce/domain/catalogs/iam/company-permission-key.catalog"
-import { CompanyPermission } from "@/contexts/company/workforce/domain/catalogs/iam/company-permission.catalog"
+import { COMPANY_PERMISSION_KEYS } from "@open-base/core/company/workforce/domain/catalogs/iam/company-permission-key.catalog"
+import { CompanyPermission } from "@open-base/core/company/workforce/domain/catalogs/iam/company-permission.catalog"
 
 test("Company権限キーは会社・組織・雇用の語彙だけを持つ", () => {
   expect(COMPANY_PERMISSION_KEYS).toEqual([

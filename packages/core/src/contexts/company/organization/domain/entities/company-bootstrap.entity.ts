@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
+import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
 
 const schema = z
   .object({

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest"
 import {
   evaluateSystemAccessPolicy,
   type SystemAccessPolicyInput,
-} from "@/contexts/system/authorization/domain/policies/evaluate-system-access.policy"
+} from "@open-base/core/system/authorization/domain/policies/evaluate-system-access.policy"
 
 const baseInput: SystemAccessPolicyInput = {
   permissionKeys: new Set(["record:write"]),

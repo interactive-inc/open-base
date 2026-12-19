@@ -8,8 +8,8 @@ import {
   foreignKey,
 } from "drizzle-orm/sqlite-core"
 import { sql } from "drizzle-orm"
-import { systemAccounts } from "@/database/schema/system/identity/system-core"
-import { employees } from "@/database/schema/company/workforce/employee"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { employees } from "@open-base/core/database/schema/company/workforce/employee"
 
 export const projectRecords = sqliteTable(
   "project_records",

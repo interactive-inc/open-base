@@ -1,4 +1,4 @@
-import { SystemMachineOperationAuthorizationAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-machine-operation-authorization.adapter"
+import { SystemMachineOperationAuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-machine-operation-authorization.adapter"
 
 export type MachineAuthorizationPort = Pick<SystemMachineOperationAuthorizationAdapter, "prepare">
 

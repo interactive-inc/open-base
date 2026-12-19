@@ -1,4 +1,4 @@
-import { StartSystemProcedure } from "@/contexts/system/workflow/application/workflow/start-system-procedure"
+import { StartSystemProcedure } from "@open-base/core/system/workflow/application/workflow/start-system-procedure"
 
 export type ProcedureStartPort = Pick<StartSystemProcedure, "run">
 

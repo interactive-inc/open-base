@@ -1,19 +1,19 @@
-import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import type { InvalidSystemPasswordReason } from "@/contexts/system/identity/domain/errors"
+import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import type { InvalidSystemPasswordReason } from "@open-base/core/system/identity/domain/errors"
 import {
   zAccountId,
   type AccountId,
-} from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { EmailValue } from "@/contexts/system/identity/domain/values/identity/email.value"
-import { SystemPasswordValue } from "@/contexts/system/identity/domain/values/auth/system-password.value"
-import { zIdentityId } from "@/contexts/system/identity/domain/schemas/identity/identity-id.schema"
-import { identitySubjectSchema } from "@/contexts/system/identity/domain/schemas/identity/identity-subject.schema"
-import { roleBindingIdSchema } from "@/contexts/system/authorization/domain/schemas/iam/role-binding.schema"
+} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { EmailValue } from "@open-base/core/system/identity/domain/values/identity/email.value"
+import { SystemPasswordValue } from "@open-base/core/system/identity/domain/values/auth/system-password.value"
+import { zIdentityId } from "@open-base/core/system/identity/domain/schemas/identity/identity-id.schema"
+import { identitySubjectSchema } from "@open-base/core/system/identity/domain/schemas/identity/identity-subject.schema"
+import { roleBindingIdSchema } from "@open-base/core/system/authorization/domain/schemas/iam/role-binding.schema"
 import type {
   D1SystemRootBootstrapAdapter,
   SystemRootBootstrapAdapterResult,
-} from "@/contexts/system/authorization/infrastructure/adapters/iam/d1-system-root-bootstrap.adapter"
+} from "@open-base/core/system/authorization/infrastructure/adapters/iam/d1-system-root-bootstrap.adapter"
 import { z } from "zod"
 
 export type SystemPasswordHasher = Readonly<{

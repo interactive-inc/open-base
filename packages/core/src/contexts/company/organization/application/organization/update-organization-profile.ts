@@ -1,14 +1,14 @@
 import {
   OrganizationProfileChangeEntity,
   type OrganizationProfileChangeInput,
-} from "@/contexts/company/organization/domain/entities/organization-profile-change.entity"
+} from "@open-base/core/company/organization/domain/entities/organization-profile-change.entity"
 import {
   CompanyForbiddenError,
   CompanyUnavailableError,
-} from "@/contexts/company/kernel/domain/errors"
-import type { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import type { OrganizationProfileChangeRepository } from "@/contexts/company/organization/infrastructure/repositories/organization/organization-profile-change.repository"
-import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
+} from "@open-base/core/company/kernel/domain/errors"
+import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
+import type { OrganizationProfileChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization/organization-profile-change.repository"
+import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
 
 type Context = Readonly<{
   actor: CompanyActorValue

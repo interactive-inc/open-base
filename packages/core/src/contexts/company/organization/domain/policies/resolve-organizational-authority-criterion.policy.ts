@@ -1,18 +1,18 @@
-import { compareOrganizationalAuthorityAssignments } from "@/contexts/company/organization/domain/policies/compare-organizational-authority-assignments.policy"
-import { compareOrganizationalAuthorityManagementRelations } from "@/contexts/company/organization/domain/policies/compare-organizational-authority-management-relations.policy"
-import { compareOrganizationalAuthorityResponsibilities } from "@/contexts/company/organization/domain/policies/compare-organizational-authority-responsibilities.policy"
-import { listOrganizationalAuthorityManagementChainCandidates } from "@/contexts/company/organization/domain/policies/list-organizational-authority-management-chain-candidates.policy"
-import { listWorkforceStateAssignments } from "@/contexts/company/workforce/domain/definitions/list-workforce-state-assignments.definition"
-import type { OrganizationalAuthorityCandidateEvidence } from "@/contexts/company/organization/domain/definitions/organizational-authority-candidate-evidence.definition"
+import { compareOrganizationalAuthorityAssignments } from "@open-base/core/company/organization/domain/policies/compare-organizational-authority-assignments.policy"
+import { compareOrganizationalAuthorityManagementRelations } from "@open-base/core/company/organization/domain/policies/compare-organizational-authority-management-relations.policy"
+import { compareOrganizationalAuthorityResponsibilities } from "@open-base/core/company/organization/domain/policies/compare-organizational-authority-responsibilities.policy"
+import { listOrganizationalAuthorityManagementChainCandidates } from "@open-base/core/company/organization/domain/policies/list-organizational-authority-management-chain-candidates.policy"
+import { listWorkforceStateAssignments } from "@open-base/core/company/workforce/domain/definitions/list-workforce-state-assignments.definition"
+import type { OrganizationalAuthorityCandidateEvidence } from "@open-base/core/company/organization/domain/definitions/organizational-authority-candidate-evidence.definition"
 import type {
   OrganizationalAuthorityCriterion,
   OrganizationalAuthorityEvidence,
   OrganizationalAuthorityProjection,
-} from "@/contexts/company/organization/domain/definitions/organizational-authority.definition"
-import type { WorkforceStateAt } from "@/contexts/company/workforce/domain/policies/resolve-workforce-state.policy"
-import { toOrganizationalAuthorityAssignmentEvidence } from "@/contexts/company/organization/domain/policies/to-organizational-authority-assignment-evidence.policy"
-import { toOrganizationalAuthorityResponsibilityEvidence } from "@/contexts/company/organization/domain/policies/to-organizational-authority-responsibility-evidence.policy"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/organization/domain/definitions/organizational-authority.definition"
+import type { WorkforceStateAt } from "@open-base/core/company/workforce/domain/policies/resolve-workforce-state.policy"
+import { toOrganizationalAuthorityAssignmentEvidence } from "@open-base/core/company/organization/domain/policies/to-organizational-authority-assignment-evidence.policy"
+import { toOrganizationalAuthorityResponsibilityEvidence } from "@open-base/core/company/organization/domain/policies/to-organizational-authority-responsibility-evidence.policy"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 export function resolveOrganizationalAuthorityCriterion(props: {
   criterion: OrganizationalAuthorityCriterion

@@ -1,9 +1,9 @@
 import {
   opportunityCommandSchema,
   type OpportunityCommand,
-} from "@/contexts/commerce/opportunity/domain/opportunity-command"
-import { OpportunityEntity } from "@/contexts/commerce/opportunity/domain/entities/opportunity.entity"
-import type { OpportunityRepository } from "@/contexts/commerce/opportunity/infrastructure/repositories/opportunity.repository"
+} from "@open-base/core/commerce/opportunity/domain/opportunity-command"
+import { OpportunityEntity } from "@open-base/core/commerce/opportunity/domain/entities/opportunity.entity"
+import type { OpportunityRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity.repository"
 
 export async function saveOpportunity(
   repository: OpportunityRepository,

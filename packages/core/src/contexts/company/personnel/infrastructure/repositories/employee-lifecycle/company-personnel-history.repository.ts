@@ -1,11 +1,11 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { personnelActions } from "@/database/schema/company/personnel/employee-lifecycle"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { personnelActions } from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
 import { sql } from "drizzle-orm"
-import { CompanyPersonnelEventEntity } from "@/contexts/company/personnel/domain/entities/company-personnel-event.entity"
+import { CompanyPersonnelEventEntity } from "@open-base/core/company/personnel/domain/entities/company-personnel-event.entity"
 import {
   CompanyUnavailableError,
   CompanyValidationError,
-} from "@/contexts/company/kernel/domain/errors"
+} from "@open-base/core/company/kernel/domain/errors"
 import { z } from "zod"
 
 const cursorSchema = z

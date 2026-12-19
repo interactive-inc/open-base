@@ -1,5 +1,5 @@
-import { PreservedRecordEntity } from "@/contexts/system/record/domain/entities/preserved-record.entity"
-import { AttachmentPreservationEntity } from "@/contexts/system/attachment/domain/entities/attachment-preservation.entity"
+import { PreservedRecordEntity } from "@open-base/core/system/record/domain/entities/preserved-record.entity"
+import { AttachmentPreservationEntity } from "@open-base/core/system/attachment/domain/entities/attachment-preservation.entity"
 import { expect, test } from "vitest"
 
 const input = {

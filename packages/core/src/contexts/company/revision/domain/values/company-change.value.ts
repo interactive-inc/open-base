@@ -1,9 +1,9 @@
 import {
   ResourceRevisionValue,
   type ResourceRevisionInput,
-} from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
-import type { EvidenceReference } from "@/contexts/company/revision/domain/definitions/evidence-reference.definition"
+} from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
+import type { EvidenceReference } from "@open-base/core/company/revision/domain/definitions/evidence-reference.definition"
 
 export type CompanyResourceCorrection = Readonly<{
   type: ResourceRevisionInput["type"]

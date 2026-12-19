@@ -1,12 +1,12 @@
-import { ResponsibilityResourceAdoptionSnapshotValue } from "@/contexts/company/organization/domain/values/responsibility-resource-adoption-snapshot.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { ResponsibilityResourceAdoptionSnapshotValue } from "@open-base/core/company/organization/domain/values/responsibility-resource-adoption-snapshot.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 import { sql, type SQL } from "drizzle-orm"
-import { organizationLifecycleState } from "@/database/schema/company/organization/lifecycle"
+import { organizationLifecycleState } from "@open-base/core/database/schema/company/organization/lifecycle"
 import {
   organizationChangeOperations,
   organizationResponsibilityPeriodVersions,
-} from "@/database/schema/company/organization/organization"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+} from "@open-base/core/database/schema/company/organization/organization"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 type Context = D1Database
 

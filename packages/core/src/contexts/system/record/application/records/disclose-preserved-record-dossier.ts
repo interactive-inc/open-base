@@ -1,10 +1,10 @@
-import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import type { SystemDatabaseContext } from "@/lib/database/execution-context"
-import type { SystemAttachmentStorageContext } from "@/contexts/system/identity/configuration/system-context"
-import type { DisclosePreservedRecordDossierPersistenceAdapter } from "@/contexts/system/record/infrastructure/adapters/records/disclose-preserved-record-dossier-persistence.adapter"
-import { VerifyPreservedRecordContentAdapter } from "@/contexts/system/record/infrastructure/adapters/records/verify-preserved-record-content.adapter"
-import { toBase64 } from "@/lib/crypto/to-base64"
+import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import type { SystemDatabaseContext } from "@open-base/core/lib/database/execution-context"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/configuration/system-context"
+import type { DisclosePreservedRecordDossierPersistenceAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/disclose-preserved-record-dossier-persistence.adapter"
+import { VerifyPreservedRecordContentAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/verify-preserved-record-content.adapter"
+import { toBase64 } from "@open-base/core/lib/crypto/to-base64"
 import { z } from "zod"
 
 type Context = SystemDatabaseContext &

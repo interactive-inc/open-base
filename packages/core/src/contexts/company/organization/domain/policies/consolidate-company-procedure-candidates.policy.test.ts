@@ -1,8 +1,8 @@
 import { expect, test } from "vitest"
-import { consolidateCompanyProcedureCandidates } from "@/contexts/company/organization/domain/policies/consolidate-company-procedure-candidates.policy"
-import type { WorkflowStepCandidateSnapshot } from "@/contexts/company/organization/domain/definitions/company-procedure-step-snapshot.definition"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { consolidateCompanyProcedureCandidates } from "@open-base/core/company/organization/domain/policies/consolidate-company-procedure-candidates.policy"
+import type { WorkflowStepCandidateSnapshot } from "@open-base/core/company/organization/domain/definitions/company-procedure-step-snapshot.definition"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 
 const primary: WorkflowStepCandidateSnapshot = {
   employeeId: restoreWorkforceId("employee", "employee:reviewer"),

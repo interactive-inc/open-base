@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { isCanonicalCompanyResourceAttributes } from "@/contexts/company/revision/domain/definitions/is-canonical-company-resource-attributes.definition"
+import { isCanonicalCompanyResourceAttributes } from "@open-base/core/company/revision/domain/definitions/is-canonical-company-resource-attributes.definition"
 
 const employment = {
   employeeId: "0f14aa5e-0dc2-4bd8-a42b-ce8d40c20d34",

@@ -1,15 +1,15 @@
-import { isCanonicalEmployeeText } from "@/contexts/company/kernel/domain/definitions/is-canonical-employee-text.definition"
+import { isCanonicalEmployeeText } from "@open-base/core/company/kernel/domain/definitions/is-canonical-employee-text.definition"
 import {
   employeeProfileVersionSchema,
   type EmployeeProfileVersion,
-} from "@/contexts/company/workforce/domain/definitions/employee-profile-version.definition"
-import type { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+} from "@open-base/core/company/workforce/domain/definitions/employee-profile-version.definition"
+import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import {
   CompanyConflictError,
   CompanyValidationError,
-} from "@/contexts/company/kernel/domain/errors"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+} from "@open-base/core/company/kernel/domain/errors"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
 
 export type EmployeeProfileSnapshot = Readonly<{
   version: EmployeeProfileVersion

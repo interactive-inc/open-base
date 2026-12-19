@@ -1,28 +1,28 @@
-import { employeeReferences } from "@/contexts/app/collection/domain/policies/employee-references.policy"
-import { prepareMigration } from "@/contexts/app/collection/infrastructure/repositories/prepare-migration"
-import { compatibleDefinition } from "@/contexts/app/collection/domain/policies/compatible-definition.policy"
+import { employeeReferences } from "@open-base/core/app/collection/domain/policies/employee-references.policy"
+import { prepareMigration } from "@open-base/core/app/collection/infrastructure/repositories/prepare-migration"
+import { compatibleDefinition } from "@open-base/core/app/collection/domain/policies/compatible-definition.policy"
 import {
   AppChangeEntity,
   type AppRow,
   type AppSnapshot,
-} from "@/contexts/app/collection/domain/entities/app-change.entity"
+} from "@open-base/core/app/collection/domain/entities/app-change.entity"
 import type {
   AppActor,
   AppCommand,
-} from "@/contexts/app/collection/domain/definitions/command.definition"
+} from "@open-base/core/app/collection/domain/definitions/command.definition"
 import {
   appDefinition,
   recordValues,
-} from "@/contexts/app/collection/domain/definitions/collection.definition"
-import { projectRecord } from "@/contexts/app/collection/infrastructure/repositories/project-record"
+} from "@open-base/core/app/collection/domain/definitions/collection.definition"
+import { projectRecord } from "@open-base/core/app/collection/infrastructure/repositories/project-record"
 import {
   collectionEvents,
   collectionFields,
   collectionPublications,
   collectionRecords,
   collectionVersions,
-} from "@/database/schema/app/collection/collections"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+} from "@open-base/core/database/schema/app/collection/collections"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 
 type Context = Readonly<{

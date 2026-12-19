@@ -1,10 +1,13 @@
-import type { SystemClockContext, SystemD1Context } from "@/lib/database/execution-context"
-import { SystemTotpCredentialEntity } from "@/contexts/system/identity/domain/entities/system-totp-credential.entity"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { SystemTotpCredentialRepository } from "@/contexts/system/identity/infrastructure/repositories/auth/system-totp-credential.repository"
-import { SystemTotpSecretCipher } from "@/contexts/system/identity/lib/auth/system-totp-secret-cipher"
-import { buildSystemTotpKeyUri } from "@/contexts/system/identity/lib/auth/build-system-totp-key-uri"
-import { generateSystemTotpSecret } from "@/contexts/system/identity/lib/auth/generate-system-totp-secret"
+import type {
+  SystemClockContext,
+  SystemD1Context,
+} from "@open-base/core/lib/database/execution-context"
+import { SystemTotpCredentialEntity } from "@open-base/core/system/identity/domain/entities/system-totp-credential.entity"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { SystemTotpCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-totp-credential.repository"
+import { SystemTotpSecretCipher } from "@open-base/core/system/identity/lib/auth/system-totp-secret-cipher"
+import { buildSystemTotpKeyUri } from "@open-base/core/system/identity/lib/auth/build-system-totp-key-uri"
+import { generateSystemTotpSecret } from "@open-base/core/system/identity/lib/auth/generate-system-totp-secret"
 
 type Context = SystemD1Context & SystemClockContext
 

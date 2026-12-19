@@ -1,4 +1,4 @@
-import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
+import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
 
 /**
  * 組織の変更操作の ID。trigger は ID を組み立て直せないため、操作は旧来の鍵（`org-resource:<fingerprint>` など）を

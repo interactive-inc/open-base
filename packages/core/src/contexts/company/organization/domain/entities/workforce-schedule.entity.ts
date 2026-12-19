@@ -1,25 +1,25 @@
-import { periodsContainPeriod } from "@/contexts/company/workforce/domain/definitions/periods-contain-period.definition"
+import { periodsContainPeriod } from "@open-base/core/company/workforce/domain/definitions/periods-contain-period.definition"
 import {
   employeeSnapshot,
   type EmployeeProps,
-} from "@/contexts/company/workforce/domain/definitions/employee-snapshot.definition"
-import { WorkforceStateResolutionError } from "@/contexts/company/workforce/domain/errors"
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
-import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
+} from "@open-base/core/company/workforce/domain/definitions/employee-snapshot.definition"
+import { WorkforceStateResolutionError } from "@open-base/core/company/workforce/domain/errors"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
 import {
   employmentStatuses,
   type EmploymentStatus,
-} from "@/contexts/company/employment/domain/definitions/employment-status.definition"
+} from "@open-base/core/company/employment/domain/definitions/employment-status.definition"
 import {
   orgAssignmentTypes,
   type OrgAssignmentType,
-} from "@/contexts/company/workforce/domain/definitions/org-assignment-type.definition"
+} from "@open-base/core/company/workforce/domain/definitions/org-assignment-type.definition"
 import {
   isOrgResponsibilityType,
   type OrgResponsibilityType,
-} from "@/contexts/company/kernel/domain/definitions/org-responsibility-type.definition"
-import type { WorkforceInvariantViolation } from "@/contexts/company/organization/domain/definitions/workforce-invariant.definition"
-import { WorkforceStateValue } from "@/contexts/company/workforce/domain/values/workforce-state.value"
+} from "@open-base/core/company/kernel/domain/definitions/org-responsibility-type.definition"
+import type { WorkforceInvariantViolation } from "@open-base/core/company/organization/domain/definitions/workforce-invariant.definition"
+import { WorkforceStateValue } from "@open-base/core/company/workforce/domain/values/workforce-state.value"
 import type {
   EmployeeId,
   EmploymentId,
@@ -27,7 +27,7 @@ import type {
   PersonnelActionId,
   SystemAccountId,
   WorkforcePeriodId,
-} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 /** revisionごとに追記される半開有効期間 [startsOn, endsOn)。 */
 export type WorkforcePeriodVersion = Readonly<{

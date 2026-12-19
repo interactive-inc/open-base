@@ -1,9 +1,9 @@
-import type { SystemAttachmentStorageContext } from "@/contexts/system/identity/configuration/system-context"
-import type { SystemAttachmentRow } from "@/database/schema/system/attachment/system-attachment"
-import { AttachmentObjectAdapter } from "@/contexts/system/attachment/infrastructure/adapters/attachments/attachment-object.adapter"
-import { AttachmentKekRegistry } from "@/contexts/system/attachment/application/attachments/lib/attachment-kek-registry"
-import { decryptAttachment } from "@/contexts/system/attachment/application/attachments/lib/decrypt-attachment"
-import { toSha256Hex } from "@/contexts/system/attachment/application/attachments/lib/to-sha256-hex"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/configuration/system-context"
+import type { SystemAttachmentRow } from "@open-base/core/database/schema/system/attachment/system-attachment"
+import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-object.adapter"
+import { AttachmentKekRegistry } from "@open-base/core/system/attachment/application/attachments/lib/attachment-kek-registry"
+import { decryptAttachment } from "@open-base/core/system/attachment/application/attachments/lib/decrypt-attachment"
+import { toSha256Hex } from "@open-base/core/system/attachment/application/attachments/lib/to-sha256-hex"
 
 type Context = SystemAttachmentStorageContext
 

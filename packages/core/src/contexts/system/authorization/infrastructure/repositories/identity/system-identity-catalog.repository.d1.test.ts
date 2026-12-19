@@ -1,6 +1,6 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { SystemIdentityCatalogRepository } from "@/contexts/system/authorization/infrastructure/repositories/identity/system-identity-catalog.repository"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { SystemIdentityCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/identity/system-identity-catalog.repository"
 import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
 import { expect, test } from "vitest"
 

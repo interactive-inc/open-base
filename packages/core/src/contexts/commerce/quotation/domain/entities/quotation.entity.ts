@@ -1,7 +1,7 @@
 import {
   quotationCommandSchema,
   type QuotationCommand,
-} from "@/contexts/commerce/quotation/domain/quotation-command"
+} from "@open-base/core/commerce/quotation/domain/quotation-command"
 
 function terms(quote: QuotationCommand) {
   const {

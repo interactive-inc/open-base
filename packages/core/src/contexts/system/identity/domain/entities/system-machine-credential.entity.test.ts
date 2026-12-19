@@ -1,4 +1,4 @@
-import { SystemMachineCredentialEntity } from "@/contexts/system/identity/domain/entities/system-machine-credential.entity"
+import { SystemMachineCredentialEntity } from "@open-base/core/system/identity/domain/entities/system-machine-credential.entity"
 import { describe, expect, test } from "vitest"
 
 const createdAt = new Date("2026-08-31T00:00:00.000Z")

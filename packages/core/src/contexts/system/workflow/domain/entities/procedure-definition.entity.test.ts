@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { InvalidSystemProposalError } from "@/contexts/system/workflow/domain/errors"
-import { ProcedureDefinitionEntity } from "@/contexts/system/workflow/domain/entities/procedure-definition.entity"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { InvalidSystemProposalError } from "@open-base/core/system/workflow/domain/errors"
+import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
 
 const accountId = zAccountId.parse("d5858208-e680-4db8-a05d-8bf4f900c24e")
 

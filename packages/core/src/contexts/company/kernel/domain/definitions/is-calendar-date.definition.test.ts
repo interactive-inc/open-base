@@ -1,4 +1,4 @@
-import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
+import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
 import { describe, expect, test } from "vitest"
 
 describe("CalendarDate", () => {

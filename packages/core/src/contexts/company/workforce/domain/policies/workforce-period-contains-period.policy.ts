@@ -1,4 +1,4 @@
-import type { WorkforcePeriodVersion } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
+import type { WorkforcePeriodVersion } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
 
 /** outerがinnerの半開区間全体を含むか判定する。 */
 export function workforcePeriodContainsPeriod(

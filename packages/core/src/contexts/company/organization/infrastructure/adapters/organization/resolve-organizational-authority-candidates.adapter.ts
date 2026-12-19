@@ -1,25 +1,25 @@
-import { openCompanyEmployeeDirectory } from "@/contexts/company/workforce/interface/operations/open-company-employee-directory"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { openCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
 import type {
   OrganizationalAuthorityCandidateResolution,
   OrganizationalAuthorityCriterion,
   OrganizationalAuthoritySnapshot,
-} from "@/contexts/company/organization/domain/definitions/organizational-authority-candidate.definition"
-import { ResolveCanonicalOrganizationAuthorityAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/resolve-canonical-organization-authority.adapter"
-import { CompanyReportingRelationsReadAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/company-reporting-relations-read.adapter"
-import { listEmployeeIdentifiers } from "@/contexts/company/workforce/interface/queries/list-employee-identifiers"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
+} from "@open-base/core/company/organization/domain/definitions/organizational-authority-candidate.definition"
+import { ResolveCanonicalOrganizationAuthorityAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/resolve-canonical-organization-authority.adapter"
+import { CompanyReportingRelationsReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/company-reporting-relations-read.adapter"
+import { listEmployeeIdentifiers } from "@open-base/core/company/workforce/interface/queries/list-employee-identifiers"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
 import {
   CompanyOperationError,
   CompanyConflictError,
   CompanyUnavailableError,
   CompanyUnexpectedError,
-} from "@/contexts/company/kernel/domain/errors"
-import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/kernel/domain/errors"
+import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 import { sql } from "drizzle-orm"
-import { organizationLifecycleState } from "@/database/schema/company/organization/lifecycle"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { organizationLifecycleState } from "@open-base/core/database/schema/company/organization/lifecycle"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 async function readOrganizationRevision(
   c: CompanyContext,

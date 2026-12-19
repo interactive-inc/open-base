@@ -1,19 +1,19 @@
-import { restoreExecutionAuthorizationSnapshot } from "@/contexts/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
-import { resolveActiveSystemAccountId } from "@/contexts/company/profile/interface/operations/resolve-active-system-account-id"
-import { PersonnelActionCompletionPreparationAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-completion-preparation.adapter"
-import { FindPersonnelActionRequestAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/find-personnel-action-request.adapter"
-import type { CompanyPersonnelSession } from "@/contexts/company/personnel/domain/definitions/company-personnel-session.definition"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import { PersonnelActionPersistenceAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-persistence.adapter"
-import { RevalidatePersonnelActionExecutionAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/revalidate-personnel-action-execution.adapter"
+import { restoreExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
+import { resolveActiveSystemAccountId } from "@open-base/core/company/profile/interface/operations/resolve-active-system-account-id"
+import { PersonnelActionCompletionPreparationAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-completion-preparation.adapter"
+import { FindPersonnelActionRequestAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/find-personnel-action-request.adapter"
+import type { CompanyPersonnelSession } from "@open-base/core/company/personnel/domain/definitions/company-personnel-session.definition"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import { PersonnelActionPersistenceAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-persistence.adapter"
+import { RevalidatePersonnelActionExecutionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/revalidate-personnel-action-execution.adapter"
 import {
   CompanyOperationError,
   CompanyConflictError,
   CompanyNotFoundError,
   CompanyUnexpectedError,
-} from "@/contexts/company/kernel/domain/errors"
-import { proposalDigestSchema } from "@/contexts/system/workflow/domain/schemas/workflow/system-case-reference.schema"
-import { systemCaseIdSchema } from "@/contexts/system/workflow/domain/schemas/workflow/system-case.schema"
+} from "@open-base/core/company/kernel/domain/errors"
+import { proposalDigestSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+import { systemCaseIdSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case.schema"
 
 type Context = CompanyContext
 

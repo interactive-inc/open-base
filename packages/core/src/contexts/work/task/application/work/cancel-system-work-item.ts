@@ -1,10 +1,10 @@
-import { SystemWorkItemError } from "@/contexts/work/task/domain/errors"
-import { cancelSystemWorkItemSchema } from "@/contexts/work/task/domain/schemas/work/system-work-item.schema"
-import type { SystemWorkItemRepository } from "@/contexts/work/task/infrastructure/repositories/work/system-work-item.repository"
+import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
+import { cancelSystemWorkItemSchema } from "@open-base/core/work/task/domain/schemas/work/system-work-item.schema"
+import type { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/work/system-work-item.repository"
 import type {
   SystemWorkAuthorization,
   SystemWorkAuthorizationAdapter,
-} from "@/contexts/work/task/infrastructure/adapters/work/system-work-authorization.adapter"
+} from "@open-base/core/work/task/infrastructure/adapters/work/system-work-authorization.adapter"
 
 type Context = Readonly<{
   repository: SystemWorkItemRepository

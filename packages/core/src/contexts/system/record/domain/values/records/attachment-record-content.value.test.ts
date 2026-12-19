@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
-import { AttachmentRecordContentValue } from "@/contexts/system/record/domain/values/records/attachment-record-content.value"
-import { ATTACHMENT_MAX_BYTE_SIZE } from "@/contexts/system/attachment/domain/catalogs/attachments/attachment-content.catalog"
+import { AttachmentRecordContentValue } from "@open-base/core/system/record/domain/values/records/attachment-record-content.value"
+import { ATTACHMENT_MAX_BYTE_SIZE } from "@open-base/core/system/attachment/domain/catalogs/attachments/attachment-content.catalog"
 
 test("元添付のメタデータとバイト列を不変にし、破損・余分な情報・添付上限超過を拒否する", async () => {
   const bytes = new TextEncoder().encode("abc")

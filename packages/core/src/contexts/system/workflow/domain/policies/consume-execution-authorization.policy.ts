@@ -1,6 +1,6 @@
-import { ExecutionAuthorizationEntity } from "@/contexts/system/workflow/domain/entities/execution-authorization.entity"
-import type { ExecutionAuthorizationSnapshot } from "@/contexts/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
-import type { ProposalDigest } from "@/contexts/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+import { ExecutionAuthorizationEntity } from "@open-base/core/system/workflow/domain/entities/execution-authorization.entity"
+import type { ExecutionAuthorizationSnapshot } from "@open-base/core/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
+import type { ProposalDigest } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
 
 /** 別の業務から受け取る許可は値として再検証する。消費の確定は保存先の版照合と同じ一括更新で行う。 */
 export function consumeExecutionAuthorization(

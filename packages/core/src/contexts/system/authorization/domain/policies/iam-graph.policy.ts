@@ -1,14 +1,14 @@
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { IamRoleEntity } from "@/contexts/system/authorization/domain/entities/iam-role.entity"
-import { InvalidIamGraphError } from "@/contexts/system/authorization/domain/errors"
-import { permissionKeySchema } from "@/lib/validation/permission-key.schema"
-import { RoleBindingEntity } from "@/contexts/system/authorization/domain/entities/role-binding.entity"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
+import { InvalidIamGraphError } from "@open-base/core/system/authorization/domain/errors"
+import { permissionKeySchema } from "@open-base/core/lib/validation/permission-key.schema"
+import { RoleBindingEntity } from "@open-base/core/system/authorization/domain/entities/role-binding.entity"
 import {
   roleBindingIdSchema,
   roleBindingResourceSchema,
   type RoleBindingResource,
-} from "@/contexts/system/authorization/domain/schemas/iam/role-binding.schema"
-import { SystemPermission } from "@/contexts/system/authorization/domain/catalogs/iam/system-permission.catalog"
+} from "@open-base/core/system/authorization/domain/schemas/iam/role-binding.schema"
+import { SystemPermission } from "@open-base/core/system/authorization/domain/catalogs/iam/system-permission.catalog"
 
 const iamPermissionDecisions = Object.freeze(["allowed", "denied", "invalid"] as const)
 

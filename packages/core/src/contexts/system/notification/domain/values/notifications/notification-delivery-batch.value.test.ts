@@ -1,7 +1,7 @@
 import { testAccountId, testLiteralId } from "@/lib/system/test/system-test-id.test-support"
-import { InvalidNotificationDeliveryBatchError } from "@/contexts/system/notification/domain/errors"
-import { NotificationDeliveryBatchValue } from "@/contexts/system/notification/domain/values/notifications/notification-delivery-batch.value"
-import { NotificationDeliveryEntity } from "@/contexts/system/notification/domain/entities/notification-delivery.entity"
+import { InvalidNotificationDeliveryBatchError } from "@open-base/core/system/notification/domain/errors"
+import { NotificationDeliveryBatchValue } from "@open-base/core/system/notification/domain/values/notifications/notification-delivery-batch.value"
+import { NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
 import { describe, expect, test } from "vitest"
 
 function createDelivery(

@@ -1,5 +1,5 @@
-import { PreservedRecordContentValue } from "@/contexts/system/record/domain/values/records/preserved-record-content.value"
-import { PreservedRecordSourceValue } from "@/contexts/system/record/domain/values/records/preserved-record-source.value"
+import { PreservedRecordContentValue } from "@open-base/core/system/record/domain/values/records/preserved-record-content.value"
+import { PreservedRecordSourceValue } from "@open-base/core/system/record/domain/values/records/preserved-record-source.value"
 import { expect, test } from "vitest"
 
 const sourceInput = {

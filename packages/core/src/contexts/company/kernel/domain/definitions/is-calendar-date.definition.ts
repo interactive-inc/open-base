@@ -1,5 +1,5 @@
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
-import { daysInCalendarMonth } from "@/contexts/company/kernel/domain/definitions/days-in-calendar-month.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import { daysInCalendarMonth } from "@open-base/core/company/kernel/domain/definitions/days-in-calendar-month.definition"
 
 /** YYYY-MM-DDの実在する暦日だけを受理する。時刻・timezoneへ依存しない。 */
 export function isCalendarDate(value: string): value is CalendarDate {

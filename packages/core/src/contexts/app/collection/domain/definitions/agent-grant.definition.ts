@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { appKey } from "@/contexts/app/collection/domain/definitions/collection.definition"
+import { appKey } from "@open-base/core/app/collection/domain/definitions/collection.definition"
 
 const common = { grantId: z.uuid(), appId: appKey, reason: z.string().trim().min(1).max(1000) }
 export const grantOperations = z

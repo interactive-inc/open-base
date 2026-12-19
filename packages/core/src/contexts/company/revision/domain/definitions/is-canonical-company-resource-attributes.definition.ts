@@ -1,6 +1,6 @@
-import { isCanonicalEmployeeText } from "@/contexts/company/kernel/domain/definitions/is-canonical-employee-text.definition"
-import { isCompanyLocaleAndTimeZone } from "@/contexts/company/kernel/domain/definitions/is-company-locale-and-time-zone.definition"
-import type { CompanyResourceType } from "@/contexts/company/revision/domain/catalogs/company-resource-type.catalog"
+import { isCanonicalEmployeeText } from "@open-base/core/company/kernel/domain/definitions/is-canonical-employee-text.definition"
+import { isCompanyLocaleAndTimeZone } from "@open-base/core/company/kernel/domain/definitions/is-company-locale-and-time-zone.definition"
+import type { CompanyResourceType } from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
 import { z } from "zod"
 
 const identifier = z.string().regex(/^\S{1,255}$/)

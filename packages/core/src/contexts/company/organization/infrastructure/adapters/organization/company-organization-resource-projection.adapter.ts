@@ -1,23 +1,23 @@
-import { projectOrganizationUnit } from "@/contexts/company/organization/domain/policies/project-organization-unit.policy"
-import { companyOperationId } from "@/contexts/company/kernel/domain/definitions/company-operation-id.definition"
-import { CompanyResponsibilityResourceProjectionAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-responsibility-resource-projection.adapter"
-import { CompanyAssignmentResourceProjectionAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-assignment-resource-projection.adapter"
-import type { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
-import { OrganizationWorkforceChangeEntity } from "@/contexts/company/organization/domain/entities/organization-workforce-change.entity"
-import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
-import { OrganizationUnitReadAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
-import { OrganizationUnitChangeStatementAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/organization-unit-change-statement.adapter"
+import { projectOrganizationUnit } from "@open-base/core/company/organization/domain/policies/project-organization-unit.policy"
+import { companyOperationId } from "@open-base/core/company/kernel/domain/definitions/company-operation-id.definition"
+import { CompanyResponsibilityResourceProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-responsibility-resource-projection.adapter"
+import { CompanyAssignmentResourceProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-assignment-resource-projection.adapter"
+import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
+import { OrganizationWorkforceChangeEntity } from "@open-base/core/company/organization/domain/entities/organization-workforce-change.entity"
+import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
+import { OrganizationUnitReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
+import { OrganizationUnitChangeStatementAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/organization-unit-change-statement.adapter"
 import {
   OrganizationStructureValue,
   type OrganizationUnitPeriod,
-} from "@/contexts/company/organization/domain/values/organization-structure.value"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
+} from "@open-base/core/company/organization/domain/values/organization-structure.value"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
 import { drizzle } from "drizzle-orm/d1"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 import { sql } from "drizzle-orm"
-import { organizationUnits } from "@/database/schema/company/organization/organization"
-import { companyOrganizationResourceBindings } from "@/database/schema/company/organization/resources"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { organizationUnits } from "@open-base/core/database/schema/company/organization/organization"
+import { companyOrganizationResourceBindings } from "@open-base/core/database/schema/company/organization/resources"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 type Context = D1Database
 export type PreparedCompanyOrganizationProjection = Readonly<{

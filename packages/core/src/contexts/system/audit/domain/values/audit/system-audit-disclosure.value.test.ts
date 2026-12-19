@@ -1,9 +1,9 @@
 import { testAccountId } from "@/lib/system/test/system-test-id.test-support"
 import { describe, expect, test } from "vitest"
-import { SystemAuditDisclosurePolicyEntity } from "@/contexts/system/audit/domain/entities/system-audit-disclosure-policy.entity"
-import { auditDisclosureFieldSchema } from "@/contexts/system/audit/domain/schemas/audit/system-audit-disclosure-policy.schema"
-import { SystemAuditDisclosureValue } from "@/contexts/system/audit/domain/values/audit/system-audit-disclosure.value"
-import { SystemAuditDisclosureError } from "@/contexts/system/audit/domain/errors"
+import { SystemAuditDisclosurePolicyEntity } from "@open-base/core/system/audit/domain/entities/system-audit-disclosure-policy.entity"
+import { auditDisclosureFieldSchema } from "@open-base/core/system/audit/domain/schemas/audit/system-audit-disclosure-policy.schema"
+import { SystemAuditDisclosureValue } from "@open-base/core/system/audit/domain/values/audit/system-audit-disclosure.value"
+import { SystemAuditDisclosureError } from "@open-base/core/system/audit/domain/errors"
 
 const recordedAt = "2026-01-01T00:00:00.000Z"
 const command = {

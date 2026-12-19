@@ -1,9 +1,9 @@
-import { openAttachmentKekFingerprint } from "@/contexts/system/attachment/interface/operations/open-attachment-kek-fingerprint"
+import { openAttachmentKekFingerprint } from "@open-base/core/system/attachment/interface/operations/open-attachment-kek-fingerprint"
 import { z } from "zod"
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { RecordCoveragePageRepository } from "@/contexts/system/record/infrastructure/repositories/records/record-coverage-page.repository"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { RecordCoveragePageRepository } from "@open-base/core/system/record/infrastructure/repositories/records/record-coverage-page.repository"
 
 type Context = SystemD1Context &
   Readonly<{

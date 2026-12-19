@@ -1,20 +1,20 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { personnelActionRequests } from "@/database/schema/company/personnel/employee-lifecycle"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { personnelActionRequests } from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
 import { sql } from "drizzle-orm"
-import { readSystemWorkflowReferences } from "@/contexts/system/workflow/interface/operations/read-system-workflow-references"
-import { companyEmployeeProfileSql } from "@/contexts/company/workforce/interface/queries/company-employee-profile-sql"
-import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import type { PersonnelActionRequestRecord } from "@/contexts/company/personnel/domain/definitions/personnel-action-request-record.definition"
-import { personnelActionInputSchema } from "@/contexts/company/personnel/domain/definitions/lifecycle-types.definition"
-import type { CompanyPersonnelSession } from "@/contexts/company/personnel/domain/definitions/company-personnel-session.definition"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
+import { readSystemWorkflowReferences } from "@open-base/core/system/workflow/interface/operations/read-system-workflow-references"
+import { companyEmployeeProfileSql } from "@open-base/core/company/workforce/interface/queries/company-employee-profile-sql"
+import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import type { PersonnelActionRequestRecord } from "@open-base/core/company/personnel/domain/definitions/personnel-action-request-record.definition"
+import { personnelActionInputSchema } from "@open-base/core/company/personnel/domain/definitions/lifecycle-types.definition"
+import type { CompanyPersonnelSession } from "@open-base/core/company/personnel/domain/definitions/company-personnel-session.definition"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
 import {
   CompanyUnexpectedError,
   CompanyConflictError,
   CompanyOperationError,
-} from "@/contexts/company/kernel/domain/errors"
+} from "@open-base/core/company/kernel/domain/errors"
 import { z } from "zod"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 /** Company申請1件とSystem判断状態を、認可済みの表示recordへ合成する。 */
 async function findPersonnelActionRequest(

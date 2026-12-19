@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
-import { equipmentCatalogRevisions as equipment } from "@/database/schema/asset/equipment/equipment"
-import { batchGuard } from "@/lib/d1/batch-guard"
+import { equipmentCatalogRevisions as equipment } from "@open-base/core/database/schema/asset/equipment/equipment"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 
 export function requireAvailableFacility(db: D1Database, id: string) {
   return batchGuard(

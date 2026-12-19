@@ -1,9 +1,9 @@
-import { ResponseEntity } from "@/contexts/talent/survey/domain/entities/response.entity"
+import { ResponseEntity } from "@open-base/core/talent/survey/domain/entities/response.entity"
 import {
   responseCommandSchema,
   type ResponseCommand,
-} from "@/contexts/talent/survey/domain/response-command"
-import type { ResponseRepository } from "@/contexts/talent/survey/infrastructure/repositories/response.repository"
+} from "@open-base/core/talent/survey/domain/response-command"
+import type { ResponseRepository } from "@open-base/core/talent/survey/infrastructure/repositories/response.repository"
 
 export async function saveResponse(
   repository: ResponseRepository,

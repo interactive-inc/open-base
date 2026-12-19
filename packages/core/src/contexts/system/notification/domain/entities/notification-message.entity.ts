@@ -1,11 +1,11 @@
-import { InvalidNotificationMessageError } from "@/contexts/system/notification/domain/errors"
+import { InvalidNotificationMessageError } from "@open-base/core/system/notification/domain/errors"
 import {
   notificationKindSchema,
   notificationMessageIdSchema,
   notificationSourceReferenceSchema,
   type NotificationMessageId,
   type NotificationSourceReference,
-} from "@/contexts/system/notification/domain/schemas/notifications/notification-reference.schema"
+} from "@open-base/core/system/notification/domain/schemas/notifications/notification-reference.schema"
 import { z } from "zod"
 
 function hasTitleControlCharacter(value: string): boolean {

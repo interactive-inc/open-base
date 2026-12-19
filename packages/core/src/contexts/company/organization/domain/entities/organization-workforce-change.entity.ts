@@ -1,15 +1,15 @@
-import type { EvidenceReference } from "@/contexts/company/revision/domain/definitions/evidence-reference.definition"
-import { OrganizationChangeValidationError } from "@/contexts/company/organization/domain/errors"
-import type { OrganizationUnitPeriod } from "@/contexts/company/organization/domain/values/organization-structure.value"
+import type { EvidenceReference } from "@open-base/core/company/revision/domain/definitions/evidence-reference.definition"
+import { OrganizationChangeValidationError } from "@open-base/core/company/organization/domain/errors"
+import type { OrganizationUnitPeriod } from "@open-base/core/company/organization/domain/values/organization-structure.value"
 import type {
   OrgAssignmentPeriod,
   OrgResponsibilityPeriod,
-} from "@/contexts/company/organization/domain/entities/workforce-schedule.entity"
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
+} from "@open-base/core/company/organization/domain/entities/workforce-schedule.entity"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
 import type {
   OrganizationUnitId,
   PersonnelActionId,
-} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 export type OrganizationUnitIdentity = Readonly<{
   id: OrganizationUnitId

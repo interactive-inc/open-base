@@ -1,13 +1,13 @@
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import type { ProcedureKey } from "@/contexts/system/workflow/domain/schemas/workflow/procedure-key.schema"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { ProcedureKey } from "@open-base/core/system/workflow/domain/schemas/workflow/procedure-key.schema"
 import type {
   ProposalId,
   ProposalSeriesId,
-} from "@/contexts/system/workflow/domain/schemas/workflow/proposal-id.schema"
-import type { ProposalDigest } from "@/contexts/system/workflow/domain/schemas/workflow/system-case-reference.schema"
-import type { SystemCaseId } from "@/contexts/system/workflow/domain/schemas/workflow/system-case.schema"
-import { systemAccounts } from "@/database/schema/system/identity/system-core"
-import { systemCases } from "@/database/schema/system/workflow/system-workflow"
+} from "@open-base/core/system/workflow/domain/schemas/workflow/proposal-id.schema"
+import type { ProposalDigest } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+import type { SystemCaseId } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case.schema"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { systemCases } from "@open-base/core/database/schema/system/workflow/system-workflow"
 import { sql } from "drizzle-orm"
 import type { InferSelectModel } from "drizzle-orm"
 import {

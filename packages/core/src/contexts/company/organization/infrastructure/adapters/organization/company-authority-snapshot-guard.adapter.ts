@@ -1,8 +1,8 @@
 import { sql, type SQL } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { openTaskApprovalGuard } from "@/contexts/system/workflow/interface/operations/open-task-approval-guard"
-import { type SystemTaskApprovalTarget } from "@/contexts/system/workflow/interface/ports/task-approval"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { openTaskApprovalGuard } from "@open-base/core/system/workflow/interface/operations/open-task-approval-guard"
+import { type SystemTaskApprovalTarget } from "@open-base/core/system/workflow/interface/ports/task-approval"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 
 type Context = Readonly<{ database: D1Database; approvalTask?: SystemTaskApprovalTarget }>
 

@@ -9,7 +9,7 @@
     "lib": ["ESNext"],
     "types": ["node", "@cloudflare/workers-types"],
     "paths": {
-      "@/*": ["./src/*", "../../apps/web/src/*"],
+      "@/*": ["../../apps/web/src/*"],
       "@system/test/*": ["../../apps/web/src/lib/system/test/*"],
       "@tests/*": ["../../apps/web/tests/*"]
     }

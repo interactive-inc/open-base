@@ -1,14 +1,14 @@
-import { readCatalogSnapshot } from "@/lib/d1/read-catalog-snapshot"
+import { readCatalogSnapshot } from "@open-base/core/lib/d1/read-catalog-snapshot"
 import { sql } from "drizzle-orm"
-import { contactCatalogRevisions } from "@/database/schema/party/contact/contacts"
+import { contactCatalogRevisions } from "@open-base/core/database/schema/party/contact/contacts"
 import {
   contactCommandSchema,
   type ContactCommand,
-} from "@/contexts/party/contact/domain/contact-command"
-import type { ContactEntity } from "@/contexts/party/contact/domain/entities/contact.entity"
-import { saveCatalogRevision } from "@/lib/d1/save-catalog-revision"
-import { readCatalogRevisions } from "@/lib/d1/read-catalog-revisions"
-import type { CatalogStorageContext, CatalogQuery } from "@/lib/d1/catalog-storage"
+} from "@open-base/core/party/contact/domain/contact-command"
+import type { ContactEntity } from "@open-base/core/party/contact/domain/entities/contact.entity"
+import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
+import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
+import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: contactCatalogRevisions, target: "contact" }
 export class ContactRepository {

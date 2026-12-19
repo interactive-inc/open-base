@@ -1,7 +1,7 @@
 import {
   customerCommandSchema,
   type CustomerCommand,
-} from "@/contexts/party/counterparty/domain/customer-command"
+} from "@open-base/core/party/counterparty/domain/customer-command"
 
 export class CustomerEntity {
   private constructor(readonly command: Readonly<CustomerCommand>) {}

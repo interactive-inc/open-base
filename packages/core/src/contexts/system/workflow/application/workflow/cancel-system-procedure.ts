@@ -1,6 +1,6 @@
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import type { SystemWorkflowWriter } from "@/contexts/system/workflow/domain/definitions/workflow/system-workflow-writer.definition"
-import { InvalidSystemWorkflowError } from "@/contexts/system/workflow/domain/errors"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { SystemWorkflowWriter } from "@open-base/core/system/workflow/domain/definitions/workflow/system-workflow-writer.definition"
+import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 
 type CancelSystemProcedureContext = SystemWorkflowWriter
 type Context = CancelSystemProcedureContext

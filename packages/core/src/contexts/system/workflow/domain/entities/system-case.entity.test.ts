@@ -1,9 +1,9 @@
 import { testAccountId, testLiteralId } from "@/lib/system/test/system-test-id.test-support"
-import { InvalidSystemWorkflowError } from "@/contexts/system/workflow/domain/errors"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { systemCaseIdSchema } from "@/contexts/system/workflow/domain/schemas/workflow/system-case.schema"
-import { proposalDigestSchema } from "@/contexts/system/workflow/domain/schemas/workflow/system-case-reference.schema"
-import { SystemCaseEntity } from "@/contexts/system/workflow/domain/entities/system-case.entity"
+import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { systemCaseIdSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case.schema"
+import { proposalDigestSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+import { SystemCaseEntity } from "@open-base/core/system/workflow/domain/entities/system-case.entity"
 import { describe, expect, test } from "vitest"
 
 const CREATED_AT = new Date("2026-08-16T00:00:00.000Z")

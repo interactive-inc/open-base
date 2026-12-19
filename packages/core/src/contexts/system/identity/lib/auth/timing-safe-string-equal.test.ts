@@ -1,4 +1,4 @@
-import { timingSafeStringEqual } from "@/contexts/system/identity/lib/auth/timing-safe-string-equal"
+import { timingSafeStringEqual } from "@open-base/core/system/identity/lib/auth/timing-safe-string-equal"
 import { describe, expect, test } from "vitest"
 
 describe("timingSafeStringEqual", () => {

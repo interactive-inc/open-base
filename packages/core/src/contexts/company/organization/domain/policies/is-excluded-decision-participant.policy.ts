@@ -1,4 +1,4 @@
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 /**
  * 判断から除外された従業員が、判断者本人または代理の元になった判断者として関与するかを返す。

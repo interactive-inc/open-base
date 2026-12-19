@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest"
 import {
   DEFAULT_SYSTEM_SESSION_MAX_LIFETIME_SECONDS,
   readSystemSessionMaxLifetimeMilliseconds,
-} from "@/contexts/system/identity/lib/auth/read-system-session-max-lifetime"
+} from "@open-base/core/system/identity/lib/auth/read-system-session-max-lifetime"
 
 describe("readSystemSessionMaxLifetimeMilliseconds", () => {
   test("未設定なら既定の絶対寿命を使う", () => {

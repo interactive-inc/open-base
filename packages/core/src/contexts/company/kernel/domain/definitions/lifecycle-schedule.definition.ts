@@ -1,9 +1,9 @@
-import type { OrgResponsibilityType } from "@/contexts/company/kernel/domain/definitions/org-responsibility-type.definition"
+import type { OrgResponsibilityType } from "@open-base/core/company/kernel/domain/definitions/org-responsibility-type.definition"
 import type {
   EmployeeId,
   EmploymentId,
   OrganizationUnitId,
-} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 /** 有効日と訂正revisionを持つCompany従業員ライフサイクルの共通期間。 */
 export type LifecyclePeriodBase = {

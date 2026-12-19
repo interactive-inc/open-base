@@ -1,4 +1,4 @@
-import { ListSystemPermissionHolderAccountsAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/list-system-permission-holder-accounts.adapter"
+import { ListSystemPermissionHolderAccountsAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/list-system-permission-holder-accounts.adapter"
 
 export function listSystemPermissionHolderAccounts(
   context: ConstructorParameters<typeof ListSystemPermissionHolderAccountsAdapter>[0],

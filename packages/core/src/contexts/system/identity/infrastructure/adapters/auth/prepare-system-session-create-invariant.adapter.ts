@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { SessionEntity } from "@/contexts/system/identity/domain/entities/session.entity"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { SessionEntity } from "@open-base/core/system/identity/domain/entities/session.entity"
 
 type PrepareSystemSessionCreateInvariantAdapterContext = D1Database
 type Context = PrepareSystemSessionCreateInvariantAdapterContext

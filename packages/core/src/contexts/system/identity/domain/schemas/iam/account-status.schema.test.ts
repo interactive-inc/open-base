@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { accountStatusSchema } from "@/contexts/system/identity/domain/schemas/iam/account-status.schema"
+import { accountStatusSchema } from "@open-base/core/system/identity/domain/schemas/iam/account-status.schema"
 
 describe("accountStatusSchema", () => {
   test("System Accountの3状態を受理する", () => {

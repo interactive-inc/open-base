@@ -1,6 +1,9 @@
 import { sql } from "drizzle-orm"
-import type { CatalogRevisionTable, CatalogStorageContext } from "@/lib/d1/catalog-storage"
-import { loadCatalogRevision } from "@/lib/d1/load-catalog-revision"
+import type {
+  CatalogRevisionTable,
+  CatalogStorageContext,
+} from "@open-base/core/lib/d1/catalog-storage"
+import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
 
 export async function loadEmployeeRevision<T>(
   context: CatalogStorageContext,

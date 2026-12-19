@@ -1,15 +1,15 @@
 import {
   CompanyBootstrapEntity,
   type CompanyBootstrapInput,
-} from "@/contexts/company/organization/domain/entities/company-bootstrap.entity"
+} from "@open-base/core/company/organization/domain/entities/company-bootstrap.entity"
 import {
   CompanyForbiddenError,
   CompanyUnavailableError,
-} from "@/contexts/company/kernel/domain/errors"
-import type { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import type { CompanyBootstrapRepository } from "@/contexts/company/organization/infrastructure/repositories/organization/company-bootstrap.repository"
-import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+} from "@open-base/core/company/kernel/domain/errors"
+import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
+import type { CompanyBootstrapRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization/company-bootstrap.repository"
+import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 type Context = Readonly<{
   actor: CompanyActorValue

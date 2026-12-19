@@ -1,20 +1,20 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
   companyCommandReceipts,
   companyOrganizations,
   companyResourceHeads,
-} from "@/database/schema/company/revision/journal"
-import { openCompanyResourceJournal } from "@/contexts/company/revision/interface/operations/open-company-resource-journal"
-import type { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
-import { type PreparedCompanyResourceJournal } from "@/contexts/company/revision/interface/ports/journal"
-import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
+} from "@open-base/core/database/schema/company/revision/journal"
+import { openCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
+import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
+import { type PreparedCompanyResourceJournal } from "@open-base/core/company/revision/interface/ports/journal"
+import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
 import { drizzle } from "drizzle-orm/d1"
-import type { CompanyResourceWriteResult } from "@/contexts/company/revision/interface/ports/company-resources"
+import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/interface/ports/company-resources"
 import {
   CompanyRevisionEntity,
   type ResourceHead,
-} from "@/contexts/company/revision/domain/entities/company-revision.entity"
+} from "@open-base/core/company/revision/domain/entities/company-revision.entity"
 
 type CompanyCommandReceiptRow = Readonly<{
   fingerprint: string

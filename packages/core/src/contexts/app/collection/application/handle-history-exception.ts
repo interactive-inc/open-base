@@ -1,6 +1,6 @@
-import { HistoryExceptionEntity } from "@/contexts/app/collection/domain/entities/history-exception.entity"
-import type { HistoryExceptionCommand } from "@/contexts/app/collection/domain/definitions/history-exception.definition"
-import type { AppActor } from "@/contexts/app/collection/domain/definitions/command.definition"
+import { HistoryExceptionEntity } from "@open-base/core/app/collection/domain/entities/history-exception.entity"
+import type { HistoryExceptionCommand } from "@open-base/core/app/collection/domain/definitions/history-exception.definition"
+import type { AppActor } from "@open-base/core/app/collection/domain/definitions/command.definition"
 
 type HistoryResult =
   | { exceptionId: string; action: string }

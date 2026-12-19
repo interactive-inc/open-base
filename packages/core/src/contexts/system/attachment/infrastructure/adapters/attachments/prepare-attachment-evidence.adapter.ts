@@ -1,12 +1,12 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@/lib/database/execution-context"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 import {
   attachmentEvidenceSchema,
   type AttachmentEvidence,
-} from "@/contexts/system/attachment/domain/definitions/attachments/attachment-evidence.definition"
-import { SystemAttachmentError } from "@/contexts/system/attachment/domain/errors"
-import { abortWhenPreviousStatementChangedNoRows } from "@/lib/database/abort-when-previous-statement-changed-no-rows"
+} from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-evidence.definition"
+import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
+import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import { z } from "zod"
 
 type Context = SystemD1Context

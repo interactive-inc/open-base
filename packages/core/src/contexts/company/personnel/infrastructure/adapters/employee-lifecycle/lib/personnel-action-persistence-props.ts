@@ -1,8 +1,8 @@
-import type { DirectPersonnelActionCommand } from "@/contexts/company/personnel/domain/definitions/direct-personnel-action-command.definition"
-import type { LifecycleSchedule } from "@/contexts/company/kernel/domain/definitions/lifecycle-schedule.definition"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import type { PersonnelActionProjection } from "@/contexts/company/personnel/domain/policies/project-personnel-action.policy"
-import type { PersonnelActionRecord } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action.adapter"
+import type { DirectPersonnelActionCommand } from "@open-base/core/company/personnel/domain/definitions/direct-personnel-action-command.definition"
+import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/definitions/lifecycle-schedule.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import type { PersonnelActionProjection } from "@open-base/core/company/personnel/domain/policies/project-personnel-action.policy"
+import type { PersonnelActionRecord } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action.adapter"
 
 /**
  * 人事発令を確定するときに、確定文と公開履歴の両方が読む入力。

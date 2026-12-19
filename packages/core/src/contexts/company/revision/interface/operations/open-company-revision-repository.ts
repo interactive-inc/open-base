@@ -1,7 +1,7 @@
-import { CompanyRevisionRepository } from "@/contexts/company/revision/infrastructure/repositories/company-revision.repository"
-import { CompanyRevisionEntity } from "@/contexts/company/revision/domain/entities/company-revision.entity"
-import type { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
-import type { CompanyResourceWriteResult } from "@/contexts/company/revision/interface/ports/company-resources"
+import { CompanyRevisionRepository } from "@open-base/core/company/revision/infrastructure/repositories/company-revision.repository"
+import { CompanyRevisionEntity } from "@open-base/core/company/revision/domain/entities/company-revision.entity"
+import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
+import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/interface/ports/company-resources"
 
 export function openCompanyRevisionRepository(
   context: ConstructorParameters<typeof CompanyRevisionRepository>[0],

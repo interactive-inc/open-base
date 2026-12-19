@@ -1,11 +1,11 @@
-import { restoreAuditEvent } from "@/contexts/system/audit/domain/policies/restore-audit-event.policy"
-import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { restoreAuditEvent } from "@open-base/core/system/audit/domain/policies/restore-audit-event.policy"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
 import {
   attachmentPreservationCommandSchema,
   attachmentPreservationSnapshotSchema,
-} from "@/contexts/system/attachment/domain/schemas/attachments/attachment-preservation.schema"
-import { SystemAttachmentError } from "@/contexts/system/attachment/domain/errors"
+} from "@open-base/core/system/attachment/domain/schemas/attachments/attachment-preservation.schema"
+import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import type { z } from "zod"
 
 type Snapshot = z.output<typeof attachmentPreservationSnapshotSchema>

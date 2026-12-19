@@ -1,11 +1,11 @@
 import {
   EmployeeResourceAdoptionEntity,
   type EmployeeResourceAdoptionInput,
-} from "@/contexts/company/workforce/domain/entities/employee-resource-adoption.entity"
-import { CompanyForbiddenError } from "@/contexts/company/kernel/domain/errors"
-import type { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import type { EmployeeResourceAdoptionRepository } from "@/contexts/company/workforce/infrastructure/repositories/employee-resource-adoption/employee-resource-adoption.repository"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+} from "@open-base/core/company/workforce/domain/entities/employee-resource-adoption.entity"
+import { CompanyForbiddenError } from "@open-base/core/company/kernel/domain/errors"
+import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
+import type { EmployeeResourceAdoptionRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee-resource-adoption/employee-resource-adoption.repository"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 type Context = Readonly<{
   actor: CompanyActorValue

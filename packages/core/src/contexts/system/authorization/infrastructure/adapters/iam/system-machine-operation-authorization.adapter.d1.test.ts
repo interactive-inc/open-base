@@ -1,8 +1,8 @@
-import { readSchemaSql } from "@/lib/database/schema.test-support"
+import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { expect, test } from "vitest"
-import { zAccessTokenClaims } from "@/contexts/system/identity/domain/schemas/auth/access-token-claims.schema"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { SystemMachineOperationAuthorizationAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-machine-operation-authorization.adapter"
+import { zAccessTokenClaims } from "@open-base/core/system/identity/domain/schemas/auth/access-token-claims.schema"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { SystemMachineOperationAuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-machine-operation-authorization.adapter"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 

@@ -1,4 +1,4 @@
-import { ReadWorkforceBaselineStatesAdapter } from "@/contexts/company/workforce/infrastructure/adapters/workforce/read-workforce-baseline-states.adapter"
+import { ReadWorkforceBaselineStatesAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/workforce/read-workforce-baseline-states.adapter"
 
 export function readWorkforceBaselineStates(
   context: ConstructorParameters<typeof ReadWorkforceBaselineStatesAdapter>[0],

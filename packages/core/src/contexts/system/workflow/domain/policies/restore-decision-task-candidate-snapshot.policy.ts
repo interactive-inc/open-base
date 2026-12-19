@@ -1,4 +1,4 @@
-import { DecisionTaskCandidateEntity } from "@/contexts/system/workflow/domain/entities/decision-task-candidate.entity"
+import { DecisionTaskCandidateEntity } from "@open-base/core/system/workflow/domain/entities/decision-task-candidate.entity"
 
 export type DecisionTaskCandidateSnapshot = Readonly<
   Pick<

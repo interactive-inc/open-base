@@ -2,8 +2,8 @@ import { sql } from "drizzle-orm"
 import {
   companyResponsibilitySourceAdoptions,
   companyResponsibilitySourceCutovers,
-} from "@/database/schema/company/organization/resources"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+} from "@open-base/core/database/schema/company/organization/resources"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 type Context = D1Database
 

@@ -1,8 +1,8 @@
-import type { EmploymentStatus } from "@/contexts/company/employment/domain/definitions/employment-status.definition"
+import type { EmploymentStatus } from "@open-base/core/company/employment/domain/definitions/employment-status.definition"
 import type {
   EmployeeId,
   EmploymentId,
-} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 /** Companyが所有するEmployeeと、現在の雇用・主務所属を合成した読取りモデル。 */
 export type CompanyEmployeeDirectoryEntry = Readonly<{

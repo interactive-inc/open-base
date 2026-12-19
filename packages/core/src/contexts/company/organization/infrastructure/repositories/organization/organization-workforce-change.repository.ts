@@ -1,20 +1,20 @@
-import { CompanyOrganizationResourceJournalAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-organization-resource-journal.adapter"
-import { OrganizationUnitChangeStatementAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/organization-unit-change-statement.adapter"
-import { OrganizationWorkforceChangeEntity } from "@/contexts/company/organization/domain/entities/organization-workforce-change.entity"
+import { CompanyOrganizationResourceJournalAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-organization-resource-journal.adapter"
+import { OrganizationUnitChangeStatementAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/organization-unit-change-statement.adapter"
+import { OrganizationWorkforceChangeEntity } from "@open-base/core/company/organization/domain/entities/organization-workforce-change.entity"
 import {
   CompanyConflictError,
   CompanyOperationError,
   CompanyUnavailableError,
   CompanyValidationError,
-} from "@/contexts/company/kernel/domain/errors"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import { OrganizationUnitReadAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
+} from "@open-base/core/company/kernel/domain/errors"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import { OrganizationUnitReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
 import { sql } from "drizzle-orm"
 import {
   organizationChangeOperations,
   organizationUnitPeriodVersions,
-} from "@/database/schema/company/organization/organization"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+} from "@open-base/core/database/schema/company/organization/organization"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 function writeError(cause: unknown): CompanyOperationError {
   const message = cause instanceof Error ? cause.message : String(cause)

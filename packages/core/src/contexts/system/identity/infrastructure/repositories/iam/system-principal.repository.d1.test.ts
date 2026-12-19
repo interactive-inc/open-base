@@ -1,7 +1,7 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { testAccountId } from "@/lib/system/test/system-test-id.test-support"
 import { expect, test } from "vitest"
-import { SystemPrincipalRepository } from "@/contexts/system/identity/infrastructure/repositories/iam/system-principal.repository"
+import { SystemPrincipalRepository } from "@open-base/core/system/identity/infrastructure/repositories/iam/system-principal.repository"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 
 const schema = `CREATE TABLE system_principals (

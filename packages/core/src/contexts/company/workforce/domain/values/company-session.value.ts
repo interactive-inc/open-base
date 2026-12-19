@@ -1,6 +1,6 @@
-import type { EmploymentStatus } from "@/contexts/company/employment/domain/definitions/employment-status.definition"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import type { EmploymentStatus } from "@open-base/core/company/employment/domain/definitions/employment-status.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 
 type Props = Readonly<{
   accountId: AccountId

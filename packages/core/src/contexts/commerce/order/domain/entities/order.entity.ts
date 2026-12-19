@@ -1,9 +1,12 @@
-import { approvedAgreement, type ApprovalEvidence } from "@/contexts/commerce/order/domain/approval"
+import {
+  approvedAgreement,
+  type ApprovalEvidence,
+} from "@open-base/core/commerce/order/domain/approval"
 import {
   orderCommandSchema,
   type OrderCommand,
-} from "@/contexts/commerce/order/domain/order-command"
-import { agreementSchema, type Agreement } from "@/contexts/commerce/order/domain/agreement"
+} from "@open-base/core/commerce/order/domain/order-command"
+import { agreementSchema, type Agreement } from "@open-base/core/commerce/order/domain/agreement"
 
 export const orderSnapshotSchema = orderCommandSchema.extend({ agreement: agreementSchema })
 export type OrderSnapshot = OrderCommand & { agreement: Agreement }

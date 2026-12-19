@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
-import { ResolveAccountEmployeeLink } from "@/contexts/company/profile/lib/workforce/resolve-account-employee-link"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import { ResolveAccountEmployeeLink } from "@open-base/core/company/profile/lib/workforce/resolve-account-employee-link"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 test("対応が一意でも資格の照会に失敗したら本人として扱わない", async () => {
   const accountId = restoreWorkforceId("system_account", "01900060-0000-7000-8000-e53d7d4223a9")

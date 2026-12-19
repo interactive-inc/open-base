@@ -1,4 +1,4 @@
-import { verifyJwtTokenWithHeader } from "@/contexts/system/identity/lib/auth/verify-jwt-token-with-header"
+import { verifyJwtTokenWithHeader } from "@open-base/core/system/identity/lib/auth/verify-jwt-token-with-header"
 import { z } from "zod"
 
 const grantPayloadSchema = z

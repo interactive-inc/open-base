@@ -1,7 +1,7 @@
 import { describe, expect, vi, test } from "vitest"
-import { CreatePasswordResetChallenge } from "@/contexts/system/identity/application/auth/create-password-reset-challenge"
-import type { PasswordResetEmailAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/password-reset-email.adapter"
-import type { CreateSystemPasswordResetChallengeAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/create-system-password-reset-challenge.adapter"
+import { CreatePasswordResetChallenge } from "@open-base/core/system/identity/application/auth/create-password-reset-challenge"
+import type { PasswordResetEmailAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/password-reset-email.adapter"
+import type { CreateSystemPasswordResetChallengeAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/create-system-password-reset-challenge.adapter"
 
 type CreateChallenge =
   CreateSystemPasswordResetChallengeAdapter["createSystemPasswordResetChallenge"]

@@ -1,5 +1,5 @@
-import { systemAccounts } from "@/database/schema/system/identity/system-core"
-import { systemConnectors } from "@/database/schema/system/integration/system-integration"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { systemConnectors } from "@open-base/core/database/schema/system/integration/system-integration"
 import { sql } from "drizzle-orm"
 import type { InferSelectModel } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"

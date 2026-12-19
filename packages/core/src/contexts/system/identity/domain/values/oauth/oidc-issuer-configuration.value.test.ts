@@ -1,7 +1,7 @@
 import {
   OidcIssuerConfigurationValue,
   type OidcIssuerConfiguration,
-} from "@/contexts/system/identity/domain/values/oauth/oidc-issuer-configuration.value"
+} from "@open-base/core/system/identity/domain/values/oauth/oidc-issuer-configuration.value"
 import { describe, expect, test } from "vitest"
 
 const configuration: OidcIssuerConfiguration = {

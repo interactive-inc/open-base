@@ -1,9 +1,9 @@
-import type { DecisionTaskEntity } from "@/contexts/system/workflow/domain/entities/decision-task.entity"
-import type { HumanAttestationEntity } from "@/contexts/system/workflow/domain/entities/human-attestation.entity"
-import type { HumanAttestationId } from "@/contexts/system/workflow/domain/schemas/workflow/human-attestation-id.schema"
-import { InvalidSystemWorkflowError } from "@/contexts/system/workflow/domain/errors"
-import type { ProposalDigest } from "@/contexts/system/workflow/domain/schemas/workflow/system-case-reference.schema"
-import type { SystemCaseId } from "@/contexts/system/workflow/domain/schemas/workflow/system-case.schema"
+import type { DecisionTaskEntity } from "@open-base/core/system/workflow/domain/entities/decision-task.entity"
+import type { HumanAttestationEntity } from "@open-base/core/system/workflow/domain/entities/human-attestation.entity"
+import type { HumanAttestationId } from "@open-base/core/system/workflow/domain/schemas/workflow/human-attestation-id.schema"
+import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
+import type { ProposalDigest } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+import type { SystemCaseId } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case.schema"
 
 /** HumanAttestationEntity群をTask snapshotに照合して確定したSystem判断。 */
 export class DecisionEntity {

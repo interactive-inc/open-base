@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { companyResourceTypes } from "@/contexts/company/revision/domain/catalogs/company-resource-type.catalog"
+import { companyResourceTypes } from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
 
 const schema = z
   .strictObject({

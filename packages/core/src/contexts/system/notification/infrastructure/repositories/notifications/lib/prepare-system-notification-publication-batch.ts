@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { NotificationDeliveryBatchValue } from "@/contexts/system/notification/domain/values/notifications/notification-delivery-batch.value"
-import { NotificationMessageEntity } from "@/contexts/system/notification/domain/entities/notification-message.entity"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { NotificationDeliveryBatchValue } from "@open-base/core/system/notification/domain/values/notifications/notification-delivery-batch.value"
+import { NotificationMessageEntity } from "@open-base/core/system/notification/domain/entities/notification-message.entity"
 
 export type SystemNotificationPublication = Readonly<{
   message: NotificationMessageEntity

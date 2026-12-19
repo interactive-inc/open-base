@@ -1,4 +1,4 @@
-import type { AttachmentBytes } from "@/contexts/system/attachment/domain/definitions/attachments/attachment-bytes.definition"
+import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-bytes.definition"
 
 export type AttachmentStorageCommand = Readonly<{
   ownerAccountId: string

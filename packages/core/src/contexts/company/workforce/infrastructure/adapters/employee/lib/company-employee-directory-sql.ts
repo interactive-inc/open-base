@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm"
-import { companyEmploymentStateSql } from "@/contexts/company/employment/interface/queries/company-employment-state-sql"
+import { companyEmploymentStateSql } from "@open-base/core/company/employment/interface/queries/company-employment-state-sql"
 
 /** 一覧と単体参照で共通の在籍・主務・組織時点を使う。businessDate は会社営業日。 */
 export function companyEmployeeDirectorySql(businessDate: string): SQL {

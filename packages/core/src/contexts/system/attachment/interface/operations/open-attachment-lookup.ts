@@ -1,4 +1,4 @@
-import { AttachmentAdapter } from "@/contexts/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
+import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
 
 export type AttachmentLookupPort = Pick<AttachmentAdapter, "findById">
 

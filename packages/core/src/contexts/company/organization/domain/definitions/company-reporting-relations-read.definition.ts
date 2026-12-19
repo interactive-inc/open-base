@@ -1,5 +1,5 @@
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
-import type { OrganizationalAuthorityReportingRelationEvidence } from "@/contexts/company/organization/domain/definitions/organizational-authority.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import type { OrganizationalAuthorityReportingRelationEvidence } from "@open-base/core/company/organization/domain/definitions/organizational-authority.definition"
 
 export type CompanyReportingRelationsReadResult =
   | Readonly<{

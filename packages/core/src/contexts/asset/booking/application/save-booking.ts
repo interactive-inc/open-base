@@ -1,9 +1,9 @@
-import { BookingEntity } from "@/contexts/asset/booking/domain/entities/booking.entity"
+import { BookingEntity } from "@open-base/core/asset/booking/domain/entities/booking.entity"
 import {
   bookingCommandSchema,
   type BookingCommand,
-} from "@/contexts/asset/booking/domain/booking-command"
-import type { BookingRepository } from "@/contexts/asset/booking/infrastructure/repositories/booking.repository"
+} from "@open-base/core/asset/booking/domain/booking-command"
+import type { BookingRepository } from "@open-base/core/asset/booking/infrastructure/repositories/booking.repository"
 
 export async function saveBooking(
   repository: BookingRepository,

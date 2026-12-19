@@ -1,20 +1,20 @@
-import { ReadOrganizationWorkforceState } from "@/contexts/company/organization/lib/workforce/read-organization-workforce-state"
-import type { CompanyReportingRelationsReadPort } from "@/contexts/company/organization/domain/definitions/company-reporting-relations-read.definition"
+import { ReadOrganizationWorkforceState } from "@open-base/core/company/organization/lib/workforce/read-organization-workforce-state"
+import type { CompanyReportingRelationsReadPort } from "@open-base/core/company/organization/domain/definitions/company-reporting-relations-read.definition"
 import {
   type WorkforceSnapshotReadPort,
   type OrganizationUnitReadPort,
-} from "@/contexts/company/organization/domain/definitions/organization-change.definition"
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
+} from "@open-base/core/company/organization/domain/definitions/organization-change.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
 import type {
   OrganizationalAuthorityCriterion,
   OrganizationalAuthorityResolution,
-} from "@/contexts/company/organization/domain/definitions/organizational-authority.definition"
-import { OrganizationalAuthorityError } from "@/contexts/company/organization/domain/errors"
-import { resolveOrganizationalAuthority } from "@/contexts/company/organization/domain/policies/resolve-organizational-authority.policy"
-import type { WorkforceStateResolutionError } from "@/contexts/company/workforce/domain/errors"
-import { type OrganizationInvariantViolation } from "@/contexts/company/organization/domain/definitions/organization-invariant.definition"
-import type { WorkforceInvariantViolation } from "@/contexts/company/organization/domain/definitions/workforce-invariant.definition"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/organization/domain/definitions/organizational-authority.definition"
+import { OrganizationalAuthorityError } from "@open-base/core/company/organization/domain/errors"
+import { resolveOrganizationalAuthority } from "@open-base/core/company/organization/domain/policies/resolve-organizational-authority.policy"
+import type { WorkforceStateResolutionError } from "@open-base/core/company/workforce/domain/errors"
+import { type OrganizationInvariantViolation } from "@open-base/core/company/organization/domain/definitions/organization-invariant.definition"
+import type { WorkforceInvariantViolation } from "@open-base/core/company/organization/domain/definitions/workforce-invariant.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 export type ResolveOrganizationAuthorityResult =
   | Readonly<{ kind: "resolved"; resolution: OrganizationalAuthorityResolution }>

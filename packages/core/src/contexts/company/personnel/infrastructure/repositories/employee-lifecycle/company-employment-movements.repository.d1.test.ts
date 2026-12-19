@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { CompanyEmploymentMovementsRepository } from "@/contexts/company/personnel/infrastructure/repositories/employee-lifecycle/company-employment-movements.repository"
+import { CompanyEmploymentMovementsRepository } from "@open-base/core/company/personnel/infrastructure/repositories/employee-lifecycle/company-employment-movements.repository"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 
 const schema = `CREATE TABLE company_organizations (id TEXT PRIMARY KEY, revision INTEGER NOT NULL);

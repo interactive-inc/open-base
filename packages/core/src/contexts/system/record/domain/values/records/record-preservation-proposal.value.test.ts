@@ -1,8 +1,8 @@
-import { RecordPreservationProposalValue } from "@/contexts/system/record/domain/values/records/record-preservation-proposal.value"
-import { PreservedRecordDisclosurePolicyEntity } from "@/contexts/system/record/domain/entities/preserved-record-disclosure-policy.entity"
-import { PreservedRecordEntity } from "@/contexts/system/record/domain/entities/preserved-record.entity"
-import { AttachmentPreservationEntity } from "@/contexts/system/attachment/domain/entities/attachment-preservation.entity"
-import { PreservedRecordSourceValue } from "@/contexts/system/record/domain/values/records/preserved-record-source.value"
+import { RecordPreservationProposalValue } from "@open-base/core/system/record/domain/values/records/record-preservation-proposal.value"
+import { PreservedRecordDisclosurePolicyEntity } from "@open-base/core/system/record/domain/entities/preserved-record-disclosure-policy.entity"
+import { PreservedRecordEntity } from "@open-base/core/system/record/domain/entities/preserved-record.entity"
+import { AttachmentPreservationEntity } from "@open-base/core/system/attachment/domain/entities/attachment-preservation.entity"
+import { PreservedRecordSourceValue } from "@open-base/core/system/record/domain/values/records/preserved-record-source.value"
 import { expect, test } from "vitest"
 
 const input = {

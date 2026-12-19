@@ -1,4 +1,4 @@
-import { SystemAccountProvisioningAdapter } from "@/contexts/system/authorization/infrastructure/adapters/identity/system-account-provisioning.adapter"
+import { SystemAccountProvisioningAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/identity/system-account-provisioning.adapter"
 
 export type SystemAccountProvisioningPort = Pick<
   SystemAccountProvisioningAdapter,

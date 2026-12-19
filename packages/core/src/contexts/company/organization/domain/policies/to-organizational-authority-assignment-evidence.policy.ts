@@ -1,8 +1,8 @@
 import type {
   OrganizationalAuthorityAssignmentEvidence,
   OrganizationalAuthorityProjection,
-} from "@/contexts/company/organization/domain/definitions/organizational-authority.definition"
-import type { OrgAssignmentPeriod } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
+} from "@open-base/core/company/organization/domain/definitions/organizational-authority.definition"
+import type { OrgAssignmentPeriod } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
 
 export function toOrganizationalAuthorityAssignmentEvidence(
   assignment: OrgAssignmentPeriod,

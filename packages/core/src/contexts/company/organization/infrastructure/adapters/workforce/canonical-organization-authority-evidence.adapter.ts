@@ -1,4 +1,4 @@
-import type { OrganizationalAuthorityEvidence } from "@/contexts/company/organization/domain/definitions/organizational-authority.definition"
+import type { OrganizationalAuthorityEvidence } from "@open-base/core/company/organization/domain/definitions/organizational-authority.definition"
 
 type Context = OrganizationalAuthorityEvidence
 

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /**
  * 直前のステートメントが 0 行変更だったとき、json_extract('', '$') で D1 batch を

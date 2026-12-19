@@ -1,12 +1,12 @@
-import type { AttachmentBytes } from "@/contexts/system/attachment/domain/definitions/attachments/attachment-bytes.definition"
-import { importAesKey } from "@/contexts/system/attachment/application/attachments/lib/import-aes-key"
-import { toBase64 } from "@/lib/crypto/to-base64"
-import { toSha256Hex } from "@/contexts/system/attachment/application/attachments/lib/to-sha256-hex"
-import type { AttachmentKek } from "@/contexts/system/attachment/application/attachments/lib/attachment-kek-registry"
+import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-bytes.definition"
+import { importAesKey } from "@open-base/core/system/attachment/application/attachments/lib/import-aes-key"
+import { toBase64 } from "@open-base/core/lib/crypto/to-base64"
+import { toSha256Hex } from "@open-base/core/system/attachment/application/attachments/lib/to-sha256-hex"
+import type { AttachmentKek } from "@open-base/core/system/attachment/application/attachments/lib/attachment-kek-registry"
 import {
   ATTACHMENT_DEK_BYTE_LENGTH,
   ATTACHMENT_IV_BYTE_LENGTH,
-} from "@/contexts/system/attachment/application/attachments/lib/attachment-key-material"
+} from "@open-base/core/system/attachment/application/attachments/lib/attachment-key-material"
 
 export type EncryptedAttachment = Readonly<{
   ciphertext: AttachmentBytes

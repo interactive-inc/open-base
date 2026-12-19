@@ -1,4 +1,4 @@
-import type { AuditEventDetail } from "@/contexts/company/audit/domain/definitions/company-audit-event.definition"
+import type { AuditEventDetail } from "@open-base/core/company/audit/domain/definitions/company-audit-event.definition"
 
 export const AUDIT_CSV_MAX_BYTES = 16 * 1024 * 1024
 

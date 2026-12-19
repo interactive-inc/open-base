@@ -1,26 +1,26 @@
 import { testLiteralId } from "@/lib/system/test/system-test-id.test-support"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { restoreOrgResponsibilityType } from "@/contexts/company/workforce/domain/definitions/restore-org-responsibility-type.definition"
-import { OrganizationalAuthorityError } from "@/contexts/company/organization/domain/errors"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { restoreOrgResponsibilityType } from "@open-base/core/company/workforce/domain/definitions/restore-org-responsibility-type.definition"
+import { OrganizationalAuthorityError } from "@open-base/core/company/organization/domain/errors"
 import type {
   OrganizationalAuthorityCriterion,
   OrganizationalAuthorityReportingRelationEvidence,
   OrganizationalAuthorityProjection,
-} from "@/contexts/company/organization/domain/definitions/organizational-authority.definition"
-import { resolveOrganizationalAuthority } from "@/contexts/company/organization/domain/policies/resolve-organizational-authority.policy"
-import { listAssignmentManagementRelations } from "@/contexts/company/organization/domain/policies/list-assignment-management-relations.policy"
-import { resolveWorkforceManagementRelations } from "@/contexts/company/organization/domain/policies/resolve-workforce-management-relations.policy"
-import type { WorkforceStateProps } from "@/contexts/company/workforce/domain/values/workforce-state.value"
+} from "@open-base/core/company/organization/domain/definitions/organizational-authority.definition"
+import { resolveOrganizationalAuthority } from "@open-base/core/company/organization/domain/policies/resolve-organizational-authority.policy"
+import { listAssignmentManagementRelations } from "@open-base/core/company/organization/domain/policies/list-assignment-management-relations.policy"
+import { resolveWorkforceManagementRelations } from "@open-base/core/company/organization/domain/policies/resolve-workforce-management-relations.policy"
+import type { WorkforceStateProps } from "@open-base/core/company/workforce/domain/values/workforce-state.value"
 import type {
   AccountEmployeeLink,
   OrgAssignmentPeriod,
   OrgResponsibilityPeriod,
-} from "@/contexts/company/organization/domain/entities/workforce-schedule.entity"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/organization/domain/entities/workforce-schedule.entity"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 import type {
   EmployeeId,
   OrganizationUnitId,
-} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 import { describe, expect, test } from "vitest"
 
 const asOf = restoreCalendarDate("2026-06-01")

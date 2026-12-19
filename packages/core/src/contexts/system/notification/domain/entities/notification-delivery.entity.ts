@@ -1,16 +1,16 @@
 import {
   zAccountId,
   type AccountId,
-} from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { InvalidNotificationDeliveryError } from "@/contexts/system/notification/domain/errors"
+} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { InvalidNotificationDeliveryError } from "@open-base/core/system/notification/domain/errors"
 import {
   notificationDeliveryIdSchema,
   type NotificationDeliveryId,
-} from "@/contexts/system/notification/domain/schemas/notifications/notification-delivery-id.schema"
+} from "@open-base/core/system/notification/domain/schemas/notifications/notification-delivery-id.schema"
 import {
   notificationMessageIdSchema,
   type NotificationMessageId,
-} from "@/contexts/system/notification/domain/schemas/notifications/notification-reference.schema"
+} from "@open-base/core/system/notification/domain/schemas/notifications/notification-reference.schema"
 import { z } from "zod"
 
 const propsSchema = z

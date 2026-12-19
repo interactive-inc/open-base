@@ -1,8 +1,8 @@
-import { SystemConnectorEntity } from "@/contexts/system/integration/domain/entities/system-connector.entity"
+import { SystemConnectorEntity } from "@open-base/core/system/integration/domain/entities/system-connector.entity"
 import type {
   SystemConnectorRepository,
   SystemConnectorWriteResult,
-} from "@/contexts/system/integration/infrastructure/repositories/integration/system-connector.repository"
+} from "@open-base/core/system/integration/infrastructure/repositories/integration/system-connector.repository"
 
 type Context = Readonly<{
   write: SystemConnectorRepository["write"]

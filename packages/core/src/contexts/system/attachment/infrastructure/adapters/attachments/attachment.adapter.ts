@@ -1,10 +1,10 @@
-import type { AttachmentStatus } from "@/contexts/system/attachment/domain/definitions/attachments/attachment-status.definition"
-import { SystemAttachmentError } from "@/contexts/system/attachment/domain/errors"
+import type { AttachmentStatus } from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-status.definition"
+import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import {
   type SystemAttachmentRow,
   systemAttachments,
-} from "@/database/schema/system/attachment/system-attachment"
-import type { SystemDatabaseContext } from "@/lib/database/execution-context"
+} from "@open-base/core/database/schema/system/attachment/system-attachment"
+import type { SystemDatabaseContext } from "@open-base/core/lib/database/execution-context"
 import { and, eq, inArray, isNull, lt, sql } from "drizzle-orm"
 
 export type NewAttachment = Readonly<{

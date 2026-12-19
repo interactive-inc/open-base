@@ -1,9 +1,9 @@
-import { EmploymentChangeEntity } from "@/contexts/company/employment/domain/entities/employment-change.entity"
-import type { EmploymentChangeRepository } from "@/contexts/company/employment/infrastructure/repositories/employment-change.repository"
-import { type CompanyChangeInput } from "@/contexts/company/revision/domain/values/company-change.value"
-import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
-import type { EmploymentActor } from "@/contexts/company/employment/interface/ports/employment-actor"
-import type { CompanyResourceWriteResult } from "@/contexts/company/revision/interface/ports/company-resources"
+import { EmploymentChangeEntity } from "@open-base/core/company/employment/domain/entities/employment-change.entity"
+import type { EmploymentChangeRepository } from "@open-base/core/company/employment/infrastructure/repositories/employment-change.repository"
+import { type CompanyChangeInput } from "@open-base/core/company/revision/domain/values/company-change.value"
+import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
+import type { EmploymentActor } from "@open-base/core/company/employment/interface/ports/employment-actor"
+import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/interface/ports/company-resources"
 
 type Result =
   | CompanyResourceWriteResult

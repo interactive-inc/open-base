@@ -1,12 +1,12 @@
 import { testDerivedId } from "@system/test/system-test-id.test-support"
-import type { LifecycleSchedule } from "@/contexts/company/kernel/domain/definitions/lifecycle-schedule.definition"
-import type { OrganizationUnitPeriod } from "@/contexts/company/organization/domain/definitions/organization-unit.definition"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { validateLifecycleSchedules } from "@/contexts/company/organization/domain/policies/validate-lifecycle-schedule.policy"
+import type { LifecycleSchedule } from "@open-base/core/company/kernel/domain/definitions/lifecycle-schedule.definition"
+import type { OrganizationUnitPeriod } from "@open-base/core/company/organization/domain/definitions/organization-unit.definition"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { validateLifecycleSchedules } from "@open-base/core/company/organization/domain/policies/validate-lifecycle-schedule.policy"
 import { describe, expect, test } from "vitest"
-import { projectPersonnelAction } from "@/contexts/company/personnel/domain/policies/project-personnel-action.policy"
-import { personnelActionInputSchema } from "@/contexts/company/personnel/domain/definitions/lifecycle-types.definition"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { projectPersonnelAction } from "@open-base/core/company/personnel/domain/policies/project-personnel-action.policy"
+import { personnelActionInputSchema } from "@open-base/core/company/personnel/domain/definitions/lifecycle-types.definition"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
 
 function project(initialStatus: "active" | "retired", employmentType: "PART_TIME" | null) {
   const employeeId = restoreWorkforceId("employee", "employee:initial")

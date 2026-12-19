@@ -2,9 +2,9 @@ import type {
   AccountEmployeeLinkQuery,
   AccountEmployeeLinkReadPort,
   AccountEmployeeLinkReadPortResult,
-} from "@/contexts/company/profile/lib/workforce/resolve-account-employee-link"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import { CompanyAccountEmployeeLinksReadAdapter } from "@/contexts/company/profile/infrastructure/adapters/workforce/company-account-employee-links-read.adapter"
+} from "@open-base/core/company/profile/lib/workforce/resolve-account-employee-link"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import { CompanyAccountEmployeeLinksReadAdapter } from "@open-base/core/company/profile/infrastructure/adapters/workforce/company-account-employee-links-read.adapter"
 
 type Context = CompanyContext
 

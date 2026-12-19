@@ -1,7 +1,7 @@
 import {
   createProposalId,
   proposalIdSchema,
-} from "@/contexts/system/workflow/domain/schemas/workflow/proposal-id.schema"
+} from "@open-base/core/system/workflow/domain/schemas/workflow/proposal-id.schema"
 import { describe, expect, test } from "vitest"
 
 describe("ProposalId", () => {

@@ -1,9 +1,9 @@
-import type { OrganizationalAuthorityProjection } from "@/contexts/company/organization/domain/definitions/organizational-authority.definition"
-import { isEligibleWorkforceState } from "@/contexts/company/workforce/domain/policies/is-eligible-workforce-state.policy"
-import { isInWorkforceManagementChain } from "@/contexts/company/organization/domain/policies/is-in-workforce-management-chain.policy"
-import { listWorkforceAssignments } from "@/contexts/company/workforce/domain/definitions/list-workforce-assignments.definition"
-import type { WorkforceStateAt } from "@/contexts/company/workforce/domain/policies/resolve-workforce-state.policy"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import type { OrganizationalAuthorityProjection } from "@open-base/core/company/organization/domain/definitions/organizational-authority.definition"
+import { isEligibleWorkforceState } from "@open-base/core/company/workforce/domain/policies/is-eligible-workforce-state.policy"
+import { isInWorkforceManagementChain } from "@open-base/core/company/organization/domain/policies/is-in-workforce-management-chain.policy"
+import { listWorkforceAssignments } from "@open-base/core/company/workforce/domain/definitions/list-workforce-assignments.definition"
+import type { WorkforceStateAt } from "@open-base/core/company/workforce/domain/policies/resolve-workforce-state.policy"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 /** 検証済みsnapshotから、閲覧者と対象者のApp向け関係を解決する。 */
 export function resolveWorkforceEmployeeRelation(props: {

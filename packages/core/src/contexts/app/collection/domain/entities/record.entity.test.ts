@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
-import { collectionDefinition } from "@/contexts/app/collection/domain/definitions/collection.definition"
-import { RecordEntity } from "@/contexts/app/collection/domain/entities/record.entity"
+import { collectionDefinition } from "@open-base/core/app/collection/domain/definitions/collection.definition"
+import { RecordEntity } from "@open-base/core/app/collection/domain/entities/record.entity"
 
 const definition = collectionDefinition.parse({
   id: "loans",

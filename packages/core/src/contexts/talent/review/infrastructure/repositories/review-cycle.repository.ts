@@ -1,13 +1,13 @@
 import { and, asc, desc, eq } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
-import { reviewCycles } from "@/database/schema/talent/review/review"
+import { reviewCycles } from "@open-base/core/database/schema/talent/review/review"
 import type {
   ReviewContext,
   ReviewCommand,
-} from "@/contexts/talent/review/configuration/review-context"
-import { ReviewCycleEntity } from "@/contexts/talent/review/domain/entities/review-cycle.entity"
-import { ReviewError } from "@/contexts/talent/review/domain/errors"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+} from "@open-base/core/talent/review/configuration/review-context"
+import { ReviewCycleEntity } from "@open-base/core/talent/review/domain/entities/review-cycle.entity"
+import { ReviewError } from "@open-base/core/talent/review/domain/errors"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 export class ReviewCycleRepository {
   constructor(private readonly c: ReviewContext) {}

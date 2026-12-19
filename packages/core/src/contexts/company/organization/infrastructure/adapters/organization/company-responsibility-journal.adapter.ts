@@ -1,21 +1,21 @@
 import { z } from "zod"
-import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import type { OrgResponsibilityPeriod } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
-import type { CompanyResponsibilitySource } from "@/contexts/company/organization/domain/values/company-responsibility-resource-timeline.value"
-import { CompanyResponsibilityJournalChangeValue } from "@/contexts/company/organization/domain/values/company-responsibility-journal-change.value"
-import { CompanyResponsibilityResourceHistoryAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-responsibility-resource-history.adapter"
-import { restoreOrgResponsibilityType } from "@/contexts/company/workforce/domain/definitions/restore-org-responsibility-type.definition"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import type { OrgResponsibilityPeriod } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
+import type { CompanyResponsibilitySource } from "@open-base/core/company/organization/domain/values/company-responsibility-resource-timeline.value"
+import { CompanyResponsibilityJournalChangeValue } from "@open-base/core/company/organization/domain/values/company-responsibility-journal-change.value"
+import { CompanyResponsibilityResourceHistoryAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-responsibility-resource-history.adapter"
+import { restoreOrgResponsibilityType } from "@open-base/core/company/workforce/domain/definitions/restore-org-responsibility-type.definition"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
 import {
   CompanyConflictError,
   CompanyValidationError,
-} from "@/contexts/company/kernel/domain/errors"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+} from "@open-base/core/company/kernel/domain/errors"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 import { sql } from "drizzle-orm"
-import { organizationResponsibilityPeriodVersions } from "@/database/schema/company/organization/organization"
-import { companyOrganizationResourceBindings } from "@/database/schema/company/organization/resources"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { organizationResponsibilityPeriodVersions } from "@open-base/core/database/schema/company/organization/organization"
+import { companyOrganizationResourceBindings } from "@open-base/core/database/schema/company/organization/resources"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const rowSchema = z.object({
   resource_id: z.string(),

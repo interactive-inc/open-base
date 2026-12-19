@@ -1,4 +1,4 @@
-import { SystemCaseEntity } from "@/contexts/system/workflow/domain/entities/system-case.entity"
+import { SystemCaseEntity } from "@open-base/core/system/workflow/domain/entities/system-case.entity"
 
 export type SystemCaseSnapshot = Readonly<
   Pick<

@@ -1,10 +1,10 @@
-import { openSystemAuditEventQuery } from "@/contexts/system/audit/interface/operations/open-system-audit-event-query"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import type { PreparedSystemAuditDisclosure } from "@/contexts/system/audit/interface/ports/audit-disclosure"
-import { auditDisclosureFieldSchema } from "@/contexts/system/audit/domain/schemas/audit/system-audit-disclosure-policy.schema"
-import type { SystemAuditDisclosedEvent } from "@/contexts/system/audit/domain/schemas/audit/system-audit-disclosed-event.schema"
-import { PreservedRecordDisclosureDeniedError } from "@/contexts/system/record/domain/errors"
+import { openSystemAuditEventQuery } from "@open-base/core/system/audit/interface/operations/open-system-audit-event-query"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { PreparedSystemAuditDisclosure } from "@open-base/core/system/audit/interface/ports/audit-disclosure"
+import { auditDisclosureFieldSchema } from "@open-base/core/system/audit/domain/schemas/audit/system-audit-disclosure-policy.schema"
+import type { SystemAuditDisclosedEvent } from "@open-base/core/system/audit/domain/schemas/audit/system-audit-disclosed-event.schema"
+import { PreservedRecordDisclosureDeniedError } from "@open-base/core/system/record/domain/errors"
 import { sql } from "drizzle-orm"
 
 type Context = SystemD1Context

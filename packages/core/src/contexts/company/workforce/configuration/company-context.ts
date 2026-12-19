@@ -1,5 +1,5 @@
-import type { SystemDatabase } from "@/lib/database/execution-context"
-import type { SystemRequestAudit } from "@/contexts/system/identity/configuration/system-context"
+import type { SystemDatabase } from "@open-base/core/lib/database/execution-context"
+import type { SystemRequestAudit } from "@open-base/core/system/identity/configuration/system-context"
 
 /** Company の application / infrastructure が受け取る製品非依存の最小実行依存。 */
 export type CompanyContext = Readonly<{

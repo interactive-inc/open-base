@@ -1,4 +1,4 @@
-import { DomainError } from "@/lib/errors"
+import { DomainError } from "@open-base/core/lib/errors"
 
 export type OrganizationalAuthorityErrorCode =
   | "organizational_authority_snapshot_invalid"

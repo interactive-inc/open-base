@@ -1,20 +1,20 @@
-import { OrganizationReceiptsAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/organization-receipts.adapter"
-import { openCompanyResourceJournal } from "@/contexts/company/revision/interface/operations/open-company-resource-journal"
+import { OrganizationReceiptsAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/organization-receipts.adapter"
+import { openCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
 import { z } from "zod"
-import type { OrganizationProfileChangeEntity } from "@/contexts/company/organization/domain/entities/organization-profile-change.entity"
+import type { OrganizationProfileChangeEntity } from "@open-base/core/company/organization/domain/entities/organization-profile-change.entity"
 import {
   CompanyConflictError,
   CompanyUnavailableError,
   CompanyValidationError,
   type CompanyOperationError,
-} from "@/contexts/company/kernel/domain/errors"
-import { D1OrganizationProfileAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/d1-organization-profile.adapter"
-import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
-import { lifecycleSha256 } from "@/contexts/company/workforce/domain/definitions/lifecycle-sha256.definition"
+} from "@open-base/core/company/kernel/domain/errors"
+import { D1OrganizationProfileAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/d1-organization-profile.adapter"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
+import { lifecycleSha256 } from "@open-base/core/company/workforce/domain/definitions/lifecycle-sha256.definition"
 import { drizzle } from "drizzle-orm/d1"
 import { sql } from "drizzle-orm"
-import { companyProfileChangeReceipts } from "@/database/schema/company/organization/receipts"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { companyProfileChangeReceipts } from "@open-base/core/database/schema/company/organization/receipts"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 type Context = D1Database
 type Result = Readonly<{ organizationRevision: number; replayed: boolean }>

@@ -1,17 +1,17 @@
-import { applyOrganizationWorkforceChanges } from "@/contexts/company/organization/lib/workforce/apply-organization-workforce-changes"
-import { countOrganizationChangePeriods } from "@/contexts/company/organization/domain/definitions/count-organization-change-periods.definition"
-import { hasValidOrganizationChangeAuditMetadata } from "@/contexts/company/organization/domain/policies/has-valid-organization-change-audit-metadata.policy"
-import { OrganizationChangeValidationError } from "@/contexts/company/organization/domain/errors"
-import { organizationChangeHasCanonicalOperation } from "@/contexts/company/organization/domain/policies/organization-change-has-canonical-operation.policy"
+import { applyOrganizationWorkforceChanges } from "@open-base/core/company/organization/lib/workforce/apply-organization-workforce-changes"
+import { countOrganizationChangePeriods } from "@open-base/core/company/organization/domain/definitions/count-organization-change-periods.definition"
+import { hasValidOrganizationChangeAuditMetadata } from "@open-base/core/company/organization/domain/policies/has-valid-organization-change-audit-metadata.policy"
+import { OrganizationChangeValidationError } from "@open-base/core/company/organization/domain/errors"
+import { organizationChangeHasCanonicalOperation } from "@open-base/core/company/organization/domain/policies/organization-change-has-canonical-operation.policy"
 import type {
   OrganizationChangeReadPorts,
   OrganizationChangeSet,
   ValidateOrganizationChangeResult,
-} from "@/contexts/company/organization/domain/definitions/organization-change.definition"
-import { replaceOrganizationChangePeriods } from "@/contexts/company/organization/domain/policies/replace-organization-change-periods.policy"
-import { validateOrganizationChangeIdentities } from "@/contexts/company/organization/domain/policies/validate-organization-change-identities.policy"
-import { validateOrganizationUnitSnapshot } from "@/contexts/company/organization/domain/policies/validate-organization-unit-snapshot.policy"
-import { validateWorkforceSchedules } from "@/contexts/company/organization/domain/policies/validate-workforce-schedules.policy"
+} from "@open-base/core/company/organization/domain/definitions/organization-change.definition"
+import { replaceOrganizationChangePeriods } from "@open-base/core/company/organization/domain/policies/replace-organization-change-periods.policy"
+import { validateOrganizationChangeIdentities } from "@open-base/core/company/organization/domain/policies/validate-organization-change-identities.policy"
+import { validateOrganizationUnitSnapshot } from "@open-base/core/company/organization/domain/policies/validate-organization-unit-snapshot.policy"
+import { validateWorkforceSchedules } from "@open-base/core/company/organization/domain/policies/validate-workforce-schedules.policy"
 
 export class ValidateOrganizationChange {
   constructor(private readonly ports: OrganizationChangeReadPorts) {

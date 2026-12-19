@@ -9,7 +9,7 @@ import {
   unique,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core"
-import { uuidCheckPredicate } from "@/lib/validation/uuid.schema"
+import { uuidCheckPredicate } from "@open-base/core/lib/validation/uuid.schema"
 
 export const systemConnectors = sqliteTable(
   "system_connectors",

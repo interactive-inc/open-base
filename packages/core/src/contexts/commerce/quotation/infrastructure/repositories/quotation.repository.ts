@@ -1,14 +1,14 @@
-import { readCatalogSnapshot } from "@/lib/d1/read-catalog-snapshot"
+import { readCatalogSnapshot } from "@open-base/core/lib/d1/read-catalog-snapshot"
 import { sql } from "drizzle-orm"
-import { quotationCatalogRevisions } from "@/database/schema/commerce/quotation/quotations"
+import { quotationCatalogRevisions } from "@open-base/core/database/schema/commerce/quotation/quotations"
 import {
   quotationCommandSchema,
   type QuotationCommand,
-} from "@/contexts/commerce/quotation/domain/quotation-command"
-import { QuotationEntity } from "@/contexts/commerce/quotation/domain/entities/quotation.entity"
-import { saveCatalogRevision } from "@/lib/d1/save-catalog-revision"
-import { readCatalogRevisions } from "@/lib/d1/read-catalog-revisions"
-import type { CatalogStorageContext, CatalogQuery } from "@/lib/d1/catalog-storage"
+} from "@open-base/core/commerce/quotation/domain/quotation-command"
+import { QuotationEntity } from "@open-base/core/commerce/quotation/domain/entities/quotation.entity"
+import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
+import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
+import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: quotationCatalogRevisions, target: "quotation" }
 export class QuotationRepository {

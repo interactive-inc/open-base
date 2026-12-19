@@ -1,10 +1,10 @@
-import { ReadWorkforceState } from "@/contexts/company/organization/lib/workforce/read-workforce-state"
-import { EmployeeLifecycleWorkforceAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/employee-lifecycle-workforce.adapter"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { OrganizationUnitReadAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import { CompanyUnavailableError } from "@/contexts/company/kernel/domain/errors"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import { ReadWorkforceState } from "@open-base/core/company/organization/lib/workforce/read-workforce-state"
+import { EmployeeLifecycleWorkforceAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/employee-lifecycle-workforce.adapter"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { OrganizationUnitReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import { CompanyUnavailableError } from "@open-base/core/company/kernel/domain/errors"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 export type EmployeeActiveResult =
   | { valid: true }

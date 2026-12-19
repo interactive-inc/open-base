@@ -1,5 +1,5 @@
-import { InvalidSystemCliIdentityRedirectUriError } from "@/contexts/system/identity/domain/errors"
-import { SystemIdentityIssuerValue } from "@/contexts/system/identity/domain/values/identity/system-identity-issuer.value"
+import { InvalidSystemCliIdentityRedirectUriError } from "@open-base/core/system/identity/domain/errors"
+import { SystemIdentityIssuerValue } from "@open-base/core/system/identity/domain/values/identity/system-identity-issuer.value"
 
 /** 検証済みAPI originから導出したCLI callback URL。 */
 export class SystemCliIdentityRedirectUriValue {

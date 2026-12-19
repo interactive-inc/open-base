@@ -1,4 +1,4 @@
-import { VerifyAttachmentContentAdapter } from "@/contexts/system/attachment/infrastructure/adapters/attachments/verify-attachment-content.adapter"
+import { VerifyAttachmentContentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/verify-attachment-content.adapter"
 
 export type VerifyAttachmentContentPort = Pick<VerifyAttachmentContentAdapter, "execute">
 

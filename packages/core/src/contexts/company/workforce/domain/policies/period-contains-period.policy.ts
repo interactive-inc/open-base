@@ -1,4 +1,4 @@
-import type { LifecyclePeriodBase } from "@/contexts/company/kernel/domain/definitions/lifecycle-schedule.definition"
+import type { LifecyclePeriodBase } from "@open-base/core/company/kernel/domain/definitions/lifecycle-schedule.definition"
 
 /**
  * container の半開区間が nested を完全に包含するか判定する。

@@ -1,4 +1,4 @@
-import { SystemAuditEventQueryAdapter } from "@/contexts/system/audit/infrastructure/adapters/audit/system-audit-event-query.adapter"
+import { SystemAuditEventQueryAdapter } from "@open-base/core/system/audit/infrastructure/adapters/audit/system-audit-event-query.adapter"
 
 export type SystemAuditEventQueryPort = Pick<SystemAuditEventQueryAdapter, "list">
 

@@ -1,4 +1,4 @@
-import type { OrganizationInvariantViolationValue } from "@/contexts/company/organization/domain/values/organization-invariant-violation.value"
+import type { OrganizationInvariantViolationValue } from "@open-base/core/company/organization/domain/values/organization-invariant-violation.value"
 
 export const organizationInvariantCodes = [
   "invalid_snapshot",

@@ -1,4 +1,4 @@
-import { SystemConnectorEntity } from "@/contexts/system/integration/domain/entities/system-connector.entity"
+import { SystemConnectorEntity } from "@open-base/core/system/integration/domain/entities/system-connector.entity"
 import { describe, expect, test } from "vitest"
 
 const connector = {

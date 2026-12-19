@@ -1,7 +1,7 @@
 import {
   zApplicationWorkflow,
   type ApplicationWorkflow,
-} from "@/contexts/company/organization/domain/definitions/company-procedure-workflow.definition"
+} from "@open-base/core/company/organization/domain/definitions/company-procedure-workflow.definition"
 import { z } from "zod"
 
 const policySchema = z

@@ -1,8 +1,8 @@
 import { testAccountId } from "@/lib/system/test/system-test-id.test-support"
-import { IamGraphPolicy } from "@/contexts/system/authorization/domain/policies/iam-graph.policy"
-import { IamRoleEntity } from "@/contexts/system/authorization/domain/entities/iam-role.entity"
-import { InvalidIamGraphError } from "@/contexts/system/authorization/domain/errors"
-import { RoleBindingEntity } from "@/contexts/system/authorization/domain/entities/role-binding.entity"
+import { IamGraphPolicy } from "@open-base/core/system/authorization/domain/policies/iam-graph.policy"
+import { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
+import { InvalidIamGraphError } from "@open-base/core/system/authorization/domain/errors"
+import { RoleBindingEntity } from "@open-base/core/system/authorization/domain/entities/role-binding.entity"
 import { describe, expect, test } from "vitest"
 
 const NOW = new Date("2026-08-11T00:00:00.000Z")

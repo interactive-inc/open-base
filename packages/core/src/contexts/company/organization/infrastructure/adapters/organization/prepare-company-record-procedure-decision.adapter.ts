@@ -1,13 +1,13 @@
-import { openCompanyEmployeeDirectory } from "@/contexts/company/workforce/interface/operations/open-company-employee-directory"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import type { RecordProcedureDecisionContext } from "@/contexts/system/record/configuration/record-procedure-decision-context"
+import { openCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import type { RecordProcedureDecisionContext } from "@open-base/core/system/record/configuration/record-procedure-decision-context"
 import {
   CompanyConflictError,
   CompanyForbiddenError,
   CompanyUnexpectedError,
-} from "@/contexts/company/kernel/domain/errors"
-import { PrepareCompanyProcedureDecisionAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/prepare-company-procedure-decision.adapter"
-import { CompanyAuthoritySnapshotGuardAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-authority-snapshot-guard.adapter"
+} from "@open-base/core/company/kernel/domain/errors"
+import { PrepareCompanyProcedureDecisionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/prepare-company-procedure-decision.adapter"
+import { CompanyAuthoritySnapshotGuardAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-authority-snapshot-guard.adapter"
 
 type Context = CompanyContext
 /** 記録の手続きを判断する人間のAccount対応と会社資格を固定する。 */

@@ -1,5 +1,5 @@
-import type { AttachmentBytes } from "@/contexts/system/attachment/domain/definitions/attachments/attachment-bytes.definition"
-import { SystemAttachmentError } from "@/contexts/system/attachment/domain/errors"
+import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-bytes.definition"
+import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 
 /** KEK は 256bit。base64 で env に置く。 */
 const KEK_BYTE_LENGTH = 32

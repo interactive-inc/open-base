@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm"
-import { companyEffectiveResourceRevisionSql } from "@/contexts/company/revision/interface/queries/company-effective-resource-revision-sql"
+import { companyEffectiveResourceRevisionSql } from "@open-base/core/company/revision/interface/queries/company-effective-resource-revision-sql"
 
 /**
  * businessDate の会社営業日に、従業員ごとの正本から氏名、従業員 code、連絡先を読む CTE を返す。

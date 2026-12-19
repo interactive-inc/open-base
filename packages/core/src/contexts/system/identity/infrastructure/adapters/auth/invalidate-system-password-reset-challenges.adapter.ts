@@ -1,5 +1,5 @@
-import type { SystemDatabase } from "@/lib/database/execution-context"
-import { systemPasswordResetChallenges } from "@/database/schema/system/identity/system-core"
+import type { SystemDatabase } from "@open-base/core/lib/database/execution-context"
+import { systemPasswordResetChallenges } from "@open-base/core/database/schema/system/identity/system-core"
 import { and, eq, isNull, sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
 

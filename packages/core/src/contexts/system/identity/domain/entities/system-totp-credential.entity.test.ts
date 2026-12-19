@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest"
-import { InvalidSystemTotpCredentialError } from "@/contexts/system/identity/domain/errors"
-import { SystemTotpCredentialEntity } from "@/contexts/system/identity/domain/entities/system-totp-credential.entity"
+import { InvalidSystemTotpCredentialError } from "@open-base/core/system/identity/domain/errors"
+import { SystemTotpCredentialEntity } from "@open-base/core/system/identity/domain/entities/system-totp-credential.entity"
 
 const ACCOUNT_ID = "00000000-0000-4000-8000-000000000001"
 const NOW = new Date("2026-10-21T00:00:00.000Z")

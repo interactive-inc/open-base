@@ -1,8 +1,8 @@
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import type { RecordPreservationProposalValue } from "@/contexts/system/record/domain/values/records/record-preservation-proposal.value"
-import { CompanyForbiddenError } from "@/contexts/company/kernel/domain/errors"
-import { RevalidateCompanyProcedureExecutionAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/revalidate-company-procedure-execution.adapter"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { RecordPreservationProposalValue } from "@open-base/core/system/record/domain/values/records/record-preservation-proposal.value"
+import { CompanyForbiddenError } from "@open-base/core/company/kernel/domain/errors"
+import { RevalidateCompanyProcedureExecutionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/revalidate-company-procedure-execution.adapter"
 
 type Context = CompanyContext
 

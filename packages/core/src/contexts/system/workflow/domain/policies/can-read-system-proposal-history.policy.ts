@@ -1,4 +1,4 @@
-import { SystemFeaturePermission } from "@/contexts/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
+import { SystemFeaturePermission } from "@open-base/core/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
 
 /** 提案の履歴は明示的な閲覧権限と申請・判断の関係から開示する。 */
 export function canReadSystemProposalHistory(

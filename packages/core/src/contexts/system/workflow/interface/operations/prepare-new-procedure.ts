@@ -1,5 +1,5 @@
-import { ProcedureDefinitionEntity } from "@/contexts/system/workflow/domain/entities/procedure-definition.entity"
-import { openSystemProcedures } from "@/contexts/system/workflow/interface/operations/open-system-procedures"
+import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
+import { openSystemProcedures } from "@open-base/core/system/workflow/interface/operations/open-system-procedures"
 
 export function prepareNewProcedure(
   context: Parameters<typeof openSystemProcedures>[0],

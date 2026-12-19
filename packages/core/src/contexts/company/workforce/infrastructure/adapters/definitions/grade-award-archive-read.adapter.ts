@@ -1,9 +1,9 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
-import { CompanyUnavailableError } from "@/contexts/company/kernel/domain/errors"
-import { GradeAwardSourceSnapshotValue } from "@/contexts/company/workforce/domain/values/grade-award-source-snapshot.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CompanyUnavailableError } from "@open-base/core/company/kernel/domain/errors"
+import { GradeAwardSourceSnapshotValue } from "@open-base/core/company/workforce/domain/values/grade-award-source-snapshot.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 type Context = Readonly<{ env: Readonly<{ DB: D1Database }> }>
 const recordSchema = z.object({

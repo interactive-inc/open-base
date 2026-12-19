@@ -1,18 +1,18 @@
-import { consolidateCompanyProcedureCandidates } from "@/contexts/company/organization/domain/policies/consolidate-company-procedure-candidates.policy"
-import type { ApplicationWorkflowStep } from "@/contexts/company/organization/domain/definitions/company-procedure-workflow.definition"
+import { consolidateCompanyProcedureCandidates } from "@open-base/core/company/organization/domain/policies/consolidate-company-procedure-candidates.policy"
+import type { ApplicationWorkflowStep } from "@open-base/core/company/organization/domain/definitions/company-procedure-workflow.definition"
 import type {
   WorkflowApproverMatch,
   WorkflowApproverProvenance,
-} from "@/contexts/company/organization/domain/definitions/company-procedure-approver.definition"
+} from "@open-base/core/company/organization/domain/definitions/company-procedure-approver.definition"
 import type {
   WorkflowStepCandidateSnapshot,
   WorkflowStepSnapshotDraft,
-} from "@/contexts/company/organization/domain/definitions/company-procedure-step-snapshot.definition"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import { dueAt } from "@/contexts/company/organization/domain/definitions/company-procedure-due-at.definition"
-import { ResolveCompanyProcedureApproverMatchesAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/resolve-company-procedure-approver-matches.adapter"
-import { UnresolvableWorkflowStepError } from "@/contexts/company/organization/domain/errors"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/organization/domain/definitions/company-procedure-step-snapshot.definition"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import { dueAt } from "@open-base/core/company/organization/domain/definitions/company-procedure-due-at.definition"
+import { ResolveCompanyProcedureApproverMatchesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/resolve-company-procedure-approver-matches.adapter"
+import { UnresolvableWorkflowStepError } from "@open-base/core/company/organization/domain/errors"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 
 async function resolveWorkflowStepSnapshot(props: {
   c: CompanyContext

@@ -1,7 +1,7 @@
 import {
   opportunityCommandSchema,
   type OpportunityCommand,
-} from "@/contexts/commerce/opportunity/domain/opportunity-command"
+} from "@open-base/core/commerce/opportunity/domain/opportunity-command"
 
 const stages: Record<OpportunityCommand["stage"], readonly OpportunityCommand["stage"][]> = {
   lead: ["lead", "qualified", "lost", "cancelled"],

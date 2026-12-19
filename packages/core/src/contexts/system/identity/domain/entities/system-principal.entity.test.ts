@@ -1,5 +1,5 @@
 import { testDerivedId } from "@system/test/system-test-id.test-support"
-import { SystemPrincipalEntity } from "@/contexts/system/identity/domain/entities/system-principal.entity"
+import { SystemPrincipalEntity } from "@open-base/core/system/identity/domain/entities/system-principal.entity"
 import { describe, expect, test } from "vitest"
 
 const now = new Date("2026-08-31T00:00:00.000Z")

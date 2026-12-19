@@ -2,7 +2,7 @@ import { z } from "zod"
 import {
   assetCommandSchema,
   type AssetCommand,
-} from "@/contexts/asset/equipment/domain/asset-command"
+} from "@open-base/core/asset/equipment/domain/asset-command"
 
 export const assetSnapshotSchema = assetCommandSchema.extend({
   status: z.enum(["available", "lent", "repair", "retired"]),

@@ -1,7 +1,7 @@
 import {
   recognitionCommandSchema,
   type RecognitionCommand,
-} from "@/contexts/talent/recognition/domain/recognition-command"
+} from "@open-base/core/talent/recognition/domain/recognition-command"
 import { z } from "zod"
 
 export const recognitionSnapshotSchema = recognitionCommandSchema.extend({

@@ -1,20 +1,20 @@
 import {
   zAccountId,
   type AccountId,
-} from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import {
   identityProviderSchema,
   type IdentityProvider,
-} from "@/contexts/system/identity/domain/schemas/identity/identity-provider.schema"
+} from "@open-base/core/system/identity/domain/schemas/identity/identity-provider.schema"
 import {
   zIdentityId,
   type IdentityId,
-} from "@/contexts/system/identity/domain/schemas/identity/identity-id.schema"
+} from "@open-base/core/system/identity/domain/schemas/identity/identity-id.schema"
 import {
   identitySubjectSchema,
   type IdentitySubject,
-} from "@/contexts/system/identity/domain/schemas/identity/identity-subject.schema"
-import { InvalidIdentityBindingError } from "@/contexts/system/identity/domain/errors"
+} from "@open-base/core/system/identity/domain/schemas/identity/identity-subject.schema"
+import { InvalidIdentityBindingError } from "@open-base/core/system/identity/domain/errors"
 import { z } from "zod"
 
 const propsSchema = z

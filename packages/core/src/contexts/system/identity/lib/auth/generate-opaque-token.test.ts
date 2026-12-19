@@ -1,4 +1,4 @@
-import { generateOpaqueToken } from "@/contexts/system/identity/lib/auth/generate-opaque-token"
+import { generateOpaqueToken } from "@open-base/core/system/identity/lib/auth/generate-opaque-token"
 import { describe, expect, test } from "vitest"
 
 describe("generateOpaqueToken", () => {

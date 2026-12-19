@@ -1,14 +1,14 @@
 import { sql } from "drizzle-orm"
-import { scheduleCatalogRevisions } from "@/database/schema/attendance/schedule/schedules"
+import { scheduleCatalogRevisions } from "@open-base/core/database/schema/attendance/schedule/schedules"
 import {
   scheduleSnapshotSchema,
   type ScheduleSnapshot,
   type ScheduleEntity,
-} from "@/contexts/attendance/schedule/domain/entities/schedule.entity"
-import { loadEmployeeRevision } from "@/lib/d1/load-employee-revision"
-import { readCatalogRevisions } from "@/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@/lib/d1/save-catalog-revision"
-import type { CatalogStorageContext, CatalogQuery } from "@/lib/d1/catalog-storage"
+} from "@open-base/core/attendance/schedule/domain/entities/schedule.entity"
+import { loadEmployeeRevision } from "@open-base/core/lib/d1/load-employee-revision"
+import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
+import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
+import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: scheduleCatalogRevisions, target: "schedule" }
 export class ScheduleRepository {

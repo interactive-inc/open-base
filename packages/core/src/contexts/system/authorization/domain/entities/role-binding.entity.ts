@@ -1,18 +1,18 @@
 import {
   zAccountId,
   type AccountId,
-} from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import {
   iamRoleIdSchema,
   type IamRoleId,
-} from "@/contexts/system/authorization/domain/schemas/iam/iam-role.schema"
-import { InvalidRoleBindingError } from "@/contexts/system/authorization/domain/errors"
+} from "@open-base/core/system/authorization/domain/schemas/iam/iam-role.schema"
+import { InvalidRoleBindingError } from "@open-base/core/system/authorization/domain/errors"
 import {
   roleBindingIdSchema,
   roleBindingResourceSchema,
   type RoleBindingId,
   type RoleBindingResource,
-} from "@/contexts/system/authorization/domain/schemas/iam/role-binding.schema"
+} from "@open-base/core/system/authorization/domain/schemas/iam/role-binding.schema"
 import { z } from "zod"
 
 const propsSchema = z

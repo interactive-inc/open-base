@@ -1,5 +1,5 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { companyAccountProfiles } from "@/database/schema/company/profile/profiles"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { companyAccountProfiles } from "@open-base/core/database/schema/company/profile/profiles"
 import { sql } from "drizzle-orm"
 
 type Context = D1Database

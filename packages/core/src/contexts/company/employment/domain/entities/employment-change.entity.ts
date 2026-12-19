@@ -1,10 +1,10 @@
-import type { CompanyResourceType } from "@/contexts/company/revision/domain/catalogs/company-resource-type.catalog"
+import type { CompanyResourceType } from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
 import {
   CompanyChangeValue,
   type CompanyChangeInput,
-} from "@/contexts/company/revision/domain/values/company-change.value"
-import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
-import type { EmploymentActor } from "@/contexts/company/employment/interface/ports/employment-actor"
+} from "@open-base/core/company/revision/domain/values/company-change.value"
+import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
+import type { EmploymentActor } from "@open-base/core/company/employment/interface/ports/employment-actor"
 
 const resourceTypes: ReadonlyArray<CompanyResourceType> = ["employment"]
 

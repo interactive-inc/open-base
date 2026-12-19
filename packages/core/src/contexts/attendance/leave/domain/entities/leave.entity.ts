@@ -1,9 +1,9 @@
 import { z } from "zod"
-import { calendarDate } from "@/lib/text/calendar-date"
+import { calendarDate } from "@open-base/core/lib/text/calendar-date"
 import {
   leaveCommandSchema,
   type LeaveCommand,
-} from "@/contexts/attendance/leave/domain/leave-command"
+} from "@open-base/core/attendance/leave/domain/leave-command"
 
 export const leaveSnapshotSchema = z.strictObject({
   id: z.uuid(),

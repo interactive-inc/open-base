@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { SessionRotationAuditEvents } from "@/contexts/system/identity/domain/definitions/auth/session-rotation-audit-events.definition"
-import type { SessionRotationValue } from "@/contexts/system/identity/domain/values/auth/session-rotation.value"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { SessionRotationAuditEvents } from "@open-base/core/system/identity/domain/definitions/auth/session-rotation-audit-events.definition"
+import type { SessionRotationValue } from "@open-base/core/system/identity/domain/values/auth/session-rotation.value"
 
 type Props = Readonly<{
   database: D1Database

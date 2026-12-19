@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { McpRedirectUriConfigurationValue } from "@/contexts/system/identity/domain/values/oauth/mcp-redirect-uri-configuration.value"
+import { McpRedirectUriConfigurationValue } from "@open-base/core/system/identity/domain/values/oauth/mcp-redirect-uri-configuration.value"
 
 const restored = McpRedirectUriConfigurationValue.restore({
   productionRedirectUris: ["https://connector.example/callback"],

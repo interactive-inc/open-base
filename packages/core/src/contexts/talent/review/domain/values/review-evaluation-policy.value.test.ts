@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { ReviewEvaluationPolicyValue } from "@/contexts/talent/review/domain/values/review-evaluation-policy.value"
+import { ReviewEvaluationPolicyValue } from "@open-base/core/talent/review/domain/values/review-evaluation-policy.value"
 
 const declaration = {
   version: 1,

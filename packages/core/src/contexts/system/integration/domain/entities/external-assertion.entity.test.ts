@@ -1,4 +1,4 @@
-import { ExternalAssertionEntity } from "@/contexts/system/integration/domain/entities/external-assertion.entity"
+import { ExternalAssertionEntity } from "@open-base/core/system/integration/domain/entities/external-assertion.entity"
 import { describe, expect, test } from "vitest"
 
 const assertion = {

@@ -1,5 +1,5 @@
-import { InvalidNotificationDeliveryBatchError } from "@/contexts/system/notification/domain/errors"
-import { NotificationDeliveryEntity } from "@/contexts/system/notification/domain/entities/notification-delivery.entity"
+import { InvalidNotificationDeliveryBatchError } from "@open-base/core/system/notification/domain/errors"
+import { NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
 
 /**
  * fan-out書き込み前にdelivery IDとMessage/Account組の一意性を保証する。

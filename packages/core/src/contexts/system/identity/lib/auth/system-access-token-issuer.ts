@@ -1,7 +1,7 @@
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { SystemAccessTokenSecretValue } from "@/contexts/system/identity/domain/values/auth/system-access-token-secret.value"
-import { AccessTokenService } from "@/contexts/system/identity/lib/auth/access-token-service"
-import { SYSTEM_ACCESS_TOKEN_PROFILE } from "@/contexts/system/identity/lib/auth/system-access-token-profile"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { SystemAccessTokenSecretValue } from "@open-base/core/system/identity/domain/values/auth/system-access-token-secret.value"
+import { AccessTokenService } from "@open-base/core/system/identity/lib/auth/access-token-service"
+import { SYSTEM_ACCESS_TOKEN_PROFILE } from "@open-base/core/system/identity/lib/auth/system-access-token-profile"
 
 type Props = Readonly<{
   accountId: AccountId

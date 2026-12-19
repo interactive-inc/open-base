@@ -1,6 +1,6 @@
 import { testAccountId, testLiteralId } from "@/lib/system/test/system-test-id.test-support"
-import { DelegationEntity } from "@/contexts/system/workflow/domain/entities/delegation.entity"
-import { InvalidSystemWorkflowError } from "@/contexts/system/workflow/domain/errors"
+import { DelegationEntity } from "@open-base/core/system/workflow/domain/entities/delegation.entity"
+import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
 import { describe, expect, test } from "vitest"
 
 const CREATED_AT = new Date("2026-08-16T00:00:00.000Z")

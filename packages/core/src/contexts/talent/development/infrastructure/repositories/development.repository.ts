@@ -1,14 +1,14 @@
 import { sql } from "drizzle-orm"
-import { developmentCatalogRevisions } from "@/database/schema/talent/development/development"
+import { developmentCatalogRevisions } from "@open-base/core/database/schema/talent/development/development"
 import {
   developmentSnapshotSchema,
   type DevelopmentSnapshot,
   type DevelopmentEntity,
-} from "@/contexts/talent/development/domain/entities/development.entity"
-import { loadEmployeeRevision } from "@/lib/d1/load-employee-revision"
-import { readCatalogRevisions } from "@/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@/lib/d1/save-catalog-revision"
-import type { CatalogStorageContext, CatalogQuery } from "@/lib/d1/catalog-storage"
+} from "@open-base/core/talent/development/domain/entities/development.entity"
+import { loadEmployeeRevision } from "@open-base/core/lib/d1/load-employee-revision"
+import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
+import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
+import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: developmentCatalogRevisions, target: "development" }
 export class DevelopmentRepository {

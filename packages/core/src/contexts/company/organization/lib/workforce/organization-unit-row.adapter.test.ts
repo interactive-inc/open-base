@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
-import { projectOrganizationUnitSnapshot } from "@/contexts/company/organization/lib/workforce/organization-unit-row.adapter"
-import { organizationUnitKinds } from "@/contexts/company/organization/domain/definitions/organization-unit.definition"
+import { projectOrganizationUnitSnapshot } from "@open-base/core/company/organization/lib/workforce/organization-unit-row.adapter"
+import { organizationUnitKinds } from "@open-base/core/company/organization/domain/definitions/organization-unit.definition"
 
 test("遅れて届いた旧版が期間の訂正を上書きしない", () => {
   const unit = {

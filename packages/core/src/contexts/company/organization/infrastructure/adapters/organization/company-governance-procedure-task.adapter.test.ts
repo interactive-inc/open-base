@@ -1,15 +1,15 @@
 import { testDerivedId } from "@system/test/system-test-id.test-support"
-import { CompanyGovernanceProcedureTaskAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-governance-procedure-task.adapter"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { CompanyGovernanceAuthorityError } from "@/contexts/company/organization/domain/errors"
+import { CompanyGovernanceProcedureTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-governance-procedure-task.adapter"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CompanyGovernanceAuthorityError } from "@open-base/core/company/organization/domain/errors"
 import type {
   CompanyGovernanceAuthorityQualification,
   CompanyGovernanceAuthorityResolution,
-} from "@/contexts/company/organization/domain/policies/company-governance-authority.policy"
-import { createSystemDecisionTask } from "@/contexts/system/workflow/domain/policies/decision-task.policy"
-import { proposalDigestSchema } from "@/contexts/system/workflow/domain/schemas/workflow/system-case-reference.schema"
-import { systemCaseIdSchema } from "@/contexts/system/workflow/domain/schemas/workflow/system-case.schema"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+} from "@open-base/core/company/organization/domain/policies/company-governance-authority.policy"
+import { createSystemDecisionTask } from "@open-base/core/system/workflow/domain/policies/decision-task.policy"
+import { proposalDigestSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+import { systemCaseIdSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case.schema"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import { describe, expect, test } from "vitest"
 
 const openedAt = new Date("2026-01-01T00:00:00.000Z")

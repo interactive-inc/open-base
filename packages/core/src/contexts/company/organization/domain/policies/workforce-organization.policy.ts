@@ -1,9 +1,9 @@
-import type { OrganizationStructureValue } from "@/contexts/company/organization/domain/values/organization-structure.value"
-import type { WorkforceScheduleEntity } from "@/contexts/company/organization/domain/entities/workforce-schedule.entity"
-import type { WorkforceInvariantViolation } from "@/contexts/company/organization/domain/definitions/workforce-invariant.definition"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import { workforceManagerRelationsHaveCycle } from "@/contexts/company/organization/domain/policies/workforce-manager-relations-have-cycle.policy"
-import { validateWorkforceOrganizationUnit } from "@/contexts/company/organization/domain/policies/workforce-organization-unit.policy"
+import type { OrganizationStructureValue } from "@open-base/core/company/organization/domain/values/organization-structure.value"
+import type { WorkforceScheduleEntity } from "@open-base/core/company/organization/domain/entities/workforce-schedule.entity"
+import type { WorkforceInvariantViolation } from "@open-base/core/company/organization/domain/definitions/workforce-invariant.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { workforceManagerRelationsHaveCycle } from "@open-base/core/company/organization/domain/policies/workforce-manager-relations-have-cycle.policy"
+import { validateWorkforceOrganizationUnit } from "@open-base/core/company/organization/domain/policies/workforce-organization-unit.policy"
 
 function violation(
   code: WorkforceInvariantViolation["code"],

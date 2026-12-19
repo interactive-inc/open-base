@@ -1,4 +1,4 @@
-import { personnelActionKindSchema } from "@/contexts/company/personnel/domain/definitions/lifecycle-types.definition"
+import { personnelActionKindSchema } from "@open-base/core/company/personnel/domain/definitions/lifecycle-types.definition"
 import { z } from "zod"
 
 const departmentSnapshotSchema = z

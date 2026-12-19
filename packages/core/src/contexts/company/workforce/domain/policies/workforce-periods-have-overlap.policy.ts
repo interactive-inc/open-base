@@ -1,5 +1,5 @@
-import { workforcePeriodsOverlap } from "@/contexts/company/workforce/domain/policies/workforce-periods-overlap.policy"
-import type { WorkforcePeriodVersion } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
+import { workforcePeriodsOverlap } from "@open-base/core/company/workforce/domain/policies/workforce-periods-overlap.policy"
+import type { WorkforcePeriodVersion } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
 
 export function workforcePeriodsHaveOverlap<TPeriod extends WorkforcePeriodVersion>(
   periods: ReadonlyArray<TPeriod>,

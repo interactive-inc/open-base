@@ -2,12 +2,12 @@ import { testLiteralId } from "@/lib/system/test/system-test-id.test-support"
 import {
   OrganizationWorkforceChangeEntity,
   type OrganizationWorkforceChangeProps,
-} from "@/contexts/company/organization/domain/entities/organization-workforce-change.entity"
-import { OrganizationStructureValue } from "@/contexts/company/organization/domain/values/organization-structure.value"
-import { OrganizationChangeValidationError } from "@/contexts/company/organization/domain/errors"
-import { applyOrganizationWorkforceChange } from "@/contexts/company/organization/domain/policies/organization-workforce-change.policy"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+} from "@open-base/core/company/organization/domain/entities/organization-workforce-change.entity"
+import { OrganizationStructureValue } from "@open-base/core/company/organization/domain/values/organization-structure.value"
+import { OrganizationChangeValidationError } from "@open-base/core/company/organization/domain/errors"
+import { applyOrganizationWorkforceChange } from "@open-base/core/company/organization/domain/policies/organization-workforce-change.policy"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 import { describe, expect, test } from "vitest"
 
 const asOf = restoreCalendarDate("2026-01-01")

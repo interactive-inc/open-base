@@ -1,4 +1,4 @@
-import type { WorkforcePeriodVersion } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
+import type { WorkforcePeriodVersion } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
 
 export function activeWorkforcePeriods<TPeriod extends WorkforcePeriodVersion>(
   periods: ReadonlyArray<TPeriod>,

@@ -1,4 +1,4 @@
-import { DomainError } from "@/lib/errors"
+import { DomainError } from "@open-base/core/lib/errors"
 
 export class CompanyAccountNameManagedByEmployeeError extends DomainError {
   readonly code = "account_name_managed_by_employee"

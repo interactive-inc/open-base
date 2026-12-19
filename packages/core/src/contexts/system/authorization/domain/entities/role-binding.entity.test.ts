@@ -1,5 +1,5 @@
-import { InvalidRoleBindingError } from "@/contexts/system/authorization/domain/errors"
-import { RoleBindingEntity } from "@/contexts/system/authorization/domain/entities/role-binding.entity"
+import { InvalidRoleBindingError } from "@open-base/core/system/authorization/domain/errors"
+import { RoleBindingEntity } from "@open-base/core/system/authorization/domain/entities/role-binding.entity"
 import { describe, expect, test } from "vitest"
 
 const CREATED_AT = new Date("2026-08-11T00:00:00.000Z")

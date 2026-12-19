@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { SystemDecisionTargetValue } from "@/contexts/system/workflow/domain/values/workflow/system-decision-target.value"
+import { SystemDecisionTargetValue } from "@open-base/core/system/workflow/domain/values/workflow/system-decision-target.value"
 
 const input = {
   proposalVersion: 1,

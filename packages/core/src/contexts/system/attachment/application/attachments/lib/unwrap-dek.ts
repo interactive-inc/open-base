@@ -1,9 +1,9 @@
-import type { AttachmentBytes } from "@/contexts/system/attachment/domain/definitions/attachments/attachment-bytes.definition"
-import { SystemAttachmentError } from "@/contexts/system/attachment/domain/errors"
-import { fromBase64 } from "@/contexts/system/attachment/application/attachments/lib/from-base64"
-import { importAesKey } from "@/contexts/system/attachment/application/attachments/lib/import-aes-key"
-import type { AttachmentKek } from "@/contexts/system/attachment/application/attachments/lib/attachment-kek-registry"
-import type { WrappedKeyMaterial } from "@/contexts/system/attachment/application/attachments/lib/attachment-key-material"
+import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-bytes.definition"
+import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
+import { fromBase64 } from "@open-base/core/system/attachment/application/attachments/lib/from-base64"
+import { importAesKey } from "@open-base/core/system/attachment/application/attachments/lib/import-aes-key"
+import type { AttachmentKek } from "@open-base/core/system/attachment/application/attachments/lib/attachment-kek-registry"
+import type { WrappedKeyMaterial } from "@open-base/core/system/attachment/application/attachments/lib/attachment-key-material"
 
 /** 包まれた DEK を取り出す。鍵が違えば復号できず、破棄済みならここで失敗する。 */
 export async function unwrapDek(

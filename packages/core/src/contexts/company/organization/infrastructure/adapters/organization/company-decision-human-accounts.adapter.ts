@@ -1,6 +1,6 @@
-import { openPrincipalDirectory } from "@/contexts/system/identity/interface/operations/open-principal-directory"
-import { openAccountDirectory } from "@/contexts/system/identity/interface/operations/open-account-directory"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { openPrincipalDirectory } from "@open-base/core/system/identity/interface/operations/open-principal-directory"
+import { openAccountDirectory } from "@open-base/core/system/identity/interface/operations/open-account-directory"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 
 type Context = Readonly<{ database: D1Database }>
 

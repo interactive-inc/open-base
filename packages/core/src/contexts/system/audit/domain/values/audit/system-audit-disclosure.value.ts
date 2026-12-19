@@ -1,6 +1,6 @@
-import { type SystemAuditDisclosurePolicyEntity } from "@/contexts/system/audit/domain/entities/system-audit-disclosure-policy.entity"
-import { auditDisclosureFieldSchema } from "@/contexts/system/audit/domain/schemas/audit/system-audit-disclosure-policy.schema"
-import { SystemAuditDisclosureError } from "@/contexts/system/audit/domain/errors"
+import { type SystemAuditDisclosurePolicyEntity } from "@open-base/core/system/audit/domain/entities/system-audit-disclosure-policy.entity"
+import { auditDisclosureFieldSchema } from "@open-base/core/system/audit/domain/schemas/audit/system-audit-disclosure-policy.schema"
+import { SystemAuditDisclosureError } from "@open-base/core/system/audit/domain/errors"
 import type { z } from "zod"
 
 type Field = z.output<typeof auditDisclosureFieldSchema>

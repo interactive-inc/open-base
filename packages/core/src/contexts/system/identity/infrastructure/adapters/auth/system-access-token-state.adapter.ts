@@ -1,18 +1,18 @@
-import type { SystemDatabase } from "@/lib/database/execution-context"
-import { AccountEntity } from "@/contexts/system/identity/domain/entities/account.entity"
-import { SystemMachineCredentialEntity } from "@/contexts/system/identity/domain/entities/system-machine-credential.entity"
-import { SystemPrincipalEntity } from "@/contexts/system/identity/domain/entities/system-principal.entity"
+import type { SystemDatabase } from "@open-base/core/lib/database/execution-context"
+import { AccountEntity } from "@open-base/core/system/identity/domain/entities/account.entity"
+import { SystemMachineCredentialEntity } from "@open-base/core/system/identity/domain/entities/system-machine-credential.entity"
+import { SystemPrincipalEntity } from "@open-base/core/system/identity/domain/entities/system-principal.entity"
 import {
   getAccountSessionRejection,
   type AccountSessionRejection,
-} from "@/contexts/system/identity/domain/policies/account-session.policy"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { systemAccounts } from "@/database/schema/system/identity/system-core"
-import { connectorStatuses } from "@/contexts/system/integration/interface/queries/connector-statuses"
+} from "@open-base/core/system/identity/domain/policies/account-session.policy"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { connectorStatuses } from "@open-base/core/system/integration/interface/queries/connector-statuses"
 import {
   systemMachineCredentials,
   systemPrincipals,
-} from "@/database/schema/system/identity/system-principal"
+} from "@open-base/core/database/schema/system/identity/system-principal"
 import { and, eq, sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
 

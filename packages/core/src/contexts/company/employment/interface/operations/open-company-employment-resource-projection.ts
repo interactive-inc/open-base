@@ -1,4 +1,4 @@
-import { CompanyEmploymentResourceProjectionAdapter } from "@/contexts/company/employment/infrastructure/adapters/employee/company-employment-resource-projection.adapter"
+import { CompanyEmploymentResourceProjectionAdapter } from "@open-base/core/company/employment/infrastructure/adapters/employee/company-employment-resource-projection.adapter"
 
 export type CompanyEmploymentResourceProjectionPort = Pick<
   CompanyEmploymentResourceProjectionAdapter,

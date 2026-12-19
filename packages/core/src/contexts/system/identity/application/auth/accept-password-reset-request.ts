@@ -1,6 +1,9 @@
-import { LoginRateLimitAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/login-rate-limit.adapter"
-import { LoginRateLimitKeyValue } from "@/contexts/system/identity/domain/values/auth/login-rate-limit-key.value"
-import type { SystemClockContext, SystemDatabaseContext } from "@/lib/database/execution-context"
+import { LoginRateLimitAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/login-rate-limit.adapter"
+import { LoginRateLimitKeyValue } from "@open-base/core/system/identity/domain/values/auth/login-rate-limit-key.value"
+import type {
+  SystemClockContext,
+  SystemDatabaseContext,
+} from "@open-base/core/lib/database/execution-context"
 
 type Props = Readonly<{
   email: string

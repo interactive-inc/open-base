@@ -1,4 +1,4 @@
-import { NotificationDeliveryEntity } from "@/contexts/system/notification/domain/entities/notification-delivery.entity"
+import { NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
 
 /** untrustedなD1 rowをcanonical Notification Deliveryへfail closedに変換する。 */
 export function toSystemNotificationDelivery(row: unknown): NotificationDeliveryEntity | Error {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest"
 import { createSystemIdentityTestKey } from "@system/test/create-system-identity-test-key.test-support"
 import { createSystemIdentityToken } from "@system/test/create-system-identity-token.test-support"
-import { SystemIdentityTokenVerifier } from "@/contexts/system/identity/lib/auth/system-identity-token-verifier"
+import { SystemIdentityTokenVerifier } from "@open-base/core/system/identity/lib/auth/system-identity-token-verifier"
 
 const identityKey = await createSystemIdentityTestKey()
 const wrongIdentityKey = await createSystemIdentityTestKey("wrong-key")

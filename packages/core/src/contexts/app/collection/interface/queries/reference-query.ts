@@ -1,18 +1,18 @@
 import type { z } from "zod"
 import { sql, type SQL } from "drizzle-orm"
-import type { appSearch } from "@/contexts/app/collection/domain/definitions/search.definition"
+import type { appSearch } from "@open-base/core/app/collection/domain/definitions/search.definition"
 import type {
   AppDefinition,
   CollectionDefinition,
-} from "@/contexts/app/collection/domain/definitions/collection.definition"
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
-import { activeEmployeeNames } from "@/contexts/company/workforce/interface/queries/active-employee-names"
+} from "@open-base/core/app/collection/domain/definitions/collection.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import { activeEmployeeNames } from "@open-base/core/company/workforce/interface/queries/active-employee-names"
 import {
   collectionEmployeeLinks,
   collectionRecordLinks,
   collectionRecords,
   collectionValues,
-} from "@/database/schema/app/collection/collections"
+} from "@open-base/core/database/schema/app/collection/collections"
 
 type Props = {
   definition: AppDefinition

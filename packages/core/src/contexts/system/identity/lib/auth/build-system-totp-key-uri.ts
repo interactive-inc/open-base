@@ -1,5 +1,5 @@
-import { SYSTEM_TOTP_DIGITS } from "@/contexts/system/identity/lib/auth/generate-system-totp-code"
-import { SYSTEM_TOTP_PERIOD_SECONDS } from "@/contexts/system/identity/lib/auth/system-totp-step-at"
+import { SYSTEM_TOTP_DIGITS } from "@open-base/core/system/identity/lib/auth/generate-system-totp-code"
+import { SYSTEM_TOTP_PERIOD_SECONDS } from "@open-base/core/system/identity/lib/auth/system-totp-step-at"
 
 /** 認証アプリへ渡す `otpauth://totp/` URI。表示名に使う発行者とアカウント名は呼び出し側が決める。 */
 export function buildSystemTotpKeyUri(

@@ -1,4 +1,4 @@
-import { permissionKeySchema } from "@/lib/validation/permission-key.schema"
+import { permissionKeySchema } from "@open-base/core/lib/validation/permission-key.schema"
 import { z } from "zod"
 
 export const roleBindingIdSchema = z.uuid().brand<"RoleBindingId">()

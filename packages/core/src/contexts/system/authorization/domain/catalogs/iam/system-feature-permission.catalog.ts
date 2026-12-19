@@ -1,4 +1,4 @@
-import { PermissionValue } from "@/contexts/system/authorization/domain/values/iam/permission.value"
+import { PermissionValue } from "@open-base/core/system/authorization/domain/values/iam/permission.value"
 
 /** Company roleから利用できる、System IAM最小核以外の機能権限。 */
 export const SystemFeaturePermission = Object.freeze({

@@ -1,16 +1,19 @@
 import { relations } from "drizzle-orm"
-import { companyAccountProfiles } from "@/database/schema/company/profile/profiles"
-import { companyOrganizations } from "@/database/schema/company/revision/journal"
-import { accountEmployeeLinks } from "@/database/schema/company/profile/account-employee-links"
-import { employees } from "@/database/schema/company/workforce/employee"
-import { employmentAttributes, employments } from "@/database/schema/company/employment/employment"
+import { companyAccountProfiles } from "@open-base/core/database/schema/company/profile/profiles"
+import { companyOrganizations } from "@open-base/core/database/schema/company/revision/journal"
+import { accountEmployeeLinks } from "@open-base/core/database/schema/company/profile/account-employee-links"
+import { employees } from "@open-base/core/database/schema/company/workforce/employee"
+import {
+  employmentAttributes,
+  employments,
+} from "@open-base/core/database/schema/company/employment/employment"
 import {
   organizationAssignmentPeriodVersions,
   organizationResponsibilityPeriodVersions,
   organizationUnitPeriodVersions,
   organizationUnits,
-} from "@/database/schema/company/organization/organization"
-import { systemAccounts } from "@/database/schema/system/identity/system-core"
+} from "@open-base/core/database/schema/company/organization/organization"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
 
 /**
  * Company が所有する table の Drizzle relations。上流 context の table への関係は、その table を参照できる

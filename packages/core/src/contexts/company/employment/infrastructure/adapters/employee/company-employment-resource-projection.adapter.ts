@@ -1,23 +1,23 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { employments } from "@/database/schema/company/employment/employment"
-import { employmentPeriodVersions } from "@/database/schema/company/employment/employment-periods"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { employments } from "@open-base/core/database/schema/company/employment/employment"
+import { employmentPeriodVersions } from "@open-base/core/database/schema/company/employment/employment-periods"
 import { sql } from "drizzle-orm"
-import { workforceChanges } from "@/database/statements/company/workforce/workforce-changes"
-import { lifecycleChanges } from "@/database/statements/company/personnel/lifecycle-changes"
-import { abortWhenPreviousStatementChangedNoRows } from "@/lib/database/abort-when-previous-statement-changed-no-rows"
+import { workforceChanges } from "@open-base/core/database/statements/company/workforce/workforce-changes"
+import { lifecycleChanges } from "@open-base/core/database/statements/company/personnel/lifecycle-changes"
+import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import {
   CompanyEmploymentResourceHistoryAdapter,
   type CompanyEmploymentResourceHistoryEntry,
-} from "@/contexts/company/employment/infrastructure/adapters/employee/company-employment-resource-history.adapter"
-import type { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
-import type { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { CompanyEmploymentResourceTimelineValue } from "@/contexts/company/employment/domain/values/company-employment-resource-timeline.value"
-import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
-import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
-import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
-import { ProposalDigestValue } from "@/contexts/system/workflow/domain/values/workflow/proposal-digest.value"
+} from "@open-base/core/company/employment/infrastructure/adapters/employee/company-employment-resource-history.adapter"
+import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
+import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { CompanyEmploymentResourceTimelineValue } from "@open-base/core/company/employment/domain/values/company-employment-resource-timeline.value"
+import { CompanyResourceValidationError } from "@open-base/core/company/kernel/domain/errors"
+import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
 import { z } from "zod"
-import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
+import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
 
 const date = z.string().refine(isCalendarDate)
 const periodRow = z.object({

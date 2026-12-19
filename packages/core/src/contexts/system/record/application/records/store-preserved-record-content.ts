@@ -1,13 +1,13 @@
-import { openStoreEncryptedAttachment } from "@/contexts/system/attachment/interface/operations/open-store-encrypted-attachment"
+import { openStoreEncryptedAttachment } from "@open-base/core/system/attachment/interface/operations/open-store-encrypted-attachment"
 import {
   RECORD_BINARY_CONTENT_TYPE,
   RECORD_CONTENT_MAX_SIZE,
-} from "@/contexts/system/attachment/domain/catalogs/records/record-payload-format.catalog"
-import type { AttachmentBytes } from "@/contexts/system/attachment/domain/definitions/attachments/attachment-bytes.definition"
-import { PreservedRecordSourceValue } from "@/contexts/system/record/domain/values/records/preserved-record-source.value"
-import { PreservedRecordPayloadValue } from "@/contexts/system/record/domain/values/records/preserved-record-payload.value"
-import type { SystemAttachmentStorageContext } from "@/contexts/system/identity/configuration/system-context"
-import type { SystemDatabaseContext } from "@/lib/database/execution-context"
+} from "@open-base/core/system/attachment/domain/catalogs/records/record-payload-format.catalog"
+import type { AttachmentBytes } from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-bytes.definition"
+import { PreservedRecordSourceValue } from "@open-base/core/system/record/domain/values/records/preserved-record-source.value"
+import { PreservedRecordPayloadValue } from "@open-base/core/system/record/domain/values/records/preserved-record-payload.value"
+import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/configuration/system-context"
+import type { SystemDatabaseContext } from "@open-base/core/lib/database/execution-context"
 
 type Context = SystemDatabaseContext & SystemAttachmentStorageContext
 

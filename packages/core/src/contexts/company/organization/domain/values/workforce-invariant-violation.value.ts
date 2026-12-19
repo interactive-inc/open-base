@@ -1,4 +1,4 @@
-import type { WorkforceInvariantCode } from "@/contexts/company/organization/domain/definitions/workforce-invariant.definition"
+import type { WorkforceInvariantCode } from "@open-base/core/company/organization/domain/definitions/workforce-invariant.definition"
 
 export class WorkforceInvariantViolationValue {
   constructor(

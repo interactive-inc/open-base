@@ -1,15 +1,15 @@
-import { OrganizationWorkforceChangeEntity } from "@/contexts/company/organization/domain/entities/organization-workforce-change.entity"
+import { OrganizationWorkforceChangeEntity } from "@open-base/core/company/organization/domain/entities/organization-workforce-change.entity"
 import {
   OrganizationStructureValue,
   type OrganizationUnitPeriod,
-} from "@/contexts/company/organization/domain/values/organization-structure.value"
+} from "@open-base/core/company/organization/domain/values/organization-structure.value"
 import {
   WorkforceScheduleEntity,
   type OrgAssignmentPeriod,
   type OrgResponsibilityPeriod,
-} from "@/contexts/company/organization/domain/entities/workforce-schedule.entity"
-import { OrganizationChangeValidationError } from "@/contexts/company/organization/domain/errors"
-import { validateWorkforceOrganization } from "@/contexts/company/organization/domain/policies/workforce-organization.policy"
+} from "@open-base/core/company/organization/domain/entities/workforce-schedule.entity"
+import { OrganizationChangeValidationError } from "@open-base/core/company/organization/domain/errors"
+import { validateWorkforceOrganization } from "@open-base/core/company/organization/domain/policies/workforce-organization.policy"
 
 type ChangePeriod = OrganizationUnitPeriod | OrgAssignmentPeriod | OrgResponsibilityPeriod
 

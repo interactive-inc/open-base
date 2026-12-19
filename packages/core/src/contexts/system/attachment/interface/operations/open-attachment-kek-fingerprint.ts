@@ -1,4 +1,4 @@
-import { AttachmentKekFingerprintAdapter } from "@/contexts/system/attachment/infrastructure/adapters/attachments/attachment-kek-fingerprint.adapter"
+import { AttachmentKekFingerprintAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-kek-fingerprint.adapter"
 
 export type AttachmentKekFingerprintPort = Pick<AttachmentKekFingerprintAdapter, "prepare">
 

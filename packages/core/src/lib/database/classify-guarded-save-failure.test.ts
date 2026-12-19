@@ -2,8 +2,8 @@ import { describe, expect, test } from "vitest"
 import {
   classifyGuardedSaveFailure,
   type GuardedSaveFailure,
-} from "@/lib/database/classify-guarded-save-failure"
-import { ConflictError, UnavailableError } from "@/lib/errors"
+} from "@open-base/core/lib/database/classify-guarded-save-failure"
+import { ConflictError, UnavailableError } from "@open-base/core/lib/errors"
 
 type Failure = GuardedSaveFailure<string>
 const guard = "check"

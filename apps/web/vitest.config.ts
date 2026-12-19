@@ -1,9 +1,7 @@
 import { defineConfig } from "vitest/config"
-import { resolve, sep } from "node:path"
+import { resolve } from "node:path"
 
 const webSource = resolve(import.meta.dirname, "src")
-const coreRoot = resolve(import.meta.dirname, "../../packages/core")
-const coreSource = resolve(coreRoot, "src")
 
 export default defineConfig({
   resolve: {
@@ -20,13 +18,7 @@ export default defineConfig({
       name: "project-paths",
       async resolveId(id, importer) {
         if (!id.startsWith("@/")) return
-        const fromCore = importer?.startsWith(coreRoot + sep) === true
-        const fromCoreTest = fromCore && /\.test(?:-support)?\.ts$/.test(importer ?? "")
-        const roots = fromCoreTest ? [coreSource, webSource] : fromCore ? [coreSource] : [webSource]
-        for (const root of roots) {
-          const hit = await this.resolve(resolve(root, id.slice(2)), importer, { skipSelf: true })
-          if (hit) return hit
-        }
+        return this.resolve(resolve(webSource, id.slice(2)), importer, { skipSelf: true })
       },
     },
   ],

@@ -1,4 +1,4 @@
-import { SystemCredentialIssuanceAuthorityAdapter } from "@/contexts/system/identity/infrastructure/adapters/identity/system-credential-issuance-authority.adapter"
+import { SystemCredentialIssuanceAuthorityAdapter } from "@open-base/core/system/identity/infrastructure/adapters/identity/system-credential-issuance-authority.adapter"
 
 export type SystemCredentialIssuanceAuthorityPort = Pick<
   SystemCredentialIssuanceAuthorityAdapter,

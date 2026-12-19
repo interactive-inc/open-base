@@ -1,10 +1,10 @@
-import { DecisionTaskCandidateEntity } from "@/contexts/system/workflow/domain/entities/decision-task-candidate.entity"
-import { DecisionTaskEntity } from "@/contexts/system/workflow/domain/entities/decision-task.entity"
-import type { SystemCaseEntity } from "@/contexts/system/workflow/domain/entities/system-case.entity"
-import { InvalidSystemWorkflowError } from "@/contexts/system/workflow/domain/errors"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import type { ProposalDigest } from "@/contexts/system/workflow/domain/schemas/workflow/system-case-reference.schema"
-import type { SystemDecisionTaskBundle } from "@/contexts/system/workflow/domain/definitions/workflow/system-decision-task-bundle.definition"
+import { DecisionTaskCandidateEntity } from "@open-base/core/system/workflow/domain/entities/decision-task-candidate.entity"
+import { DecisionTaskEntity } from "@open-base/core/system/workflow/domain/entities/decision-task.entity"
+import type { SystemCaseEntity } from "@open-base/core/system/workflow/domain/entities/system-case.entity"
+import { InvalidSystemWorkflowError } from "@open-base/core/system/workflow/domain/errors"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { ProposalDigest } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case-reference.schema"
+import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/definitions/workflow/system-decision-task-bundle.definition"
 
 export type StartSystemProcedureTaskCandidate = Readonly<{
   accountId: AccountId

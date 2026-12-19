@@ -1,4 +1,4 @@
-import { CompanyEmploymentResourceHistoryAdapter } from "@/contexts/company/employment/infrastructure/adapters/employee/company-employment-resource-history.adapter"
+import { CompanyEmploymentResourceHistoryAdapter } from "@open-base/core/company/employment/infrastructure/adapters/employee/company-employment-resource-history.adapter"
 
 export type CompanyEmploymentResourceHistoryPort = Pick<
   CompanyEmploymentResourceHistoryAdapter,

@@ -8,7 +8,7 @@
     "lib": ["ESNext"],
     "types": ["node", "@cloudflare/workers-types"],
     "paths": {
-      "@/*": ["./src/*", "../../packages/core/src/*"],
+      "@/*": ["./src/*"],
       "@tests/*": ["./tests/*"],
       "@system/test/*": ["./src/lib/system/test/*"]
     },

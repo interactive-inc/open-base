@@ -1,13 +1,13 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { SystemAuditEventEntity } from "@/contexts/system/audit/domain/entities/system-audit-event.entity"
-import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
-import { PrepareSystemAuditAppendInvariantAdapter } from "@/contexts/system/audit/infrastructure/adapters/audit/prepare-system-audit-append-invariant.adapter"
-import type { SystemD1Context } from "@/lib/database/execution-context"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { SystemAuditEventEntity } from "@open-base/core/system/audit/domain/entities/system-audit-event.entity"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
+import { PrepareSystemAuditAppendInvariantAdapter } from "@open-base/core/system/audit/infrastructure/adapters/audit/prepare-system-audit-append-invariant.adapter"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 import {
   DENIED_AUDIT_WINDOW_MILLISECONDS,
   DENIED_AUDIT_LIMIT_PER_WINDOW,
-} from "@/contexts/system/audit/domain/definitions/audit/denied-audit-limit.definition"
+} from "@open-base/core/system/audit/domain/definitions/audit/denied-audit-limit.definition"
 
 type Context = SystemD1Context
 

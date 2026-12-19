@@ -1,12 +1,12 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { InvalidateSystemPasswordResetChallengesAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/invalidate-system-password-reset-challenges.adapter"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { InvalidateSystemPasswordResetChallengesAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/invalidate-system-password-reset-challenges.adapter"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import {
   zIdentityId,
   type IdentityId,
-} from "@/contexts/system/identity/domain/schemas/identity/identity-id.schema"
-import type { SystemD1Context } from "@/lib/database/execution-context"
+} from "@open-base/core/system/identity/domain/schemas/identity/identity-id.schema"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 
 type ResetProps = Readonly<{
   actorAccountId: AccountId

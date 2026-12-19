@@ -1,13 +1,13 @@
-import { HistoryExceptionEntity } from "@/contexts/app/collection/domain/entities/history-exception.entity"
-import type { AppActor } from "@/contexts/app/collection/domain/definitions/command.definition"
+import { HistoryExceptionEntity } from "@open-base/core/app/collection/domain/entities/history-exception.entity"
+import type { AppActor } from "@open-base/core/app/collection/domain/definitions/command.definition"
 import {
   collectionEvents,
   collectionExceptionActions,
   collectionHistoryExceptions,
   collectionMigrationRows,
   collectionRecords,
-} from "@/database/schema/app/collection/collections"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+} from "@open-base/core/database/schema/app/collection/collections"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 
 const clock = sql`CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)`

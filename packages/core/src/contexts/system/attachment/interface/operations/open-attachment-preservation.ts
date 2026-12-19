@@ -1,4 +1,4 @@
-import { AttachmentPreservationRepository } from "@/contexts/system/attachment/infrastructure/repositories/attachments/attachment-preservation.repository"
+import { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachments/attachment-preservation.repository"
 
 export type AttachmentPreservationPort = Pick<
   AttachmentPreservationRepository,

@@ -1,11 +1,11 @@
-import { readSchemaSql } from "@/lib/database/schema.test-support"
+import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { SystemManagedJobRunnerAdapter } from "@/contexts/system/delivery/infrastructure/adapters/events/system-managed-job-runner.adapter"
-import { SystemDeliveryRepository } from "@/contexts/system/delivery/infrastructure/repositories/events/system-delivery.repository"
-import { SystemDeliveryEntity } from "@/contexts/system/delivery/domain/entities/system-delivery.entity"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { SystemManagedJobRunnerAdapter } from "@open-base/core/system/delivery/infrastructure/adapters/events/system-managed-job-runner.adapter"
+import { SystemDeliveryRepository } from "@open-base/core/system/delivery/infrastructure/repositories/events/system-delivery.repository"
+import { SystemDeliveryEntity } from "@open-base/core/system/delivery/domain/entities/system-delivery.entity"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 
 async function fixture(maxAttempts = 2) {
   const database = await createLocalD1Database({ schema: "" })

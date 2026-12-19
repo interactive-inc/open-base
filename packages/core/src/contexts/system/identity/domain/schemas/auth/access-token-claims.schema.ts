@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 
 export const ACCESS_TOKEN_TYPE = "at+jwt"
 

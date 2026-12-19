@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
-import { opportunityCatalogRevisions as opportunities } from "@/database/schema/commerce/opportunity/opportunities"
-import { batchGuard } from "@/lib/d1/batch-guard"
+import { opportunityCatalogRevisions as opportunities } from "@open-base/core/database/schema/commerce/opportunity/opportunities"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 
 export function requireOpenOpportunity(db: D1Database, id: string) {
   return batchGuard(

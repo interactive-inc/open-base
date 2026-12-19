@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import type { SystemAttachmentRow } from "@/database/schema/system/attachment/system-attachment"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { SystemAttachmentRow } from "@open-base/core/database/schema/system/attachment/system-attachment"
 
 type Context = SystemD1Context
 

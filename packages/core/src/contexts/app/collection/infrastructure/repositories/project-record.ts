@@ -1,12 +1,12 @@
-import type { AppRow } from "@/contexts/app/collection/domain/entities/app-change.entity"
-import type { CollectionDefinition } from "@/contexts/app/collection/domain/definitions/collection.definition"
+import type { AppRow } from "@open-base/core/app/collection/domain/entities/app-change.entity"
+import type { CollectionDefinition } from "@open-base/core/app/collection/domain/definitions/collection.definition"
 import {
   collectionEmployeeLinks,
   collectionRecordLinks,
   collectionRecords,
   collectionValues,
-} from "@/database/schema/app/collection/collections"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+} from "@open-base/core/database/schema/app/collection/collections"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 
 export function projectFields(collection: CollectionDefinition, row: AppRow) {

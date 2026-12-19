@@ -1,5 +1,5 @@
-import type { CompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/company-procedure-decision.policy"
-import { zApplicationWorkflow } from "@/contexts/company/organization/domain/definitions/company-procedure-workflow.definition"
+import type { CompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/company-procedure-decision.policy"
+import { zApplicationWorkflow } from "@open-base/core/company/organization/domain/definitions/company-procedure-workflow.definition"
 import { z } from "zod"
 
 const currentPolicy = z

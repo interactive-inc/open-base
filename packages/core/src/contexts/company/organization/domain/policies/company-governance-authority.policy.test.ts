@@ -1,8 +1,8 @@
 import { testDerivedId } from "@system/test/system-test-id.test-support"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { CompanyGovernanceAuthorityError } from "@/contexts/company/organization/domain/errors"
-import { resolveCompanyGovernanceAuthority } from "@/contexts/company/organization/domain/policies/company-governance-authority.policy"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { CompanyGovernanceAuthorityError } from "@open-base/core/company/organization/domain/errors"
+import { resolveCompanyGovernanceAuthority } from "@open-base/core/company/organization/domain/policies/company-governance-authority.policy"
 import { describe, expect, test } from "vitest"
 
 const asOf = restoreCalendarDate("2026-01-01")

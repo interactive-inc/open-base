@@ -1,7 +1,7 @@
 import {
   createSystemCaseId,
   systemCaseIdSchema,
-} from "@/contexts/system/workflow/domain/schemas/workflow/system-case.schema"
+} from "@open-base/core/system/workflow/domain/schemas/workflow/system-case.schema"
 import { describe, expect, test } from "vitest"
 
 describe("SystemCaseId", () => {

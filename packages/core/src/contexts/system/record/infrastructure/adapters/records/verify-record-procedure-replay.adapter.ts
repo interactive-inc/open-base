@@ -1,4 +1,4 @@
-import type { SystemD1Context } from "@/lib/database/execution-context"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 
 type Context = SystemD1Context
 

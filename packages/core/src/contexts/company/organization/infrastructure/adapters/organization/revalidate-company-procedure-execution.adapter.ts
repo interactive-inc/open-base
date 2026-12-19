@@ -1,20 +1,20 @@
-import { openSystemProposals } from "@/contexts/system/workflow/interface/operations/open-system-proposals"
-import { openRevalidateSystemExecutionAttestations } from "@/contexts/system/workflow/interface/operations/open-revalidate-system-execution-attestations"
-import { openEmployeeAccess } from "@/contexts/company/workforce/interface/operations/open-employee-access"
-import { openAccountEmployeeLinkRead } from "@/contexts/company/profile/interface/operations/open-account-employee-link-read"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
-import { parseCompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/parse-company-procedure-decision.policy"
+import { openSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { openRevalidateSystemExecutionAttestations } from "@open-base/core/system/workflow/interface/operations/open-revalidate-system-execution-attestations"
+import { openEmployeeAccess } from "@open-base/core/company/workforce/interface/operations/open-employee-access"
+import { openAccountEmployeeLinkRead } from "@open-base/core/company/profile/interface/operations/open-account-employee-link-read"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { parseCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/parse-company-procedure-decision.policy"
 import {
   CompanyForbiddenError,
   CompanyOperationError,
   CompanyUnexpectedError,
-} from "@/contexts/company/kernel/domain/errors"
-import { CompanyAuthoritySnapshotGuardAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-authority-snapshot-guard.adapter"
-import { RevalidateCompanyProcedureAuthorityAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/revalidate-company-procedure-authority.adapter"
-import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+} from "@open-base/core/company/kernel/domain/errors"
+import { CompanyAuthoritySnapshotGuardAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-authority-snapshot-guard.adapter"
+import { RevalidateCompanyProcedureAuthorityAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/revalidate-company-procedure-authority.adapter"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 
 type Context = CompanyContext
 type Input = Readonly<{

@@ -1,5 +1,5 @@
-import { InvalidBusinessDateError } from "@/contexts/company/kernel/domain/errors"
-import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
+import { InvalidBusinessDateError } from "@open-base/core/company/kernel/domain/errors"
+import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
 
 /** YYYY-MM-DD の翌暦日を UTC 基準で返す。 */
 export function nextCalendarDate(value: string): string | InvalidBusinessDateError {

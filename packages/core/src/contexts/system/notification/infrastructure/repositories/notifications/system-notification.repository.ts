@@ -1,17 +1,17 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import type { NotificationDeliveryEntity } from "@/contexts/system/notification/domain/entities/notification-delivery.entity"
-import type { NotificationDeliveryId } from "@/contexts/system/notification/domain/schemas/notifications/notification-delivery-id.schema"
-import type { NotificationDeliveryBatchValue } from "@/contexts/system/notification/domain/values/notifications/notification-delivery-batch.value"
-import type { NotificationMessageEntity } from "@/contexts/system/notification/domain/entities/notification-message.entity"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { toSystemNotificationDelivery } from "@/contexts/system/notification/infrastructure/repositories/notifications/lib/to-system-notification-delivery"
-import { toSystemNotificationMessage } from "@/contexts/system/notification/infrastructure/repositories/notifications/lib/to-system-notification-message"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { NotificationDeliveryEntity } from "@open-base/core/system/notification/domain/entities/notification-delivery.entity"
+import type { NotificationDeliveryId } from "@open-base/core/system/notification/domain/schemas/notifications/notification-delivery-id.schema"
+import type { NotificationDeliveryBatchValue } from "@open-base/core/system/notification/domain/values/notifications/notification-delivery-batch.value"
+import type { NotificationMessageEntity } from "@open-base/core/system/notification/domain/entities/notification-message.entity"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { toSystemNotificationDelivery } from "@open-base/core/system/notification/infrastructure/repositories/notifications/lib/to-system-notification-delivery"
+import { toSystemNotificationMessage } from "@open-base/core/system/notification/infrastructure/repositories/notifications/lib/to-system-notification-message"
 import {
   prepareSystemNotificationPublicationBatch,
   type SystemNotificationPublication,
-} from "@/contexts/system/notification/infrastructure/repositories/notifications/lib/prepare-system-notification-publication-batch"
+} from "@open-base/core/system/notification/infrastructure/repositories/notifications/lib/prepare-system-notification-publication-batch"
 
 const maximumPublicationPayloadBytes = 1_000_000
 

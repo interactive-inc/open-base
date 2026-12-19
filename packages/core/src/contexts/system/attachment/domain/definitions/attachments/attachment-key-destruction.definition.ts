@@ -1,4 +1,4 @@
-import type { AttachmentErasureScope } from "@/contexts/system/attachment/domain/schemas/attachments/attachment-erasure-request.schema"
+import type { AttachmentErasureScope } from "@open-base/core/system/attachment/domain/schemas/attachments/attachment-erasure-request.schema"
 
 /** 破棄範囲を今の保存状態で解決した結果。保全中の添付は破棄対象へ入れない。 */
 export type AttachmentErasureTargets = Readonly<{

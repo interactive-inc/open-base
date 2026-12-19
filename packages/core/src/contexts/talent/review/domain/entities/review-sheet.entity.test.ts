@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { ReviewSheetEntity } from "@/contexts/talent/review/domain/entities/review-sheet.entity"
+import { ReviewSheetEntity } from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
 
 const at = "2026-10-01T00:00:00.000Z"
 const goal = { id: crypto.randomUUID(), title: "目標", success_criteria: "完了条件", weight: 100 }

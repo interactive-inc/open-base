@@ -1,8 +1,8 @@
 import { z } from "zod"
-import { organizationProfileVersionSchema } from "@/contexts/company/organization/domain/definitions/organization-profile-version.definition"
-import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
-import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { organizationProfileVersionSchema } from "@open-base/core/company/organization/domain/definitions/organization-profile-version.definition"
+import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
+import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
 
 const schema = z
   .object({

@@ -1,16 +1,16 @@
 import {
   zSessionFamilyId,
   type SessionFamilyId,
-} from "@/contexts/system/identity/domain/schemas/auth/session-family-id.schema"
+} from "@open-base/core/system/identity/domain/schemas/auth/session-family-id.schema"
 import {
   zSessionId,
   type SessionId,
-} from "@/contexts/system/identity/domain/schemas/auth/session-id.schema"
+} from "@open-base/core/system/identity/domain/schemas/auth/session-id.schema"
 import {
   zSessionTokenHash,
   type SessionTokenHash,
-} from "@/contexts/system/identity/domain/schemas/auth/session-token-hash.schema"
-import { generateOpaqueToken } from "@/contexts/system/identity/lib/auth/generate-opaque-token"
+} from "@open-base/core/system/identity/domain/schemas/auth/session-token-hash.schema"
+import { generateOpaqueToken } from "@open-base/core/system/identity/lib/auth/generate-opaque-token"
 
 /** Web Cryptoで256-bit token・opaque ID・SHA-256 hashを生成するportable adapter。 */
 export class SystemSessionMaterialService {

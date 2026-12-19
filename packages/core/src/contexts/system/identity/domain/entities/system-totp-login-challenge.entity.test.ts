@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest"
-import { SystemTotpLoginChallengeEntity } from "@/contexts/system/identity/domain/entities/system-totp-login-challenge.entity"
-import { InvalidSystemTotpLoginChallengeError } from "@/contexts/system/identity/domain/errors"
+import { SystemTotpLoginChallengeEntity } from "@open-base/core/system/identity/domain/entities/system-totp-login-challenge.entity"
+import { InvalidSystemTotpLoginChallengeError } from "@open-base/core/system/identity/domain/errors"
 
 const accountId = "00000000-0000-4000-8000-000000000001"
 const challengeHash = "a".repeat(64)

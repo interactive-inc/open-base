@@ -1,6 +1,6 @@
-import type { EmployeeResourceAdoptionSnapshot } from "@/contexts/company/workforce/domain/values/employee-resource-adoption-snapshot.value"
-import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
-import { nextCalendarDate } from "@/contexts/company/kernel/domain/definitions/next-calendar-date.definition"
+import type { EmployeeResourceAdoptionSnapshot } from "@open-base/core/company/workforce/domain/values/employee-resource-adoption-snapshot.value"
+import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
+import { nextCalendarDate } from "@open-base/core/company/kernel/domain/definitions/next-calendar-date.definition"
 
 export type EmployeeResourceAdoptionTerminationInput = Readonly<{
   employmentId: string

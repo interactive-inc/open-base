@@ -1,12 +1,12 @@
-import type { ReviewContext } from "@/contexts/talent/review/configuration/review-context"
-import type { ReviewSheetEntity } from "@/contexts/talent/review/domain/entities/review-sheet.entity"
-import { ReviewError } from "@/contexts/talent/review/domain/errors"
-import { prepareSystemReadAuthorization } from "@/contexts/system/authorization/interface/operations/prepare-system-read-authorization"
-import { openCompanyEmployeeDirectory } from "@/contexts/company/workforce/interface/operations/open-company-employee-directory"
-import { prepareCompanyAuthoritySnapshotGuard } from "@/contexts/company/organization/interface/operations/prepare-company-authority-snapshot-guard"
-import { prepareSystemCaseReadGuard } from "@/contexts/system/workflow/interface/operations/prepare-system-case-read-guard"
-import { ReviewReadAuthorityAdapter } from "@/contexts/talent/review/infrastructure/adapters/review-read-authority.adapter"
-import { prepareSystemHumanOperationAuthorization } from "@/contexts/system/authorization/interface/operations/prepare-system-human-operation-authorization"
+import type { ReviewContext } from "@open-base/core/talent/review/configuration/review-context"
+import type { ReviewSheetEntity } from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
+import { ReviewError } from "@open-base/core/talent/review/domain/errors"
+import { prepareSystemReadAuthorization } from "@open-base/core/system/authorization/interface/operations/prepare-system-read-authorization"
+import { openCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { prepareCompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/operations/prepare-company-authority-snapshot-guard"
+import { prepareSystemCaseReadGuard } from "@open-base/core/system/workflow/interface/operations/prepare-system-case-read-guard"
+import { ReviewReadAuthorityAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-read-authority.adapter"
+import { prepareSystemHumanOperationAuthorization } from "@open-base/core/system/authorization/interface/operations/prepare-system-human-operation-authorization"
 
 export const REVIEW_COMPLETION_KEYS = [
   "performance-review.goals.approve",
