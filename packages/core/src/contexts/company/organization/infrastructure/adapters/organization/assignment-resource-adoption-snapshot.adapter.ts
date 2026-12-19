@@ -1,5 +1,12 @@
 import { AssignmentResourceAdoptionSnapshotValue } from "@/contexts/company/organization/domain/values/assignment-resource-adoption-snapshot.value"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { sql, type SQL } from "drizzle-orm"
+import { organizationLifecycleState } from "@/database/schema/company/organization/lifecycle"
+import {
+  organizationAssignmentPeriodVersions,
+  organizationChangeOperations,
+} from "@/database/schema/company/organization/organization"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 
 type Context = D1Database
 
@@ -11,10 +18,9 @@ export class AssignmentResourceAdoptionSnapshotAdapter {
 
   async find(employeeId: string): Promise<AssignmentResourceAdoptionSnapshotValue | null | Error> {
     try {
-      const row = await this.c
-        .prepare(this.query())
-        .bind(employeeId)
-        .first<{ snapshot_json: string }>()
+      const row = await toD1Statement(this.c, this.query(employeeId)).first<{
+        snapshot_json: string
+      }>()
       return row === null ? null : AssignmentResourceAdoptionSnapshotValue.create(row.snapshot_json)
     } catch (cause) {
       return new Error("failed to read assignment adoption snapshot", { cause })
@@ -22,19 +28,18 @@ export class AssignmentResourceAdoptionSnapshotAdapter {
   }
 
   prepareGuard(snapshot: AssignmentResourceAdoptionSnapshotValue): D1PreparedStatement {
-    return this.c
-      .prepare(
-        `SELECT CASE WHEN coalesce((${this.query()}), '') = ?2 THEN 1 ELSE json_extract('', '$') END`,
-      )
-      .bind(snapshot.props.value.employeeId, snapshot.props.sourceJson)
+    return toD1Statement(
+      this.c,
+      sql`SELECT CASE WHEN coalesce((${this.query(snapshot.props.value.employeeId)}), '') = ${snapshot.props.sourceJson} THEN 1 ELSE json_extract('', '$') END`,
+    )
   }
 
-  private query(): string {
-    return `SELECT json_object(
+  private query(employeeId: string): SQL {
+    return sql`SELECT json_object(
       'employeeId', employee.id,
-      'organizationRevision', (SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'),
-      'lifecycleRevision', (SELECT revision FROM company_organization_lifecycle_states WHERE id = 1),
-      'pendingOperations', (SELECT count(*) FROM company_organization_change_operations WHERE status = 'PENDING'),
+      'organizationRevision', (SELECT revision FROM company_organizations WHERE id = ${COMPANY_DEFAULT_ORGANIZATION_ID}),
+      'lifecycleRevision', (SELECT revision FROM ${organizationLifecycleState} WHERE id = 1),
+      'pendingOperations', (SELECT count(*) FROM ${organizationChangeOperations} WHERE status = 'PENDING'),
       'employeeOrganizationId', (SELECT organization_id FROM company_workforce_resource_bindings WHERE resource_type = 'employee' AND resource_id = employee.id),
       'publicAssignments', json((SELECT json_group_array(json(resource_json)) FROM (
         SELECT json_object(
@@ -50,7 +55,7 @@ export class AssignmentResourceAdoptionSnapshotAdapter {
         JOIN company_resource_revisions resource ON resource.organization_id = head.organization_id
           AND resource.resource_type = head.resource_type AND resource.resource_id = head.resource_id
         LEFT JOIN company_assignment_resource_bindings binding ON binding.resource_id = head.resource_id
-        WHERE head.organization_id = '${COMPANY_DEFAULT_ORGANIZATION_ID}' AND head.resource_type = 'assignment'
+        WHERE head.organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND head.resource_type = 'assignment'
           AND json_extract(head.attributes_json, '$.employeeId') = employee.id
         ORDER BY resource.resource_id, resource.revision
       ))),
@@ -65,11 +70,11 @@ export class AssignmentResourceAdoptionSnapshotAdapter {
           '$.evidenceReferencesJson', operation.evidence_references_json,
           '$.requestFingerprint', operation.request_fingerprint, '$.operationStatus', operation.status,
           '$.resourceId', binding.resource_id, '$.periodRevision', binding.period_revision) AS period_json
-        FROM company_organization_assignment_period_versions period
-        LEFT JOIN company_organization_change_operations operation ON operation.id = period.recorded_by_action_id
+        FROM ${organizationAssignmentPeriodVersions} period
+        LEFT JOIN ${organizationChangeOperations} operation ON operation.id = period.recorded_by_action_id
         LEFT JOIN company_assignment_period_bindings binding ON binding.period_id = period.period_id
         WHERE period.employee_id = employee.id ORDER BY period.period_id, period.revision
       )))
-    ) AS snapshot_json FROM company_employees employee WHERE employee.id = ?1`
+    ) AS snapshot_json FROM company_employees employee WHERE employee.id = ${employeeId}`
   }
 }

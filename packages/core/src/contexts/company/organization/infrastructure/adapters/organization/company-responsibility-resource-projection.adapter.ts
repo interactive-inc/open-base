@@ -14,6 +14,9 @@ import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definition
 import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
 import { z } from "zod"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { sql } from "drizzle-orm"
+import { organizationResponsibilityPeriodVersions } from "@/database/schema/company/organization/organization"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 
 const date = z.string().refine(isCalendarDate)
 const periodRow = z.object({
@@ -54,18 +57,18 @@ export class CompanyResponsibilityResourceProjectionAdapter {
       if (resource.organizationId !== COMPANY_DEFAULT_ORGANIZATION_ID)
         return new CompanyResourceValidationError("invalid_resource")
       const rows = await this.c.batch([
-        this.c
-          .prepare(
-            "SELECT organization_id, employee_id, employment_id, organization_unit_id, responsibility_type, responsibility_id, authority_scope_id, resource_revision FROM company_responsibility_resource_bindings WHERE resource_id = ?1",
-          )
-          .bind(resource.id),
-        this.c
-          .prepare(`SELECT period.*, binding.period_revision AS expected_revision
+        toD1Statement(
+          this.c,
+          sql`SELECT organization_id, employee_id, employment_id, organization_unit_id, responsibility_type, responsibility_id, authority_scope_id, resource_revision FROM company_responsibility_resource_bindings WHERE resource_id = ${resource.id}`,
+        ),
+        toD1Statement(
+          this.c,
+          sql`SELECT period.*, binding.period_revision AS expected_revision
           FROM company_responsibility_period_bindings binding
-          JOIN company_organization_responsibility_period_versions period ON period.period_id = binding.period_id
-          WHERE binding.resource_id = ?1 AND period.revision = (SELECT max(latest.revision) FROM company_organization_responsibility_period_versions latest WHERE latest.period_id = period.period_id)
-          ORDER BY period.period_id`)
-          .bind(resource.id),
+          JOIN ${organizationResponsibilityPeriodVersions} period ON period.period_id = binding.period_id
+          WHERE binding.resource_id = ${resource.id} AND period.revision = (SELECT max(latest.revision) FROM ${organizationResponsibilityPeriodVersions} latest WHERE latest.period_id = period.period_id)
+          ORDER BY period.period_id`,
+        ),
       ])
       if (rows.length !== 2 || rows.some((row) => !row.success))
         return new Error("failed to read responsibility projection snapshot")
@@ -189,18 +192,18 @@ export class CompanyResponsibilityResourceProjectionAdapter {
         final.set(period.periodId, { period, sourceRevision: next.sourceRevision })
       }
       bindings.push(
-        this.c
-          .prepare(
-            "UPDATE company_responsibility_resource_bindings SET resource_revision = ?2, recorded_at = ?3 WHERE resource_id = ?1",
-          )
-          .bind(resource.id, resource.revision, change.recordedAt),
+        toD1Statement(
+          this.c,
+          sql`UPDATE company_responsibility_resource_bindings SET resource_revision = ${resource.revision}, recorded_at = ${change.recordedAt} WHERE resource_id = ${resource.id}`,
+        ),
       )
       for (const entry of final.values()) {
         bindings.push(
-          this.c
-            .prepare(`INSERT INTO company_responsibility_period_bindings (period_id, resource_id, period_revision, source_revision)
-          VALUES (?1, ?2, ?3, ?4) ON CONFLICT (period_id) DO UPDATE SET period_revision = excluded.period_revision, source_revision = excluded.source_revision`)
-            .bind(entry.period.periodId, resource.id, entry.period.revision, entry.sourceRevision),
+          toD1Statement(
+            this.c,
+            sql`INSERT INTO company_responsibility_period_bindings (period_id, resource_id, period_revision, source_revision)
+          VALUES (${entry.period.periodId}, ${resource.id}, ${entry.period.revision}, ${entry.sourceRevision}) ON CONFLICT (period_id) DO UPDATE SET period_revision = excluded.period_revision, source_revision = excluded.source_revision`,
+          ),
         )
       }
     }

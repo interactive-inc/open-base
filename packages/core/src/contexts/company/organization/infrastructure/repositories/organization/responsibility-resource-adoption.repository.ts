@@ -22,6 +22,9 @@ import {
 import { drizzle } from "drizzle-orm/d1"
 import { z } from "zod"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { sql } from "drizzle-orm"
+import { companyOrganizationResourceBindings } from "@/database/schema/company/organization/resources"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 
 type Context = CompanyContext
 export type ResponsibilityResourceAdoptionResult = Readonly<{
@@ -103,18 +106,17 @@ export class ResponsibilityResourceAdoptionRepository {
     const responsibilities = await command.toResponsibilities(snapshot)
     if (responsibilities instanceof CompanyOperationError) return responsibilities
     if (responsibilities instanceof Error) return this.invalid(responsibilities)
-    const occupied = await database
-      .prepare(`SELECT 1 AS present FROM company_resource_heads
-      WHERE organization_id = '${COMPANY_DEFAULT_ORGANIZATION_ID}' AND resource_type = 'responsibility-assignment'
-        AND resource_id IN (SELECT value FROM json_each(?1)) LIMIT 1`)
-      .bind(
-        JSON.stringify(
-          responsibilities
-            .filter((entry) => entry.resource.revision === 1)
-            .map((entry) => entry.resource.id),
-        ),
-      )
-      .first()
+    const createdIds = JSON.stringify(
+      responsibilities
+        .filter((entry) => entry.resource.revision === 1)
+        .map((entry) => entry.resource.id),
+    )
+    const occupied = await toD1Statement(
+      database,
+      sql`SELECT 1 AS present FROM company_resource_heads
+      WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND resource_type = 'responsibility-assignment'
+        AND resource_id IN (SELECT value FROM json_each(${createdIds})) LIMIT 1`,
+    ).first()
     if (occupied !== null) return this.conflict()
     const first = responsibilities[0]
     if (first === undefined) return this.invalid(new Error("empty responsibility adoption"))
@@ -126,22 +128,22 @@ export class ResponsibilityResourceAdoptionRepository {
       employmentId: entry.period.employmentId,
       employeeId: entry.period.employeeId,
     }))
-    const missing = await database
-      .prepare(`SELECT requested.value FROM json_each(?1) requested WHERE NOT EXISTS (
+    const missing = await toD1Statement(
+      database,
+      sql`SELECT requested.value FROM json_each(${JSON.stringify(references)}) requested WHERE NOT EXISTS (
         SELECT 1 FROM company_resource_heads responsibility
         JOIN company_resource_heads scope ON scope.organization_id = responsibility.organization_id
-        JOIN company_organization_resource_bindings unit ON unit.organization_id = responsibility.organization_id
+        JOIN ${companyOrganizationResourceBindings} unit ON unit.organization_id = responsibility.organization_id
         JOIN company_workforce_resource_bindings employment ON employment.organization_id = responsibility.organization_id
-        WHERE responsibility.organization_id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'
+        WHERE responsibility.organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID}
           AND responsibility.resource_type = 'responsibility' AND responsibility.resource_id = json_extract(requested.value, '$.responsibilityId')
           AND json_extract(responsibility.attributes_json, '$.code') = json_extract(requested.value, '$.responsibilityType')
           AND scope.resource_type = 'authority-scope' AND scope.resource_id = json_extract(requested.value, '$.authorityScopeId')
           AND json_extract(scope.attributes_json, '$.scopeType') = 'organization-unit'
           AND json_extract(scope.attributes_json, '$.scopeId') = json_extract(requested.value, '$.organizationUnitId') AND unit.organization_unit_id = json_extract(requested.value, '$.organizationUnitId')
           AND employment.resource_type = 'employment' AND employment.resource_id = json_extract(requested.value, '$.employmentId') AND employment.employee_id = json_extract(requested.value, '$.employeeId')
-      ) LIMIT 1`)
-      .bind(JSON.stringify(references))
-      .first()
+      ) LIMIT 1`,
+    ).first()
     if (missing !== null)
       return this.invalid(new Error("responsibility definitions or source ownership do not match"))
     const change = OrganizationWorkforceChangeEntity.restore({
@@ -192,58 +194,29 @@ export class ResponsibilityResourceAdoptionRepository {
       if (!insertedResources.has(entry.resource.id)) {
         insertedResources.add(entry.resource.id)
         statements.push(
-          database
-            .prepare(`INSERT INTO company_responsibility_resource_bindings
+          toD1Statement(
+            database,
+            sql`INSERT INTO company_responsibility_resource_bindings
         (resource_id, organization_id, employee_id, employment_id, organization_unit_id, responsibility_type, responsibility_id, authority_scope_id, resource_revision, recorded_at)
-        VALUES (?1, '${COMPANY_DEFAULT_ORGANIZATION_ID}', ?2, ?3, ?4, ?5, ?6, ?7, ?9, ?8)`)
-            .bind(
-              entry.resource.id,
-              entry.period.employeeId,
-              entry.period.employmentId,
-              entry.period.organizationUnitId,
-              entry.period.responsibilityType,
-              entry.resource.readText("responsibilityId"),
-              entry.resource.readText("authorityScopeId"),
-              command.props.recordedAt,
-              entry.resource.revision,
-            ),
+        VALUES (${entry.resource.id}, ${COMPANY_DEFAULT_ORGANIZATION_ID}, ${entry.period.employeeId}, ${entry.period.employmentId}, ${entry.period.organizationUnitId}, ${entry.period.responsibilityType}, ${entry.resource.readText("responsibilityId")}, ${entry.resource.readText("authorityScopeId")}, ${entry.resource.revision}, ${command.props.recordedAt})`,
+          ),
         )
       }
       statements.push(
-        database
-          .prepare(
-            `INSERT INTO company_responsibility_period_bindings (period_id, resource_id, period_revision, source_revision) VALUES (?1, ?2, ?3, ?4)`,
-          )
-          .bind(
-            entry.period.periodId,
-            entry.resource.id,
-            entry.period.revision,
-            entry.resource.revision,
-          ),
+        toD1Statement(
+          database,
+          sql`INSERT INTO company_responsibility_period_bindings (period_id, resource_id, period_revision, source_revision) VALUES (${entry.period.periodId}, ${entry.resource.id}, ${entry.period.revision}, ${entry.resource.revision})`,
+        ),
       )
     }
     const organizationRevision = command.props.expectedRevision + changes.length
     statements.push(
-      database
-        .prepare(`INSERT INTO company_responsibility_resource_adoptions
+      toD1Statement(
+        database,
+        sql`INSERT INTO company_responsibility_resource_adoptions
       (command_id, operation_id, employee_id, fingerprint, actor_account_id, reason, expected_revision, organization_revision, observed_on, snapshot_digest, source_json, mappings_json, recorded_at, adopted_periods)
-      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)`)
-        .bind(
-          command.props.commandId,
-          change.operationId,
-          command.props.employeeId,
-          fingerprint,
-          command.props.actorAccountId,
-          command.props.reason,
-          command.props.expectedRevision,
-          organizationRevision,
-          command.props.observedOn,
-          snapshot.props.digest,
-          snapshot.props.sourceJson,
-          JSON.stringify(command.props.mappings),
-          command.props.recordedAt,
-          responsibilities.length,
-        ),
+      VALUES (${command.props.commandId}, ${change.operationId}, ${command.props.employeeId}, ${fingerprint}, ${command.props.actorAccountId}, ${command.props.reason}, ${command.props.expectedRevision}, ${organizationRevision}, ${command.props.observedOn}, ${snapshot.props.digest}, ${snapshot.props.sourceJson}, ${JSON.stringify(command.props.mappings)}, ${command.props.recordedAt}, ${responsibilities.length})`,
+      ),
       completed,
     )
     const results = await database.batch(statements)
@@ -261,11 +234,10 @@ export class ResponsibilityResourceAdoptionRepository {
     commandId: string,
     fingerprint: string,
   ): Promise<ResponsibilityResourceAdoptionResult | CompanyConflictError | null> {
-    const row = await this.c.env.DB.prepare(
-      `SELECT fingerprint, employee_id, organization_revision, adopted_periods FROM company_responsibility_resource_adoptions WHERE command_id = ?1`,
-    )
-      .bind(commandId)
-      .first()
+    const row = await toD1Statement(
+      this.c.env.DB,
+      sql`SELECT fingerprint, employee_id, organization_revision, adopted_periods FROM company_responsibility_resource_adoptions WHERE command_id = ${commandId}`,
+    ).first()
     if (row === null) return null
     const receipt = receiptSchema.parse(row)
     if (receipt.fingerprint !== fingerprint) return this.conflict()

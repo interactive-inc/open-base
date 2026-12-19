@@ -27,6 +27,12 @@ import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domai
 import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
 
 /** 期間と公開資源の ID は UUID の制約を満たす固定値にする。 */
+/** Drizzle が出す番号なしの `?` のうち、指定した順番の束縛位置だけを式に置き換える。 */
+function replaceParameter(sql: string, position: number, expression: string) {
+  let seen = 0
+  return sql.replace(/\?/g, (mark) => (++seen === position ? expression : mark))
+}
+
 const fixtureIds = {
   legacyOne: deterministicCompanyId("test-responsibility", "responsibility:legacy-one"),
   legacyTwo: deterministicCompanyId("test-responsibility", "responsibility:legacy-two"),
@@ -423,11 +429,11 @@ test.each([false, true])(
     }
     for (const replacement of [
       {
-        placeholder: "?12",
-        expression: `json_set(?12, '$[0].existingResourceId', '${fixtureIds.differentTarget}')`,
+        placeholder: 12,
+        expression: `json_set(?, '$[0].existingResourceId', '${fixtureIds.differentTarget}')`,
       },
-      { placeholder: "?12", expression: "json_remove(?12, '$[0].existingResourceId')" },
-      { placeholder: "?11", expression: "json_remove(?11, '$.publicResponsibilities')" },
+      { placeholder: 12, expression: "json_remove(?, '$[0].existingResourceId')" },
+      { placeholder: 11, expression: "json_remove(?, '$.publicResponsibilities')" },
     ]) {
       const prepare = f.database.prepare.bind(f.database)
       const interception = vi
@@ -435,7 +441,7 @@ test.each([false, true])(
         .mockImplementation((sql) =>
           prepare(
             sql.startsWith("INSERT INTO company_responsibility_resource_adoptions")
-              ? sql.replace(replacement.placeholder, replacement.expression)
+              ? replaceParameter(sql, replacement.placeholder, replacement.expression)
               : sql,
           ),
         )

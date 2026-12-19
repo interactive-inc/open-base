@@ -24,6 +24,12 @@ import { OrganizationUnitChangeStatementAdapter } from "@/contexts/company/organ
 import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { sql } from "drizzle-orm"
+import {
+  companyOrganizationResourceAdoptions,
+  companyOrganizationResourceBindings,
+} from "@/database/schema/company/organization/resources"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 
 type Context = Readonly<{ env: Readonly<{ DB: D1Database; COMPANY_TIME_ZONE?: string }> }>
 export type OrganizationResourceAdoptionResult = Readonly<{
@@ -179,28 +185,19 @@ export class OrganizationResourceAdoptionRepository {
       statements.push(...prepared.statements, prepared.commit)
     }
     statements.push(
-      this.c.env.DB.prepare(`INSERT INTO company_organization_resource_bindings
-      (organization_unit_id, organization_id, recorded_at) VALUES (?1, '${COMPANY_DEFAULT_ORGANIZATION_ID}', ?2)`).bind(
-        command.props.organizationUnitId,
-        command.props.recordedAt,
+      toD1Statement(
+        this.c.env.DB,
+        sql`INSERT INTO ${companyOrganizationResourceBindings}
+      (organization_unit_id, organization_id, recorded_at) VALUES (${command.props.organizationUnitId}, ${COMPANY_DEFAULT_ORGANIZATION_ID}, ${command.props.recordedAt})`,
       ),
     )
     const organizationRevision = command.props.expectedRevision + changes.length
     statements.push(
-      this.c.env.DB.prepare(`INSERT INTO company_organization_resource_adoptions
+      toD1Statement(
+        this.c.env.DB,
+        sql`INSERT INTO ${companyOrganizationResourceAdoptions}
       (command_id, organization_unit_id, fingerprint, actor_account_id, reason, expected_revision, organization_revision,
-       observed_on, snapshot_digest, source_json, recorded_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`).bind(
-        command.props.commandId,
-        command.props.organizationUnitId,
-        fingerprint,
-        command.props.actorAccountId,
-        command.props.reason,
-        command.props.expectedRevision,
-        organizationRevision,
-        command.props.observedOn,
-        snapshot.props.digest,
-        snapshot.props.sourceJson,
-        command.props.recordedAt,
+       observed_on, snapshot_digest, source_json, recorded_at) VALUES (${command.props.commandId}, ${command.props.organizationUnitId}, ${fingerprint}, ${command.props.actorAccountId}, ${command.props.reason}, ${command.props.expectedRevision}, ${organizationRevision}, ${command.props.observedOn}, ${snapshot.props.digest}, ${snapshot.props.sourceJson}, ${command.props.recordedAt})`,
       ),
     )
     await this.c.env.DB.batch(statements)
@@ -214,11 +211,10 @@ export class OrganizationResourceAdoptionRepository {
     commandId: string,
     fingerprint: string,
   ): Promise<OrganizationResourceAdoptionResult | CompanyConflictError | null> {
-    const row = await this.c.env.DB.prepare(
-      `SELECT fingerprint, organization_unit_id, organization_revision FROM company_organization_resource_adoptions WHERE command_id = ?1`,
-    )
-      .bind(commandId)
-      .first()
+    const row = await toD1Statement(
+      this.c.env.DB,
+      sql`SELECT fingerprint, organization_unit_id, organization_revision FROM ${companyOrganizationResourceAdoptions} WHERE command_id = ${commandId}`,
+    ).first()
     if (row === null) return null
     const receipt = receiptSchema.parse(row)
     if (receipt.fingerprint !== fingerprint) return this.conflict()
@@ -232,16 +228,15 @@ export class OrganizationResourceAdoptionRepository {
     organizationUnitId: string,
     changes: ReadonlyArray<CompanyChangeValue>,
   ): Promise<boolean> {
+    const resourceIds = JSON.stringify(
+      changes.flatMap((change) => change.resources.map((resource) => resource.id)),
+    )
     return (
-      (await this.c.env.DB.prepare(`SELECT 1 FROM company_resource_heads WHERE organization_id = '${COMPANY_DEFAULT_ORGANIZATION_ID}' AND resource_type = 'organization-unit'
-      AND (json_extract(attributes_json, '$.organizationUnitId') = ?1 OR resource_id IN (SELECT value FROM json_each(?2))) LIMIT 1`)
-        .bind(
-          organizationUnitId,
-          JSON.stringify(
-            changes.flatMap((change) => change.resources.map((resource) => resource.id)),
-          ),
-        )
-        .first()) !== null
+      (await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT 1 FROM company_resource_heads WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND resource_type = 'organization-unit'
+      AND (json_extract(attributes_json, '$.organizationUnitId') = ${organizationUnitId} OR resource_id IN (SELECT value FROM json_each(${resourceIds}))) LIMIT 1`,
+      ).first()) !== null
     )
   }
   private conflict(): CompanyConflictError {

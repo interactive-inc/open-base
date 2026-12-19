@@ -3,6 +3,8 @@ import { z } from "zod"
 import { OrganizationProfileValue } from "@/contexts/company/organization/domain/values/organization-profile.value"
 import { lifecycleSha256 } from "@/contexts/company/workforce/domain/definitions/lifecycle-sha256.definition"
 import { organizationProfileSnapshotSql } from "@/contexts/company/organization/infrastructure/adapters/organization/lib/organization-profile-snapshot-sql"
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 
 const sourceSchema = z.object({
   organizationId: z.string(),
@@ -41,10 +43,10 @@ export class D1OrganizationProfileAdapter {
     if (!z.string().date().safeParse(effectiveOn).success)
       return new Error("invalid company business date")
     try {
-      const sourceJson = await this.c
-        .prepare(organizationProfileSnapshotSql())
-        .bind(organizationId, effectiveOn)
-        .first<string>("source_json")
+      const sourceJson = await toD1Statement(
+        this.c,
+        organizationProfileSnapshotSql(organizationId, effectiveOn),
+      ).first<string>("source_json")
       if (sourceJson === null) return null
       const source = sourceSchema.parse(JSON.parse(sourceJson))
       if (source.profileCount > 1) return new Error("company profile identity is ambiguous")
@@ -90,14 +92,13 @@ export class D1OrganizationProfileAdapter {
     }
   }
   prepareGuard(profile: OrganizationProfileValue): D1PreparedStatement {
-    return this.c
-      .prepare(
-        `SELECT CASE WHEN (${organizationProfileSnapshotSql()}) = ?3 THEN 1 ELSE json_extract('', '$') END`,
-      )
-      .bind(
-        profile.props.version.organizationId,
-        profile.props.version.effectiveOn,
-        profile.props.sourceJson,
-      )
+    const snapshot = organizationProfileSnapshotSql(
+      profile.props.version.organizationId,
+      profile.props.version.effectiveOn,
+    )
+    return toD1Statement(
+      this.c,
+      sql`SELECT CASE WHEN (${snapshot}) = ${profile.props.sourceJson} THEN 1 ELSE json_extract('', '$') END`,
+    )
   }
 }

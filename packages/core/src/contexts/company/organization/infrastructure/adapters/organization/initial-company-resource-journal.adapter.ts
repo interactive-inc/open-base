@@ -14,6 +14,9 @@ import {
 import { drizzle } from "drizzle-orm/d1"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
+import { sql } from "drizzle-orm"
+import { companyOrganizationResourceBindings } from "@/database/schema/company/organization/resources"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 
 type Context = D1Database
 
@@ -193,31 +196,25 @@ export class InitialCompanyResourceJournalAdapter {
       closeOriginal,
       beginning: [
         ...beginning.statements,
-        this.c
-          .prepare(
-            `INSERT INTO company_organization_resource_bindings (organization_unit_id, organization_id, recorded_at) VALUES (?1, '${COMPANY_DEFAULT_ORGANIZATION_ID}', ?2)`,
-          )
-          .bind(root.organizationUnitId, write.recordedAt),
+        toD1Statement(
+          this.c,
+          sql`INSERT INTO ${companyOrganizationResourceBindings} (organization_unit_id, organization_id, recorded_at) VALUES (${root.organizationUnitId}, ${COMPANY_DEFAULT_ORGANIZATION_ID}, ${write.recordedAt})`,
+        ),
         beginning.commit,
       ],
       completion: [
         ...completion.statements,
-        this.c
-          .prepare(`INSERT INTO company_assignment_resource_bindings
+        toD1Statement(
+          this.c,
+          sql`INSERT INTO company_assignment_resource_bindings
           (resource_id, organization_id, employee_id, resource_revision, recorded_at)
-          VALUES (?1, '${COMPANY_DEFAULT_ORGANIZATION_ID}', ?2, 1, ?3)`)
-          .bind(
-            deterministicCompanyId("assignment", workforce.assignmentPeriodId),
-            workforce.employeeId,
-            write.recordedAt,
-          ),
-        this.c
-          .prepare(`INSERT INTO company_assignment_period_bindings
-          (period_id, resource_id, period_revision, source_revision) VALUES (?1, ?2, 1, 1)`)
-          .bind(
-            workforce.assignmentPeriodId,
-            deterministicCompanyId("assignment", workforce.assignmentPeriodId),
-          ),
+          VALUES (${deterministicCompanyId("assignment", workforce.assignmentPeriodId)}, ${COMPANY_DEFAULT_ORGANIZATION_ID}, ${workforce.employeeId}, 1, ${write.recordedAt})`,
+        ),
+        toD1Statement(
+          this.c,
+          sql`INSERT INTO company_assignment_period_bindings
+          (period_id, resource_id, period_revision, source_revision) VALUES (${workforce.assignmentPeriodId}, ${deterministicCompanyId("assignment", workforce.assignmentPeriodId)}, 1, 1)`,
+        ),
         ...responsibilities.bindings,
         completion.commit,
       ],

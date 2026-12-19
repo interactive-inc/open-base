@@ -14,6 +14,12 @@ import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domai
 import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
 
 /** 期間と公開資源の ID は UUID の制約を満たす固定値にする。 */
+/** Drizzle が出す番号なしの `?` のうち、指定した順番の束縛位置だけを式に置き換える。 */
+function replaceParameter(sql: string, position: number, expression: string) {
+  let seen = 0
+  return sql.replace(/\?/g, (mark) => (++seen === position ? expression : mark))
+}
+
 const fixtureIds = {
   legacyOne: deterministicCompanyId("test-assignment", "assignment:legacy-one"),
   legacyTwo: deterministicCompanyId("test-assignment", "assignment:legacy-two"),
@@ -287,14 +293,14 @@ test("既存の公開所属IDへ複数期間を接続し、証跡失敗と再送
   }
   for (const replacement of [
     {
-      placeholder: "?13",
-      sql: `json_set(?13, '$[0].existingResourceId', '${fixtureIds.differentTarget}')`,
+      placeholder: 13,
+      sql: `json_set(?, '$[0].existingResourceId', '${fixtureIds.differentTarget}')`,
     },
     {
-      placeholder: "?13",
-      sql: `json_insert(?13, '$[#]', json_object('periodId', '${fixtureIds.unknownPeriod}', 'existingResourceId', '${fixtureIds.unknownTarget}'))`,
+      placeholder: 13,
+      sql: `json_insert(?, '$[#]', json_object('periodId', '${fixtureIds.unknownPeriod}', 'existingResourceId', '${fixtureIds.unknownTarget}'))`,
     },
-    { placeholder: "?10", sql: "json_remove(?10, '$.publicAssignments')" },
+    { placeholder: 10, sql: "json_remove(?, '$.publicAssignments')" },
   ]) {
     const prepare = f.database.prepare.bind(f.database)
     const injected = vi
@@ -302,7 +308,7 @@ test("既存の公開所属IDへ複数期間を接続し、証跡失敗と再送
       .mockImplementation((sql) =>
         prepare(
           sql.startsWith("INSERT INTO company_assignment_resource_adoptions")
-            ? sql.replace(replacement.placeholder, replacement.sql)
+            ? replaceParameter(sql, replacement.placeholder, replacement.sql)
             : sql,
         ),
       )

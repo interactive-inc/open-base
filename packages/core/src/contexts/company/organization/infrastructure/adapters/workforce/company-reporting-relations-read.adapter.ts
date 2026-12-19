@@ -7,6 +7,8 @@ import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/
 import type { OrganizationalAuthorityReportingRelationEvidence } from "@/contexts/company/organization/domain/definitions/organizational-authority.definition"
 import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 
 type Context = D1Database
 
@@ -52,11 +54,10 @@ export class CompanyReportingRelationsReadAdapter implements CompanyReportingRel
 
   async readRevision(): ReturnType<CompanyReportingRelationsReadPort["readRevision"]> {
     try {
-      const revision = await this.c
-        .prepare(
-          `SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
-        )
-        .first<number>("revision")
+      const revision = await toD1Statement(
+        this.c,
+        sql`SELECT revision FROM company_organizations WHERE id = ${COMPANY_DEFAULT_ORGANIZATION_ID}`,
+      ).first<number>("revision")
       if (revision === null) return { ok: true, revision: 0 }
       if (!Number.isSafeInteger(revision) || revision < 0) {
         return { ok: false, cause: new Error("Company organization revision is invalid") }

@@ -14,6 +14,12 @@ import {
 } from "@/contexts/company/organization/interface/queries/attach-organization-periods"
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
 import { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
+import { sql } from "drizzle-orm"
+import {
+  organizationAssignmentPeriodVersions,
+  organizationResponsibilityPeriodVersions,
+} from "@/database/schema/company/organization/organization"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 
 type AssignmentRow = Omit<OrgAssignmentProjectionRow, "isVoid"> & Readonly<{ isVoid: number }>
 type ResponsibilityRow = Omit<OrgResponsibilityProjectionRow, "isVoid"> &
@@ -38,40 +44,39 @@ export class EmployeeLifecycleWorkforceAdapter implements WorkforceLifecycleRead
 
   async findByEmployeeId(employeeId: EmployeeId): Promise<WorkforceLifecycleReadPortResult> {
     try {
-      const exists = await this.c.env.DB.prepare("SELECT id FROM company_employees WHERE id = ?1")
-        .bind(employeeId)
-        .first<string>("id")
+      const exists = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT id FROM company_employees WHERE id = ${employeeId}`,
+      ).first<string>("id")
       if (exists === null) return { ok: true, schedule: null }
 
       const source = await new EmployeeLifecycleAdapter(this.c).loadSchedule(employeeId)
       if (source instanceof CompanyOperationError) return { ok: false, cause: source }
 
       const [assignments, responsibilities, baselineStates] = await Promise.all([
-        this.c.env.DB.prepare(
-          `SELECT period_id AS periodId, revision, employment_id AS employmentId,
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT period_id AS periodId, revision, employment_id AS employmentId,
                   employee_id AS employeeId, organization_unit_id AS organizationUnitId,
                   assignment_type AS assignmentType, position_title AS positionTitle,
                   manager_employee_id AS managerEmployeeId, starts_on AS startsOn,
                   ends_on AS endsOn, is_void AS isVoid,
                   recorded_by_action_id AS recordedByActionId, recorded_at AS recordedAt
-             FROM company_organization_assignment_period_versions
-             WHERE employee_id = ?1
+             FROM ${organizationAssignmentPeriodVersions}
+             WHERE employee_id = ${employeeId}
              ORDER BY period_id, revision`,
-        )
-          .bind(employeeId)
-          .all<AssignmentRow>(),
-        this.c.env.DB.prepare(
-          `SELECT period_id AS periodId, revision, employment_id AS employmentId,
+        ).all<AssignmentRow>(),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT period_id AS periodId, revision, employment_id AS employmentId,
                   employee_id AS employeeId, organization_unit_id AS organizationUnitId,
                   responsibility_type AS responsibilityType, starts_on AS startsOn,
                   ends_on AS endsOn, is_void AS isVoid,
                   recorded_by_action_id AS recordedByActionId, recorded_at AS recordedAt
-             FROM company_organization_responsibility_period_versions
-             WHERE employee_id = ?1
+             FROM ${organizationResponsibilityPeriodVersions}
+             WHERE employee_id = ${employeeId}
              ORDER BY period_id, revision`,
-        )
-          .bind(employeeId)
-          .all<ResponsibilityRow>(),
+        ).all<ResponsibilityRow>(),
         readWorkforceBaselineStates(this.c.env.DB),
       ])
       const baseSchedule = toWorkforceLifecycleSchedules([source])[0] ?? emptySchedule(employeeId)

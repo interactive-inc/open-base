@@ -25,6 +25,10 @@ import {
 import { drizzle } from "drizzle-orm/d1"
 import { z } from "zod"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { sql } from "drizzle-orm"
+import { organizationAssignmentPeriodVersions } from "@/database/schema/company/organization/organization"
+import { companyOrganizationResourceBindings } from "@/database/schema/company/organization/resources"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 
 type Context = CompanyContext
 export type AssignmentResourceAdoptionResult = Readonly<{
@@ -106,18 +110,17 @@ export class AssignmentResourceAdoptionRepository {
     const assignments = await command.toAssignments(snapshot)
     if (assignments instanceof CompanyOperationError) return assignments
     if (assignments instanceof Error) return this.invalid(assignments)
-    const occupied = await database
-      .prepare(`SELECT 1 AS present FROM company_resource_heads
-      WHERE organization_id = '${COMPANY_DEFAULT_ORGANIZATION_ID}' AND resource_type = 'assignment'
-        AND resource_id IN (SELECT value FROM json_each(?1)) LIMIT 1`)
-      .bind(
-        JSON.stringify(
-          assignments
-            .filter((entry) => entry.resource.revision === 1)
-            .map((entry) => entry.resource.id),
-        ),
-      )
-      .first()
+    const createdIds = JSON.stringify(
+      assignments
+        .filter((entry) => entry.resource.revision === 1)
+        .map((entry) => entry.resource.id),
+    )
+    const occupied = await toD1Statement(
+      database,
+      sql`SELECT 1 AS present FROM company_resource_heads
+      WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND resource_type = 'assignment'
+        AND resource_id IN (SELECT value FROM json_each(${createdIds})) LIMIT 1`,
+    ).first()
     if (occupied !== null) return this.conflict()
     const first = assignments[0]
     if (first === undefined) return this.invalid(new Error("empty assignment adoption"))
@@ -151,11 +154,10 @@ export class AssignmentResourceAdoptionRepository {
       return this.conflict()
     if (validation.kind === "invalid") return this.invalid(validation.error)
     if (validation.kind !== "valid") return this.unavailable(validation.cause)
-    const units = await database
-      .prepare(
-        `SELECT organization_unit_id FROM company_organization_resource_bindings WHERE organization_id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
-      )
-      .all<{ organization_unit_id: string }>()
+    const units = await toD1Statement(
+      database,
+      sql`SELECT organization_unit_id FROM ${companyOrganizationResourceBindings} WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID}`,
+    ).all<{ organization_unit_id: string }>()
     if (!units.success) return this.unavailable(new Error("organization bindings unavailable"))
     if (
       assignments.some(
@@ -172,11 +174,11 @@ export class AssignmentResourceAdoptionRepository {
       command.props.expectedRevision,
     )
     if (history instanceof Error) return this.unavailable(history)
-    const selected = await database
-      .prepare(`SELECT resource_id AS resourceId, employee_id AS employeeId, employment_id AS employmentId,
-      organization_unit_id AS organizationUnitId, assignment_type AS assignmentType FROM company_personnel_reporting_bindings WHERE employee_id = ?1`)
-      .bind(command.props.employeeId)
-      .all()
+    const selected = await toD1Statement(
+      database,
+      sql`SELECT resource_id AS resourceId, employee_id AS employeeId, employment_id AS employmentId,
+      organization_unit_id AS organizationUnitId, assignment_type AS assignmentType FROM company_personnel_reporting_bindings WHERE employee_id = ${command.props.employeeId}`,
+    ).all()
     if (!selected.success) return this.unavailable(new Error("reporting bindings unavailable"))
     const scopes = z
       .array(
@@ -200,19 +202,20 @@ export class AssignmentResourceAdoptionRepository {
       ...reporting.resources,
     ])
     if (timeline instanceof Error) return this.invalid(timeline)
-    const legacy = await database
-      .prepare(`SELECT period_id, employee_id AS employeeId, manager_employee_id AS managerEmployeeId,
-      organization_unit_id AS organizationUnitId, starts_on AS startsOn, ends_on AS endsOn FROM company_organization_assignment_period_versions period
+    const legacy = await toD1Statement(
+      database,
+      sql`SELECT period_id, employee_id AS employeeId, manager_employee_id AS managerEmployeeId,
+      organization_unit_id AS organizationUnitId, starts_on AS startsOn, ends_on AS endsOn FROM ${organizationAssignmentPeriodVersions} period
       WHERE is_void = 0 AND manager_employee_id IS NOT NULL AND revision = (SELECT max(latest.revision)
-        FROM company_organization_assignment_period_versions latest WHERE latest.period_id = period.period_id)`)
-      .all<{
-        period_id: string
-        employeeId: string
-        managerEmployeeId: string
-        organizationUnitId: string
-        startsOn: string
-        endsOn: string | null
-      }>()
+        FROM ${organizationAssignmentPeriodVersions} latest WHERE latest.period_id = period.period_id)`,
+    ).all<{
+      period_id: string
+      employeeId: string
+      managerEmployeeId: string
+      organizationUnitId: string
+      startsOn: string
+      endsOn: string | null
+    }>()
     if (!legacy.success) return this.unavailable(new Error("legacy reporting history unavailable"))
     if (
       timeline.hasManagementCycle(
@@ -244,65 +247,38 @@ export class AssignmentResourceAdoptionRepository {
       if (!insertedResources.has(entry.resource.id)) {
         insertedResources.add(entry.resource.id)
         statements.push(
-          database
-            .prepare(`INSERT INTO company_assignment_resource_bindings
+          toD1Statement(
+            database,
+            sql`INSERT INTO company_assignment_resource_bindings
           (resource_id, organization_id, employee_id, resource_revision, recorded_at)
-          VALUES (?1, '${COMPANY_DEFAULT_ORGANIZATION_ID}', ?2, ?3, ?4)`)
-            .bind(
-              entry.resource.id,
-              command.props.employeeId,
-              entry.resource.revision,
-              command.props.recordedAt,
-            ),
+          VALUES (${entry.resource.id}, ${COMPANY_DEFAULT_ORGANIZATION_ID}, ${command.props.employeeId}, ${entry.resource.revision}, ${command.props.recordedAt})`,
+          ),
         )
       }
       statements.push(
-        database
-          .prepare(`INSERT INTO company_assignment_period_bindings
-        (period_id, resource_id, period_revision, source_revision) VALUES (?1, ?2, ?3, ?4)`)
-          .bind(
-            entry.period.periodId,
-            entry.resource.id,
-            entry.period.revision,
-            entry.resource.revision,
-          ),
+        toD1Statement(
+          database,
+          sql`INSERT INTO company_assignment_period_bindings
+        (period_id, resource_id, period_revision, source_revision) VALUES (${entry.period.periodId}, ${entry.resource.id}, ${entry.period.revision}, ${entry.resource.revision})`,
+        ),
       )
     }
     statements.push(
-      database
-        .prepare(`INSERT INTO company_assignment_resource_adoptions
+      toD1Statement(
+        database,
+        sql`INSERT INTO company_assignment_resource_adoptions
       (command_id, employee_id, fingerprint, actor_account_id, reason, expected_revision, organization_revision, observed_on, snapshot_digest, source_json, recorded_at, adopted_periods, mappings_json)
-      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)`)
-        .bind(
-          command.props.commandId,
-          command.props.employeeId,
-          fingerprint,
-          command.props.actorAccountId,
-          command.props.reason,
-          command.props.expectedRevision,
-          organizationRevision,
-          command.props.observedOn,
-          snapshot.props.digest,
-          snapshot.props.sourceJson,
-          command.props.recordedAt,
-          assignments.length,
-          JSON.stringify(command.props.mappings ?? []),
-        ),
+      VALUES (${command.props.commandId}, ${command.props.employeeId}, ${fingerprint}, ${command.props.actorAccountId}, ${command.props.reason}, ${command.props.expectedRevision}, ${organizationRevision}, ${command.props.observedOn}, ${snapshot.props.digest}, ${snapshot.props.sourceJson}, ${command.props.recordedAt}, ${assignments.length}, ${JSON.stringify(command.props.mappings ?? [])})`,
+      ),
     )
     for (const scope of reporting.scopes) {
       statements.push(
-        database
-          .prepare(`INSERT INTO company_personnel_reporting_bindings
+        toD1Statement(
+          database,
+          sql`INSERT INTO company_personnel_reporting_bindings
         (resource_id, employee_id, employment_id, organization_unit_id, assignment_type, recorded_by_adoption_id)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6)`)
-          .bind(
-            scope.resourceId,
-            scope.employeeId,
-            scope.employmentId,
-            scope.organizationUnitId,
-            scope.assignmentType,
-            command.props.commandId,
-          ),
+        VALUES (${scope.resourceId}, ${scope.employeeId}, ${scope.employmentId}, ${scope.organizationUnitId}, ${scope.assignmentType}, ${command.props.commandId})`,
+        ),
       )
     }
     statements.push(completed)
@@ -319,11 +295,10 @@ export class AssignmentResourceAdoptionRepository {
     commandId: string,
     fingerprint: string,
   ): Promise<AssignmentResourceAdoptionResult | CompanyConflictError | null> {
-    const row = await this.c.env.DB.prepare(
-      `SELECT fingerprint, employee_id, organization_revision, adopted_periods FROM company_assignment_resource_adoptions WHERE command_id = ?1`,
-    )
-      .bind(commandId)
-      .first()
+    const row = await toD1Statement(
+      this.c.env.DB,
+      sql`SELECT fingerprint, employee_id, organization_revision, adopted_periods FROM company_assignment_resource_adoptions WHERE command_id = ${commandId}`,
+    ).first()
     if (row === null) return null
     const receipt = receiptSchema.parse(row)
     if (receipt.fingerprint !== fingerprint) return this.conflict()

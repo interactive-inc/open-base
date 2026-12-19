@@ -17,13 +17,17 @@ import {
 } from "@/contexts/company/kernel/domain/errors"
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
 import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import { sql } from "drizzle-orm"
+import { organizationLifecycleState } from "@/database/schema/company/organization/lifecycle"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 
 async function readOrganizationRevision(
   c: CompanyContext,
 ): Promise<number | CompanyOperationError> {
   try {
-    const revision = await c.env.DB.prepare(
-      "SELECT revision FROM company_organization_lifecycle_states WHERE id = 1",
+    const revision = await toD1Statement(
+      c.env.DB,
+      sql`SELECT revision FROM ${organizationLifecycleState} WHERE id = 1`,
     ).first<number>("revision")
 
     return revision === null

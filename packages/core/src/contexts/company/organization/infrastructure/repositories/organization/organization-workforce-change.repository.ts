@@ -9,6 +9,12 @@ import {
 } from "@/contexts/company/kernel/domain/errors"
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
 import { OrganizationUnitReadAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
+import { sql } from "drizzle-orm"
+import {
+  organizationChangeOperations,
+  organizationUnitPeriodVersions,
+} from "@/database/schema/company/organization/organization"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 
 function writeError(cause: unknown): CompanyOperationError {
   const message = cause instanceof Error ? cause.message : String(cause)
@@ -61,21 +67,20 @@ export class OrganizationWorkforceChangeRepository {
     props: FindCompletedOrganizationUnitChangeProps,
   ): Promise<CompletedOrganizationUnitChange | null | CompanyOperationError> {
     try {
-      const existing = await this.c.env.DB.prepare(
-        `SELECT operation.resulting_revision, operation.status, operation.request_fingerprint,
+      const existing = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT operation.resulting_revision, operation.status, operation.request_fingerprint,
                 period.organization_unit_id
-           FROM company_organization_change_operations AS operation
-           LEFT JOIN company_organization_unit_period_versions AS period
+           FROM ${organizationChangeOperations} AS operation
+           LEFT JOIN ${organizationUnitPeriodVersions} AS period
              ON period.recorded_by_action_id = operation.id
-          WHERE operation.id = ?1`,
-      )
-        .bind(props.operationId)
-        .first<{
-          resulting_revision: number
-          status: "PENDING" | "COMPLETED"
-          request_fingerprint: string
-          organization_unit_id: string | null
-        }>()
+          WHERE operation.id = ${props.operationId}`,
+      ).first<{
+        resulting_revision: number
+        status: "PENDING" | "COMPLETED"
+        request_fingerprint: string
+        organization_unit_id: string | null
+      }>()
       if (existing === null) return null
       if (
         existing.status !== "COMPLETED" ||

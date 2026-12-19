@@ -12,6 +12,9 @@ import { D1OrganizationProfileAdapter } from "@/contexts/company/organization/in
 import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
 import { lifecycleSha256 } from "@/contexts/company/workforce/domain/definitions/lifecycle-sha256.definition"
 import { drizzle } from "drizzle-orm/d1"
+import { sql } from "drizzle-orm"
+import { companyProfileChangeReceipts } from "@/database/schema/company/organization/receipts"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 
 type Context = D1Database
 type Result = Readonly<{ organizationRevision: number; replayed: boolean }>
@@ -92,18 +95,16 @@ export class OrganizationProfileChangeRepository {
     const statements = [
       profiles.prepareGuard(profile),
       ...journal.statements,
-      new OrganizationReceiptsAdapter(this.c)
-        .prepareRecordProfileChange()
-        .bind(
-          input.version.organizationId,
-          input.commandId,
-          fingerprint,
-          input.actorAccountId,
-          organizationRevision,
-          declaration,
-          profile.props.sourceJson,
-          input.recordedAt,
-        ),
+      new OrganizationReceiptsAdapter(this.c).prepareRecordProfileChange({
+        organizationId: input.version.organizationId,
+        commandId: input.commandId,
+        fingerprint,
+        actorAccountId: input.actorAccountId,
+        organizationRevision,
+        declarationJson: declaration,
+        sourceJson: profile.props.sourceJson,
+        recordedAt: input.recordedAt,
+      }),
       journal.commit,
     ]
     const results = await this.c.batch(statements)
@@ -115,14 +116,14 @@ export class OrganizationProfileChangeRepository {
     command: OrganizationProfileChangeEntity,
     fingerprint: string,
   ): Promise<Result | CompanyConflictError | null> {
-    const row = await this.c
-      .prepare(`SELECT profile.fingerprint, profile.organization_revision
+    const row = await toD1Statement(
+      this.c,
+      sql`SELECT profile.fingerprint, profile.organization_revision
       FROM company_command_receipts AS command
-      LEFT JOIN company_profile_change_receipts AS profile
+      LEFT JOIN ${companyProfileChangeReceipts} AS profile
         ON profile.organization_id = command.organization_id AND profile.command_id = command.command_id
-      WHERE command.organization_id = ?1 AND command.command_id = ?2`)
-      .bind(command.props.version.organizationId, command.props.commandId)
-      .first()
+      WHERE command.organization_id = ${command.props.version.organizationId} AND command.command_id = ${command.props.commandId}`,
+    ).first()
     if (row === null) return null
     const receipt = receiptSchema.parse(row)
     if (receipt.fingerprint !== fingerprint || receipt.organization_revision === null)

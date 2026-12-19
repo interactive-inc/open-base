@@ -396,12 +396,17 @@ describe("organization resources and the company period records", () => {
     const interception = vi.spyOn(f.database, "prepare").mockImplementation((sql) => {
       const statement = prepare(sql)
       if (
-        sql.startsWith("SELECT organization_unit_id FROM company_organization_resource_bindings")
+        sql.startsWith('SELECT organization_unit_id FROM "company_organization_resource_bindings"')
       ) {
-        const all = statement.all.bind(statement)
-        vi.spyOn(statement, "all").mockImplementation(async () =>
-          Object.defineProperty({ ...(await all()), results: [] }, "success", { value: false }),
-        )
+        const bind = statement.bind.bind(statement)
+        vi.spyOn(statement, "bind").mockImplementation((...values) => {
+          const bound = bind(...values)
+          const all = bound.all.bind(bound)
+          vi.spyOn(bound, "all").mockImplementation(async () =>
+            Object.defineProperty({ ...(await all()), results: [] }, "success", { value: false }),
+          )
+          return bound
+        })
       }
       return statement
     })

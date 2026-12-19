@@ -1,17 +1,51 @@
+import { sql } from "drizzle-orm"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import {
+  companyBootstrapReceipts,
+  companyProfileChangeReceipts,
+} from "@/database/schema/company/organization/receipts"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+
+type ProfileChangeReceipt = Readonly<{
+  organizationId: string
+  commandId: string
+  fingerprint: string
+  actorAccountId: string
+  organizationRevision: number
+  declarationJson: string
+  sourceJson: string
+  recordedAt: number
+}>
+type BootstrapReceipt = Readonly<{
+  commandId: string
+  actorAccountId: string
+  fingerprint: string
+  employeeId: string
+  declarationJson: string
+  sourceJson: string
+  recordedAt: number
+}>
 
 /** 会社の初期構築と基本情報更新の再送照合用に、同じバッチへ記録する。 */
 export class OrganizationReceiptsAdapter {
   constructor(private readonly c: D1Database) {}
-  prepareRecordProfileChange(): D1PreparedStatement {
-    return this.c.prepare(`INSERT INTO company_profile_change_receipts
+  prepareRecordProfileChange(receipt: ProfileChangeReceipt): D1PreparedStatement {
+    return toD1Statement(
+      this.c,
+      sql`INSERT INTO ${companyProfileChangeReceipts}
         (organization_id, command_id, fingerprint, actor_account_id, organization_revision, declaration_json, source_json, recorded_at)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)`)
+        VALUES (${receipt.organizationId}, ${receipt.commandId}, ${receipt.fingerprint}, ${receipt.actorAccountId},
+          ${receipt.organizationRevision}, ${receipt.declarationJson}, ${receipt.sourceJson}, ${receipt.recordedAt})`,
+    )
   }
 
-  prepareRecordBootstrapReceipt(): D1PreparedStatement {
-    return this.c.prepare(`INSERT INTO company_bootstrap_receipts
+  prepareRecordBootstrapReceipt(receipt: BootstrapReceipt): D1PreparedStatement {
+    return toD1Statement(
+      this.c,
+      sql`INSERT INTO ${companyBootstrapReceipts}
         (command_id, organization_id, actor_account_id, fingerprint, employee_id, organization_revision, declaration_json, source_json, recorded_at)
-        VALUES (?1, '${COMPANY_DEFAULT_ORGANIZATION_ID}', ?2, ?3, ?4, 3, ?5, ?6, ?7)`)
+        VALUES (${receipt.commandId}, ${COMPANY_DEFAULT_ORGANIZATION_ID}, ${receipt.actorAccountId}, ${receipt.fingerprint},
+          ${receipt.employeeId}, 3, ${receipt.declarationJson}, ${receipt.sourceJson}, ${receipt.recordedAt})`,
+    )
   }
 }

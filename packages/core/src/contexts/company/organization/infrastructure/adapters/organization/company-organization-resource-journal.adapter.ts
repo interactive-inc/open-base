@@ -10,6 +10,9 @@ import {
 import { validateCompanyOrganizationChange } from "@/contexts/company/organization/domain/policies/company-organization.policy"
 import { drizzle } from "drizzle-orm/d1"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { sql } from "drizzle-orm"
+import { companyOrganizationResourceBindings } from "@/database/schema/company/organization/resources"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 
 type Context = D1Database
 
@@ -29,11 +32,10 @@ export class CompanyOrganizationResourceJournalAdapter {
       )
     if (change.unitPeriods.length === 0) return []
     try {
-      const bindings = await this.c
-        .prepare(
-          `SELECT organization_unit_id FROM company_organization_resource_bindings WHERE organization_id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
-        )
-        .all<{ organization_unit_id: string }>()
+      const bindings = await toD1Statement(
+        this.c,
+        sql`SELECT organization_unit_id FROM ${companyOrganizationResourceBindings} WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID}`,
+      ).all<{ organization_unit_id: string }>()
       if (!bindings.success)
         return new CompanyUnavailableError(
           "公開組織の接続台帳を参照できません",
@@ -126,10 +128,11 @@ export class CompanyOrganizationResourceJournalAdapter {
         ...[...newIds]
           .filter((id) => connected.has(id))
           .map((id) =>
-            this.c
-              .prepare(`INSERT INTO company_organization_resource_bindings
-        (organization_unit_id, organization_id, recorded_at) VALUES (?1, '${COMPANY_DEFAULT_ORGANIZATION_ID}', ?2)`)
-              .bind(id, change.recordedAt),
+            toD1Statement(
+              this.c,
+              sql`INSERT INTO ${companyOrganizationResourceBindings}
+        (organization_unit_id, organization_id, recorded_at) VALUES (${id}, ${COMPANY_DEFAULT_ORGANIZATION_ID}, ${change.recordedAt})`,
+            ),
           ),
         journal.commit,
       ]

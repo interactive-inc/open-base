@@ -14,6 +14,10 @@ import {
 import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
 import { drizzle } from "drizzle-orm/d1"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { sql } from "drizzle-orm"
+import { organizationUnits } from "@/database/schema/company/organization/organization"
+import { companyOrganizationResourceBindings } from "@/database/schema/company/organization/resources"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 
 type Context = D1Database
 export type PreparedCompanyOrganizationProjection = Readonly<{
@@ -81,12 +85,12 @@ export class CompanyOrganizationResourceProjectionAdapter {
       periods.push({ ...period, recordedByActionId: operationId, recordedAt: change.recordedAt })
     }
     const ids = [...new Set(periods.map((period) => period.organizationUnitId))]
-    const existing = await this.c
-      .prepare(`SELECT unit.id, binding.organization_id FROM company_organization_units AS unit
-      LEFT JOIN company_organization_resource_bindings AS binding ON binding.organization_unit_id = unit.id
-      WHERE unit.id IN (SELECT value FROM json_each(?1))`)
-      .bind(JSON.stringify(ids))
-      .all<{ id: string; organization_id: string | null }>()
+    const existing = await toD1Statement(
+      this.c,
+      sql`SELECT unit.id, binding.organization_id FROM ${organizationUnits} AS unit
+      LEFT JOIN ${companyOrganizationResourceBindings} AS binding ON binding.organization_unit_id = unit.id
+      WHERE unit.id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
+    ).all<{ id: string; organization_id: string | null }>()
     if (!existing.success) return new Error("organization bindings unavailable")
     if (existing.results.some((unit) => unit.organization_id !== COMPANY_DEFAULT_ORGANIZATION_ID))
       return new CompanyResourceValidationError("invalid_organization")
@@ -155,10 +159,11 @@ export class CompanyOrganizationResourceProjectionAdapter {
       statements: [
         ...statements.slice(withdrawalCount + 1, -1),
         ...newIds.map((id) =>
-          this.c
-            .prepare(`INSERT INTO company_organization_resource_bindings
-      (organization_unit_id, organization_id, recorded_at) VALUES (?1, '${COMPANY_DEFAULT_ORGANIZATION_ID}', ?2)`)
-            .bind(id, change.recordedAt),
+          toD1Statement(
+            this.c,
+            sql`INSERT INTO ${companyOrganizationResourceBindings}
+      (organization_unit_id, organization_id, recorded_at) VALUES (${id}, ${COMPANY_DEFAULT_ORGANIZATION_ID}, ${change.recordedAt})`,
+          ),
         ),
         ...assignmentProjection.bindings,
         ...responsibilityProjection.bindings,

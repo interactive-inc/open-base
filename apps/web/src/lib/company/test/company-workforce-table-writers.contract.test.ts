@@ -36,7 +36,7 @@ test("従業員、雇用、対応の表へ書く製品のコードを、投影�
 })
 
 const WRITES_ORGANIZATION_PERIOD =
-  /(?:INSERT(?:\s+OR\s+[A-Z]+)?\s+INTO|UPDATE|DELETE\s+FROM)\s+company_organization_(?:assignment|responsibility)_period_versions\b/u
+  /(?:INSERT(?:\s+OR\s+[A-Z]+)?\s+INTO|UPDATE|DELETE\s+FROM)\s+(?:company_organization_(?:assignment|responsibility)_period_versions\b|\$\{organization(?:Assignment|Responsibility)PeriodVersions\})/u
 
 /**
  * 所属と責務の期間は、人事発令と組織変更が同じ変更の計算結果から、公開 resource と同じ batch で書く。

@@ -1,4 +1,6 @@
 import { z } from "zod"
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { CompanySnapshotRevisionError } from "@/contexts/company/kernel/domain/errors"
 import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
 import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
@@ -37,8 +39,9 @@ export class GradeAssignmentHistoryRepository {
 
   async find(props: Props) {
     try {
-      const row = await this.c
-        .prepare(`
+      const row = await toD1Statement(
+        this.c,
+        sql`
         SELECT o.revision AS current_revision,
           (SELECT json_group_array(json(entry)) FROM (
             SELECT json_object(
@@ -52,22 +55,15 @@ export class GradeAssignmentHistoryRepository {
               'reason', reason, 'recordedAt', recorded_at
             ) AS entry
             FROM company_resource_revisions
-            WHERE organization_id = ?1 AND resource_type = 'grade-assignment'
-              AND json_extract(attributes_json, '$.employeeId') = ?2
-              AND organization_revision <= ?3
+            WHERE organization_id = ${props.organizationId} AND resource_type = 'grade-assignment'
+              AND json_extract(attributes_json, '$.employeeId') = ${props.employeeId}
+              AND organization_revision <= ${props.organizationRevision}
             ORDER BY organization_revision, resource_id, revision
-            LIMIT ?4 OFFSET ?5
+            LIMIT ${props.limit + 1} OFFSET ${props.offset}
           )) AS history_json
-        FROM company_organizations o WHERE o.id = ?1
-      `)
-        .bind(
-          props.organizationId,
-          props.employeeId,
-          props.organizationRevision,
-          props.limit + 1,
-          props.offset,
-        )
-        .first<{ current_revision: number; history_json: string }>()
+        FROM company_organizations o WHERE o.id = ${props.organizationId}
+      `,
+      ).first<{ current_revision: number; history_json: string }>()
       if (row === null || props.organizationRevision > row.current_revision)
         return new CompanySnapshotRevisionError()
       const parsed = z.array(revisionSchema).safeParse(JSON.parse(row.history_json))

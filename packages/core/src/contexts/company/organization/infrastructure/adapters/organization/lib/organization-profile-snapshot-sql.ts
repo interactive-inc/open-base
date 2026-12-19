@@ -1,6 +1,8 @@
+import { sql, type SQL } from "drizzle-orm"
+
 /** 会社版、公開profileの有効な訂正、移行前の会社情報を一つのsnapshotに固定する。 */
-export function organizationProfileSnapshotSql(): string {
-  return `SELECT json_object(
+export function organizationProfileSnapshotSql(organizationId: string, effectiveOn: string): SQL {
+  return sql`SELECT json_object(
     'organizationId', organization.id, 'organizationRevision', organization.revision,
     'legacyName', organization.name, 'legacyRepresentativeName', organization.representative_name,
     'legacyUpdatedAt', organization.updated_at,
@@ -15,7 +17,7 @@ export function organizationProfileSnapshotSql(): string {
     AND effective.revision = (SELECT resource.revision FROM company_resource_revisions resource
       WHERE resource.organization_id = organization.id AND resource.resource_type = 'company-profile'
         AND resource.resource_id = head.resource_id AND resource.organization_revision <= organization.revision
-        AND resource.effective_from <= ?2
+        AND resource.effective_from <= ${effectiveOn}
         AND NOT EXISTS (SELECT 1 FROM company_resource_revisions newer
           WHERE newer.organization_id = resource.organization_id
             AND newer.resource_type = resource.resource_type AND newer.resource_id = resource.resource_id
@@ -28,5 +30,5 @@ export function organizationProfileSnapshotSql(): string {
             AND correction.corrects_revision = resource.revision
             AND correction.organization_revision <= organization.revision)
       ORDER BY resource.effective_from DESC, resource.revision DESC LIMIT 1)
-  WHERE organization.id = ?1`
+  WHERE organization.id = ${organizationId}`
 }

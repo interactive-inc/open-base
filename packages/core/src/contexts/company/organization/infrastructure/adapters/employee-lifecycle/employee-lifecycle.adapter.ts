@@ -23,6 +23,14 @@ import type {
   PersonnelActionId,
 } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { sql } from "drizzle-orm"
+import { organizationLifecycleState } from "@/database/schema/company/organization/lifecycle"
+import {
+  organizationAssignmentPeriodVersions,
+  organizationResponsibilityPeriodVersions,
+  organizationUnitPeriodVersions,
+} from "@/database/schema/company/organization/organization"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 
 type EmploymentRow = {
   period_id: string
@@ -115,7 +123,7 @@ function repositoryError(cause: unknown): CompanyOperationError {
   return new CompanyUnexpectedError("人事ライフサイクルの読み取りに失敗しました", { cause })
 }
 
-const employmentSelect = `
+const employmentSelect = sql`
   SELECT period_id, revision, employee_id, starts_on, ends_on, is_void,
          recorded_by_action_id, recorded_at
   FROM company_employment_period_versions AS current
@@ -125,7 +133,7 @@ const employmentSelect = `
     WHERE candidate.period_id = current.period_id
   ) AND current.is_void = 0`
 
-const statusSelect = `
+const statusSelect = sql`
   SELECT period_id, revision, employment_period_id, employee_id, status, starts_on,
          ends_on, is_void, recorded_by_action_id, recorded_at
   FROM company_employee_status_period_versions AS current
@@ -135,18 +143,18 @@ const statusSelect = `
     WHERE candidate.period_id = current.period_id
   ) AND current.is_void = 0`
 
-const assignmentSelect = `
+const assignmentSelect = sql`
   SELECT period_id, revision, employment_id, employee_id, organization_unit_id,
          (
            SELECT unit.code
-           FROM company_organization_unit_period_versions AS unit
+           FROM ${organizationUnitPeriodVersions} AS unit
            WHERE unit.organization_unit_id = current.organization_unit_id
              AND unit.is_void = 0
              AND unit.starts_on <= current.starts_on
              AND (unit.ends_on IS NULL OR current.starts_on < unit.ends_on)
              AND unit.revision = (
                SELECT MAX(candidate.revision)
-               FROM company_organization_unit_period_versions AS candidate
+               FROM ${organizationUnitPeriodVersions} AS candidate
                WHERE candidate.period_id = unit.period_id
              )
            ORDER BY unit.starts_on DESC, unit.period_id DESC
@@ -154,25 +162,25 @@ const assignmentSelect = `
          ) AS organization_unit_code,
          assignment_type, position_title, manager_employee_id, starts_on, ends_on,
          is_void, recorded_by_action_id, recorded_at
-  FROM company_organization_assignment_period_versions AS current
+  FROM ${organizationAssignmentPeriodVersions} AS current
   WHERE current.revision = (
     SELECT MAX(candidate.revision)
-    FROM company_organization_assignment_period_versions AS candidate
+    FROM ${organizationAssignmentPeriodVersions} AS candidate
     WHERE candidate.period_id = current.period_id
   ) AND current.is_void = 0`
 
-const responsibilitySelect = `
+const responsibilitySelect = sql`
   SELECT period_id, revision, employment_id, employee_id, organization_unit_id,
          (
            SELECT unit.code
-           FROM company_organization_unit_period_versions AS unit
+           FROM ${organizationUnitPeriodVersions} AS unit
            WHERE unit.organization_unit_id = current.organization_unit_id
              AND unit.is_void = 0
              AND unit.starts_on <= current.starts_on
              AND (unit.ends_on IS NULL OR current.starts_on < unit.ends_on)
              AND unit.revision = (
                SELECT MAX(candidate.revision)
-               FROM company_organization_unit_period_versions AS candidate
+               FROM ${organizationUnitPeriodVersions} AS candidate
                WHERE candidate.period_id = unit.period_id
              )
            ORDER BY unit.starts_on DESC, unit.period_id DESC
@@ -180,10 +188,10 @@ const responsibilitySelect = `
          ) AS organization_unit_code,
          responsibility_type,
          starts_on, ends_on, is_void, recorded_by_action_id, recorded_at
-  FROM company_organization_responsibility_period_versions AS current
+  FROM ${organizationResponsibilityPeriodVersions} AS current
   WHERE current.revision = (
     SELECT MAX(candidate.revision)
-    FROM company_organization_responsibility_period_versions AS candidate
+    FROM ${organizationResponsibilityPeriodVersions} AS candidate
     WHERE candidate.period_id = current.period_id
   ) AND current.is_void = 0`
 type Context = CompanyContext
@@ -197,24 +205,22 @@ export class EmployeeLifecycleAdapter {
     try {
       const db = this.c.env.DB
       const [employments, statuses, assignments, responsibilities] = await Promise.all([
-        db
-          .prepare(`${employmentSelect} AND current.employee_id = ?1 ORDER BY starts_on, period_id`)
-          .bind(employeeId)
-          .all<EmploymentRow>(),
-        db
-          .prepare(`${statusSelect} AND current.employee_id = ?1 ORDER BY starts_on, period_id`)
-          .bind(employeeId)
-          .all<StatusRow>(),
-        db
-          .prepare(`${assignmentSelect} AND current.employee_id = ?1 ORDER BY starts_on, period_id`)
-          .bind(employeeId)
-          .all<AssignmentRow>(),
-        db
-          .prepare(
-            `${responsibilitySelect} AND current.employee_id = ?1 ORDER BY starts_on, period_id`,
-          )
-          .bind(employeeId)
-          .all<ResponsibilityRow>(),
+        toD1Statement(
+          db,
+          sql`${employmentSelect} AND current.employee_id = ${employeeId} ORDER BY starts_on, period_id`,
+        ).all<EmploymentRow>(),
+        toD1Statement(
+          db,
+          sql`${statusSelect} AND current.employee_id = ${employeeId} ORDER BY starts_on, period_id`,
+        ).all<StatusRow>(),
+        toD1Statement(
+          db,
+          sql`${assignmentSelect} AND current.employee_id = ${employeeId} ORDER BY starts_on, period_id`,
+        ).all<AssignmentRow>(),
+        toD1Statement(
+          db,
+          sql`${responsibilitySelect} AND current.employee_id = ${employeeId} ORDER BY starts_on, period_id`,
+        ).all<ResponsibilityRow>(),
       ])
 
       return {
@@ -234,16 +240,22 @@ export class EmployeeLifecycleAdapter {
     try {
       const db = this.c.env.DB
       const [employments, statuses, assignments, responsibilities] = await Promise.all([
-        db
-          .prepare(`${employmentSelect} ORDER BY employee_id, starts_on, period_id`)
-          .all<EmploymentRow>(),
-        db.prepare(`${statusSelect} ORDER BY employee_id, starts_on, period_id`).all<StatusRow>(),
-        db
-          .prepare(`${assignmentSelect} ORDER BY employee_id, starts_on, period_id`)
-          .all<AssignmentRow>(),
-        db
-          .prepare(`${responsibilitySelect} ORDER BY employee_id, starts_on, period_id`)
-          .all<ResponsibilityRow>(),
+        toD1Statement(
+          db,
+          sql`${employmentSelect} ORDER BY employee_id, starts_on, period_id`,
+        ).all<EmploymentRow>(),
+        toD1Statement(
+          db,
+          sql`${statusSelect} ORDER BY employee_id, starts_on, period_id`,
+        ).all<StatusRow>(),
+        toD1Statement(
+          db,
+          sql`${assignmentSelect} ORDER BY employee_id, starts_on, period_id`,
+        ).all<AssignmentRow>(),
+        toD1Statement(
+          db,
+          sql`${responsibilitySelect} ORDER BY employee_id, starts_on, period_id`,
+        ).all<ResponsibilityRow>(),
       ])
       const employeeIds = new Set<EmployeeId>([
         ...employments.results.map((row) => row.employee_id),
@@ -276,13 +288,13 @@ export class EmployeeLifecycleAdapter {
   ): Promise<{ employeeRevision: number; organizationRevision: number } | CompanyOperationError> {
     try {
       const [employeeRevision, organizationRevision] = await Promise.all([
-        this.c.env.DB.prepare(
-          "SELECT revision FROM company_employee_lifecycle_revisions WHERE employee_id = ?1",
-        )
-          .bind(employeeId)
-          .first<number>("revision"),
-        this.c.env.DB.prepare(
-          "SELECT revision FROM company_organization_lifecycle_states WHERE id = 1",
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT revision FROM company_employee_lifecycle_revisions WHERE employee_id = ${employeeId}`,
+        ).first<number>("revision"),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT revision FROM ${organizationLifecycleState} WHERE id = 1`,
         ).first<number>("revision"),
       ])
 
@@ -305,8 +317,9 @@ export class EmployeeLifecycleAdapter {
     try {
       const [departments, employees] = await Promise.all([
         openOrganizationUnits(this.c).readSnapshot(asOf),
-        this.c.env.DB.prepare(
-          `SELECT id, employee_code AS code
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT id, employee_code AS code
            FROM company_employees
            WHERE employee_code IS NOT NULL
            ORDER BY id`,

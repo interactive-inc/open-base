@@ -4,6 +4,8 @@ import {
 } from "@/contexts/company/revision/domain/values/resource-revision.value"
 import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
 import { z } from "zod"
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 
 const date = z.string().refine(isCalendarDate)
 type Context = D1Database
@@ -37,12 +39,12 @@ export class CompanyAssignmentResourceHistoryAdapter {
   async readRevisions(
     resource: Readonly<{ organizationId: string; id: string }>,
   ): Promise<ReadonlyArray<CompanyAssignmentResourceHistoryEntry> | Error> {
-    const rows = await this.c
-      .prepare(`SELECT revision, state, effective_from, effective_to, attributes_json, corrects_revision
-      FROM company_resource_revisions WHERE organization_id = ?1 AND resource_type = 'assignment' AND resource_id = ?2
-      ORDER BY revision`)
-      .bind(resource.organizationId, resource.id)
-      .all()
+    const rows = await toD1Statement(
+      this.c,
+      sql`SELECT revision, state, effective_from, effective_to, attributes_json, corrects_revision
+      FROM company_resource_revisions WHERE organization_id = ${resource.organizationId} AND resource_type = 'assignment' AND resource_id = ${resource.id}
+      ORDER BY revision`,
+    ).all()
     if (!rows.success) return new Error("failed to read assignment resource history")
     const parsed = z
       .array(

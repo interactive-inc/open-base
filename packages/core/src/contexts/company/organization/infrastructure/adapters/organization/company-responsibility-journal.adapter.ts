@@ -12,6 +12,10 @@ import {
   CompanyValidationError,
 } from "@/contexts/company/kernel/domain/errors"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { sql } from "drizzle-orm"
+import { organizationResponsibilityPeriodVersions } from "@/database/schema/company/organization/organization"
+import { companyOrganizationResourceBindings } from "@/database/schema/company/organization/resources"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 
 const rowSchema = z.object({
   resource_id: z.string(),
@@ -50,16 +54,16 @@ export class CompanyResponsibilityJournalAdapter {
   }
 
   async prepare(props: Props) {
-    const selected = await this.c
-      .prepare(`SELECT period.*, binding.resource_id, binding.period_revision,
+    const selected = await toD1Statement(
+      this.c,
+      sql`SELECT period.*, binding.resource_id, binding.period_revision,
       source.resource_revision, source.responsibility_id, source.authority_scope_id
       FROM company_responsibility_period_bindings binding
       JOIN company_responsibility_resource_bindings source ON source.resource_id = binding.resource_id
-      JOIN company_organization_responsibility_period_versions period ON period.period_id = binding.period_id
-      WHERE source.employee_id = ?1 AND period.revision = (SELECT max(latest.revision) FROM company_organization_responsibility_period_versions latest WHERE latest.period_id = period.period_id)
-      ORDER BY period.period_id`)
-      .bind(props.employeeId)
-      .all()
+      JOIN ${organizationResponsibilityPeriodVersions} period ON period.period_id = binding.period_id
+      WHERE source.employee_id = ${props.employeeId} AND period.revision = (SELECT max(latest.revision) FROM ${organizationResponsibilityPeriodVersions} latest WHERE latest.period_id = period.period_id)
+      ORDER BY period.period_id`,
+    ).all()
     if (!selected.success) return new Error("responsibility bindings unavailable")
     const parsed = z.array(rowSchema).safeParse(selected.results)
     if (!parsed.success) return parsed.error
@@ -106,12 +110,10 @@ export class CompanyResponsibilityJournalAdapter {
           : prior.authority_scope_id
       if (scope instanceof Error) return scope
       if (prior === undefined && !props.newOrganizationUnitIds.has(period.organizationUnitId)) {
-        const unit = await this.c
-          .prepare(
-            "SELECT organization_id FROM company_organization_resource_bindings WHERE organization_unit_id = ?1",
-          )
-          .bind(period.organizationUnitId)
-          .first<string>("organization_id")
+        const unit = await toD1Statement(
+          this.c,
+          sql`SELECT organization_id FROM ${companyOrganizationResourceBindings} WHERE organization_unit_id = ${period.organizationUnitId}`,
+        ).first<string>("organization_id")
         if (unit !== COMPANY_DEFAULT_ORGANIZATION_ID)
           return new CompanyValidationError(
             "責務を割り当てる組織履歴が未接続です",
@@ -151,12 +153,12 @@ export class CompanyResponsibilityJournalAdapter {
         return new CompanyConflictError("公開責務の版が更新されています", "personnel_action_stale")
       if (props.correctsActionId !== null) {
         const prefix = `lifecycle:${props.correctsActionId}:`
-        const lastRevision = await this.c
-          .prepare(`SELECT max(revision) AS revision FROM company_resource_revisions
-          WHERE organization_id = '${COMPANY_DEFAULT_ORGANIZATION_ID}' AND resource_type = 'responsibility-assignment' AND resource_id = ?1
-            AND substr(command_id, 1, length(?2)) = ?2`)
-          .bind(resourceId, prefix)
-          .first<number | null>("revision")
+        const lastRevision = await toD1Statement(
+          this.c,
+          sql`SELECT max(revision) AS revision FROM company_resource_revisions
+          WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND resource_type = 'responsibility-assignment' AND resource_id = ${resourceId}
+            AND substr(command_id, 1, length(${prefix})) = ${prefix}`,
+        ).first<number | null>("revision")
         if (lastRevision !== null && history.some((resource) => resource.revision > lastRevision))
           return new CompanyConflictError(
             "訂正対象の責務は後続の変更を受けています",
@@ -173,22 +175,13 @@ export class CompanyResponsibilityJournalAdapter {
       resources.push(...changed.resources)
       const revision = changed.resources.at(-1)?.revision ?? history.length
       bindings.push(
-        this.c
-          .prepare(`INSERT INTO company_responsibility_resource_bindings
+        toD1Statement(
+          this.c,
+          sql`INSERT INTO company_responsibility_resource_bindings
         (resource_id, organization_id, employee_id, employment_id, organization_unit_id, responsibility_type, responsibility_id, authority_scope_id, resource_revision, recorded_at)
-        VALUES (?1, '${COMPANY_DEFAULT_ORGANIZATION_ID}', ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
-        ON CONFLICT (resource_id) DO UPDATE SET resource_revision = excluded.resource_revision, recorded_at = excluded.recorded_at`)
-          .bind(
-            resourceId,
-            group.source.employeeId,
-            group.source.employmentId,
-            group.source.organizationUnitId,
-            group.source.responsibilityType,
-            group.source.responsibilityId,
-            group.source.authorityScopeId,
-            revision,
-            props.recordedAt,
-          ),
+        VALUES (${resourceId}, ${COMPANY_DEFAULT_ORGANIZATION_ID}, ${group.source.employeeId}, ${group.source.employmentId}, ${group.source.organizationUnitId}, ${group.source.responsibilityType}, ${group.source.responsibilityId}, ${group.source.authorityScopeId}, ${revision}, ${props.recordedAt})
+        ON CONFLICT (resource_id) DO UPDATE SET resource_revision = excluded.resource_revision, recorded_at = excluded.recorded_at`,
+        ),
       )
       for (const period of group.periods.values()) {
         const source = [...history, ...changed.resources]
@@ -200,10 +193,11 @@ export class CompanyResponsibilityJournalAdapter {
           )[0]
         if (source === undefined) return new Error("responsibility source history missing")
         bindings.push(
-          this.c
-            .prepare(`INSERT INTO company_responsibility_period_bindings (period_id, resource_id, period_revision, source_revision)
-          VALUES (?1, ?2, ?3, ?4) ON CONFLICT (period_id) DO UPDATE SET period_revision = excluded.period_revision, source_revision = excluded.source_revision`)
-            .bind(period.periodId, resourceId, period.revision, source.revision),
+          toD1Statement(
+            this.c,
+            sql`INSERT INTO company_responsibility_period_bindings (period_id, resource_id, period_revision, source_revision)
+          VALUES (${period.periodId}, ${resourceId}, ${period.revision}, ${source.revision}) ON CONFLICT (period_id) DO UPDATE SET period_revision = excluded.period_revision, source_revision = excluded.source_revision`,
+          ),
         )
       }
     }
@@ -218,19 +212,19 @@ export class CompanyResponsibilityJournalAdapter {
     const key = `${type}:${type === "responsibility" ? period.responsibilityType : period.organizationUnitId}`
     const cached = pending.get(key)
     if (cached !== undefined) return cached.id
-    const row = await this.c
-      .prepare(`SELECT resource_id, revision, state, effective_from, effective_to, attributes_json FROM company_resource_heads
-      WHERE organization_id = '${COMPANY_DEFAULT_ORGANIZATION_ID}' AND resource_type = ?1 AND
-      ((?1 = 'responsibility' AND json_extract(attributes_json, '$.code') = ?2)
-        OR (?1 = 'authority-scope' AND json_extract(attributes_json, '$.scopeType') = 'organization-unit' AND json_extract(attributes_json, '$.scopeId') = ?3))
-      ORDER BY resource_id LIMIT 1`)
-      .bind(type, period.responsibilityType, period.organizationUnitId)
-      .first<{
-        resource_id: string
-        state: string
-        effective_from: string
-        effective_to: string | null
-      }>()
+    const row = await toD1Statement(
+      this.c,
+      sql`SELECT resource_id, revision, state, effective_from, effective_to, attributes_json FROM company_resource_heads
+      WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND resource_type = ${type} AND
+      ((${type} = 'responsibility' AND json_extract(attributes_json, '$.code') = ${period.responsibilityType})
+        OR (${type} = 'authority-scope' AND json_extract(attributes_json, '$.scopeType') = 'organization-unit' AND json_extract(attributes_json, '$.scopeId') = ${period.organizationUnitId}))
+      ORDER BY resource_id LIMIT 1`,
+    ).first<{
+      resource_id: string
+      state: string
+      effective_from: string
+      effective_to: string | null
+    }>()
     if (row !== null) {
       if (
         row.state !== "active" ||

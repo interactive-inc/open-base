@@ -21,6 +21,12 @@ import type { CompanyContext } from "@/contexts/company/workforce/configuration/
 import { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
 import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import { sql } from "drizzle-orm"
+import {
+  organizationAssignmentPeriodVersions,
+  organizationResponsibilityPeriodVersions,
+} from "@/database/schema/company/organization/organization"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 
 type EmployeeRow = Readonly<{
   id: EmployeeId
@@ -71,23 +77,25 @@ export class OrganizationWorkforceSnapshotAdapter implements WorkforceSnapshotRe
           openEmployeeLifecycle(this.c).loadOrganizationSchedules(),
           this.readEmployees(asOf),
           openCompanyAccountEmployeeLinksRead(this.c).findMany({ asOf }),
-          this.c.env.DB.prepare(
-            `SELECT period_id AS periodId, revision, employment_id AS employmentId,
+          toD1Statement(
+            this.c.env.DB,
+            sql`SELECT period_id AS periodId, revision, employment_id AS employmentId,
                   employee_id AS employeeId, organization_unit_id AS organizationUnitId,
                   assignment_type AS assignmentType, position_title AS positionTitle,
                   manager_employee_id AS managerEmployeeId, starts_on AS startsOn,
                   ends_on AS endsOn, is_void AS isVoid,
                   recorded_by_action_id AS recordedByActionId, recorded_at AS recordedAt
-             FROM company_organization_assignment_period_versions
+             FROM ${organizationAssignmentPeriodVersions}
              ORDER BY period_id, revision`,
           ).all<AssignmentRow>(),
-          this.c.env.DB.prepare(
-            `SELECT period_id AS periodId, revision, employment_id AS employmentId,
+          toD1Statement(
+            this.c.env.DB,
+            sql`SELECT period_id AS periodId, revision, employment_id AS employmentId,
                   employee_id AS employeeId, organization_unit_id AS organizationUnitId,
                   responsibility_type AS responsibilityType, starts_on AS startsOn,
                   ends_on AS endsOn, is_void AS isVoid,
                   recorded_by_action_id AS recordedByActionId, recorded_at AS recordedAt
-             FROM company_organization_responsibility_period_versions
+             FROM ${organizationResponsibilityPeriodVersions}
              ORDER BY period_id, revision`,
           ).all<ResponsibilityRow>(),
           readWorkforceBaselineStates(this.c.env.DB),
