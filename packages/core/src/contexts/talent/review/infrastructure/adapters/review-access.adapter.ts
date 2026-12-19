@@ -63,7 +63,7 @@ export class ReviewAccessAdapter {
     }
   }
   async read(sheet: ReviewSheetEntity) {
-    const access = await this.prepare("performance_review:read")
+    const access = await this.prepare("review:read")
     const guards = [...access.guards]
     if (sheet.data.approval !== null) {
       const guard = await prepareSystemCaseReadGuard(this.c, {
@@ -76,7 +76,7 @@ export class ReviewAccessAdapter {
     }
     if (
       sheet.data.owner_account_id === this.c.actor.accountId ||
-      access.permissions.has("performance_review:read:all") ||
+      access.permissions.has("review:read:all") ||
       access.permissions.has("system:admin")
     )
       return { ...access, guards }

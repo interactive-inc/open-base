@@ -25,7 +25,7 @@ export class CreateReviewCycle {
     },
     command: ReviewCommand,
   ) {
-    const access = await this.c.access.prepare("performance_review:manage")
+    const access = await this.c.access.prepare("review:manage")
     const cycle = ReviewCycleEntity.create({
       id: input.id,
       name: input.name,

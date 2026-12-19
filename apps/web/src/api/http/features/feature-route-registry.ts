@@ -1,21 +1,41 @@
+/**
+ * 機能キーは、有効と無効を切り替える業務contextの名前（`.docs/decisions/004-domain-taxonomy-and-naming.md`）。
+ * 値はそのcontextが所有するAPIの接頭辞。分類の名前は機能キーに使わない。
+ */
 export const optInAppRoutePrefixes: Readonly<Record<string, ReadonlyArray<string>>> = {
   recognition: ["/talent/recognition"],
-  assets: ["/asset/equipment", "/asset/bookings"],
-  attendance: ["/attendance/shifts", "/attendance/schedules", "/attendance/leave"],
-  knowledge: ["/knowledge/documents"],
-  development: ["/talent/development", "/talent/meetings", "/talent/surveys", "/talent/responses"],
-  apps: ["/app/collections"],
-  "work-execution": ["/work/routines"],
-  "client-project": ["/work/projects"],
-  sales: [
-    "/commerce/opportunities",
-    "/commerce/activities",
-    "/commerce/orders",
-    "/commerce/quotations",
-  ],
-  customer: ["/party/counterparties", "/party/contacts"],
+  development: ["/talent/development"],
+  meeting: ["/talent/meetings"],
+  survey: ["/talent/surveys", "/talent/responses"],
+  shift: ["/attendance/shifts"],
+  schedule: ["/attendance/schedules"],
+  leave: ["/attendance/leave"],
+  counterparty: ["/party/counterparties"],
+  contact: ["/party/contacts"],
   offering: ["/catalog/offerings"],
+  opportunity: ["/commerce/opportunities"],
+  activity: ["/commerce/activities"],
+  quotation: ["/commerce/quotations"],
+  order: ["/commerce/orders"],
+  project: ["/work/projects"],
+  routine: ["/work/routines"],
+  equipment: ["/asset/equipment"],
+  booking: ["/asset/bookings"],
+  document: ["/knowledge/documents"],
+  collection: ["/app/collections"],
 }
 export const defaultAppRoutePrefixes: Readonly<Record<string, ReadonlyArray<string>>> = {
-  "performance-review": ["/talent/reviews"],
+  review: ["/talent/reviews"],
+}
+
+/**
+ * 記録の作成に別のcontextの記録が欠かせない機能。前提の機能が無効なら、この機能も無効にする。
+ * 分類をまたぐ参照（見積の取引先、案件の受注など）は、参照する時点に合成側で確かめる。
+ */
+export const featurePrerequisites: Readonly<Record<string, ReadonlyArray<string>>> = {
+  contact: ["counterparty"],
+  activity: ["opportunity"],
+  quotation: ["opportunity"],
+  order: ["quotation"],
+  booking: ["equipment"],
 }

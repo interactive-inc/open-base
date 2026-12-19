@@ -2,11 +2,11 @@ import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 
 test("見込み、商談化、活動、失注と再開を版と権限で保護する", async () => {
-  const { call, grant } = await employedApiFixture("/", "sales,customer", [
-    "opportunity:read",
-    "opportunity:write",
-    "customer:write",
-  ])
+  const { call, grant } = await employedApiFixture(
+    "/",
+    "opportunity,activity,quotation,order,counterparty",
+    ["opportunity:read", "opportunity:write", "counterparty:write"],
+  )
   const path = "commerce/opportunities",
     log = "commerce/activities"
   const lead = {
@@ -30,7 +30,7 @@ test("見込み、商談化、活動、失注と再開を版と権限で保護�
   expect((await call(path, lead)).status).toBe(200)
   const qualified = { ...lead, customer_id: party.id, stage: "qualified", expected_revision: 1 }
   expect((await call(path, qualified)).status).toBe(403)
-  await grant("customer:read").run()
+  await grant("counterparty:read").run()
   expect((await call(path, qualified)).status).toBe(409)
   expect((await call("party/counterparties", party)).status).toBe(200)
   expect((await call(path, { ...qualified, stage: "negotiating" })).status).toBe(409)

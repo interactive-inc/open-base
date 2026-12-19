@@ -12,11 +12,11 @@ status: 実装済
 decision: 決定
 risk: 低
 enablement: opt-in
-feature_key: client-project
+feature_key: project
 permissions:
-  - client_project:read
-  - client_project:write
-  - client_project:record
+  - project:read
+  - project:write
+  - project:record
 settings:
   - PROJECT_CUSTOMER_CONNECTOR
   - PROJECT_OFFERING_CONNECTOR

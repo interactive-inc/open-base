@@ -83,16 +83,15 @@ test("共通の全件閲覧権限でも無関係な評価と無効化した業�
   expect((await fixture.call(3, `/talent/reviews/sheets/${fixture.sheet.id}`)).status).toBe(403)
   const path = `/system/proposals/${submitted.approval!.number}/versions/1`
   expect((await fixture.call(3, path)).status).toBe(404)
-  expect(
-    (await fixture.call(3, path, undefined, { DISABLED_DEFAULT_APPS: "performance-review" }))
-      .status,
-  ).toBe(404)
+  expect((await fixture.call(3, path, undefined, { DISABLED_DEFAULT_APPS: "review" })).status).toBe(
+    404,
+  )
 })
 
 /** 全社閲覧を与えず、実際の委任と固定した承認規程で提出する。 */
 async function delegatedFixture() {
   const fixture = await reviewHttpFixture()
-  await permissions(fixture, 3, ["performance_review:read", "performance_review:decide"])
+  await permissions(fixture, 3, ["review:read", "review:decide"])
   const input = {
     ...fixture.cycleInput,
     id: crypto.randomUUID(),
@@ -158,7 +157,7 @@ test("全社閲覧のない正当な委任先も一覧・詳細・履歴を読�
 
 test("本人・評価者・無関係な利用者・全社閲覧者・管理者の閲覧範囲を分ける", async () => {
   const fixture = await reviewHttpFixture()
-  const localKeys = REVIEW_PERMISSION_KEYS.filter((key) => key !== "performance_review:read:all")
+  const localKeys = REVIEW_PERMISSION_KEYS.filter((key) => key !== "review:read:all")
   for (const index of [0, 1, 2, 3]) await permissions(fixture, index, localKeys)
   const path = `/talent/reviews/sheets/${fixture.sheet.id}`
   expect((await fixture.call(0, path)).status).toBe(200)
@@ -168,7 +167,7 @@ test("本人・評価者・無関係な利用者・全社閲覧者・管理者�
   expect((await fixture.call(3, path)).status).toBe(403)
   expect((await fixture.call(3, `${path}/history`)).status).toBe(403)
   expect((await fixture.call(3, "/talent/reviews/sheets?scope=all")).status).toBe(403)
-  await permissions(fixture, 3, ["performance_review:read", "performance_review:read:all"])
+  await permissions(fixture, 3, ["review:read", "review:read:all"])
   expect((await fixture.call(3, path)).status).toBe(200)
   await permissions(fixture, 3, ["system:admin"])
   expect((await fixture.call(3, path)).status).toBe(200)
@@ -266,16 +265,14 @@ test("会社資格の検査後に資格が失われたら履歴の開示を拒�
 
 test("全社閲覧の取消が履歴の取得中でも開示を止める", async () => {
   const fixture = await reviewHttpFixture()
-  await permissions(fixture, 3, ["performance_review:read", "performance_review:read:all"])
+  await permissions(fixture, 3, ["review:read", "review:read:all"])
   const prototype = ReviewSheetRepository.prototype
   const repository = new ReviewSheetRepository(fixture.context(3))
   const original = repository.history.bind(repository)
   const spy = vi.spyOn(prototype, "history").mockImplementation(async (id, limit, offset) => {
     const history = await original(id, limit, offset)
     await fixture.database
-      .prepare(
-        "DELETE FROM system_iam_role_permissions WHERE permission_key = 'performance_review:read:all'",
-      )
+      .prepare("DELETE FROM system_iam_role_permissions WHERE permission_key = 'review:read:all'")
       .run()
     return history
   })
@@ -296,7 +293,7 @@ test("委任の期限切れ・在籍資格の喪失・閲覧権限の取消後�
   expect((await fixture.call(3, `${path}/history`, undefined, { NOW: later })).status).toBe(403)
   await employeeCode(fixture, 1, "FORMER-DELEGATOR")
   expect((await fixture.call(3, path)).status).toBe(403)
-  await permissions(fixture, 3, ["performance_review:decide"])
+  await permissions(fixture, 3, ["review:decide"])
   expect((await fixture.call(3, `${path}/history`)).status).toBe(403)
 })
 
@@ -310,10 +307,7 @@ test("評価者の判断権限だけでは他人の目標を変更できず、�
       authentication: { ...context.actor.authentication, machineCredentialId: crypto.randomUUID() },
     },
   }
-  await rejects(
-    new ReviewAccessAdapter(machine).prepare("performance_review:read"),
-    /human_session_required/,
-  )
+  await rejects(new ReviewAccessAdapter(machine).prepare("review:read"), /human_session_required/)
   const response = await fixture.call(1, `/talent/reviews/sheets/${fixture.sheet.id}/commands`, {
     method: "POST",
     headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
@@ -336,7 +330,7 @@ test("人のPrincipalを確認できない主体は、閲覧権限と従業員�
     .bind(fixture.people[0]!.accountId)
     .run()
   await rejects(
-    new ReviewAccessAdapter(fixture.context(0)).prepare("performance_review:read"),
+    new ReviewAccessAdapter(fixture.context(0)).prepare("review:read"),
     /human_session_required/,
   )
 })
@@ -352,7 +346,7 @@ test("期間作成が確定して応答だけ失敗しても、資格喪失後�
     evaluation_procedure_key: `review_${id.replaceAll("-", "")}_evaluation`,
   })
   const context = fixture.context(0)
-  const access = await new ReviewAccessAdapter(context).prepare("performance_review:manage")
+  const access = await new ReviewAccessAdapter(context).prepare("review:manage")
   const statements = new ReviewWorkflowAdapter(context).prepareCycle(cycle, {
     goals: input.goal_workflow,
     evaluation: input.evaluation_workflow,
@@ -363,9 +357,7 @@ test("期間作成が確定して応答だけ失敗しても、資格喪失後�
   const spy = vi.spyOn(fixture.database, "batch").mockImplementationOnce(async (statements_) => {
     await batch(statements_)
     await fixture.database
-      .prepare(
-        "DELETE FROM system_iam_role_permissions WHERE permission_key = 'performance_review:manage'",
-      )
+      .prepare("DELETE FROM system_iam_role_permissions WHERE permission_key = 'review:manage'")
       .run()
     throw new Error("response_unavailable")
   })

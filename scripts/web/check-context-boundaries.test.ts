@@ -1,6 +1,8 @@
 import { inspectImports, inspectWebSourceAlias } from "./check-context-boundaries"
 import { checkApiCompositionRoutes } from "./check-api-composition-routes"
 import { toCoreSourceSpecifier } from "./core-specifier"
+import { domains } from "./ownership"
+import corePackage from "../../packages/core/package.json"
 import { inspectSystemSource } from "./check-system-context-boundary"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -88,6 +90,63 @@ test("Systemはpackage名で書いても下位コンテキストと全体schema�
   expect(reasons("@open-base/core/database/schema")).toEqual([
     "System から API root へ依存しています: @open-base/core/database/schema",
   ])
+})
+
+test("境界の検査が使う分類の一覧はcoreのexportsと一致する", () => {
+  const areas = Object.keys(corePackage.exports)
+    .map((path) => path.replace(/^\.\//, "").replace(/\/\*$/, ""))
+    .filter((area) => area !== "lib" && area !== "database")
+  expect([...domains].toSorted()).toEqual(areas.toSorted())
+})
+
+test("Systemはどの業務の分類にもpackage名で依存できない", () => {
+  for (const area of domains.filter((name) => name !== "system")) {
+    const specifier = `@open-base/core/${area}/example/interface/queries/read`
+    expect(
+      inspectSystemSource("src/lib/system/example.ts", `import "${specifier}"`).map(
+        ({ reason }) => reason,
+      ),
+    ).toContain(`System から下位コンテキストへ依存しています: ${specifier}`)
+  }
+})
+
+test("API compositionはどの業務の分類も未宣言のparticipantとInfrastructure禁止で判定する", async () => {
+  const projectRoot = mkdtempSync(resolve(tmpdir(), "api-composition-areas-"))
+  try {
+    mkdirSync(resolve(projectRoot, "src/routes"), { recursive: true })
+    writeFileSync(
+      resolve(projectRoot, "api-route-composition.manifest.json"),
+      JSON.stringify({
+        version: 2,
+        groups: [
+          {
+            routePrefix: "inbox",
+            participants: ["company", "system"],
+            routes: ["inbox"],
+            reason: "test",
+          },
+        ],
+      }),
+    )
+    const areas = domains.filter((name) => name !== "system" && name !== "company")
+    writeFileSync(
+      resolve(projectRoot, "src/routes/inbox.ts"),
+      [
+        ...areas.map(
+          (area, index) =>
+            `import { a${index} } from "@open-base/core/${area}/example/interface/queries/a"`,
+        ),
+        'import { b } from "@open-base/core/commerce/order/infrastructure/adapters/b.adapter"',
+      ].join("\n"),
+    )
+
+    expect(await checkApiCompositionRoutes(projectRoot)).toEqual([
+      ...areas.map((area) => `src/routes/inbox.ts の未宣言participant importです: ${area}`),
+      "src/routes/inbox.ts がContext Infrastructureを直接importしています",
+    ])
+  } finally {
+    rmSync(projectRoot, { recursive: true, force: true })
+  }
 })
 
 test("API compositionはpackage名の参照も宣言済みparticipantとInfrastructure禁止で判定する", async () => {

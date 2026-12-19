@@ -11,13 +11,13 @@ status: 実装済
 decision: 決定
 risk: 中
 enablement: opt-in
-feature_key: sales
+feature_key: order
 permissions:
   - opportunity:read
   - quotation:read
   - order:read
   - order:write
-  - customer:read
+  - counterparty:read
   - offering:read
 settings:
   - SALES_QUOTATION_PROCEDURE

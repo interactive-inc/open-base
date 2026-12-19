@@ -1,18 +1,18 @@
 import { REVIEW_PERMISSION_KEYS } from "@open-base/core/talent/review/domain/catalogs/review-permission.catalog"
-import { APP_PERMISSION_KEYS } from "@open-base/core/app/collection/domain/catalogs/app-permission.catalog"
-import { WORK_EXECUTION_PERMISSION_KEYS } from "@open-base/core/work/routine/domain/catalogs/work-permission.catalog"
-import { CLIENT_PROJECT_PERMISSION_KEYS } from "@open-base/core/work/project/domain/catalogs/client-project-permission.catalog"
-import { CUSTOMER_PERMISSION_KEYS } from "@open-base/core/party/counterparty/domain/catalogs/customer-permission.catalog"
+import { COLLECTION_PERMISSION_KEYS } from "@open-base/core/app/collection/domain/catalogs/collection-permission.catalog"
+import { ROUTINE_PERMISSION_KEYS } from "@open-base/core/work/routine/domain/catalogs/routine-permission.catalog"
+import { PROJECT_PERMISSION_KEYS } from "@open-base/core/work/project/domain/catalogs/project-permission.catalog"
+import { COUNTERPARTY_PERMISSION_KEYS } from "@open-base/core/party/counterparty/domain/catalogs/counterparty-permission.catalog"
 import { CONTACT_PERMISSION_KEYS } from "@open-base/core/party/contact/domain/catalogs/contact-permission.catalog"
-import { RESPONSE_PERMISSION_KEYS } from "@open-base/core/talent/survey/domain/catalogs/response-permission.catalog"
+import { SURVEY_RESPONSE_PERMISSION_KEYS } from "@open-base/core/talent/survey/domain/catalogs/survey-response-permission.catalog"
 import { SURVEY_PERMISSION_KEYS } from "@open-base/core/talent/survey/domain/catalogs/survey-permission.catalog"
 import { MEETING_PERMISSION_KEYS } from "@open-base/core/talent/meeting/domain/catalogs/meeting-permission.catalog"
 import { DEVELOPMENT_PERMISSION_KEYS } from "@open-base/core/talent/development/domain/catalogs/development-permission.catalog"
-import { ARTICLE_PERMISSION_KEYS } from "@open-base/core/knowledge/document/domain/catalogs/article-permission.catalog"
+import { DOCUMENT_PERMISSION_KEYS } from "@open-base/core/knowledge/document/domain/catalogs/document-permission.catalog"
 import { LEAVE_PERMISSION_KEYS } from "@open-base/core/attendance/leave/domain/catalogs/leave-permission.catalog"
 import { SCHEDULE_PERMISSION_KEYS } from "@open-base/core/attendance/schedule/domain/catalogs/schedule-permission.catalog"
 import { SHIFT_PERMISSION_KEYS } from "@open-base/core/attendance/shift/domain/catalogs/shift-permission.catalog"
-import { ASSET_PERMISSION_KEYS } from "@open-base/core/asset/equipment/domain/catalogs/asset-permission.catalog"
+import { EQUIPMENT_PERMISSION_KEYS } from "@open-base/core/asset/equipment/domain/catalogs/equipment-permission.catalog"
 import { BOOKING_PERMISSION_KEYS } from "@open-base/core/asset/booking/domain/catalogs/booking-permission.catalog"
 import { RECOGNITION_PERMISSION_KEYS } from "@open-base/core/talent/recognition/domain/catalogs/recognition-permission.catalog"
 import { ORDER_PERMISSION_KEYS } from "@open-base/core/commerce/order/domain/catalogs/order-permission.catalog"
@@ -31,20 +31,20 @@ export const PERMISSION_KEYS = [
   ...SYSTEM_FEATURE_PERMISSION_KEYS,
   ...API_COMPOSITION_PERMISSION_KEYS,
   ...REVIEW_PERMISSION_KEYS,
-  ...APP_PERMISSION_KEYS,
-  ...WORK_EXECUTION_PERMISSION_KEYS,
-  ...CLIENT_PROJECT_PERMISSION_KEYS,
-  ...CUSTOMER_PERMISSION_KEYS,
+  ...COLLECTION_PERMISSION_KEYS,
+  ...ROUTINE_PERMISSION_KEYS,
+  ...PROJECT_PERMISSION_KEYS,
+  ...COUNTERPARTY_PERMISSION_KEYS,
   ...CONTACT_PERMISSION_KEYS,
-  ...RESPONSE_PERMISSION_KEYS,
+  ...SURVEY_RESPONSE_PERMISSION_KEYS,
   ...SURVEY_PERMISSION_KEYS,
   ...MEETING_PERMISSION_KEYS,
   ...DEVELOPMENT_PERMISSION_KEYS,
-  ...ARTICLE_PERMISSION_KEYS,
+  ...DOCUMENT_PERMISSION_KEYS,
   ...LEAVE_PERMISSION_KEYS,
   ...SCHEDULE_PERMISSION_KEYS,
   ...SHIFT_PERMISSION_KEYS,
-  ...ASSET_PERMISSION_KEYS,
+  ...EQUIPMENT_PERMISSION_KEYS,
   ...BOOKING_PERMISSION_KEYS,
   ...RECOGNITION_PERMISSION_KEYS,
   ...ORDER_PERMISSION_KEYS,
@@ -61,21 +61,20 @@ export const PERMISSION_KEYS = [
 export const PERMISSION_KEYS_BY_CONTEXT = {
   system: [...SYSTEM_PERMISSION_KEYS, ...SYSTEM_FEATURE_PERMISSION_KEYS],
   "api-composition": API_COMPOSITION_PERMISSION_KEYS,
-  reviews: REVIEW_PERMISSION_KEYS,
-  apps: APP_PERMISSION_KEYS,
-  work: WORK_EXECUTION_PERMISSION_KEYS,
-  "client-project": CLIENT_PROJECT_PERMISSION_KEYS,
-  customer: CUSTOMER_PERMISSION_KEYS,
+  review: REVIEW_PERMISSION_KEYS,
+  collection: COLLECTION_PERMISSION_KEYS,
+  routine: ROUTINE_PERMISSION_KEYS,
+  project: PROJECT_PERMISSION_KEYS,
+  counterparty: COUNTERPARTY_PERMISSION_KEYS,
   contact: CONTACT_PERMISSION_KEYS,
-  response: RESPONSE_PERMISSION_KEYS,
-  survey: SURVEY_PERMISSION_KEYS,
+  survey: [...SURVEY_PERMISSION_KEYS, ...SURVEY_RESPONSE_PERMISSION_KEYS],
   meeting: MEETING_PERMISSION_KEYS,
   development: DEVELOPMENT_PERMISSION_KEYS,
-  article: ARTICLE_PERMISSION_KEYS,
+  document: DOCUMENT_PERMISSION_KEYS,
   leave: LEAVE_PERMISSION_KEYS,
   schedule: SCHEDULE_PERMISSION_KEYS,
   shift: SHIFT_PERMISSION_KEYS,
-  asset: ASSET_PERMISSION_KEYS,
+  equipment: EQUIPMENT_PERMISSION_KEYS,
   booking: BOOKING_PERMISSION_KEYS,
   recognition: RECOGNITION_PERMISSION_KEYS,
   order: ORDER_PERMISSION_KEYS,

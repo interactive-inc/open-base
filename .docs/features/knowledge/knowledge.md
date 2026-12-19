@@ -13,11 +13,11 @@ status: 一部
 decision: 要相談
 risk: 中
 enablement: opt-in
-feature_key: knowledge
+feature_key: document
 permissions:
-  - article:read
-  - article:write
-  - article:verify
+  - document:read
+  - document:write
+  - document:verify
 settings:
   - COMPANY_TIME_ZONE
 laws:

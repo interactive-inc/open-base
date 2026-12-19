@@ -18,7 +18,7 @@ export function prepareProjectAllocation(
       disabledDefaultApps: undefined,
     })
     if (
-      disabled.includes("sales") ||
+      disabled.includes("order") ||
       !["order:read", "opportunity:read", "quotation:read"].every((key) => permissions.has(key))
     )
       throw new HTTPException(403, { message: "order_reference_forbidden" })

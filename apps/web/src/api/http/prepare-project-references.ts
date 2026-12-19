@@ -24,7 +24,9 @@ export function prepareProjectReferences(
   const date = at.toISOString().slice(0, 10)
   const disabled = resolveDisabledFeatureKeys({ enabledOptInApps, disabledDefaultApps: undefined })
   return (kind: "customer" | "offering", id: string) => {
-    if (disabled.includes(kind) || !permissions.has(`${kind}:read`))
+    // 参照の種類の名前は外部台帳との取り決めなので、機能キーと権限はcontextの名前へ写す。
+    const context = kind === "customer" ? "counterparty" : "offering"
+    if (disabled.includes(context) || !permissions.has(`${context}:read`))
       throw new HTTPException(403, { message: "project_reference_forbidden" })
     const connector =
       kind === "customer"

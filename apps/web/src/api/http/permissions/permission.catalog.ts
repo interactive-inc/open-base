@@ -1,18 +1,18 @@
 import { REVIEW_PERMISSION_ENTRIES } from "@open-base/core/talent/review/domain/catalogs/review-permission.catalog"
-import { APP_PERMISSION_ENTRIES } from "@open-base/core/app/collection/domain/catalogs/app-permission.catalog"
-import { WORK_EXECUTION_PERMISSION_ENTRIES } from "@open-base/core/work/routine/domain/catalogs/work-permission.catalog"
-import { CLIENT_PROJECT_PERMISSION_ENTRIES } from "@open-base/core/work/project/domain/catalogs/client-project-permission.catalog"
-import { CUSTOMER_PERMISSION_ENTRIES } from "@open-base/core/party/counterparty/domain/catalogs/customer-permission.catalog"
+import { COLLECTION_PERMISSION_ENTRIES } from "@open-base/core/app/collection/domain/catalogs/collection-permission.catalog"
+import { ROUTINE_PERMISSION_ENTRIES } from "@open-base/core/work/routine/domain/catalogs/routine-permission.catalog"
+import { PROJECT_PERMISSION_ENTRIES } from "@open-base/core/work/project/domain/catalogs/project-permission.catalog"
+import { COUNTERPARTY_PERMISSION_ENTRIES } from "@open-base/core/party/counterparty/domain/catalogs/counterparty-permission.catalog"
 import { CONTACT_PERMISSION_ENTRIES } from "@open-base/core/party/contact/domain/catalogs/contact-permission.catalog"
-import { RESPONSE_PERMISSION_ENTRIES } from "@open-base/core/talent/survey/domain/catalogs/response-permission.catalog"
+import { SURVEY_RESPONSE_PERMISSION_ENTRIES } from "@open-base/core/talent/survey/domain/catalogs/survey-response-permission.catalog"
 import { SURVEY_PERMISSION_ENTRIES } from "@open-base/core/talent/survey/domain/catalogs/survey-permission.catalog"
 import { MEETING_PERMISSION_ENTRIES } from "@open-base/core/talent/meeting/domain/catalogs/meeting-permission.catalog"
 import { DEVELOPMENT_PERMISSION_ENTRIES } from "@open-base/core/talent/development/domain/catalogs/development-permission.catalog"
-import { ARTICLE_PERMISSION_ENTRIES } from "@open-base/core/knowledge/document/domain/catalogs/article-permission.catalog"
+import { DOCUMENT_PERMISSION_ENTRIES } from "@open-base/core/knowledge/document/domain/catalogs/document-permission.catalog"
 import { LEAVE_PERMISSION_ENTRIES } from "@open-base/core/attendance/leave/domain/catalogs/leave-permission.catalog"
 import { SCHEDULE_PERMISSION_ENTRIES } from "@open-base/core/attendance/schedule/domain/catalogs/schedule-permission.catalog"
 import { SHIFT_PERMISSION_ENTRIES } from "@open-base/core/attendance/shift/domain/catalogs/shift-permission.catalog"
-import { ASSET_PERMISSION_ENTRIES } from "@open-base/core/asset/equipment/domain/catalogs/asset-permission.catalog"
+import { EQUIPMENT_PERMISSION_ENTRIES } from "@open-base/core/asset/equipment/domain/catalogs/equipment-permission.catalog"
 import { BOOKING_PERMISSION_ENTRIES } from "@open-base/core/asset/booking/domain/catalogs/booking-permission.catalog"
 import { RECOGNITION_PERMISSION_ENTRIES } from "@open-base/core/talent/recognition/domain/catalogs/recognition-permission.catalog"
 import { ORDER_PERMISSION_ENTRIES } from "@open-base/core/commerce/order/domain/catalogs/order-permission.catalog"
@@ -46,20 +46,20 @@ export const PERMISSION_CATALOG = [
   ...SYSTEM_FEATURE_PERMISSION_ENTRIES,
   ...API_COMPOSITION_PERMISSION_ENTRIES,
   ...REVIEW_PERMISSION_ENTRIES,
-  ...APP_PERMISSION_ENTRIES,
-  ...WORK_EXECUTION_PERMISSION_ENTRIES,
-  ...CLIENT_PROJECT_PERMISSION_ENTRIES,
-  ...CUSTOMER_PERMISSION_ENTRIES,
+  ...COLLECTION_PERMISSION_ENTRIES,
+  ...ROUTINE_PERMISSION_ENTRIES,
+  ...PROJECT_PERMISSION_ENTRIES,
+  ...COUNTERPARTY_PERMISSION_ENTRIES,
   ...CONTACT_PERMISSION_ENTRIES,
-  ...RESPONSE_PERMISSION_ENTRIES,
+  ...SURVEY_RESPONSE_PERMISSION_ENTRIES,
   ...SURVEY_PERMISSION_ENTRIES,
   ...MEETING_PERMISSION_ENTRIES,
   ...DEVELOPMENT_PERMISSION_ENTRIES,
-  ...ARTICLE_PERMISSION_ENTRIES,
+  ...DOCUMENT_PERMISSION_ENTRIES,
   ...LEAVE_PERMISSION_ENTRIES,
   ...SCHEDULE_PERMISSION_ENTRIES,
   ...SHIFT_PERMISSION_ENTRIES,
-  ...ASSET_PERMISSION_ENTRIES,
+  ...EQUIPMENT_PERMISSION_ENTRIES,
   ...BOOKING_PERMISSION_ENTRIES,
   ...RECOGNITION_PERMISSION_ENTRIES,
   ...ORDER_PERMISSION_ENTRIES,

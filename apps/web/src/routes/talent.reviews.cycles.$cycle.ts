@@ -16,7 +16,7 @@ export const GET = factory.createHandlers(zValidator("param", cycleParams), asyn
     { cycle: id } = c.req.valid("param")
   return c.json(
     await reviewResult(async () => {
-      const access = await new ReviewAccessAdapter(context).prepare("performance_review:read")
+      const access = await new ReviewAccessAdapter(context).prepare("review:read")
       const cycle = await new ReviewCycleRepository(context).find(id)
       if (cycle === null) throw new HTTPException(404, { message: "cycle_not_found" })
       const repository = openSystemProcedures(context)

@@ -20,17 +20,17 @@ const flagsSchema = z.strictObject({
 
 export function catalogRoute(
   catalog:
-    | "customer"
+    | "counterparty"
     | "contact"
-    | "response"
+    | "survey-response"
     | "survey"
     | "meeting"
     | "development"
-    | "article"
+    | "document"
     | "leave"
     | "schedule"
     | "shift"
-    | "asset"
+    | "equipment"
     | "booking"
     | "recognition"
     | "order"
@@ -40,17 +40,17 @@ export function catalogRoute(
     | "offering",
 ) {
   const path = {
-    customer: "/party/counterparties",
+    counterparty: "/party/counterparties",
     contact: "/party/contacts",
-    response: "/talent/responses",
+    "survey-response": "/talent/responses",
     survey: "/talent/surveys",
     meeting: "/talent/meetings",
     development: "/talent/development",
-    article: "/knowledge/documents",
+    document: "/knowledge/documents",
     leave: "/attendance/leave",
     schedule: "/attendance/schedules",
     shift: "/attendance/shifts",
-    asset: "/asset/equipment",
+    equipment: "/asset/equipment",
     booking: "/asset/bookings",
     recognition: "/talent/recognition",
     order: "/commerce/orders",
@@ -59,7 +59,7 @@ export function catalogRoute(
     opportunity: "/commerce/opportunities",
     offering: "/catalog/offerings",
   }[catalog]
-  const help = `base ${catalog} list [--id <uuid> ${catalog === "article" ? "--subject <text> --as_of <date> " : ""}--search <text> --history true --offset <n> --limit <n>]
+  const help = `base ${catalog} list [--id <uuid> ${catalog === "document" ? "--subject <text> --as_of <date> " : ""}--search <text> --history true --offset <n> --limit <n>]
 base ${catalog} save --data <record.json> --idempotency-key <uuid>`
   return factory.createHandlers(zValidator("json", flagsSchema), async (c) => {
     const operation = c.req.param("operation")

@@ -59,7 +59,7 @@ export function registerCatalogTools(server: McpServer) {
       "facility reservations in UTC. Book a future interval for yourself or cancel your own reservation.",
     ],
     [
-      "asset",
+      "equipment",
       assetCommandSchema,
       "equipment and facilities. Register available units, record stock checks, loans, returns and retirement.",
     ],
@@ -79,7 +79,7 @@ export function registerCatalogTools(server: McpServer) {
       "your leave notices, rescheduling, actual use and cancellation. No legal balance calculation.",
     ],
     [
-      "article",
+      "document",
       articleCommandSchema,
       "company documents, minutes, decisions and sourced notes. Draft before publishing. Source permissions apply to derived notes. Verification concerns accuracy only.",
     ],
@@ -99,25 +99,25 @@ export function registerCatalogTools(server: McpServer) {
       "named employee surveys. Only the author can change or close a survey.",
     ],
     [
-      "response",
+      "survey_response",
       responseCommandSchema,
       "named survey responses. The survey author can read submitted answers.",
     ],
-    ["customer", customerCommandSchema, "trading parties (search by name or alias)"],
+    ["counterparty", customerCommandSchema, "trading parties (search by name or alias)"],
     ["offering", offeringCommandSchema, "products and services (search by name or code)"],
   ] as const) {
     const path = {
-      customer: "/party/counterparties",
+      counterparty: "/party/counterparties",
       contact: "/party/contacts",
-      response: "/talent/responses",
+      survey_response: "/talent/responses",
       survey: "/talent/surveys",
       meeting: "/talent/meetings",
       development: "/talent/development",
-      article: "/knowledge/documents",
+      document: "/knowledge/documents",
       leave: "/attendance/leave",
       schedule: "/attendance/schedules",
       shift: "/attendance/shifts",
-      asset: "/asset/equipment",
+      equipment: "/asset/equipment",
       booking: "/asset/bookings",
       recognition: "/talent/recognition",
       order: "/commerce/orders",
@@ -133,7 +133,7 @@ export function registerCatalogTools(server: McpServer) {
         id: z.uuid().optional(),
         search: z.string().trim().min(1).max(200).optional(),
         history: z.boolean().optional(),
-        ...(catalog === "article"
+        ...(catalog === "document"
           ? {
               subject: z.string().trim().min(1).max(200).optional(),
               as_of: z.iso.date().optional(),

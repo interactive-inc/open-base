@@ -1,0 +1,34 @@
+import type { ToolCase } from "@/mcp/tests/support/tool-cases"
+
+const record = {
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  action: "draft",
+  reason: "New",
+  content: {
+    kind: "minutes",
+    name: "Meeting",
+    body: "Notes",
+    origin: "statement",
+    attribution: "Team",
+    subject: "Support",
+    effective_from: "2025-01-01",
+    effective_until: null,
+    readers: [],
+    sources: [],
+  },
+}
+const key = crypto.randomUUID()
+const path = "/knowledge/documents"
+const query = { subject: "Support", as_of: "2025-03-01" }
+export const documentCases: ToolCase[] = [
+  { tool: "document_records", args: query, method: "GET", path, query },
+  {
+    tool: "document_save",
+    args: { idempotency_key: key, record },
+    method: "POST",
+    path,
+    body: record,
+    headers: { "idempotency-key": key },
+  },
+]

@@ -157,7 +157,7 @@ export const API_COMPOSITION_PERMISSION_ENTRIES = [
   {
     key: "management_dashboard:view",
     category: "dashboard",
-    featureKey: "management-dashboard",
+    featureKey: null,
     description: "経営ダッシュボードを閲覧する",
     reason: "company.dashboard.management.ts が判定する横断read model",
   },

@@ -7,11 +7,11 @@ import { requireUnbookedFacility } from "@open-base/core/asset/booking/interface
 
 export async function prepareAssetActor(
   c: Context<HonoEnv>,
-  permission: `${"asset" | "booking"}:${"read" | "write"}`,
+  permission: `${"equipment" | "booking"}:${"read" | "write"}`,
 ) {
   const actor = await prepareEmployedActor(c, permission)
   if (
-    !actor.permissionKeys.has("asset:read") ||
+    !actor.permissionKeys.has("equipment:read") ||
     (permission.startsWith("booking:") && !actor.permissionKeys.has("booking:read"))
   )
     throw new HTTPException(403, { message: "permission_required" })

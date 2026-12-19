@@ -12,11 +12,11 @@ status: 実装済
 decision: 決定
 risk: 低
 enablement: opt-in
-feature_key: work-execution
+feature_key: routine
 permissions:
-  - work_execution:read
-  - work_execution:manage
-  - work_execution:record
+  - routine:read
+  - routine:manage
+  - routine:record
 settings: []
 laws:
   - AI推進法

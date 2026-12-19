@@ -5,7 +5,7 @@ import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/lib/system/middlewares/require-system-step-up"
-import { prepareAppAccess } from "@/lib/collection/http/prepare-app-access"
+import { prepareCollectionAccess } from "@/lib/collection/http/prepare-collection-access"
 import { grantCommand } from "@open-base/core/app/collection/domain/definitions/agent-grant.definition"
 import { AgentGrantEntity } from "@open-base/core/app/collection/domain/entities/agent-grant.entity"
 import { AgentGrantRepository } from "@open-base/core/app/collection/infrastructure/repositories/agent-grant.repository"
@@ -19,7 +19,7 @@ export const POST = factory.createHandlers(
   zValidator("json", grantCommand),
   async (c) => {
     const command = c.req.valid("json")
-    const access = await prepareAppAccess(c, "apps:read", command)
+    const access = await prepareCollectionAccess(c, "collection:read", command)
     const grant = AgentGrantEntity.issue(
       command,
       access.actor,

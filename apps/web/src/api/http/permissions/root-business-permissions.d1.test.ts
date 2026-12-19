@@ -9,19 +9,19 @@ test("root role carries the opt-in business permissions so a sole admin can mana
        FROM system_iam_role_permissions permission
        INNER JOIN system_iam_roles role ON role.id = permission.role_id
        WHERE role.key = 'company:root'
-         AND (permission.permission_key LIKE 'customer:%'
+         AND (permission.permission_key LIKE 'counterparty:%'
            OR permission.permission_key LIKE 'offering:%'
-           OR permission.permission_key LIKE 'client_project:%')
+           OR permission.permission_key LIKE 'project:%')
        ORDER BY permission.permission_key`,
     )
     .all<{ key: string }>()
   expect(rows.results.map((row) => row.key)).toEqual([
-    "client_project:read",
-    "client_project:record",
-    "client_project:write",
-    "customer:read",
-    "customer:write",
+    "counterparty:read",
+    "counterparty:write",
     "offering:read",
     "offering:write",
+    "project:read",
+    "project:record",
+    "project:write",
   ])
 })

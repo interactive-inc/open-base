@@ -14,7 +14,7 @@ import { prepareSystemCaseReadGuard } from "@open-base/core/system/workflow/inte
 export class ReviewInboxAdapter {
   constructor(private readonly c: ReviewContext) {}
   async list(limit: number, offset: number, cycleId?: string) {
-    const access = await new ReviewAccessAdapter(this.c).prepare("performance_review:read")
+    const access = await new ReviewAccessAdapter(this.c).prepare("review:read")
     const proposals = await openSystemProposals({
       ...this.c,
       visibleCompletionOperationKeys: [...REVIEW_COMPLETION_KEYS],

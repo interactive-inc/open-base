@@ -13,7 +13,11 @@ export function prepareExtensionAccess(
 ) {
   if (!target.appId?.startsWith("ext:")) return
   if (target.action === "close" || target.action === "void") throw new HTTPException(422)
-  const key = target.appId.slice(4)
+  // 拡張台帳のIDは保存済みの記録と結び付くため、機能キーと権限はcontextの名前へ写す。
+  const extension = target.appId.slice(4)
+  const key =
+    extension === "customer" ? "counterparty" : extension === "offering" ? "offering" : null
+  if (key === null) throw new HTTPException(403)
   const disabled = resolveDisabledFeatureKeys({
     enabledOptInApps: env.ENABLED_OPT_IN_APPS,
     disabledDefaultApps: env.DISABLED_DEFAULT_APPS,
@@ -22,16 +26,10 @@ export function prepareExtensionAccess(
     machine ||
     disabled.includes(key) ||
     !keys.has(key + ":read") ||
-    (permission !== "apps:read" && !keys.has(key + ":write"))
+    (permission !== "collection:read" && !keys.has(key + ":write"))
   )
     throw new HTTPException(403)
-  const source =
-    key === "customer"
-      ? currentCustomerExtensions
-      : key === "offering"
-        ? currentOfferingExtensions
-        : null
-  if (!source) throw new HTTPException(403)
+  const source = key === "counterparty" ? currentCustomerExtensions : currentOfferingExtensions
   return {
     source,
     guard: target.recordId

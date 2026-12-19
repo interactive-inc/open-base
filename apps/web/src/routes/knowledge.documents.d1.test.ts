@@ -5,8 +5,8 @@ const path = "knowledge/documents"
 test("複数資料の閲覧条件を本文、検索、履歴と検証に適用する", async () => {
   const { call, db, role, fixture, person } = await employedApiFixture(
     "/",
-    "knowledge",
-    ["article:read", "article:write", "article:verify"],
+    "document",
+    ["document:read", "document:write", "document:verify"],
     0,
   )
   const reader = fixture.people[1]!,

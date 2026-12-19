@@ -2,11 +2,11 @@ import { invocation, rayId, measure } from "@/lib/http/telemetry"
 import { requestChannel } from "@/lib/http/request-channel"
 
 const operations = new Map([
-  ["/app/collections", "apps_change"],
-  ["/app/collections/inspect", "apps_inspect"],
-  ["/app/collections/search", "apps_search"],
-  ["/app/collections/grants", "apps_agent_grant"],
-  ["/app/collections/exceptions", "apps_history_exception"],
+  ["/app/collections", "collection_change"],
+  ["/app/collections/inspect", "collection_inspect"],
+  ["/app/collections/search", "collection_search"],
+  ["/app/collections/grants", "collection_agent_grant"],
+  ["/app/collections/exceptions", "collection_history_exception"],
 ])
 
 export function appOperation(path: string) {

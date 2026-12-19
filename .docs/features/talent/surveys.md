@@ -11,12 +11,12 @@ status: 実装済
 decision: 決定
 risk: 中
 enablement: opt-in
-feature_key: development
+feature_key: survey
 permissions:
   - survey:read
   - survey:write
-  - response:read
-  - response:write
+  - survey_response:read
+  - survey_response:write
 settings:
   - COMPANY_TIME_ZONE
 laws:

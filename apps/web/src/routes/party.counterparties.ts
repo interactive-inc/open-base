@@ -17,7 +17,7 @@ export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", catalogQuerySchema),
   async (c) => {
-    const repository = new CustomerRepository(await prepareEmployedActor(c, "customer:read"))
+    const repository = new CustomerRepository(await prepareEmployedActor(c, "counterparty:read"))
     const query = c.req.valid("query")
     const data = await repository.list(query)
     return c.json({
@@ -35,7 +35,7 @@ export const POST = factory.createHandlers(
     const command = c.req.valid("json")
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    const repository = new CustomerRepository(await prepareEmployedActor(c, "customer:write"))
+    const repository = new CustomerRepository(await prepareEmployedActor(c, "counterparty:write"))
     const result = await saveCustomer(repository, command, key.data)
     if (typeof result === "string") throw new HTTPException(409, { message: result })
     return c.json(result)

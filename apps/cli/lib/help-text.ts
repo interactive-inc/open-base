@@ -57,12 +57,12 @@ commands:
   notifications show <id>                     通知の詳細
   notifications send-accounts                 任意のAccountへ通知を配信 (--data)
   notifications delete <id>                   通知を削除
-  apps                               現場アプリの定義・検索・更新・委任と緊急閲覧
-  tasks                                  作業の依頼・受領・成果確認・責任の引き継ぎ
+  collection                                  現場アプリの定義・検索・更新・委任と緊急閲覧
+  tasks                                       作業の依頼・受領・成果確認・責任の引き継ぎ
   reviews                                     評価期間・目標・自己評価・判断の画面・履歴
-  work                              業務定義とAgentの実行履歴
-  client-project                              受託案件・工数の記録と予実
-  customer                                    顧客台帳
+  routine                                     業務定義とAgentの実行履歴
+  project                                     受託案件・工数の記録と予実
+  counterparty                                顧客台帳
   offering                                    商品・サービス台帳
   batch                                       バッチ状況
   roles                                       Roleと権限の定義（引数なしで一覧）

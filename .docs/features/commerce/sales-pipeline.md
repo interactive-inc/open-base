@@ -13,7 +13,7 @@ status: 実装済
 decision: 決定
 risk: 低
 enablement: opt-in
-feature_key: sales
+feature_key: opportunity, activity
 permissions:
   - opportunity:read
   - opportunity:write

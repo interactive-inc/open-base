@@ -6,7 +6,7 @@ import type { HonoEnv } from "@/bindings"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { workSlug } from "@open-base/core/work/routine/domain/work-input"
 import { WorkExecutionConflict } from "@open-base/core/work/routine/domain/errors"
-import { prepareWorkExecutionAccess } from "@/lib/routine/http/prepare-work-access"
+import { prepareRoutineAccess } from "@/lib/routine/http/prepare-routine-access"
 import { WorkExecutionRepository } from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
 
 const factory = createFactory<HonoEnv>()
@@ -22,7 +22,7 @@ export const DELETE = factory.createHandlers(
     }),
   ),
   async (c) => {
-    const access = await prepareWorkExecutionAccess(c, "work_execution:manage")
+    const access = await prepareRoutineAccess(c, "routine:manage")
     const { slug } = c.req.valid("param")
     const { expected_revision } = c.req.valid("query")
     try {

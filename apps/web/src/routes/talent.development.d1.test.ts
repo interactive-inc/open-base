@@ -4,8 +4,8 @@ import { employedApiFixture } from "@tests/employed-api"
 async function team() {
   const { fixture, call, role, db } = await employedApiFixture(
     "/talent/",
-    "development",
-    ["meeting", "development", "survey", "response"].flatMap((key) => [
+    "development,meeting,survey",
+    ["meeting", "development", "survey", "survey_response"].flatMap((key) => [
       key + ":read",
       key + ":write",
     ]),

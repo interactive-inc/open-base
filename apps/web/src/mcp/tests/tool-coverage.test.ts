@@ -1,9 +1,9 @@
 import { attendanceCases } from "@/mcp/tests/cases/attendance"
 import { developmentCases } from "@/mcp/tests/cases/development"
 import { recognitionCases } from "@/mcp/tests/cases/recognition"
-import { articleCases } from "@/mcp/tests/cases/articles"
-import { assetCases } from "@/mcp/tests/cases/assets"
-import { salesCases } from "@/mcp/tests/cases/sales"
+import { documentCases } from "@/mcp/tests/cases/documents"
+import { equipmentCases } from "@/mcp/tests/cases/equipment"
+import { commerceCases } from "@/mcp/tests/cases/commerce"
 import { expect, test } from "vitest"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -16,7 +16,7 @@ import { companyAdminCases, companySelfCases } from "@/mcp/tests/cases/company-o
 import { companyRecordCases } from "@/mcp/tests/cases/company-records"
 import { connectorCases } from "@/mcp/tests/cases/connectors"
 import { iamCases } from "@/mcp/tests/cases/iam"
-import { appCases } from "@/mcp/tests/cases/apps"
+import { collectionCases } from "@/mcp/tests/cases/collection"
 import { notificationCases } from "@/mcp/tests/cases/notifications"
 import { workItemCases } from "@/mcp/tests/cases/tasks"
 import { createMcpTestClient } from "@/mcp/tests/support/mcp-test-client"
@@ -38,17 +38,17 @@ const coveredElsewhere = new Set([
   "review_sheets_show",
   "review_sheets_history",
   "review_sheets_command",
-  "work_record",
-  "work_definitions",
-  "work_save_definition",
-  "work_delete_definition",
-  "work_runs",
-  "client_project_records",
-  "client_project_save",
+  "routine_record",
+  "routine_definitions",
+  "routine_save_definition",
+  "routine_delete_definition",
+  "routine_runs",
+  "project_records",
+  "project_save",
   "contact_records",
   "contact_save",
-  "customer_records",
-  "customer_save",
+  "counterparty_records",
+  "counterparty_save",
   "offering_records",
   "offering_save",
   "decision_url",
@@ -75,11 +75,11 @@ test("every MCP tool has a request case and states intent and step-up", async ()
       companyRecordCases,
       connectorCases,
       iamCases,
-      appCases,
-      salesCases,
+      collectionCases,
+      commerceCases,
       recognitionCases,
-      articleCases,
-      assetCases,
+      documentCases,
+      equipmentCases,
       attendanceCases,
       developmentCases,
       notificationCases,

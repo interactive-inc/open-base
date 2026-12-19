@@ -22,8 +22,8 @@ test("外部台帳は登録済みの接続先で確認し、停止時に新し�
   }
   const { db, call, person } = await employedApiFixture(
     "/",
-    "client-project,customer",
-    ["client_project:read", "client_project:write", "customer:read"],
+    "project,counterparty",
+    ["project:read", "project:write", "counterparty:read"],
     0,
     { PROJECT_CUSTOMER_CONNECTOR: connector, PROJECT_REFERENCE_DIRECTORY: directory },
   )
@@ -55,7 +55,7 @@ test("外部台帳は登録済みの接続先で確認し、停止時に新し�
     )
     .bind(connector)
     .run()
-  expect((await call(path, project, undefined, "client-project")).status).toBe(403)
+  expect((await call(path, project, undefined, "project")).status).toBe(403)
   expect(requests).toHaveLength(0)
   override = { allowed: false }
   expect((await call(path, project)).status).toBe(409)

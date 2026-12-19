@@ -1,6 +1,7 @@
 import {
   optInAppRoutePrefixes,
   defaultAppRoutePrefixes,
+  featurePrerequisites,
 } from "@/api/http/features/feature-route-registry"
 
 export type Props = {
@@ -22,6 +23,7 @@ function toFeatureKeySet(raw: string): ReadonlySet<string> {
  * 環境変数から、無効な機能キーの一覧を解決する。
  * opt-in App は既定で無効（ENABLED_OPT_IN_APPS で "all" か有効にするキーを指定する）。
  * default App は既定で有効（DISABLED_DEFAULT_APPS で無効にするキーを指定する）。
+ * 前提の機能が無効な機能も無効にする（featurePrerequisites）。
  */
 export function resolveDisabledFeatureKeys(props: Props): ReadonlyArray<string> {
   const disabledKeys: Array<string> = []
@@ -50,6 +52,20 @@ export function resolveDisabledFeatureKeys(props: Props): ReadonlyArray<string> 
     for (const featureKey of Object.keys(defaultAppRoutePrefixes)) {
       if (requestedKeys.has(featureKey)) {
         disabledKeys.push(featureKey)
+      }
+    }
+  }
+
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const [featureKey, prerequisites] of Object.entries(featurePrerequisites)) {
+      if (
+        disabledKeys.includes(featureKey) === false &&
+        prerequisites.some((prerequisite) => disabledKeys.includes(prerequisite))
+      ) {
+        disabledKeys.push(featureKey)
+        changed = true
       }
     }
   }

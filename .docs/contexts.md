@@ -70,11 +70,20 @@
 
 ### 旧名との対応
 
-コードの置き場所、APIのパス、`apps/web/src/lib` の置き場所は新しい名前に移した。`apps/web/src/lib` は業務のcontextの名前（`review`、`project`、`task`、`routine`、`collection`）で置く。データベースの表は `0025_context_table_names.sql` で、所有するcontextの名前を接頭辞にした名前へ改めた。次の名前は、付与済みの設定や記録と結び付くため旧名のまま残っている。
+コードの置き場所、APIのパス、`apps/web/src/lib` の置き場所は新しい名前に移した。`apps/web/src/lib` は業務のcontextの名前（`review`、`project`、`task`、`routine`、`collection`）で置く。データベースの表は `0025_context_table_names.sql` で、所有するcontextの名前を接頭辞にした名前へ改めた。
 
-- 機能のキー（`ENABLED_OPT_IN_APPS` の値）。`sales`、`assets`、`apps`、`customer`、`client-project`、`work-execution`、`performance-review`、`development`。
-- 権限のキー。`performance_review:`、`client_project:`、`work_execution:`、`apps:`、`article:`、`customer:`、`org:`、`iam:` など。初期の移行には、対応する機能の無い `thanks_redemption:` と `shift_swap:` も残っている。受信箱の件数を外部の業務が合成するときの判断資格として使う。
-- CLIのコマンド名とMCPの道具の名前。`base tasks`、`base work`、`customer_records`、`article_records` など。
+利用者から見える名前もcontextの名前にそろえた。旧名は受け付けない。
+
+- 機能のキー（`ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` の値）はcontextの名前。`development`、`meeting`、`survey`、`recognition`、`review`、`shift`、`schedule`、`leave`、`counterparty`、`contact`、`offering`、`opportunity`、`activity`、`quotation`、`order`、`project`、`routine`、`equipment`、`booking`、`document`、`collection`。記録の作成に別のcontextが欠かせない機能は、前提の機能が無効なら無効になる。対応は `apps/web/src/api/http/features/feature-route-registry.ts` が持つ。
+- 権限のキーの接頭辞はcontextの名前。`review:`、`project:`、`routine:`、`collection:`、`document:`、`counterparty:`、`equipment:`。調査の回答は `survey_response:`。付与済みのロールは `0028_context_permission_keys.sql` が書き換えた。
+- CLIのコマンド名とMCPの道具の名前もcontextの名前。`base collection`、`base project`、`base routine`、`base counterparty`、`base document`、`base equipment`、`base survey-response`、`collection_search`、`project_records`、`routine_runs`、`counterparty_records`、`document_records`、`equipment_records`、`survey_response_records` など。
+
+次の名前は、保存済みの記録や外部との取り決めと結び付くため旧名のまま残っている。
+
+- 取引先の拡張台帳のID `ext:customer`。現場アプリの記録が保存している。機能と権限は `counterparty` で判定する。
+- 案件の参照の種類 `customer` と、外部台帳の接続の設定 `PROJECT_CUSTOMER_CONNECTOR`。外部台帳との取り決めに含まれる。
+- 評価の承認手続きの文脈 `performance-review` と、完了の操作のキー `performance-review.goals.approve`、`performance-review.evaluation.approve`。過去の承認記録が参照する。
+- System と Company の権限のキー（`org:`、`iam:` など）。初期の移行には、対応する機能の無い `thanks_redemption:` と `shift_swap:` も残っている。受信箱の件数を外部の業務が合成するときの判断資格として使う。
 
 ## 取引先と提供物
 

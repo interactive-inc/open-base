@@ -5,7 +5,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareSalesActor } from "@/api/http/prepare-sales-actor"
+import { prepareCommerceActor } from "@/api/http/prepare-commerce-actor"
 import { quotationCommandSchema } from "@open-base/core/commerce/quotation/domain/quotation-command"
 import { QuotationRepository } from "@open-base/core/commerce/quotation/infrastructure/repositories/quotation.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
@@ -17,7 +17,7 @@ export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", catalogQuerySchema),
   async (c) => {
-    const actor = await prepareSalesActor(c, "quotation:read")
+    const actor = await prepareCommerceActor(c, "quotation:read")
     const repository = new QuotationRepository(actor)
     const query = c.req.valid("query")
     const data = await repository.list(query)
@@ -36,7 +36,7 @@ export const POST = factory.createHandlers(
     const command = c.req.valid("json")
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    const actor = await prepareSalesActor(c, "quotation:write")
+    const actor = await prepareCommerceActor(c, "quotation:write")
     const repository = new QuotationRepository(actor)
     const result = await saveQuotation(repository, command, key.data, actor.requireQuotation)
     if (typeof result === "string") throw new HTTPException(409, { message: result })

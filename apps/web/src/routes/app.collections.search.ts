@@ -6,7 +6,7 @@ import { createFactory } from "hono/factory"
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { prepareAppAccess } from "@/lib/collection/http/prepare-app-access"
+import { prepareCollectionAccess } from "@/lib/collection/http/prepare-collection-access"
 import { appSearch } from "@open-base/core/app/collection/domain/definitions/search.definition"
 import { searchRecords } from "@open-base/core/app/collection/interface/queries/search-records"
 
@@ -18,7 +18,7 @@ export const POST = factory.createHandlers(
   zValidator("json", appSearch),
   async (c) => {
     const query = c.req.valid("json")
-    const access = await prepareAppAccess(c, "apps:read", {
+    const access = await prepareCollectionAccess(c, "collection:read", {
       action: "search",
       appId: query.appId,
       collectionId: query.collectionId,
@@ -30,7 +30,7 @@ export const POST = factory.createHandlers(
           measure(
             c.env.OPERATION_METRICS,
             "query",
-            "apps_search",
+            "collection_search",
             requestChannel.getStore() ?? "api",
             "succeeded",
             durationMs,

@@ -1,4 +1,4 @@
-import { httpOwners, owners, contextsRoot, composed } from "./ownership"
+import { httpOwners, owners, contextsRoot, composed, domains } from "./ownership"
 import { toCoreSourceSpecifier } from "./core-specifier"
 import { globSync } from "node:fs"
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
@@ -50,8 +50,9 @@ const RETIRED_SCHEMA_MODULE = /^@\/schema(?:\/|$)/
 const API_ROOT_MODULE =
   /^@\/(?:api\/(?:context(?:-module\.registry)?|help-assets|index)|configuration|database|iam|navigation|API composition)(?:\/|$)/
 const COMPOSITION_MODULE = /^@\/(?:api\/)?composition(?:\/|$)/
-const CONTEXT_MODULE =
-  /^@\/contexts\/(system|company|people|directory|knowledge|attendance|assets|sales|catalog|apps|operations)\/[^/]+\/(?:application|configuration|domain|infrastructure|interface|lib)(?:\/|$)/
+const CONTEXT_MODULE = new RegExp(
+  `^@\\/contexts\\/(${domains.join("|")})\\/[^/]+\\/(?:application|configuration|domain|infrastructure|interface|lib)(?:\\/|$)`,
+)
 export type SystemBoundaryViolation = Readonly<{
   file: string
   reason: string

@@ -2,7 +2,10 @@ import { test, expect } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 
 test("備品の貸与、棚卸し、返却、修理、廃棄と履歴", async () => {
-  const { fixture, call } = await employedApiFixture("/", "assets", ["asset:read", "asset:write"])
+  const { fixture, call } = await employedApiFixture("/", "equipment,booking", [
+    "equipment:read",
+    "equipment:write",
+  ])
   const path = "asset/equipment"
   const item = {
     id: crypto.randomUUID(),
@@ -62,9 +65,9 @@ test("備品の貸与、棚卸し、返却、修理、廃棄と履歴", async ()
 })
 
 test("施設予約の重複と停止の競合を防ぎ、隣接時間帯を許可する", async () => {
-  const { call } = await employedApiFixture("/", "assets", [
-    "asset:read",
-    "asset:write",
+  const { call } = await employedApiFixture("/", "equipment,booking", [
+    "equipment:read",
+    "equipment:write",
     "booking:read",
     "booking:write",
   ])

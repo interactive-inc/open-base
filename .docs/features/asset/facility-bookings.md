@@ -11,9 +11,9 @@ status: 実装済
 decision: 決定
 risk: 低
 enablement: opt-in
-feature_key: assets
+feature_key: booking
 permissions:
-  - asset:read
+  - equipment:read
   - booking:read
   - booking:write
 settings: []

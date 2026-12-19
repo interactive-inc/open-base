@@ -33,7 +33,7 @@ export const GET = factory.createHandlers(
         if (query.scope === "inbox")
           return new ReviewInboxAdapter(context).list(query.limit, query.offset, query.cycle_id)
         const access = await new ReviewAccessAdapter(context).prepare(
-          query.scope === "all" ? "performance_review:read:all" : "performance_review:read",
+          query.scope === "all" ? "review:read:all" : "review:read",
         )
         const repository = new ReviewSheetRepository(context)
         const data = await repository.list(

@@ -1,9 +1,9 @@
-import appsHandler from "@/app/apps/route"
+import collectionHandler from "@/app/collection/route"
 import responsibilityAdoptionHandler from "@/app/employees/responsibility-adoption/route"
 import taskHandler from "@/app/tasks/route"
 import reviewsHandler from "@/app/reviews/route"
-import workHandler from "@/app/work/route"
-import clientProjectHandler from "@/app/client-project/route"
+import routineHandler from "@/app/routine/route"
+import projectHandler from "@/app/project/route"
 import { catalogRoute } from "@/app/catalog-route"
 import assignmentAdoptionHandler from "@/app/employees/assignment-adoption/route"
 import organizationAdoptionHandler from "@/app/departments/adoption/route"
@@ -161,20 +161,20 @@ routes.post("/employee-grades", ...employeeGradesRootHandler)
 
 routes.post("/tasks/:operation?/:id?", ...taskHandler)
 routes.post("/reviews/:resource?/:operation?/:id?", ...reviewsHandler)
-routes.post("/apps/:operation?", ...appsHandler)
-routes.post("/work/:resource?/:operation?", ...workHandler)
-routes.post("/client-project/:operation?/:kind?", ...clientProjectHandler)
-routes.post("/customer/:operation?", ...catalogRoute("customer"))
+routes.post("/collection/:operation?", ...collectionHandler)
+routes.post("/routine/:resource?/:operation?", ...routineHandler)
+routes.post("/project/:operation?/:kind?", ...projectHandler)
+routes.post("/counterparty/:operation?", ...catalogRoute("counterparty"))
 routes.post("/contact/:operation?", ...catalogRoute("contact"))
-routes.post("/response/:operation?", ...catalogRoute("response"))
+routes.post("/survey-response/:operation?", ...catalogRoute("survey-response"))
 routes.post("/survey/:operation?", ...catalogRoute("survey"))
 routes.post("/meeting/:operation?", ...catalogRoute("meeting"))
 routes.post("/development/:operation?", ...catalogRoute("development"))
-routes.post("/article/:operation?", ...catalogRoute("article"))
+routes.post("/document/:operation?", ...catalogRoute("document"))
 routes.post("/leave/:operation?", ...catalogRoute("leave"))
 routes.post("/schedule/:operation?", ...catalogRoute("schedule"))
 routes.post("/shift/:operation?", ...catalogRoute("shift"))
-routes.post("/asset/:operation?", ...catalogRoute("asset"))
+routes.post("/equipment/:operation?", ...catalogRoute("equipment"))
 routes.post("/booking/:operation?", ...catalogRoute("booking"))
 routes.post("/recognition/:operation?", ...catalogRoute("recognition"))
 routes.post("/order/:operation?", ...catalogRoute("order"))

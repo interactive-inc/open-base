@@ -5,7 +5,7 @@ import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/lib/system/middlewares/require-system-step-up"
-import { prepareAppAccess } from "@/lib/collection/http/prepare-app-access"
+import { prepareCollectionAccess } from "@/lib/collection/http/prepare-collection-access"
 import { notifyException } from "@/lib/collection/notify-exception"
 import { historyException } from "@open-base/core/app/collection/domain/definitions/history-exception.definition"
 import { handleHistoryException } from "@open-base/core/app/collection/application/handle-history-exception"
@@ -20,7 +20,7 @@ export const POST = factory.createHandlers(
   zValidator("json", historyException),
   async (c) => {
     const command = c.req.valid("json")
-    const access = await prepareAppAccess(c, "apps:read", {
+    const access = await prepareCollectionAccess(c, "collection:read", {
       ...command,
       action: "exception." + command.action,
     })

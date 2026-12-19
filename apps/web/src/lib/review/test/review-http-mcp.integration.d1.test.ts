@@ -20,7 +20,7 @@ test("HTTP入口は認証とfeature gateを強制し、固定した規程と判�
   expect(
     (
       await f.call(0, "/talent/reviews/cycles", undefined, {
-        DISABLED_DEFAULT_APPS: "performance-review",
+        DISABLED_DEFAULT_APPS: "review",
       })
     ).status,
   ).toBe(404)
@@ -191,9 +191,7 @@ test("実MCPからローカルD1のHTTPへ期間・目標を作り、本人の�
     )
     expect(history.data).toHaveLength(4)
     await f.database
-      .prepare(
-        "DELETE FROM system_iam_role_permissions WHERE permission_key = 'performance_review:read'",
-      )
+      .prepare("DELETE FROM system_iam_role_permissions WHERE permission_key = 'review:read'")
       .run()
     for (const permission of ["system:procedure:read", "system:procedure:read:all"])
       await f.database

@@ -52,8 +52,8 @@ export function definitionImpact(previous: AppDefinition | null, next: AppDefini
   const migrationRequired = !!previous && !compatibleDefinition(previous, next)
   return {
     requiredPermissions: migrationRequired
-      ? ["apps:publish", "apps:design", "apps:manage", "apps:write"]
-      : ["apps:publish"],
+      ? ["collection:publish", "collection:design", "collection:manage", "collection:write"]
+      : ["collection:publish"],
     labelChanged: !!previous && previous.label !== next.label,
     migrationRequired,
     accessChanged,

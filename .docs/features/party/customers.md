@@ -12,10 +12,10 @@ status: 実装済
 decision: 決定
 risk: 中
 enablement: opt-in
-feature_key: customer
+feature_key: counterparty
 permissions:
-  - customer:read
-  - customer:write
+  - counterparty:read
+  - counterparty:write
 settings: []
 laws:
   - GDPR

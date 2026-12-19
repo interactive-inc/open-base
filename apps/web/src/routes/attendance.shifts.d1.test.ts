@@ -13,7 +13,7 @@ const procedure = "attendance_review@1"
 test("二重出勤と時刻の持ち込みを拒否し、他人の打刻は履歴にも表示しない", async () => {
   const { call, db, role, fixture } = await employedApiFixture(
     "/",
-    "attendance",
+    "shift,schedule,leave",
     ["shift:read", "shift:write"],
     0,
   )
@@ -55,7 +55,7 @@ test("二重出勤と時刻の持ち込みを拒否し、他人の打刻は履�
 test("打刻漏れは承認前に勤務時間を確定せず、訂正後に旧版の承認を使えない", async () => {
   const { call, fixture } = await employedApiFixture(
     "/",
-    "attendance",
+    "shift,schedule,leave",
     ["shift:read", "shift:write", "schedule:read", "schedule:write"],
     0,
   )
@@ -147,7 +147,7 @@ test("打刻漏れは承認前に勤務時間を確定せず、訂正後に旧�
 })
 
 test("休暇の届出、日程変更、取得と取消を予定と分離する", async () => {
-  const { call } = await employedApiFixture("/", "attendance", [
+  const { call } = await employedApiFixture("/", "shift,schedule,leave", [
     "leave:read",
     "leave:write",
     "schedule:read",

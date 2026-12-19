@@ -4,7 +4,7 @@ import { createFactory } from "hono/factory"
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { prepareAppAccess } from "@/lib/collection/http/prepare-app-access"
+import { prepareCollectionAccess } from "@/lib/collection/http/prepare-collection-access"
 import { inspectApp } from "@open-base/core/app/collection/domain/definitions/inspect.definition"
 import { inspectApplication } from "@open-base/core/app/collection/interface/queries/inspect-app"
 
@@ -16,7 +16,7 @@ export const POST = factory.createHandlers(
   zValidator("json", inspectApp),
   async (c) => {
     const query = c.req.valid("json")
-    const access = await prepareAppAccess(c, "apps:read", {
+    const access = await prepareCollectionAccess(c, "collection:read", {
       action: query.view,
       appId: query.view === "catalog" ? undefined : query.appId,
     })

@@ -5,7 +5,7 @@ import type { HonoEnv } from "@/bindings"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { executionInput, executionQuery } from "@open-base/core/work/routine/domain/work-input"
 import { WorkExecutionConflict } from "@open-base/core/work/routine/domain/errors"
-import { prepareWorkExecutionAccess } from "@/lib/routine/http/prepare-work-access"
+import { prepareRoutineAccess } from "@/lib/routine/http/prepare-routine-access"
 import { WorkExecutionRepository } from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
 
 const factory = createFactory<HonoEnv>()
@@ -15,7 +15,7 @@ export const GET = factory.createHandlers(
   authenticateSystemAccessToken,
   zValidator("query", executionQuery),
   async (c) => {
-    const access = await prepareWorkExecutionAccess(c, "work_execution:read")
+    const access = await prepareRoutineAccess(c, "routine:read")
     const query = c.req.valid("query")
     const data = await new WorkExecutionRepository(access).executions(query)
     return c.json({
@@ -30,7 +30,7 @@ export const POST = factory.createHandlers(
   authenticateSystemAccessToken,
   zValidator("json", executionInput),
   async (c) => {
-    const access = await prepareWorkExecutionAccess(c, "work_execution:record")
+    const access = await prepareRoutineAccess(c, "routine:record")
     const input = c.req.valid("json")
     const repository = new WorkExecutionRepository(access)
     try {

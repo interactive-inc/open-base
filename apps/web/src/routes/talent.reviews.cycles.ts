@@ -22,7 +22,7 @@ export const GET = factory.createHandlers(
       query = c.req.valid("query")
     return c.json(
       await reviewResult(async () => {
-        const access = await new ReviewAccessAdapter(context).prepare("performance_review:read")
+        const access = await new ReviewAccessAdapter(context).prepare("review:read")
         const data = await new ReviewCycleRepository(context).list(query.limit, query.offset)
         await context.env.DB.batch(access.guards)
         return {

@@ -20,7 +20,7 @@ export class ChangeReviewSheet {
     const sheet = await this.c.repository.find(id)
     if (sheet === null) throw new ReviewError(404, "sheet_not_found")
     const access = await this.c.access.prepare(
-      input.operation === "decide" ? "performance_review:decide" : "performance_review:write",
+      input.operation === "decide" ? "review:decide" : "review:write",
     )
     if (input.operation !== "decide" && sheet.data.owner_account_id !== this.c.accountId)
       throw new ReviewError(403, "sheet_owner_required")

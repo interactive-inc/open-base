@@ -1,11 +1,17 @@
 import { readFile as readLocalFile } from "node:fs/promises"
-import { httpOwners } from "./ownership"
+import { domains, httpOwners } from "./ownership"
 import { toCoreSourceSpecifier } from "./core-specifier"
 import { globSync } from "node:fs"
 import { basename, dirname, resolve } from "node:path"
 import { z } from "zod"
 
 const PROJECT_ROOT = resolve(import.meta.dirname, "../../apps/web")
+const AREAS = domains.join("|")
+/** 参照先の分類（`lib` はwebの所有者表で引く）。分類の一覧は所有者の表と同じものを使う。 */
+export const IMPORTED_CONTEXT = new RegExp(`^@\\/(?:contexts\\/)?(${AREAS}|lib)\\/([^/"']+)`)
+export const CONTEXT_INFRASTRUCTURE = new RegExp(
+  `^(?:@\\/contexts\\/(?:${AREAS})\\/[^/]+\\/infrastructure\\/|@system\\/infrastructure\\/)`,
+)
 
 const manifestSchema = z.strictObject({
   version: z.literal(2),
@@ -98,9 +104,7 @@ export async function checkApiCompositionRoutes(
     )
     const importedContexts = new Set<string>()
     for (const specifier of imports) {
-      const match = specifier.match(
-        /^@\/(?:contexts\/)?(system|company|operations|people|directory|knowledge|attendance|assets|sales|catalog|apps|lib)\/([^/"']+)/,
-      )
+      const match = specifier.match(IMPORTED_CONTEXT)
       if (match === null) continue
       const context = match[1] === "lib" ? httpOwners[match[2] ?? ""] : match[1]
       if (context) importedContexts.add(context.split("/")[0])
@@ -114,13 +118,7 @@ export async function checkApiCompositionRoutes(
     if (/\b(?:context|c)\.var\.database\b/.test(source)) {
       violations.push(`${path} がAPI routeからdatabaseへ直接アクセスしています`)
     }
-    if (
-      imports.some((specifier) =>
-        /^(?:@\/contexts\/(?:company|system|people|directory|knowledge|attendance|assets|sales|catalog|apps|operations)\/[^/]+\/infrastructure\/|@system\/infrastructure\/)/.test(
-          specifier,
-        ),
-      )
-    ) {
+    if (imports.some((specifier) => CONTEXT_INFRASTRUCTURE.test(specifier))) {
       violations.push(`${path} がContext Infrastructureを直接importしています`)
     }
     if (/^\s*(?:export\s+)?(?:async\s+)?function\s|^\s*(?:export\s+)?class\s/m.test(source)) {

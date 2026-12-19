@@ -1,7 +1,7 @@
-import { registerPerformanceReviewTools } from "@/mcp/tools/reviews"
-import { registerAppTools } from "@/mcp/tools/apps"
-import { registerWorkExecutionTools } from "@/mcp/tools/work"
-import { registerClientProjectTools } from "@/mcp/tools/client-project"
+import { registerReviewTools } from "@/mcp/tools/reviews"
+import { registerCollectionTools } from "@/mcp/tools/collection"
+import { registerRoutineTools } from "@/mcp/tools/routine"
+import { registerProjectTools } from "@/mcp/tools/project"
 import { registerCatalogTools } from "@/mcp/tools/catalogs"
 import { registerDecisionTools } from "@/mcp/tools/decisions"
 import { registerAccountTools } from "@/mcp/tools/accounts"
@@ -183,10 +183,10 @@ export function createToolServer(
     },
   )
 
-  registerPerformanceReviewTools(server)
-  registerAppTools(server)
-  registerWorkExecutionTools(server)
-  registerClientProjectTools(server)
+  registerReviewTools(server)
+  registerCollectionTools(server)
+  registerRoutineTools(server)
+  registerProjectTools(server)
   registerCatalogTools(server)
   registerDecisionTools(server)
   registerAccountTools(server)

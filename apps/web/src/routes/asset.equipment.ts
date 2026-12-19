@@ -19,7 +19,7 @@ export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", catalogQuerySchema),
   async (c) => {
-    const actor = await prepareAssetActor(c, "asset:read")
+    const actor = await prepareAssetActor(c, "equipment:read")
     const repository = new AssetRepository(actor)
     const query = c.req.valid("query")
     const data = await repository.list(query)
@@ -38,7 +38,7 @@ export const POST = factory.createHandlers(
     const command = c.req.valid("json")
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    const actor = await prepareAssetActor(c, "asset:write")
+    const actor = await prepareAssetActor(c, "equipment:write")
     const repository = new AssetRepository(actor)
     const result = await saveAsset(
       repository,

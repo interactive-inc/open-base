@@ -8,12 +8,12 @@ import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/do
 
 export async function prepareDevelopmentActor(
   c: Context<HonoEnv>,
-  permission: `${"development" | "meeting" | "survey" | "response"}:${"read" | "write"}`,
+  permission: `${"development" | "meeting" | "survey" | "survey_response"}:${"read" | "write"}`,
 ) {
   const actor = await prepareEmployedActor(c, permission)
   if (
     !actor.permissionKeys.has(permission.replace(/:write$/, ":read")) ||
-    (permission.startsWith("response:") && !actor.permissionKeys.has("survey:read"))
+    (permission.startsWith("survey_response:") && !actor.permissionKeys.has("survey:read"))
   )
     throw new HTTPException(403, { message: "permission_required" })
   const today = resolveCompanyBusinessDate({

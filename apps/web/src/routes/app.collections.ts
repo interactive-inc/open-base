@@ -4,7 +4,7 @@ import { createFactory } from "hono/factory"
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { prepareAppAccess } from "@/lib/collection/http/prepare-app-access"
+import { prepareCollectionAccess } from "@/lib/collection/http/prepare-collection-access"
 import { appCommand } from "@open-base/core/app/collection/domain/definitions/command.definition"
 import { AppRepository } from "@open-base/core/app/collection/infrastructure/repositories/app.repository"
 import { ChangeApp } from "@open-base/core/app/collection/application/change-app"
@@ -17,13 +17,13 @@ export const POST = factory.createHandlers(
   zValidator("json", appCommand),
   async (c) => {
     const command = c.req.valid("json")
-    const access = await prepareAppAccess(
+    const access = await prepareCollectionAccess(
       c,
       command.action === "draft"
-        ? "apps:design"
+        ? "collection:design"
         : command.action === "publish"
-          ? "apps:publish"
-          : "apps:write",
+          ? "collection:publish"
+          : "collection:write",
       command,
     )
     if (command.action === "publish" && command.migration?.confirmAccessChange)

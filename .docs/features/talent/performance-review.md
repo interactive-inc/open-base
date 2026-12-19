@@ -12,13 +12,13 @@ status: 実装済
 decision: 決定
 risk: 高
 enablement: default
-feature_key: performance-review
+feature_key: review
 permissions:
-  - performance_review:manage
-  - performance_review:write
-  - performance_review:read
-  - performance_review:read:all
-  - performance_review:decide
+  - review:manage
+  - review:write
+  - review:read
+  - review:read:all
+  - review:decide
 settings: []
 laws:
   - AI推進法

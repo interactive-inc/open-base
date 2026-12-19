@@ -11,7 +11,7 @@ status: 実装済
 decision: 決定
 risk: 中
 enablement: opt-in
-feature_key: development
+feature_key: meeting
 permissions:
   - meeting:read
   - meeting:write

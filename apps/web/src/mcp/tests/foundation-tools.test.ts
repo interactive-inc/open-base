@@ -45,21 +45,19 @@ test("MCP exposes foundation tools and rejects business paths and traversal", as
     const key = crypto.randomUUID()
     for (const name of [
       "contact_records",
-      "customer_records",
+      "counterparty_records",
       "offering_records",
-      "client_project_records",
+      "project_records",
     ]) {
       const result = await client.callTool({
         name,
         arguments:
-          name === "client_project_records"
-            ? { kind: "project", customer_id: id }
-            : { search: "Example" },
+          name === "project_records" ? { kind: "project", customer_id: id } : { search: "Example" },
       })
       expect(result.isError).not.toBe(true)
     }
     const saved = await client.callTool({
-      name: "customer_save",
+      name: "counterparty_save",
       arguments: {
         idempotency_key: key,
         record: { id, expected_revision: 0, name: "Example", status: "active", reason: "Register" },
@@ -96,7 +94,7 @@ test("MCP exposes foundation tools and rejects business paths and traversal", as
     for (const [name, record] of [
       ["contact_save", contact],
       ["offering_save", offering],
-      ["client_project_save", effort],
+      ["project_save", effort],
     ] as const) {
       const result = await client.callTool({ name, arguments: { idempotency_key: key, record } })
       expect(result.isError).not.toBe(true)
@@ -118,17 +116,17 @@ test("MCP exposes foundation tools and rejects business paths and traversal", as
       { key, body: effort },
     ])
     const definitions = await client.callTool({
-      name: "work_definitions",
+      name: "routine_definitions",
       arguments: { slug: "example-follow-up", revision: 1 },
     })
     expect(definitions.isError).not.toBe(true)
     const executions = await client.callTool({
-      name: "work_runs",
+      name: "routine_runs",
       arguments: { slug: "example-follow-up", tag: "customer" },
     })
     expect(executions.isError).not.toBe(true)
     const report = await client.callTool({
-      name: "work_record",
+      name: "routine_record",
       arguments: {
         execution: {
           id: crypto.randomUUID(),
@@ -145,7 +143,7 @@ test("MCP exposes foundation tools and rejects business paths and traversal", as
     })
     expect(report.isError).not.toBe(true)
     const deleted = await client.callTool({
-      name: "work_delete_definition",
+      name: "routine_delete_definition",
       arguments: { slug: "example-follow-up", expected_revision: 1 },
     })
     expect(deleted.isError).not.toBe(true)

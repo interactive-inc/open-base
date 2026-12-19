@@ -51,7 +51,7 @@ export async function reviewFixture() {
     .bind(role)
     .run()
   await db.batch(
-    REVIEW_PERMISSION_KEYS.filter((key) => key !== "performance_review:read:all").map((key) =>
+    REVIEW_PERMISSION_KEYS.filter((key) => key !== "review:read:all").map((key) =>
       db
         .prepare("INSERT INTO system_iam_role_permissions (role_id, permission_key) VALUES (?, ?)")
         .bind(role, key),

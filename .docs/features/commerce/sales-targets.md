@@ -12,7 +12,7 @@ status: 未着手
 decision: 要相談
 risk: 低
 enablement: opt-in
-feature_key: sales
+feature_key: null
 permissions: []
 settings: []
 laws: []

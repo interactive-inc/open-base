@@ -5,17 +5,17 @@ import { prepareReview } from "@tests/prepare-review"
 test("承認済み見積の受注を一度だけ記録し、発注根拠の差替えを拒否する", async () => {
   const { call, fixture } = await employedApiFixture(
     "/",
-    "sales,customer,offering,client-project",
+    "opportunity,activity,quotation,order,counterparty,offering,project",
     [
       "opportunity:read",
       "opportunity:write",
-      "customer:write",
-      "customer:read",
+      "counterparty:write",
+      "counterparty:read",
       "offering:write",
       "quotation:read",
       "quotation:write",
       "offering:read",
-      "client_project:write",
+      "project:write",
       "order:read",
       "order:write",
     ],

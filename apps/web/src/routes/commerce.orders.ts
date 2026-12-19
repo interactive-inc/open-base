@@ -4,7 +4,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareSalesActor } from "@/api/http/prepare-sales-actor"
+import { prepareCommerceActor } from "@/api/http/prepare-commerce-actor"
 import { orderCommandSchema } from "@open-base/core/commerce/order/domain/order-command"
 import { saveOrder } from "@open-base/core/commerce/order/application/save-order"
 import { OrderRepository } from "@open-base/core/commerce/order/infrastructure/repositories/order.repository"
@@ -17,7 +17,7 @@ export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", catalogQuerySchema),
   async (c) => {
-    const actor = await prepareSalesActor(c, "order:read")
+    const actor = await prepareCommerceActor(c, "order:read")
     const repository = new OrderRepository(actor)
     const query = c.req.valid("query")
     const data = await repository.list(query)
@@ -36,7 +36,7 @@ export const POST = factory.createHandlers(
     const command = c.req.valid("json")
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    const actor = await prepareSalesActor(c, "order:write")
+    const actor = await prepareCommerceActor(c, "order:write")
     const repository = new OrderRepository(actor)
     const result = await saveOrder(repository, command, key.data, actor.requireApproval)
     if (typeof result === "string") throw new HTTPException(409, { message: result })

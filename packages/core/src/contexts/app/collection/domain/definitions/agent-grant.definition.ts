@@ -24,8 +24,8 @@ export const grantCommand = z.discriminatedUnion("action", [
 ])
 export type GrantCommand = z.infer<typeof grantCommand>
 export function operationPermissions(action: string) {
-  if (action === "draft") return ["apps:design"]
-  if (action === "definition") return ["apps:read", "apps:design"]
-  if (action === "search") return ["apps:read"]
-  return ["apps:write"]
+  if (action === "draft") return ["collection:design"]
+  if (action === "definition") return ["collection:read", "collection:design"]
+  if (action === "search") return ["collection:read"]
+  return ["collection:write"]
 }

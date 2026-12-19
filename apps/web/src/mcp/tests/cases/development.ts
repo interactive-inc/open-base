@@ -40,7 +40,7 @@ for (const [name, path, details] of [
     },
   ],
   [
-    "response",
+    "survey_response",
     "/talent/responses",
     { action: "submit", survey_id: crypto.randomUUID(), survey_revision: 2, answers: ["Support"] },
   ],

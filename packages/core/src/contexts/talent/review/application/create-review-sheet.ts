@@ -19,7 +19,7 @@ type Context = Readonly<{
 export class CreateReviewSheet {
   constructor(private readonly c: Context) {}
   async run(input: { id: string; cycle_id: string; goals: ReviewGoal[] }, command: ReviewCommand) {
-    const access = await this.c.access.prepare("performance_review:write")
+    const access = await this.c.access.prepare("review:write")
     const cycle = await this.c.cycles.find(input.cycle_id)
     if (cycle === null) throw new ReviewError(404, "cycle_not_found")
     const sheet = ReviewSheetEntity.create(

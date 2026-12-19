@@ -5,7 +5,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareArticleActor } from "@/api/http/prepare-article-actor"
+import { prepareDocumentActor } from "@/api/http/prepare-document-actor"
 import { articleCommandSchema } from "@open-base/core/knowledge/document/domain/article-command"
 import { ArticleRepository } from "@open-base/core/knowledge/document/infrastructure/repositories/article.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
@@ -23,7 +23,7 @@ export const GET = factory.createHandlers(
     }),
   ),
   async (c) => {
-    const actor = await prepareArticleActor(c, "article:read")
+    const actor = await prepareDocumentActor(c, "document:read")
     const repository = new ArticleRepository(actor, actor.employeeId, actor.today)
     const query = c.req.valid("query")
     const data = await repository.list(query)
@@ -42,11 +42,11 @@ export const POST = factory.createHandlers(
     const command = c.req.valid("json")
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    const actor = await prepareArticleActor(
+    const actor = await prepareDocumentActor(
       c,
       command.action === "verify" || command.action === "dispute"
-        ? "article:verify"
-        : "article:write",
+        ? "document:verify"
+        : "document:write",
     )
     const repository = new ArticleRepository(actor, actor.employeeId, actor.today)
     const result = await saveArticle(
@@ -54,7 +54,7 @@ export const POST = factory.createHandlers(
       command,
       key.data,
       actor.employeeId,
-      actor.permissionKeys.has("article:verify"),
+      actor.permissionKeys.has("document:verify"),
       actor.active,
     )
     if (typeof result === "string") throw new HTTPException(409, { message: result })

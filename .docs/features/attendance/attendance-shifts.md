@@ -12,7 +12,7 @@ status: 実装済
 decision: 決定
 risk: 高
 enablement: opt-in
-feature_key: attendance
+feature_key: shift
 permissions:
   - shift:read
   - shift:write

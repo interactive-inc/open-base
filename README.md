@@ -15,37 +15,37 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 
 [分類と業務の境界](.docs/contexts.md)に各機能の担当と開発計画があります。`packages/core/src/contexts` に業務モデル、`database` に物理スキーマと共有するSQL、`lib` に共通技術部品を置きます。
 
-新規環境では `0027_remove_year_end_adjustment_permissions.sql` までのマイグレーションを順に適用します。Webの `ENABLED_OPT_IN_APPS` に利用する機能キーをカンマ区切りで指定します。機能の有効化と利用者への権限付与は別々です。
+新規環境では `0028_context_permission_keys.sql` までのマイグレーションを順に適用します。Webの `ENABLED_OPT_IN_APPS` に利用する機能キーをカンマ区切りで指定します。機能キーは業務のcontextの名前です。記録の作成に別のcontextが欠かせない機能は、前提の機能も有効にしないと無効のままです。`contact` は `counterparty`、`activity` と `quotation` は `opportunity`、`order` は `quotation`、`booking` は `equipment` が前提です。機能の有効化と利用者への権限付与は別々です。
 
-| 業務                                                         | 機能キー               | 主な操作                                           |
-| ------------------------------------------------------------ | ---------------------- | -------------------------------------------------- |
-| [目標と評価](.docs/features/talent/performance-review.md)    | 標準有効               | 目標、実績、自己評価と上長評価                     |
-| [人材育成](.docs/features/talent/skills-and-training.md)     | `development`          | スキル、資格、研修、1対1の面談、記名アンケート     |
-| [ピアボーナス](.docs/features/talent/recognition.md)         | `recognition`          | 月100ポイントまでの付与と取消                      |
-| [勤怠と休暇](.docs/features/attendance/attendance-shifts.md) | `attendance`           | 出退勤と休憩、訂正と締め、勤務予定、残業申請、休暇 |
-| [取引先と商品](.docs/features/party/customers.md)            | `customer`、`offering` | 取引先と担当者、商品・サービス、提供期間と価格     |
-| [営業](.docs/features/commerce/sales-pipeline.md)            | `sales`                | 商談、活動、見積、受注と取消                       |
-| [案件と工数](.docs/features/work/client-project.md)          | `client-project`       | 案件の引き受け、受注明細の分割、時間予実           |
-| [タスク管理](.docs/features/work/tasks.md)                   | 標準有効               | 依頼、受領、引き継ぎ、成果の提出と差し戻し         |
-| [業務実行](.docs/features/work/work-execution.md)            | `work-execution`       | 手順の版管理と実行記録                             |
-| [備品と施設](.docs/features/asset/assets.md)                 | `assets`               | 貸与、棚卸し、修理、廃棄、施設予約                 |
-| [知識管理](.docs/features/knowledge/knowledge.md)            | `knowledge`            | 文書、議事録、出典付き要約と照合                   |
-| [現場アプリ](.docs/features/app/connected-apps.md)           | `apps`                 | 項目定義、従業員参照、レコード検索と訂正           |
+| 業務                                                         | 機能キー                                        | 主な操作                                           |
+| ------------------------------------------------------------ | ----------------------------------------------- | -------------------------------------------------- |
+| [目標と評価](.docs/features/talent/performance-review.md)    | 標準有効                                        | 目標、実績、自己評価と上長評価                     |
+| [人材育成](.docs/features/talent/skills-and-training.md)     | `development`、`meeting`、`survey`              | スキル、資格、研修、1対1の面談、記名アンケート     |
+| [ピアボーナス](.docs/features/talent/recognition.md)         | `recognition`                                   | 月100ポイントまでの付与と取消                      |
+| [勤怠と休暇](.docs/features/attendance/attendance-shifts.md) | `shift`、`schedule`、`leave`                    | 出退勤と休憩、訂正と締め、勤務予定、残業申請、休暇 |
+| [取引先と商品](.docs/features/party/customers.md)            | `counterparty`、`contact`、`offering`           | 取引先と担当者、商品・サービス、提供期間と価格     |
+| [営業](.docs/features/commerce/sales-pipeline.md)            | `opportunity`、`activity`、`quotation`、`order` | 商談、活動、見積、受注と取消                       |
+| [案件と工数](.docs/features/work/client-project.md)          | `project`                                       | 案件の引き受け、受注明細の分割、時間予実           |
+| [タスク管理](.docs/features/work/tasks.md)                   | 標準有効                                        | 依頼、受領、引き継ぎ、成果の提出と差し戻し         |
+| [業務実行](.docs/features/work/work-execution.md)            | `routine`                                       | 手順の版管理と実行記録                             |
+| [備品と施設](.docs/features/asset/assets.md)                 | `equipment`、`booking`                          | 貸与、棚卸し、修理、廃棄、施設予約                 |
+| [知識管理](.docs/features/knowledge/knowledge.md)            | `document`                                      | 文書、議事録、出典付き要約と照合                   |
+| [現場アプリ](.docs/features/app/connected-apps.md)           | `collection`                                    | 項目定義、従業員参照、レコード検索と訂正           |
 
-取引先・商品から案件を登録する例は `ENABLED_OPT_IN_APPS=customer,offering,client-project` です。案件の参照先は既定でローカル台帳です。[外部台帳の設定と制約](.docs/features/work/client-project.md)も確認できます。営業から引き渡す場合は `sales` も追加し、受注確定に使う承認手続きを `SALES_QUOTATION_PROCEDURE` で指定します。
+取引先・商品から案件を登録する例は `ENABLED_OPT_IN_APPS=counterparty,offering,project` です。案件の参照先は既定でローカル台帳です。[外部台帳の設定と制約](.docs/features/work/client-project.md)も確認できます。営業から引き渡す場合は `opportunity,activity,quotation,order` も追加し、受注確定に使う承認手続きを `SALES_QUOTATION_PROCEDURE` で指定します。
 
 勤務日の判定には `COMPANY_TIME_ZONE` を使います。勤務の締め・訂正と残業申請の承認反映にはそれぞれ `SHIFT_APPROVAL_PROCEDURE` と `SCHEDULE_APPROVAL_PROCEDURE` を設定してください。個別の権限、申請書式、履歴の扱いは各業務のリンク先に記載しています。
 
 ### HTTPクライアントの移行
 
-分類整理前のURLを直接呼ぶ場合は、以下の接頭辞を変更してください。MCPツール名、CLIのコマンド名、機能キー、保存済みのIDと版は変わりません。
+分類整理前のURLを直接呼ぶ場合は、以下の接頭辞を変更してください。保存済みのIDと版は変わりません。機能キー、権限キー、MCPツール名、CLIのコマンド名もcontextの名前へ改めました。対応は[変更履歴](CHANGELOG.md)にあります。
 
-| 旧URL                  | 現在のURL                   | 機能キー             |
-| ---------------------- | --------------------------- | -------------------- |
-| `/api/company/reviews` | `/api/talent/reviews`       | `performance-review` |
-| `/api/sales/customers` | `/api/party/counterparties` | `customer`           |
-| `/api/sales/offerings` | `/api/catalog/offerings`    | `offering`           |
-| `/api/operations/apps` | `/api/app/collections`      | `apps`               |
+| 旧URL                  | 現在のURL                   | 機能キー       |
+| ---------------------- | --------------------------- | -------------- |
+| `/api/company/reviews` | `/api/talent/reviews`       | `review`       |
+| `/api/sales/customers` | `/api/party/counterparties` | `counterparty` |
+| `/api/sales/offerings` | `/api/catalog/offerings`    | `offering`     |
+| `/api/operations/apps` | `/api/app/collections`      | `collection`   |
 
 ## ローカル開発
 
@@ -68,7 +68,7 @@ portless
 
 ## 現場アプリを試す
 
-`ENABLED_OPT_IN_APPS` に `apps` を含めると、従業員名簿とつながる台帳をMCPから作成できます。[図書貸出の定義例](examples/library.json)と[作成・検索・返却の手順](.docs/features/app/connected-apps.md)を参照してください。初期化とサインインの後、在籍中の従業員にひも付いたアカウントを使います。
+`ENABLED_OPT_IN_APPS` に `collection` を含めると、従業員名簿とつながる台帳をMCPから作成できます。[図書貸出の定義例](examples/library.json)と[作成・検索・返却の手順](.docs/features/app/connected-apps.md)を参照してください。初期化とサインインの後、在籍中の従業員にひも付いたアカウントを使います。
 
 [運用監視の設定](.docs/features/system/observability.md)に、MCP の失敗や検索負荷の調査手順とログの転送範囲をまとめています。
 

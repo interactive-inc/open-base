@@ -13,11 +13,11 @@ status: 一部
 decision: 決定
 risk: 中
 enablement: opt-in
-feature_key: apps
+feature_key: collection
 permissions:
-  - apps:read
-  - apps:write
-  - apps:manage
+  - collection:read
+  - collection:write
+  - collection:manage
 settings:
   - APP_OPERATION_LOGS
 laws:
@@ -91,23 +91,23 @@ erDiagram
 
 ## 実装を試す
 
-配備先の初期設定で移行ファイル `0015_apps.sql` まで適用し、`ENABLED_OPT_IN_APPS` のカンマ区切りの一覧に `apps` を含める。実装は `packages/core/src/contexts/app/collection`、HTTP は `/api/app/collections` 配下にある。通常の利用開始には、在籍中の従業員と結び付いたアカウントを使う。
+配備先の初期設定で移行ファイル `0028_context_permission_keys.sql` まで適用し、`ENABLED_OPT_IN_APPS` のカンマ区切りの一覧に `collection` を含める。実装は `packages/core/src/contexts/app/collection`、HTTP は `/api/app/collections` 配下にある。通常の利用開始には、在籍中の従業員と結び付いたアカウントを使う。
 
 蔵書の管理番号が B01 で、貸出番号が L01 の場合を考える。総務が作成した図書アプリに、蔵書と貸出という二つの台帳がある。どちらのデータも `collection_records` に入る。アプリ ID が library、台帳 ID が books、レコード ID が B01 の行には書名が入る。台帳 ID が loans、レコード ID が L01 の行には B01 と従業員 ID が入る。書名を修正しても貸出番号や参照先の ID は変わらない。
 
-- `apps_change` に `draft` を渡して定義を登録する。初回は `expectedVersion` をゼロにする。設計には `apps:design`、公開には `apps:publish` を要求する。公開時は対象版と直前の公開版を指定する。
-- `apps:write` を持つ社員は、本人用台帳で `create` を使う。所有者項目の値はサーバーが補う。別の従業員に代わって記録する権限や非公開項目を読む権限を含む `apps:manage` は一般の利用者に付与しない。
+- `collection_change` に `draft` を渡して定義を登録する。初回は `expectedVersion` をゼロにする。設計には `collection:design`、公開には `collection:publish` を要求する。公開時は対象版と直前の公開版を指定する。
+- `collection:write` を持つ社員は、本人用台帳で `create` を使う。所有者項目の値はサーバーが補う。別の従業員に代わって記録する権限や非公開項目を読む権限を含む `collection:manage` は一般の利用者に付与しない。
 - 同じ本の同時貸出を防ぐには本への単一参照を必須とし、`unique` に `active` を指定する。返却は貸出 ID と版を指定する `close` で行う。通信エラーで再送するときは同じ `commandId` と内容を使う。
-- `apps:read` を持つ利用者は `apps_search` で公開台帳を検索する。蔵書一覧の `occupancy` に貸出台帳と本の参照項目を指定すると、ほかの人の貸出情報を開示せずに使用中かを返す。
+- `collection:read` を持つ利用者は `collection_search` で公開台帳を検索する。蔵書一覧の `occupancy` に貸出台帳と本の参照項目を指定すると、ほかの人の貸出情報を開示せずに使用中かを返す。
 - `references` は参照元の `field` と参照先の `display` を指定する。従業員の `official_name` は `employee:read` を持つ場合に限り会社営業日で解決する。氏名での並べ替えにも同じ権限を要求する。
 
 ## 取引先と商品・サービスに項目を追加する
 
-`ENABLED_OPT_IN_APPS` で `apps` と対象の `customer` または `offering` を有効にする。取引先は `ext:customer`、商品・サービスは `ext:offering` を指定する。各対象に一つの拡張台帳を持ち、通常のアプリ一覧には含めない。定義と履歴は対象の ID を指定して照会する。
+`ENABLED_OPT_IN_APPS` で `collection` と対象の `counterparty` または `offering` を有効にする。取引先は `ext:customer`、商品・サービスは `ext:offering` を指定する。取引先の拡張台帳のIDは保存済みの記録と結び付くため旧名のまま残し、機能と権限は `counterparty` で判定する。各対象に一つの拡張台帳を持ち、通常のアプリ一覧には含めない。定義と履歴は対象の ID を指定して照会する。
 
 在籍中の本人が標準台帳の参照権限と現場アプリの操作権限を持つ場合に利用できる。変更には標準台帳の変更権限も必要で、値の登録と訂正には現場アプリの管理権限も必要になる。機械資格での利用と本人専用の台帳は対象外。
 
-次の下書きを `apps_change` の `command` に渡す。公開は通常の台帳と同じ手順で行う。
+次の下書きを `collection_change` の `command` に渡す。公開は通常の台帳と同じ手順で行う。
 
 ```json
 {
@@ -139,7 +139,7 @@ erDiagram
 }
 ```
 
-`apps_search` の `query` に次を指定する。標準台帳の最新版と拡張を結合し、絞り込みと並べ替えの後にページを切る。名称順は `sort` を省き `standard.orderByName` に `asc` または `desc` を指定する。
+`collection_search` の `query` に次を指定する。標準台帳の最新版と拡張を結合し、絞り込みと並べ替えの後にページを切る。名称順は `sort` を省き `standard.orderByName` に `asc` または `desc` を指定する。
 
 ```json
 {
@@ -154,7 +154,7 @@ erDiagram
 
 ## 図書貸出の操作例
 
-空の環境で `examples/library.json` の内容を `apps_change` の `command` に渡す。設計担当者が下書きを登録し、公開担当者が `apps_inspect` の `query` に `{"view":"definition","appId":"library"}` を指定して公開範囲を確認する。次の各行は一回ずつ `apps_change` の `command` として渡す。最初の行は公開担当者、次の行は蔵書管理者、最後の二行は借りる本人が実行する。実際の運用では返却するときに最後の行を実行する。
+空の環境で `examples/library.json` の内容を `collection_change` の `command` に渡す。設計担当者が下書きを登録し、公開担当者が `collection_inspect` の `query` に `{"view":"definition","appId":"library"}` を指定して公開範囲を確認する。次の各行は一回ずつ `collection_change` の `command` として渡す。最初の行は公開担当者、次の行は蔵書管理者、最後の二行は借りる本人が実行する。実際の運用では返却するときに最後の行を実行する。
 
 ```jsonl
 {"action":"publish","appId":"library","commandId":"publish-1","version":1,"expectedPublishedVersion":0,"reason":"初版を公開"}
@@ -163,9 +163,9 @@ erDiagram
 {"action":"close","appId":"library","commandId":"return-1","version":1,"collectionId":"loans","recordId":"L01","revision":1,"reason":"返却"}
 ```
 
-空き状況は `apps_search` の `query` に `{"appId":"library","collectionId":"books","occupancy":{"collectionId":"loans","field":"book"}}` を渡す。本人の返却済み一覧は `{"appId":"library","collectionId":"loans","state":"closed"}` で取得する。貸出と返却をサーバーが記録した日時は `createdAt` と `endedAt` にミリ秒単位の Unix 時刻で入る。業務上の有効時刻を指定した場合は別に履歴へ記録する。
+空き状況は `collection_search` の `query` に `{"appId":"library","collectionId":"books","occupancy":{"collectionId":"loans","field":"book"}}` を渡す。本人の返却済み一覧は `{"appId":"library","collectionId":"loans","state":"closed"}` で取得する。貸出と返却をサーバーが記録した日時は `createdAt` と `endedAt` にミリ秒単位の Unix 時刻で入る。業務上の有効時刻を指定した場合は別に履歴へ記録する。
 
-CLI でも `base apps change --data examples/library.json` で同じ下書きを登録できる。`change`、`inspect`、`search` はそれぞれコマンドまたは照会本体だけを一つの JSON ファイルで渡す。`grants` と `exceptions` は再認証も要求する。CLI の通信経路は API として扱う。
+CLI でも `base collection change --data examples/library.json` で同じ下書きを登録できる。`change`、`inspect`、`search` はそれぞれコマンドまたは照会本体だけを一つの JSON ファイルで渡す。`grants` と `exceptions` は再認証も要求する。CLI の通信経路は API として扱う。
 
 ## 列を増やす場合
 
@@ -177,7 +177,7 @@ CLI でも `base apps change --data examples/library.json` で同じ下書きを
 
 ## 変更の確認と復旧
 
-`apps_inspect` の `catalog` で利用可能な台帳を探す。`definition` で設計担当者が下書きの版、現在の公開版、アプリ全体の更新番号を取得する。過去の版を指定して定義を比較できる。`history` は管理担当者が一件の記録の各版、実行者、操作理由、有効時点、記録時点を読む。照会も監査に記録する。
+`collection_inspect` の `catalog` で利用可能な台帳を探す。`definition` で設計担当者が下書きの版、現在の公開版、アプリ全体の更新番号を取得する。過去の版を指定して定義を比較できる。`history` は管理担当者が一件の記録の各版、実行者、操作理由、有効時点、記録時点を読む。照会も監査に記録する。
 
 `definition` の応答に含まれる `impact` は、指定した版を現在の公開版と比較した結果を返す。項目ごとの変更前後、公開範囲または所有者の変更、必要な権限、データ移行の要否を確認する。台帳そのものの削除はサポートしない。差分は定義同士を比較したもので、既存の個別データに対する制約違反は公開処理で再検査する。
 
@@ -206,7 +206,7 @@ CLI でも `base apps change --data examples/library.json` で同じ下書きを
 
 人の資格で接続した場合は、認証できたアカウントと接続経路を記録する。独立した実行者を識別する場合は、専用の機械資格を持つエージェントを登録する。機械資格だけでは現場アプリを利用できない。
 
-- 本人が再認証し、`apps_agent_grant` で対象のエージェントと鍵、公開版、台帳、操作、接続経路、理由、有効期限を指定する。アプリの定義を対象にするときは台帳を指定しない。許可期間の上限は一日とし、鍵を別の許可に使い回せない。
+- 本人が再認証し、`collection_agent_grant` で対象のエージェントと鍵、公開版、台帳、操作、接続経路、理由、有効期限を指定する。アプリの定義を対象にするときは台帳を指定しない。許可期間の上限は一日とし、鍵を別の許可に使い回せない。
 - `delegated` では委任元の在籍、アカウントと従業員の対応、現在の操作権限、エージェント自身の権限を照合する。本人の貸出には委任元の従業員 ID を使う。管理者の代理登録権限は渡さない。
 - `autonomous` の許可は管理担当者が発行する。責任者の資格が有効であっても実行に必要な権限はエージェント自身に要求する。本人貸出の借り手として責任者を補わない。
 - 許可の取消は再認証後に `revoke` で行う。公開版の変更、取消、期限切れで既存の許可は使えなくなる。機械資格ではアプリの公開、委任の発行、再委任はできない。
@@ -229,7 +229,7 @@ CLI でも `base apps change --data examples/library.json` で同じ下書きを
 
 例外の対象は管理担当者だけが閲覧できるレコード履歴に限定する。会社、在籍、本人確認、通常の読み取り権限、監査は緩めない。発行と利用の前に独立保管先の受領証を確認する。別途、責任者へ通知する非公開サービス `APP_AUDIT_NOTIFY` を設定する。発行予定の通知が受理されなければ許可を発行しない。通知だけで発行済みと判断せず、例外 ID で確定記録と照合する。
 
-`apps_history_exception` では全操作で人の再認証が必要になる。
+`collection_history_exception` では全操作で人の再認証が必要になる。
 
 - `issue` は管理担当者が別の利用者に発行する。対象のアプリ、台帳、レコードとその更新番号、利用者のアカウント ID、案件、理由、例外 ID、終了時刻を指定する。最長十五分とし延長できない。独立した事前承認を要求する業務にはこの例外を使わない。
 - `read` は指定の利用者が一回だけ直近二十版までの記録を閲覧する。閲覧と同時に許可を消費する。応答を受け取れなかった場合も再開示しない。発行後に対象を更新した場合、期限を過ぎた場合、取消済みの場合は開示しない。
@@ -249,7 +249,7 @@ CLI でも `base apps change --data examples/library.json` で同じ下書きを
 
 空のローカル DB を使う。テストは下記のファイルから実行できる。公開前にはリポジトリ全体の検査も行う。
 
-- `apps/web/src/worker/apps.d1.test.ts` は図書貸出の定義例を読み、本人・代理・自律の各主体、二人の同時貸出、訂正と返却の競合、権限取消、版変更、退職、例外、監査障害を検証する。直接の API と二つの MCP 入口を通す。ローカルでは入口のネットワーク制限を省略するため、本番のアクセス制限は配備先で別に検証する。
+- `apps/web/src/worker/collection.d1.test.ts` は図書貸出の定義例を読み、本人・代理・自律の各主体、二人の同時貸出、訂正と返却の競合、権限取消、版変更、退職、例外、監査障害を検証する。直接の API と二つの MCP 入口を通す。ローカルでは入口のネットワーク制限を省略するため、本番のアクセス制限は配備先で別に検証する。
 - `packages/core/src/contexts/app/collection/infrastructure/repositories/app.repository.d1.test.ts` は定義変更、移行失敗時の復旧、データの分離、参照、SQL 文数、監査を用意できないときの拒否を検証する。
 - `apps/web/src/mcp/tests/apps-tools.test.ts` と `apps/cli/app/apps/route.test.ts` は各操作が呼び出すパス、要求本体、再認証ヘッダーを検証する。
 

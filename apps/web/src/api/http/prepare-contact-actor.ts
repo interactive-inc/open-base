@@ -9,7 +9,7 @@ export async function prepareContactActor(
   permission: "contact:read" | "contact:write",
 ) {
   const actor = await prepareEmployedActor(c, permission)
-  if (!actor.permissionKeys.has("contact:read") || !actor.permissionKeys.has("customer:read"))
+  if (!actor.permissionKeys.has("contact:read") || !actor.permissionKeys.has("counterparty:read"))
     throw new HTTPException(403, { message: "permission_required" })
   return {
     ...actor,

@@ -2,15 +2,19 @@ import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 
 test("見積は提示条件と参照版を固定し、提出時の差替えと失注後の提出を拒否する", async () => {
-  const { call, grant } = await employedApiFixture("/", "sales,customer,offering", [
-    "opportunity:read",
-    "opportunity:write",
-    "customer:write",
-    "customer:read",
-    "offering:write",
-    "quotation:read",
-    "quotation:write",
-  ])
+  const { call, grant } = await employedApiFixture(
+    "/",
+    "opportunity,activity,quotation,order,counterparty,offering",
+    [
+      "opportunity:read",
+      "opportunity:write",
+      "counterparty:write",
+      "counterparty:read",
+      "offering:write",
+      "quotation:read",
+      "quotation:write",
+    ],
+  )
   const party = {
     id: crypto.randomUUID(),
     name: "Buyer",

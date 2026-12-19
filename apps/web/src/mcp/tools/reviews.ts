@@ -93,12 +93,12 @@ const read = { readOnlyHint: true, destructiveHint: false, idempotentHint: true 
 const write = { readOnlyHint: false, destructiveHint: false, idempotentHint: true }
 
 /** 評価の操作を公開する。判断者や所有者を引数から指定させずAPIの本人認証を使う。 */
-export function registerPerformanceReviewTools(server: McpServer) {
+export function registerReviewTools(server: McpServer) {
   server.registerTool(
     "review_cycles_list",
     {
       description:
-        "List review periods and their fixed approval procedure references. Requires performance_review:read.",
+        "List review periods and their fixed approval procedure references. Requires review:read.",
       inputSchema: page,
       annotations: read,
     },
@@ -118,7 +118,7 @@ export function registerPerformanceReviewTools(server: McpServer) {
     "review_cycles_create",
     {
       description:
-        "Create an immutable review period, evaluation sections/weights/score scale, and separate goal/evaluation approval workflows. Requires performance_review:manage. Omitted workflows use the employee's current direct manager with return for corrections. Reuse the same idempotency_key when retrying the same request. Requires explicit user intent.",
+        "Create an immutable review period, evaluation sections/weights/score scale, and separate goal/evaluation approval workflows. Requires review:manage. Omitted workflows use the employee's current direct manager with return for corrections. Reuse the same idempotency_key when retrying the same request. Requires explicit user intent.",
       inputSchema: {
         id: uuid,
         name: z.string().trim().min(1).max(200),
@@ -168,7 +168,7 @@ export function registerPerformanceReviewTools(server: McpServer) {
     "review_sheets_list",
     {
       description:
-        "List my review sheets or scope=inbox for requests I am currently qualified to decide. scope=all requires performance_review:read:all. Results are paginated.",
+        "List my review sheets or scope=inbox for requests I am currently qualified to decide. scope=all requires review:read:all. Results are paginated.",
       inputSchema: {
         ...page,
         cycle_id: uuid.optional(),

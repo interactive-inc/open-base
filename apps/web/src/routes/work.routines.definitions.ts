@@ -5,7 +5,7 @@ import type { HonoEnv } from "@/bindings"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { definitionInput, definitionQuery } from "@open-base/core/work/routine/domain/work-input"
 import { WorkExecutionConflict } from "@open-base/core/work/routine/domain/errors"
-import { prepareWorkExecutionAccess } from "@/lib/routine/http/prepare-work-access"
+import { prepareRoutineAccess } from "@/lib/routine/http/prepare-routine-access"
 import { WorkExecutionRepository } from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
 import { openCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
 import { prepareCompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/operations/prepare-company-authority-snapshot-guard"
@@ -18,7 +18,7 @@ export const GET = factory.createHandlers(
   authenticateSystemAccessToken,
   zValidator("query", definitionQuery),
   async (c) => {
-    const access = await prepareWorkExecutionAccess(c, "work_execution:read")
+    const access = await prepareRoutineAccess(c, "routine:read")
     const query = c.req.valid("query")
     const data = await new WorkExecutionRepository(access).definitions(query)
     return c.json({
@@ -33,7 +33,7 @@ export const POST = factory.createHandlers(
   authenticateSystemAccessToken,
   zValidator("json", definitionInput),
   async (c) => {
-    const access = await prepareWorkExecutionAccess(c, "work_execution:manage")
+    const access = await prepareRoutineAccess(c, "routine:manage")
     const input = c.req.valid("json")
     const guard = await prepareCompanyAuthoritySnapshotGuard(
       { database: access.database },

@@ -12,7 +12,7 @@ status: 一部
 decision: 決定
 risk: 中
 enablement: opt-in
-feature_key: attendance
+feature_key: leave
 permissions:
   - leave:read
   - leave:write

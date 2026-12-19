@@ -13,7 +13,7 @@ status: 未着手
 decision: 要相談
 risk: 低
 enablement: opt-in
-feature_key: client-project
+feature_key: project
 permissions: []
 settings: []
 laws: []

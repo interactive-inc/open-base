@@ -2,10 +2,11 @@ import { test, expect } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 
 test("社外担当者の閲覧権限、所属、訂正、再送と履歴をHTTPで検査する", async () => {
-  const { db, person, role, grant, call } = await employedApiFixture("/party/", "customer", [
-    "customer:read",
-    "customer:write",
-  ])
+  const { db, person, role, grant, call } = await employedApiFixture(
+    "/party/",
+    "counterparty,contact",
+    ["counterparty:read", "counterparty:write"],
+  )
   const party = {
     id: crypto.randomUUID(),
     name: "Example",
@@ -83,9 +84,9 @@ test("社外担当者の閲覧権限、所属、訂正、再送と履歴をHTTP�
 })
 
 test("取引形態の脱落による顧客化と商品からサービスへのすり替えを拒否する", async () => {
-  const { call } = await employedApiFixture("/", "customer,offering", [
-    "customer:read",
-    "customer:write",
+  const { call } = await employedApiFixture("/", "counterparty,contact,offering", [
+    "counterparty:read",
+    "counterparty:write",
     "offering:read",
     "offering:write",
   ])

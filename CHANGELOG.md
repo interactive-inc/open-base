@@ -4,7 +4,14 @@
 
 ## 未リリース
 
-- 分類とcontextの名前を単数の名詞にそろえ、APIのパスを `/api/<分類>/<資源>` に改めた。旧URLの別名は用意しない。対応は次のとおり。人材は `/api/talent/...`（評価、育成、面談、調査、回答、称賛）、取引先は `/api/party/counterparties` と `/api/party/contacts`、商取引は `/api/commerce/...`（商談、活動、見積、受注）、業務は `/api/work/projects`、`/api/work/tasks`、`/api/work/routines`、備品は `/api/asset/equipment` と `/api/asset/bookings`、知識は `/api/knowledge/documents`、現場アプリは `/api/app/collections`。機能のキー、権限のキー、CLIのコマンド名、MCPの道具の名前は変えていない。
+- 機能のキー、権限のキー、CLIのコマンド名、MCPの道具の名前を、業務のcontextの名前へそろえた。旧名は受け付けない。付与済みのロールの権限は `0028_context_permission_keys.sql` が書き換える。配備の `ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` は新しいキーへ書き換えること。
+  - 機能のキーは一つのcontextごとに切り替える。`development` は `development`、`meeting`、`survey`、`attendance` は `shift`、`schedule`、`leave`、`customer` は `counterparty`、`contact`、`sales` は `opportunity`、`activity`、`quotation`、`order`、`assets` は `equipment`、`booking`、`knowledge` は `document`、`apps` は `collection`、`client-project` は `project`、`work-execution` は `routine`、`performance-review` は `review` になる。`contact`、`activity`、`quotation`、`order`、`booking` は、前提の `counterparty`、`opportunity`、`quotation`、`equipment` が無効なら無効になる。
+  - 権限のキーは `apps:` を `collection:`、`asset:` を `equipment:`、`article:` を `document:`、`customer:` を `counterparty:`、`performance_review:` を `review:`、`response:` を `survey_response:`、`client_project:` を `project:`、`work_execution:` を `routine:` に改めた。`:` の後ろの操作は変えていない。判定する箇所の無い `asset:manage`、`document:manage`、`document:read:all`、`review:administer` は付与済みのロールから取り除いた。
+  - CLIは `base apps` を `base collection`、`base client-project` を `base project`、`base work` を `base routine`、`base customer` を `base counterparty`、`base article` を `base document`、`base asset` を `base equipment`、`base response` を `base survey-response` に改めた。
+  - MCPは `apps_` を `collection_`、`client_project_` を `project_`、`work_record`、`work_definitions`、`work_save_definition`、`work_runs`、`work_delete_definition` を `routine_` で始まる名前、`customer_` を `counterparty_`、`article_` を `document_`、`asset_` を `equipment_`、`response_` を `survey_response_` に改めた。現場アプリの運用ログの操作名も同じ名前になる。
+  - 取引先の拡張台帳のID `ext:customer` と、案件の外部台帳の参照の種類 `customer` は、保存済みの記録と外部との取り決めに結び付くため変えていない。
+
+- 分類とcontextの名前を単数の名詞にそろえ、APIのパスを `/api/<分類>/<資源>` に改めた。旧URLの別名は用意しない。対応は次のとおり。人材は `/api/talent/...`（評価、育成、面談、調査、回答、称賛）、取引先は `/api/party/counterparties` と `/api/party/contacts`、商取引は `/api/commerce/...`（商談、活動、見積、受注）、業務は `/api/work/projects`、`/api/work/tasks`、`/api/work/routines`、備品は `/api/asset/equipment` と `/api/asset/bookings`、知識は `/api/knowledge/documents`、現場アプリは `/api/app/collections`。
 
 - 対象外の年末調整の権限 `year_end_adjustment:manage` と `year_end_adjustment:read:all` を権限の一覧から外し、付与済みのロールからも取り除いた。判定する箇所が無く、付与しても何も許可していなかった。
 
@@ -14,10 +21,10 @@
 
 - 顧客、商品、案件のAPIをそれぞれ `/api/party/counterparties`、`/api/catalog/offerings`、`/api/work/projects` に移した。
 
-- 人事評価のAPIを `/api/performance-review` から `/api/talent/reviews` に変更した。評価の権限キー、無効化設定と過去の承認記録は維持する。
+- 人事評価のAPIを `/api/performance-review` から `/api/talent/reviews` に変更した。過去の承認記録は維持する。
 
 - 作業依頼のAPIを `/api/system/work-items` から `/api/work/tasks`、CLIを `base tasks`、MCPを `tasks_` 接頭辞に変更した。
-- 業務実行台帳のAPIを `/api/work-execution` から `/api/work/routines`、CLIを `base work`、MCPを `work_` 接頭辞に変更した。既存の有効化設定 `work-execution` と権限キー `work_execution:...` は維持する。
+- 業務実行台帳のAPIを `/api/work-execution` から `/api/work/routines` に変更した。
 - 型付きクライアントのパス変数に対象名を使う。作業依頼では `:id` が `:task` になる。
 
 ## v2026.11.15 - 2026-11-15

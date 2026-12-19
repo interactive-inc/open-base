@@ -12,9 +12,9 @@ status: 実装済
 decision: 決定
 risk: 中
 enablement: opt-in
-feature_key: customer
+feature_key: contact
 permissions:
-  - customer:read
+  - counterparty:read
   - contact:read
   - contact:write
 settings: []

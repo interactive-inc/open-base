@@ -229,12 +229,10 @@ test("在籍・判断資格・操作権限を再検査し、権限だけで自�
     }),
   )
   await f.database
-    .prepare(
-      "DELETE FROM system_iam_role_permissions WHERE permission_key = 'performance_review:write'",
-    )
+    .prepare("DELETE FROM system_iam_role_permissions WHERE permission_key = 'review:write'")
     .run()
   await expectRejected(
-    new ReviewAccessAdapter(f.context(0)).prepare("performance_review:write"),
+    new ReviewAccessAdapter(f.context(0)).prepare("review:write"),
     "permission_required",
   )
 })
