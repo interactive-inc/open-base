@@ -64,6 +64,7 @@ export type Bindings = {
   PROJECT_OFFERING_CONNECTOR?: string
   PROJECT_REFERENCE_DIRECTORY?: { fetch(request: Request): Promise<Response> }
   SALES_QUOTATION_PROCEDURE?: string
+  PURCHASE_REQUEST_PROCEDURE?: string
   // 有効化する opt-in App 機能。"all" か機能キーのカンマ区切り（例: "thanks,one-on-ones"）。
   // 未設定・空・"none" は全 opt-in App 機能を無効にする。
   ENABLED_OPT_IN_APPS?: string

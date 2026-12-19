@@ -178,6 +178,10 @@ webhook などで外部に事実を渡す接続点の定義。[[features/system/
 
 取引先と締結した条件、期間、更新、解約を版で持つ記録。変更と更新は新しい版にし、締結した版は変えない。[[features/commerce/contracts|契約]]
 
+## 購買 - Purchase
+
+社内の依頼から、承認、取引先への発注、受領、検収、支払いの記録までを版で持つ記録。発注の明示事項と支払期日の上限は、発注日で選んだ規則の版で当てる。[[features/commerce/purchasing|購買と外注]]
+
 ## クライアント案件 - ClientProject
 
 受注を引き受けて進める案件と、その工数。[[features/work/client-project|クライアント案件]]

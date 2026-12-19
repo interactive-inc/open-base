@@ -1,0 +1,403 @@
+import { expect, test } from "vitest"
+import { employedApiFixture } from "@tests/employed-api"
+import { prepareReview } from "@tests/prepare-review"
+
+const path = "commerce/purchases"
+const procedure = "purchase_review@1"
+
+async function setup(permissions: string[] = ["counterparty:read"]) {
+  const api = await employedApiFixture(
+    "/",
+    "counterparty,contract,purchase",
+    ["counterparty:write", "purchase:read", "purchase:write", ...permissions],
+    0,
+  )
+  return api
+}
+
+const supplier = {
+  id: crypto.randomUUID(),
+  name: "Example Supplier",
+  status: "active",
+  relationships: [{ role: "supplier", starts_on: null, ends_on: null }],
+  expected_revision: 0,
+  reason: "Register",
+}
+const request = {
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  name: "Website build",
+  purpose: "Renew the company website",
+  counterparty_id: supplier.id,
+  counterparty_revision: 1,
+  counterparty_name: supplier.name,
+  contract: null as unknown,
+  kind: "program",
+  currency: "JPY",
+  lines: [
+    { description: "Build", quantity: 1, unit: null, unit_minor: 500000, amount_minor: 500000 },
+  ],
+  total_minor: 500000,
+  scale: {
+    self_capital_yen: 20_000_000,
+    self_employees: 30,
+    supplier_capital_yen: 5_000_000,
+    supplier_employees: 4,
+    supplier_declared_on: "2026-05-01",
+    supplier_declaration: "Written declaration",
+  },
+  notice: null as unknown,
+  receipts: [] as unknown[],
+  inspections: [] as unknown[],
+  nonconformities: [] as unknown[],
+  negotiations: [] as unknown[],
+  payment: null as unknown,
+  status: "requested",
+  change: { type: "requested" } as Record<string, unknown>,
+  reason: "Need a new website",
+}
+const notice = {
+  ordered_on: "2026-06-01",
+  buyer_name: "Example Buyer",
+  delivery_due_on: "2026-06-30",
+  delivery_place: "Online delivery",
+  inspects: true,
+  inspection_due_on: "2026-07-10",
+  payment_due_on: "2026-07-31",
+  payment_method: "bank_transfer",
+  payment_note: null,
+  pending: [],
+  delivery: "electronic",
+  notified_on: "2026-06-01",
+}
+
+type Listed = {
+  id: string
+  revision: number
+  status: string
+  approval_payload: Record<string, unknown> | null
+  payment_deadline_on: string | null
+  notice_digest: string | null
+}
+
+async function listed(call: Awaited<ReturnType<typeof setup>>["call"], query: string) {
+  const body: { data: Listed[] } = await (await call(path + query)).json()
+  return body.data
+}
+
+test("依頼は機能、購買と取引先の権限、仕入先の役割と版を確かめ、同じ冪等キーの再送を一度にまとめる", async () => {
+  const { call, grant } = await employedApiFixture(
+    "/",
+    "counterparty,purchase",
+    ["counterparty:write", "purchase:read", "purchase:write"],
+    0,
+  )
+  expect((await call(path, undefined, undefined, "counterparty")).status).toBe(404)
+  expect((await call(path, undefined, undefined, "purchase")).status).toBe(404)
+  const customer = {
+    ...supplier,
+    id: crypto.randomUUID(),
+    relationships: [{ role: "customer", starts_on: null, ends_on: null }],
+  }
+  for (const party of [supplier, customer])
+    expect((await call("party/counterparties", party)).status).toBe(200)
+  expect((await call(path, request)).status).toBe(403)
+  await grant("counterparty:read").run()
+  for (const invalid of [
+    { counterparty_id: customer.id },
+    { counterparty_revision: 2 },
+    { counterparty_name: "Other" },
+    { counterparty_id: crypto.randomUUID() },
+  ])
+    expect((await call(path, { ...request, ...invalid })).status).toBe(409)
+  for (const invalid of [
+    { total_minor: 1 },
+    { status: "ordered" },
+    { notice: { ...notice, payment_method: "promissory_note" } },
+  ])
+    expect((await call(path, { ...request, ...invalid })).status).toBe(400)
+  const key = crypto.randomUUID()
+  for (let i = 0; i < 2; i++)
+    expect(await (await call(path, request, key)).json()).toEqual({ id: request.id, revision: 1 })
+  expect((await call(path, { ...request, name: "Other" }, key)).status).toBe(409)
+  expect((await call(path, request)).status).toBe(409)
+  const withContract = {
+    ...request,
+    id: crypto.randomUUID(),
+    contract: { id: crypto.randomUUID(), revision: 1 },
+  }
+  expect((await call(path, withContract)).status).toBe(403)
+  const saved = await (await call(path + "?id=" + request.id)).json()
+  expect(saved).toMatchObject({ data: [{ id: request.id, revision: 1, status: "requested" }] })
+})
+
+test("承認を受けた依頼の版だけを発注にし、承認の後に依頼を変えたら発注できない", async () => {
+  const { call, fixture, db } = await setup()
+  expect((await call("party/counterparties", supplier)).status).toBe(200)
+  const { submit, approve } = await prepareReview(fixture, call, "purchase_review")
+  expect((await call(path, request)).status).toBe(200)
+  const [current] = await listed(call, "?id=" + request.id)
+  const payload = current!.approval_payload!
+  expect(payload).toMatchObject({
+    purchase_id: request.id,
+    purchase_revision: 1,
+    total_minor: 500000,
+  })
+  const application = await submit(payload)
+  const order = {
+    ...request,
+    expected_revision: 1,
+    notice,
+    status: "ordered",
+    change: { type: "ordered", application_number: application.id },
+    reason: "Approved",
+  }
+  const save = (
+    body: unknown,
+    key = crypto.randomUUID(),
+    setting: string | undefined = procedure,
+  ) => call(path, body, key, undefined, setting)
+  expect((await save(order, undefined, "")).status).toBe(503)
+  expect((await save(order)).status).toBe(409)
+  await approve(application, 1)
+  expect((await save(order)).status).toBe(409)
+  await approve(application, 2)
+  expect((await save(order, undefined, "purchase_review@2")).status).toBe(409)
+  const late = { ...order, notice: { ...notice, payment_due_on: "2026-08-29" } }
+  const rejected = await save(late)
+  expect(rejected.status).toBe(409)
+  expect(await rejected.text()).toContain("purchase_payment_due_exceeds_limit")
+  const incomplete = { ...order, notice: { ...notice, delivery_place: null } }
+  expect((await save(incomplete)).status).toBe(409)
+  const other = { ...request, id: crypto.randomUUID() }
+  expect((await call(path, other)).status).toBe(200)
+  expect(
+    (
+      await save({
+        ...order,
+        id: other.id,
+        change: { type: "ordered", application_number: application.id },
+      })
+    ).status,
+  ).toBe(409)
+  const revised = { ...other, expected_revision: 1, name: "Changed", change: { type: "revised" } }
+  const [otherListed] = await listed(call, "?id=" + other.id)
+  const otherApplication = await submit(otherListed!.approval_payload!)
+  await approve(otherApplication, 1)
+  await approve(otherApplication, 2)
+  expect((await call(path, revised)).status).toBe(200)
+  expect(
+    (
+      await save({
+        ...order,
+        id: other.id,
+        expected_revision: 2,
+        name: "Changed",
+        change: { type: "ordered", application_number: otherApplication.id },
+      })
+    ).status,
+  ).toBe(409)
+  const key = crypto.randomUUID()
+  for (let i = 0; i < 2; i++)
+    expect(await (await save(order, key)).json()).toEqual({ id: request.id, revision: 2 })
+  const [placed] = await listed(call, "?id=" + request.id)
+  expect(placed).toMatchObject({
+    status: "ordered",
+    approval_payload: null,
+    payment_deadline_on: "2026-07-31",
+  })
+  expect(placed!.notice_digest).toMatch(/^[a-f0-9]{64}$/)
+  const audits = await db
+    .prepare(
+      "SELECT count(*) AS n FROM system_audit_events WHERE action='purchase.record.saved' AND target_id=?",
+    )
+    .bind(request.id)
+    .first<number>("n")
+  expect(audits).toBe(2)
+})
+
+test("受領、検査、協議、支払いを版として足し、支払期日の近い発注と過ぎた発注を一覧する", async () => {
+  const { call, fixture } = await setup()
+  expect((await call("party/counterparties", supplier)).status).toBe(200)
+  const { submit, approve } = await prepareReview(fixture, call, "purchase_review")
+  const place = async (id: string, payment_due_on: string) => {
+    expect((await call(path, { ...request, id })).status).toBe(200)
+    const [item] = await listed(call, "?id=" + id)
+    const application = await submit(item!.approval_payload!)
+    await approve(application, 1)
+    await approve(application, 2)
+    const order = {
+      ...request,
+      id,
+      expected_revision: 1,
+      notice: { ...notice, payment_due_on },
+      status: "ordered",
+      change: { type: "ordered", application_number: application.id },
+      reason: "Approved",
+    }
+    expect((await call(path, order, undefined, undefined, procedure)).status).toBe(200)
+    return order
+  }
+  const first = await place(crypto.randomUUID(), "2026-07-31")
+  const second = await place(crypto.randomUUID(), "2026-08-20")
+  const due = async (date: string) =>
+    (await listed(call, "?due_by=" + date)).map((item) => item.id).sort()
+  expect(await due("2026-07-31")).toEqual([first.id])
+  expect(await due("2026-08-31")).toEqual([first.id, second.id].sort())
+  const receipts = [{ received_on: "2026-06-10", note: null }]
+  const received = {
+    ...second,
+    expected_revision: 2,
+    status: "received",
+    receipts,
+    change: { type: "received" },
+    reason: "Delivered",
+  }
+  expect((await call(path, received)).status).toBe(409)
+  const advanced = { ...received, notice: { ...second.notice, payment_due_on: "2026-08-08" } }
+  const results = await Promise.all([call(path, advanced), call(path, advanced)])
+  expect(results.map((r) => r.status).sort((a, b) => a - b)).toEqual([200, 409])
+  expect(await due("2026-08-08")).toEqual([first.id, second.id].sort())
+  const inspected = {
+    ...advanced,
+    expected_revision: 3,
+    status: "redo",
+    inspections: [{ inspected_on: "2026-06-12", result: "rejected", note: "Broken links" }],
+    change: { type: "inspected" },
+    reason: "Rejected",
+  }
+  expect((await call(path, inspected)).status).toBe(200)
+  const negotiation = { requested_on: "2026-06-13", request: "Costs rose" }
+  const asked = {
+    ...inspected,
+    expected_revision: 4,
+    negotiations: [{ ...negotiation, responded_on: null, response: null, outcome: null }],
+    change: { type: "negotiation_requested" },
+    reason: "Supplier asked",
+  }
+  expect((await call(path, asked)).status).toBe(200)
+  const answered = {
+    ...asked,
+    expected_revision: 5,
+    negotiations: [
+      { ...negotiation, responded_on: "2026-06-14", response: "Keep price", outcome: "declined" },
+    ],
+    change: { type: "negotiation_responded" },
+    reason: "Replied",
+  }
+  expect((await call(path, answered)).status).toBe(200)
+  const paid = {
+    ...answered,
+    expected_revision: 6,
+    payment: { paid_on: "2026-08-07", amount_minor: 500000, method: "bank_transfer", note: null },
+    change: { type: "paid" },
+    reason: "Paid",
+  }
+  expect(
+    (
+      await call(path, {
+        ...paid,
+        payment: { ...paid.payment, method: "promissory_note" },
+      })
+    ).status,
+  ).toBe(400)
+  expect((await call(path, paid)).status).toBe(200)
+  expect(await due("2026-12-31")).toEqual([first.id])
+  const cancelled = {
+    ...first,
+    expected_revision: 2,
+    status: "cancelled",
+    change: { type: "cancelled" },
+    reason: "No longer needed",
+  }
+  expect(
+    (
+      await call(path, {
+        ...paid,
+        expected_revision: 7,
+        status: "cancelled",
+        change: { type: "cancelled" },
+      })
+    ).status,
+  ).toBe(400)
+  expect((await call(path, cancelled)).status).toBe(200)
+  expect(await due("2026-12-31")).toEqual([])
+  expect((await call(path, { ...cancelled, expected_revision: 3, reason: "Again" })).status).toBe(
+    409,
+  )
+  const history = await listed(call, "?id=" + second.id + "&history=true")
+  expect(history.map((item) => item.revision)).toEqual([7, 6, 5, 4, 3, 2, 1])
+  expect((await call(path + "?id=" + second.id + "&history=true&due_by=2026-12-31")).status).toBe(
+    400,
+  )
+})
+
+test("契約を参照する依頼は、契約の権限と、同じ取引先との有効な契約の版を確かめる", async () => {
+  const { call } = await setup(["counterparty:read", "contract:read", "contract:write"])
+  expect((await call("party/counterparties", supplier)).status).toBe(200)
+  const other = { ...supplier, id: crypto.randomUUID(), name: "Other Supplier" }
+  expect((await call("party/counterparties", other)).status).toBe(200)
+  const contract = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    name: "Master agreement",
+    reference: null,
+    counterparty_id: supplier.id,
+    counterparty_revision: 1,
+    counterparty_name: supplier.name,
+    counterparty_role: "supplier",
+    kind: "master",
+    consumer: false,
+    formation: "electronic",
+    concluded_on: "2020-01-01",
+    starts_on: "2020-01-01",
+    ends_on: null,
+    renewal: { type: "none" },
+    termination_notice_days: null,
+    pricing: { method: "none" },
+    pricing_note: null,
+    obligations: [],
+    terms: "Common terms for orders",
+    documents: [],
+    status: "active",
+    termination: null,
+    change: { type: "concluded" },
+    reason: "Signed",
+  }
+  expect((await call("commerce/contracts", contract)).status).toBe(200)
+  const reference = { id: contract.id, revision: 1 }
+  const linked = { ...request, id: crypto.randomUUID(), contract: reference }
+  expect((await call(path, linked, undefined, "counterparty,purchase")).status).toBe(403)
+  expect((await call(path, { ...linked, contract: { ...reference, revision: 2 } })).status).toBe(
+    409,
+  )
+  expect(
+    (
+      await call(path, {
+        ...linked,
+        counterparty_id: other.id,
+        counterparty_name: other.name,
+      })
+    ).status,
+  ).toBe(409)
+  expect((await call(path, linked)).status).toBe(200)
+  const terminated = {
+    ...contract,
+    expected_revision: 1,
+    status: "terminated",
+    termination: { notified_on: "2020-02-01", terminated_on: "2020-03-01", initiated_by: "mutual" },
+    change: { type: "terminated" },
+    reason: "Ended",
+  }
+  expect((await call("commerce/contracts", terminated)).status).toBe(200)
+  expect(
+    (
+      await call(path, {
+        ...linked,
+        expected_revision: 1,
+        name: "Changed",
+        change: { type: "revised" },
+      })
+    ).status,
+  ).toBe(409)
+})

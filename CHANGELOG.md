@@ -4,6 +4,8 @@
 
 ## 未リリース
 
+- 購買と外注の台帳（`commerce/purchase`）を加えた。社内の依頼を版で記録して申請の本文をSystemの承認に回し、承認を受けた依頼の版だけを、明示事項と内容のハッシュを固定した発注にできる。受領、検査とやり直し、不適合の通知、価格の協議の申し出と応答、支払いを済ませた事実、変更、訂正、取消を版として追記する。取適法とフリーランス法の対象かを取引の類型と申告された規模から発注日の規則の版で判定し、判定できなければ対象として扱う。対象の発注は明示事項に値か未定の理由と予定の日を求め、支払期日を受領した日から60日以内に限る。手形は選べない。支払期日かその上限が近い発注と過ぎた発注を `due_by` で一覧できる。取引先と、指定した契約は保存と同じバッチで確かめる。APIは `/api/commerce/purchases`、CLIは `base purchase`、MCPは `purchase_records` と `purchase_save`、権限は `purchase:read` と `purchase:write`、機能のキーは `purchase` で、前提の `counterparty` が無効なら無効になる。発注に使う承認の手続きは `PURCHASE_REQUEST_PROCEDURE` で指定する。表は `0030_purchases.sql` が作り、`company:root` に権限を付ける。支払いそのものはしない。
+
 - 取引先との契約の台帳（`commerce/contract`）を加えた。締結、変更、更新、訂正、解約、誤登録の取消を版として追記し、期限を過ぎても自動で更新の版を作らない。更新か終了の判断が要る日までの契約を `due_by` で一覧できる。原本は本人が預けた添付を内容を固定して紐付ける。APIは `/api/commerce/contracts`、CLIは `base contract`、MCPは `contract_records` と `contract_save`、権限は `contract:read` と `contract:write`、機能のキーは `contract` で、前提の `counterparty` が無効なら無効になる。表は `0029_contracts.sql` が作り、`company:root` に権限を付ける。受注と購買からの参照はまだ無い。
 
 - `@open-base/core` の版を、リリースの暦日をsemverとして有効にした `YYYY.MMDD.N` で付ける。手順はREADMEの「リリース」にある。coreは `noUncheckedIndexedAccess` でも型検査を通し、別のworkspaceへ丸ごと写して使える。

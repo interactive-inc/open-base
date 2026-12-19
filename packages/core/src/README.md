@@ -40,7 +40,7 @@ apps/web/src/lib/<context>/
 - `system` は認証、認可、案件、判断、承認、実行許可、監査、通知、非同期処理、外部連携の汎用機構を所有する。
 - `company` は法人、従業員、雇用、組織、所属、責任、権限、System Accountとの対応を所有する。
 - `work/task` は作業依頼、`work/project` は案件台帳を所有する。新しい所有者と依存先は `scripts/web/check-domain-boundaries.ts` に登録する。
-- `party` は取引先と社外担当者、`catalog` は商品・サービス、`commerce` は商談・活動・見積・受注・契約を管理する。横断検索や一覧は各所有者の公開情報を合成する。
+- `party` は取引先と社外担当者、`catalog` は商品・サービス、`commerce` は商談・活動・見積・受注・契約・購買を管理する。横断検索や一覧は各所有者の公開情報を合成する。
 - 人材、勤怠、資産、知識、現場アプリを含む[分類と所有者の一覧](../../../.docs/contexts.md)で、変更する事実の正本を確認する。
 
 申請内容と業務上の実行規則は各 App が所有する。System は申請内容の変更不能な参照と digest、状態遷移、判断、承認、実行許可を所有し、Company は判断者の会社上の資格を解決する。System に Employee、Department、Company 固有のpermissionを追加しない。

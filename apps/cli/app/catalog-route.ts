@@ -36,6 +36,7 @@ export function catalogRoute(
     | "recognition"
     | "order"
     | "contract"
+    | "purchase"
     | "quotation"
     | "activity"
     | "opportunity"
@@ -57,12 +58,13 @@ export function catalogRoute(
     recognition: "/talent/recognition",
     order: "/commerce/orders",
     contract: "/commerce/contracts",
+    purchase: "/commerce/purchases",
     quotation: "/commerce/quotations",
     activity: "/commerce/activities",
     opportunity: "/commerce/opportunities",
     offering: "/catalog/offerings",
   }[catalog]
-  const help = `base ${catalog} list [--id <uuid> ${catalog === "document" ? "--subject <text> --as_of <date> " : ""}${catalog === "contract" ? "--due_by <date> " : ""}--search <text> --history true --offset <n> --limit <n>]
+  const help = `base ${catalog} list [--id <uuid> ${catalog === "document" ? "--subject <text> --as_of <date> " : ""}${catalog === "contract" || catalog === "purchase" ? "--due_by <date> " : ""}--search <text> --history true --offset <n> --limit <n>]
 base ${catalog} save --data <record.json> --idempotency-key <uuid>`
   return factory.createHandlers(zValidator("json", flagsSchema), async (c) => {
     const operation = c.req.param("operation")

@@ -16,6 +16,7 @@ import { bookingCommandSchema } from "@open-base/core/asset/booking/domain/booki
 import { recognitionCommandSchema } from "@open-base/core/talent/recognition/domain/recognition-command"
 import { orderCommandSchema } from "@open-base/core/commerce/order/domain/order-command"
 import { contractCommandSchema } from "@open-base/core/commerce/contract/domain/contract-command"
+import { purchaseCommandSchema } from "@open-base/core/commerce/purchase/domain/purchase-command"
 import { quotationCommandSchema } from "@open-base/core/commerce/quotation/domain/quotation-command"
 import { activityCommandSchema } from "@open-base/core/commerce/activity/domain/activity-command"
 import { opportunityCommandSchema } from "@open-base/core/commerce/opportunity/domain/opportunity-command"
@@ -53,6 +54,11 @@ export function registerCatalogTools(server: McpServer) {
       "contract",
       contractCommandSchema,
       "contracts with counterparties. Each change is a new version: conclude once, then amend, renew, correct, terminate or void. Renewals are never created automatically. Attach originals you uploaded as unused attachments.",
+    ],
+    [
+      "purchase",
+      purchaseCommandSchema,
+      "purchases and outsourcing orders with suppliers. Request first, then submit the listed approval_payload as an application request; this tool cannot approve. Order only with the approved application number, then record receipts, inspections, price negotiations, payment facts, amendments and corrections as new versions. Payment due dates within the legal limit; promissory notes are not accepted. This tool never pays.",
     ],
     [
       "recognition",
@@ -128,6 +134,7 @@ export function registerCatalogTools(server: McpServer) {
       recognition: "/talent/recognition",
       order: "/commerce/orders",
       contract: "/commerce/contracts",
+      purchase: "/commerce/purchases",
       quotation: "/commerce/quotations",
       activity: "/commerce/activities",
       opportunity: "/commerce/opportunities",
@@ -153,6 +160,16 @@ export function registerCatalogTools(server: McpServer) {
                 .optional()
                 .describe(
                   "Only active contracts whose renewal or end deadline is on or before this date",
+                ),
+            }
+          : {}),
+        ...(catalog === "purchase"
+          ? {
+              due_by: z.iso
+                .date()
+                .optional()
+                .describe(
+                  "Only unpaid orders whose payment due date or legal limit is on or before this date, including overdue ones",
                 ),
             }
           : {}),

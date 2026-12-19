@@ -72,6 +72,39 @@ const contract = {
   change: { type: "concluded" },
   reason: "Signed",
 }
+const purchase = {
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  name: "Website build",
+  purpose: "Renew the company website",
+  counterparty_id: crypto.randomUUID(),
+  counterparty_revision: 1,
+  counterparty_name: "Supplier",
+  contract: null,
+  kind: "program",
+  currency: "JPY",
+  lines: [
+    { description: "Build", quantity: 1, unit: null, unit_minor: 500000, amount_minor: 500000 },
+  ],
+  total_minor: 500000,
+  scale: {
+    self_capital_yen: null,
+    self_employees: null,
+    supplier_capital_yen: null,
+    supplier_employees: null,
+    supplier_declared_on: null,
+    supplier_declaration: null,
+  },
+  notice: null,
+  receipts: [],
+  inspections: [],
+  nonconformities: [],
+  negotiations: [],
+  payment: null,
+  status: "requested",
+  change: { type: "requested" },
+  reason: "Need a new website",
+}
 export const commerceCases: ToolCase[] = [
   {
     tool: "contract_records",
@@ -79,6 +112,13 @@ export const commerceCases: ToolCase[] = [
     method: "GET",
     path: "/commerce/contracts",
     query: { due_by: "2027-03-31" },
+  },
+  {
+    tool: "purchase_records",
+    args: { due_by: "2026-08-31" },
+    method: "GET",
+    path: "/commerce/purchases",
+    query: { due_by: "2026-08-31" },
   },
 ]
 for (const [name, path, record] of [
@@ -99,6 +139,7 @@ for (const [name, path, record] of [
   ],
   ["quotation", "/commerce/quotations", quotation],
   ["contract", "/commerce/contracts", contract],
+  ["purchase", "/commerce/purchases", purchase],
   ["activity", "/commerce/activities", activity],
 ] as const) {
   const key = crypto.randomUUID()
