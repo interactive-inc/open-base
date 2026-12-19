@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 import {
   proposalDigestSchema,
@@ -52,32 +54,31 @@ export class ReadSystemWorkflowReferencesAdapter {
 
       for (const offset of offsets) {
         const chunk = numbers.slice(offset, offset + 80)
-        const numberPlaceholders = chunk.map((_, index) => `?${index + 1}`)
-        const actorPlaceholder = `?${chunk.length + 1}`
-        const atPlaceholder = `?${chunk.length + 2}`
+        const actor = input.actorAccountId
+        const at = input.at.getTime()
         const participant = input.includeAll
-          ? "1 = 1"
-          : `(proposal.created_by_account_id = ${actorPlaceholder}
+          ? sql`1 = 1`
+          : sql`(proposal.created_by_account_id = ${actor}
           OR EXISTS (
             SELECT 1 FROM system_decision_task_candidates AS candidate
             WHERE candidate.case_id = workflow_case.id
-              AND candidate.candidate_account_id = ${actorPlaceholder}
+              AND candidate.candidate_account_id = ${actor}
           )
           OR EXISTS (
             SELECT 1 FROM system_human_attestations AS attestation
             WHERE attestation.case_id = workflow_case.id
               AND (
-                attestation.actor_account_id = ${actorPlaceholder}
-                OR attestation.represented_account_id = ${actorPlaceholder}
+                attestation.actor_account_id = ${actor}
+                OR attestation.represented_account_id = ${actor}
               )
           )
           OR EXISTS (
             SELECT 1
             FROM system_delegations AS delegation
-            WHERE delegation.delegate_account_id = ${actorPlaceholder}
-              AND delegation.starts_at <= ${atPlaceholder}
-              AND delegation.ends_at > ${atPlaceholder}
-              AND (delegation.revoked_at IS NULL OR delegation.revoked_at > ${atPlaceholder})
+            WHERE delegation.delegate_account_id = ${actor}
+              AND delegation.starts_at <= ${at}
+              AND delegation.ends_at > ${at}
+              AND (delegation.revoked_at IS NULL OR delegation.revoked_at > ${at})
               AND EXISTS (
                 SELECT 1 FROM system_decision_task_candidates AS delegated_candidate
                 WHERE delegated_candidate.case_id = workflow_case.id
@@ -104,8 +105,9 @@ export class ReadSystemWorkflowReferencesAdapter {
                 )
               )
           ))`
-        const rows = await this.c.env.DB.prepare(
-          `SELECT number.number, proposal.series_id, workflow_case.id AS case_id,
+        const rows = await toD1Statement(
+          this.c.env.DB,
+          sql`SELECT number.number, proposal.series_id, workflow_case.id AS case_id,
                 proposal.digest, workflow_case.status,
                 (
                   SELECT task.task_key FROM system_decision_tasks AS task
@@ -116,25 +118,21 @@ export class ReadSystemWorkflowReferencesAdapter {
          JOIN system_proposals AS proposal ON proposal.series_id = number.series_id
          JOIN system_proposal_cases AS proposal_case ON proposal_case.proposal_id = proposal.id
          JOIN system_cases AS workflow_case ON workflow_case.id = proposal_case.case_id
-         WHERE number.number IN (${numberPlaceholders.join(", ")})
+         WHERE number.number IN (SELECT value FROM json_each(${JSON.stringify(chunk)}))
            AND proposal.version = (
              SELECT max(latest.version) FROM system_proposals AS latest
              WHERE latest.series_id = proposal.series_id
            )
            AND ${participant}
          ORDER BY number.number`,
-        )
-          .bind(
-            ...(input.includeAll ? chunk : [...chunk, input.actorAccountId, input.at.getTime()]),
-          )
-          .all<{
-            number: number
-            series_id: string
-            case_id: string
-            digest: string
-            status: string
-            current_task_key: string | null
-          }>()
+        ).all<{
+          number: number
+          series_id: string
+          case_id: string
+          digest: string
+          status: string
+          current_task_key: string | null
+        }>()
 
         for (const row of rows.results) {
           const digest = proposalDigestSchema.safeParse(row.digest)

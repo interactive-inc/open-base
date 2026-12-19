@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { accountChanges } from "@/database/statements/system/identity/account-changes"
 import { isSelfRoleBindingAssignment } from "@/contexts/system/authorization/domain/policies/role-binding-assignment.policy"
 import { SystemActorRoleGuardAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-actor-role-guard.adapter"
@@ -35,14 +37,13 @@ export class SystemRoleBindingRepository {
 
   async findMany(accountId: AccountId): Promise<ReadonlyArray<RoleBindingEntity> | Error> {
     try {
-      const rows = await this.c.env.DB.prepare(
-        `SELECT id, account_id, role_id, resource_type, resource_id, created_at, revoked_at
+      const rows = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT id, account_id, role_id, resource_type, resource_id, created_at, revoked_at
          FROM system_role_bindings
-         WHERE account_id = ?1
+         WHERE account_id = ${accountId}
          ORDER BY created_at, id`,
-      )
-        .bind(accountId)
-        .all<BindingRow>()
+      ).all<BindingRow>()
       if (!rows.success) return new Error("failed to list System role bindings")
 
       const bindings: Array<RoleBindingEntity> = []
@@ -61,14 +62,13 @@ export class SystemRoleBindingRepository {
 
   async find(bindingId: RoleBindingId): Promise<RoleBindingEntity | null | Error> {
     try {
-      const row = await this.c.env.DB.prepare(
-        `SELECT id, account_id, role_id, resource_type, resource_id, created_at, revoked_at
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT id, account_id, role_id, resource_type, resource_id, created_at, revoked_at
          FROM system_role_bindings
-         WHERE id = ?1
+         WHERE id = ${bindingId}
          LIMIT 1`,
-      )
-        .bind(bindingId)
-        .first<BindingRow>()
+      ).first<BindingRow>()
       if (row === null) return null
 
       return this.toBinding(row)
@@ -93,27 +93,27 @@ export class SystemRoleBindingRepository {
           actorAccountId,
           storedRoleId: role.id,
         }).prepare(),
-        this.c.env.DB.prepare(
-          `INSERT INTO system_role_bindings
+        toD1Statement(
+          this.c.env.DB,
+          sql`INSERT INTO system_role_bindings
              (id, account_id, role_id, resource_type, resource_id, created_at, revoked_at)
-           SELECT ?1, ?2, ?3, ?4, ?5, ?6, NULL
-           WHERE EXISTS (SELECT 1 FROM system_accounts WHERE id = ?2)`,
-        ).bind(
-          binding.id,
-          binding.accountId,
-          binding.roleId,
-          binding.resource?.type ?? null,
-          binding.resource?.id ?? null,
-          binding.createdAt.getTime(),
+           SELECT ${binding.id}, ${binding.accountId}, ${binding.roleId}, ${binding.resource?.type ?? null}, ${binding.resource?.id ?? null}, ${binding.createdAt.getTime()}, NULL
+           WHERE EXISTS (SELECT 1 FROM system_accounts WHERE id = ${binding.accountId})`,
         ),
-        this.c.env.DB.prepare(
-          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok",
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
         ),
-        accountChanges
-          .prepareIncrementTokenVersion(this.c.env.DB)
-          .bind(binding.accountId, binding.createdAt.getTime()),
-        this.c.env.DB.prepare(
-          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok",
+        toD1Statement(
+          this.c.env.DB,
+          accountChanges.incrementTokenVersion({
+            accountId: binding.accountId,
+            at: binding.createdAt.getTime(),
+          }),
+        ),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
         ),
         ...auditStatements,
       ]
@@ -158,19 +158,23 @@ export class SystemRoleBindingRepository {
           actorAccountId,
           storedRoleId: role.id,
         }).prepare(),
-        this.c.env.DB.prepare(
-          `UPDATE system_role_bindings
-           SET revoked_at = ?2
-           WHERE id = ?1 AND revoked_at IS NULL AND created_at <= ?2`,
-        ).bind(binding.id, now.getTime()),
-        this.c.env.DB.prepare(
-          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok",
+        toD1Statement(
+          this.c.env.DB,
+          sql`UPDATE system_role_bindings
+           SET revoked_at = ${now.getTime()}
+           WHERE id = ${binding.id} AND revoked_at IS NULL AND created_at <= ${now.getTime()}`,
         ),
-        accountChanges
-          .prepareIncrementTokenVersion(this.c.env.DB)
-          .bind(binding.accountId, now.getTime()),
-        this.c.env.DB.prepare(
-          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok",
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
+        ),
+        toD1Statement(
+          this.c.env.DB,
+          accountChanges.incrementTokenVersion({ accountId: binding.accountId, at: now.getTime() }),
+        ),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
         ),
         this.prepareLastRootGuard(),
         ...auditStatements,

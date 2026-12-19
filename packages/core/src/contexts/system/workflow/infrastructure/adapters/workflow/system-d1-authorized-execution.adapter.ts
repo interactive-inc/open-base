@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { consumeExecutionAuthorization } from "@/contexts/system/workflow/domain/policies/consume-execution-authorization.policy"
 import { abortWhenPreviousStatementChangedNoRows } from "@/lib/database/abort-when-previous-statement-changed-no-rows"
 import type { ExecutionAuthorizationSnapshot } from "@/contexts/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
@@ -29,44 +31,33 @@ export class SystemD1AuthorizedExecutionAdapter {
 
     try {
       await database.batch([
-        database
-          .prepare(
-            `INSERT INTO system_execution_authorizations
+        toD1Statement(
+          database,
+          sql`INSERT INTO system_execution_authorizations
                (id, case_id, operation_key, proposal_digest, granted_to_account_id,
                 granted_at, expires_at, used_at)
-             SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL
+             SELECT ${used.id}, ${used.caseId}, ${used.operationKey}, ${used.proposalDigest}, ${used.grantedToAccountId}, ${used.grantedAt.getTime()}, ${used.expiresAt.getTime()}, NULL
              WHERE EXISTS (
-               SELECT 1 FROM system_accounts WHERE id = ?5 AND status = 'active'
+               SELECT 1 FROM system_accounts WHERE id = ${used.grantedToAccountId} AND status = 'active'
              )`,
-          )
-          .bind(
-            used.id,
-            used.caseId,
-            used.operationKey,
-            used.proposalDigest,
-            used.grantedToAccountId,
-            used.grantedAt.getTime(),
-            used.expiresAt.getTime(),
-          ),
+        ),
         abortWhenPreviousStatementChangedNoRows(database),
         ...input.operationStatements,
-        database
-          .prepare(
-            `UPDATE system_execution_authorizations
-             SET used_at = ?2
-             WHERE id = ?1 AND used_at IS NULL
-               AND proposal_digest = ?3
-               AND granted_at <= ?2 AND expires_at > ?2`,
-          )
-          .bind(used.id, used.usedAt?.getTime() ?? -1, input.proposalDigest),
+        toD1Statement(
+          database,
+          sql`UPDATE system_execution_authorizations
+             SET used_at = ${used.usedAt?.getTime() ?? -1}
+             WHERE id = ${used.id} AND used_at IS NULL
+               AND proposal_digest = ${input.proposalDigest}
+               AND granted_at <= ${used.usedAt?.getTime() ?? -1} AND expires_at > ${used.usedAt?.getTime() ?? -1}`,
+        ),
         abortWhenPreviousStatementChangedNoRows(database),
-        database
-          .prepare(
-            `UPDATE system_cases
-             SET status = 'executed', updated_at = ?3
-             WHERE id = ?1 AND status = 'approved' AND proposal_digest = ?2`,
-          )
-          .bind(used.caseId, input.proposalDigest, input.executedAt.getTime()),
+        toD1Statement(
+          database,
+          sql`UPDATE system_cases
+             SET status = 'executed', updated_at = ${input.executedAt.getTime()}
+             WHERE id = ${used.caseId} AND status = 'approved' AND proposal_digest = ${input.proposalDigest}`,
+        ),
         abortWhenPreviousStatementChangedNoRows(database),
         ...(input.completionStatements ?? []),
       ])

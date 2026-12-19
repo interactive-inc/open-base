@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 
 type Context = SystemD1Context
@@ -11,8 +13,9 @@ export class CountPendingSystemCasesAdapter {
   async countPendingSystemCases(): Promise<number | Error> {
     try {
       return (
-        (await this.c.env.DB.prepare(
-          "SELECT count(*) AS total FROM system_cases WHERE status = 'pending'",
+        (await toD1Statement(
+          this.c.env.DB,
+          sql`SELECT count(*) AS total FROM system_cases WHERE status = 'pending'`,
         ).first<number>("total")) ?? 0
       )
     } catch (caught) {

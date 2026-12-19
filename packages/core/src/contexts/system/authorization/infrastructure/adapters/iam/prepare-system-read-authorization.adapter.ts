@@ -1,3 +1,5 @@
+import { sql, type SQL } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import type { SystemReadAuthentication } from "@/contexts/system/identity/domain/definitions/system-read-authentication.definition"
 import { z } from "zod"
@@ -11,15 +13,16 @@ const snapshotSchema = z.object({
   permissions: z.string(),
 })
 const permissionsSchema = z.array(z.string().min(1))
-const authorizationSql = `WITH evaluation AS (
-  SELECT max(?7, CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)) AS at
+function authorizationSql(authentication: SystemReadAuthentication, now: number): SQL {
+  return sql`WITH evaluation AS (
+  SELECT max(${now}, CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)) AS at
 ), grants AS (
   SELECT binding.id, binding.role_id, binding.resource_type, binding.resource_id,
     binding.created_at, binding.revoked_at, role.key, role.kind, role.resource_type AS role_resource_type,
     role.created_at AS role_created_at, role.updated_at, permission.permission_key
   FROM system_role_bindings binding JOIN system_iam_roles role ON role.id = binding.role_id
   LEFT JOIN system_iam_role_permissions permission ON permission.role_id = role.id
-  WHERE binding.account_id = ?1 AND binding.created_at <= (SELECT at FROM evaluation)
+  WHERE binding.account_id = ${authentication.accountId} AND binding.created_at <= (SELECT at FROM evaluation)
     AND role.created_at <= (SELECT at FROM evaluation)
     AND (binding.revoked_at IS NULL OR (SELECT at FROM evaluation) < binding.revoked_at)
   ORDER BY binding.id, permission.permission_key
@@ -35,22 +38,23 @@ SELECT principal.id AS principal_id, json_array(account.updated_at, principal.id
     AND role_resource_type IS NULL AND permission_key IS NOT NULL) AS permissions
 FROM system_accounts account
 LEFT JOIN system_principals principal ON principal.account_id = account.id
-LEFT JOIN system_machine_credentials credential ON credential.principal_id = principal.id AND credential.id = ?5
+LEFT JOIN system_machine_credentials credential ON credential.principal_id = principal.id AND credential.id = ${authentication.machineCredentialId}
 LEFT JOIN system_connectors connector ON connector.id = principal.connector_id
-LEFT JOIN system_identity_bindings identity ON identity.account_id = account.id AND identity.id = ?6
-WHERE account.id = ?1 AND account.status = 'active' AND account.closed_at IS NULL AND account.token_version = ?2
-  AND account.created_at <= (SELECT at FROM evaluation) AND ?3 <= (SELECT at FROM evaluation) AND (SELECT at FROM evaluation) < ?4
+LEFT JOIN system_identity_bindings identity ON identity.account_id = account.id AND identity.id = ${authentication.identityBindingId}
+WHERE account.id = ${authentication.accountId} AND account.status = 'active' AND account.closed_at IS NULL AND account.token_version = ${authentication.tokenVersion}
+  AND account.created_at <= (SELECT at FROM evaluation) AND ${authentication.issuedAtMs} <= (SELECT at FROM evaluation) AND (SELECT at FROM evaluation) < ${authentication.expiresAtMs}
   AND (principal.id IS NULL OR principal.created_at <= (SELECT at FROM evaluation))
-  AND ((?5 IS NULL AND (principal.id IS NULL OR principal.kind = 'human'))
-    OR (?5 IS NOT NULL AND principal.kind IN ('agent','service','connector') AND credential.status = 'active'
-      AND credential.revoked_at IS NULL AND credential.created_at <= ?3 AND credential.last_used_at >= ?3
+  AND ((${authentication.machineCredentialId} IS NULL AND (principal.id IS NULL OR principal.kind = 'human'))
+    OR (${authentication.machineCredentialId} IS NOT NULL AND principal.kind IN ('agent','service','connector') AND credential.status = 'active'
+      AND credential.revoked_at IS NULL AND credential.created_at <= ${authentication.issuedAtMs} AND credential.last_used_at >= ${authentication.issuedAtMs}
       AND credential.last_used_at <= (SELECT at FROM evaluation)
-      AND (credential.expires_at IS NULL OR (credential.expires_at > ?3 AND credential.expires_at > (SELECT at FROM evaluation)))
+      AND (credential.expires_at IS NULL OR (credential.expires_at > ${authentication.issuedAtMs} AND credential.expires_at > (SELECT at FROM evaluation)))
       AND (principal.kind <> 'connector' OR connector.status = 'active')))
-  AND (?6 IS NULL OR (identity.id IS NOT NULL AND identity.created_at <= (SELECT at FROM evaluation)
+  AND (${authentication.identityBindingId} IS NULL OR (identity.id IS NOT NULL AND identity.created_at <= (SELECT at FROM evaluation)
     AND identity.activated_at IS NOT NULL AND identity.activated_at <= (SELECT at FROM evaluation) AND identity.revoked_at IS NULL))
-  AND (?8 IS NULL OR EXISTS (SELECT 1 FROM system_sessions session
-    WHERE session.family_id = ?8 AND session.account_id = account.id AND session.revoked_at IS NULL))`
+  AND (${authentication.sessionFamilyId} IS NULL OR EXISTS (SELECT 1 FROM system_sessions session
+    WHERE session.family_id = ${authentication.sessionFamilyId} AND session.account_id = account.id AND session.revoked_at IS NULL))`
+}
 
 /** 現在のBearer発行元・Session familyの未失効と権限を読み、開示監査の前後でも同じ資格と期限を要求する。 */
 export class PrepareSystemReadAuthorizationAdapter {
@@ -70,21 +74,11 @@ export class PrepareSystemReadAuthorizationAdapter {
       authentication.expiresAtMs <= authentication.issuedAtMs
     )
       return new Error("read authentication is invalid")
-    const parameters = (now: Date) => [
-      authentication.accountId,
-      authentication.tokenVersion,
-      authentication.issuedAtMs,
-      authentication.expiresAtMs,
-      authentication.machineCredentialId,
-      authentication.identityBindingId,
-      now.getTime(),
-      authentication.sessionFamilyId,
-    ]
     try {
       // 発行元の照合と付与の読取を同じ batch で読み、往復を 1 回にする。
       const authorization = new SystemD1AuthorizationAdapter(this.c)
       const [current, grants] = await this.c.env.DB.batch<Record<string, unknown>>([
-        this.c.env.DB.prepare(authorizationSql).bind(...parameters(at)),
+        toD1Statement(this.c.env.DB, authorizationSql(authentication, at.getTime())),
         authorization.statementForAccount(authentication.accountId),
       ])
       const row = current?.results[0]
@@ -109,12 +103,11 @@ export class PrepareSystemReadAuthorizationAdapter {
           if (!Number.isSafeInteger(now.getTime()) || now.getTime() < at.getTime())
             return new Error("read authorization time changed")
           return [
-            this.c.env.DB.prepare(`SELECT CASE WHEN EXISTS (
-            SELECT 1 FROM (${authorizationSql}) current WHERE current.proof = ?9 AND current.permissions = ?10
-          ) THEN 1 ELSE json_extract('{}','system_read_authorization_changed') END`).bind(
-              ...parameters(now),
-              snapshot.proof,
-              snapshot.permissions,
+            toD1Statement(
+              this.c.env.DB,
+              sql`SELECT CASE WHEN EXISTS (
+            SELECT 1 FROM (${authorizationSql(authentication, now.getTime())}) current WHERE current.proof = ${snapshot.proof} AND current.permissions = ${snapshot.permissions}
+          ) THEN 1 ELSE json_extract('{}','system_read_authorization_changed') END`,
             ),
           ]
         },

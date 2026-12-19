@@ -1,5 +1,5 @@
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { openTaskApprovalGuard } from "@/contexts/system/workflow/interface/operations/open-task-approval-guard"
 import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
 import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
@@ -56,10 +56,9 @@ export class RecordSourceFreezeRepository {
       assertions: Object.freeze([
         ...this.c.assertions,
         openTaskApprovalGuard(this.c).prepare(
-          `SELECT CASE WHEN EXISTS (
-          SELECT 1 FROM system_record_source_freezes WHERE id=?1 AND snapshot_json IS ?2 AND revision=1
+          sql`SELECT CASE WHEN EXISTS (
+          SELECT 1 FROM system_record_source_freezes WHERE id=${input.id} AND snapshot_json IS ${JSON.stringify(freeze.snapshot)} AND revision=1
         ) THEN 1 ELSE json_extract('{}','record_source_freeze_generation_changed') END`,
-          [input.id, JSON.stringify(freeze.snapshot)],
         ),
       ]),
     })

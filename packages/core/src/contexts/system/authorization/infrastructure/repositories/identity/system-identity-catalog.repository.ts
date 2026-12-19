@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { accountChanges } from "@/database/statements/system/identity/account-changes"
 import {
   restoreIdentityBindingSnapshot,
@@ -70,17 +72,16 @@ export class SystemIdentityCatalogRepository {
 
   async findMany(accountId: AccountId): Promise<ReadonlyArray<SystemIdentityCatalogView> | Error> {
     try {
-      const rows = await this.c.env.DB.prepare(
-        `SELECT identity.id, identity.account_id, identity.provider, identity.subject,
+      const rows = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT identity.id, identity.account_id, identity.provider, identity.subject,
                 identity.created_at, identity.activated_at, identity.revoked_at,
                 profile.email, profile.email_verified, profile.last_used_at
          FROM system_identity_bindings identity
          LEFT JOIN system_identity_profiles profile ON profile.identity_id = identity.id
-         WHERE identity.account_id = ?1
+         WHERE identity.account_id = ${accountId}
          ORDER BY identity.created_at, identity.id`,
-      )
-        .bind(accountId)
-        .all<IdentityRow>()
+      ).all<IdentityRow>()
       if (!rows.success) return new Error("failed to list System Identities")
 
       const identities: Array<SystemIdentityCatalogView> = []
@@ -106,12 +107,12 @@ export class SystemIdentityCatalogRepository {
     try {
       for (let index = 0; index < accountIds.length; index += ACCOUNT_EMAIL_QUERY_CHUNK_SIZE) {
         const chunk = accountIds.slice(index, index + ACCOUNT_EMAIL_QUERY_CHUNK_SIZE)
-        const placeholders = chunk.map((_, position) => `?${position + 1}`).join(", ")
-        const rows = await this.c.env.DB.prepare(
-          `SELECT binding.account_id, profile.email
+        const rows = await toD1Statement(
+          this.c.env.DB,
+          sql`SELECT binding.account_id, profile.email
              FROM system_identity_bindings AS binding
              INNER JOIN system_identity_profiles AS profile ON profile.identity_id = binding.id
-            WHERE binding.account_id IN (${placeholders})
+            WHERE binding.account_id IN (SELECT value FROM json_each(${JSON.stringify(chunk)}))
               AND binding.activated_at IS NOT NULL
               AND binding.revoked_at IS NULL
               AND profile.email IS NOT NULL
@@ -120,9 +121,7 @@ export class SystemIdentityCatalogRepository {
                      profile.last_used_at DESC,
                      binding.created_at,
                      binding.id`,
-        )
-          .bind(...chunk)
-          .all<AccountEmailRow>()
+        ).all<AccountEmailRow>()
         if (!rows.success) return new Error("failed to list System Identity emails")
 
         for (const row of rows.results) {
@@ -138,17 +137,16 @@ export class SystemIdentityCatalogRepository {
 
   async find(identityId: IdentityId): Promise<SystemIdentityCatalogView | null | Error> {
     try {
-      const row = await this.c.env.DB.prepare(
-        `SELECT identity.id, identity.account_id, identity.provider, identity.subject,
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT identity.id, identity.account_id, identity.provider, identity.subject,
                 identity.created_at, identity.activated_at, identity.revoked_at,
                 profile.email, profile.email_verified, profile.last_used_at
          FROM system_identity_bindings identity
          LEFT JOIN system_identity_profiles profile ON profile.identity_id = identity.id
-         WHERE identity.id = ?1
+         WHERE identity.id = ${identityId}
          LIMIT 1`,
-      )
-        .bind(identityId)
-        .first<IdentityRow>()
+      ).first<IdentityRow>()
       if (row === null) return null
 
       return this.toView(row)
@@ -164,39 +162,52 @@ export class SystemIdentityCatalogRepository {
     try {
       const statements = [
         this.prepareActorAccountGuard(props.actorAccountId, props.binding.accountId),
-        accountChanges
-          .prepareRegisterIdentity(this.c.env.DB)
-          .bind(
-            props.binding.id,
-            props.binding.accountId,
-            props.binding.provider,
-            props.binding.subject,
-            props.binding.createdAt.getTime(),
-            props.binding.activatedAt?.getTime() ?? null,
-          ),
-        this.c.env.DB.prepare(
-          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok",
+        toD1Statement(
+          this.c.env.DB,
+          accountChanges.registerIdentity({
+            id: props.binding.id,
+            accountId: props.binding.accountId,
+            provider: props.binding.provider,
+            subject: props.binding.subject,
+            createdAt: props.binding.createdAt.getTime(),
+            activatedAt: props.binding.activatedAt?.getTime() ?? null,
+          }),
         ),
-        accountChanges
-          .prepareRegisterIdentityProfile(this.c.env.DB)
-          .bind(
-            props.binding.id,
-            props.email,
-            props.isEmailVerified ? 1 : 0,
-            props.binding.createdAt.getTime(),
-          ),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
+        ),
+        toD1Statement(
+          this.c.env.DB,
+          accountChanges.registerIdentityProfile({
+            identityId: props.binding.id,
+            email: props.email,
+            emailVerified: props.isEmailVerified ? 1 : 0,
+            updatedAt: props.binding.createdAt.getTime(),
+          }),
+        ),
         ...(props.passwordHash === null
           ? []
           : [
-              accountChanges
-                .prepareStorePassword(this.c.env.DB)
-                .bind(props.binding.id, props.passwordHash, props.binding.createdAt.getTime()),
+              toD1Statement(
+                this.c.env.DB,
+                accountChanges.storePassword({
+                  identityId: props.binding.id,
+                  passwordHash: props.passwordHash,
+                  at: props.binding.createdAt.getTime(),
+                }),
+              ),
             ]),
-        accountChanges
-          .prepareIncrementTokenVersion(this.c.env.DB)
-          .bind(props.binding.accountId, props.binding.createdAt.getTime()),
-        this.c.env.DB.prepare(
-          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok",
+        toD1Statement(
+          this.c.env.DB,
+          accountChanges.incrementTokenVersion({
+            accountId: props.binding.accountId,
+            at: props.binding.createdAt.getTime(),
+          }),
+        ),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
         ),
         ...props.auditStatements,
       ]
@@ -231,18 +242,31 @@ export class SystemIdentityCatalogRepository {
         ...(props.identity.binding.state === "active"
           ? [this.prepareAdditionalActiveIdentityGuard(props.identity.binding)]
           : []),
-        accountChanges
-          .prepareRevokeIdentity(this.c.env.DB)
-          .bind(props.identity.binding.id, props.now.getTime()),
-        this.c.env.DB.prepare(
-          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok",
+        toD1Statement(
+          this.c.env.DB,
+          accountChanges.revokeIdentity({
+            identityId: props.identity.binding.id,
+            revokedAt: props.now.getTime(),
+          }),
         ),
-        accountChanges.prepareDeletePassword(this.c.env.DB).bind(props.identity.binding.id),
-        accountChanges
-          .prepareIncrementTokenVersion(this.c.env.DB)
-          .bind(props.identity.binding.accountId, props.now.getTime()),
-        this.c.env.DB.prepare(
-          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok",
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
+        ),
+        toD1Statement(
+          this.c.env.DB,
+          accountChanges.deletePassword({ identityId: props.identity.binding.id }),
+        ),
+        toD1Statement(
+          this.c.env.DB,
+          accountChanges.incrementTokenVersion({
+            accountId: props.identity.binding.accountId,
+            at: props.now.getTime(),
+          }),
+        ),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
         ),
         this.prepareLastRootGuard(props.identity.binding.accountId),
         ...props.auditStatements,
@@ -283,15 +307,16 @@ export class SystemIdentityCatalogRepository {
   private prepareAdditionalActiveIdentityGuard(
     binding: IdentityBindingSnapshot,
   ): D1PreparedStatement {
-    return this.c.env.DB.prepare(
-      `SELECT CASE WHEN EXISTS (
+    return toD1Statement(
+      this.c.env.DB,
+      sql`SELECT CASE WHEN EXISTS (
          SELECT 1 FROM system_identity_bindings
-         WHERE account_id = ?1
-           AND id <> ?2
+         WHERE account_id = ${binding.accountId}
+           AND id <> ${binding.id}
            AND activated_at IS NOT NULL
            AND revoked_at IS NULL
        ) THEN 1 ELSE json_extract('', '$') END AS ok`,
-    ).bind(binding.accountId, binding.id)
+    )
   }
 
   private prepareLastRootGuard(targetAccountId: AccountId): D1PreparedStatement {

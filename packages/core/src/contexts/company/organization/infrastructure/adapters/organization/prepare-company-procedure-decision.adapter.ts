@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm"
 import { openTaskApprovalGuard } from "@/contexts/system/workflow/interface/operations/open-task-approval-guard"
 import { openSystemProposals } from "@/contexts/system/workflow/interface/operations/open-system-proposals"
 import { openCompanyEmployeeDirectory } from "@/contexts/company/workforce/interface/operations/open-company-employee-directory"
@@ -201,7 +202,7 @@ export class PrepareCompanyProcedureDecisionAdapter {
       if (next instanceof Error) {
         nextGuards = [
           openTaskApprovalGuard({ env: this.c.env, approvalTask }).prepare(
-            "SELECT json_extract('{}','next_decision_task_unavailable')",
+            sql`SELECT json_extract('{}','next_decision_task_unavailable')`,
           ),
         ]
       } else if (next !== null) {
@@ -214,7 +215,7 @@ export class PrepareCompanyProcedureDecisionAdapter {
         if (bundle instanceof Error) {
           nextGuards = [
             openTaskApprovalGuard({ env: this.c.env, approvalTask }).prepare(
-              "SELECT json_extract('{}','next_decision_task_unavailable')",
+              sql`SELECT json_extract('{}','next_decision_task_unavailable')`,
             ),
           ]
         } else {

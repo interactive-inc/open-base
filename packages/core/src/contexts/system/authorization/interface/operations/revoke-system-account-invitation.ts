@@ -1,3 +1,6 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+
 export type SystemAccountInvitationRevocationResult =
   | "revoked"
   | "not_found"
@@ -15,23 +18,21 @@ export async function revokeSystemAccountInvitation(
   }
 
   try {
-    const revoked = await database
-      .prepare(
-        `UPDATE system_account_invitations
-         SET revoked_at = ?2, updated_at = ?2
-         WHERE id = ?1 AND accepted_by_account_id IS NULL AND revoked_at IS NULL
-           AND created_at <= ?2
+    const revoked = await toD1Statement(
+      database,
+      sql`UPDATE system_account_invitations
+         SET revoked_at = ${writtenAt}, updated_at = ${writtenAt}
+         WHERE id = ${input.id} AND accepted_by_account_id IS NULL AND revoked_at IS NULL
+           AND created_at <= ${writtenAt}
          RETURNING id`,
-      )
-      .bind(input.id, writtenAt)
-      .all<{ id: string }>()
+    ).all<{ id: string }>()
     if (!revoked.success) return new Error("System account invitation revocation failed")
     if (revoked.results.length > 0) return "revoked"
 
-    const invitation = await database
-      .prepare("SELECT accepted_by_account_id FROM system_account_invitations WHERE id = ?1")
-      .bind(input.id)
-      .first<{ accepted_by_account_id: string | null }>()
+    const invitation = await toD1Statement(
+      database,
+      sql`SELECT accepted_by_account_id FROM system_account_invitations WHERE id = ${input.id}`,
+    ).first<{ accepted_by_account_id: string | null }>()
     if (invitation === null) return "not_found"
     return invitation.accepted_by_account_id === null ? "already_revoked" : "used"
   } catch (cause) {

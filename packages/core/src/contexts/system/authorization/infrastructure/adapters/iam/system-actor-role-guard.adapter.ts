@@ -1,3 +1,6 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+
 type Context = Readonly<{
   database: D1Database
   actorAccountId: string
@@ -14,14 +17,14 @@ export class SystemActorRoleGuardAdapter {
   }
 
   prepare(): D1PreparedStatement {
-    return this.c.database
-      .prepare(
-        `WITH actor_permissions AS (
+    return toD1Statement(
+      this.c.database,
+      sql`WITH actor_permissions AS (
          SELECT DISTINCT permission.permission_key AS key
          FROM system_accounts account
          INNER JOIN system_role_bindings binding ON binding.account_id = account.id
          INNER JOIN system_iam_role_permissions permission ON permission.role_id = binding.role_id
-         WHERE account.id = ?1
+         WHERE account.id = ${this.c.actorAccountId}
            AND account.status = 'active'
            AND account.closed_at IS NULL
            AND binding.resource_type IS NULL
@@ -32,12 +35,12 @@ export class SystemActorRoleGuardAdapter {
          EXISTS (SELECT 1 FROM actor_permissions WHERE key = 'system:admin')
          OR (
            EXISTS (SELECT 1 FROM actor_permissions WHERE key = 'iam:write')
-           AND (?4 IS NULL OR ?1 <> ?4)
+           AND (${this.c.targetAccountId ?? null} IS NULL OR ${this.c.actorAccountId} <> ${this.c.targetAccountId ?? null})
            AND NOT EXISTS (
              SELECT 1 FROM (
-               SELECT CAST(value AS TEXT) AS key FROM json_each(?2)
+               SELECT CAST(value AS TEXT) AS key FROM json_each(${JSON.stringify(this.c.permissionKeys ?? [])})
                UNION
-               SELECT permission_key AS key FROM system_iam_role_permissions WHERE role_id = ?3
+               SELECT permission_key AS key FROM system_iam_role_permissions WHERE role_id = ${this.c.storedRoleId ?? null}
              ) required_permission
              WHERE NOT EXISTS (
                SELECT 1 FROM actor_permissions actor
@@ -46,12 +49,6 @@ export class SystemActorRoleGuardAdapter {
            )
          )
        THEN 1 ELSE abs(-9223372036854775808) END AS ok`,
-      )
-      .bind(
-        this.c.actorAccountId,
-        JSON.stringify(this.c.permissionKeys ?? []),
-        this.c.storedRoleId ?? null,
-        this.c.targetAccountId ?? null,
-      )
+    )
   }
 }

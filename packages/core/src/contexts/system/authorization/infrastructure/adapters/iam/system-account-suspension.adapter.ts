@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { accountChanges } from "@/database/statements/system/identity/account-changes"
 import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
 import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
@@ -45,19 +47,16 @@ export class SystemAccountSuspensionAdapter {
     })
     if (auditEvent instanceof Error) return auditEvent
     const database = this.c.env.DB
-    const protectedPermissionPlaceholders = protectedPermissionKeys
-      .map((_, index) => `?${index + 2}`)
-      .join(", ")
-    const protectedPermissionCountIndex = protectedPermissionKeys.length + 2
+    const protectedPermissions = JSON.stringify(protectedPermissionKeys)
 
     return Object.freeze([
-      database
-        .prepare(
-          `SELECT CASE WHEN EXISTS (
+      toD1Statement(
+        database,
+        sql`SELECT CASE WHEN EXISTS (
              SELECT 1
              FROM system_accounts target
              INNER JOIN system_identity_bindings identity ON identity.account_id = target.id
-             WHERE target.id = ?1 AND target.status = 'active'
+             WHERE target.id = ${input.targetAccountId} AND target.status = 'active'
                AND identity.activated_at IS NOT NULL AND identity.revoked_at IS NULL
                AND (
                  SELECT COUNT(DISTINCT permission.permission_key)
@@ -65,13 +64,13 @@ export class SystemAccountSuspensionAdapter {
                  INNER JOIN system_iam_role_permissions permission ON permission.role_id = binding.role_id
                  WHERE binding.account_id = target.id
                    AND binding.resource_type IS NULL AND binding.revoked_at IS NULL
-                   AND permission.permission_key IN (${protectedPermissionPlaceholders})
-               ) = ?${protectedPermissionCountIndex}
+                   AND permission.permission_key IN (SELECT value FROM json_each(${protectedPermissions}))
+               ) = ${protectedPermissionKeys.length}
            ) AND NOT EXISTS (
              SELECT 1
              FROM system_accounts account
              INNER JOIN system_identity_bindings identity ON identity.account_id = account.id
-             WHERE account.id <> ?1 AND account.status = 'active'
+             WHERE account.id <> ${input.targetAccountId} AND account.status = 'active'
                AND identity.activated_at IS NOT NULL AND identity.revoked_at IS NULL
                AND (
                  SELECT COUNT(DISTINCT permission.permission_key)
@@ -79,19 +78,24 @@ export class SystemAccountSuspensionAdapter {
                  INNER JOIN system_iam_role_permissions permission ON permission.role_id = binding.role_id
                  WHERE binding.account_id = account.id
                    AND binding.resource_type IS NULL AND binding.revoked_at IS NULL
-                   AND permission.permission_key IN (${protectedPermissionPlaceholders})
-               ) = ?${protectedPermissionCountIndex}
+                   AND permission.permission_key IN (SELECT value FROM json_each(${protectedPermissions}))
+               ) = ${protectedPermissionKeys.length}
            ) THEN json_extract('', '$') ELSE 1 END AS ok`,
-        )
-        .bind(input.targetAccountId, ...protectedPermissionKeys, protectedPermissionKeys.length),
-      accountChanges
-        .prepareSuspendAccount(database)
-        .bind(input.targetAccountId, input.now.getTime()),
-      database.prepare(
-        "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok",
       ),
-      database.prepare(
-        `SELECT CASE WHEN EXISTS (
+      toD1Statement(
+        database,
+        accountChanges.suspendAccount({
+          accountId: input.targetAccountId,
+          at: input.now.getTime(),
+        }),
+      ),
+      toD1Statement(
+        database,
+        sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
+      ),
+      toD1Statement(
+        database,
+        sql`SELECT CASE WHEN EXISTS (
            SELECT 1
            FROM system_accounts account
            INNER JOIN system_identity_bindings identity ON identity.account_id = account.id

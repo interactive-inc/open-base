@@ -45,17 +45,16 @@ export class PrepareRecordRetirementStorageKeysAdapter {
       )
       if (fingerprints instanceof Error) return fingerprints
       const guard = openTaskApprovalGuard(this.c).prepare(
-        `SELECT CASE WHEN NOT EXISTS (
-        SELECT 1 FROM system_record_retirement_receipts receipt WHERE receipt.plan_id=?1
+        sql`SELECT CASE WHEN NOT EXISTS (
+        SELECT 1 FROM system_record_retirement_receipts receipt WHERE receipt.plan_id=${coverage.planId}
           AND (json_type(receipt.snapshot_json,'$.storageKeys') IS NOT 'array' OR EXISTS (
             SELECT 1 FROM json_each(receipt.snapshot_json,'$.storageKeys') expected WHERE NOT EXISTS (
-              SELECT 1 FROM json_each(?2) current
+              SELECT 1 FROM json_each(${JSON.stringify(fingerprints)}) current
               WHERE json_extract(current.value,'$.version') IS json_extract(expected.value,'$.version')
                 AND json_extract(current.value,'$.digest') IS json_extract(expected.value,'$.digest')
             )
           ))
       ) THEN 1 ELSE json_extract('{}','retirement_storage_keys_changed') END`,
-        [coverage.planId, JSON.stringify(fingerprints)],
       )
       const assertions = Object.freeze([...coverage.assertions, guard])
       const checked = await this.c.env.DB.batch([...assertions])

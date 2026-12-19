@@ -1,3 +1,6 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+
 type Context = Readonly<{
   database: D1Database
   /** Identityの失効では、対象がrootである場合だけ検査する。 */
@@ -13,23 +16,23 @@ export class SystemLastRootGuardAdapter {
   }
 
   prepare(): D1PreparedStatement {
-    return this.c.database
-      .prepare(
-        `SELECT CASE WHEN (
-         ?1 IS NOT NULL AND NOT EXISTS (
+    return toD1Statement(
+      this.c.database,
+      sql`SELECT CASE WHEN (
+         ${this.c.targetAccountId ?? null} IS NOT NULL AND NOT EXISTS (
            SELECT 1
            FROM system_role_bindings binding
            INNER JOIN system_iam_role_permissions permission ON permission.role_id = binding.role_id
-           WHERE binding.account_id = ?1
+           WHERE binding.account_id = ${this.c.targetAccountId ?? null}
              AND binding.resource_type IS NULL
              AND binding.resource_id IS NULL
              AND binding.revoked_at IS NULL
              AND permission.permission_key = 'system:admin'
          )
        ) OR (
-         ?2 IS NOT NULL AND NOT EXISTS (
+         ${this.c.targetRoleId ?? null} IS NOT NULL AND NOT EXISTS (
            SELECT 1 FROM system_iam_role_permissions
-           WHERE role_id = ?2 AND permission_key = 'system:admin'
+           WHERE role_id = ${this.c.targetRoleId ?? null} AND permission_key = 'system:admin'
          )
        ) OR EXISTS (
          SELECT 1
@@ -46,7 +49,6 @@ export class SystemLastRootGuardAdapter {
            AND binding.revoked_at IS NULL
            AND permission.permission_key = 'system:admin'
        ) THEN 1 ELSE json_extract('', '$') END AS ok`,
-      )
-      .bind(this.c.targetAccountId ?? null, this.c.targetRoleId ?? null)
+    )
   }
 }

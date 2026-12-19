@@ -1,3 +1,4 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { accountChanges } from "@/database/statements/system/identity/account-changes"
 import { openSystemCredentialIssuanceAuthority } from "@/contexts/system/identity/interface/operations/open-system-credential-issuance-authority"
 import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
@@ -83,18 +84,34 @@ export class SystemIdentityAttachmentAdapter {
     const statements = [
       // 事前判定の後に権限が変わっても、同じ変更単位の中で再検査して昇格を拒否する。
       database.prepare(authorityGuard.sql).bind(...authorityGuard.params),
-      accountChanges
-        .prepareAttachIdentity(database)
-        .bind(identityId.data, input.accountId, input.provider, subject.data, input.now.getTime()),
+      toD1Statement(
+        database,
+        accountChanges.attachIdentity({
+          id: identityId.data,
+          accountId: input.accountId,
+          provider: input.provider,
+          subject: subject.data,
+          at: input.now.getTime(),
+        }),
+      ),
       database.prepare(
         "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok",
       ),
-      accountChanges
-        .prepareAttachIdentityProfile(database)
-        .bind(identityId.data, input.email, input.now.getTime()),
-      accountChanges
-        .prepareIncrementTokenVersion(database)
-        .bind(input.accountId, input.now.getTime()),
+      toD1Statement(
+        database,
+        accountChanges.attachIdentityProfile({
+          identityId: identityId.data,
+          email: input.email,
+          updatedAt: input.now.getTime(),
+        }),
+      ),
+      toD1Statement(
+        database,
+        accountChanges.incrementTokenVersion({
+          accountId: input.accountId,
+          at: input.now.getTime(),
+        }),
+      ),
       database.prepare(
         "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok",
       ),

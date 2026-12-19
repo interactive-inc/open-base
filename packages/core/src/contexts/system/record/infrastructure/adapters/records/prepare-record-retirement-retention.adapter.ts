@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm"
 import { openTaskApprovalGuard } from "@/contexts/system/workflow/interface/operations/open-task-approval-guard"
 import { type SystemTaskApprovalTarget } from "@/contexts/system/workflow/interface/ports/task-approval"
 import type { SystemD1Context } from "@/lib/database/execution-context"
@@ -21,8 +22,8 @@ export class PrepareRecordRetirementRetentionAdapter {
     const coverage = await new PrepareRecordRetirementCoverageAdapter(this.c).prepare(input)
     if (coverage instanceof Error) return coverage
     const guard = openTaskApprovalGuard(this.c).prepare(
-      `WITH evaluation AS (
-      SELECT max(?2,CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)) AS at
+      sql`WITH evaluation AS (
+      SELECT max(${at.getTime()},CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)) AS at
     ) SELECT CASE WHEN NOT EXISTS (
       SELECT 1 FROM system_record_retirement_plans plan
       JOIN json_each(plan.snapshot_json,'$.coverage') kind
@@ -31,7 +32,7 @@ export class PrepareRecordRetirementRetentionAdapter {
       LEFT JOIN system_preserved_records record ON record.id=entry.preserved_record_id
       LEFT JOIN system_attachment_preservations hold ON hold.id=record.preservation_id
       LEFT JOIN system_attachments attachment ON attachment.id=record.attachment_id
-      WHERE plan.id=?1 AND (
+      WHERE plan.id=${coverage.planId} AND (
         record.id IS NULL OR hold.id IS NULL OR attachment.id IS NULL
         OR hold.attachment_id IS NOT record.attachment_id
         OR hold.plaintext_sha256 IS NOT json_extract(record.snapshot_json,'$.attachmentDigest')
@@ -44,7 +45,6 @@ export class PrepareRecordRetirementRetentionAdapter {
         OR attachment.plaintext_sha256 IS NOT hold.plaintext_sha256
       )
     ) THEN 1 ELSE json_extract('{}','record_retirement_retention_changed') END`,
-      [coverage.planId, at.getTime()],
     )
     const assertions = Object.freeze([...coverage.assertions, guard])
     try {

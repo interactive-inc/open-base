@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import {
   restoreAccountSnapshot,
   type AccountSnapshot,
@@ -35,9 +37,9 @@ export class ReadSystemAccountDirectoryAdapter {
         }
       >()
       for (let index = 0; index < accountIds.length; index += 100) {
-        const result = await this.c
-          .prepare(
-            `SELECT account.id, account.status, account.token_version, account.closed_at,
+        const result = await toD1Statement(
+          this.c,
+          sql`SELECT account.id, account.status, account.token_version, account.closed_at,
                   account.created_at, account.updated_at,
                   identity.id AS identity_id, profile.email
            FROM system_accounts account
@@ -45,11 +47,9 @@ export class ReadSystemAccountDirectoryAdapter {
              ON identity.account_id = account.id
             AND identity.activated_at IS NOT NULL AND identity.revoked_at IS NULL
            LEFT JOIN system_identity_profiles profile ON profile.identity_id = identity.id
-           WHERE account.id IN (SELECT value FROM json_each(?1))
+           WHERE account.id IN (SELECT value FROM json_each(${JSON.stringify(accountIds.slice(index, index + 100))}))
            ORDER BY account.id, profile.email_verified DESC, identity.created_at, identity.id`,
-          )
-          .bind(JSON.stringify(accountIds.slice(index, index + 100)))
-          .all<Row>()
+        ).all<Row>()
         if (!result.success) return new Error("failed to read System Account directory")
 
         for (const row of result.results) {

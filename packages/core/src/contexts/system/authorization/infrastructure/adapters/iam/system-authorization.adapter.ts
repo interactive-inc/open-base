@@ -1,3 +1,5 @@
+import { sql, type SQL } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 import { IamRoleEntity } from "@/contexts/system/authorization/domain/entities/iam-role.entity"
 import { RoleBindingEntity } from "@/contexts/system/authorization/domain/entities/role-binding.entity"
@@ -19,7 +21,8 @@ type Context = SystemD1Context
 
 // JOIN の中で本人へ絞り、他 Account の付与と permission を materialize しない。
 // Account の状態と付与を 1 文で読む。Account が無ければ行は無く、付与が無ければ付与の列が NULL の 1 行を返す。
-const accountGrantsSql = `SELECT
+function accountGrantsSql(accountId: AccountId): SQL {
+  return sql`SELECT
   account.status AS account_status,
   grant_row.role_id,
   grant_row.role_key,
@@ -55,10 +58,11 @@ LEFT JOIN (
   FROM system_role_bindings AS binding
   INNER JOIN system_iam_roles AS role ON role.id = binding.role_id
   LEFT JOIN system_iam_role_permissions AS permission ON permission.role_id = role.id
-  WHERE binding.account_id = ?1
+  WHERE binding.account_id = ${accountId}
 ) AS grant_row ON grant_row.account_id = account.id
-WHERE account.id = ?1
+WHERE account.id = ${accountId}
 ORDER BY grant_row.role_id, grant_row.permission_key`
+}
 
 export class SystemD1AuthorizationAdapter {
   constructor(private readonly c: Context) {
@@ -70,7 +74,7 @@ export class SystemD1AuthorizationAdapter {
    * 結果を restoreForAccount で復元できる。
    */
   statementForAccount(accountId: AccountId): D1PreparedStatement {
-    return this.c.env.DB.prepare(accountGrantsSql).bind(accountId)
+    return toD1Statement(this.c.env.DB, accountGrantsSql(accountId))
   }
 
   async loadForAccount(accountId: AccountId): Promise<SystemAuthorizationGraph | null | Error> {

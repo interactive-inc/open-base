@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { accountChanges } from "@/database/statements/system/identity/account-changes"
 import { SystemLastRootGuardAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-last-root-guard.adapter"
 import {
@@ -47,14 +49,16 @@ export class SystemAccountCatalogRepository {
 
   async findMany(): Promise<ReadonlyArray<SystemAccountCatalogView> | Error> {
     try {
-      const accounts = await this.c.env.DB.prepare(
-        `SELECT id, status, token_version, closed_at, created_at, updated_at
+      const accounts = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT id, status, token_version, closed_at, created_at, updated_at
          FROM system_accounts
          WHERE closed_at IS NULL
          ORDER BY id`,
       ).all<AccountRow>()
-      const roleKeys = await this.c.env.DB.prepare(
-        `SELECT binding.account_id, role.key AS role_key
+      const roleKeys = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT binding.account_id, role.key AS role_key
          FROM system_role_bindings binding
          INNER JOIN system_iam_roles role ON role.id = binding.role_id
          WHERE binding.revoked_at IS NULL
@@ -80,25 +84,23 @@ export class SystemAccountCatalogRepository {
 
   async find(accountId: AccountId): Promise<SystemAccountCatalogView | null | Error> {
     try {
-      const row = await this.c.env.DB.prepare(
-        `SELECT id, status, token_version, closed_at, created_at, updated_at
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT id, status, token_version, closed_at, created_at, updated_at
          FROM system_accounts
-         WHERE id = ?1 AND closed_at IS NULL
+         WHERE id = ${accountId} AND closed_at IS NULL
          LIMIT 1`,
-      )
-        .bind(accountId)
-        .first<AccountRow>()
+      ).first<AccountRow>()
       if (row === null) return null
 
-      const roleKeys = await this.c.env.DB.prepare(
-        `SELECT binding.account_id, role.key AS role_key
+      const roleKeys = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT binding.account_id, role.key AS role_key
          FROM system_role_bindings binding
          INNER JOIN system_iam_roles role ON role.id = binding.role_id
-         WHERE binding.account_id = ?1 AND binding.revoked_at IS NULL
+         WHERE binding.account_id = ${accountId} AND binding.revoked_at IS NULL
          ORDER BY role.key`,
-      )
-        .bind(accountId)
-        .all<RoleKeyRow>()
+      ).all<RoleKeyRow>()
       if (!roleKeys.success) return new Error("failed to read System AccountEntity roles")
 
       return this.toView(row, roleKeys.results)
@@ -114,10 +116,18 @@ export class SystemAccountCatalogRepository {
   ): Promise<"created" | "conflict" | Error> {
     try {
       const statements = [
-        accountChanges.prepareRegisterAccount(this.c.env.DB).bind(accountId, now.getTime()),
-        accountChanges
-          .prepareRegisterPrincipal(this.c.env.DB)
-          .bind(crypto.randomUUID(), accountId, now.getTime()),
+        toD1Statement(
+          this.c.env.DB,
+          accountChanges.registerAccount({ accountId: accountId, at: now.getTime() }),
+        ),
+        toD1Statement(
+          this.c.env.DB,
+          accountChanges.registerPrincipal({
+            principalId: crypto.randomUUID(),
+            accountId: accountId,
+            at: now.getTime(),
+          }),
+        ),
         ...auditStatements,
       ]
       const executions = await this.c.env.DB.batch(statements)
@@ -167,19 +177,23 @@ export class SystemAccountCatalogRepository {
     try {
       const statements = [
         this.prepareActorAccountGuard(input.actorAccountId, target.id),
-        accountChanges
-          .prepareChangeAccountStatus(this.c.env.DB)
-          .bind(
-            target.id,
-            changed.status,
-            changed.tokenVersion,
-            changed.updatedAt.getTime(),
-            target.status,
-            target.tokenVersion,
-            target.updatedAt.getTime(),
-          ),
-        this.c.env.DB.prepare(
-          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('{}', 'system_account_status_conflict') END AS ok",
+        toD1Statement(
+          this.c.env.DB,
+          accountChanges.changeAccountStatus({
+            accountId: target.id,
+            status: changed.status,
+            tokenVersion: changed.tokenVersion,
+            updatedAt: changed.updatedAt.getTime(),
+            previous: {
+              status: target.status,
+              tokenVersion: target.tokenVersion,
+              updatedAt: target.updatedAt.getTime(),
+            },
+          }),
+        ),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('{}', 'system_account_status_conflict') END AS ok`,
         ),
         this.prepareLastRootGuard(),
         ...input.auditStatements,
@@ -209,13 +223,14 @@ export class SystemAccountCatalogRepository {
     actorAccountId: AccountId,
     targetAccountId: AccountId,
   ): D1PreparedStatement {
-    return this.c.env.DB.prepare(
-      `WITH actor_permissions AS (
+    return toD1Statement(
+      this.c.env.DB,
+      sql`WITH actor_permissions AS (
          SELECT DISTINCT permission.permission_key AS key
          FROM system_accounts account
          INNER JOIN system_role_bindings binding ON binding.account_id = account.id
          INNER JOIN system_iam_role_permissions permission ON permission.role_id = binding.role_id
-         WHERE account.id = ?1
+         WHERE account.id = ${actorAccountId}
            AND account.status = 'active'
            AND binding.resource_type IS NULL
            AND binding.revoked_at IS NULL
@@ -223,7 +238,7 @@ export class SystemAccountCatalogRepository {
          SELECT DISTINCT permission.permission_key AS key
          FROM system_role_bindings binding
          INNER JOIN system_iam_role_permissions permission ON permission.role_id = binding.role_id
-         WHERE binding.account_id = ?2
+         WHERE binding.account_id = ${targetAccountId}
            AND binding.revoked_at IS NULL
        )
        SELECT CASE WHEN
@@ -241,7 +256,7 @@ export class SystemAccountCatalogRepository {
            )
          )
        THEN 1 ELSE abs(-9223372036854775808) END AS ok`,
-    ).bind(actorAccountId, targetAccountId)
+    )
   }
 
   private prepareLastRootGuard(): D1PreparedStatement {

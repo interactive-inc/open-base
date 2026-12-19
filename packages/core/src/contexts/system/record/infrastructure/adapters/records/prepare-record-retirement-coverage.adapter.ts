@@ -1,3 +1,4 @@
+import { sql, type SQL } from "drizzle-orm"
 import { openTaskApprovalGuard } from "@/contexts/system/workflow/interface/operations/open-task-approval-guard"
 import { type SystemTaskApprovalTarget } from "@/contexts/system/workflow/interface/ports/task-approval"
 import { z } from "zod"
@@ -11,12 +12,22 @@ type Context = SystemD1Context &
     assertions: ReadonlyArray<D1PreparedStatement>
     approvalTask?: SystemTaskApprovalTarget
   }>
-const completedSql = `SELECT 1 FROM system_record_retirement_plans plan
+type CompletedCoverage = Readonly<{
+  planId: string
+  planDigest: string
+  totalPages: number
+  terminalReceiptId: string
+  terminalReceiptDigest: string
+  snapshotJson: string
+}>
+
+function completedSql(v: CompletedCoverage): SQL {
+  return sql`SELECT 1 FROM system_record_retirement_plans plan
   JOIN system_record_source_freezes freeze ON freeze.id=plan.freeze_id AND freeze.revision=1
-  JOIN system_record_retirement_receipts terminal ON terminal.plan_id=plan.id AND terminal.ordinal=?3
-  WHERE plan.id=?1 AND plan.digest=?2 AND plan.snapshot_json IS ?6
-    AND terminal.id=?4 AND terminal.digest=?5
-    AND (SELECT count(*) FROM system_record_retirement_receipts WHERE plan_id=plan.id)=?3
+  JOIN system_record_retirement_receipts terminal ON terminal.plan_id=plan.id AND terminal.ordinal=${v.totalPages}
+  WHERE plan.id=${v.planId} AND plan.digest=${v.planDigest} AND plan.snapshot_json IS ${v.snapshotJson}
+    AND terminal.id=${v.terminalReceiptId} AND terminal.digest=${v.terminalReceiptDigest}
+    AND (SELECT count(*) FROM system_record_retirement_receipts WHERE plan_id=plan.id)=${v.totalPages}
     AND NOT EXISTS (
       SELECT 1 FROM system_record_retirement_receipts current
       LEFT JOIN system_record_retirement_receipts previous ON previous.plan_id=current.plan_id AND previous.ordinal=current.ordinal-1
@@ -31,6 +42,7 @@ const completedSql = `SELECT 1 FROM system_record_retirement_plans plan
           OR julianday(json_extract(current.snapshot_json,'$.checkedAt')) < julianday(json_extract(previous.snapshot_json,'$.checkedAt'))))
       )
     )`
+}
 
 /** 固定した計画の検査結果が先頭から終端まで揃うことを検査する。現在の保持状態と撤去許可は表さない。 */
 export class PrepareRecordRetirementCoverageAdapter {
@@ -69,16 +81,15 @@ export class PrepareRecordRetirementCoverageAdapter {
     )
       return new Error("retirement verification is incomplete")
     const guard = openTaskApprovalGuard(this.c).prepare(
-      `SELECT CASE WHEN EXISTS (${completedSql}) THEN 1
+      sql`SELECT CASE WHEN EXISTS (${completedSql({
+        planId: plan.snapshot.id,
+        planDigest: plan.digest,
+        totalPages: plan.totalPages,
+        terminalReceiptId: terminal.snapshot.id,
+        terminalReceiptDigest: terminal.digest,
+        snapshotJson: JSON.stringify(plan.snapshot),
+      })}) THEN 1
       ELSE json_extract('{}','retirement_verification_changed') END`,
-      [
-        plan.snapshot.id,
-        plan.digest,
-        plan.totalPages,
-        terminal.snapshot.id,
-        terminal.digest,
-        JSON.stringify(plan.snapshot),
-      ],
     )
     const assertions = Object.freeze([...generation.assertions, guard])
     try {

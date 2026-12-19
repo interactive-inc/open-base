@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { accountChanges } from "@/database/statements/system/identity/account-changes"
 import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
 import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
@@ -35,12 +37,11 @@ export class SystemAccountProvisioningAdapter {
   /** 未有効・失効済みも含め、登録済みのメールを新規登録へ使わせない。 */
   async hasRegisteredEmail(email: string): Promise<boolean | Error> {
     try {
-      const row = await this.c.env.DB.prepare(
-        `SELECT 1 AS found FROM system_identity_profiles
-         WHERE lower(email) = lower(?1) LIMIT 1`,
-      )
-        .bind(email)
-        .first<number>("found")
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT 1 AS found FROM system_identity_profiles
+         WHERE lower(email) = lower(${email}) LIMIT 1`,
+      ).first<number>("found")
       return row !== null
     } catch (cause) {
       return cause instanceof Error ? cause : new Error("failed to check registered email")
@@ -57,23 +58,22 @@ export class SystemAccountProvisioningAdapter {
     }>,
   ): Promise<Readonly<{ email: string | null; hasExpectedRole: boolean }> | Error> {
     try {
-      const row = await this.c.env.DB.prepare(
-        `SELECT identity_profile.email,
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT identity_profile.email,
                 EXISTS (
                   SELECT 1 FROM system_role_bindings AS binding
                   JOIN system_iam_roles AS role ON role.id = binding.role_id
-                  WHERE binding.account_id = ?1 AND binding.resource_type IS NULL
-                    AND binding.revoked_at IS NULL AND role.key = ?2
+                  WHERE binding.account_id = ${input.accountId} AND binding.resource_type IS NULL
+                    AND binding.revoked_at IS NULL AND role.key = ${input.roleKey}
                 ) AS has_expected_role
          FROM (SELECT 1) AS account
          LEFT JOIN system_identity_bindings AS identity
-           ON identity.account_id = ?1 AND identity.provider = ?3
-          AND (?4 IS NULL OR identity.subject = ?4) AND identity.revoked_at IS NULL
+           ON identity.account_id = ${input.accountId} AND identity.provider = ${input.provider}
+          AND (${input.subject} IS NULL OR identity.subject = ${input.subject}) AND identity.revoked_at IS NULL
          LEFT JOIN system_identity_profiles AS identity_profile
            ON identity_profile.identity_id = identity.id`,
-      )
-        .bind(input.accountId, input.roleKey, input.provider, input.subject)
-        .first<{ email: string | null; has_expected_role: number }>()
+      ).first<{ email: string | null; has_expected_role: number }>()
       return { email: row?.email ?? null, hasExpectedRole: row?.has_expected_role === 1 }
     } catch (cause) {
       return cause instanceof Error ? cause : new Error("failed to read account registration")
@@ -153,27 +153,34 @@ export class SystemAccountProvisioningAdapter {
     if (auditEvent instanceof Error) return auditEvent
 
     const database = this.c.env.DB
-    const accountStatement = accountChanges
-      .prepareRegisterAccount(database)
-      .bind(accountId.data, input.now.getTime())
+    const accountStatement = toD1Statement(
+      database,
+      accountChanges.registerAccount({ accountId: accountId.data, at: input.now.getTime() }),
+    )
     const identityStatements = [
-      accountChanges
-        .prepareProvisionHumanPrincipal(database)
-        .bind(crypto.randomUUID(), accountId.data, input.email, input.now.getTime()),
-      database
-        .prepare(
-          `WITH actor_permissions AS (
+      toD1Statement(
+        database,
+        accountChanges.provisionHumanPrincipal({
+          principalId: crypto.randomUUID(),
+          accountId: accountId.data,
+          name: input.email,
+          at: input.now.getTime(),
+        }),
+      ),
+      toD1Statement(
+        database,
+        sql`WITH actor_permissions AS (
              SELECT DISTINCT permission.permission_key AS key
              FROM system_accounts account
              INNER JOIN system_role_bindings binding ON binding.account_id = account.id
              INNER JOIN system_iam_role_permissions permission ON permission.role_id = binding.role_id
-             WHERE account.id = ?1 AND account.status = 'active'
+             WHERE account.id = ${input.actorAccountId} AND account.status = 'active'
                AND binding.resource_type IS NULL AND binding.revoked_at IS NULL
-               AND binding.created_at <= ?3
+               AND binding.created_at <= ${input.now.getTime()}
            ), target_permissions AS (
-             SELECT permission_key AS key FROM system_iam_role_permissions WHERE role_id = ?2
+             SELECT permission_key AS key FROM system_iam_role_permissions WHERE role_id = ${input.roleId}
            )
-           SELECT CASE WHEN ?1 IS NULL
+           SELECT CASE WHEN ${input.actorAccountId} IS NULL
              OR EXISTS (SELECT 1 FROM actor_permissions WHERE key = 'system:admin')
              OR (
                EXISTS (SELECT 1 FROM actor_permissions WHERE key = 'iam:write')
@@ -185,35 +192,44 @@ export class SystemAccountProvisioningAdapter {
                )
              )
            THEN 1 ELSE abs(-9223372036854775808) END AS ok`,
-        )
-        .bind(input.actorAccountId, input.roleId, input.now.getTime()),
-      accountChanges
-        .prepareProvisionIdentity(database)
-        .bind(
-          identityId.data,
-          accountId.data,
-          input.provider,
-          subject.data,
-          input.now.getTime(),
-          input.provider === "passkey" ? null : input.now.getTime(),
-        ),
-      accountChanges
-        .prepareAttachIdentityProfile(database)
-        .bind(identityId.data, input.email, input.now.getTime()),
+      ),
+      toD1Statement(
+        database,
+        accountChanges.provisionIdentity({
+          id: identityId.data,
+          accountId: accountId.data,
+          provider: input.provider,
+          subject: subject.data,
+          createdAt: input.now.getTime(),
+          activatedAt: input.provider === "passkey" ? null : input.now.getTime(),
+        }),
+      ),
+      toD1Statement(
+        database,
+        accountChanges.attachIdentityProfile({
+          identityId: identityId.data,
+          email: input.email,
+          updatedAt: input.now.getTime(),
+        }),
+      ),
       ...(passwordHash === null
         ? []
         : [
-            accountChanges
-              .prepareStorePassword(database)
-              .bind(identityId.data, passwordHash, input.now.getTime()),
+            toD1Statement(
+              database,
+              accountChanges.storePassword({
+                identityId: identityId.data,
+                passwordHash: passwordHash,
+                at: input.now.getTime(),
+              }),
+            ),
           ]),
-      database
-        .prepare(
-          `INSERT INTO system_role_bindings
+      toD1Statement(
+        database,
+        sql`INSERT INTO system_role_bindings
              (id, account_id, role_id, resource_type, resource_id, created_at, revoked_at)
-           VALUES (?1, ?2, ?3, NULL, NULL, ?4, NULL)`,
-        )
-        .bind(crypto.randomUUID(), accountId.data, input.roleId, input.now.getTime()),
+           VALUES (${crypto.randomUUID()}, ${accountId.data}, ${input.roleId}, NULL, NULL, ${input.now.getTime()}, NULL)`,
+      ),
       ...openAuditWriter(this.c).prepareAppend(auditEvent),
     ]
 

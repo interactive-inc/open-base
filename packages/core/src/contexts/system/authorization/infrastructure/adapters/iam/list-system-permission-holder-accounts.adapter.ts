@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import {
   zAccountId,
   type AccountId,
@@ -20,23 +22,21 @@ export class ListSystemPermissionHolderAccountsAdapter {
     }>,
   ): Promise<ReadonlyArray<AccountId> | Error> {
     try {
-      const result = await this.c
-        .prepare(
-          `SELECT DISTINCT binding.account_id
+      const result = await toD1Statement(
+        this.c,
+        sql`SELECT DISTINCT binding.account_id
            FROM system_role_bindings binding
            INNER JOIN system_iam_role_permissions permission
-             ON permission.role_id = binding.role_id AND permission.permission_key = ?1
+             ON permission.role_id = binding.role_id AND permission.permission_key = ${input.permissionKey}
            INNER JOIN system_accounts account ON account.id = binding.account_id
            WHERE binding.revoked_at IS NULL
              AND account.status = 'active'
              AND (
                (binding.resource_type IS NULL AND binding.resource_id IS NULL)
-               OR (binding.resource_type = ?2 AND binding.resource_id = ?3)
+               OR (binding.resource_type = ${input.resource?.type ?? null} AND binding.resource_id = ${input.resource?.id ?? null})
              )
            ORDER BY binding.account_id`,
-        )
-        .bind(input.permissionKey, input.resource?.type ?? null, input.resource?.id ?? null)
-        .all<Row>()
+      ).all<Row>()
       if (!result.success) return new Error("failed to list System permission holders")
 
       const accountIds: AccountId[] = []

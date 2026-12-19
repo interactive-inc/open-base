@@ -1,3 +1,6 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+
 /** 招待本体の保存境界。業務固有の付随情報は呼び出し側が同じ D1 batch に加える。 */
 export function prepareSystemAccountInvitationCreation(
   database: D1Database,
@@ -40,22 +43,11 @@ export function prepareSystemAccountInvitationCreation(
     return new Error("Invalid System account invitation")
   }
 
-  return database
-    .prepare(
-      `INSERT INTO system_account_invitations
+  return toD1Statement(
+    database,
+    sql`INSERT INTO system_account_invitations
         (id, token, subject, role_id, resource_type, resource_id, related_resource_id,
          accepted_by_account_id, expires_at, revoked_at, created_at, updated_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, ?8, NULL, ?9, ?9)`,
-    )
-    .bind(
-      input.id,
-      input.token,
-      input.subject,
-      input.roleId,
-      input.resourceType,
-      input.resourceId,
-      input.relatedResourceId,
-      expiresAt,
-      createdAt,
-    )
+       VALUES (${input.id}, ${input.token}, ${input.subject}, ${input.roleId}, ${input.resourceType}, ${input.resourceId}, ${input.relatedResourceId}, NULL, ${expiresAt}, NULL, ${createdAt}, ${createdAt})`,
+  )
 }

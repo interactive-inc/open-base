@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm"
 import { decideWorkflowTask } from "@/contexts/system/workflow/interface/operations/decide-workflow-task"
 import { openTaskApprovalGuard } from "@/contexts/system/workflow/interface/operations/open-task-approval-guard"
 import { openSystemWorkflow } from "@/contexts/system/workflow/interface/operations/open-system-workflow"
@@ -119,7 +120,7 @@ export class DecideRecordRetirementAdapter {
                 taskKey: input.body.decision_target.task_key,
                 round: input.body.decision_target.task_round,
               },
-            }).prepare("SELECT json_extract('{}','record_retirement_approval_unavailable')"),
+            }).prepare(sql`SELECT json_extract('{}','record_retirement_approval_unavailable')`),
           ]
         : prepared
     }

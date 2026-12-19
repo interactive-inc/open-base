@@ -1,3 +1,5 @@
+import { sql, type SQL } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import {
   zAccountId,
   type AccountId,
@@ -103,7 +105,7 @@ type AttestationRow = Readonly<{
   decided_at: number
 }>
 
-const proposalSelect = `SELECT
+const proposalSelect = sql`SELECT
   number.number,
   proposal.id AS proposal_id,
   proposal.supersedes_proposal_id,
@@ -181,13 +183,12 @@ export class SystemD1ProposalAdapter implements SystemProposalQuery {
     )
       return new Error("invalid System proposal series or version")
     try {
-      const row = await this.c.env.DB.prepare(
-        `${proposalSelect}
-         WHERE proposal.series_id = ?1 AND proposal.version = ?2
-           AND proposal.created_by_account_id = ?3`,
-      )
-        .bind(input.seriesId, input.version, input.creatorAccountId)
-        .first<ProposalRow>()
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`${proposalSelect}
+         WHERE proposal.series_id = ${input.seriesId} AND proposal.version = ${input.version}
+           AND proposal.created_by_account_id = ${input.creatorAccountId}`,
+      ).first<ProposalRow>()
       if (row === null) return null
       if (
         this.c.visibleSubjectContexts !== undefined &&
@@ -216,17 +217,16 @@ export class SystemD1ProposalAdapter implements SystemProposalQuery {
       return new Error("invalid System proposal number or version")
 
     try {
-      const row = await this.c.env.DB.prepare(
-        `${proposalSelect}
-         WHERE number.number = ?1
-           AND proposal.version = coalesce(?2, (
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`${proposalSelect}
+         WHERE number.number = ${number}
+           AND proposal.version = coalesce(${version ?? null}, (
              SELECT max(latest.version)
              FROM system_proposals AS latest
              WHERE latest.series_id = proposal.series_id
            ))`,
-      )
-        .bind(number, version ?? null)
-        .first<ProposalRow>()
+      ).first<ProposalRow>()
 
       return row === null ||
         (this.c.visibleSubjectContexts !== undefined &&
@@ -244,49 +244,42 @@ export class SystemD1ProposalAdapter implements SystemProposalQuery {
     input: Parameters<SystemProposalQuery["list"]>[0],
   ): Promise<SystemProposalList | Error> {
     try {
-      const bindings: unknown[] = []
-      const conditions = [
-        `proposal.version = (
+      const conditions: SQL[] = [
+        sql`proposal.version = (
            SELECT max(latest.version)
            FROM system_proposals AS latest
            WHERE latest.series_id = proposal.series_id
          )`,
       ]
-      const bind = (value: unknown): string => {
-        bindings.push(value)
-        return `?${bindings.length}`
-      }
 
       if (this.c.visibleSubjectContexts !== undefined) {
         if (this.c.visibleSubjectContexts.length === 0) return { proposals: [], total: 0 }
         conditions.push(
-          `workflow_case.subject_context IN (${this.c.visibleSubjectContexts.map(bind).join(", ")})`,
+          sql`workflow_case.subject_context IN (SELECT value FROM json_each(${JSON.stringify(this.c.visibleSubjectContexts)}))`,
         )
       }
       if (this.c.visibleCompletionOperationKeys !== undefined) {
         const keys = this.c.visibleCompletionOperationKeys
         if (keys.length === 0) return { proposals: [], total: 0 }
         const nonNull = keys.filter((key) => key !== null)
-        const terms = []
-        if (keys.includes(null)) terms.push("revision.completion_operation_key IS NULL")
+        const terms: SQL[] = []
+        if (keys.includes(null)) terms.push(sql`revision.completion_operation_key IS NULL`)
         if (nonNull.length > 0)
           terms.push(
-            `revision.completion_operation_key IN (${nonNull.map((key) => bind(key)).join(", ")})`,
+            sql`revision.completion_operation_key IN (SELECT value FROM json_each(${JSON.stringify(nonNull)}))`,
           )
-        conditions.push(`(${terms.join(" OR ")})`)
+        conditions.push(sql`(${sql.join(terms, sql` OR `)})`)
       }
       if (input.creatorAccountIds !== null) {
         if (input.creatorAccountIds.length === 0) return { proposals: [], total: 0 }
         conditions.push(
-          `proposal.created_by_account_id IN (${input.creatorAccountIds
-            .map((accountId) => bind(accountId))
-            .join(", ")})`,
+          sql`proposal.created_by_account_id IN (SELECT value FROM json_each(${JSON.stringify(input.creatorAccountIds)}))`,
         )
       }
       if (input.actorAccountId !== null) {
-        const actor = bind(input.actorAccountId)
-        const at = bind(input.at.getTime())
-        conditions.push(`EXISTS (
+        const actor = input.actorAccountId
+        const at = input.at.getTime()
+        conditions.push(sql`EXISTS (
           SELECT 1
           FROM system_decision_tasks AS inbox_task
           JOIN system_decision_task_candidates AS candidate
@@ -332,37 +325,34 @@ export class SystemD1ProposalAdapter implements SystemProposalQuery {
       if (input.statuses !== null) {
         if (input.statuses.length === 0) return { proposals: [], total: 0 }
         conditions.push(
-          `workflow_case.status IN (${input.statuses.map((status) => bind(status)).join(", ")})`,
+          sql`workflow_case.status IN (SELECT value FROM json_each(${JSON.stringify(input.statuses)}))`,
         )
       }
       if (input.procedureKey !== null) {
-        conditions.push(`proposal.procedure_key = ${bind(input.procedureKey)}`)
+        conditions.push(sql`proposal.procedure_key = ${input.procedureKey}`)
       }
       if (input.createdFrom !== null) {
-        conditions.push(`proposal.created_at >= ${bind(input.createdFrom.getTime())}`)
+        conditions.push(sql`proposal.created_at >= ${input.createdFrom.getTime()}`)
       }
       if (input.createdTo !== null) {
-        conditions.push(`proposal.created_at <= ${bind(input.createdTo.getTime())}`)
+        conditions.push(sql`proposal.created_at <= ${input.createdTo.getTime()}`)
       }
-      if (!input.includeCancelled) conditions.push("workflow_case.status <> 'cancelled'")
+      if (!input.includeCancelled) conditions.push(sql`workflow_case.status <> 'cancelled'`)
 
-      const where = conditions.join(" AND ")
-      const totalRow = await this.c.env.DB.prepare(
-        `SELECT count(*) AS total FROM (${proposalSelect} WHERE ${where})`,
-      )
-        .bind(...bindings)
-        .first<number>("total")
-      const limit = bind(input.limit)
-      const offset = bind(input.offset)
-      const direction = input.sort === "created_at_asc" ? "ASC" : "DESC"
-      const rows = await this.c.env.DB.prepare(
-        `${proposalSelect}
+      const where = sql.join(conditions, sql` AND `)
+      const totalRow = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT count(*) AS total FROM (${proposalSelect} WHERE ${where})`,
+      ).first<number>("total")
+      // 並び順は二択の固定語だけを埋め込む。
+      const direction = sql.raw(input.sort === "created_at_asc" ? "ASC" : "DESC")
+      const rows = await toD1Statement(
+        this.c.env.DB,
+        sql`${proposalSelect}
          WHERE ${where}
          ORDER BY proposal.created_at ${direction}, number.number ${direction}
-         LIMIT ${limit} OFFSET ${offset}`,
-      )
-        .bind(...bindings)
-        .all<ProposalRow>()
+         LIMIT ${input.limit} OFFSET ${input.offset}`,
+      ).all<ProposalRow>()
       const proposals: SystemProposalView[] = []
       for (const row of rows.results) {
         const proposal = this.restoreProposal(row)
@@ -380,15 +370,14 @@ export class SystemD1ProposalAdapter implements SystemProposalQuery {
 
   async listAttestations(caseId: string): Promise<ReadonlyArray<SystemAttestationView> | Error> {
     try {
-      const rows = await this.c.env.DB.prepare(
-        `SELECT id, task_key, round, actor_account_id, represented_account_id,
+      const rows = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT id, task_key, round, actor_account_id, represented_account_id,
                 delegation_id, action, comment, decided_at
          FROM system_human_attestations
-         WHERE case_id = ?1
+         WHERE case_id = ${caseId}
          ORDER BY decided_at, id`,
-      )
-        .bind(caseId)
-        .all<AttestationRow>()
+      ).all<AttestationRow>()
       const attestations: SystemAttestationView[] = []
       for (const row of rows.results) {
         const actorAccountId = zAccountId.safeParse(row.actor_account_id)
@@ -419,28 +408,27 @@ export class SystemD1ProposalAdapter implements SystemProposalQuery {
 
   async listTasks(caseId: string): Promise<ReadonlyArray<SystemDecisionTaskView> | Error> {
     try {
-      const rows = await this.c.env.DB.prepare(
-        `SELECT task_key, round, required_approvals, required_participants,
+      const rows = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT task_key, round, required_approvals, required_participants,
                 negative_decision_rule, delegation_policy, return_policy, opened_at, due_at,
                 coalesce(outcome, 'pending') AS outcome, closed_at
          FROM system_decision_tasks
-         WHERE case_id = ?1
+         WHERE case_id = ${caseId}
          ORDER BY opened_at, round, task_key`,
-      )
-        .bind(caseId)
-        .all<{
-          task_key: string
-          round: number
-          required_approvals: number
-          required_participants: number
-          negative_decision_rule: "any-reject" | "approval-impossible"
-          delegation_policy: "allowed" | "forbidden"
-          return_policy: "allowed" | "forbidden"
-          opened_at: number
-          due_at: number | null
-          outcome: "pending" | "approved" | "rejected" | "returned" | "cancelled"
-          closed_at: number | null
-        }>()
+      ).all<{
+        task_key: string
+        round: number
+        required_approvals: number
+        required_participants: number
+        negative_decision_rule: "any-reject" | "approval-impossible"
+        delegation_policy: "allowed" | "forbidden"
+        return_policy: "allowed" | "forbidden"
+        opened_at: number
+        due_at: number | null
+        outcome: "pending" | "approved" | "rejected" | "returned" | "cancelled"
+        closed_at: number | null
+      }>()
 
       return rows.results.map((row) => ({
         key: row.task_key,
@@ -472,24 +460,27 @@ export class SystemD1ProposalAdapter implements SystemProposalQuery {
     if (input.candidateAccountIds.length === 0) return null
     try {
       // 候補は最大 100 人なので、1 人 1 引数にすると D1 の 100 引数の上限を超える。
-      // 候補を 1 つの JSON 引数で渡し、人数にかかわらず引数を 6〜7 個に保つ。
-      const exactDelegation = input.delegationId === undefined ? "" : "AND delegation.id = ?7"
-      const row = await this.c.env.DB.prepare(
-        `SELECT delegation.id, delegation.delegator_account_id
+      // 候補を 1 つの JSON 引数で渡し、人数にかかわらず引数を 10〜11 個に保つ。
+      const exactDelegation =
+        input.delegationId === undefined ? sql`` : sql`AND delegation.id = ${input.delegationId}`
+      const at = input.at.getTime()
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT delegation.id, delegation.delegator_account_id
          FROM system_delegations AS delegation
-         JOIN system_cases AS workflow_case ON workflow_case.id = ?1
-         WHERE delegation.delegate_account_id = ?2
+         JOIN system_cases AS workflow_case ON workflow_case.id = ${input.caseId}
+         WHERE delegation.delegate_account_id = ${input.actorAccountId}
            ${exactDelegation}
-           AND delegation.starts_at <= ?3
-           AND delegation.ends_at > ?3
-           AND (delegation.revoked_at IS NULL OR delegation.revoked_at > ?3)
-           AND delegation.delegator_account_id IN (SELECT value FROM json_each(?4))
+           AND delegation.starts_at <= ${at}
+           AND delegation.ends_at > ${at}
+           AND (delegation.revoked_at IS NULL OR delegation.revoked_at > ${at})
+           AND delegation.delegator_account_id IN (SELECT value FROM json_each(${JSON.stringify(input.candidateAccountIds)}))
            AND NOT EXISTS (
              SELECT 1 FROM system_decision_task_exclusions
-             WHERE case_id = ?1
-               AND task_key = ?5
-               AND round = ?6
-               AND excluded_account_id = ?2
+             WHERE case_id = ${input.caseId}
+               AND task_key = ${input.taskKey}
+               AND round = ${input.round}
+               AND excluded_account_id = ${input.actorAccountId}
            )
            AND (
              NOT EXISTS (
@@ -517,17 +508,7 @@ export class SystemD1ProposalAdapter implements SystemProposalQuery {
            )
          ORDER BY delegation.starts_at DESC, delegation.id
          LIMIT 1`,
-      )
-        .bind(
-          input.caseId,
-          input.actorAccountId,
-          input.at.getTime(),
-          JSON.stringify(input.candidateAccountIds),
-          input.taskKey,
-          input.round,
-          ...(input.delegationId === undefined ? [] : [input.delegationId]),
-        )
-        .first<{ id: string; delegator_account_id: string }>()
+      ).first<{ id: string; delegator_account_id: string }>()
       if (row === null) return null
       const representedAccountId = zAccountId.safeParse(row.delegator_account_id)
       return representedAccountId.success
@@ -544,15 +525,14 @@ export class SystemD1ProposalAdapter implements SystemProposalQuery {
     input: Parameters<SystemProposalQuery["listTaskCandidateAccountIds"]>[0],
   ): Promise<ReadonlyArray<ReturnType<typeof zAccountId.parse>> | Error> {
     try {
-      const rows = await this.c.env.DB.prepare(
-        `SELECT candidate_account_id
+      const rows = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT candidate_account_id
          FROM system_decision_task_candidates
-         WHERE case_id = ?1 AND task_key = ?2 AND round = ?3
-           AND (eligible_from IS NULL OR eligible_from <= ?4)
+         WHERE case_id = ${input.caseId} AND task_key = ${input.taskKey} AND round = ${input.round}
+           AND (eligible_from IS NULL OR eligible_from <= ${input.at.getTime()})
          ORDER BY candidate_account_id`,
-      )
-        .bind(input.caseId, input.taskKey, input.round, input.at.getTime())
-        .all<{ candidate_account_id: string }>()
+      ).all<{ candidate_account_id: string }>()
       const accountIds: ReturnType<typeof zAccountId.parse>[] = []
       for (const row of rows.results) {
         const accountId = zAccountId.safeParse(row.candidate_account_id)

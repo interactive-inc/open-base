@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { abortWhenPreviousStatementChangedNoRows } from "@/lib/database/abort-when-previous-statement-changed-no-rows"
 import { isAbortedByGuard } from "@/lib/database/is-aborted-by-guard"
 import {
@@ -67,87 +69,71 @@ export class SystemD1ProcedureDelegationAdapter {
     const id = crypto.randomUUID()
     const database = this.c.env.DB
     try {
-      const overlap = await database
-        .prepare(
-          `SELECT 1 AS found
+      const overlap = await toD1Statement(
+        database,
+        sql`SELECT 1 AS found
          FROM system_delegations AS existing
          LEFT JOIN system_delegation_procedure_scopes AS existing_scope
            ON existing_scope.delegation_id = existing.id
-         WHERE existing.delegator_account_id = ?1
+         WHERE existing.delegator_account_id = ${input.delegatorAccountId}
            AND existing.revoked_at IS NULL
-           AND existing.starts_at < ?3
-           AND existing.ends_at > ?2
+           AND existing.starts_at < ${input.endsAt.getTime()}
+           AND existing.ends_at > ${input.startsAt.getTime()}
            AND (
-             ?4 IS NULL
+             ${input.procedureKey} IS NULL
              OR existing_scope.procedure_key IS NULL
-             OR existing_scope.procedure_key = ?4
+             OR existing_scope.procedure_key = ${input.procedureKey}
            )
          LIMIT 1`,
-        )
-        .bind(
-          input.delegatorAccountId,
-          input.startsAt.getTime(),
-          input.endsAt.getTime(),
-          input.procedureKey,
-        )
-        .first<number>("found")
+      ).first<number>("found")
       if (overlap === 1) return "overlap"
       const statements: D1PreparedStatement[] = [
-        database
-          .prepare(
-            `INSERT INTO system_delegations
+        toD1Statement(
+          database,
+          sql`INSERT INTO system_delegations
              (id, delegator_account_id, delegate_account_id,
               starts_at, ends_at, created_at)
-           SELECT ?1, ?2, ?3, ?4, ?5, ?6
+           SELECT ${id}, ${input.delegatorAccountId}, ${input.delegateAccountId}, ${input.startsAt.getTime()}, ${input.endsAt.getTime()}, ${input.createdAt.getTime()}
            WHERE EXISTS (
-             SELECT 1 FROM system_accounts WHERE id = ?2 AND status = 'active'
+             SELECT 1 FROM system_accounts WHERE id = ${input.delegatorAccountId} AND status = 'active'
            ) AND EXISTS (
-             SELECT 1 FROM system_accounts WHERE id = ?3 AND status = 'active'
+             SELECT 1 FROM system_accounts WHERE id = ${input.delegateAccountId} AND status = 'active'
            ) AND NOT EXISTS (
              SELECT 1
              FROM system_delegations AS existing
              LEFT JOIN system_delegation_procedure_scopes AS existing_scope
                ON existing_scope.delegation_id = existing.id
-             WHERE existing.delegator_account_id = ?2
+             WHERE existing.delegator_account_id = ${input.delegatorAccountId}
                AND existing.revoked_at IS NULL
-               AND existing.starts_at < ?5
-               AND existing.ends_at > ?4
+               AND existing.starts_at < ${input.endsAt.getTime()}
+               AND existing.ends_at > ${input.startsAt.getTime()}
                AND (
-                 ?7 IS NULL
+                 ${input.procedureKey} IS NULL
                  OR existing_scope.procedure_key IS NULL
-                 OR existing_scope.procedure_key = ?7
+                 OR existing_scope.procedure_key = ${input.procedureKey}
                )
            )`,
-          )
-          .bind(
-            id,
-            input.delegatorAccountId,
-            input.delegateAccountId,
-            input.startsAt.getTime(),
-            input.endsAt.getTime(),
-            input.createdAt.getTime(),
-            input.procedureKey,
-          ),
+        ),
         abortWhenPreviousStatementChangedNoRows(database),
       ]
       if (input.procedureKey !== null) {
         statements.push(
-          database
-            .prepare(
-              `INSERT INTO system_delegation_procedure_scopes
+          toD1Statement(
+            database,
+            sql`INSERT INTO system_delegation_procedure_scopes
                (delegation_id, procedure_key)
-             VALUES (?1, ?2)`,
-            )
-            .bind(id, input.procedureKey),
+             VALUES (${id}, ${input.procedureKey})`,
+          ),
         )
       }
       statements.push(
-        database
-          .prepare("INSERT INTO system_delegation_numbers (delegation_id) VALUES (?1)")
-          .bind(id),
-        database
-          .prepare(
-            `SELECT number.number, delegation.id, delegation.delegator_account_id,
+        toD1Statement(
+          database,
+          sql`INSERT INTO system_delegation_numbers (delegation_id) VALUES (${id})`,
+        ),
+        toD1Statement(
+          database,
+          sql`SELECT number.number, delegation.id, delegation.delegator_account_id,
                   delegation.delegate_account_id, procedure_scope.procedure_key,
                   delegation.starts_at, delegation.ends_at, delegation.revoked_at,
                   delegation.created_at
@@ -156,9 +142,8 @@ export class SystemD1ProcedureDelegationAdapter {
              ON number.delegation_id = delegation.id
            LEFT JOIN system_delegation_procedure_scopes AS procedure_scope
              ON procedure_scope.delegation_id = delegation.id
-           WHERE delegation.id = ?1`,
-          )
-          .bind(id),
+           WHERE delegation.id = ${id}`,
+        ),
       )
       const results = await database.batch<DelegationRow>(statements)
       const row = results.at(-1)?.results.at(0)
@@ -173,8 +158,9 @@ export class SystemD1ProcedureDelegationAdapter {
 
   async list(accountId: AccountId): Promise<ReadonlyArray<SystemProcedureDelegationView> | Error> {
     try {
-      const rows = await this.c.env.DB.prepare(
-        `SELECT number.number, delegation.id, delegation.delegator_account_id,
+      const rows = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT number.number, delegation.id, delegation.delegator_account_id,
                 delegation.delegate_account_id, procedure_scope.procedure_key,
                 delegation.starts_at, delegation.ends_at, delegation.revoked_at,
                 delegation.created_at
@@ -182,11 +168,9 @@ export class SystemD1ProcedureDelegationAdapter {
          JOIN system_delegation_numbers AS number ON number.delegation_id = delegation.id
          LEFT JOIN system_delegation_procedure_scopes AS procedure_scope
            ON procedure_scope.delegation_id = delegation.id
-         WHERE delegation.delegator_account_id = ?1 OR delegation.delegate_account_id = ?1
+         WHERE delegation.delegator_account_id = ${accountId} OR delegation.delegate_account_id = ${accountId}
          ORDER BY delegation.starts_at, number.number`,
-      )
-        .bind(accountId)
-        .all<DelegationRow>()
+      ).all<DelegationRow>()
       const result: SystemProcedureDelegationView[] = []
       for (const row of rows.results) {
         const restored = this.restore(row)
@@ -203,20 +187,19 @@ export class SystemD1ProcedureDelegationAdapter {
 
   async revoke(input: RevokeSystemProcedureDelegationInput): Promise<true | "not_found" | Error> {
     try {
-      const result = await this.c.env.DB.prepare(
-        `UPDATE system_delegations
-         SET revoked_at = ?3
+      const result = await toD1Statement(
+        this.c.env.DB,
+        sql`UPDATE system_delegations
+         SET revoked_at = ${input.revokedAt.getTime()}
          WHERE id = (
-           SELECT delegation_id FROM system_delegation_numbers WHERE number = ?1
+           SELECT delegation_id FROM system_delegation_numbers WHERE number = ${input.number}
          )
-           AND delegator_account_id = ?2
+           AND delegator_account_id = ${input.delegatorAccountId}
            AND revoked_at IS NULL
-           AND ?3 >= created_at
-           AND ?3 <= ends_at
+           AND ${input.revokedAt.getTime()} >= created_at
+           AND ${input.revokedAt.getTime()} <= ends_at
          RETURNING id`,
-      )
-        .bind(input.number, input.delegatorAccountId, input.revokedAt.getTime())
-        .first<string>("id")
+      ).first<string>("id")
 
       return result === null ? "not_found" : true
     } catch (cause) {

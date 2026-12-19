@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm"
 import { captureMethod } from "@tests/capture-method"
 import { SystemTaskApprovalGuardAdapter } from "@/contexts/system/workflow/infrastructure/adapters/workflow/system-task-approval-guard.adapter"
 import { ResolveCompanyProcedureTaskAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/resolve-company-procedure-task.adapter"
@@ -386,7 +387,7 @@ test.each([false, true])(
                 taskKey: c.step.key,
                 round: 1,
               },
-            }).prepare("SELECT json_extract('{}','next_qualification_changed')"),
+            }).prepare(sql`SELECT json_extract('{}','next_qualification_changed')`),
           ],
         }
       })

@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { accountChanges } from "@/database/statements/system/identity/account-changes"
 import { openSystemPasskeyEnrollment } from "@/contexts/system/identity/interface/operations/open-system-passkey-enrollment"
 import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
@@ -93,69 +95,87 @@ export class D1SystemRootBootstrapAdapter {
     const statements: D1PreparedStatement[] = []
     if (role.create) {
       statements.push(
-        database
-          .prepare(
-            `INSERT INTO system_iam_roles
+        toD1Statement(
+          database,
+          sql`INSERT INTO system_iam_roles
                (id, key, kind, name, description, created_at, updated_at)
-             VALUES (?1, 'system:root', 'managed', 'System root',
-                     'System全体を管理する初期root role', ?2, ?2)`,
-          )
-          .bind(role.id, write.occurredAt.getTime()),
+             VALUES (${role.id}, 'system:root', 'managed', 'System root',
+                     'System全体を管理する初期root role', ${write.occurredAt.getTime()}, ${write.occurredAt.getTime()})`,
+        ),
         ...SYSTEM_ROOT_PERMISSION_KEYS.map((permissionKey) =>
-          database
-            .prepare(
-              `INSERT INTO system_iam_role_permissions (role_id, permission_key)
-               VALUES (?1, ?2)`,
-            )
-            .bind(role.id, permissionKey),
+          toD1Statement(
+            database,
+            sql`INSERT INTO system_iam_role_permissions (role_id, permission_key)
+               VALUES (${role.id}, ${permissionKey})`,
+          ),
         ),
       )
     }
 
     statements.push(
-      accountChanges
-        .prepareBootstrapAccount(database)
-        .bind(write.accountId, write.occurredAt.getTime()),
-      database.prepare(
-        `SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
+      toD1Statement(
+        database,
+        accountChanges.bootstrapAccount({
+          accountId: write.accountId,
+          at: write.occurredAt.getTime(),
+        }),
       ),
-      accountChanges
-        .prepareProvisionHumanPrincipal(database)
-        .bind(crypto.randomUUID(), write.accountId, write.email, write.occurredAt.getTime()),
-      accountChanges
-        .prepareBootstrapIdentity(database)
-        .bind(
-          write.identityId,
-          write.accountId,
-          write.identitySubject,
-          write.occurredAt.getTime(),
-          write.identityProvider,
-          write.identityProvider === "passkey" ? null : write.occurredAt.getTime(),
-        ),
-      accountChanges
-        .prepareAttachIdentityProfile(database)
-        .bind(write.identityId, write.email, write.occurredAt.getTime()),
+      toD1Statement(
+        database,
+        sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
+      ),
+      toD1Statement(
+        database,
+        accountChanges.provisionHumanPrincipal({
+          principalId: crypto.randomUUID(),
+          accountId: write.accountId,
+          name: write.email,
+          at: write.occurredAt.getTime(),
+        }),
+      ),
+      toD1Statement(
+        database,
+        accountChanges.provisionIdentity({
+          id: write.identityId,
+          accountId: write.accountId,
+          subject: write.identitySubject,
+          createdAt: write.occurredAt.getTime(),
+          provider: write.identityProvider,
+          activatedAt: write.identityProvider === "passkey" ? null : write.occurredAt.getTime(),
+        }),
+      ),
+      toD1Statement(
+        database,
+        accountChanges.attachIdentityProfile({
+          identityId: write.identityId,
+          email: write.email,
+          updatedAt: write.occurredAt.getTime(),
+        }),
+      ),
       ...(write.passwordHash === null
         ? []
         : [
-            accountChanges
-              .prepareStorePassword(database)
-              .bind(write.identityId, write.passwordHash, write.occurredAt.getTime()),
+            toD1Statement(
+              database,
+              accountChanges.storePassword({
+                identityId: write.identityId,
+                passwordHash: write.passwordHash,
+                at: write.occurredAt.getTime(),
+              }),
+            ),
           ]),
-      database
-        .prepare(
-          `INSERT INTO system_role_bindings
+      toD1Statement(
+        database,
+        sql`INSERT INTO system_role_bindings
              (id, account_id, role_id, resource_type, resource_id, created_at, revoked_at)
-           VALUES (?1, ?2, ?3, NULL, NULL, ?4, NULL)`,
-        )
-        .bind(write.rootBindingId, write.accountId, role.id, write.occurredAt.getTime()),
-      database
-        .prepare(
-          `INSERT INTO system_bootstrap_state
+           VALUES (${write.rootBindingId}, ${write.accountId}, ${role.id}, NULL, NULL, ${write.occurredAt.getTime()}, NULL)`,
+      ),
+      toD1Statement(
+        database,
+        sql`INSERT INTO system_bootstrap_state
              (singleton, completed_by_account_id, root_binding_id, completed_at)
-           VALUES (1, ?1, ?2, ?3)`,
-        )
-        .bind(write.accountId, write.rootBindingId, write.occurredAt.getTime()),
+           VALUES (1, ${write.accountId}, ${write.rootBindingId}, ${write.occurredAt.getTime()})`,
+      ),
       ...openAuditWriter(this.c).prepareAppend(write.auditEvent),
       ...(enrollment?.statements ?? []),
     )
@@ -190,8 +210,9 @@ export class D1SystemRootBootstrapAdapter {
 
   private async resolveRootRole(): Promise<Readonly<{ id: string; create: boolean }> | Error> {
     try {
-      const result = await this.c.env.DB.prepare(
-        `SELECT role.id
+      const result = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT role.id
          FROM system_iam_roles role
          INNER JOIN system_iam_role_permissions permission ON permission.role_id = role.id
          WHERE role.kind = 'managed' AND permission.permission_key = 'system:admin'
@@ -212,8 +233,9 @@ export class D1SystemRootBootstrapAdapter {
 
   private async readExistingState(): Promise<SystemRootBootstrapAdapterResult | null | Error> {
     try {
-      const result = await this.c.env.DB.prepare(
-        `SELECT state.completed_by_account_id AS account_id,
+      const result = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT state.completed_by_account_id AS account_id,
                 state.root_binding_id AS root_binding_id,
                 identity.id AS identity_id,
                 profile.email AS email
@@ -255,8 +277,9 @@ export class D1SystemRootBootstrapAdapter {
 
   private async hasAnyAccount(): Promise<boolean | Error> {
     try {
-      const accountId = await this.c.env.DB.prepare(
-        "SELECT id FROM system_accounts WHERE id <> 'system:migration' LIMIT 1",
+      const accountId = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT id FROM system_accounts WHERE id <> 'system:migration' LIMIT 1`,
       ).first<string>("id")
       return accountId !== null
     } catch (caught) {

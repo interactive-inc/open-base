@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { abortWhenPreviousStatementChangedNoRows } from "@/lib/database/abort-when-previous-statement-changed-no-rows"
 import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 import type { SystemD1Context } from "@/lib/database/execution-context"
@@ -21,13 +23,13 @@ export class PrepareSystemProcedureCancellationAdapter {
       return new Error("invalid System procedure cancellation")
     }
 
-    const currentCase = `SELECT workflow_case.id
+    const currentCase = sql`SELECT workflow_case.id
     FROM system_proposal_numbers AS number
     JOIN system_proposals AS proposal ON proposal.series_id = number.series_id
     JOIN system_proposal_cases AS link ON link.proposal_id = proposal.id
     JOIN system_cases AS workflow_case ON workflow_case.id = link.case_id
-    WHERE number.number = ?1
-      AND proposal.created_by_account_id = ?2
+    WHERE number.number = ${input.number}
+      AND proposal.created_by_account_id = ${input.createdByAccountId}
       AND proposal.version = (
         SELECT max(latest.version)
         FROM system_proposals AS latest
@@ -38,16 +40,18 @@ export class PrepareSystemProcedureCancellationAdapter {
     const cancelledAt = input.cancelledAt.getTime()
 
     return [
-      this.c.env.DB.prepare(
-        `UPDATE system_decision_tasks
-       SET outcome = 'cancelled', closed_at = ?3
+      toD1Statement(
+        this.c.env.DB,
+        sql`UPDATE system_decision_tasks
+       SET outcome = 'cancelled', closed_at = ${cancelledAt}
        WHERE case_id = (${currentCase}) AND outcome IS NULL`,
-      ).bind(input.number, input.createdByAccountId, cancelledAt),
-      this.c.env.DB.prepare(
-        `UPDATE system_cases
-       SET status = 'cancelled', updated_at = ?3
+      ),
+      toD1Statement(
+        this.c.env.DB,
+        sql`UPDATE system_cases
+       SET status = 'cancelled', updated_at = ${cancelledAt}
        WHERE id = (${currentCase}) AND status = 'pending'`,
-      ).bind(input.number, input.createdByAccountId, cancelledAt),
+      ),
       abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
     ]
   }

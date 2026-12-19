@@ -1,127 +1,159 @@
-/** 同一バッチに組み込む文を準備する。実行と監査は呼び出し元がまとめる。 */
+import { sql, type SQL } from "drizzle-orm"
+
+type IdentityBinding = Readonly<{
+  id: string
+  accountId: string
+  provider: string
+  subject: string
+  createdAt: number
+  activatedAt: number | null
+}>
+
+/** 同一バッチに組み込む文を値ごと組み立てる。実行と監査は呼び出し元がまとめる。 */
 export const accountChanges = Object.freeze({
-  prepareAttachIdentity(database: D1Database): D1PreparedStatement {
-    return database.prepare(`INSERT INTO system_identity_bindings
+  attachIdentity(
+    input: Readonly<{
+      id: string
+      accountId: string
+      provider: string
+      subject: string
+      at: number
+    }>,
+  ): SQL {
+    return sql`INSERT INTO system_identity_bindings
              (id, account_id, provider, subject, created_at, activated_at, revoked_at)
-           SELECT ?1, ?2, ?3, ?4, ?5, ?5, NULL
-           WHERE EXISTS (SELECT 1 FROM system_accounts WHERE id = ?2)`)
+           SELECT ${input.id}, ${input.accountId}, ${input.provider}, ${input.subject}, ${input.at}, ${input.at}, NULL
+           WHERE EXISTS (SELECT 1 FROM system_accounts WHERE id = ${input.accountId})`
   },
 
-  prepareAttachIdentityProfile(database: D1Database): D1PreparedStatement {
-    return database.prepare(`INSERT INTO system_identity_profiles
+  attachIdentityProfile(
+    input: Readonly<{ identityId: string; email: string; updatedAt: number }>,
+  ): SQL {
+    return sql`INSERT INTO system_identity_profiles
              (identity_id, email, email_verified, last_used_at, updated_at)
-           VALUES (?1, ?2, 1, NULL, ?3)`)
+           VALUES (${input.identityId}, ${input.email}, 1, NULL, ${input.updatedAt})`
   },
 
-  prepareIncrementTokenVersion(database: D1Database): D1PreparedStatement {
-    return database.prepare(`UPDATE system_accounts
-           SET token_version = token_version + 1, updated_at = max(updated_at, ?2)
-           WHERE id = ?1 AND token_version < 9007199254740991`)
+  incrementTokenVersion(input: Readonly<{ accountId: string; at: number }>): SQL {
+    return sql`UPDATE system_accounts
+           SET token_version = token_version + 1, updated_at = max(updated_at, ${input.at})
+           WHERE id = ${input.accountId} AND token_version < 9007199254740991`
   },
 
-  prepareRegisterIdentity(database: D1Database): D1PreparedStatement {
-    return database.prepare(`INSERT INTO system_identity_bindings
+  registerIdentity(input: IdentityBinding): SQL {
+    return sql`INSERT INTO system_identity_bindings
              (id, account_id, provider, subject, created_at, activated_at, revoked_at)
-           SELECT ?1, ?2, ?3, ?4, ?5, ?6, NULL
-           WHERE EXISTS (SELECT 1 FROM system_accounts WHERE id = ?2)
+           SELECT ${input.id}, ${input.accountId}, ${input.provider}, ${input.subject}, ${input.createdAt}, ${input.activatedAt}, NULL
+           WHERE EXISTS (SELECT 1 FROM system_accounts WHERE id = ${input.accountId})
              AND (
-               ?3 <> 'password'
+               ${input.provider} <> 'password'
                OR NOT EXISTS (
                  SELECT 1 FROM system_identity_bindings
-                 WHERE account_id = ?2
+                 WHERE account_id = ${input.accountId}
                    AND provider = 'password'
                    AND revoked_at IS NULL
                )
-             )`)
+             )`
   },
 
-  prepareRegisterIdentityProfile(database: D1Database): D1PreparedStatement {
-    return database.prepare(`INSERT INTO system_identity_profiles
+  registerIdentityProfile(
+    input: Readonly<{
+      identityId: string
+      email: string | null
+      emailVerified: number
+      updatedAt: number
+    }>,
+  ): SQL {
+    return sql`INSERT INTO system_identity_profiles
              (identity_id, email, email_verified, last_used_at, updated_at)
-           VALUES (?1, ?2, ?3, NULL, ?4)`)
+           VALUES (${input.identityId}, ${input.email}, ${input.emailVerified}, NULL, ${input.updatedAt})`
   },
 
-  prepareStorePassword(database: D1Database): D1PreparedStatement {
-    return database.prepare(`INSERT INTO system_password_credentials
+  storePassword(input: Readonly<{ identityId: string; passwordHash: string; at: number }>): SQL {
+    return sql`INSERT INTO system_password_credentials
                    (identity_id, password_hash, changed_at, created_at, updated_at)
-                 VALUES (?1, ?2, ?3, ?3, ?3)`)
+                 VALUES (${input.identityId}, ${input.passwordHash}, ${input.at}, ${input.at}, ${input.at})`
   },
 
-  prepareRevokeIdentity(database: D1Database): D1PreparedStatement {
-    return database.prepare(`UPDATE system_identity_bindings
-           SET revoked_at = ?2
-           WHERE id = ?1 AND revoked_at IS NULL`)
+  revokeIdentity(input: Readonly<{ identityId: string; revokedAt: number }>): SQL {
+    return sql`UPDATE system_identity_bindings
+           SET revoked_at = ${input.revokedAt}
+           WHERE id = ${input.identityId} AND revoked_at IS NULL`
   },
 
-  prepareDeletePassword(database: D1Database): D1PreparedStatement {
-    return database.prepare("DELETE FROM system_password_credentials WHERE identity_id = ?1")
+  deletePassword(input: Readonly<{ identityId: string }>): SQL {
+    return sql`DELETE FROM system_password_credentials WHERE identity_id = ${input.identityId}`
   },
 
-  prepareInvalidateRoleSessions(database: D1Database): D1PreparedStatement {
-    return database.prepare(`UPDATE system_accounts
+  invalidateRoleSessions(input: Readonly<{ roleId: string; at: number }>): SQL {
+    return sql`UPDATE system_accounts
            SET token_version = token_version + 1,
-               updated_at = max(updated_at, ?2)
+               updated_at = max(updated_at, ${input.at})
            WHERE id IN (
              SELECT account_id FROM system_role_bindings
-             WHERE role_id = ?1 AND revoked_at IS NULL
+             WHERE role_id = ${input.roleId} AND revoked_at IS NULL
            )
-             AND token_version < 9007199254740991`)
+             AND token_version < 9007199254740991`
   },
 
-  prepareRegisterAccount(database: D1Database): D1PreparedStatement {
-    return database.prepare(`INSERT INTO system_accounts (id, status, token_version, created_at, updated_at)
-           VALUES (?1, 'active', 0, ?2, ?2)`)
+  registerAccount(input: Readonly<{ accountId: string; at: number }>): SQL {
+    return sql`INSERT INTO system_accounts (id, status, token_version, created_at, updated_at)
+           VALUES (${input.accountId}, 'active', 0, ${input.at}, ${input.at})`
   },
 
-  prepareRegisterPrincipal(database: D1Database): D1PreparedStatement {
-    return database.prepare(`INSERT INTO system_principals
+  registerPrincipal(input: Readonly<{ principalId: string; accountId: string; at: number }>): SQL {
+    return sql`INSERT INTO system_principals
              (id, account_id, kind, name, connector_id, revision, created_at, updated_at)
-           VALUES (?1, ?2, 'human', ?2, NULL, 1, ?3, ?3)`)
+           VALUES (${input.principalId}, ${input.accountId}, 'human', ${input.accountId}, NULL, 1, ${input.at}, ${input.at})`
   },
 
-  prepareChangeAccountStatus(database: D1Database): D1PreparedStatement {
-    return database.prepare(`UPDATE system_accounts
-           SET status = ?2,
-               token_version = ?3,
-               updated_at = ?4
-           WHERE id = ?1
+  changeAccountStatus(
+    input: Readonly<{
+      accountId: string
+      status: string
+      tokenVersion: number
+      updatedAt: number
+      previous: Readonly<{ status: string; tokenVersion: number; updatedAt: number }>
+    }>,
+  ): SQL {
+    return sql`UPDATE system_accounts
+           SET status = ${input.status},
+               token_version = ${input.tokenVersion},
+               updated_at = ${input.updatedAt}
+           WHERE id = ${input.accountId}
              AND closed_at IS NULL
-             AND status = ?5
-             AND token_version = ?6
-             AND updated_at = ?7`)
+             AND status = ${input.previous.status}
+             AND token_version = ${input.previous.tokenVersion}
+             AND updated_at = ${input.previous.updatedAt}`
   },
 
-  prepareProvisionHumanPrincipal(database: D1Database): D1PreparedStatement {
-    return database.prepare(`INSERT INTO system_principals
+  provisionHumanPrincipal(
+    input: Readonly<{ principalId: string; accountId: string; name: string; at: number }>,
+  ): SQL {
+    return sql`INSERT INTO system_principals
              (id, account_id, kind, name, connector_id, revision, created_at, updated_at)
-           VALUES (?1, ?2, 'human', ?3, NULL, 1, ?4, ?4)`)
+           VALUES (${input.principalId}, ${input.accountId}, 'human', ${input.name}, NULL, 1, ${input.at}, ${input.at})`
   },
 
-  prepareProvisionIdentity(database: D1Database): D1PreparedStatement {
-    return database.prepare(`INSERT INTO system_identity_bindings
+  provisionIdentity(input: IdentityBinding): SQL {
+    return sql`INSERT INTO system_identity_bindings
              (id, account_id, provider, subject, created_at, activated_at, revoked_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL)`)
+           VALUES (${input.id}, ${input.accountId}, ${input.provider}, ${input.subject}, ${input.createdAt}, ${input.activatedAt}, NULL)`
   },
 
-  prepareSuspendAccount(database: D1Database): D1PreparedStatement {
-    return database.prepare(`UPDATE system_accounts
+  suspendAccount(input: Readonly<{ accountId: string; at: number }>): SQL {
+    return sql`UPDATE system_accounts
            SET status = 'suspended', token_version = token_version + 1,
-               updated_at = max(updated_at, ?2)
-           WHERE id = ?1 AND status <> 'suspended' AND token_version < 9007199254740991`)
+               updated_at = max(updated_at, ${input.at})
+           WHERE id = ${input.accountId} AND status <> 'suspended' AND token_version < 9007199254740991`
   },
 
-  prepareBootstrapAccount(database: D1Database): D1PreparedStatement {
-    return database.prepare(`INSERT INTO system_accounts (id, status, token_version, created_at, updated_at)
-           SELECT ?1, 'active', 0, ?2, ?2
+  bootstrapAccount(input: Readonly<{ accountId: string; at: number }>): SQL {
+    return sql`INSERT INTO system_accounts (id, status, token_version, created_at, updated_at)
+           SELECT ${input.accountId}, 'active', 0, ${input.at}, ${input.at}
            WHERE NOT EXISTS (
              SELECT 1 FROM system_accounts WHERE id <> 'system:migration'
            )
-             AND NOT EXISTS (SELECT 1 FROM system_bootstrap_state WHERE singleton = 1)`)
-  },
-
-  prepareBootstrapIdentity(database: D1Database): D1PreparedStatement {
-    return database.prepare(`INSERT INTO system_identity_bindings
-             (id, account_id, provider, subject, created_at, activated_at, revoked_at)
-           VALUES (?1, ?2, ?5, ?3, ?4, ?6, NULL)`)
+             AND NOT EXISTS (SELECT 1 FROM system_bootstrap_state WHERE singleton = 1)`
   },
 })

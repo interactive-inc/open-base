@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm"
 import { captureMethod } from "@tests/capture-method"
 import { readSchemaSql } from "@/lib/database/schema.test-support"
 import { SystemTaskApprovalGuardAdapter } from "@/contexts/system/workflow/infrastructure/adapters/workflow/system-task-approval-guard.adapter"
@@ -269,8 +270,7 @@ test.each(["retention", "originals", "keys"] as const)(
         round: 1,
       },
     }).prepare(
-      "WITH target AS (SELECT ?1 AS value) SELECT CASE WHEN value = ?2 THEN 1 ELSE json_extract('{}','safety_changed') END FROM target",
-      [1, 2],
+      sql`WITH target AS (SELECT ${1} AS value) SELECT CASE WHEN value = ${2} THEN 1 ELSE json_extract('{}','safety_changed') END FROM target`,
     )
     c.checks[check].mockResolvedValue({ coverage: c.coverage, assertions: [guard] })
     expect(
@@ -294,7 +294,7 @@ test("承認時だけの検査は未成立の反対票と再送を妨げない",
       taskKey: "review",
       round: 1,
     },
-  }).prepare("SELECT json_extract('{}','safety_changed')")
+  }).prepare(sql`SELECT json_extract('{}','safety_changed')`)
   c.checks.retention.mockResolvedValue({ coverage: c.coverage, assertions: [guard] })
   expect(await c.reject()).toEqual({ status: "pending" })
   expect(await c.reject()).toEqual({ status: "pending" })

@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { accountChanges } from "@/database/statements/system/identity/account-changes"
 import type { RoleBindingEntity } from "@/contexts/system/authorization/domain/entities/role-binding.entity"
 
@@ -31,14 +33,14 @@ export class RevokeSystemScopedRoleBindingAdapter {
     }>,
   ): Promise<boolean | Error> {
     try {
-      const row = await input.database
-        .prepare(
-          `SELECT (EXISTS (
+      const row = await toD1Statement(
+        input.database,
+        sql`SELECT (EXISTS (
              SELECT 1 FROM system_accounts admin_actor
              JOIN system_role_bindings admin_binding ON admin_binding.account_id = admin_actor.id
              JOIN system_iam_role_permissions admin_permission
                ON admin_permission.role_id = admin_binding.role_id
-             WHERE admin_actor.id = ?1 AND admin_actor.status = 'active'
+             WHERE admin_actor.id = ${input.actorAccountId} AND admin_actor.status = 'active'
                AND admin_actor.closed_at IS NULL AND admin_binding.revoked_at IS NULL
                AND admin_binding.resource_type IS NULL
                AND admin_permission.permission_key = 'system:admin'
@@ -47,33 +49,25 @@ export class RevokeSystemScopedRoleBindingAdapter {
              SELECT 1 FROM system_accounts actor
              JOIN system_role_bindings actor_binding ON actor_binding.account_id = actor.id
              JOIN system_iam_role_permissions permission ON permission.role_id = actor_binding.role_id
-             WHERE actor.id = ?1 AND actor.status = 'active' AND actor.closed_at IS NULL
+             WHERE actor.id = ${input.actorAccountId} AND actor.status = 'active' AND actor.closed_at IS NULL
                AND actor_binding.revoked_at IS NULL
                AND (actor_binding.resource_type IS NULL OR
-                 (actor_binding.resource_type = ?2 AND actor_binding.resource_id = ?3))
-               AND permission.permission_key = ?4
-               AND (?5 IS NULL OR NOT EXISTS (
+                 (actor_binding.resource_type = ${input.resourceType} AND actor_binding.resource_id = ${input.resourceId}))
+               AND permission.permission_key = ${input.requiredPermissionKey}
+               AND (${input.targetRoleId ?? null} IS NULL OR NOT EXISTS (
                  SELECT 1 FROM system_iam_role_permissions target_permission
-                 WHERE target_permission.role_id = ?5 AND NOT EXISTS (
+                 WHERE target_permission.role_id = ${input.targetRoleId ?? null} AND NOT EXISTS (
                    SELECT 1 FROM system_role_bindings actor_role
                    JOIN system_iam_role_permissions actor_permission
                      ON actor_permission.role_id = actor_role.role_id
-                   WHERE actor_role.account_id = ?1 AND actor_role.revoked_at IS NULL
+                   WHERE actor_role.account_id = ${input.actorAccountId} AND actor_role.revoked_at IS NULL
                      AND (actor_role.resource_type IS NULL OR
-                       (actor_role.resource_type = ?2 AND actor_role.resource_id = ?3))
+                       (actor_role.resource_type = ${input.resourceType} AND actor_role.resource_id = ${input.resourceId}))
                      AND actor_permission.permission_key = target_permission.permission_key
                  )
                ))
            )) AS allowed`,
-        )
-        .bind(
-          input.actorAccountId,
-          input.resourceType,
-          input.resourceId,
-          input.requiredPermissionKey,
-          input.targetRoleId ?? null,
-        )
-        .first<{ allowed: number }>()
+      ).first<{ allowed: number }>()
       return row?.allowed === 1
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("System scoped role authorization failed")
@@ -87,14 +81,14 @@ export class RevokeSystemScopedRoleBindingAdapter {
     const now = c.now.getTime()
     try {
       const statements = [
-        c.database
-          .prepare(
-            `SELECT CASE WHEN (EXISTS (
+        toD1Statement(
+          c.database,
+          sql`SELECT CASE WHEN (EXISTS (
              SELECT 1 FROM system_accounts admin_actor
              JOIN system_role_bindings admin_binding ON admin_binding.account_id = admin_actor.id
              JOIN system_iam_role_permissions admin_permission
                ON admin_permission.role_id = admin_binding.role_id
-             WHERE admin_actor.id = ?1 AND admin_actor.status = 'active'
+             WHERE admin_actor.id = ${c.actorAccountId} AND admin_actor.status = 'active'
                AND admin_actor.closed_at IS NULL AND admin_binding.revoked_at IS NULL
                AND admin_binding.resource_type IS NULL
                AND admin_permission.permission_key = 'system:admin'
@@ -103,61 +97,57 @@ export class RevokeSystemScopedRoleBindingAdapter {
                SELECT 1 FROM system_accounts actor
                JOIN system_role_bindings actor_binding ON actor_binding.account_id = actor.id
                JOIN system_iam_role_permissions permission ON permission.role_id = actor_binding.role_id
-               WHERE actor.id = ?1 AND actor.status = 'active' AND actor.closed_at IS NULL
+               WHERE actor.id = ${c.actorAccountId} AND actor.status = 'active' AND actor.closed_at IS NULL
                  AND actor_binding.revoked_at IS NULL
                  AND (actor_binding.resource_type IS NULL OR
-                   (actor_binding.resource_type = ?2 AND actor_binding.resource_id = ?3))
-                 AND permission.permission_key = ?4
+                   (actor_binding.resource_type = ${c.resourceType} AND actor_binding.resource_id = ${c.resourceId}))
+                 AND permission.permission_key = ${c.requiredPermissionKey}
                  AND NOT EXISTS (
                    SELECT 1 FROM system_iam_role_permissions target_permission
-                   WHERE target_permission.role_id = ?5 AND NOT EXISTS (
+                   WHERE target_permission.role_id = ${c.binding.roleId} AND NOT EXISTS (
                      SELECT 1 FROM system_role_bindings actor_role
                      JOIN system_iam_role_permissions actor_permission
                        ON actor_permission.role_id = actor_role.role_id
-                     WHERE actor_role.account_id = ?1 AND actor_role.revoked_at IS NULL
+                     WHERE actor_role.account_id = ${c.actorAccountId} AND actor_role.revoked_at IS NULL
                        AND (actor_role.resource_type IS NULL OR
-                         (actor_role.resource_type = ?2 AND actor_role.resource_id = ?3))
+                         (actor_role.resource_type = ${c.resourceType} AND actor_role.resource_id = ${c.resourceId}))
                        AND actor_permission.permission_key = target_permission.permission_key
                    )
                  )
              )) THEN 1 ELSE json_extract('', '$') END AS ok`,
-          )
-          .bind(
-            c.actorAccountId,
-            c.resourceType,
-            c.resourceId,
-            c.requiredPermissionKey,
-            c.binding.roleId,
-          ),
-        c.database
-          .prepare(
-            `UPDATE system_role_bindings SET revoked_at = ?2
-             WHERE id = ?1 AND account_id = ?3 AND resource_type = ?4 AND resource_id = ?5
-               AND revoked_at IS NULL AND created_at <= ?2`,
-          )
-          .bind(c.binding.id, now, c.targetAccountId, c.resourceType, c.resourceId),
-        c.database.prepare(
-          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok",
         ),
-        accountChanges.prepareIncrementTokenVersion(c.database).bind(c.targetAccountId, now),
-        c.database.prepare(
-          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok",
+        toD1Statement(
+          c.database,
+          sql`UPDATE system_role_bindings SET revoked_at = ${now}
+             WHERE id = ${c.binding.id} AND account_id = ${c.targetAccountId} AND resource_type = ${c.resourceType} AND resource_id = ${c.resourceId}
+               AND revoked_at IS NULL AND created_at <= ${now}`,
         ),
-        c.database
-          .prepare(
-            `SELECT CASE WHEN NOT EXISTS (
+        toD1Statement(
+          c.database,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
+        ),
+        toD1Statement(
+          c.database,
+          accountChanges.incrementTokenVersion({ accountId: c.targetAccountId, at: now }),
+        ),
+        toD1Statement(
+          c.database,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
+        ),
+        toD1Statement(
+          c.database,
+          sql`SELECT CASE WHEN NOT EXISTS (
                SELECT 1 FROM system_iam_role_permissions
-               WHERE role_id = ?1 AND permission_key = ?2
+               WHERE role_id = ${c.binding.roleId} AND permission_key = ${c.managerPermissionKey}
              ) OR EXISTS (
                SELECT 1 FROM system_role_bindings remaining
                JOIN system_accounts account ON account.id = remaining.account_id
                JOIN system_iam_role_permissions permission ON permission.role_id = remaining.role_id
-               WHERE remaining.resource_type = ?3 AND remaining.resource_id = ?4
+               WHERE remaining.resource_type = ${c.resourceType} AND remaining.resource_id = ${c.resourceId}
                  AND remaining.revoked_at IS NULL AND account.status = 'active'
-                 AND account.closed_at IS NULL AND permission.permission_key = ?2
+                 AND account.closed_at IS NULL AND permission.permission_key = ${c.managerPermissionKey}
              ) THEN 1 ELSE abs(-9223372036854775808) END AS ok`,
-          )
-          .bind(c.binding.roleId, c.managerPermissionKey, c.resourceType, c.resourceId),
+        ),
         ...c.auditStatements,
       ]
       const results = await c.database.batch(statements)
@@ -169,10 +159,10 @@ export class RevokeSystemScopedRoleBindingAdapter {
         return "last_manager"
       }
       if (caught instanceof Error && caught.message.includes("malformed JSON")) {
-        const current = await c.database
-          .prepare("SELECT revoked_at FROM system_role_bindings WHERE id = ?1")
-          .bind(c.binding.id)
-          .first<{ revoked_at: number | null }>()
+        const current = await toD1Statement(
+          c.database,
+          sql`SELECT revoked_at FROM system_role_bindings WHERE id = ${c.binding.id}`,
+        ).first<{ revoked_at: number | null }>()
         return current === null
           ? "not_found"
           : current.revoked_at !== null

@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { abortWhenPreviousStatementChangedNoRows } from "@/lib/database/abort-when-previous-statement-changed-no-rows"
 import { isAbortedByGuard } from "@/lib/database/is-aborted-by-guard"
 import type { SystemDecisionTaskBundle } from "@/contexts/system/workflow/domain/definitions/workflow/system-decision-task-bundle.definition"
@@ -53,58 +55,36 @@ export class SystemD1WorkflowAdapter implements SystemWorkflowWriter {
       ...(this.c.startGuards ?? []),
       ...this.prepareSupersededCaseStatements(input),
       ...this.prepareSeriesStatements(input),
-      database
-        .prepare(
-          `INSERT INTO system_proposals
+      toD1Statement(
+        database,
+        sql`INSERT INTO system_proposals
                (id, series_id, version, procedure_key, procedure_revision, body_json,
                 digest, created_by_account_id, supersedes_proposal_id, created_at)
-             SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10
+             SELECT ${proposal.id}, ${proposal.seriesId}, ${proposal.version}, ${proposal.procedureKey}, ${proposal.procedureRevision}, ${proposal.bodyJson}, ${proposal.digest}, ${proposal.createdByAccountId}, ${proposal.supersedesProposalId}, ${proposal.createdAt.getTime()}
              WHERE EXISTS (
-               SELECT 1 FROM system_accounts WHERE id = ?8 AND status = 'active'
+               SELECT 1 FROM system_accounts WHERE id = ${proposal.createdByAccountId} AND status = 'active'
              )`,
-        )
-        .bind(
-          proposal.id,
-          proposal.seriesId,
-          proposal.version,
-          proposal.procedureKey,
-          proposal.procedureRevision,
-          proposal.bodyJson,
-          proposal.digest,
-          proposal.createdByAccountId,
-          proposal.supersedesProposalId,
-          proposal.createdAt.getTime(),
-        ),
+      ),
       abortWhenPreviousStatementChangedNoRows(database),
-      database
-        .prepare(
-          `INSERT INTO system_cases
+      toD1Statement(
+        database,
+        sql`INSERT INTO system_cases
                (id, subject_context, subject_kind, subject_id, subject_version,
                 proposal_digest, created_by_account_id, status, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'pending', ?8, ?8)`,
-        )
-        .bind(
-          workflowCase.id,
-          workflowCase.subject.context,
-          workflowCase.subject.kind,
-          workflowCase.subject.id,
-          workflowCase.subject.version,
-          workflowCase.proposalDigest,
-          workflowCase.createdByAccountId,
-          workflowCase.createdAt.getTime(),
-        ),
-      database
-        .prepare(
-          `INSERT INTO system_proposal_cases (proposal_id, case_id, linked_at)
-             VALUES (?1, ?2, ?3)`,
-        )
-        .bind(proposal.id, workflowCase.id, workflowCase.createdAt.getTime()),
+             VALUES (${workflowCase.id}, ${workflowCase.subject.context}, ${workflowCase.subject.kind}, ${workflowCase.subject.id}, ${workflowCase.subject.version}, ${workflowCase.proposalDigest}, ${workflowCase.createdByAccountId}, 'pending', ${workflowCase.createdAt.getTime()}, ${workflowCase.createdAt.getTime()})`,
+      ),
+      toD1Statement(
+        database,
+        sql`INSERT INTO system_proposal_cases (proposal_id, case_id, linked_at)
+             VALUES (${proposal.id}, ${workflowCase.id}, ${workflowCase.createdAt.getTime()})`,
+      ),
       this.prepareTaskInsert(input.firstTask),
       ...this.prepareExclusionInserts(input.firstTask),
       ...this.prepareCandidateInserts(input.firstTask, true),
-      database
-        .prepare("SELECT number FROM system_proposal_numbers WHERE series_id = ?1")
-        .bind(proposal.seriesId),
+      toD1Statement(
+        database,
+        sql`SELECT number FROM system_proposal_numbers WHERE series_id = ${proposal.seriesId}`,
+      ),
     ]
   }
 
@@ -113,39 +93,35 @@ export class SystemD1WorkflowAdapter implements SystemWorkflowWriter {
   ): Promise<true | "not_found" | "not_pending" | Error> {
     const database = this.c.env.DB
     try {
-      const current = await database
-        .prepare(
-          `SELECT workflow_case.id, workflow_case.status
+      const current = await toD1Statement(
+        database,
+        sql`SELECT workflow_case.id, workflow_case.status
          FROM system_proposal_numbers AS number
          JOIN system_proposals AS proposal ON proposal.series_id = number.series_id
          JOIN system_proposal_cases AS link ON link.proposal_id = proposal.id
          JOIN system_cases AS workflow_case ON workflow_case.id = link.case_id
-         WHERE number.number = ?1
-           AND proposal.created_by_account_id = ?2
+         WHERE number.number = ${input.number}
+           AND proposal.created_by_account_id = ${input.createdByAccountId}
          ORDER BY proposal.version DESC
          LIMIT 1`,
-        )
-        .bind(input.number, input.createdByAccountId)
-        .first<{ id: string; status: string }>()
+      ).first<{ id: string; status: string }>()
       if (current === null) return "not_found"
       if (current.status !== "pending") return "not_pending"
 
       await database.batch([
         ...(this.c.cancelGuards ?? []),
-        database
-          .prepare(
-            `UPDATE system_decision_tasks
-           SET outcome = 'cancelled', closed_at = ?2
-           WHERE case_id = ?1 AND outcome IS NULL`,
-          )
-          .bind(current.id, input.cancelledAt.getTime()),
-        database
-          .prepare(
-            `UPDATE system_cases
-           SET status = 'cancelled', updated_at = ?2
-           WHERE id = ?1 AND status = 'pending'`,
-          )
-          .bind(current.id, input.cancelledAt.getTime()),
+        toD1Statement(
+          database,
+          sql`UPDATE system_decision_tasks
+           SET outcome = 'cancelled', closed_at = ${input.cancelledAt.getTime()}
+           WHERE case_id = ${current.id} AND outcome IS NULL`,
+        ),
+        toD1Statement(
+          database,
+          sql`UPDATE system_cases
+           SET status = 'cancelled', updated_at = ${input.cancelledAt.getTime()}
+           WHERE id = ${current.id} AND status = 'pending'`,
+        ),
         abortWhenPreviousStatementChangedNoRows(database),
         ...(this.c.cancelEffects ?? []),
       ])
@@ -164,18 +140,17 @@ export class SystemD1WorkflowAdapter implements SystemWorkflowWriter {
     const database = this.c.env.DB
     try {
       await database.batch([
-        database
-          .prepare(
-            `UPDATE system_decision_tasks
-           SET outcome = 'cancelled', closed_at = ?4
-           WHERE case_id = ?1 AND task_key = ?2 AND round = ?3
+        toD1Statement(
+          database,
+          sql`UPDATE system_decision_tasks
+           SET outcome = 'cancelled', closed_at = ${input.reassignedAt.getTime()}
+           WHERE case_id = ${input.caseId} AND task_key = ${input.taskKey} AND round = ${input.round}
              AND outcome IS NULL
              AND NOT EXISTS (
                SELECT 1 FROM system_human_attestations
-               WHERE case_id = ?1 AND task_key = ?2 AND round = ?3
+               WHERE case_id = ${input.caseId} AND task_key = ${input.taskKey} AND round = ${input.round}
              )`,
-          )
-          .bind(input.caseId, input.taskKey, input.round, input.reassignedAt.getTime()),
+        ),
         abortWhenPreviousStatementChangedNoRows(database),
         this.prepareTaskInsert(input.replacement),
         ...this.prepareExclusionInserts(input.replacement),
@@ -199,26 +174,29 @@ export class SystemD1WorkflowAdapter implements SystemWorkflowWriter {
     if (proposal.version === 1) return []
 
     return [
-      this.c.env.DB.prepare(
-        `UPDATE system_decision_tasks
-         SET outcome = 'cancelled', closed_at = ?2
+      toD1Statement(
+        this.c.env.DB,
+        sql`UPDATE system_decision_tasks
+         SET outcome = 'cancelled', closed_at = ${proposal.createdAt.getTime()}
          WHERE case_id = (
            SELECT link.case_id
            FROM system_proposal_cases AS link
-           WHERE link.proposal_id = ?1
+           WHERE link.proposal_id = ${proposal.supersedesProposalId}
          ) AND outcome IS NULL`,
-      ).bind(proposal.supersedesProposalId, proposal.createdAt.getTime()),
-      this.c.env.DB.prepare(
-        `UPDATE system_cases
-         SET status = 'cancelled', updated_at = ?2
+      ),
+      toD1Statement(
+        this.c.env.DB,
+        sql`UPDATE system_cases
+         SET status = 'cancelled', updated_at = ${proposal.createdAt.getTime()}
          WHERE id = (
            SELECT link.case_id
            FROM system_proposal_cases AS link
-           WHERE link.proposal_id = ?1
+           WHERE link.proposal_id = ${proposal.supersedesProposalId}
          ) AND status = 'pending'`,
-      ).bind(proposal.supersedesProposalId, proposal.createdAt.getTime()),
-      this.c.env.DB.prepare(
-        `SELECT CASE
+      ),
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT CASE
            WHEN NOT EXISTS (
              SELECT 1
              FROM system_proposals AS previous
@@ -226,19 +204,14 @@ export class SystemD1WorkflowAdapter implements SystemWorkflowWriter {
                ON number.series_id = previous.series_id
              JOIN system_proposal_cases AS link ON link.proposal_id = previous.id
              JOIN system_cases AS workflow_case ON workflow_case.id = link.case_id
-             WHERE previous.id = ?1
-               AND previous.series_id = ?2
-               AND previous.version = ?3 - 1
-               AND previous.created_by_account_id = ?4
+             WHERE previous.id = ${proposal.supersedesProposalId}
+               AND previous.series_id = ${proposal.seriesId}
+               AND previous.version = ${proposal.version} - 1
+               AND previous.created_by_account_id = ${proposal.createdByAccountId}
                AND workflow_case.status IN ('returned', 'rejected', 'cancelled')
            ) THEN json_extract('', '$')
            ELSE 1
          END AS valid_supersession`,
-      ).bind(
-        proposal.supersedesProposalId,
-        proposal.seriesId,
-        proposal.version,
-        proposal.createdByAccountId,
       ),
     ]
   }
@@ -250,22 +223,19 @@ export class SystemD1WorkflowAdapter implements SystemWorkflowWriter {
     if (proposal.version > 1) return []
 
     return [
-      this.c.env.DB.prepare(
-        `INSERT INTO system_proposal_series
+      toD1Statement(
+        this.c.env.DB,
+        sql`INSERT INTO system_proposal_series
            (id, procedure_key, created_by_account_id, created_at)
-         SELECT ?1, ?2, ?3, ?4
+         SELECT ${proposal.seriesId}, ${proposal.procedureKey}, ${proposal.createdByAccountId}, ${proposal.createdAt.getTime()}
          WHERE EXISTS (
-           SELECT 1 FROM system_accounts WHERE id = ?3 AND status = 'active'
+           SELECT 1 FROM system_accounts WHERE id = ${proposal.createdByAccountId} AND status = 'active'
          )`,
-      ).bind(
-        proposal.seriesId,
-        proposal.procedureKey,
-        proposal.createdByAccountId,
-        proposal.createdAt.getTime(),
       ),
       abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
-      this.c.env.DB.prepare("INSERT INTO system_proposal_numbers (series_id) VALUES (?1)").bind(
-        proposal.seriesId,
+      toD1Statement(
+        this.c.env.DB,
+        sql`INSERT INTO system_proposal_numbers (series_id) VALUES (${proposal.seriesId})`,
       ),
     ]
   }
@@ -279,46 +249,33 @@ export class SystemD1WorkflowAdapter implements SystemWorkflowWriter {
     try {
       const statements: D1PreparedStatement[] = [
         ...(this.c.decisionGuards ?? []),
-        database
-          .prepare(
-            `INSERT INTO system_human_attestations
+        toD1Statement(
+          database,
+          sql`INSERT INTO system_human_attestations
                (id, case_id, task_key, round, actor_account_id, represented_account_id,
                 delegation_id, action, proposal_digest, comment, decided_at)
-             SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11
+             SELECT ${attestation.id}, ${attestation.caseId}, ${attestation.taskKey}, ${attestation.round}, ${attestation.actorAccountId}, ${attestation.representedAccountId}, ${attestation.delegationId}, ${attestation.action}, ${attestation.proposalDigest}, ${attestation.comment}, ${attestation.decidedAt.getTime()}
              WHERE EXISTS (
                SELECT 1 FROM system_accounts
-               WHERE id = ?5 AND status = 'active' AND closed_at IS NULL AND created_at <= ?11
+               WHERE id = ${attestation.actorAccountId} AND status = 'active' AND closed_at IS NULL AND created_at <= ${attestation.decidedAt.getTime()}
              )
              AND EXISTS (
                SELECT 1 FROM system_accounts
-               WHERE id = ?6 AND status = 'active' AND closed_at IS NULL AND created_at <= ?11
+               WHERE id = ${attestation.representedAccountId} AND status = 'active' AND closed_at IS NULL AND created_at <= ${attestation.decidedAt.getTime()}
              )
-             AND EXISTS (SELECT 1 FROM system_principals WHERE account_id = ?5 AND kind = 'human' AND created_at <= ?11)
-             AND EXISTS (SELECT 1 FROM system_principals WHERE account_id = ?6 AND kind = 'human' AND created_at <= ?11)`,
-          )
-          .bind(
-            attestation.id,
-            attestation.caseId,
-            attestation.taskKey,
-            attestation.round,
-            attestation.actorAccountId,
-            attestation.representedAccountId,
-            attestation.delegationId,
-            attestation.action,
-            attestation.proposalDigest,
-            attestation.comment,
-            attestation.decidedAt.getTime(),
-          ),
+             AND EXISTS (SELECT 1 FROM system_principals WHERE account_id = ${attestation.actorAccountId} AND kind = 'human' AND created_at <= ${attestation.decidedAt.getTime()})
+             AND EXISTS (SELECT 1 FROM system_principals WHERE account_id = ${attestation.representedAccountId} AND kind = 'human' AND created_at <= ${attestation.decidedAt.getTime()})`,
+        ),
         abortWhenPreviousStatementChangedNoRows(database),
-        database
-          .prepare(
-            `WITH votes AS (
+        toD1Statement(
+          database,
+          sql`WITH votes AS (
                SELECT count(*) AS participant_count,
                       count(*) FILTER (WHERE action = 'approve') AS approval_count,
                       count(*) FILTER (WHERE action = 'reject') AS rejection_count,
                       count(*) FILTER (WHERE action = 'return') AS return_count
                FROM system_human_attestations
-               WHERE case_id = ?1 AND task_key = ?2 AND round = ?3
+               WHERE case_id = ${attestation.caseId} AND task_key = ${attestation.taskKey} AND round = ${attestation.round}
              ), decision AS (
                SELECT CASE
                  WHEN votes.return_count > 0 THEN 'returned'
@@ -326,7 +283,7 @@ export class SystemD1WorkflowAdapter implements SystemWorkflowWriter {
                    task.negative_decision_rule = 'any-reject'
                    OR votes.rejection_count > (
                      SELECT count(*) FROM system_decision_task_candidates
-                     WHERE case_id = ?1 AND task_key = ?2 AND round = ?3
+                     WHERE case_id = ${attestation.caseId} AND task_key = ${attestation.taskKey} AND round = ${attestation.round}
                    ) - task.required_approvals
                  ) THEN 'rejected'
                  WHEN votes.approval_count >= task.required_approvals
@@ -334,61 +291,52 @@ export class SystemD1WorkflowAdapter implements SystemWorkflowWriter {
                  ELSE NULL
                END AS outcome
                FROM system_decision_tasks AS task CROSS JOIN votes
-               WHERE task.case_id = ?1 AND task.task_key = ?2 AND task.round = ?3
-                 AND task.proposal_digest = ?4
+               WHERE task.case_id = ${attestation.caseId} AND task.task_key = ${attestation.taskKey} AND task.round = ${attestation.round}
+                 AND task.proposal_digest = ${attestation.proposalDigest}
              )
              UPDATE system_decision_tasks
-             SET outcome = (SELECT outcome FROM decision), closed_at = ?5
-             WHERE case_id = ?1 AND task_key = ?2 AND round = ?3
-               AND proposal_digest = ?4
+             SET outcome = (SELECT outcome FROM decision), closed_at = ${input.decidedAt.getTime()}
+             WHERE case_id = ${attestation.caseId} AND task_key = ${attestation.taskKey} AND round = ${attestation.round}
+               AND proposal_digest = ${attestation.proposalDigest}
                AND outcome IS NULL
                AND (SELECT outcome FROM decision) IS NOT NULL`,
-          )
-          .bind(
-            attestation.caseId,
-            attestation.taskKey,
-            attestation.round,
-            attestation.proposalDigest,
-            input.decidedAt.getTime(),
-          ),
+        ),
         ...(this.c.approvalGuards ?? []),
         ...this.prepareNextTaskStatements(input),
-        database
-          .prepare(
-            `UPDATE system_cases
+        toD1Statement(
+          database,
+          sql`UPDATE system_cases
              SET status = CASE
                    WHEN EXISTS (
                      SELECT 1 FROM system_decision_tasks
-                     WHERE case_id = ?1 AND outcome = 'rejected'
+                     WHERE case_id = ${attestation.caseId} AND outcome = 'rejected'
                    ) THEN 'rejected'
                    WHEN EXISTS (
                      SELECT 1 FROM system_decision_tasks
-                     WHERE case_id = ?1 AND outcome = 'returned'
+                     WHERE case_id = ${attestation.caseId} AND outcome = 'returned'
                    ) THEN 'returned'
                    ELSE 'approved'
                  END,
-                 updated_at = ?2
-             WHERE id = ?1 AND status = 'pending'
+                 updated_at = ${input.decidedAt.getTime()}
+             WHERE id = ${attestation.caseId} AND status = 'pending'
                AND NOT EXISTS (
                  SELECT 1 FROM system_decision_tasks
-                 WHERE case_id = ?1 AND outcome IS NULL
+                 WHERE case_id = ${attestation.caseId} AND outcome IS NULL
                )`,
-          )
-          .bind(attestation.caseId, input.decidedAt.getTime()),
+        ),
         ...(this.c.decisionEffects ?? []),
-        database
-          .prepare(
-            `SELECT
+        toD1Statement(
+          database,
+          sql`SELECT
                workflow_case.status AS case_status,
                coalesce(task.outcome, 'pending') AS task_outcome
              FROM system_cases AS workflow_case
              JOIN system_decision_tasks AS task
                ON task.case_id = workflow_case.id
-              AND task.task_key = ?2
-              AND task.round = ?3
-             WHERE workflow_case.id = ?1`,
-          )
-          .bind(attestation.caseId, attestation.taskKey, attestation.round),
+              AND task.task_key = ${attestation.taskKey}
+              AND task.round = ${attestation.round}
+             WHERE workflow_case.id = ${attestation.caseId}`,
+        ),
       ]
 
       const results = await database.batch<DecisionStateRow>(statements)
@@ -403,24 +351,13 @@ export class SystemD1WorkflowAdapter implements SystemWorkflowWriter {
   }
 
   private prepareTaskInsert(input: SystemDecisionTaskBundle): D1PreparedStatement {
-    return this.c.env.DB.prepare(
-      `INSERT INTO system_decision_tasks
+    return toD1Statement(
+      this.c.env.DB,
+      sql`INSERT INTO system_decision_tasks
            (case_id, task_key, round, required_approvals, required_participants,
             negative_decision_rule, delegation_policy, return_policy,
             proposal_digest, opened_at, due_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`,
-    ).bind(
-      input.task.caseId,
-      input.task.key,
-      input.task.round,
-      input.task.requiredApprovals,
-      input.task.requiredParticipants,
-      input.task.negativeDecisionRule,
-      input.task.delegationPolicy,
-      input.task.returnPolicy,
-      input.task.proposalDigest,
-      input.task.openedAt.getTime(),
-      input.task.dueAt?.getTime() ?? null,
+         VALUES (${input.task.caseId}, ${input.task.key}, ${input.task.round}, ${input.task.requiredApprovals}, ${input.task.requiredParticipants}, ${input.task.negativeDecisionRule}, ${input.task.delegationPolicy}, ${input.task.returnPolicy}, ${input.task.proposalDigest}, ${input.task.openedAt.getTime()}, ${input.task.dueAt?.getTime() ?? null})`,
     )
   }
 
@@ -428,16 +365,11 @@ export class SystemD1WorkflowAdapter implements SystemWorkflowWriter {
     input: SystemDecisionTaskBundle,
   ): ReadonlyArray<D1PreparedStatement> {
     return input.exclusions.map((exclusion) =>
-      this.c.env.DB.prepare(
-        `INSERT INTO system_decision_task_exclusions
+      toD1Statement(
+        this.c.env.DB,
+        sql`INSERT INTO system_decision_task_exclusions
              (case_id, task_key, round, excluded_account_id, reason)
-           VALUES (?1, ?2, ?3, ?4, ?5)`,
-      ).bind(
-        input.task.caseId,
-        input.task.key,
-        input.task.round,
-        exclusion.accountId,
-        exclusion.reason,
+           VALUES (${input.task.caseId}, ${input.task.key}, ${input.task.round}, ${exclusion.accountId}, ${exclusion.reason})`,
       ),
     )
   }
@@ -447,29 +379,17 @@ export class SystemD1WorkflowAdapter implements SystemWorkflowWriter {
     abortWhenInactive: boolean,
   ): ReadonlyArray<D1PreparedStatement> {
     return input.candidates.flatMap((candidate) => {
-      const insert = this.c.env.DB.prepare(
-        `INSERT INTO system_decision_task_candidates
+      const insert = toD1Statement(
+        this.c.env.DB,
+        sql`INSERT INTO system_decision_task_candidates
              (case_id, task_key, round, candidate_account_id, source,
               evidence_context, evidence_kind, evidence_id, evidence_version,
               eligibility_digest, eligible_from, resolved_at)
-           SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12
+           SELECT ${input.task.caseId}, ${input.task.key}, ${input.task.round}, ${candidate.accountId}, ${candidate.source}, ${candidate.evidenceContext}, ${candidate.evidenceKind}, ${candidate.evidenceId}, ${candidate.evidenceVersion}, ${candidate.eligibilityDigest}, ${candidate.eligibleFrom?.getTime() ?? null}, ${candidate.resolvedAt.getTime()}
            WHERE EXISTS (
-             SELECT 1 FROM system_accounts WHERE id = ?4 AND status = 'active' AND closed_at IS NULL AND created_at <= ?12
+             SELECT 1 FROM system_accounts WHERE id = ${candidate.accountId} AND status = 'active' AND closed_at IS NULL AND created_at <= ${candidate.resolvedAt.getTime()}
            )
-           AND EXISTS (SELECT 1 FROM system_principals WHERE account_id = ?4 AND kind = 'human' AND created_at <= ?12)`,
-      ).bind(
-        input.task.caseId,
-        input.task.key,
-        input.task.round,
-        candidate.accountId,
-        candidate.source,
-        candidate.evidenceContext,
-        candidate.evidenceKind,
-        candidate.evidenceId,
-        candidate.evidenceVersion,
-        candidate.eligibilityDigest,
-        candidate.eligibleFrom?.getTime() ?? null,
-        candidate.resolvedAt.getTime(),
+           AND EXISTS (SELECT 1 FROM system_principals WHERE account_id = ${candidate.accountId} AND kind = 'human' AND created_at <= ${candidate.resolvedAt.getTime()})`,
       )
 
       return abortWhenInactive
@@ -485,91 +405,62 @@ export class SystemD1WorkflowAdapter implements SystemWorkflowWriter {
 
     const previous = input.attestation
     const task = input.nextTask
-    const conditionalTaskInsert = this.c.env.DB.prepare(
-      `INSERT INTO system_decision_tasks
+    const conditionalTaskInsert = toD1Statement(
+      this.c.env.DB,
+      sql`INSERT INTO system_decision_tasks
            (case_id, task_key, round, required_approvals, required_participants,
             negative_decision_rule, delegation_policy, return_policy,
             proposal_digest, opened_at, due_at)
-         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11
+         SELECT ${task.task.caseId}, ${task.task.key}, ${task.task.round}, ${task.task.requiredApprovals}, ${task.task.requiredParticipants}, ${task.task.negativeDecisionRule}, ${task.task.delegationPolicy}, ${task.task.returnPolicy}, ${task.task.proposalDigest}, ${task.task.openedAt.getTime()}, ${task.task.dueAt?.getTime() ?? null}
          WHERE EXISTS (
            SELECT 1 FROM system_decision_tasks
-           WHERE case_id = ?1 AND task_key = ?12 AND round = ?13 AND outcome = 'approved'
+           WHERE case_id = ${task.task.caseId} AND task_key = ${previous.taskKey} AND round = ${previous.round} AND outcome = 'approved'
          )`,
-    ).bind(
-      task.task.caseId,
-      task.task.key,
-      task.task.round,
-      task.task.requiredApprovals,
-      task.task.requiredParticipants,
-      task.task.negativeDecisionRule,
-      task.task.delegationPolicy,
-      task.task.returnPolicy,
-      task.task.proposalDigest,
-      task.task.openedAt.getTime(),
-      task.task.dueAt?.getTime() ?? null,
-      previous.taskKey,
-      previous.round,
     )
     const exclusions = task.exclusions.map((exclusion) =>
-      this.c.env.DB.prepare(
-        `INSERT INTO system_decision_task_exclusions
+      toD1Statement(
+        this.c.env.DB,
+        sql`INSERT INTO system_decision_task_exclusions
              (case_id, task_key, round, excluded_account_id, reason)
-           SELECT ?1, ?2, ?3, ?4, ?5
+           SELECT ${task.task.caseId}, ${task.task.key}, ${task.task.round}, ${exclusion.accountId}, ${exclusion.reason}
            WHERE EXISTS (
              SELECT 1 FROM system_decision_tasks
-             WHERE case_id = ?1 AND task_key = ?2 AND round = ?3 AND outcome IS NULL
+             WHERE case_id = ${task.task.caseId} AND task_key = ${task.task.key} AND round = ${task.task.round} AND outcome IS NULL
            )`,
-      ).bind(
-        task.task.caseId,
-        task.task.key,
-        task.task.round,
-        exclusion.accountId,
-        exclusion.reason,
       ),
     )
     const candidates = task.candidates.map((candidate) =>
-      this.c.env.DB.prepare(
-        `INSERT INTO system_decision_task_candidates
+      toD1Statement(
+        this.c.env.DB,
+        sql`INSERT INTO system_decision_task_candidates
              (case_id, task_key, round, candidate_account_id, source,
               evidence_context, evidence_kind, evidence_id, evidence_version,
               eligibility_digest, eligible_from, resolved_at)
-           SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12
+           SELECT ${task.task.caseId}, ${task.task.key}, ${task.task.round}, ${candidate.accountId}, ${candidate.source}, ${candidate.evidenceContext}, ${candidate.evidenceKind}, ${candidate.evidenceId}, ${candidate.evidenceVersion}, ${candidate.eligibilityDigest}, ${candidate.eligibleFrom?.getTime() ?? null}, ${candidate.resolvedAt.getTime()}
            WHERE EXISTS (
              SELECT 1 FROM system_decision_tasks
-             WHERE case_id = ?1 AND task_key = ?2 AND round = ?3 AND outcome IS NULL
+             WHERE case_id = ${task.task.caseId} AND task_key = ${task.task.key} AND round = ${task.task.round} AND outcome IS NULL
            )
            AND EXISTS (
-             SELECT 1 FROM system_accounts WHERE id = ?4 AND status = 'active' AND closed_at IS NULL AND created_at <= ?12
+             SELECT 1 FROM system_accounts WHERE id = ${candidate.accountId} AND status = 'active' AND closed_at IS NULL AND created_at <= ${candidate.resolvedAt.getTime()}
            )
-           AND EXISTS (SELECT 1 FROM system_principals WHERE account_id = ?4 AND kind = 'human' AND created_at <= ?12)`,
-      ).bind(
-        task.task.caseId,
-        task.task.key,
-        task.task.round,
-        candidate.accountId,
-        candidate.source,
-        candidate.evidenceContext,
-        candidate.evidenceKind,
-        candidate.evidenceId,
-        candidate.evidenceVersion,
-        candidate.eligibilityDigest,
-        candidate.eligibleFrom?.getTime() ?? null,
-        candidate.resolvedAt.getTime(),
+           AND EXISTS (SELECT 1 FROM system_principals WHERE account_id = ${candidate.accountId} AND kind = 'human' AND created_at <= ${candidate.resolvedAt.getTime()})`,
       ),
     )
-    const invariant = this.c.env.DB.prepare(
-      `SELECT CASE
+    const invariant = toD1Statement(
+      this.c.env.DB,
+      sql`SELECT CASE
            WHEN EXISTS (
              SELECT 1 FROM system_decision_tasks
-             WHERE case_id = ?1 AND task_key = ?2 AND round = ?3 AND outcome IS NULL
+             WHERE case_id = ${task.task.caseId} AND task_key = ${task.task.key} AND round = ${task.task.round} AND outcome IS NULL
            ) AND (
              SELECT count(*) FROM system_decision_task_candidates
-             WHERE case_id = ?1 AND task_key = ?2 AND round = ?3
-           ) <> ?4
+             WHERE case_id = ${task.task.caseId} AND task_key = ${task.task.key} AND round = ${task.task.round}
+           ) <> ${task.candidates.length}
            THEN json_extract('', '$')
            ELSE 1
          END AS ok`,
-    ).bind(task.task.caseId, task.task.key, task.task.round, task.candidates.length)
+    )
 
     return [conditionalTaskInsert, ...exclusions, ...candidates, invariant]
   }

@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { RoleBindingEntity } from "@/contexts/system/authorization/domain/entities/role-binding.entity"
 import type { SystemScopedRoleBinding } from "@/contexts/system/authorization/domain/definitions/system-iam-read-models.definition"
 
@@ -28,20 +30,18 @@ export class ListSystemScopedRoleBindingsAdapter {
     }>,
   ): Promise<ReadonlyArray<SystemScopedRoleBinding> | Error> {
     try {
-      const result = await this.c
-        .prepare(
-          `SELECT binding.id, binding.account_id, binding.role_id,
+      const result = await toD1Statement(
+        this.c,
+        sql`SELECT binding.id, binding.account_id, binding.role_id,
                 binding.resource_type, binding.resource_id, binding.created_at,
                 permission.permission_key
          FROM system_role_bindings binding
          LEFT JOIN system_iam_role_permissions permission ON permission.role_id = binding.role_id
-         WHERE binding.resource_type = ?1 AND binding.resource_id = ?2
-           AND binding.revoked_at IS NULL AND binding.created_at <= ?3
-           AND (?4 IS NULL OR binding.account_id = ?4)
+         WHERE binding.resource_type = ${input.resourceType} AND binding.resource_id = ${input.resourceId}
+           AND binding.revoked_at IS NULL AND binding.created_at <= ${input.at.getTime()}
+           AND (${input.accountId ?? null} IS NULL OR binding.account_id = ${input.accountId ?? null})
          ORDER BY binding.created_at, binding.id, permission.permission_key`,
-        )
-        .bind(input.resourceType, input.resourceId, input.at.getTime(), input.accountId ?? null)
-        .all<Row>()
+      ).all<Row>()
       if (!result.success) return new Error("failed to list System scoped role bindings")
 
       const values = new Map<string, { binding: RoleBindingEntity; permissionKeys: Set<string> }>()

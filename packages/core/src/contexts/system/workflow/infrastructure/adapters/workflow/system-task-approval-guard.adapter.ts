@@ -1,3 +1,5 @@
+import { sql, type SQL } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import type { SystemTaskApprovalTarget } from "@/contexts/system/workflow/interface/ports/task-approval"
 
@@ -7,17 +9,16 @@ type Context = SystemD1Context & Readonly<{ approvalTask?: SystemTaskApprovalTar
 export class SystemTaskApprovalGuardAdapter {
   constructor(private readonly c: Context) {}
 
-  prepare(
-    sql: string,
-    parameters: ReadonlyArray<string | number | null> = [],
-  ): D1PreparedStatement {
+  prepare(query: SQL): D1PreparedStatement {
     const target = this.c.approvalTask
-    if (target === undefined) return this.c.env.DB.prepare(sql).bind(...parameters)
-    const offset = parameters.length
-    return this.c.env.DB.prepare(`SELECT CASE WHEN EXISTS (
+    if (target === undefined) return toD1Statement(this.c.env.DB, query)
+    return toD1Statement(
+      this.c.env.DB,
+      sql`SELECT CASE WHEN EXISTS (
       SELECT 1 FROM system_decision_tasks
-      WHERE case_id=?${offset + 1} AND task_key=?${offset + 2} AND round=?${offset + 3}
+      WHERE case_id=${target.caseId} AND task_key=${target.taskKey} AND round=${target.round}
         AND outcome='approved'
-    ) THEN (${sql}) ELSE 1 END`).bind(...parameters, target.caseId, target.taskKey, target.round)
+    ) THEN (${query}) ELSE 1 END`,
+    )
   }
 }

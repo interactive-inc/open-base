@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm"
 import { openTaskApprovalGuard } from "@/contexts/system/workflow/interface/operations/open-task-approval-guard"
 import { type SystemTaskApprovalTarget } from "@/contexts/system/workflow/interface/ports/task-approval"
 import type { SystemD1Context } from "@/lib/database/execution-context"
@@ -19,19 +20,18 @@ export class PrepareRecordRetirementSourceAttachmentsAdapter {
     const coverage = await new PrepareRecordRetirementCoverageAdapter(this.c).prepare(input)
     if (coverage instanceof Error) return coverage
     const guard = openTaskApprovalGuard(this.c).prepare(
-      `SELECT CASE WHEN NOT EXISTS (
+      sql`SELECT CASE WHEN NOT EXISTS (
       SELECT 1 FROM system_record_retirement_receipts receipt
       JOIN system_record_coverage_pages page ON page.id=receipt.coverage_page_id
       JOIN json_each(page.snapshot_json,'$.records') item
       LEFT JOIN system_record_retirement_attachment_pins pin ON pin.receipt_id=receipt.id
         AND pin.attachment_id IS json_extract(item.value,'$.source.recordId')
       LEFT JOIN system_attachments attachment ON attachment.id=pin.attachment_id
-      WHERE receipt.plan_id=?1 AND json_extract(item.value,'$.source.formatId')='system-attachment-record'
+      WHERE receipt.plan_id=${coverage.planId} AND json_extract(item.value,'$.source.formatId')='system-attachment-record'
         AND (json_extract(item.value,'$.source.formatVersion') IS NOT 1
           OR pin.receipt_id IS NULL OR attachment.id IS NULL OR attachment.status<>'linked'
           OR attachment.wrapped_dek IS NULL OR attachment.wrapped_dek_iv IS NULL OR attachment.erased_at IS NOT NULL)
     ) THEN 1 ELSE json_extract('{}','record_retirement_source_attachment_changed') END`,
-      [coverage.planId],
     )
     const assertions = Object.freeze([...coverage.assertions, guard])
     try {

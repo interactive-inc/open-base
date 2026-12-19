@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { accountChanges } from "@/database/statements/system/identity/account-changes"
 import { RevokeSystemScopedRoleBindingAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/revoke-system-scoped-role-binding.adapter"
 
@@ -29,14 +31,14 @@ export class GrantSystemScopedRoleBindingWithEffectsAdapter {
     const { c } = this
     const now = c.now.getTime()
     const statements: D1PreparedStatement[] = [
-      c.database
-        .prepare(
-          `SELECT CASE WHEN (EXISTS (
+      toD1Statement(
+        c.database,
+        sql`SELECT CASE WHEN (EXISTS (
              SELECT 1 FROM system_accounts admin_actor
              JOIN system_role_bindings admin_binding ON admin_binding.account_id = admin_actor.id
              JOIN system_iam_role_permissions admin_permission
                ON admin_permission.role_id = admin_binding.role_id
-             WHERE admin_actor.id = ?1 AND admin_actor.status = 'active'
+             WHERE admin_actor.id = ${c.actorAccountId} AND admin_actor.status = 'active'
                AND admin_actor.closed_at IS NULL AND admin_binding.revoked_at IS NULL
                AND admin_binding.resource_type IS NULL
                AND admin_permission.permission_key = 'system:admin'
@@ -45,76 +47,68 @@ export class GrantSystemScopedRoleBindingWithEffectsAdapter {
            SELECT 1 FROM system_accounts actor
            JOIN system_role_bindings actor_binding ON actor_binding.account_id = actor.id
            JOIN system_iam_role_permissions permission ON permission.role_id = actor_binding.role_id
-           WHERE actor.id = ?1 AND actor.status = 'active' AND actor.closed_at IS NULL
+           WHERE actor.id = ${c.actorAccountId} AND actor.status = 'active' AND actor.closed_at IS NULL
              AND actor_binding.revoked_at IS NULL
              AND (actor_binding.resource_type IS NULL OR
-               (actor_binding.resource_type = ?3 AND actor_binding.resource_id = ?4))
-             AND permission.permission_key = ?5
+               (actor_binding.resource_type = ${c.resourceType} AND actor_binding.resource_id = ${c.resourceId}))
+             AND permission.permission_key = ${c.requiredPermissionKey}
          )) AND EXISTS (
            SELECT 1 FROM system_accounts target
-           WHERE target.id = ?2 AND target.status = 'active' AND target.closed_at IS NULL
+           WHERE target.id = ${c.targetAccountId} AND target.status = 'active' AND target.closed_at IS NULL
          ) AND EXISTS (
            SELECT 1 FROM system_iam_roles role
-           WHERE role.id = ?6 AND role.resource_type = ?3
+           WHERE role.id = ${c.roleId} AND role.resource_type = ${c.resourceType}
          ) AND NOT EXISTS (
            SELECT 1 FROM system_iam_role_permissions permission
-           WHERE permission.role_id = ?6 AND permission.permission_key = ?7
+           WHERE permission.role_id = ${c.roleId} AND permission.permission_key = ${c.forbiddenPermissionKey}
          ) AND (EXISTS (
              SELECT 1 FROM system_accounts admin_actor
              JOIN system_role_bindings admin_binding ON admin_binding.account_id = admin_actor.id
              JOIN system_iam_role_permissions admin_permission
                ON admin_permission.role_id = admin_binding.role_id
-             WHERE admin_actor.id = ?1 AND admin_actor.status = 'active'
+             WHERE admin_actor.id = ${c.actorAccountId} AND admin_actor.status = 'active'
                AND admin_actor.closed_at IS NULL AND admin_binding.revoked_at IS NULL
                AND admin_binding.resource_type IS NULL
                AND admin_permission.permission_key = 'system:admin'
            )
            OR NOT EXISTS (
            SELECT 1 FROM system_iam_role_permissions required
-           WHERE required.role_id = ?6 AND NOT EXISTS (
+           WHERE required.role_id = ${c.roleId} AND NOT EXISTS (
              SELECT 1 FROM system_role_bindings actor_role
              JOIN system_iam_role_permissions possessed ON possessed.role_id = actor_role.role_id
-             WHERE actor_role.account_id = ?1 AND actor_role.revoked_at IS NULL
+             WHERE actor_role.account_id = ${c.actorAccountId} AND actor_role.revoked_at IS NULL
                AND (actor_role.resource_type IS NULL OR
-                 (actor_role.resource_type = ?3 AND actor_role.resource_id = ?4))
+                 (actor_role.resource_type = ${c.resourceType} AND actor_role.resource_id = ${c.resourceId}))
                AND possessed.permission_key = required.permission_key
            )
          )) AND NOT EXISTS (
            SELECT 1 FROM system_role_bindings current
-           WHERE current.account_id = ?2 AND current.resource_type = ?3 AND current.resource_id = ?4
-             AND current.revoked_at IS NULL AND (?8 = 0 OR current.id <> ?9 OR current.role_id <> ?6)
-         ) AND (?8 = 0 OR EXISTS (
+           WHERE current.account_id = ${c.targetAccountId} AND current.resource_type = ${c.resourceType} AND current.resource_id = ${c.resourceId}
+             AND current.revoked_at IS NULL AND (${c.existing ? 1 : 0} = 0 OR current.id <> ${c.bindingId} OR current.role_id <> ${c.roleId})
+         ) AND (${c.existing ? 1 : 0} = 0 OR EXISTS (
            SELECT 1 FROM system_role_bindings expected
-           WHERE expected.id = ?9 AND expected.account_id = ?2 AND expected.role_id = ?6
-             AND expected.resource_type = ?3 AND expected.resource_id = ?4
+           WHERE expected.id = ${c.bindingId} AND expected.account_id = ${c.targetAccountId} AND expected.role_id = ${c.roleId}
+             AND expected.resource_type = ${c.resourceType} AND expected.resource_id = ${c.resourceId}
              AND expected.revoked_at IS NULL
          )) THEN 1 ELSE json_extract('', '$') END AS ok`,
-        )
-        .bind(
-          c.actorAccountId,
-          c.targetAccountId,
-          c.resourceType,
-          c.resourceId,
-          c.requiredPermissionKey,
-          c.roleId,
-          c.forbiddenPermissionKey,
-          c.existing ? 1 : 0,
-          c.bindingId,
-        ),
+      ),
       ...c.effects,
     ]
     if (!c.existing) {
       statements.push(
-        c.database
-          .prepare(
-            `INSERT INTO system_role_bindings
+        toD1Statement(
+          c.database,
+          sql`INSERT INTO system_role_bindings
              (id, account_id, role_id, resource_type, resource_id, created_at, revoked_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL)`,
-          )
-          .bind(c.bindingId, c.targetAccountId, c.roleId, c.resourceType, c.resourceId, now),
-        accountChanges.prepareIncrementTokenVersion(c.database).bind(c.targetAccountId, now),
-        c.database.prepare(
-          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok",
+           VALUES (${c.bindingId}, ${c.targetAccountId}, ${c.roleId}, ${c.resourceType}, ${c.resourceId}, ${now}, NULL)`,
+        ),
+        toD1Statement(
+          c.database,
+          accountChanges.incrementTokenVersion({ accountId: c.targetAccountId, at: now }),
+        ),
+        toD1Statement(
+          c.database,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
         ),
         ...c.auditStatements,
       )

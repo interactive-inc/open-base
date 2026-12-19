@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { openSystemAccessTokenState } from "@/contexts/system/identity/interface/operations/open-system-access-token-state"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import { SystemD1AuthorizationAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-authorization.adapter"
@@ -52,43 +54,37 @@ export class SystemMachineOperationAuthorizationAdapter {
     )
       return "forbidden"
     return [
-      this.c.env.DB.prepare(`WITH actor_permissions AS (
+      toD1Statement(
+        this.c.env.DB,
+        sql`WITH actor_permissions AS (
       SELECT DISTINCT permission.permission_key AS key
       FROM system_role_bindings binding
       JOIN system_iam_roles role ON role.id = binding.role_id
       JOIN system_iam_role_permissions permission ON permission.role_id = binding.role_id
-      WHERE binding.account_id = ?1 AND binding.created_at <= ?5 AND binding.revoked_at IS NULL
+      WHERE binding.account_id = ${input.actor.accountId} AND binding.created_at <= ${input.now.getTime()} AND binding.revoked_at IS NULL
         AND role.resource_type IS binding.resource_type
         AND ((binding.resource_type IS NULL AND binding.resource_id IS NULL)
-          OR (?6 IS NOT NULL AND binding.resource_type = ?6 AND binding.resource_id = ?7))
+          OR (${input.resource?.type ?? null} IS NOT NULL AND binding.resource_type = ${input.resource?.type ?? null} AND binding.resource_id = ${input.resource?.id ?? null}))
     )
     SELECT CASE WHEN EXISTS (
       SELECT 1 FROM system_accounts account
       JOIN system_principals principal ON principal.account_id = account.id
       JOIN system_machine_credentials credential ON credential.principal_id = principal.id
       LEFT JOIN system_connectors connector ON connector.id = principal.connector_id
-      WHERE account.id = ?1 AND account.status = 'active' AND account.token_version = ?2
-        AND credential.id = ?3 AND credential.status = 'active'
-        AND credential.created_at <= ?4 AND credential.created_at <= ?5
-        AND credential.last_used_at >= ?4
-        AND (credential.expires_at IS NULL OR (credential.expires_at > ?4 AND credential.expires_at > ?5))
+      WHERE account.id = ${input.actor.accountId} AND account.status = 'active' AND account.token_version = ${input.actor.tokenVersion}
+        AND credential.id = ${input.actor.credentialId} AND credential.status = 'active'
+        AND credential.created_at <= ${input.actor.issuedAtMs} AND credential.created_at <= ${input.now.getTime()}
+        AND credential.last_used_at >= ${input.actor.issuedAtMs}
+        AND (credential.expires_at IS NULL OR (credential.expires_at > ${input.actor.issuedAtMs} AND credential.expires_at > ${input.now.getTime()}))
         AND principal.kind IN ('agent', 'service', 'connector')
         AND (principal.kind <> 'connector' OR connector.status = 'active')
     ) AND (
       EXISTS (SELECT 1 FROM actor_permissions WHERE key = 'system:admin')
       OR NOT EXISTS (
-        SELECT 1 FROM json_each(?8) required
+        SELECT 1 FROM json_each(${JSON.stringify(input.permissions)}) required
         WHERE NOT EXISTS (SELECT 1 FROM actor_permissions WHERE key = required.value)
       )
-    ) THEN 1 ELSE json_extract('{}', 'system_machine_authorization_changed') END AS ok`).bind(
-        input.actor.accountId,
-        input.actor.tokenVersion,
-        input.actor.credentialId,
-        input.actor.issuedAtMs,
-        input.now.getTime(),
-        input.resource?.type ?? null,
-        input.resource?.id ?? null,
-        JSON.stringify(input.permissions),
+    ) THEN 1 ELSE json_extract('{}', 'system_machine_authorization_changed') END AS ok`,
       ),
     ]
   }

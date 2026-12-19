@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { accountChanges } from "@/database/statements/system/identity/account-changes"
 import { SystemActorRoleGuardAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-actor-role-guard.adapter"
 import { SystemLastRootGuardAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-last-root-guard.adapter"
@@ -42,8 +44,9 @@ export class SystemRoleCatalogRepository {
 
   async findMany(): Promise<ReadonlyArray<IamRoleEntity> | Error> {
     try {
-      const rows = await this.c.env.DB.prepare(
-        `SELECT role.id, role.key, role.kind, role.resource_type, role.name, role.description,
+      const rows = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT role.id, role.key, role.kind, role.resource_type, role.name, role.description,
                 role.created_at, role.updated_at, permission.permission_key
          FROM system_iam_roles role
          LEFT JOIN system_iam_role_permissions permission ON permission.role_id = role.id
@@ -59,16 +62,15 @@ export class SystemRoleCatalogRepository {
 
   async find(roleId: IamRoleId): Promise<IamRoleEntity | null | Error> {
     try {
-      const rows = await this.c.env.DB.prepare(
-        `SELECT role.id, role.key, role.kind, role.resource_type, role.name, role.description,
+      const rows = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT role.id, role.key, role.kind, role.resource_type, role.name, role.description,
                 role.created_at, role.updated_at, permission.permission_key
          FROM system_iam_roles role
          LEFT JOIN system_iam_role_permissions permission ON permission.role_id = role.id
-         WHERE role.id = ?1
+         WHERE role.id = ${roleId}
          ORDER BY permission.permission_key`,
-      )
-        .bind(roleId)
-        .all<RoleRow>()
+      ).all<RoleRow>()
       if (!rows.success) return new Error("failed to read System IAM role")
       if (rows.results.length === 0) return null
 
@@ -93,23 +95,18 @@ export class SystemRoleCatalogRepository {
           actorAccountId,
           permissionKeys: role.permissionKeys,
         }).prepare(),
-        this.c.env.DB.prepare(
-          `INSERT INTO system_iam_roles
+        toD1Statement(
+          this.c.env.DB,
+          sql`INSERT INTO system_iam_roles
              (id, key, kind, resource_type, name, description, created_at, updated_at)
-           VALUES (?1, ?2, 'custom', ?3, ?4, ?5, ?6, ?6)`,
-        ).bind(
-          role.id,
-          role.key,
-          role.resourceType,
-          role.name,
-          role.description,
-          role.createdAt.getTime(),
+           VALUES (${role.id}, ${role.key}, 'custom', ${role.resourceType}, ${role.name}, ${role.description}, ${role.createdAt.getTime()}, ${role.createdAt.getTime()})`,
         ),
         ...role.permissionKeys.map((permissionKey) =>
-          this.c.env.DB.prepare(
-            `INSERT INTO system_iam_role_permissions (role_id, permission_key)
-             VALUES (?1, ?2)`,
-          ).bind(role.id, permissionKey),
+          toD1Statement(
+            this.c.env.DB,
+            sql`INSERT INTO system_iam_role_permissions (role_id, permission_key)
+             VALUES (${role.id}, ${permissionKey})`,
+          ),
         ),
         ...auditStatements,
       ]
@@ -149,32 +146,34 @@ export class SystemRoleCatalogRepository {
           permissionKeys: [...new Set([...previous.permissionKeys, ...next.permissionKeys])],
           storedRoleId: previous.id,
         }).prepare(),
-        this.c.env.DB.prepare(
-          `UPDATE system_iam_roles
-           SET name = ?2, description = ?3, updated_at = ?4
-           WHERE id = ?1 AND kind = 'custom' AND updated_at = ?5`,
-        ).bind(
-          previous.id,
-          next.name,
-          next.description,
-          next.updatedAt.getTime(),
-          previous.updatedAt.getTime(),
+        toD1Statement(
+          this.c.env.DB,
+          sql`UPDATE system_iam_roles
+           SET name = ${next.name}, description = ${next.description}, updated_at = ${next.updatedAt.getTime()}
+           WHERE id = ${previous.id} AND kind = 'custom' AND updated_at = ${previous.updatedAt.getTime()}`,
         ),
-        this.c.env.DB.prepare(
-          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE abs(-9223372036854775808) END AS ok",
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE abs(-9223372036854775808) END AS ok`,
         ),
-        this.c.env.DB.prepare("DELETE FROM system_iam_role_permissions WHERE role_id = ?1").bind(
-          previous.id,
+        toD1Statement(
+          this.c.env.DB,
+          sql`DELETE FROM system_iam_role_permissions WHERE role_id = ${previous.id}`,
         ),
         ...next.permissionKeys.map((permissionKey) =>
-          this.c.env.DB.prepare(
-            `INSERT INTO system_iam_role_permissions (role_id, permission_key)
-             VALUES (?1, ?2)`,
-          ).bind(previous.id, permissionKey),
+          toD1Statement(
+            this.c.env.DB,
+            sql`INSERT INTO system_iam_role_permissions (role_id, permission_key)
+             VALUES (${previous.id}, ${permissionKey})`,
+          ),
         ),
-        accountChanges
-          .prepareInvalidateRoleSessions(this.c.env.DB)
-          .bind(previous.id, next.updatedAt.getTime()),
+        toD1Statement(
+          this.c.env.DB,
+          accountChanges.invalidateRoleSessions({
+            roleId: previous.id,
+            at: next.updatedAt.getTime(),
+          }),
+        ),
         this.prepareAssignedAccountTokenGuard(previous.id),
         this.prepareLastRootGuard(),
         ...auditStatements,
@@ -212,20 +211,24 @@ export class SystemRoleCatalogRepository {
           permissionKeys: role.permissionKeys,
           storedRoleId: role.id,
         }).prepare(),
-        this.c.env.DB.prepare(
-          `SELECT CASE WHEN EXISTS (
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN EXISTS (
              SELECT 1 FROM system_role_bindings
-             WHERE role_id = ?1 AND revoked_at IS NULL
+             WHERE role_id = ${role.id} AND revoked_at IS NULL
            ) THEN json_extract('', '$') ELSE 1 END AS ok`,
-        ).bind(role.id),
-        this.c.env.DB.prepare("DELETE FROM system_iam_role_permissions WHERE role_id = ?1").bind(
-          role.id,
         ),
-        this.c.env.DB.prepare(
-          "DELETE FROM system_iam_roles WHERE id = ?1 AND kind = 'custom'",
-        ).bind(role.id),
-        this.c.env.DB.prepare(
-          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE abs(-9223372036854775808) END AS ok",
+        toD1Statement(
+          this.c.env.DB,
+          sql`DELETE FROM system_iam_role_permissions WHERE role_id = ${role.id}`,
+        ),
+        toD1Statement(
+          this.c.env.DB,
+          sql`DELETE FROM system_iam_roles WHERE id = ${role.id} AND kind = 'custom'`,
+        ),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE abs(-9223372036854775808) END AS ok`,
         ),
         ...auditStatements,
       ]
@@ -248,16 +251,17 @@ export class SystemRoleCatalogRepository {
   }
 
   private prepareAssignedAccountTokenGuard(roleId: IamRoleId): D1PreparedStatement {
-    return this.c.env.DB.prepare(
-      `SELECT CASE WHEN NOT EXISTS (
+    return toD1Statement(
+      this.c.env.DB,
+      sql`SELECT CASE WHEN NOT EXISTS (
          SELECT 1
          FROM system_role_bindings binding
          INNER JOIN system_accounts account ON account.id = binding.account_id
-         WHERE binding.role_id = ?1
+         WHERE binding.role_id = ${roleId}
            AND binding.revoked_at IS NULL
            AND account.token_version >= 9007199254740991
        ) THEN 1 ELSE abs(-9223372036854775808) END AS ok`,
-    ).bind(roleId)
+    )
   }
 
   private prepareLastRootGuard(): D1PreparedStatement {
