@@ -1,4 +1,4 @@
-CREATE TABLE system_work_items (
+CREATE TABLE tasks (
   id TEXT PRIMARY KEY NOT NULL,
   title TEXT NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 300),
   instructions TEXT NOT NULL CHECK (length(trim(instructions)) BETWEEN 1 AND 10000),
@@ -7,12 +7,12 @@ CREATE TABLE system_work_items (
   created_by_principal_id TEXT NOT NULL REFERENCES system_principals(id) ON DELETE RESTRICT,
   created_at INTEGER NOT NULL CHECK (created_at >= 0),
   due_at INTEGER CHECK (due_at IS NULL OR due_at >= created_at),
-  previous_revision_id TEXT REFERENCES system_work_item_revisions(command_id) ON DELETE RESTRICT
+  previous_revision_id TEXT REFERENCES task_revisions(command_id) ON DELETE RESTRICT
 );
 
-CREATE TABLE system_work_item_revisions (
+CREATE TABLE task_revisions (
   id TEXT PRIMARY KEY NOT NULL,
-  work_item_id TEXT NOT NULL REFERENCES system_work_items(id) ON DELETE RESTRICT,
+  work_item_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE RESTRICT,
   revision INTEGER NOT NULL CHECK (revision BETWEEN 1 AND 9007199254740991),
   command_id TEXT NOT NULL UNIQUE,
   action TEXT NOT NULL CHECK (action IN ('create', 'accept', 'submit', 'approve', 'return', 'request_handover', 'accept_handover', 'decline_handover', 'cancel')),
@@ -28,21 +28,21 @@ CREATE TABLE system_work_item_revisions (
   audit_event_id TEXT NOT NULL UNIQUE REFERENCES system_audit_events(event_id) ON DELETE RESTRICT,
   UNIQUE (work_item_id, revision)
 );
-CREATE INDEX system_work_items_accountable_idx ON system_work_item_revisions(accountable_account_id, work_item_id, revision);
-CREATE INDEX system_work_items_assignee_idx ON system_work_item_revisions(assignee_account_id, work_item_id, revision);
+CREATE INDEX tasks_accountable_idx ON task_revisions(accountable_account_id, work_item_id, revision);
+CREATE INDEX tasks_assignee_idx ON task_revisions(assignee_account_id, work_item_id, revision);
 
-CREATE TABLE system_work_evidence (
+CREATE TABLE task_evidence (
   attachment_id TEXT PRIMARY KEY NOT NULL REFERENCES system_attachments(id) ON DELETE RESTRICT,
-  work_item_id TEXT NOT NULL REFERENCES system_work_items(id) ON DELETE RESTRICT,
+  work_item_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE RESTRICT,
   plaintext_sha256 TEXT NOT NULL CHECK (length(plaintext_sha256) = 64 AND plaintext_sha256 NOT GLOB '*[^0-9a-f]*'),
   submitted_by_account_id TEXT NOT NULL REFERENCES system_accounts(id) ON DELETE RESTRICT,
-  command_id TEXT NOT NULL REFERENCES system_work_item_revisions(command_id) ON DELETE RESTRICT,
+  command_id TEXT NOT NULL REFERENCES task_revisions(command_id) ON DELETE RESTRICT,
   created_at INTEGER NOT NULL CHECK (created_at >= 0)
 );
-CREATE INDEX system_work_evidence_work_idx ON system_work_evidence(work_item_id, attachment_id);
+CREATE INDEX task_evidence_work_idx ON task_evidence(work_item_id, attachment_id);
 
-DROP TRIGGER IF EXISTS system_work_revision_insert;
-CREATE TRIGGER system_work_revision_insert BEFORE INSERT ON system_work_item_revisions
+DROP TRIGGER IF EXISTS task_revision_insert;
+CREATE TRIGGER task_revision_insert BEFORE INSERT ON task_revisions
 BEGIN
   SELECT RAISE(ABORT, 'work_item_shape_invalid')
   WHERE NOT COALESCE((
@@ -126,12 +126,12 @@ BEGIN
   ), 0);
   SELECT RAISE(ABORT, 'work_item_revision_conflict')
   WHERE NOT COALESCE((
-    NEW.revision = 1 + COALESCE((SELECT max(revision) FROM system_work_item_revisions WHERE work_item_id=NEW.work_item_id),0)
-    AND NEW.recorded_at >= COALESCE((SELECT max(recorded_at) FROM system_work_item_revisions WHERE work_item_id=NEW.work_item_id),0)
+    NEW.revision = 1 + COALESCE((SELECT max(revision) FROM task_revisions WHERE work_item_id=NEW.work_item_id),0)
+    AND NEW.recorded_at >= COALESCE((SELECT max(recorded_at) FROM task_revisions WHERE work_item_id=NEW.work_item_id),0)
   ), 0);
   SELECT RAISE(ABORT, 'work_item_definition_changed')
   WHERE NOT COALESCE((
-    EXISTS (SELECT 1 FROM system_work_items item WHERE item.id=NEW.work_item_id AND json_extract(NEW.snapshot_json, '$.title') IS item.title AND json_extract(NEW.snapshot_json, '$.instructions') IS item.instructions AND json_extract(NEW.snapshot_json, '$.acceptanceCriteria') IS item.acceptance_criteria AND json_extract(NEW.snapshot_json, '$.createdBy.accountId') IS item.created_by_account_id AND json_extract(NEW.snapshot_json, '$.createdBy.principalId') IS item.created_by_principal_id AND json_extract(NEW.snapshot_json, '$.previousRevisionId') IS item.previous_revision_id AND json_extract(NEW.snapshot_json, '$.createdAt') IS strftime('%Y-%m-%dT%H:%M:%fZ', item.created_at / 1000.0, 'unixepoch') AND json_extract(NEW.snapshot_json, '$.dueAt') IS strftime('%Y-%m-%dT%H:%M:%fZ', item.due_at / 1000.0, 'unixepoch') AND item.created_at <= NEW.recorded_at)
+    EXISTS (SELECT 1 FROM tasks item WHERE item.id=NEW.work_item_id AND json_extract(NEW.snapshot_json, '$.title') IS item.title AND json_extract(NEW.snapshot_json, '$.instructions') IS item.instructions AND json_extract(NEW.snapshot_json, '$.acceptanceCriteria') IS item.acceptance_criteria AND json_extract(NEW.snapshot_json, '$.createdBy.accountId') IS item.created_by_account_id AND json_extract(NEW.snapshot_json, '$.createdBy.principalId') IS item.created_by_principal_id AND json_extract(NEW.snapshot_json, '$.previousRevisionId') IS item.previous_revision_id AND json_extract(NEW.snapshot_json, '$.createdAt') IS strftime('%Y-%m-%dT%H:%M:%fZ', item.created_at / 1000.0, 'unixepoch') AND json_extract(NEW.snapshot_json, '$.dueAt') IS strftime('%Y-%m-%dT%H:%M:%fZ', item.due_at / 1000.0, 'unixepoch') AND item.created_at <= NEW.recorded_at)
   ), 0);
   SELECT RAISE(ABORT, 'work_item_actor_unavailable') WHERE NOT EXISTS (
     SELECT 1 FROM system_accounts account JOIN system_principals principal ON principal.account_id=account.id
@@ -181,7 +181,7 @@ BEGIN
   ), 0);
   SELECT RAISE(ABORT, 'work_item_transition_invalid')
   WHERE NOT COALESCE((
-    (NEW.revision=1 AND NEW.action='create' AND NEW.state='offered' AND json_type(NEW.snapshot_json, '$.result') IS 'null' AND json_type(NEW.snapshot_json, '$.handover') IS 'null' AND json_extract(NEW.snapshot_json, '$.actor') IS json_extract(NEW.snapshot_json, '$.createdBy') AND json_extract(NEW.snapshot_json, '$.actor') IS json_extract(NEW.snapshot_json, '$.accountable') AND json_extract(NEW.snapshot_json, '$.createdAt') IS json_extract(NEW.snapshot_json, '$.recordedAt')) OR (NEW.revision>1 AND EXISTS (SELECT 1 FROM system_work_item_revisions previous WHERE previous.work_item_id=NEW.work_item_id AND previous.revision=NEW.revision-1 AND previous.state NOT IN ('completed','cancelled') AND json_extract(NEW.snapshot_json, '$.assignee') IS json_extract(previous.snapshot_json, '$.assignee') AND (json_type(previous.snapshot_json, '$.handover') IS 'null' OR NEW.action IN ('accept_handover','decline_handover','cancel') OR (NEW.action='request_handover' AND json_extract(NEW.snapshot_json, '$.recovery')=1)) AND (NEW.action='submit' OR json_extract(NEW.snapshot_json, '$.result') IS json_extract(previous.snapshot_json, '$.result')) AND (NEW.action='accept_handover' OR json_extract(NEW.snapshot_json, '$.accountable') IS json_extract(previous.snapshot_json, '$.accountable')) AND (NEW.action='request_handover' OR json_type(NEW.snapshot_json, '$.handover') IS 'null') AND (
+    (NEW.revision=1 AND NEW.action='create' AND NEW.state='offered' AND json_type(NEW.snapshot_json, '$.result') IS 'null' AND json_type(NEW.snapshot_json, '$.handover') IS 'null' AND json_extract(NEW.snapshot_json, '$.actor') IS json_extract(NEW.snapshot_json, '$.createdBy') AND json_extract(NEW.snapshot_json, '$.actor') IS json_extract(NEW.snapshot_json, '$.accountable') AND json_extract(NEW.snapshot_json, '$.createdAt') IS json_extract(NEW.snapshot_json, '$.recordedAt')) OR (NEW.revision>1 AND EXISTS (SELECT 1 FROM task_revisions previous WHERE previous.work_item_id=NEW.work_item_id AND previous.revision=NEW.revision-1 AND previous.state NOT IN ('completed','cancelled') AND json_extract(NEW.snapshot_json, '$.assignee') IS json_extract(previous.snapshot_json, '$.assignee') AND (json_type(previous.snapshot_json, '$.handover') IS 'null' OR NEW.action IN ('accept_handover','decline_handover','cancel') OR (NEW.action='request_handover' AND json_extract(NEW.snapshot_json, '$.recovery')=1)) AND (NEW.action='submit' OR json_extract(NEW.snapshot_json, '$.result') IS json_extract(previous.snapshot_json, '$.result')) AND (NEW.action='accept_handover' OR json_extract(NEW.snapshot_json, '$.accountable') IS json_extract(previous.snapshot_json, '$.accountable')) AND (NEW.action='request_handover' OR json_type(NEW.snapshot_json, '$.handover') IS 'null') AND (
       (NEW.action='accept' AND previous.state='offered' AND NEW.state='active' AND json_extract(NEW.snapshot_json, '$.actor') IS json_extract(previous.snapshot_json, '$.assignee'))
       OR (NEW.action='submit' AND previous.state='active' AND NEW.state='review_pending' AND json_extract(NEW.snapshot_json, '$.actor') IS json_extract(previous.snapshot_json, '$.assignee') AND json_type(NEW.snapshot_json, '$.result') IS 'object' AND json_extract(NEW.snapshot_json, '$.result.id') IS NEW.command_id AND json_extract(NEW.snapshot_json, '$.result.submittedAt') IS json_extract(NEW.snapshot_json, '$.recordedAt'))
       OR (NEW.action='approve' AND previous.state='review_pending' AND NEW.state='completed' AND json_extract(NEW.snapshot_json, '$.actor') IS json_extract(previous.snapshot_json, '$.accountable') AND json_type(NEW.snapshot_json, '$.result') IS 'object' AND NEW.actor_account_id<>NEW.assignee_account_id AND NEW.actor_principal_id<>NEW.assignee_principal_id)
@@ -201,7 +201,7 @@ BEGIN
   ), 0);
   SELECT RAISE(ABORT, 'work_item_previous_unavailable')
   WHERE NOT COALESCE((
-    NEW.action<>'create' OR json_type(NEW.snapshot_json, '$.previousRevisionId') IS 'null' OR EXISTS (SELECT 1 FROM system_work_item_revisions prior WHERE prior.command_id=json_extract(NEW.snapshot_json, '$.previousRevisionId') AND prior.state IN ('completed','cancelled') AND prior.work_item_id<>NEW.work_item_id AND prior.recorded_at<=NEW.recorded_at AND (prior.accountable_account_id=NEW.actor_account_id AND prior.accountable_principal_id=NEW.actor_principal_id OR prior.assignee_account_id=NEW.actor_account_id AND prior.assignee_principal_id=NEW.actor_principal_id OR EXISTS (SELECT 1 FROM (SELECT permission.permission_key FROM system_role_bindings binding
+    NEW.action<>'create' OR json_type(NEW.snapshot_json, '$.previousRevisionId') IS 'null' OR EXISTS (SELECT 1 FROM task_revisions prior WHERE prior.command_id=json_extract(NEW.snapshot_json, '$.previousRevisionId') AND prior.state IN ('completed','cancelled') AND prior.work_item_id<>NEW.work_item_id AND prior.recorded_at<=NEW.recorded_at AND (prior.accountable_account_id=NEW.actor_account_id AND prior.accountable_principal_id=NEW.actor_principal_id OR prior.assignee_account_id=NEW.actor_account_id AND prior.assignee_principal_id=NEW.actor_principal_id OR EXISTS (SELECT 1 FROM (SELECT permission.permission_key FROM system_role_bindings binding
     JOIN system_iam_roles role ON role.id=binding.role_id
     JOIN system_iam_role_permissions permission ON permission.role_id=role.id
     WHERE binding.account_id=NEW.actor_account_id AND binding.resource_type IS NULL AND binding.resource_id IS NULL
@@ -215,7 +215,7 @@ BEGIN
     AND audit.target_type='system:work-item' AND audit.target_id=NEW.work_item_id
     AND audit.outcome='succeeded' AND audit.reason_code IS NULL AND audit.metadata_json IS NULL
     AND audit.occurred_at=NEW.recorded_at AND audit.after_json IS NEW.snapshot_json
-    AND audit.before_json IS (SELECT snapshot_json FROM system_work_item_revisions WHERE work_item_id=NEW.work_item_id AND revision=NEW.revision-1)
+    AND audit.before_json IS (SELECT snapshot_json FROM task_revisions WHERE work_item_id=NEW.work_item_id AND revision=NEW.revision-1)
     AND json_extract(audit.authorization_json,'$.principal_id') IS NEW.actor_principal_id
     AND json_extract(audit.authorization_json,'$.principal_kind') IS json_extract(NEW.snapshot_json, '$.actor.kind')
     AND json_extract(audit.authorization_json,'$.token_version') IS json_extract(NEW.snapshot_json, '$.authentication.tokenVersion')
@@ -232,18 +232,18 @@ BEGIN
         AND attachment.wrapped_dek IS NOT NULL AND attachment.created_at<=NEW.recorded_at
         AND ((NEW.action='submit' AND attachment.owner_account_id=NEW.actor_account_id
           AND attachment.status='pending' AND attachment.linked_at IS NULL
-          AND NOT EXISTS (SELECT 1 FROM system_work_evidence claim WHERE claim.attachment_id=attachment.id))
+          AND NOT EXISTS (SELECT 1 FROM task_evidence claim WHERE claim.attachment_id=attachment.id))
         OR (attachment.status='linked' AND attachment.linked_at IS NOT NULL AND EXISTS (
-          SELECT 1 FROM system_work_evidence claim WHERE claim.attachment_id=attachment.id
+          SELECT 1 FROM task_evidence claim WHERE claim.attachment_id=attachment.id
             AND claim.work_item_id=NEW.work_item_id AND claim.plaintext_sha256=attachment.plaintext_sha256)))))
   ), 0);
 END;
 
-DROP TRIGGER IF EXISTS system_work_evidence_insert;
-CREATE TRIGGER system_work_evidence_insert BEFORE INSERT ON system_work_evidence
+DROP TRIGGER IF EXISTS task_evidence_insert;
+CREATE TRIGGER task_evidence_insert BEFORE INSERT ON task_evidence
 BEGIN
   SELECT RAISE(ABORT, 'work_item_evidence_unavailable') WHERE NOT EXISTS (
-    SELECT 1 FROM system_work_item_revisions revision, json_each(revision.snapshot_json,'$.result.evidence') evidence
+    SELECT 1 FROM task_revisions revision, json_each(revision.snapshot_json,'$.result.evidence') evidence
     JOIN system_attachments attachment ON attachment.id=json_extract(evidence.value,'$.attachmentId')
     WHERE revision.command_id=NEW.command_id AND revision.work_item_id=NEW.work_item_id AND revision.action='submit'
       AND revision.actor_account_id=NEW.submitted_by_account_id AND revision.recorded_at=NEW.created_at
@@ -254,59 +254,59 @@ BEGIN
   );
 END;
 
-DROP TRIGGER IF EXISTS system_work_submit_evidence;
-CREATE TRIGGER system_work_submit_evidence AFTER INSERT ON system_work_item_revisions
+DROP TRIGGER IF EXISTS task_submit_evidence;
+CREATE TRIGGER task_submit_evidence AFTER INSERT ON task_revisions
 WHEN NEW.action='submit'
 BEGIN
-  INSERT INTO system_work_evidence (attachment_id,work_item_id,plaintext_sha256,submitted_by_account_id,command_id,created_at)
+  INSERT INTO task_evidence (attachment_id,work_item_id,plaintext_sha256,submitted_by_account_id,command_id,created_at)
   SELECT json_extract(evidence.value,'$.attachmentId'),NEW.work_item_id,json_extract(evidence.value,'$.sha256'),
     NEW.actor_account_id,NEW.command_id,NEW.recorded_at
   FROM json_each(NEW.snapshot_json,'$.result.evidence') evidence
-  WHERE NOT EXISTS (SELECT 1 FROM system_work_evidence claim WHERE claim.attachment_id=json_extract(evidence.value,'$.attachmentId'));
+  WHERE NOT EXISTS (SELECT 1 FROM task_evidence claim WHERE claim.attachment_id=json_extract(evidence.value,'$.attachmentId'));
   UPDATE system_attachments SET status='linked',linked_at=NEW.recorded_at
-  WHERE id IN (SELECT attachment_id FROM system_work_evidence WHERE command_id=NEW.command_id)
+  WHERE id IN (SELECT attachment_id FROM task_evidence WHERE command_id=NEW.command_id)
     AND status='pending' AND linked_at IS NULL AND erased_at IS NULL;
   SELECT RAISE(ABORT, 'work_item_evidence_unavailable') WHERE EXISTS (
     SELECT 1 FROM json_each(NEW.snapshot_json,'$.result.evidence') evidence WHERE NOT EXISTS (
-      SELECT 1 FROM system_work_evidence claim JOIN system_attachments attachment ON attachment.id=claim.attachment_id
+      SELECT 1 FROM task_evidence claim JOIN system_attachments attachment ON attachment.id=claim.attachment_id
       WHERE claim.attachment_id=json_extract(evidence.value,'$.attachmentId') AND claim.work_item_id=NEW.work_item_id
         AND claim.plaintext_sha256=json_extract(evidence.value,'$.sha256')
         AND attachment.plaintext_sha256=claim.plaintext_sha256 AND attachment.status='linked'
         AND attachment.linked_at IS NOT NULL AND attachment.erased_at IS NULL AND attachment.wrapped_dek IS NOT NULL));
 END;
 
-DROP TRIGGER IF EXISTS system_work_items_update;
-CREATE TRIGGER system_work_items_update BEFORE UPDATE ON system_work_items
+DROP TRIGGER IF EXISTS tasks_update;
+CREATE TRIGGER tasks_update BEFORE UPDATE ON tasks
 BEGIN
   SELECT RAISE(ABORT, 'work item records are immutable');
 END;
 
-DROP TRIGGER IF EXISTS system_work_items_delete;
-CREATE TRIGGER system_work_items_delete BEFORE DELETE ON system_work_items
+DROP TRIGGER IF EXISTS tasks_delete;
+CREATE TRIGGER tasks_delete BEFORE DELETE ON tasks
 BEGIN
   SELECT RAISE(ABORT, 'work item records are immutable');
 END;
 
-DROP TRIGGER IF EXISTS system_work_item_revisions_update;
-CREATE TRIGGER system_work_item_revisions_update BEFORE UPDATE ON system_work_item_revisions
+DROP TRIGGER IF EXISTS task_revisions_update;
+CREATE TRIGGER task_revisions_update BEFORE UPDATE ON task_revisions
 BEGIN
   SELECT RAISE(ABORT, 'work item records are immutable');
 END;
 
-DROP TRIGGER IF EXISTS system_work_item_revisions_delete;
-CREATE TRIGGER system_work_item_revisions_delete BEFORE DELETE ON system_work_item_revisions
+DROP TRIGGER IF EXISTS task_revisions_delete;
+CREATE TRIGGER task_revisions_delete BEFORE DELETE ON task_revisions
 BEGIN
   SELECT RAISE(ABORT, 'work item records are immutable');
 END;
 
-DROP TRIGGER IF EXISTS system_work_evidence_update;
-CREATE TRIGGER system_work_evidence_update BEFORE UPDATE ON system_work_evidence
+DROP TRIGGER IF EXISTS task_evidence_update;
+CREATE TRIGGER task_evidence_update BEFORE UPDATE ON task_evidence
 BEGIN
   SELECT RAISE(ABORT, 'work item records are immutable');
 END;
 
-DROP TRIGGER IF EXISTS system_work_evidence_delete;
-CREATE TRIGGER system_work_evidence_delete BEFORE DELETE ON system_work_evidence
+DROP TRIGGER IF EXISTS task_evidence_delete;
+CREATE TRIGGER task_evidence_delete BEFORE DELETE ON task_evidence
 BEGIN
   SELECT RAISE(ABORT, 'work item records are immutable');
 END;

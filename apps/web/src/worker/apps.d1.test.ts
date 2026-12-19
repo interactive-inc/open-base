@@ -204,10 +204,14 @@ test("公開した台帳をMCPから検索し貸出・再送・返却を行う",
   ).run()
   expect(await failure(borrow())).toBe(true)
   expect(
-    await DB.prepare("SELECT count(*) AS n FROM app_events WHERE command_id='loan'").first("n"),
+    await DB.prepare("SELECT count(*) AS n FROM collection_events WHERE command_id='loan'").first(
+      "n",
+    ),
   ).toBe(0)
   expect(
-    await DB.prepare("SELECT count(*) AS n FROM app_values WHERE claim IS NOT NULL").first("n"),
+    await DB.prepare("SELECT count(*) AS n FROM collection_values WHERE claim IS NOT NULL").first(
+      "n",
+    ),
   ).toBe(0)
   await DB.prepare("DROP TRIGGER stop_app_audit").run()
   expect(await borrow()).toMatchObject({ sequence: 4 })
@@ -312,9 +316,13 @@ test("公開した台帳をMCPから検索し貸出・再送・返却を行う",
       .bind(admin.accountId)
       .first("n"),
   ).toBe(1)
-  expect(await failure(DB.prepare("DELETE FROM app_events WHERE sequence=5").run())).toBe(true)
+  expect(await failure(DB.prepare("DELETE FROM collection_events WHERE sequence=5").run())).toBe(
+    true,
+  )
   expect(
-    await failure(DB.prepare("UPDATE app_events SET reason='changed' WHERE sequence=1").run()),
+    await failure(
+      DB.prepare("UPDATE collection_events SET reason='changed' WHERE sequence=1").run(),
+    ),
   ).toBe(true)
   const next = {
     ...definition,
@@ -515,16 +523,18 @@ test("機械資格の対象・代理元・取消を要求ごとに再検証し�
   env.APP_AUDIT_ARCHIVE = archiveService
   await delegated.grant("delegated", "loans", ["search", "create"])
   expect(
-    await DB.prepare(`SELECT count(*) AS n FROM app_audit_queue result
-  JOIN app_audit_queue intent ON intent.event_id=json_extract(json_extract(result.envelope,'$.metadataJson'),'$.intent_id')
-  JOIN app_audit_receipts r ON r.sequence=intent.sequence
+    await DB.prepare(`SELECT count(*) AS n FROM collection_audit_queue result
+  JOIN collection_audit_queue intent ON intent.event_id=json_extract(json_extract(result.envelope,'$.metadataJson'),'$.intent_id')
+  JOIN collection_audit_receipts r ON r.sequence=intent.sequence
   WHERE json_extract(result.envelope,'$.action')='apps.grant' AND intent.sequence<result.sequence`).first<number>(
       "n",
     ),
   ).toBe(1)
   await delegated.grant("delegated", "loans", ["search", "create"])
   await expectRejected(delegated.grant("delegated", "loans", ["search"]), "409")
-  expect(await DB.prepare("SELECT count(*) n FROM app_agent_grants").first<number>("n")).toBe(1)
+  expect(
+    await DB.prepare("SELECT count(*) n FROM collection_agent_grants").first<number>("n"),
+  ).toBe(1)
   await denied(get("books"))
   const command = {
     appId: "library",
@@ -542,7 +552,7 @@ test("機械資格の対象・代理元・取消を要求ごとに再検証し�
   })
   expect((await directSearch(env, delegated.token, "loans")).status).toBe(403)
   const actor = await DB.prepare(
-    "SELECT actor_json FROM app_events WHERE command_id='loan2'",
+    "SELECT actor_json FROM collection_events WHERE command_id='loan2'",
   ).first<string>("actor_json")
   expect(JSON.parse(actor!)).toMatchObject({
     accountId: delegated.account,
@@ -610,7 +620,7 @@ test("機械資格の対象・代理元・取消を要求ごとに再検証し�
   ])
   expect(await create()).toMatchObject({ sequence: 5 })
   const attribution = await DB.prepare(
-    "SELECT actor_json FROM app_events WHERE command_id='book2'",
+    "SELECT actor_json FROM collection_events WHERE command_id='book2'",
   ).first<string>("actor_json")
   expect(JSON.parse(attribution!)).toMatchObject({
     accountId: autonomous.account,
@@ -683,7 +693,7 @@ test("監査記録の保管は受領証の消失後も再送でき、改変と�
   await adapter.guard(0).all()
   await expectRejected(port.append(1, "0".repeat(64), "changed"))
   await expectRejected(port.append(3, "0".repeat(64), "gap"))
-  await expectRejected(DB.prepare("DELETE FROM app_audit_queue").run())
+  await expectRejected(DB.prepare("DELETE FROM collection_audit_queue").run())
   expect(await adapter.verifyNext(port, pair.publicKey, 1)).toBe(1)
   const original = data.get("2")!
   data.set("2", JSON.stringify({ ...JSON.parse(original), envelope: "{}" }))
@@ -712,10 +722,10 @@ test("監査記録の保管は受領証の消失後も再送でき、改変と�
   // 復元したローカル DB に末尾だけが欠けた状態を再現する。
   await DB.batch(
     [
-      "DROP TRIGGER app_audit_receipts_block_DELETE",
-      "DROP TRIGGER app_audit_queue_block_DELETE",
-      "DELETE FROM app_audit_receipts WHERE sequence=3",
-      "DELETE FROM app_audit_queue WHERE sequence=3",
+      "DROP TRIGGER collection_audit_receipts_block_DELETE",
+      "DROP TRIGGER collection_audit_queue_block_DELETE",
+      "DELETE FROM collection_audit_receipts WHERE sequence=3",
+      "DELETE FROM collection_audit_queue WHERE sequence=3",
     ].map((sql) => DB.prepare(sql)),
   )
   await expectRejected(adapter.verify(port, pair.publicKey), "Local audit tail missing")
@@ -791,7 +801,7 @@ test("緊急閲覧は通知・受領・再認証を要求し、一人一回に�
   await expectRejected(read({ ...use, exceptionId: second.exceptionId }), "403")
   const expired = crypto.randomUUID()
   await DB.prepare(
-    `INSERT INTO app_history_exceptions SELECT ?,organization_id,app_id,collection_id,record_id,record_sequence,issuer,recipient,incident,reason,1,2 FROM app_history_exceptions WHERE id=?`,
+    `INSERT INTO collection_history_exceptions SELECT ?,organization_id,app_id,collection_id,record_id,record_sequence,issuer,recipient,incident,reason,1,2 FROM collection_history_exceptions WHERE id=?`,
   )
     .bind(expired, base.exceptionId)
     .run()
@@ -842,7 +852,7 @@ test("緊急閲覧は通知・受領・再認証を要求し、一人一回に�
   ).toBe("denied")
   expect(notified).toBe(true)
   expect(
-    await DB.prepare("SELECT id FROM app_history_exceptions WHERE id=?")
+    await DB.prepare("SELECT id FROM collection_history_exceptions WHERE id=?")
       .bind(interrupted.exceptionId)
       .first(),
   ).toBeNull()
@@ -1230,7 +1240,9 @@ test("二人の同時貸出と返却中の訂正は各一件だけ確定し、�
   ])
   expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1)
   expect(
-    await DB.prepare("SELECT revision FROM app_records WHERE collection_id='loans' AND record_id=?")
+    await DB.prepare(
+      "SELECT revision FROM collection_records WHERE collection_id='loans' AND record_id=?",
+    )
       .bind(id)
       .first<number>("revision"),
   ).toBe(2)

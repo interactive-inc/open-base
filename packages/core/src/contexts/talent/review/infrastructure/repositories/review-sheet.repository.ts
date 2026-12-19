@@ -9,16 +9,14 @@ import { abortWhenPreviousStatementChangedNoRows } from "@/lib/database/abort-wh
 export class ReviewSheetRepository {
   constructor(private readonly c: ReviewContext) {}
   async find(id: string) {
-    const row = await this.c.env.DB.prepare(
-      "SELECT snapshot_json FROM performance_review_sheets WHERE id = ?",
-    )
+    const row = await this.c.env.DB.prepare("SELECT snapshot_json FROM review_sheets WHERE id = ?")
       .bind(id)
       .first<{ snapshot_json: string }>()
     return row === null ? null : ReviewSheetEntity.restore(JSON.parse(row.snapshot_json))
   }
   async list(cycleId: string | undefined, all: boolean, limit = 50, offset = 0) {
     const rows = await this.c.env.DB.prepare(
-      `SELECT snapshot_json FROM performance_review_sheets WHERE (?1 IS NULL OR cycle_id = ?1) AND (?2 = 1 OR owner_account_id = ?3) ORDER BY updated_at DESC, id LIMIT ?4 OFFSET ?5`,
+      `SELECT snapshot_json FROM review_sheets WHERE (?1 IS NULL OR cycle_id = ?1) AND (?2 = 1 OR owner_account_id = ?3) ORDER BY updated_at DESC, id LIMIT ?4 OFFSET ?5`,
     )
       .bind(cycleId ?? null, all ? 1 : 0, this.c.actor.accountId, limit, offset)
       .all<{ snapshot_json: string }>()
@@ -26,7 +24,7 @@ export class ReviewSheetRepository {
   }
   async replay(command: ReviewCommand) {
     const row = await this.c.env.DB.prepare(
-      "SELECT command_digest, snapshot_json FROM performance_review_sheet_revisions WHERE actor_account_id = ? AND idempotency_key = ?",
+      "SELECT command_digest, snapshot_json FROM review_sheet_revisions WHERE actor_account_id = ? AND idempotency_key = ?",
     )
       .bind(this.c.actor.accountId, command.idempotencyKey)
       .first<{ command_digest: string; snapshot_json: string }>()
@@ -43,7 +41,7 @@ export class ReviewSheetRepository {
   }
   guard(id: string, revision: number) {
     return this.c.env.DB.prepare(
-      `SELECT CASE WHEN EXISTS (SELECT 1 FROM performance_review_sheets WHERE id = ?1 AND revision = ?2) THEN 1 ELSE json_extract('{}', 'review_revision_conflict') END`,
+      `SELECT CASE WHEN EXISTS (SELECT 1 FROM review_sheets WHERE id = ?1 AND revision = ?2) THEN 1 ELSE json_extract('{}', 'review_revision_conflict') END`,
     ).bind(id, revision)
   }
   statements(
@@ -73,12 +71,12 @@ export class ReviewSheetRepository {
       expectedRevision === 0
         ? db
             .prepare(`WITH snapshot(value) AS (SELECT ${expression})
-          INSERT INTO performance_review_sheets (id, cycle_id, owner_account_id, employee_id, revision, status, snapshot_json, created_at, updated_at)
+          INSERT INTO review_sheets (id, cycle_id, owner_account_id, employee_id, revision, status, snapshot_json, created_at, updated_at)
           SELECT json_extract(value, '$.id'), json_extract(value, '$.cycle_id'), json_extract(value, '$.owner_account_id'), json_extract(value, '$.employee_id'), json_extract(value, '$.revision'), json_extract(value, '$.status'), value, json_extract(value, '$.created_at'), json_extract(value, '$.updated_at') FROM snapshot`)
             .bind(...parameters.slice(0, idIndex - 1))
         : db
             .prepare(`WITH snapshot(value) AS (SELECT ${expression})
-          UPDATE performance_review_sheets SET (revision, status, snapshot_json, updated_at) =
+          UPDATE review_sheets SET (revision, status, snapshot_json, updated_at) =
           (SELECT json_extract(value, '$.revision'), json_extract(value, '$.status'), value, json_extract(value, '$.updated_at') FROM snapshot)
           WHERE id = ?${idIndex} AND revision = ?${idIndex + 1}`)
             .bind(...parameters)
@@ -86,9 +84,9 @@ export class ReviewSheetRepository {
       write,
       abortWhenPreviousStatementChangedNoRows(db),
       db
-        .prepare(`INSERT INTO performance_review_sheet_revisions
+        .prepare(`INSERT INTO review_sheet_revisions
       (sheet_id, revision, actor_account_id, operation, reason, detail_json, snapshot_json, command_digest, idempotency_key, request_id, created_at)
-      SELECT id, revision, ?, ?, ?, ?, snapshot_json, ?, ?, ?, updated_at FROM performance_review_sheets WHERE id = ? AND revision = ?`)
+      SELECT id, revision, ?, ?, ?, ?, snapshot_json, ?, ?, ?, updated_at FROM review_sheets WHERE id = ? AND revision = ?`)
         .bind(
           this.c.actor.accountId,
           command.operation,
@@ -127,7 +125,7 @@ export class ReviewSheetRepository {
   }
   async history(id: string, limit = 50, offset = 0) {
     const rows = await this.c.env.DB.prepare(
-      `SELECT revision, actor_account_id, operation, reason, detail_json, snapshot_json, request_id, created_at FROM performance_review_sheet_revisions WHERE sheet_id = ? ORDER BY revision LIMIT ? OFFSET ?`,
+      `SELECT revision, actor_account_id, operation, reason, detail_json, snapshot_json, request_id, created_at FROM review_sheet_revisions WHERE sheet_id = ? ORDER BY revision LIMIT ? OFFSET ?`,
     )
       .bind(id, limit, offset)
       .all<{ detail_json: string; snapshot_json: string; [key: string]: unknown }>()

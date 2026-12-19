@@ -30,7 +30,7 @@ export class SystemWorkEvidenceGuardAdapter {
   ): D1PreparedStatement {
     const row = input.attachment
     return this.c.env.DB.prepare(`SELECT CASE WHEN EXISTS (
-      SELECT 1 FROM system_attachments attachment JOIN system_work_evidence claim ON claim.attachment_id=attachment.id
+      SELECT 1 FROM system_attachments attachment JOIN task_evidence claim ON claim.attachment_id=attachment.id
       WHERE claim.work_item_id=?1 AND claim.plaintext_sha256=?2 AND attachment.id=?3 AND attachment.owner_account_id=?4
         AND attachment.status='linked' AND attachment.plaintext_sha256=?2 AND attachment.file_name=?5
         AND attachment.content_type=?6 AND attachment.byte_size=?7 AND attachment.object_key=?8

@@ -174,6 +174,6 @@ test("実行履歴のない業務定義だけを全revisionごと削除できる
     "work_execution_definition_has_runs",
   )
   await expect(
-    database.prepare("DELETE FROM work_execution_definitions WHERE slug = ?").bind(used.slug).run(),
+    database.prepare("DELETE FROM routine_definitions WHERE slug = ?").bind(used.slug).run(),
   ).rejects.toThrow("work_execution_definition_retained")
 }, 60_000)

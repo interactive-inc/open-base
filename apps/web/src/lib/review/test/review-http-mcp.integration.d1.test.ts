@@ -267,7 +267,7 @@ test("直属上長が未定義の既定フローは提出を拒否し、案件�
   ).toBe(0)
   expect(
     await f.database
-      .prepare("SELECT revision FROM performance_review_sheets WHERE id = ?")
+      .prepare("SELECT revision FROM review_sheets WHERE id = ?")
       .bind(sheetId)
       .first<number>("revision"),
   ).toBe(1)

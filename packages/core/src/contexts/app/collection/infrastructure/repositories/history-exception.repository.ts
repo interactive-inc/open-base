@@ -22,7 +22,7 @@ export class HistoryExceptionRepository {
     const { exceptionId: id, appId } = command
     const eligible = await db
       .prepare(
-        `SELECT 1 FROM app_history_exceptions x WHERE id=? AND organization_id=? AND app_id=? AND recipient=? AND expires_at>${clock} AND NOT EXISTS(SELECT 1 FROM app_exception_actions WHERE exception_id=x.id)`,
+        `SELECT 1 FROM collection_history_exceptions x WHERE id=? AND organization_id=? AND app_id=? AND recipient=? AND expires_at>${clock} AND NOT EXISTS(SELECT 1 FROM collection_exception_actions WHERE exception_id=x.id)`,
       )
       .bind(id, org, appId, account)
       .first()
@@ -40,9 +40,9 @@ export class HistoryExceptionRepository {
       const { recipient, expiresAt, incident, recordId, collectionId, recordSequence } = command
       statements.push(
         db
-          .prepare(`INSERT INTO app_history_exceptions
+          .prepare(`INSERT INTO collection_history_exceptions
  SELECT ?,organization_id,app_id,collection_id,record_id,sequence,?,?,?,?,?,?
- FROM app_records WHERE organization_id=? AND app_id=? AND collection_id=? AND record_id=? AND sequence=? AND ?>${clock}
+ FROM collection_records WHERE organization_id=? AND app_id=? AND collection_id=? AND record_id=? AND sequence=? AND ?>${clock}
  AND EXISTS(SELECT 1 FROM system_accounts WHERE id=? AND status='active' AND closed_at IS NULL)`)
           .bind(
             id,
@@ -65,15 +65,15 @@ export class HistoryExceptionRepository {
       const condition =
         action === "read"
           ? `recipient=? AND issued_at<=${clock} AND expires_at>${clock}
- AND NOT EXISTS(SELECT 1 FROM app_exception_actions WHERE exception_id=x.id)
- AND EXISTS(SELECT 1 FROM app_records r WHERE r.organization_id=x.organization_id AND r.app_id=x.app_id AND r.collection_id=x.collection_id AND r.record_id=x.record_id AND r.sequence=x.record_sequence)`
+ AND NOT EXISTS(SELECT 1 FROM collection_exception_actions WHERE exception_id=x.id)
+ AND EXISTS(SELECT 1 FROM collection_records r WHERE r.organization_id=x.organization_id AND r.app_id=x.app_id AND r.collection_id=x.collection_id AND r.record_id=x.record_id AND r.sequence=x.record_sequence)`
           : action === "review"
-            ? `recipient<>? AND (expires_at<=${clock} OR EXISTS(SELECT 1 FROM app_exception_actions WHERE exception_id=x.id AND action IN ('read','revoke')))`
-            : `recipient<>? AND NOT EXISTS(SELECT 1 FROM app_exception_actions WHERE exception_id=x.id AND action IN ('read','review'))`
+            ? `recipient<>? AND (expires_at<=${clock} OR EXISTS(SELECT 1 FROM collection_exception_actions WHERE exception_id=x.id AND action IN ('read','revoke')))`
+            : `recipient<>? AND NOT EXISTS(SELECT 1 FROM collection_exception_actions WHERE exception_id=x.id AND action IN ('read','review'))`
       statements.push(
         db
           .prepare(
-            `INSERT INTO app_exception_actions SELECT id,?,?,?,${clock} FROM app_history_exceptions x WHERE id=? AND organization_id=? AND app_id=? AND ${condition}`,
+            `INSERT INTO collection_exception_actions SELECT id,?,?,?,${clock} FROM collection_history_exceptions x WHERE id=? AND organization_id=? AND app_id=? AND ${condition}`,
           )
           .bind(action, account, reason, id, org, appId, account),
       )
@@ -87,8 +87,8 @@ export class HistoryExceptionRepository {
       statements.push(
         db
           .prepare(`SELECT e.sequence,e.recorded_at,coalesce(m.snapshot_json,e.snapshot_json) AS snapshot
-FROM app_history_exceptions x JOIN app_events e ON e.organization_id=x.organization_id AND e.app_id=x.app_id
-LEFT JOIN app_migration_rows m ON m.organization_id=e.organization_id AND m.app_id=e.app_id AND m.sequence=e.sequence AND m.collection_id=x.collection_id AND m.record_id=x.record_id
+FROM collection_history_exceptions x JOIN collection_events e ON e.organization_id=x.organization_id AND e.app_id=x.app_id
+LEFT JOIN collection_migration_rows m ON m.organization_id=e.organization_id AND m.app_id=e.app_id AND m.sequence=e.sequence AND m.collection_id=x.collection_id AND m.record_id=x.record_id
 WHERE x.id=? AND e.sequence<=x.record_sequence AND (m.sequence IS NOT NULL OR (json_extract(e.snapshot_json,'$.row.collectionId')=x.collection_id AND json_extract(e.snapshot_json,'$.row.recordId')=x.record_id))
 ORDER BY e.sequence DESC LIMIT 21`)
           .bind(id),
@@ -115,7 +115,7 @@ ORDER BY e.sequence DESC LIMIT 21`)
     } catch (error) {
       if (
         error instanceof Error &&
-        /exception_denied|UNIQUE constraint failed: app_(exception_actions|history_exceptions)/.test(
+        /exception_denied|UNIQUE constraint failed: collection_(exception_actions|history_exceptions)/.test(
           error.message,
         )
       )

@@ -49,7 +49,7 @@ export async function searchRecords(
   const query = parsed.data
   const scope = [actor.organizationId, query.appId]
   const publication = await database
-    .prepare(`SELECT p.version,d.definition_json,(SELECT max(sequence) FROM app_events e WHERE e.organization_id=p.organization_id AND e.app_id=p.app_id) AS sequence FROM app_publications p JOIN app_versions d USING(organization_id,app_id,version)
+    .prepare(`SELECT p.version,d.definition_json,(SELECT max(sequence) FROM collection_events e WHERE e.organization_id=p.organization_id AND e.app_id=p.app_id) AS sequence FROM collection_publications p JOIN collection_versions d USING(organization_id,app_id,version)
  WHERE p.organization_id=? AND p.app_id=? ORDER BY p.version DESC LIMIT 1`)
     .bind(...scope)
     .first<{ version: number; definition_json: string; sequence: number }>()
@@ -105,7 +105,7 @@ export async function searchRecords(
   if (!audit.length) return "unavailable"
   const sameSnapshot = database
     .prepare(
-      `SELECT CASE WHEN ?=(SELECT max(sequence) FROM app_events WHERE organization_id=? AND app_id=?) THEN 1 ELSE json_extract('{}','app_snapshot_changed') END`,
+      `SELECT CASE WHEN ?=(SELECT max(sequence) FROM collection_events WHERE organization_id=? AND app_id=?) THEN 1 ELSE json_extract('{}','app_snapshot_changed') END`,
     )
     .bind(publication.sequence, ...scope)
   await database.batch([...guards, sameSnapshot, ...audit])
@@ -148,7 +148,7 @@ export function compileRecordSearch(
     "r.app_id=?",
     "r.collection_id=?",
     "r.state=?",
-    "?=(SELECT max(version) FROM app_publications WHERE organization_id=? AND app_id=?)",
+    "?=(SELECT max(version) FROM collection_publications WHERE organization_id=? AND app_id=?)",
   ]
   const args: (string | number)[] = [...scope, collection.id, query.state, version, ...scope]
   if (!actor.canManage && collection.access === "self" && actor.employeeId) {
@@ -172,7 +172,7 @@ export function compileRecordSearch(
     if (!spec) return "forbidden"
     args.push(...scope, collection.id, field)
     const candidates =
-      "SELECT v.record_id FROM app_values v WHERE v.organization_id=? AND v.app_id=? AND v.collection_id=? AND v.field_id=?"
+      "SELECT v.record_id FROM collection_values v WHERE v.organization_id=? AND v.app_id=? AND v.collection_id=? AND v.field_id=?"
     if (operator === "cleared") {
       if (value !== undefined) return "invalid"
       conditions.push("r.record_id IN (" + candidates + " AND v.scalar='null')")
@@ -218,7 +218,7 @@ export function compileRecordSearch(
     )
       return "forbidden"
     occupancy =
-      "EXISTS (SELECT 1 FROM app_values v WHERE v.organization_id=r.organization_id AND v.app_id=r.app_id AND v.collection_id=? AND v.field_id=? AND v.claim=json_quote(r.record_id))"
+      "EXISTS (SELECT 1 FROM collection_values v WHERE v.organization_id=r.organization_id AND v.app_id=r.app_id AND v.collection_id=? AND v.field_id=? AND v.claim=json_quote(r.record_id))"
     occupancyArgs.push(collectionId, field)
     if (occupied !== undefined) {
       conditions.push(occupancy + "=?")
@@ -248,7 +248,7 @@ export function compileRecordSearch(
     order =
       "(SELECT " +
       column +
-      " FROM app_values v WHERE " +
+      " FROM collection_values v WHERE " +
       match +
       ") " +
       (query.sort.direction === "desc" ? "DESC" : "ASC") +
@@ -261,8 +261,8 @@ export function compileRecordSearch(
     b.revision as standard_revision,b.name AS base_name,b.status AS base_status,json_object('name',b.name,'status',b.status,'revision',b.revision) AS standard,
     coalesce(x.values_json,'{}') AS values_json,coalesce(x.revision,0) AS revision,coalesce(x.version,?) AS version,
     coalesce(x.state,'active') AS state,x.created_at,x.ended_at
-    FROM (${extensionSource}) b LEFT JOIN app_records x ON x.organization_id=? AND x.app_id=? AND x.collection_id=? AND x.record_id=b.record_id)`
-    : "app_records"
+    FROM (${extensionSource}) b LEFT JOIN collection_records x ON x.organization_id=? AND x.app_id=? AND x.collection_id=? AND x.record_id=b.record_id)`
+    : "collection_records"
   const sql =
     refs.prefix +
     (extensionSource ? "SELECT r.standard_revision,r.standard," : "SELECT NULL AS standard,") +

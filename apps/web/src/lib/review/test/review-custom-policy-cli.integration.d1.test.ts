@@ -165,7 +165,7 @@ test("独自の尺度と区分配分をCLIとMCPで作成・提出し、HTTPで�
     await rejects(
       fixture.database
         .prepare(
-          "UPDATE performance_review_sheets SET revision = revision + 1, snapshot_json = json_set(snapshot_json, '$.revision', revision + 1, '$.evaluation_policy.sections[0].weight', 60) WHERE id = ?",
+          "UPDATE review_sheets SET revision = revision + 1, snapshot_json = json_set(snapshot_json, '$.revision', revision + 1, '$.evaluation_policy.sections[0].weight', 60) WHERE id = ?",
         )
         .bind(sheetId)
         .run(),

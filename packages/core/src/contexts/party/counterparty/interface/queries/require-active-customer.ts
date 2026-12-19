@@ -10,7 +10,7 @@ export function requireActiveCustomer(db: D1Database, id: string, date: string) 
           AND coalesce(json_extract(link.value,'$.starts_on'),?2) <= ?2
           AND coalesce(json_extract(link.value,'$.ends_on'),?2) >= ?2
       )
-    ) FROM customer_catalog_revisions
+    ) FROM counterparty_catalog_revisions
       WHERE record_id = ?1 ORDER BY revision DESC LIMIT 1
     ) IS 1 THEN 1 ELSE json_extract('', '$') END AS ok
   `)

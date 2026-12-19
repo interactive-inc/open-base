@@ -2,12 +2,12 @@ import { AgentGrantEntity } from "@/contexts/app/collection/domain/entities/agen
 import { grantOperations } from "@/contexts/app/collection/domain/definitions/agent-grant.definition"
 import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 
-const liveGrant = `SELECT g.* FROM app_agent_grants g
- JOIN app_publications p ON p.organization_id=g.organization_id AND p.app_id=g.app_id AND p.version=g.version
+const liveGrant = `SELECT g.* FROM collection_agent_grants g
+ JOIN collection_publications p ON p.organization_id=g.organization_id AND p.app_id=g.app_id AND p.version=g.version
  WHERE g.organization_id=?1 AND g.credential_id=?2 AND g.principal_id=?3 AND g.channel=?4
  AND g.issued_at<=?5 AND g.expires_at>max(?5,CAST((julianday('now')-2440587.5)*86400000 AS INTEGER))
- AND NOT EXISTS (SELECT 1 FROM app_agent_revocations WHERE grant_id=g.id)
- AND NOT EXISTS (SELECT 1 FROM app_publications newer WHERE newer.organization_id=g.organization_id AND newer.app_id=g.app_id AND newer.version>g.version)`
+ AND NOT EXISTS (SELECT 1 FROM collection_agent_revocations WHERE grant_id=g.id)
+ AND NOT EXISTS (SELECT 1 FROM collection_publications newer WHERE newer.organization_id=g.organization_id AND newer.app_id=g.app_id AND newer.version>g.version)`
 type Stored = {
   id: string
   sponsor_id: string
@@ -76,14 +76,14 @@ export class AgentGrantRepository {
     const statement =
       command.action === "grant"
         ? db
-            .prepare(`INSERT INTO app_agent_grants
+            .prepare(`INSERT INTO collection_agent_grants
  SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(
  SELECT 1 FROM system_principals p JOIN system_machine_credentials c ON c.principal_id=p.id
  JOIN system_accounts a ON a.id=p.account_id
  WHERE p.kind='agent' AND p.id=? AND c.id=? AND p.account_id<>? AND a.status='active' AND a.closed_at IS NULL
  AND c.status='active' AND c.revoked_at IS NULL AND (c.expires_at IS NULL OR c.expires_at>=?))
- AND ?=(SELECT max(version) FROM app_publications WHERE organization_id=? AND app_id=?)
- AND (? IS NULL OR EXISTS(SELECT 1 FROM app_fields WHERE organization_id=? AND app_id=? AND version=? AND collection_id=?))
+ AND ?=(SELECT max(version) FROM collection_publications WHERE organization_id=? AND app_id=?)
+ AND (? IS NULL OR EXISTS(SELECT 1 FROM collection_fields WHERE organization_id=? AND app_id=? AND version=? AND collection_id=?))
  ON CONFLICT(id) DO NOTHING`)
             .bind(
               command.grantId,
@@ -117,7 +117,7 @@ export class AgentGrantRepository {
             )
         : db
             .prepare(
-              `INSERT INTO app_agent_revocations SELECT id,?,?,? FROM app_agent_grants WHERE id=? AND organization_id=? AND app_id=? AND (sponsor_id=? OR ?=1) ON CONFLICT(grant_id) DO NOTHING`,
+              `INSERT INTO collection_agent_revocations SELECT id,?,?,? FROM collection_agent_grants WHERE id=? AND organization_id=? AND app_id=? AND (sponsor_id=? OR ?=1) ON CONFLICT(grant_id) DO NOTHING`,
             )
             .bind(
               actor.accountId,
@@ -165,7 +165,7 @@ export class AgentGrantRepository {
               )
           : db
               .prepare(`SELECT CASE WHEN EXISTS (
- SELECT 1 FROM app_agent_revocations r JOIN app_agent_grants g ON g.id=r.grant_id
+ SELECT 1 FROM collection_agent_revocations r JOIN collection_agent_grants g ON g.id=r.grant_id
  WHERE g.id=? AND g.organization_id=? AND g.app_id=? AND r.actor_id=? AND r.reason=?
  AND (g.sponsor_id=? OR ?=1)
  ) THEN 1 ELSE json_extract('{}','app_grant_denied') END`)
@@ -184,7 +184,7 @@ export class AgentGrantRepository {
     } catch (error) {
       if (
         error instanceof Error &&
-        /app_grant_denied|UNIQUE constraint failed: app_agent/.test(error.message)
+        /app_grant_denied|UNIQUE constraint failed: collection_agent/.test(error.message)
       )
         return false
       throw error

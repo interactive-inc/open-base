@@ -38,7 +38,7 @@ export async function prepareMigration({
   const predicate = "organization_id=? AND app_id=?"
   const rows = await db
     .prepare(
-      "SELECT collection_id,record_id,revision,state,owner_id,values_json FROM app_records WHERE " +
+      "SELECT collection_id,record_id,revision,state,owner_id,values_json FROM collection_records WHERE " +
         predicate,
     )
     .bind(...scope)
@@ -58,9 +58,9 @@ export async function prepareMigration({
   )
   if (!converted) return null
   const statements = [
-    db.prepare("DELETE FROM app_record_links WHERE " + predicate).bind(...scope),
-    db.prepare("DELETE FROM app_employee_links WHERE " + predicate).bind(...scope),
-    db.prepare("DELETE FROM app_values WHERE " + predicate).bind(...scope),
+    db.prepare("DELETE FROM collection_record_links WHERE " + predicate).bind(...scope),
+    db.prepare("DELETE FROM collection_employee_links WHERE " + predicate).bind(...scope),
+    db.prepare("DELETE FROM collection_values WHERE " + predicate).bind(...scope),
   ]
   // 全件の競合検査と確定は一つの batch。束縛する JSON は小さく分割する。
   const chunks: string[] = []
@@ -86,11 +86,11 @@ export async function prepareMigration({
   for (const json of chunks) {
     statements.push(
       db
-        .prepare(`INSERT INTO app_migration_rows
+        .prepare(`INSERT INTO collection_migration_rows
  SELECT ?,?,?,value->>'$.snapshot.row.collectionId',value->>'$.snapshot.row.recordId',value->'$.snapshot' FROM json_each(?)`)
         .bind(...scope, sequence, json),
       db
-        .prepare(`UPDATE app_records AS r SET revision=revision+1,version=?,sequence=?,values_json=x.value->'$.snapshot.row.values',owner_id=x.value->>'$.snapshot.row.owner'
+        .prepare(`UPDATE collection_records AS r SET revision=revision+1,version=?,sequence=?,values_json=x.value->'$.snapshot.row.values',owner_id=x.value->>'$.snapshot.row.owner'
  FROM json_each(?) x WHERE r.organization_id=? AND r.app_id=? AND r.collection_id=x.value->>'$.snapshot.row.collectionId' AND r.record_id=x.value->>'$.snapshot.row.recordId'`)
         .bind(version, sequence, json, ...scope),
     )
@@ -101,21 +101,21 @@ export async function prepareMigration({
     statements.push(
       db
         .prepare(
-          "INSERT INTO app_values" +
+          "INSERT INTO collection_values" +
             base +
             ",v.value->>3 FROM json_each(?) x,json_each(x.value,'$.values') v",
         )
         .bind(...scope, version, json),
       db
         .prepare(
-          "INSERT INTO app_record_links" +
+          "INSERT INTO collection_record_links" +
             base +
             ",v.value->>3 FROM json_each(?) x,json_each(x.value,'$.links') v",
         )
         .bind(...scope, version, json),
       db
         .prepare(
-          "INSERT INTO app_employee_links" +
+          "INSERT INTO collection_employee_links" +
             base +
             " FROM json_each(?) x,json_each(x.value,'$.employees') v",
         )
@@ -125,7 +125,7 @@ export async function prepareMigration({
   statements.push(
     db
       .prepare(`SELECT CASE WHEN
- (SELECT count(*) FROM app_records WHERE organization_id=? AND app_id=? AND sequence=?)=?
+ (SELECT count(*) FROM collection_records WHERE organization_id=? AND app_id=? AND sequence=?)=?
  THEN 1 ELSE json_extract('{}','migration_count_mismatch') END`)
       .bind(...scope, sequence, converted.length),
   )

@@ -15,7 +15,7 @@ export async function createSystemWorkTestFixture() {
     "system-integration",
     "system-principal",
     "system-attachment",
-    "system-work-item",
+    "tasks",
   ])
     await execSql(db, readSchemaSql(`${file}.sql`))
   const clock = { now: new Date() }

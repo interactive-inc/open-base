@@ -2,14 +2,14 @@ import { readSchemaSql } from "@/lib/database/schema.test-support"
 import { DatabaseSync } from "node:sqlite"
 import { expect, test } from "vitest"
 import { getTableConfig } from "drizzle-orm/sqlite-core"
-import { systemWorkItemRevisions } from "@/database/schema/work/task/system-work-item"
+import { taskRevisions } from "@/database/schema/work/task/tasks"
 
 test("work revision declarations match the indexes and unique constraint in canonical SQL", () => {
   using database = new DatabaseSync(":memory:")
 
-  database.exec(readSchemaSql("system-work-item.sql"))
-  const definition = getTableConfig(systemWorkItemRevisions)
-  const indexes = database.prepare("PRAGMA index_list(system_work_item_revisions)").all()
+  database.exec(readSchemaSql("tasks.sql"))
+  const definition = getTableConfig(taskRevisions)
+  const indexes = database.prepare("PRAGMA index_list(task_revisions)").all()
 
   for (const declared of definition.indexes) {
     expect(indexes.map((index) => index.name)).toContain(declared.config.name)

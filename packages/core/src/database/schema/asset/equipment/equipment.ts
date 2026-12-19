@@ -1,8 +1,8 @@
 import { sqliteTable, text, integer, primaryKey, unique } from "drizzle-orm/sqlite-core"
 import { systemAccounts } from "@/database/schema/system/identity/system-core"
 
-export const customerCatalogRevisions = sqliteTable(
-  "customer_catalog_revisions",
+export const equipmentCatalogRevisions = sqliteTable(
+  "equipment_catalog_revisions",
   {
     recordId: text("record_id").notNull(),
     revision: integer("revision").notNull(),

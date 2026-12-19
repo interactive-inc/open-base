@@ -8,7 +8,7 @@ import { readCatalogRevisions } from "@/lib/d1/read-catalog-revisions"
 import { saveCatalogRevision } from "@/lib/d1/save-catalog-revision"
 import type { CatalogStorageContext, CatalogQuery } from "@/lib/d1/catalog-storage"
 
-const storage = { table: "article_catalog_revisions", target: "article" }
+const storage = { table: "document_catalog_revisions", target: "article" }
 function audience(row: string, who: string) {
   return `(json_extract(${row}.snapshot_json,'$.owner_id')=${who} OR
  (json_extract(${row}.snapshot_json,'$.status')='published' AND
@@ -20,9 +20,9 @@ function effective(row: string, day: string) {
 }
 function sourcesVisible(sources: string, who: string, day: string) {
   return `NOT EXISTS(SELECT 1 FROM json_each(${sources}) link WHERE NOT EXISTS(
- SELECT 1 FROM article_catalog_revisions src
+ SELECT 1 FROM document_catalog_revisions src
  WHERE src.record_id=json_extract(link.value,'$.id') AND src.revision=json_extract(link.value,'$.revision')
- AND src.revision=(SELECT max(latest.revision) FROM article_catalog_revisions latest WHERE latest.record_id=src.record_id)
+ AND src.revision=(SELECT max(latest.revision) FROM document_catalog_revisions latest WHERE latest.record_id=src.record_id)
  AND json_extract(src.snapshot_json,'$.status')='published'
  AND json_extract(src.snapshot_json,'$.verification')<>'disputed'
  AND json_array_length(src.snapshot_json,'$.content.sources')=0
@@ -46,8 +46,8 @@ export class ArticleRepository {
  OR json_extract(current.snapshot_json,'$.content.kind')=?2`,
         scope: {
           predicate: `${audience("current", "?6")}
- AND EXISTS(SELECT 1 FROM article_catalog_revisions head WHERE head.record_id=current.record_id
- AND head.revision=(SELECT max(revision) FROM article_catalog_revisions x WHERE x.record_id=head.record_id)
+ AND EXISTS(SELECT 1 FROM document_catalog_revisions head WHERE head.record_id=current.record_id
+ AND head.revision=(SELECT max(revision) FROM document_catalog_revisions x WHERE x.record_id=head.record_id)
  AND ${audience("head", "?6")})
  AND (?8='' OR json_extract(current.snapshot_json,'$.content.subject')=?8)
  AND ((?1 IS NOT NULL AND json_extract(current.snapshot_json,'$.owner_id')=?6) OR
@@ -69,12 +69,12 @@ export class ArticleRepository {
     const [replay, latest] = await db.batch<{ snapshot_json: string; revision: number }>([
       db
         .prepare(
-          "SELECT revision,snapshot_json FROM article_catalog_revisions WHERE actor_account_id=? AND idempotency_key=? AND json_extract(snapshot_json,'$.editor_id')=?",
+          "SELECT revision,snapshot_json FROM document_catalog_revisions WHERE actor_account_id=? AND idempotency_key=? AND json_extract(snapshot_json,'$.editor_id')=?",
         )
         .bind(accountId, key, this.employeeId),
       db
-        .prepare(`SELECT revision,snapshot_json FROM article_catalog_revisions current WHERE record_id=?1
- AND revision=(SELECT max(revision) FROM article_catalog_revisions WHERE record_id=?1)
+        .prepare(`SELECT revision,snapshot_json FROM document_catalog_revisions current WHERE record_id=?1
+ AND revision=(SELECT max(revision) FROM document_catalog_revisions WHERE record_id=?1)
  AND ${audience("current", "?2")}`)
         .bind(command.id, this.employeeId),
       ...guards,

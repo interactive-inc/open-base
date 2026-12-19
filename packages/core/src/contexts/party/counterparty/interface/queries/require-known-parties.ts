@@ -4,7 +4,7 @@ export function requireKnownParties(db: D1Database, ids: readonly string[]) {
     .prepare(`
  SELECT CASE WHEN EXISTS (
    SELECT 1 FROM json_each(?) party WHERE NOT EXISTS (
-     SELECT 1 FROM customer_catalog_revisions WHERE record_id = party.value
+     SELECT 1 FROM counterparty_catalog_revisions WHERE record_id = party.value
    )
  ) THEN json_extract('', '$') ELSE 1 END AS ok
  `)

@@ -169,6 +169,13 @@
       "when": 1700000023000,
       "tag": "0024_development",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1700000024000,
+      "tag": "0025_context_table_names",
+      "breakpoints": true
     }
   ]
 }

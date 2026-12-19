@@ -1,6 +1,6 @@
 import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core"
 
-export const reviewCycles = sqliteTable("performance_review_cycles", {
+export const reviewCycles = sqliteTable("review_cycles", {
   id: text("id").primaryKey(),
   snapshotJson: text("snapshot_json").notNull(),
   createdByAccountId: text("created_by_account_id").notNull(),
@@ -9,7 +9,7 @@ export const reviewCycles = sqliteTable("performance_review_cycles", {
   reason: text("reason").notNull(),
   createdAt: text("created_at").notNull(),
 })
-export const reviewSheets = sqliteTable("performance_review_sheets", {
+export const reviewSheets = sqliteTable("review_sheets", {
   id: text("id").primaryKey(),
   cycleId: text("cycle_id").notNull(),
   ownerAccountId: text("owner_account_id").notNull(),
@@ -20,7 +20,7 @@ export const reviewSheets = sqliteTable("performance_review_sheets", {
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
 })
-export const reviewSheetRevisions = sqliteTable("performance_review_sheet_revisions", {
+export const reviewSheetRevisions = sqliteTable("review_sheet_revisions", {
   sheetId: text("sheet_id").notNull(),
   revision: integer("revision").notNull(),
   actorAccountId: text("actor_account_id").notNull(),

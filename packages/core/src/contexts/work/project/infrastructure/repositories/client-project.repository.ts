@@ -41,18 +41,18 @@ export class ClientProjectRepository {
   async list(query: Query) {
     const db = this.c.db
     const source = query.history
-      ? "client_project_records r JOIN client_project_revisions v ON r.id = v.record_id"
-      : "client_project_current v JOIN client_project_records r ON r.id = v.record_id"
+      ? "project_records r JOIN project_revisions v ON r.id = v.record_id"
+      : "project_current v JOIN project_records r ON r.id = v.record_id"
     const statement = db
       .prepare(`
       SELECT v.revision, r.employee_id, v.snapshot_json, v.recorded_at, v.request_id, v.actor_account_id, v.reason,
         CASE WHEN r.kind = 'project' AND ?5 = 0 THEN (
           SELECT coalesce(sum(json_extract(e.snapshot_json, '$.minutes')), 0)
-          FROM client_project_current e
+          FROM project_current e
           WHERE e.project_id = r.id AND e.kind = 'effort' AND json_extract(e.snapshot_json, '$.status') = 'recorded'
         ) END AS actual_minutes,
         CASE WHEN r.kind = 'project' THEN (
-          SELECT json_extract(initial.snapshot_json, '$.planned_minutes') FROM client_project_revisions initial
+          SELECT json_extract(initial.snapshot_json, '$.planned_minutes') FROM project_revisions initial
           WHERE initial.record_id = r.id AND initial.revision = 1
         ) END AS baseline_minutes
       FROM ${source}
@@ -85,7 +85,7 @@ export class ClientProjectRepository {
     const [result] = await this.c.db.batch<{ snapshot_json: string }>([
       this.c.db
         .prepare(
-          "SELECT v.snapshot_json FROM client_project_revisions v JOIN client_project_records r ON r.id=v.record_id WHERE r.id=? AND r.kind=? AND v.revision=? AND (r.kind<>'effort' OR r.employee_id=?)",
+          "SELECT v.snapshot_json FROM project_revisions v JOIN project_records r ON r.id=v.record_id WHERE r.id=? AND r.kind=? AND v.revision=? AND (r.kind<>'effort' OR r.employee_id=?)",
         )
         .bind(command.id, command.kind, command.expected_revision, this.c.employeeId),
       ...this.c.guards,
@@ -102,7 +102,7 @@ export class ClientProjectRepository {
       .prepare(`
           SELECT CASE WHEN coalesce(sum(json_extract(snapshot_json,'$.allocation.quantity')),0)+?3<=?4
           THEN 1 ELSE json_extract('', '$') END AS ok
-          FROM client_project_current
+          FROM project_current
           WHERE json_extract(snapshot_json,'$.allocation.order_id')=?1
           AND json_extract(snapshot_json,'$.allocation.line_number')=?2
           AND json_extract(snapshot_json,'$.status')<>'cancelled'
@@ -115,14 +115,14 @@ export class ClientProjectRepository {
     const snapshot = JSON.stringify(entity.snapshot())
     const revision = command.expected_revision + 1
     const create = db
-      .prepare("INSERT INTO client_project_records(id, kind, employee_id) VALUES (?, ?, ?)")
+      .prepare("INSERT INTO project_records(id, kind, employee_id) VALUES (?, ?, ?)")
       .bind(command.id, command.kind, this.c.employeeId)
     const append = db
       .prepare(`
-      INSERT INTO client_project_revisions
+      INSERT INTO project_revisions
         (record_id, revision, actor_account_id, idempotency_key, reason, recorded_at, request_id, snapshot_json)
       VALUES (
-        (SELECT r.id FROM client_project_records r
+        (SELECT r.id FROM project_records r
          WHERE r.id = ? AND r.kind = ? AND (r.kind != 'effort' OR r.employee_id = ?)),
         ?, ?, ?, ?, ?, ?, ?
       )
@@ -176,7 +176,7 @@ export class ClientProjectRepository {
   async replay(key: string, command: ClientProjectCommand) {
     const statement = this.c.db
       .prepare(
-        "SELECT record_id AS id, revision, snapshot_json FROM client_project_revisions WHERE actor_account_id = ? AND idempotency_key = ?",
+        "SELECT record_id AS id, revision, snapshot_json FROM project_revisions WHERE actor_account_id = ? AND idempotency_key = ?",
       )
       .bind(this.c.accountId, key)
     const [result] = await this.c.db.batch<{ id: string; revision: number; snapshot_json: string }>(

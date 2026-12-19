@@ -102,7 +102,7 @@ test("目標提出、二人の承認、自己評価、上長の評価と承認�
     snapshot: { status: "finalized" },
   })
   await expectRejected(
-    f.database.prepare("UPDATE performance_review_sheet_revisions SET reason = 'changed'").run(),
+    f.database.prepare("UPDATE review_sheet_revisions SET reason = 'changed'").run(),
   )
 })
 
@@ -175,7 +175,7 @@ test("評価の保存失敗でSystemの承認もrollbackし、同じキーで再
     key = crypto.randomUUID()
   await f.database
     .prepare(
-      "CREATE TRIGGER fail_review_history BEFORE INSERT ON performance_review_sheet_revisions WHEN NEW.operation = 'decide' BEGIN SELECT RAISE(ABORT, 'test_write_failure'); END",
+      "CREATE TRIGGER fail_review_history BEFORE INSERT ON review_sheet_revisions WHEN NEW.operation = 'decide' BEGIN SELECT RAISE(ABORT, 'test_write_failure'); END",
     )
     .run()
   await expectRejected(f.change(1, input, key), "review_decision_conflict")

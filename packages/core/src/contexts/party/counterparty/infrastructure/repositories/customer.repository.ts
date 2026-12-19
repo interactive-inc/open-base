@@ -7,12 +7,12 @@ import { saveCatalogRevision } from "@/lib/d1/save-catalog-revision"
 import { readCatalogRevisions } from "@/lib/d1/read-catalog-revisions"
 import type { CatalogStorageContext, CatalogQuery } from "@/lib/d1/catalog-storage"
 
-const storage = { table: "customer_catalog_revisions", target: "customer" }
+const storage = { table: "counterparty_catalog_revisions", target: "customer" }
 export class CustomerRepository {
   constructor(private readonly c: CatalogStorageContext) {}
 
   list(query: CatalogQuery) {
-    const table = "customer_catalog_revisions"
+    const table = "counterparty_catalog_revisions"
     const predicate = `EXISTS (SELECT 1 FROM json_each(snapshot_json, '$.aliases') alias WHERE instr(lower(alias.value), lower(?2)) > 0)`
     return readCatalogRevisions<CustomerCommand>(
       this.c,
@@ -25,7 +25,7 @@ export class CustomerRepository {
     if (revision === 0) return null
     const statement = this.c.db
       .prepare(
-        "SELECT snapshot_json FROM customer_catalog_revisions WHERE record_id=? AND revision=?",
+        "SELECT snapshot_json FROM counterparty_catalog_revisions WHERE record_id=? AND revision=?",
       )
       .bind(id, revision)
     const [result] = await this.c.db.batch<{ snapshot_json: string }>([statement, ...this.c.guards])

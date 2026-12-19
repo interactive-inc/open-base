@@ -39,7 +39,7 @@ export function referenceQuery({ definition, collection, query, employeeDate, ma
       directory = true
       column = "d.official_name"
       from =
-        " FROM app_employee_links l JOIN app_directory d ON d.organization_id=l.organization_id AND d.id=l.employee_id WHERE " +
+        " FROM collection_employee_links l JOIN app_directory d ON d.organization_id=l.organization_id AND d.id=l.employee_id WHERE " +
         link
     } else {
       const target = definition.collections.find((c) => c.id === spec.target)
@@ -54,8 +54,8 @@ export function referenceQuery({ definition, collection, query, employeeDate, ma
         return null
       column = "json_extract(v.scalar,'$')"
       from =
-        ` FROM app_record_links l JOIN app_records t ON t.organization_id=l.organization_id AND t.app_id=l.app_id AND t.collection_id=l.target_id AND t.record_id=l.target_record_id AND t.state='active'
- JOIN app_values v ON v.organization_id=t.organization_id AND v.app_id=t.app_id AND v.collection_id=t.collection_id AND v.record_id=t.record_id WHERE ` +
+        ` FROM collection_record_links l JOIN collection_records t ON t.organization_id=l.organization_id AND t.app_id=l.app_id AND t.collection_id=l.target_id AND t.record_id=l.target_record_id AND t.state='active'
+ JOIN collection_values v ON v.organization_id=t.organization_id AND v.app_id=t.app_id AND v.collection_id=t.collection_id AND v.record_id=t.record_id WHERE ` +
         link +
         " AND v.field_id=?"
       parameters.push(display)
@@ -67,7 +67,7 @@ export function referenceQuery({ definition, collection, query, employeeDate, ma
         t = "target" + n,
         v = "display" + n
       const employee = spec.kind === "employee"
-      const table = employee ? "app_employee_links" : "app_record_links"
+      const table = employee ? "collection_employee_links" : "collection_record_links"
       joins.push(
         `LEFT JOIN ${table} ${l} ON ${l}.organization_id=r.organization_id AND ${l}.app_id=r.app_id AND ${l}.collection_id=r.collection_id AND ${l}.record_id=r.record_id AND ${l}.field_id=? AND ${l}.ordinal=0`,
       )
@@ -78,8 +78,8 @@ export function referenceQuery({ definition, collection, query, employeeDate, ma
         )
         column = v + ".official_name"
       } else {
-        joins.push(`LEFT JOIN app_records ${t} ON ${t}.organization_id=${l}.organization_id AND ${t}.app_id=${l}.app_id AND ${t}.collection_id=${l}.target_id AND ${t}.record_id=${l}.target_record_id AND ${t}.state='active'
-       LEFT JOIN app_values ${v} ON ${v}.organization_id=${t}.organization_id AND ${v}.app_id=${t}.app_id AND ${v}.collection_id=${t}.collection_id AND ${v}.record_id=${t}.record_id AND ${v}.field_id=?`)
+        joins.push(`LEFT JOIN collection_records ${t} ON ${t}.organization_id=${l}.organization_id AND ${t}.app_id=${l}.app_id AND ${t}.collection_id=${l}.target_id AND ${t}.record_id=${l}.target_record_id AND ${t}.state='active'
+       LEFT JOIN collection_values ${v} ON ${v}.organization_id=${t}.organization_id AND ${v}.app_id=${t}.app_id AND ${v}.collection_id=${t}.collection_id AND ${v}.record_id=${t}.record_id AND ${v}.field_id=?`)
         column = "json_extract(" + v + ".scalar,'$')"
       }
       selections.push(

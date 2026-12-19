@@ -34,7 +34,7 @@ export class AppRepository {
     const db = this.c.database
     const receipt = db
       .prepare(
-        "SELECT fingerprint,sequence FROM app_events WHERE organization_id=? AND app_id=? AND command_id=?",
+        "SELECT fingerprint,sequence FROM collection_events WHERE organization_id=? AND app_id=? AND command_id=?",
       )
       .bind(this.c.actor.organizationId, command.appId, command.commandId)
     const result = await db.batch<{ fingerprint: string; sequence: number }>([
@@ -59,16 +59,16 @@ export class AppRepository {
     const predicate = " WHERE organization_id=? AND app_id=?"
     const head = await db
       .prepare(`SELECT
- (SELECT coalesce(max(sequence),0) FROM app_events ${predicate}) AS sequence,
- (SELECT coalesce(max(version),0) FROM app_versions ${predicate}) AS latest,
- (SELECT coalesce(max(version),0) FROM app_publications ${predicate}) AS published`)
+ (SELECT coalesce(max(sequence),0) FROM collection_events ${predicate}) AS sequence,
+ (SELECT coalesce(max(version),0) FROM collection_versions ${predicate}) AS latest,
+ (SELECT coalesce(max(version),0) FROM collection_publications ${predicate}) AS published`)
       .bind(...scope, ...scope, ...scope)
       .first<{ sequence: number; latest: number; published: number }>()
     if (!head) throw new Error("Missing app snapshot")
     const version = command.action === "publish" ? command.version : head.published
     const definition = version
       ? await db
-          .prepare("SELECT definition_json FROM app_versions" + predicate + " AND version=?")
+          .prepare("SELECT definition_json FROM collection_versions" + predicate + " AND version=?")
           .bind(...scope, version)
           .first<string>("definition_json")
       : null
@@ -76,7 +76,7 @@ export class AppRepository {
       "recordId" in command
         ? await db
             .prepare(
-              "SELECT revision,state,values_json,owner_id FROM app_records" +
+              "SELECT revision,state,values_json,owner_id FROM collection_records" +
                 predicate +
                 " AND collection_id=? AND record_id=?",
             )
@@ -114,7 +114,7 @@ export class AppRepository {
     const statements = [
       ...this.c.guards,
       db
-        .prepare(`INSERT INTO app_events
+        .prepare(`INSERT INTO collection_events
  (organization_id,app_id,sequence,command_id,fingerprint,actor_account_id,actor_json,reason,action,recorded_at,effective_at,snapshot_json)
  VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`)
         .bind(
@@ -137,24 +137,24 @@ export class AppRepository {
       )
       statements.push(
         db
-          .prepare("INSERT INTO app_versions VALUES(?,?,?,?,?)")
+          .prepare("INSERT INTO collection_versions VALUES(?,?,?,?,?)")
           .bind(...scope, version, sequence, JSON.stringify(definition)),
         db
           .prepare(
-            "INSERT INTO app_fields SELECT ?,?,value->>0,?,value->>1,value->>2,value->>3,value->>4 FROM json_each(?)",
+            "INSERT INTO collection_fields SELECT ?,?,value->>0,?,value->>1,value->>2,value->>3,value->>4 FROM json_each(?)",
           )
           .bind(...scope, version, JSON.stringify(fields)),
       )
     } else if (command.action === "publish") {
       statements.push(
         db
-          .prepare("INSERT INTO app_publications VALUES(?,?,?,?)")
+          .prepare("INSERT INTO collection_publications VALUES(?,?,?,?)")
           .bind(...scope, version, sequence),
       )
       if (command.expectedPublishedVersion) {
         const raw = await db
           .prepare(
-            "SELECT definition_json FROM app_versions WHERE organization_id=? AND app_id=? AND version=?",
+            "SELECT definition_json FROM collection_versions WHERE organization_id=? AND app_id=? AND version=?",
           )
           .bind(...scope, command.expectedPublishedVersion)
           .first<string>("definition_json")
@@ -195,7 +195,7 @@ export class AppRepository {
       if (replay) return replay
       if (
         error instanceof Error &&
-        /UNIQUE constraint failed: app_|FOREIGN KEY constraint failed|app_reference_invalid|app_sequence_conflict|app_record_conflict/.test(
+        /UNIQUE constraint failed: collection_|FOREIGN KEY constraint failed|app_reference_invalid|app_sequence_conflict|app_record_conflict/.test(
           error.message,
         )
       )

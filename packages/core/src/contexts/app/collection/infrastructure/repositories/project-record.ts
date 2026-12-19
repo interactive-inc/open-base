@@ -39,11 +39,11 @@ export function projectRecord(
   const { values, employees, links } = projectFields(collection, row)
   const predicate = "organization_id=? AND app_id=? AND collection_id=? AND record_id=?"
   return [
-    db.prepare("DELETE FROM app_record_links WHERE " + predicate).bind(...key),
-    db.prepare("DELETE FROM app_employee_links WHERE " + predicate).bind(...key),
-    db.prepare("DELETE FROM app_values WHERE " + predicate).bind(...key),
+    db.prepare("DELETE FROM collection_record_links WHERE " + predicate).bind(...key),
+    db.prepare("DELETE FROM collection_employee_links WHERE " + predicate).bind(...key),
+    db.prepare("DELETE FROM collection_values WHERE " + predicate).bind(...key),
     db
-      .prepare(`INSERT INTO app_records(organization_id,app_id,collection_id,record_id,version,revision,sequence,owner_id,state,values_json,created_at,ended_at)
+      .prepare(`INSERT INTO collection_records(organization_id,app_id,collection_id,record_id,version,revision,sequence,owner_id,state,values_json,created_at,ended_at)
  VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(organization_id,app_id,collection_id,record_id)
  DO UPDATE SET version=excluded.version,revision=excluded.revision,sequence=excluded.sequence,
  owner_id=excluded.owner_id,state=excluded.state,values_json=excluded.values_json,ended_at=excluded.ended_at`)
@@ -60,17 +60,17 @@ export function projectRecord(
       ),
     db
       .prepare(
-        `INSERT INTO app_values SELECT ?,?,?,?,?,value->>0,value->>1,value->>2,value->>3 FROM json_each(?)`,
+        `INSERT INTO collection_values SELECT ?,?,?,?,?,value->>0,value->>1,value->>2,value->>3 FROM json_each(?)`,
       )
       .bind(...key, version, JSON.stringify(values)),
     db
       .prepare(
-        `INSERT INTO app_record_links SELECT ?,?,?,?,?,value->>0,value->>1,value->>2,value->>3 FROM json_each(?)`,
+        `INSERT INTO collection_record_links SELECT ?,?,?,?,?,value->>0,value->>1,value->>2,value->>3 FROM json_each(?)`,
       )
       .bind(...key, version, JSON.stringify(links)),
     db
       .prepare(
-        `INSERT INTO app_employee_links SELECT ?,?,?,?,?,value->>0,value->>1,value->>2 FROM json_each(?)`,
+        `INSERT INTO collection_employee_links SELECT ?,?,?,?,?,value->>0,value->>1,value->>2 FROM json_each(?)`,
       )
       .bind(...key, version, JSON.stringify(employees)),
   ]

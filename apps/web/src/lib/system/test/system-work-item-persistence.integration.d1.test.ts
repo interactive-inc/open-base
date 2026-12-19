@@ -134,7 +134,7 @@ test("同じ版への競合、保存途中の失権、監査無視は全変更�
   )
   await execSql(
     f.db,
-    `CREATE TRIGGER revoke_on_work AFTER INSERT ON system_work_item_revisions WHEN NEW.action='submit'
+    `CREATE TRIGGER revoke_on_work AFTER INSERT ON task_revisions WHEN NEW.action='submit'
     BEGIN UPDATE system_accounts SET token_version=token_version+1 WHERE id='caf47224-b967-45fd-85b2-8d67e7bdd8c9'; END;`,
   )
   expect(await submitted.repository.append(submitted.next, first.next)).toMatchObject({
@@ -157,7 +157,7 @@ test("同じ版への競合、保存途中の失権、監査無視は全変更�
   )
   expect(
     await f.db
-      .prepare("SELECT count(*) AS total FROM system_work_item_revisions")
+      .prepare("SELECT count(*) AS total FROM task_revisions")
       .first<Record<string, unknown>>(),
   ).toEqual({
     total: 2,
@@ -227,7 +227,7 @@ test("証拠のclaimと添付linkが成果と同時に保存され、部分成�
   )
   await execSql(
     f.db,
-    "CREATE TRIGGER ignore_evidence BEFORE INSERT ON system_work_evidence BEGIN SELECT RAISE(IGNORE); END;",
+    "CREATE TRIGGER ignore_evidence BEFORE INSERT ON task_evidence BEGIN SELECT RAISE(IGNORE); END;",
   )
   expect(await submitted.repository.append(submitted.next, accepted.next)).toMatchObject({
     kind: "invalid",
@@ -245,17 +245,15 @@ test("証拠のclaimと添付linkが成果と同時に保存され、部分成�
     status: "linked",
   })
   expect(
-    await f.db
-      .prepare("SELECT work_item_id FROM system_work_evidence")
-      .first<Record<string, unknown>>(),
+    await f.db.prepare("SELECT work_item_id FROM task_evidence").first<Record<string, unknown>>(),
   ).toEqual({
     work_item_id: f.command.id,
   })
-  await expect(execSql(f.db, "DELETE FROM system_work_evidence")).rejects.toThrow("immutable")
-  await expect(
-    execSql(f.db, "UPDATE system_work_item_revisions SET state='completed'"),
-  ).rejects.toThrow("immutable")
-  await expect(execSql(f.db, "DELETE FROM system_work_items")).rejects.toThrow("immutable")
+  await expect(execSql(f.db, "DELETE FROM task_evidence")).rejects.toThrow("immutable")
+  await expect(execSql(f.db, "UPDATE task_revisions SET state='completed'")).rejects.toThrow(
+    "immutable",
+  )
+  await expect(execSql(f.db, "DELETE FROM tasks")).rejects.toThrow("immutable")
 })
 
 test("現在のpermission、credential、step-upを失った主体を拒否する", async () => {
@@ -330,7 +328,7 @@ test("domainを迂回する直接SQLでも不正な遷移、主体の差替え�
           ?2,?1,?3`)
         .bind(snapshot, JSON.stringify(f.entity.snapshot), Date.parse(corrupted.recordedAt)),
       f.db
-        .prepare(`INSERT INTO system_work_item_revisions (work_item_id,revision,command_id,action,state,actor_account_id,actor_principal_id,
+        .prepare(`INSERT INTO task_revisions (work_item_id,revision,command_id,action,state,actor_account_id,actor_principal_id,
         accountable_account_id,accountable_principal_id,assignee_account_id,assignee_principal_id,recorded_at,snapshot_json,audit_event_id)
         SELECT json_extract(?1,'$.id'),json_extract(?1,'$.revision'),json_extract(?1,'$.commandId'),json_extract(?1,'$.action'),json_extract(?1,'$.state'),
           json_extract(?1,'$.actor.accountId'),json_extract(?1,'$.actor.principalId'),json_extract(?1,'$.accountable.accountId'),json_extract(?1,'$.accountable.principalId'),
@@ -341,7 +339,7 @@ test("domainを迂回する直接SQLでも不正な遷移、主体の差替え�
   }
   expect(
     await f.db
-      .prepare("SELECT count(*) AS total FROM system_work_item_revisions")
+      .prepare("SELECT count(*) AS total FROM task_revisions")
       .first<Record<string, unknown>>(),
   ).toEqual({
     total: 1,

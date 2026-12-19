@@ -8,16 +8,14 @@ import { ReviewError } from "@/contexts/talent/review/domain/errors"
 export class ReviewCycleRepository {
   constructor(private readonly c: ReviewContext) {}
   async find(id: string) {
-    const row = await this.c.env.DB.prepare(
-      "SELECT snapshot_json FROM performance_review_cycles WHERE id = ?",
-    )
+    const row = await this.c.env.DB.prepare("SELECT snapshot_json FROM review_cycles WHERE id = ?")
       .bind(id)
       .first<{ snapshot_json: string }>()
     return row === null ? null : ReviewCycleEntity.create(JSON.parse(row.snapshot_json))
   }
   async list(limit = 50, offset = 0) {
     const rows = await this.c.env.DB.prepare(
-      "SELECT snapshot_json FROM performance_review_cycles ORDER BY created_at DESC, id LIMIT ? OFFSET ?",
+      "SELECT snapshot_json FROM review_cycles ORDER BY created_at DESC, id LIMIT ? OFFSET ?",
     )
       .bind(limit, offset)
       .all<{ snapshot_json: string }>()
@@ -32,7 +30,7 @@ export class ReviewCycleRepository {
     const db = this.c.env.DB
     const prior = await db
       .prepare(
-        "SELECT command_digest, snapshot_json FROM performance_review_cycles WHERE created_by_account_id = ? AND idempotency_key = ?",
+        "SELECT command_digest, snapshot_json FROM review_cycles WHERE created_by_account_id = ? AND idempotency_key = ?",
       )
       .bind(this.c.actor.accountId, command.idempotencyKey)
       .first<{ command_digest: string; snapshot_json: string }>()
@@ -47,7 +45,7 @@ export class ReviewCycleRepository {
         ...guards,
         ...statements,
         db
-          .prepare(`INSERT INTO performance_review_cycles
+          .prepare(`INSERT INTO review_cycles
         (id, snapshot_json, created_by_account_id, idempotency_key, command_digest, reason, created_at)
         VALUES (?, ?, ?, ?, ?, ?, ?)`)
           .bind(
@@ -63,7 +61,7 @@ export class ReviewCycleRepository {
     } catch {
       const replay = await db
         .prepare(
-          "SELECT command_digest, snapshot_json FROM performance_review_cycles WHERE created_by_account_id = ? AND idempotency_key = ?",
+          "SELECT command_digest, snapshot_json FROM review_cycles WHERE created_by_account_id = ? AND idempotency_key = ?",
         )
         .bind(this.c.actor.accountId, command.idempotencyKey)
         .first<{ command_digest: string; snapshot_json: string }>()

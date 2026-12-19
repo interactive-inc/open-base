@@ -7,7 +7,7 @@ import { readCatalogRevisions } from "@/lib/d1/read-catalog-revisions"
 import { saveCatalogRevision } from "@/lib/d1/save-catalog-revision"
 import type { CatalogStorageContext, CatalogQuery } from "@/lib/d1/catalog-storage"
 
-const storage = { table: "asset_catalog_revisions", target: "asset" }
+const storage = { table: "equipment_catalog_revisions", target: "asset" }
 export class AssetRepository {
   constructor(private readonly context: CatalogStorageContext) {}
   list(query: CatalogQuery) {
@@ -26,12 +26,12 @@ export class AssetRepository {
     const [replay, current] = await db.batch<{ snapshot_json: string; revision: number }>([
       db
         .prepare(
-          "SELECT revision,snapshot_json FROM asset_catalog_revisions WHERE actor_account_id=? AND idempotency_key=?",
+          "SELECT revision,snapshot_json FROM equipment_catalog_revisions WHERE actor_account_id=? AND idempotency_key=?",
         )
         .bind(accountId, key),
       db
         .prepare(
-          "SELECT revision,snapshot_json FROM asset_catalog_revisions WHERE record_id=? ORDER BY revision DESC LIMIT 1",
+          "SELECT revision,snapshot_json FROM equipment_catalog_revisions WHERE record_id=? ORDER BY revision DESC LIMIT 1",
         )
         .bind(id),
       ...guards,

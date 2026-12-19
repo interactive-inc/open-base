@@ -10,7 +10,7 @@ type Row = Readonly<{ snapshot_json: string; access_command: string }>
 const visible = `(?1=1 OR (current.accountable_account_id=?2 AND current.accountable_principal_id=?3)
   OR (current.assignee_account_id=?2 AND current.assignee_principal_id=?3)
   OR (json_extract(current.snapshot_json,'$.handover.to.accountId')=?2 AND json_extract(current.snapshot_json,'$.handover.to.principalId')=?3))`
-const latest = `current.revision=(SELECT max(revision) FROM system_work_item_revisions WHERE work_item_id=current.work_item_id)`
+const latest = `current.revision=(SELECT max(revision) FROM task_revisions WHERE work_item_id=current.work_item_id)`
 
 /** 依頼・成果・証拠・監査を同じtransactionで追記し、現在の参加者だけに履歴を開示する。 */
 export class SystemWorkItemRepository {
@@ -28,7 +28,7 @@ export class SystemWorkItemRepository {
 
   prepareReadAssertion(commandId: string): D1PreparedStatement {
     return this.c.env.DB.prepare(`SELECT CASE WHEN EXISTS (
-      SELECT 1 FROM system_work_item_revisions current WHERE ${latest} AND ${visible} AND current.command_id=?4)
+      SELECT 1 FROM task_revisions current WHERE ${latest} AND ${visible} AND current.command_id=?4)
       THEN 1 ELSE json_extract('{}','work_item_read_changed') END AS ok`).bind(
       ...this.parameters(),
       commandId,
@@ -38,7 +38,7 @@ export class SystemWorkItemRepository {
   async findCurrent(id: string) {
     const records = await this.read(
       this.c.env.DB.prepare(`SELECT current.snapshot_json,current.command_id AS access_command
-      FROM system_work_item_revisions current WHERE ${latest} AND ${visible} AND current.work_item_id=?4`).bind(
+      FROM task_revisions current WHERE ${latest} AND ${visible} AND current.work_item_id=?4`).bind(
         ...this.parameters(),
         id,
       ),
@@ -49,7 +49,7 @@ export class SystemWorkItemRepository {
   async findCommand(commandId: string) {
     const records = await this.read(
       this.c.env.DB.prepare(`SELECT previous.snapshot_json,current.command_id AS access_command
-      FROM system_work_item_revisions current JOIN system_work_item_revisions previous ON previous.work_item_id=current.work_item_id
+      FROM task_revisions current JOIN task_revisions previous ON previous.work_item_id=current.work_item_id
       WHERE ${latest} AND ${visible} AND previous.command_id=?4`).bind(
         ...this.parameters(),
         commandId,
@@ -61,7 +61,7 @@ export class SystemWorkItemRepository {
   async list(input: Readonly<{ after: string | null; limit: number }>) {
     return this.read(
       this.c.env.DB.prepare(`SELECT current.snapshot_json,current.command_id AS access_command
-      FROM system_work_item_revisions current WHERE ${latest} AND ${visible} AND (?4 IS NULL OR current.work_item_id>?4)
+      FROM task_revisions current WHERE ${latest} AND ${visible} AND (?4 IS NULL OR current.work_item_id>?4)
       ORDER BY current.work_item_id LIMIT ?5`).bind(...this.parameters(), input.after, input.limit),
     )
   }
@@ -69,7 +69,7 @@ export class SystemWorkItemRepository {
   async history(input: Readonly<{ id: string; after: number; limit: number }>) {
     return this.read(
       this.c.env.DB.prepare(`SELECT previous.snapshot_json,current.command_id AS access_command
-      FROM system_work_item_revisions current JOIN system_work_item_revisions previous ON previous.work_item_id=current.work_item_id
+      FROM task_revisions current JOIN task_revisions previous ON previous.work_item_id=current.work_item_id
       WHERE ${latest} AND ${visible} AND current.work_item_id=?4 AND previous.revision>?5
       ORDER BY previous.revision LIMIT ?6`).bind(
         ...this.parameters(),
@@ -136,7 +136,7 @@ export class SystemWorkItemRepository {
       ]
       if (before === null)
         statements.push(
-          this.c.env.DB.prepare(`INSERT INTO system_work_items
+          this.c.env.DB.prepare(`INSERT INTO tasks
         (id,title,instructions,acceptance_criteria,created_by_account_id,created_by_principal_id,created_at,due_at,previous_revision_id)
         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)`).bind(
             value.id,
@@ -152,7 +152,7 @@ export class SystemWorkItemRepository {
           abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
         )
       statements.push(
-        this.c.env.DB.prepare(`INSERT INTO system_work_item_revisions
+        this.c.env.DB.prepare(`INSERT INTO task_revisions
         (id,work_item_id,revision,command_id,action,state,actor_account_id,actor_principal_id,accountable_account_id,accountable_principal_id,
           assignee_account_id,assignee_principal_id,recorded_at,snapshot_json,audit_event_id)
         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)`).bind(

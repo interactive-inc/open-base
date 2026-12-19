@@ -1,21 +1,21 @@
 import {
-  appEvents,
-  appAuditQueue,
-  appAuditVerification,
-  appHistoryExceptions,
-  appExceptionActions,
-  appAuditReceipts,
-  appAgentGrants,
-  appAgentRevocations,
-  appMigrationRows,
-  appVersions,
-  appPublications,
-  appFields,
-  appRecords,
-  appValues,
-  appRecordLinks,
-  appEmployeeLinks,
-} from "@/database/schema/app/collection/apps"
+  collectionEvents,
+  collectionAuditQueue,
+  collectionAuditVerification,
+  collectionHistoryExceptions,
+  collectionExceptionActions,
+  collectionAuditReceipts,
+  collectionAgentGrants,
+  collectionAgentRevocations,
+  collectionMigrationRows,
+  collectionVersions,
+  collectionPublications,
+  collectionFields,
+  collectionRecords,
+  collectionValues,
+  collectionRecordLinks,
+  collectionEmployeeLinks,
+} from "@/database/schema/app/collection/collections"
 import { companyWorkforceConnectionCompletions } from "@/database/schema/company/workforce/connections"
 import { companyCalendarDays } from "@/database/schema/company/workforce/calendar"
 import {
@@ -23,28 +23,25 @@ import {
   companyAuditEventAppends,
 } from "@/database/schema/company/audit/audit-appends"
 import { offeringCatalogRevisions } from "@/database/schema/catalog/offering/offerings"
-import { customerCatalogRevisions } from "@/database/schema/party/counterparty/customers"
+import { counterpartyCatalogRevisions } from "@/database/schema/party/counterparty/counterparties"
 import { contactCatalogRevisions } from "@/database/schema/party/contact/contacts"
-import { responseCatalogRevisions } from "@/database/schema/talent/survey/responses"
+import { surveyResponseCatalogRevisions } from "@/database/schema/talent/survey/responses"
 import { surveyCatalogRevisions } from "@/database/schema/talent/survey/surveys"
 import { meetingCatalogRevisions } from "@/database/schema/talent/meeting/meetings"
 import { developmentCatalogRevisions } from "@/database/schema/talent/development/development"
-import { articleCatalogRevisions } from "@/database/schema/knowledge/document/library"
+import { documentCatalogRevisions } from "@/database/schema/knowledge/document/documents"
 import { leaveCatalogRevisions } from "@/database/schema/attendance/leave/leave"
 import { scheduleCatalogRevisions } from "@/database/schema/attendance/schedule/schedules"
 import { shiftCatalogRevisions } from "@/database/schema/attendance/shift/shifts"
-import { assetCatalogRevisions } from "@/database/schema/asset/equipment/inventory"
+import { equipmentCatalogRevisions } from "@/database/schema/asset/equipment/equipment"
 import { bookingCatalogRevisions } from "@/database/schema/asset/booking/bookings"
 import { recognitionCatalogRevisions } from "@/database/schema/talent/recognition/recognition"
 import { orderCatalogRevisions } from "@/database/schema/commerce/order/orders"
 import { quotationCatalogRevisions } from "@/database/schema/commerce/quotation/quotations"
 import { activityCatalogRevisions } from "@/database/schema/commerce/activity/activities"
 import { opportunityCatalogRevisions } from "@/database/schema/commerce/opportunity/opportunities"
-import {
-  clientProjectRecords,
-  clientProjectRevisions,
-} from "@/database/schema/work/project/projects"
-import { workExecutionDefinitions, workExecutionRuns } from "@/database/schema/work/routine/work"
+import { projectRecords, projectRevisions } from "@/database/schema/work/project/projects"
+import { routineDefinitions, routineRuns } from "@/database/schema/work/routine/routines"
 import { employmentPeriodVersions } from "@/database/schema/company/employment/employment-periods"
 import { employments, employmentAttributes } from "@/database/schema/company/employment/employment"
 import { organizationLifecycleState } from "@/database/schema/company/organization/lifecycle"
@@ -102,11 +99,7 @@ import {
   companyProfileChangeReceipts,
 } from "@/database/schema/company/organization/receipts"
 import { employees } from "@/database/schema/company/workforce/employee"
-import {
-  systemWorkItems,
-  systemWorkItemRevisions,
-  systemWorkEvidence,
-} from "@/database/schema/work/task/system-work-item"
+import { tasks, taskRevisions, taskEvidence } from "@/database/schema/work/task/tasks"
 import {
   systemAttachments,
   systemAttachmentPreservations,
@@ -193,48 +186,48 @@ import * as systemRelations from "@/database/relations/system"
 import * as companyRelations from "@/database/relations/company"
 
 export const schema = {
-  appEvents,
-  appAuditQueue,
-  appAuditVerification,
-  appHistoryExceptions,
-  appExceptionActions,
-  appAuditReceipts,
-  appAgentGrants,
-  appAgentRevocations,
-  appMigrationRows,
-  appVersions,
-  appPublications,
-  appFields,
-  appRecords,
-  appValues,
-  appRecordLinks,
-  appEmployeeLinks,
+  collectionEvents,
+  collectionAuditQueue,
+  collectionAuditVerification,
+  collectionHistoryExceptions,
+  collectionExceptionActions,
+  collectionAuditReceipts,
+  collectionAgentGrants,
+  collectionAgentRevocations,
+  collectionMigrationRows,
+  collectionVersions,
+  collectionPublications,
+  collectionFields,
+  collectionRecords,
+  collectionValues,
+  collectionRecordLinks,
+  collectionEmployeeLinks,
   companyWorkforceConnectionCompletions,
   companyCalendarDays,
   companyAuditAppendGuard,
   companyAuditEventAppends,
   offeringCatalogRevisions,
-  customerCatalogRevisions,
+  counterpartyCatalogRevisions,
   contactCatalogRevisions,
-  responseCatalogRevisions,
+  surveyResponseCatalogRevisions,
   surveyCatalogRevisions,
   meetingCatalogRevisions,
   developmentCatalogRevisions,
-  articleCatalogRevisions,
+  documentCatalogRevisions,
   leaveCatalogRevisions,
   scheduleCatalogRevisions,
   shiftCatalogRevisions,
-  assetCatalogRevisions,
+  equipmentCatalogRevisions,
   bookingCatalogRevisions,
   recognitionCatalogRevisions,
   orderCatalogRevisions,
   quotationCatalogRevisions,
   activityCatalogRevisions,
   opportunityCatalogRevisions,
-  clientProjectRecords,
-  clientProjectRevisions,
-  workExecutionDefinitions,
-  workExecutionRuns,
+  projectRecords,
+  projectRevisions,
+  routineDefinitions,
+  routineRuns,
   employmentPeriodVersions,
   employments,
   employmentAttributes,
@@ -275,9 +268,9 @@ export const schema = {
   companyProfileChangeReceipts,
   companyDefinitionResourceAdoptions,
   employees,
-  systemWorkItems,
-  systemWorkItemRevisions,
-  systemWorkEvidence,
+  tasks,
+  taskRevisions,
+  taskEvidence,
   systemAttachments,
   systemAttachmentPreservations,
   systemAuditEvents,

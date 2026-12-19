@@ -13,8 +13,8 @@ import { systemAuditEvents } from "@/database/schema/system/audit/audit"
 import { systemPrincipals } from "@/database/schema/system/identity/system-principal"
 import { systemAttachments } from "@/database/schema/system/attachment/system-attachment"
 
-export const systemWorkItems = sqliteTable(
-  "system_work_items",
+export const tasks = sqliteTable(
+  "tasks",
   {
     id: text("id").primaryKey().notNull(),
     title: text("title").notNull(),
@@ -29,7 +29,7 @@ export const systemWorkItems = sqliteTable(
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     dueAt: integer("due_at", { mode: "timestamp_ms" }),
     previousRevisionId: text("previous_revision_id").references(
-      (): AnySQLiteColumn => systemWorkItemRevisions.commandId,
+      (): AnySQLiteColumn => taskRevisions.commandId,
       { onDelete: "restrict" },
     ),
   },
@@ -51,13 +51,13 @@ export const systemWorkItems = sqliteTable(
   ],
 )
 
-export const systemWorkItemRevisions = sqliteTable(
-  "system_work_item_revisions",
+export const taskRevisions = sqliteTable(
+  "task_revisions",
   {
     id: text("id").primaryKey().notNull(),
     workItemId: text("work_item_id")
       .notNull()
-      .references(() => systemWorkItems.id, { onDelete: "restrict" }),
+      .references(() => tasks.id, { onDelete: "restrict" }),
     revision: integer("revision").notNull(),
     commandId: text("command_id").notNull().unique(),
     action: text("action", {
@@ -103,16 +103,8 @@ export const systemWorkItemRevisions = sqliteTable(
   },
   (table) => [
     unique().on(table.workItemId, table.revision),
-    index("system_work_items_accountable_idx").on(
-      table.accountableAccountId,
-      table.workItemId,
-      table.revision,
-    ),
-    index("system_work_items_assignee_idx").on(
-      table.assigneeAccountId,
-      table.workItemId,
-      table.revision,
-    ),
+    index("tasks_accountable_idx").on(table.accountableAccountId, table.workItemId, table.revision),
+    index("tasks_assignee_idx").on(table.assigneeAccountId, table.workItemId, table.revision),
     check(
       "system_work_item_revisions_revision",
       sql`${table.revision} BETWEEN 1 AND 9007199254740991`,
@@ -125,8 +117,8 @@ export const systemWorkItemRevisions = sqliteTable(
   ],
 )
 
-export const systemWorkEvidence = sqliteTable(
-  "system_work_evidence",
+export const taskEvidence = sqliteTable(
+  "task_evidence",
   {
     attachmentId: text("attachment_id")
       .primaryKey()
@@ -134,18 +126,18 @@ export const systemWorkEvidence = sqliteTable(
       .references(() => systemAttachments.id, { onDelete: "restrict" }),
     workItemId: text("work_item_id")
       .notNull()
-      .references(() => systemWorkItems.id, { onDelete: "restrict" }),
+      .references(() => tasks.id, { onDelete: "restrict" }),
     plaintextSha256: text("plaintext_sha256").notNull(),
     submittedByAccountId: text("submitted_by_account_id")
       .notNull()
       .references(() => systemAccounts.id, { onDelete: "restrict" }),
     commandId: text("command_id")
       .notNull()
-      .references(() => systemWorkItemRevisions.commandId, { onDelete: "restrict" }),
+      .references(() => taskRevisions.commandId, { onDelete: "restrict" }),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   },
   (table) => [
-    index("system_work_evidence_work_idx").on(table.workItemId, table.attachmentId),
+    index("task_evidence_work_idx").on(table.workItemId, table.attachmentId),
     check(
       "system_work_evidence_digest",
       sql`length(${table.plaintextSha256})=64 AND ${table.plaintextSha256} NOT GLOB '*[^0-9a-f]*'`,
@@ -154,4 +146,4 @@ export const systemWorkEvidence = sqliteTable(
   ],
 )
 
-export const systemWorkItemSchema = { systemWorkItems, systemWorkItemRevisions, systemWorkEvidence }
+export const systemWorkItemSchema = { tasks, taskRevisions, taskEvidence }

@@ -27,10 +27,10 @@ export class WorkExecutionRepository {
   async definitions(query: z.infer<typeof definitionQuery>) {
     const statement = this.c.database
       .prepare(`
-      SELECT id, revision, snapshot_json, recorded_at FROM work_execution_definitions definition
+      SELECT id, revision, snapshot_json, recorded_at FROM routine_definitions definition
       WHERE (?1 IS NULL OR slug = ?1)
         AND (?2 IS NULL OR EXISTS (SELECT 1 FROM json_each(snapshot_json, '$.tags') WHERE value = ?2))
-        AND revision = coalesce(?5, (SELECT max(latest.revision) FROM work_execution_definitions latest WHERE latest.slug = definition.slug))
+        AND revision = coalesce(?5, (SELECT max(latest.revision) FROM routine_definitions latest WHERE latest.slug = definition.slug))
       ORDER BY slug LIMIT ?3 OFFSET ?4
     `)
       .bind(
@@ -47,7 +47,7 @@ export class WorkExecutionRepository {
     const statement = this.c.database
       .prepare(`
       SELECT run.agent_id, run.reporter_account_id, run.definition_id, run.received_at, run.snapshot_json, definition.owner_employee_id
-      FROM work_execution_runs run JOIN work_execution_definitions definition
+      FROM routine_runs run JOIN routine_definitions definition
         ON definition.id = run.definition_id AND definition.revision = run.definition_revision
       WHERE (?1 IS NULL OR definition.slug = ?1) AND (?2 IS NULL OR run.agent_id = ?2)
         AND (?3 IS NULL OR EXISTS (SELECT 1 FROM json_each(definition.snapshot_json, '$.tags') WHERE value = ?3))
@@ -76,8 +76,8 @@ export class WorkExecutionRepository {
     const id = crypto.randomUUID()
     const write = db
       .prepare(`
-      INSERT INTO work_execution_definitions (id, slug, revision, agent_id, owner_employee_id, status, snapshot_json, actor_account_id, recorded_at)
-      VALUES (coalesce((SELECT id FROM work_execution_definitions WHERE slug = ?1 AND revision = 1), ?2),
+      INSERT INTO routine_definitions (id, slug, revision, agent_id, owner_employee_id, status, snapshot_json, actor_account_id, recorded_at)
+      VALUES (coalesce((SELECT id FROM routine_definitions WHERE slug = ?1 AND revision = 1), ?2),
         ?1, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
     `)
       .bind(
@@ -93,7 +93,7 @@ export class WorkExecutionRepository {
       )
     const replay = db
       .prepare(`
-      SELECT id, revision, snapshot_json FROM work_execution_definitions
+      SELECT id, revision, snapshot_json FROM routine_definitions
       WHERE slug = ? AND revision = ? AND actor_account_id = ?
     `)
       .bind(input.slug, revision, this.c.accountId)
@@ -110,18 +110,18 @@ export class WorkExecutionRepository {
     const snapshot = JSON.stringify(input)
     const write = db
       .prepare(`
-      INSERT INTO work_execution_runs (reporter_account_id, agent_id, id, definition_id, definition_revision, snapshot_json, received_at)
+      INSERT INTO routine_runs (reporter_account_id, agent_id, id, definition_id, definition_revision, snapshot_json, received_at)
       VALUES (
         ?1,
         CASE WHEN ?8 = 1 THEN (SELECT principal.id FROM system_principals principal
           WHERE principal.account_id = ?1 AND principal.kind = 'agent') END,
         ?2,
-        (SELECT definition.id FROM work_execution_definitions definition
+        (SELECT definition.id FROM routine_definitions definition
          WHERE definition.slug = ?3 AND definition.revision = ?4 AND definition.status = 'active'
            AND (?8 = 0 OR EXISTS (SELECT 1 FROM system_principals principal
              WHERE principal.id = definition.agent_id AND principal.account_id = ?1 AND principal.kind = 'agent'))
-           AND NOT EXISTS (SELECT 1 FROM work_execution_definitions later WHERE later.slug = ?3 AND later.revision > ?4)
-           AND (?7 IS NULL OR EXISTS (SELECT 1 FROM work_execution_runs prior
+           AND NOT EXISTS (SELECT 1 FROM routine_definitions later WHERE later.slug = ?3 AND later.revision > ?4)
+           AND (?7 IS NULL OR EXISTS (SELECT 1 FROM routine_runs prior
              WHERE prior.id = ?7 AND prior.reporter_account_id = ?1 AND prior.definition_id = definition.id))),
         ?4, ?5, ?6)
     `)
@@ -137,7 +137,7 @@ export class WorkExecutionRepository {
       )
     const replay = db
       .prepare(`
-      SELECT run.id, run.definition_revision AS revision, run.snapshot_json FROM work_execution_runs run
+      SELECT run.id, run.definition_revision AS revision, run.snapshot_json FROM routine_runs run
       WHERE run.reporter_account_id = ? AND run.id = ?
     `)
       .bind(this.c.accountId, input.id)
@@ -157,11 +157,11 @@ export class WorkExecutionRepository {
     const db = this.c.database
     const remove = db
       .prepare(`
-      DELETE FROM work_execution_definitions
+      DELETE FROM routine_definitions
       WHERE slug = ?1
-        AND (SELECT max(latest.revision) FROM work_execution_definitions latest WHERE latest.slug = ?1) = ?2
-        AND NOT EXISTS (SELECT 1 FROM work_execution_runs run
-          WHERE run.definition_id = work_execution_definitions.id)
+        AND (SELECT max(latest.revision) FROM routine_definitions latest WHERE latest.slug = ?1) = ?2
+        AND NOT EXISTS (SELECT 1 FROM routine_runs run
+          WHERE run.definition_id = routine_definitions.id)
     `)
       .bind(slug, expectedRevision)
     const results = await db.batch([
@@ -179,9 +179,9 @@ export class WorkExecutionRepository {
     const [state] = await db.batch<{ revision: number | null; runs: number }>([
       db
         .prepare(`
-        SELECT (SELECT max(revision) FROM work_execution_definitions WHERE slug = ?1) AS revision,
-          (SELECT count(*) FROM work_execution_runs run WHERE run.definition_id IN
-            (SELECT id FROM work_execution_definitions WHERE slug = ?1)) AS runs
+        SELECT (SELECT max(revision) FROM routine_definitions WHERE slug = ?1) AS revision,
+          (SELECT count(*) FROM routine_runs run WHERE run.definition_id IN
+            (SELECT id FROM routine_definitions WHERE slug = ?1)) AS runs
       `)
         .bind(slug),
       ...this.c.guards,

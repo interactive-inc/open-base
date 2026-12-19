@@ -61,7 +61,7 @@ const fixtures: Readonly<Record<string, readonly string[]>> = {
   "system-record-source-retirement.sql": [
     "database/schema/system/record/system-record-source-retirement.sql",
   ],
-  "system-work-item.sql": ["database/schema/work/task/system-work-item.sql"],
+  "tasks.sql": ["database/schema/work/task/tasks.sql"],
   "system-workflow.sql": ["database/schema/system/workflow/system-workflow.sql"],
 }
 

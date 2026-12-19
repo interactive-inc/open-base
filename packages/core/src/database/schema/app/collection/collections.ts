@@ -17,8 +17,8 @@ import { companyOrganizations } from "@/database/schema/company/revision/journal
 import { employees } from "@/database/schema/company/workforce/employee"
 import { systemAccounts } from "@/database/schema/system/identity/system-core"
 
-export const appEvents = sqliteTable(
-  "app_events",
+export const collectionEvents = sqliteTable(
+  "collection_events",
   {
     organizationId: text("organization_id").notNull(),
     appId: text("app_id").notNull(),
@@ -37,12 +37,12 @@ export const appEvents = sqliteTable(
     primaryKey({ columns: [t.organizationId, t.appId, t.sequence] }),
     foreignKey({ columns: [t.organizationId], foreignColumns: [companyOrganizations.id] }),
     foreignKey({ columns: [t.actorAccountId], foreignColumns: [systemAccounts.id] }),
-    uniqueIndex("app_events_unique_command").on(t.organizationId, t.appId, t.commandId),
+    uniqueIndex("collection_events_unique_command").on(t.organizationId, t.appId, t.commandId),
   ],
 )
 
-export const appVersions = sqliteTable(
-  "app_versions",
+export const collectionVersions = sqliteTable(
+  "collection_versions",
   {
     organizationId: text("organization_id").notNull(),
     appId: text("app_id").notNull(),
@@ -54,13 +54,17 @@ export const appVersions = sqliteTable(
     primaryKey({ columns: [t.organizationId, t.appId, t.version] }),
     foreignKey({
       columns: [t.organizationId, t.appId, t.sequence],
-      foreignColumns: [appEvents.organizationId, appEvents.appId, appEvents.sequence],
+      foreignColumns: [
+        collectionEvents.organizationId,
+        collectionEvents.appId,
+        collectionEvents.sequence,
+      ],
     }),
   ],
 )
 
-export const appPublications = sqliteTable(
-  "app_publications",
+export const collectionPublications = sqliteTable(
+  "collection_publications",
   {
     organizationId: text("organization_id").notNull(),
     appId: text("app_id").notNull(),
@@ -71,17 +75,25 @@ export const appPublications = sqliteTable(
     primaryKey({ columns: [t.organizationId, t.appId, t.version] }),
     foreignKey({
       columns: [t.organizationId, t.appId, t.sequence],
-      foreignColumns: [appEvents.organizationId, appEvents.appId, appEvents.sequence],
+      foreignColumns: [
+        collectionEvents.organizationId,
+        collectionEvents.appId,
+        collectionEvents.sequence,
+      ],
     }),
     foreignKey({
       columns: [t.organizationId, t.appId, t.version],
-      foreignColumns: [appVersions.organizationId, appVersions.appId, appVersions.version],
+      foreignColumns: [
+        collectionVersions.organizationId,
+        collectionVersions.appId,
+        collectionVersions.version,
+      ],
     }),
   ],
 )
 
-export const appFields = sqliteTable(
-  "app_fields",
+export const collectionFields = sqliteTable(
+  "collection_fields",
   {
     organizationId: text("organization_id").notNull(),
     appId: text("app_id").notNull(),
@@ -96,13 +108,17 @@ export const appFields = sqliteTable(
     primaryKey({ columns: [t.organizationId, t.appId, t.collectionId, t.version, t.fieldId] }),
     foreignKey({
       columns: [t.organizationId, t.appId, t.version],
-      foreignColumns: [appVersions.organizationId, appVersions.appId, appVersions.version],
+      foreignColumns: [
+        collectionVersions.organizationId,
+        collectionVersions.appId,
+        collectionVersions.version,
+      ],
     }),
   ],
 )
 
-export const appRecords = sqliteTable(
-  "app_records",
+export const collectionRecords = sqliteTable(
+  "collection_records",
   {
     organizationId: text("organization_id").notNull(),
     appId: text("app_id").notNull(),
@@ -121,18 +137,22 @@ export const appRecords = sqliteTable(
     primaryKey({ columns: [t.organizationId, t.appId, t.collectionId, t.recordId] }),
     foreignKey({
       columns: [t.organizationId, t.appId, t.sequence],
-      foreignColumns: [appEvents.organizationId, appEvents.appId, appEvents.sequence],
+      foreignColumns: [
+        collectionEvents.organizationId,
+        collectionEvents.appId,
+        collectionEvents.sequence,
+      ],
     }),
     foreignKey({
       columns: [t.organizationId, t.appId, t.version],
       foreignColumns: [
-        appPublications.organizationId,
-        appPublications.appId,
-        appPublications.version,
+        collectionPublications.organizationId,
+        collectionPublications.appId,
+        collectionPublications.version,
       ],
     }),
     foreignKey({ columns: [t.ownerId], foreignColumns: [employees.id] }),
-    index("app_records_owner").on(
+    index("collection_records_owner").on(
       t.organizationId,
       t.appId,
       t.collectionId,
@@ -140,7 +160,7 @@ export const appRecords = sqliteTable(
       t.state,
       t.recordId,
     ),
-    uniqueIndex("app_records_unique_version").on(
+    uniqueIndex("collection_records_unique_version").on(
       t.organizationId,
       t.appId,
       t.collectionId,
@@ -150,8 +170,8 @@ export const appRecords = sqliteTable(
   ],
 )
 
-export const appValues = sqliteTable(
-  "app_values",
+export const collectionValues = sqliteTable(
+  "collection_values",
   {
     organizationId: text("organization_id").notNull(),
     appId: text("app_id").notNull(),
@@ -170,38 +190,38 @@ export const appValues = sqliteTable(
     foreignKey({
       columns: [t.organizationId, t.appId, t.collectionId, t.recordId, t.version],
       foreignColumns: [
-        appRecords.organizationId,
-        appRecords.appId,
-        appRecords.collectionId,
-        appRecords.recordId,
-        appRecords.version,
+        collectionRecords.organizationId,
+        collectionRecords.appId,
+        collectionRecords.collectionId,
+        collectionRecords.recordId,
+        collectionRecords.version,
       ],
     }),
     foreignKey({
       columns: [t.organizationId, t.appId, t.collectionId, t.version, t.fieldId],
       foreignColumns: [
-        appFields.organizationId,
-        appFields.appId,
-        appFields.collectionId,
-        appFields.version,
-        appFields.fieldId,
+        collectionFields.organizationId,
+        collectionFields.appId,
+        collectionFields.collectionId,
+        collectionFields.version,
+        collectionFields.fieldId,
       ],
     }),
-    uniqueIndex("app_values_unique_claim").on(
+    uniqueIndex("collection_values_unique_claim").on(
       t.organizationId,
       t.appId,
       t.collectionId,
       t.fieldId,
       t.claim,
     ),
-    uniqueIndex("app_values_lookup").on(
+    uniqueIndex("collection_values_lookup").on(
       t.organizationId,
       t.appId,
       t.collectionId,
       t.recordId,
       t.fieldId,
     ),
-    index("app_values_text").on(
+    index("collection_values_text").on(
       t.organizationId,
       t.appId,
       t.collectionId,
@@ -209,7 +229,7 @@ export const appValues = sqliteTable(
       t.scalar,
       t.recordId,
     ),
-    index("app_values_number").on(
+    index("collection_values_number").on(
       t.organizationId,
       t.appId,
       t.collectionId,
@@ -220,8 +240,8 @@ export const appValues = sqliteTable(
   ],
 )
 
-export const appRecordLinks = sqliteTable(
-  "app_record_links",
+export const collectionRecordLinks = sqliteTable(
+  "collection_record_links",
   {
     organizationId: text("organization_id").notNull(),
     appId: text("app_id").notNull(),
@@ -248,33 +268,33 @@ export const appRecordLinks = sqliteTable(
     foreignKey({
       columns: [t.organizationId, t.appId, t.collectionId, t.recordId, t.version],
       foreignColumns: [
-        appRecords.organizationId,
-        appRecords.appId,
-        appRecords.collectionId,
-        appRecords.recordId,
-        appRecords.version,
+        collectionRecords.organizationId,
+        collectionRecords.appId,
+        collectionRecords.collectionId,
+        collectionRecords.recordId,
+        collectionRecords.version,
       ],
     }),
     foreignKey({
       columns: [t.organizationId, t.appId, t.collectionId, t.version, t.fieldId],
       foreignColumns: [
-        appFields.organizationId,
-        appFields.appId,
-        appFields.collectionId,
-        appFields.version,
-        appFields.fieldId,
+        collectionFields.organizationId,
+        collectionFields.appId,
+        collectionFields.collectionId,
+        collectionFields.version,
+        collectionFields.fieldId,
       ],
     }),
     foreignKey({
       columns: [t.organizationId, t.appId, t.targetId, t.targetRecordId],
       foreignColumns: [
-        appRecords.organizationId,
-        appRecords.appId,
-        appRecords.collectionId,
-        appRecords.recordId,
+        collectionRecords.organizationId,
+        collectionRecords.appId,
+        collectionRecords.collectionId,
+        collectionRecords.recordId,
       ],
     }),
-    uniqueIndex("app_record_links_unique_target").on(
+    uniqueIndex("collection_record_links_unique_target").on(
       t.organizationId,
       t.appId,
       t.collectionId,
@@ -283,7 +303,7 @@ export const appRecordLinks = sqliteTable(
       t.fieldId,
       t.targetRecordId,
     ),
-    index("app_record_links_reverse").on(
+    index("collection_record_links_reverse").on(
       t.organizationId,
       t.appId,
       t.targetId,
@@ -294,8 +314,8 @@ export const appRecordLinks = sqliteTable(
   ],
 )
 
-export const appEmployeeLinks = sqliteTable(
-  "app_employee_links",
+export const collectionEmployeeLinks = sqliteTable(
+  "collection_employee_links",
   {
     organizationId: text("organization_id").notNull(),
     appId: text("app_id").notNull(),
@@ -321,25 +341,25 @@ export const appEmployeeLinks = sqliteTable(
     foreignKey({
       columns: [t.organizationId, t.appId, t.collectionId, t.recordId, t.version],
       foreignColumns: [
-        appRecords.organizationId,
-        appRecords.appId,
-        appRecords.collectionId,
-        appRecords.recordId,
-        appRecords.version,
+        collectionRecords.organizationId,
+        collectionRecords.appId,
+        collectionRecords.collectionId,
+        collectionRecords.recordId,
+        collectionRecords.version,
       ],
     }),
     foreignKey({
       columns: [t.organizationId, t.appId, t.collectionId, t.version, t.fieldId],
       foreignColumns: [
-        appFields.organizationId,
-        appFields.appId,
-        appFields.collectionId,
-        appFields.version,
-        appFields.fieldId,
+        collectionFields.organizationId,
+        collectionFields.appId,
+        collectionFields.collectionId,
+        collectionFields.version,
+        collectionFields.fieldId,
       ],
     }),
     foreignKey({ columns: [t.employeeId], foreignColumns: [employees.id] }),
-    uniqueIndex("app_employee_links_unique_target").on(
+    uniqueIndex("collection_employee_links_unique_target").on(
       t.organizationId,
       t.appId,
       t.collectionId,
@@ -348,7 +368,7 @@ export const appEmployeeLinks = sqliteTable(
       t.fieldId,
       t.employeeId,
     ),
-    index("app_employee_links_reverse").on(
+    index("collection_employee_links_reverse").on(
       t.organizationId,
       t.appId,
       t.employeeId,
@@ -358,8 +378,8 @@ export const appEmployeeLinks = sqliteTable(
   ],
 )
 
-export const appMigrationRows = sqliteTable(
-  "app_migration_rows",
+export const collectionMigrationRows = sqliteTable(
+  "collection_migration_rows",
   {
     organizationId: text("organization_id").notNull(),
     appId: text("app_id").notNull(),
@@ -372,13 +392,17 @@ export const appMigrationRows = sqliteTable(
     primaryKey({ columns: [t.organizationId, t.appId, t.collectionId, t.recordId, t.sequence] }),
     foreignKey({
       columns: [t.organizationId, t.appId, t.sequence],
-      foreignColumns: [appEvents.organizationId, appEvents.appId, appEvents.sequence],
+      foreignColumns: [
+        collectionEvents.organizationId,
+        collectionEvents.appId,
+        collectionEvents.sequence,
+      ],
     }),
   ],
 )
 
-export const appAgentGrants = sqliteTable(
-  "app_agent_grants",
+export const collectionAgentGrants = sqliteTable(
+  "collection_agent_grants",
   {
     id: text("id").primaryKey(),
     organizationId: text("organization_id").notNull(),
@@ -410,17 +434,17 @@ export const appAgentGrants = sqliteTable(
     foreignKey({
       columns: [t.organizationId, t.appId, t.version],
       foreignColumns: [
-        appPublications.organizationId,
-        appPublications.appId,
-        appPublications.version,
+        collectionPublications.organizationId,
+        collectionPublications.appId,
+        collectionPublications.version,
       ],
     }),
   ],
 )
-export const appAgentRevocations = sqliteTable("app_agent_revocations", {
+export const collectionAgentRevocations = sqliteTable("collection_agent_revocations", {
   grantId: text("grant_id")
     .primaryKey()
-    .references(() => appAgentGrants.id),
+    .references(() => collectionAgentGrants.id),
   actorId: text("actor_id")
     .notNull()
     .references(() => systemAccounts.id),
@@ -428,7 +452,7 @@ export const appAgentRevocations = sqliteTable("app_agent_revocations", {
   revokedAt: integer("revoked_at").notNull(),
 })
 
-export const appAuditQueue = sqliteTable("app_audit_queue", {
+export const collectionAuditQueue = sqliteTable("collection_audit_queue", {
   sequence: integer("sequence").primaryKey({ autoIncrement: true }),
   eventId: text("event_id")
     .notNull()
@@ -437,17 +461,17 @@ export const appAuditQueue = sqliteTable("app_audit_queue", {
   envelope: text("envelope").notNull(),
   queuedAt: integer("queued_at").notNull(),
 })
-export const appAuditReceipts = sqliteTable("app_audit_receipts", {
+export const collectionAuditReceipts = sqliteTable("collection_audit_receipts", {
   sequence: integer("sequence")
     .primaryKey()
-    .references(() => appAuditQueue.sequence),
+    .references(() => collectionAuditQueue.sequence),
   digest: text("digest").notNull(),
   signature: text("signature").notNull(),
   receivedAt: integer("received_at").notNull(),
 })
 
-export const appHistoryExceptions = sqliteTable(
-  "app_history_exceptions",
+export const collectionHistoryExceptions = sqliteTable(
+  "collection_history_exceptions",
   {
     id: text("id").primaryKey(),
     organizationId: text("organization_id").notNull(),
@@ -467,28 +491,32 @@ export const appHistoryExceptions = sqliteTable(
     expiresAt: integer("expires_at").notNull(),
   },
   (t) => [
-    index("app_history_exceptions_expiry").on(t.expiresAt, t.id),
+    index("collection_history_exceptions_expiry").on(t.expiresAt, t.id),
     foreignKey({
       columns: [t.organizationId, t.appId, t.collectionId, t.recordId],
       foreignColumns: [
-        appRecords.organizationId,
-        appRecords.appId,
-        appRecords.collectionId,
-        appRecords.recordId,
+        collectionRecords.organizationId,
+        collectionRecords.appId,
+        collectionRecords.collectionId,
+        collectionRecords.recordId,
       ],
     }),
     foreignKey({
       columns: [t.organizationId, t.appId, t.recordSequence],
-      foreignColumns: [appEvents.organizationId, appEvents.appId, appEvents.sequence],
+      foreignColumns: [
+        collectionEvents.organizationId,
+        collectionEvents.appId,
+        collectionEvents.sequence,
+      ],
     }),
   ],
 )
-export const appExceptionActions = sqliteTable(
-  "app_exception_actions",
+export const collectionExceptionActions = sqliteTable(
+  "collection_exception_actions",
   {
     exceptionId: text("exception_id")
       .notNull()
-      .references(() => appHistoryExceptions.id),
+      .references(() => collectionHistoryExceptions.id),
     action: text("action").notNull(),
     actor: text("actor")
       .notNull()
@@ -498,7 +526,7 @@ export const appExceptionActions = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.exceptionId, t.action] })],
 )
-export const appAuditVerification = sqliteTable("app_audit_verification", {
+export const collectionAuditVerification = sqliteTable("collection_audit_verification", {
   id: integer("id").primaryKey(),
   cursor: integer("cursor").notNull(),
   highWater: integer("high_water").notNull(),

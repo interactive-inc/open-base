@@ -3,8 +3,8 @@ import { systemAccounts } from "@/database/schema/system/identity/system-core"
 import { systemPrincipals } from "@/database/schema/system/identity/system-principal"
 import { employees } from "@/database/schema/company/workforce/employee"
 
-export const workExecutionDefinitions = sqliteTable(
-  "work_execution_definitions",
+export const routineDefinitions = sqliteTable(
+  "routine_definitions",
   {
     id: text("id").notNull(),
     slug: text("slug").notNull(),
@@ -23,8 +23,8 @@ export const workExecutionDefinitions = sqliteTable(
   (t) => [primaryKey({ columns: [t.slug, t.revision] }), unique().on(t.id, t.revision)],
 )
 
-export const workExecutionRuns = sqliteTable(
-  "work_execution_runs",
+export const routineRuns = sqliteTable(
+  "routine_runs",
   {
     reporterAccountId: text("reporter_account_id")
       .notNull()
@@ -40,7 +40,7 @@ export const workExecutionRuns = sqliteTable(
     primaryKey({ columns: [t.reporterAccountId, t.id] }),
     foreignKey({
       columns: [t.definitionId, t.definitionRevision],
-      foreignColumns: [workExecutionDefinitions.id, workExecutionDefinitions.revision],
+      foreignColumns: [routineDefinitions.id, routineDefinitions.revision],
     }),
   ],
 )

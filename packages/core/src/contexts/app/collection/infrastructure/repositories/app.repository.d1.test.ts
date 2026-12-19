@@ -139,7 +139,7 @@ test("同時貸出と再送は一件だけ確定し、古い返却で新しい�
   expect(await loan("next")).toMatchObject({ sequence: 6 })
   expect(await close()).toMatchObject({ sequence: 5, replayed: true })
   expect(await loan("another")).toBe("conflict")
-  expect(await database.prepare("SELECT count(*) FROM app_events").first("count(*)")).toBe(6)
+  expect(await database.prepare("SELECT count(*) FROM collection_events").first("count(*)")).toBe(6)
 }, 30000)
 
 test("既存の蔵書を残して出版社を追加し、検索と非公開列の制限を適用する", async () => {
@@ -534,5 +534,7 @@ test("監査を用意できない照会や書き込みは成功させない", as
   }
   const rejected = await change.execute(command).catch((error: unknown) => error)
   expect(rejected).toBeInstanceOf(Error)
-  expect(await database.prepare("SELECT count(*) AS n FROM app_records").first<number>("n")).toBe(0)
+  expect(
+    await database.prepare("SELECT count(*) AS n FROM collection_records").first<number>("n"),
+  ).toBe(0)
 })

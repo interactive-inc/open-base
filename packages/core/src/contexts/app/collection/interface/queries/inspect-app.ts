@@ -38,7 +38,7 @@ export async function inspectApplication(c: Context, query: z.infer<typeof inspe
     if (!actor.canManage) return "forbidden"
     const history = database
       .prepare(`SELECT e.sequence,e.command_id,e.actor_json,e.reason,e.action,e.recorded_at,e.effective_at,coalesce(m.snapshot_json,e.snapshot_json) AS snapshot_json
- FROM app_events e LEFT JOIN app_migration_rows m ON m.organization_id=e.organization_id AND m.app_id=e.app_id AND m.sequence=e.sequence AND m.collection_id=?4 AND m.record_id=?5
+ FROM collection_events e LEFT JOIN collection_migration_rows m ON m.organization_id=e.organization_id AND m.app_id=e.app_id AND m.sequence=e.sequence AND m.collection_id=?4 AND m.record_id=?5
  WHERE e.organization_id=?1 AND e.app_id=?2 AND e.sequence<?3
  AND (m.sequence IS NOT NULL OR (json_extract(e.snapshot_json,'$.row.collectionId')=?4 AND json_extract(e.snapshot_json,'$.row.recordId')=?5))
  ORDER BY e.sequence DESC LIMIT ?`)
@@ -72,15 +72,15 @@ export async function inspectApplication(c: Context, query: z.infer<typeof inspe
     query.view === "catalog"
       ? database
           .prepare(`SELECT p.app_id,p.version,v.definition_json FROM (
- SELECT organization_id,app_id,max(version) AS version FROM app_publications
+ SELECT organization_id,app_id,max(version) AS version FROM collection_publications
  WHERE organization_id=? AND app_id>? AND app_id NOT LIKE 'ext:%' GROUP BY organization_id,app_id ORDER BY app_id LIMIT ?
- ) p JOIN app_versions v USING(organization_id,app_id,version) ORDER BY p.app_id`)
+ ) p JOIN collection_versions v USING(organization_id,app_id,version) ORDER BY p.app_id`)
           .bind(organization, query.after ?? "", query.limit + 1)
       : database
-          .prepare(`SELECT v.app_id,v.version,v.definition_json,(SELECT max(sequence) FROM app_events WHERE organization_id=v.organization_id AND app_id=v.app_id) AS sequence,(SELECT coalesce(max(version),0) FROM app_publications p WHERE p.organization_id=v.organization_id AND p.app_id=v.app_id) AS published,
- (SELECT current.definition_json FROM app_publications p JOIN app_versions current USING(organization_id,app_id,version)
+          .prepare(`SELECT v.app_id,v.version,v.definition_json,(SELECT max(sequence) FROM collection_events WHERE organization_id=v.organization_id AND app_id=v.app_id) AS sequence,(SELECT coalesce(max(version),0) FROM collection_publications p WHERE p.organization_id=v.organization_id AND p.app_id=v.app_id) AS published,
+ (SELECT current.definition_json FROM collection_publications p JOIN collection_versions current USING(organization_id,app_id,version)
  WHERE p.organization_id=v.organization_id AND p.app_id=v.app_id ORDER BY p.version DESC LIMIT 1) AS published_json
- FROM app_versions v WHERE v.organization_id=? AND v.app_id=? AND (? IS NULL OR version=?) ORDER BY version DESC LIMIT 1`)
+ FROM collection_versions v WHERE v.organization_id=? AND v.app_id=? AND (? IS NULL OR version=?) ORDER BY version DESC LIMIT 1`)
           .bind(organization, query.appId, query.version ?? null, query.version ?? null)
   const results = await database.batch<DefinitionRow>([...guards, statement, ...audit])
   const rows = results[guards.length]!.results

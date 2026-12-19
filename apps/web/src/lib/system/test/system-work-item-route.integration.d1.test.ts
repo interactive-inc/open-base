@@ -178,7 +178,7 @@ test("APIは同時再送を一件に集約し、別の内容・別のactor・旧
   expect(competing.map((r) => r.status).toSorted((left, right) => left - right)).toEqual([201, 409])
   expect(
     await f.db
-      .prepare("SELECT count(*) AS total FROM system_work_item_revisions")
+      .prepare("SELECT count(*) AS total FROM task_revisions")
       .first<Record<string, unknown>>(),
   ).toEqual({
     total: 2,
@@ -424,9 +424,7 @@ test("未認証、主体の偽装、machine依頼、入力の余分な項目を�
     (await f.post("/work/tasks", { ...f.command, previousRevisionId: crypto.randomUUID() })).status,
   ).toBe(409)
   expect(
-    await f.db
-      .prepare("SELECT count(*) AS total FROM system_work_items")
-      .first<Record<string, unknown>>(),
+    await f.db.prepare("SELECT count(*) AS total FROM tasks").first<Record<string, unknown>>(),
   ).toEqual({
     total: 0,
   })

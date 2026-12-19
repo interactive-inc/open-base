@@ -11,8 +11,8 @@ import { sql } from "drizzle-orm"
 import { systemAccounts } from "@/database/schema/system/identity/system-core"
 import { employees } from "@/database/schema/company/workforce/employee"
 
-export const clientProjectRecords = sqliteTable(
-  "client_project_records",
+export const projectRecords = sqliteTable(
+  "project_records",
   {
     id: text("id").primaryKey().notNull(),
     kind: text("kind").notNull(),
@@ -23,12 +23,12 @@ export const clientProjectRecords = sqliteTable(
   (t) => [unique().on(t.id, t.kind)],
 )
 
-export const clientProjectRevisions = sqliteTable(
-  "client_project_revisions",
+export const projectRevisions = sqliteTable(
+  "project_revisions",
   {
     recordId: text("record_id")
       .notNull()
-      .references(() => clientProjectRecords.id, { onDelete: "restrict" }),
+      .references(() => projectRecords.id, { onDelete: "restrict" }),
     revision: integer("revision").notNull(),
     actorAccountId: text("actor_account_id")
       .notNull()
@@ -56,7 +56,7 @@ export const clientProjectRevisions = sqliteTable(
     ),
     foreignKey({
       columns: [t.projectId, t.projectKind],
-      foreignColumns: [clientProjectRecords.id, clientProjectRecords.kind],
+      foreignColumns: [projectRecords.id, projectRecords.kind],
     }),
     primaryKey({ columns: [t.recordId, t.revision] }),
     unique().on(t.actorAccountId, t.idempotencyKey),

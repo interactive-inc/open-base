@@ -155,7 +155,7 @@ export async function prepareAppAccess(
         await flushArchive(c.env)
         const receipt = await database
           .prepare(
-            "SELECT sequence FROM app_audit_queue JOIN app_audit_receipts USING(sequence) WHERE event_id=? AND envelope=?",
+            "SELECT sequence FROM collection_audit_queue JOIN collection_audit_receipts USING(sequence) WHERE event_id=? AND envelope=?",
           )
           .bind(event.eventId, JSON.stringify(event))
           .first<number>("sequence")
@@ -163,7 +163,7 @@ export async function prepareAppAccess(
         guards.push(
           database
             .prepare(
-              "SELECT CASE WHEN EXISTS (SELECT 1 FROM app_audit_receipts r JOIN app_audit_queue q USING(sequence) WHERE q.event_id=? AND r.sequence=?) THEN 1 ELSE json_extract('{}','missing_receipt') END",
+              "SELECT CASE WHEN EXISTS (SELECT 1 FROM collection_audit_receipts r JOIN collection_audit_queue q USING(sequence) WHERE q.event_id=? AND r.sequence=?) THEN 1 ELSE json_extract('{}','missing_receipt') END",
             )
             .bind(event.eventId, receipt),
         )

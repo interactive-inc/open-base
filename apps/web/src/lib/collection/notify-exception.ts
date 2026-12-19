@@ -14,7 +14,7 @@ export async function notifyException(env: Bindings, message: Record<string, unk
 export async function remindReviews(env: Bindings) {
   if (!env.APP_AUDIT_NOTIFY) return
   const rows = await env.DB.prepare(
-    `SELECT id,organization_id,issuer,expires_at FROM app_history_exceptions x WHERE expires_at<=? AND NOT EXISTS(SELECT 1 FROM app_exception_actions WHERE exception_id=x.id AND action='review') ORDER BY expires_at,id LIMIT 100`,
+    `SELECT id,organization_id,issuer,expires_at FROM collection_history_exceptions x WHERE expires_at<=? AND NOT EXISTS(SELECT 1 FROM collection_exception_actions WHERE exception_id=x.id AND action='review') ORDER BY expires_at,id LIMIT 100`,
   )
     .bind(Date.now())
     .all()
