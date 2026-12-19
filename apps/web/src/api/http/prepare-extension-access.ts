@@ -1,0 +1,43 @@
+import { currentCustomerExtensions } from "@/contexts/directory/customers/interface/queries/current-customer-extensions"
+import { currentOfferingExtensions } from "@/contexts/catalog/offerings/interface/queries/current-offering-extensions"
+import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
+import { HTTPException } from "hono/http-exception"
+import type { HonoEnv } from "@/bindings"
+
+export function prepareExtensionAccess(
+  env: HonoEnv["Bindings"],
+  keys: ReadonlySet<string>,
+  machine: boolean,
+  permission: string,
+  target: { appId?: string; recordId?: string; action: string },
+) {
+  if (!target.appId?.startsWith("ext:")) return
+  if (target.action === "close" || target.action === "void") throw new HTTPException(422)
+  const key = target.appId.slice(4)
+  const disabled = resolveDisabledFeatureKeys({
+    enabledOptInApps: env.ENABLED_OPT_IN_APPS,
+    disabledDefaultApps: env.DISABLED_DEFAULT_APPS,
+  })
+  if (
+    machine ||
+    disabled.includes(key) ||
+    !keys.has(key + ":read") ||
+    (permission !== "apps:read" && !keys.has(key + ":write"))
+  )
+    throw new HTTPException(403)
+  const source =
+    key === "customer"
+      ? currentCustomerExtensions
+      : key === "offering"
+        ? currentOfferingExtensions
+        : null
+  if (!source) throw new HTTPException(403)
+  return {
+    source,
+    guard: target.recordId
+      ? env.DB.prepare(
+          `SELECT CASE WHEN EXISTS(SELECT 1 FROM (${source}) WHERE record_id=? AND status='active') THEN 1 ELSE json_extract('{}','extension_target_unavailable') END`,
+        ).bind(target.recordId)
+      : null,
+  }
+}

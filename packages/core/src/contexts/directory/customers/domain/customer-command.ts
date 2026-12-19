@@ -1,0 +1,44 @@
+import { z } from "zod"
+
+const name = z.string().trim().min(1).max(200)
+const relationship = z
+  .strictObject({
+    role: z.enum(["customer", "supplier", "partner"]),
+    starts_on: z.iso.date().nullable(),
+    ends_on: z.iso.date().nullable(),
+  })
+  .refine(
+    ({ starts_on, ends_on }) => !starts_on || !ends_on || starts_on <= ends_on,
+    "invalid relationship dates",
+  )
+
+const relationships = z
+  .array(relationship)
+  .min(1)
+  .max(100)
+  .refine(
+    (items) =>
+      items.every((a, i) =>
+        items
+          .slice(i + 1)
+          .every(
+            (b) =>
+              a.role !== b.role ||
+              (a.ends_on !== null && b.starts_on !== null && a.ends_on < b.starts_on) ||
+              (b.ends_on !== null && a.starts_on !== null && b.ends_on < a.starts_on),
+          ),
+      ),
+    "overlapping relationship periods",
+  )
+
+export const customerCommandSchema = z.strictObject({
+  id: z.uuid(),
+  expected_revision: z.number().int().min(0).max(2147483646),
+  name,
+  aliases: z.array(name).max(20).default([]),
+  party_type: z.enum(["organization", "individual"]).optional(),
+  relationships: relationships.optional(),
+  status: z.enum(["active", "inactive"]),
+  reason: z.string().trim().min(1).max(3000),
+})
+export type CustomerCommand = z.infer<typeof customerCommandSchema>

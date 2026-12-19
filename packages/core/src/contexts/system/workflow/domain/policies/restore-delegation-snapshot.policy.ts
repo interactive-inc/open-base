@@ -1,0 +1,15 @@
+import { DelegationEntity } from "@/contexts/system/workflow/domain/entities/delegation.entity"
+
+export type DelegationSnapshot = Readonly<
+  Pick<DelegationEntity, "delegateAccountId" | "delegatorAccountId" | "isActiveAt">
+>
+
+export function restoreDelegationSnapshot(...input: Parameters<typeof DelegationEntity.create>) {
+  const record = DelegationEntity.create(...input)
+  if (record instanceof Error) return record
+  return Object.freeze({
+    delegateAccountId: record.delegateAccountId,
+    delegatorAccountId: record.delegatorAccountId,
+    isActiveAt: record.isActiveAt.bind(record),
+  } satisfies DelegationSnapshot)
+}

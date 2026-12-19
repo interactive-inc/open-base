@@ -1,0 +1,70 @@
+import { REVIEW_PERMISSION_ENTRIES } from "@/contexts/people/reviews/domain/catalogs/review-permission.catalog"
+import { APP_PERMISSION_ENTRIES } from "@/contexts/apps/collections/domain/catalogs/app-permission.catalog"
+import { WORK_EXECUTION_PERMISSION_ENTRIES } from "@/contexts/operations/work/domain/catalogs/work-permission.catalog"
+import { CLIENT_PROJECT_PERMISSION_ENTRIES } from "@/contexts/operations/projects/domain/catalogs/client-project-permission.catalog"
+import { CUSTOMER_PERMISSION_ENTRIES } from "@/contexts/directory/customers/domain/catalogs/customer-permission.catalog"
+import { CONTACT_PERMISSION_ENTRIES } from "@/contexts/directory/contacts/domain/catalogs/contact-permission.catalog"
+import { RESPONSE_PERMISSION_ENTRIES } from "@/contexts/people/surveys/domain/catalogs/response-permission.catalog"
+import { SURVEY_PERMISSION_ENTRIES } from "@/contexts/people/surveys/domain/catalogs/survey-permission.catalog"
+import { MEETING_PERMISSION_ENTRIES } from "@/contexts/people/meetings/domain/catalogs/meeting-permission.catalog"
+import { DEVELOPMENT_PERMISSION_ENTRIES } from "@/contexts/people/development/domain/catalogs/development-permission.catalog"
+import { ARTICLE_PERMISSION_ENTRIES } from "@/contexts/knowledge/library/domain/catalogs/article-permission.catalog"
+import { LEAVE_PERMISSION_ENTRIES } from "@/contexts/attendance/leave/domain/catalogs/leave-permission.catalog"
+import { SCHEDULE_PERMISSION_ENTRIES } from "@/contexts/attendance/schedules/domain/catalogs/schedule-permission.catalog"
+import { SHIFT_PERMISSION_ENTRIES } from "@/contexts/attendance/shifts/domain/catalogs/shift-permission.catalog"
+import { ASSET_PERMISSION_ENTRIES } from "@/contexts/assets/inventory/domain/catalogs/asset-permission.catalog"
+import { BOOKING_PERMISSION_ENTRIES } from "@/contexts/assets/bookings/domain/catalogs/booking-permission.catalog"
+import { RECOGNITION_PERMISSION_ENTRIES } from "@/contexts/people/recognition/domain/catalogs/recognition-permission.catalog"
+import { ORDER_PERMISSION_ENTRIES } from "@/contexts/sales/orders/domain/catalogs/order-permission.catalog"
+import { QUOTATION_PERMISSION_ENTRIES } from "@/contexts/sales/quotations/domain/catalogs/quotation-permission.catalog"
+import { ACTIVITY_PERMISSION_ENTRIES } from "@/contexts/sales/activities/domain/catalogs/activity-permission.catalog"
+import { OPPORTUNITY_PERMISSION_ENTRIES } from "@/contexts/sales/opportunities/domain/catalogs/opportunity-permission.catalog"
+import { OFFERING_PERMISSION_ENTRIES } from "@/contexts/catalog/offerings/domain/catalogs/offering-permission.catalog"
+import { API_COMPOSITION_PERMISSION_ENTRIES } from "@/api/http/permissions/api-composition-permission-entry.catalog"
+import { SYSTEM_PERMISSION_ENTRIES } from "@/api/http/permissions/system-permission-entry.catalog"
+import { SYSTEM_FEATURE_PERMISSION_ENTRIES } from "@/contexts/system/authorization/domain/catalogs/iam/system-feature-permission-entry.catalog"
+import type { PermissionKey } from "@/api/http/permissions/permission-key.catalog"
+
+type PermissionEntry = {
+  key: PermissionKey
+  category: string
+  featureKey: string | null
+  description: string
+}
+
+/**
+ * 全permissionのカタログ。keyとカテゴリ(UIグルーピング用)の対応を、所有contextから合成する。
+ * permissionは "<domain>:<action>[:<scope>]" 形式の機械可読キー。
+ * 語彙と表示メタデータの正本は所有するApp contextのentry catalogで、ここは束ねるだけにする。
+ * PERMISSION_KEYSとのkey集合の一致、およびsystem_iam_role_permissionsの
+ * seed行がこの集合に含まれることは api/tests/contracts/permission-catalog.contract.test.ts
+ * が検査する。selfスコープ(本人==操作対象)はpermissionに載せず、
+ * 所有者判定としてコードの不変条件に残す
+ */
+export const PERMISSION_CATALOG = [
+  ...SYSTEM_PERMISSION_ENTRIES,
+  ...SYSTEM_FEATURE_PERMISSION_ENTRIES,
+  ...API_COMPOSITION_PERMISSION_ENTRIES,
+  ...REVIEW_PERMISSION_ENTRIES,
+  ...APP_PERMISSION_ENTRIES,
+  ...WORK_EXECUTION_PERMISSION_ENTRIES,
+  ...CLIENT_PROJECT_PERMISSION_ENTRIES,
+  ...CUSTOMER_PERMISSION_ENTRIES,
+  ...CONTACT_PERMISSION_ENTRIES,
+  ...RESPONSE_PERMISSION_ENTRIES,
+  ...SURVEY_PERMISSION_ENTRIES,
+  ...MEETING_PERMISSION_ENTRIES,
+  ...DEVELOPMENT_PERMISSION_ENTRIES,
+  ...ARTICLE_PERMISSION_ENTRIES,
+  ...LEAVE_PERMISSION_ENTRIES,
+  ...SCHEDULE_PERMISSION_ENTRIES,
+  ...SHIFT_PERMISSION_ENTRIES,
+  ...ASSET_PERMISSION_ENTRIES,
+  ...BOOKING_PERMISSION_ENTRIES,
+  ...RECOGNITION_PERMISSION_ENTRIES,
+  ...ORDER_PERMISSION_ENTRIES,
+  ...QUOTATION_PERMISSION_ENTRIES,
+  ...ACTIVITY_PERMISSION_ENTRIES,
+  ...OPPORTUNITY_PERMISSION_ENTRIES,
+  ...OFFERING_PERMISSION_ENTRIES,
+] satisfies ReadonlyArray<PermissionEntry>

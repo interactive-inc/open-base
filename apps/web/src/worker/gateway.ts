@@ -1,0 +1,119 @@
+import { rayId, measure } from "@/lib/http/telemetry"
+import { Hono, type ExecutionContext } from "hono"
+import { bodyLimit } from "hono/body-limit"
+import { decodeJwt } from "jose"
+import { createRuntimeApp } from "@/api/runtime-app"
+import { readSignInMethod } from "@/api/http/auth/sign-in-method"
+import { checkAccess, isLocal, type Environment } from "./access"
+import { authentication, withSession } from "./session"
+import { remote } from "./remote"
+import { humanPage } from "./human"
+
+const api = createRuntimeApp()
+async function dispatch(request: Request, env: Environment, execution?: ExecutionContext) {
+  const url = new URL(request.url)
+  if (!url.pathname.startsWith("/api/") || url.pathname.startsWith("/api//"))
+    return new Response(null, { status: 404 })
+  url.pathname = url.pathname.slice(4)
+  return api.fetch(new Request(url.href, request), env, execution)
+}
+export const gateway = new Hono<{ Bindings: Environment }>()
+gateway.onError(() => new Response(null, { status: 503 }))
+gateway.use("*", async (c, next) => {
+  const request = c.req.raw
+  const url = new URL(request.url)
+  const path = url.pathname
+  const profile = c.env.CONNECTION_PROFILE ?? "access"
+  const connector = path === "/connector" && (profile === "both" || profile === "connector")
+  const deny = (status: number) => {
+    measure(
+      c.env.OPERATION_METRICS,
+      "ingress",
+      "gateway",
+      connector ? "connector" : "access",
+      "denied",
+      0,
+      status,
+    )
+    console.warn(
+      JSON.stringify({
+        event: "ingress_denied",
+        entry: connector ? "connector" : "access",
+        status,
+        ray_id: rayId(request.headers.get("cf-ray") ?? undefined),
+      }),
+    )
+    return new Response(null, { status })
+  }
+  if (url.origin !== c.env.API_ORIGIN) return deny(403)
+  if (!isLocal(c.env) && url.protocol !== "https:") return deny(403)
+  if (!connector) {
+    const access = await checkAccess(request, c.env)
+    if (access !== 200) return deny(access)
+    if (path === "/connector" || (profile !== "access" && profile !== "both")) return deny(404)
+    // 専用宛先を含む複数audの資格も通常経路では拒否する。
+    const bearer = request.headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1]
+    if (bearer?.split(".").length === 3) {
+      try {
+        const { aud } = decodeJwt(bearer)
+        if ([aud].flat().includes(url.origin + "/connector")) return deny(401)
+      } catch {
+        return deny(401)
+      }
+    }
+  }
+  if (path === "/mcp" || connector) {
+    const origin = request.headers.get("origin")
+    if (origin !== null && origin !== url.origin) return deny(403)
+    if (!isLocal(c.env) && !c.env.API_RATE_LIMITER) return deny(503)
+    if (
+      c.env.API_RATE_LIMITER &&
+      !(
+        await c.env.API_RATE_LIMITER.limit({
+          key: request.headers.get("cf-connecting-ip") ?? "unknown-ip",
+        })
+      ).success
+    )
+      return deny(429)
+  }
+  await next()
+  if (c.res.status === 401 || c.res.status === 403)
+    console.warn(
+      JSON.stringify({
+        event: "authorization_denied",
+        entry: connector ? "connector" : "access",
+        status: c.res.status,
+        ray_id: rayId(request.headers.get("cf-ray") ?? undefined),
+      }),
+    )
+  c.header("Cache-Control", "no-store")
+})
+gateway.on(["GET", "POST"], "/api/auth/*", (c) =>
+  authentication(c.req.raw, c.env).handler(c.req.raw),
+)
+gateway.all("/api/*", async (c) =>
+  dispatch(c.req.raw, await withSession(c.req.raw, c.env, false), c.executionCtx),
+)
+for (const path of ["/mcp", "/connector"]) {
+  gateway.all(path, bodyLimit({ maxSize: 1_000_000 }), (c) => {
+    return remote(
+      c.req.raw,
+      c.env,
+      path === "/connector",
+      (request, env) => dispatch(request, env, c.executionCtx),
+      c.env.OPERATION_LOGS === "1" && "tracing" in c.executionCtx
+        ? (c.executionCtx.tracing as Tracing)
+        : undefined,
+    )
+  })
+}
+gateway.get("/", (c) => c.json({ service: "open-base" }))
+for (const path of [
+  "/sign-in",
+  "/device",
+  "/enroll",
+  "/decisions/applications/:id",
+  "/decisions/reviews/:id",
+]) {
+  gateway.get(path, (c) => humanPage(readSignInMethod(c.env)))
+}

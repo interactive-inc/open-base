@@ -1,0 +1,227 @@
+import { bootstrapSystemRoot } from "@/lib/system/operations/bootstrap-system-root"
+import { hashPassword } from "@/contexts/system/identity/lib/auth/hash-password"
+import { expect, test } from "vitest"
+import { createSystemExternalAccessToken } from "@system/test/create-system-external-access-token.test-support"
+import { createSystemIdentityTestKey } from "@system/test/create-system-identity-test-key.test-support"
+import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
+import { gateway } from "./gateway"
+import type { Environment } from "./access"
+
+const origin = "https://base.localhost"
+const issuer = "https://identity.example.com"
+const resource = origin + "/connector"
+const audience = origin + "/api"
+const ctx = { waitUntil() {}, passThroughOnException() {}, props: {} }
+
+test("HTTPとMCPはAccessを必須とし、専用宛先・通常宛先・失効を区別する", async () => {
+  const DB = await createLocalD1Database()
+  const key = await createSystemIdentityTestKey()
+  const id = crypto.randomUUID()
+  await DB.batch([
+    DB.prepare(
+      "INSERT INTO system_accounts (id,status,token_version,created_at,updated_at) VALUES (?1,'active',0,0,0)",
+    ).bind(id),
+    DB.prepare(
+      "INSERT INTO system_identity_bindings (id,account_id,provider,subject,created_at,activated_at) VALUES (?1,?2,'oidc','known',0,0)",
+    ).bind(crypto.randomUUID(), id),
+  ])
+  const env: Environment = {
+    DB,
+    API_ORIGIN: origin,
+    ACCESS_MODE: "local",
+    CONNECTION_PROFILE: "both",
+    CONNECTOR_METADATA_URL: issuer + "/resource",
+    IDENTITY_ACCESS_TOKEN_ISSUER: issuer,
+    IDENTITY_ACCESS_TOKEN_AUDIENCE: audience,
+    IDENTITY_JWKS: key.jwks,
+    JWT_SECRET: "test-only-credential-for-gateway-test",
+    AUDIT_HMAC_SECRET: "test-only-audit-key-for-gateway-test",
+    COMPANY_TIME_ZONE: "Asia/Tokyo",
+  }
+  const issue = (aud: string | string[]) =>
+    createSystemExternalAccessToken({
+      signingKey: key.signingKey,
+      keyId: key.keyId,
+      now: new Date(),
+      subject: "known",
+      issuer,
+      audience: aud,
+      claims: { email: "you@example.com", email_verified: true, name: "Example" },
+    })
+  const normal = await issue(audience),
+    special = await issue(resource),
+    mixed = await issue([resource, audience])
+  const call = (
+    path: string,
+    token?: string,
+    method = "tools/list",
+    params: unknown = {},
+    overrides: Partial<Environment> = {},
+  ) =>
+    gateway.fetch(
+      new Request(origin + path, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          ...(token ? { authorization: "Bearer " + token } : {}),
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+      }),
+      { ...env, ...overrides },
+      ctx,
+    )
+  const locked = {
+    ACCESS_MODE: "required",
+    ACCESS_ISSUER: "https://example.cloudflareaccess.com",
+    ACCESS_AUDIENCE: "example",
+  }
+  for (const path of [
+    "/",
+    "/api/system/health",
+    "/mcp",
+    "/connector/",
+    "/connector/other",
+    "/sign-in",
+  ])
+    expect((await call(path, undefined, "tools/list", {}, locked)).status).toBe(401)
+  expect((await call("/connector")).headers.get("www-authenticate")).toContain(issuer + "/resource")
+  expect((await call("/mcp")).status).toBe(401)
+  expect((await call("/connector", normal)).status).toBe(401)
+  expect((await call("/mcp", special)).status).toBe(401)
+  expect((await call("/mcp", mixed)).status).toBe(401)
+  expect((await call("/connector", mixed)).status).toBe(401)
+  expect(
+    (await call("/mcp", normal, "tools/list", {}, { CONNECTION_PROFILE: "connector" })).status,
+  ).toBe(404)
+  expect(
+    (await call("/connector", special, "tools/list", {}, { CONNECTION_PROFILE: "access" })).status,
+  ).toBe(404)
+  const response = await call("/connector", special)
+  expect(response.status).toBe(200)
+  const list = await response.text()
+  expect(list).toContain("foundation_request")
+  expect(list).not.toContain("attachments_upload")
+  expect(list).not.toContain("output_path")
+  const denied = await call("/connector", special, "tools/call", {
+    name: "foundation_request",
+    arguments: { path: "/system/accounts" },
+  })
+  const deniedResult = (await denied.json()) as {
+    result: { isError?: boolean; content: { text: string }[] }
+  }
+  expect(deniedResult.result.isError).toBe(true)
+  expect(deniedResult.result.content[0]?.text).toContain("403")
+  const read = await call("/mcp", normal, "tools/call", {
+    name: "foundation_request",
+    arguments: { path: "/system/health" },
+  })
+  expect(await read.text()).toContain("ok")
+  const url = await call("/connector", special, "tools/call", {
+    name: "decision_url",
+    arguments: { kind: "application", id: "13" },
+  })
+  expect(await url.text()).toContain(origin + "/decisions/applications/13")
+  await DB.prepare(
+    "UPDATE system_accounts SET status='suspended',token_version=1,updated_at=1 WHERE id=?1",
+  )
+    .bind(id)
+    .run()
+  expect((await call("/mcp", normal)).status).toBe(401)
+  expect((await call("/connector", special)).status).toBe(401)
+}, 30000)
+
+test("デバイス承認を経たCLIセッションをAPIとMCPで照合し、失効後は拒否する", async () => {
+  const DB = await createLocalD1Database()
+  const pepper = "local-test-only-password-pepper"
+  const email = "you@example.com"
+  const password = "test-only-example-password"
+  const account = await bootstrapSystemRoot(
+    DB,
+    { hash: (value) => hashPassword(value, pepper) },
+    { email, password, now: new Date() },
+  )
+  if (account instanceof Error || account.kind !== "created") throw Error("bootstrap failed")
+  const env: Environment = {
+    DB,
+    API_ORIGIN: origin,
+    ACCESS_MODE: "local",
+    SIGN_IN_METHOD: "password",
+    PEPPER_SECRET: pepper,
+    BETTER_AUTH_SECRET: "test-only-session-secret-not-for-deployment",
+    JWT_SECRET: "test-only-credential-for-gateway-test",
+    AUDIT_HMAC_SECRET: "test-only-audit-key-for-gateway-test",
+    COMPANY_TIME_ZONE: "Asia/Tokyo",
+  }
+  const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
+    gateway.fetch(
+      new Request(origin + path, {
+        method: "POST",
+        headers: {
+          origin,
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          ...headers,
+        },
+        body: JSON.stringify(body),
+      }),
+      env,
+      ctx,
+    )
+  const request = await post("/api/auth/device/code", { client_id: "base-cli" })
+  expect(request.status).toBe(200)
+  const device = (await request.json()) as { user_code: string; device_code: string }
+  const signIn = await post("/api/auth/sign-in/email", { email, password })
+  expect(signIn.status).toBe(200)
+  const cookie = signIn.headers
+    .getSetCookie()
+    .map((v) => v.split(";")[0])
+    .join("; ")
+  const verify = await gateway.fetch(
+    new Request(origin + "/api/auth/device?user_code=" + encodeURIComponent(device.user_code), {
+      headers: { cookie },
+    }),
+    env,
+    ctx,
+  )
+  expect(verify.status).toBe(200)
+  const approve = await post("/api/auth/device/approve", { userCode: device.user_code }, { cookie })
+  expect(approve.status).toBe(200)
+  const response = await post("/api/auth/device/token", {
+    grant_type: "urn:ietf:params:oauth:grant-type:device_code",
+    client_id: "base-cli",
+    device_code: device.device_code,
+  })
+  expect(response.status).toBe(200)
+  const credentials = (await response.json()) as { access_token: string }
+  const authorization = "Bearer " + credentials.access_token
+  const list = { jsonrpc: "2.0", id: 2, method: "tools/list" }
+  expect((await post("/mcp", list, { cookie })).status).toBe(401)
+  expect((await post("/mcp", list, { authorization })).status).toBe(200)
+  const read = () =>
+    gateway.fetch(
+      new Request(origin + "/api/system/accounts", { headers: { authorization } }),
+      env,
+      ctx,
+    )
+  const direct = await read()
+  expect(direct.status).toBe(200)
+  const viaTool = await post(
+    "/mcp",
+    {
+      ...list,
+      method: "tools/call",
+      params: { name: "foundation_request", arguments: { path: "/system/accounts" } },
+    },
+    { authorization },
+  )
+  const result = (await viaTool.json()) as { result: { content: { text: string }[] } }
+  expect(JSON.parse(result.result.content[0].text)).toEqual(await direct.json())
+  await DB.prepare(
+    "UPDATE system_accounts SET token_version=token_version+1,updated_at=?1 WHERE id=?2",
+  )
+    .bind(Date.now(), account.accountId)
+    .run()
+  expect((await post("/mcp", list, { authorization })).status).toBe(401)
+  expect((await read()).status).toBe(401)
+}, 30000)

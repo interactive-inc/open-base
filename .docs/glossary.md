@@ -1,0 +1,235 @@
+# 用語集
+
+この基盤の業務の言葉と、コードで使う名前の対応。見出しの英語名は型やクラスの名前に一致させる。制度と法令の言葉は[[references/laws/index|法令と保守]]に置く。
+
+## 版 - Revision
+
+一件の記録を変更するたびに増える番号。変更する側は読んだときの版を添え、保存時に現在の版と一致しなければ競合として拒否する。
+
+## 冪等キー - IdempotencyKey
+
+同じ書き込みを再送したときに二重に記録しないための鍵。同じ鍵で内容が違う要求は拒否する。
+
+## 操作の受領記録 - SystemOperationReceipt
+
+冪等キーごとに、受け付けた要求と返した結果を残す記録。再送には同じ結果を返す。
+
+## 主体 - Principal
+
+操作する者の単位。人、AI、他のサービスのいずれも主体として扱い、監査記録には主体と代理の連なりを残す。
+
+## アカウント - Account
+
+主体がサインインして使う利用者の単位。停止すると、そのアカウントに結び付く全ての資格が使えなくなる。
+
+## 外部IDの結合 - IdentityBinding
+
+OIDC などの外部の識別子とアカウントの対応。発行者と主語の組で一意にする。
+
+## 機械用資格情報 - MachineCredential
+
+他のサービスが API を呼ぶための資格。人のサインインとは別に発行し、取り消せる。
+
+## ロール - IamRole
+
+技術的な権限の束。会社上の判断資格の代わりにはしない。[[features/system/roles-and-permissions|ロールと権限]]
+
+## ロールの割当 - RoleBinding
+
+アカウントにロールを範囲付きで与えた記録。
+
+## 再認証 - StepUpGrant
+
+危険度の高い操作の直前に、直前のサインインで本人を確かめた証明。短い時間だけ有効になる。
+
+## 手続き - SystemProcedure
+
+申請から判断、反映までの流れの定義。公開した版ごとに固定し、途中の申請は申請時点の版で進む。
+
+## 提案 - Proposal
+
+判断にかける内容と、その要約の値。判断者は要約が一致する提案だけを判断できる。
+
+## 判断依頼 - DecisionTask
+
+ある提案について、資格を持つ候補者に判断を求める単位。候補が誰もいなければ進めない。
+
+## 判断 - Decision
+
+承認、却下、差し戻しの記録。専用の判断画面からだけ記録できる。[[features/system/approvals|申請と承認]]
+
+## 委任 - Delegation
+
+判断や操作の権限を、期間と範囲を決めて別の主体に任せた記録。
+
+## 実行許可 - ExecutionAuthorization
+
+判断が済んだ提案を、決めた内容のとおりに一度だけ反映してよいという許可。
+
+## 本人の証明 - HumanAttestation
+
+人が自分で判断したことの証明。AI や機械用資格情報の操作と区別する。
+
+## AIへの付与 - AgentGrant
+
+AI に任せる操作の範囲と期限。[[features/system/ai-authority|AIの代理実行と例外権限]]
+
+## 履歴の例外 - HistoryException
+
+通常は書き換えない履歴に、理由と承認を付けて例外の訂正を加える記録。
+
+## 監査記録 - SystemAuditEvent
+
+誰が、誰の代理で、何に対して、何をして、どうなったかの記録。追記だけで、変更しない。[[features/system/audit|監査と証跡]]
+
+## 保全された記録 - PreservedRecord
+
+判断や反映の根拠を、後から変わらない形で写し取った記録。開示は方針に従って制限する。
+
+## 添付の保全 - AttachmentPreservation
+
+証拠として使う添付を、消去や置換から守る指定。
+
+## 通知 - NotificationMessage
+
+宛先に伝える内容。配信の成否は配信として別に記録する。
+
+## 配信 - NotificationDelivery
+
+通知を一つの宛先へ届ける試み。失敗は再試行し、尽きたものは保留に回す。
+
+## 外部接続 - SystemConnector
+
+webhook などで外部に事実を渡す接続点の定義。[[features/system/notifications-and-integrations|通知と外部連携]]
+
+## 外部連携の交換 - IntegrationExchange
+
+外部とやりとりした一回分の記録。重複、順序の逆転、部分失敗を照合で検出する。
+
+## 会社台帳 - Ledger
+
+会社の事実を有効期間と版付きで持つ台帳。変更は全て履歴に残る。
+
+## 人 - Person
+
+従業員であるかどうかに関わらない、個人の識別の単位。
+
+## 従業員 - Employee
+
+会社で働く人の記録。雇用、所属、責任はこの記録に結び付く。[[features/company/workforce|会社と従業員台帳]]
+
+## 雇用 - Employment
+
+従業員と会社の雇用関係の期間と形態。
+
+## 組織単位 - OrganizationUnit
+
+部署などの組織の一つ。有効期間を持ち、改編で親子関係が変わる。[[features/company/organization|組織と判断資格]]
+
+## 所属 - Assignment
+
+従業員が組織単位に属した期間。主務と兼務を区別する。
+
+## 責任 - Responsibility
+
+組織単位の長などの、会社上の責任を持つ期間。
+
+## 人事発令 - PersonnelAction
+
+異動、昇格、休職などの発令の記録。[[features/company/personnel|人事発令]]
+
+## 判断資格 - OrganizationalAuthority
+
+ある時点に誰が会社上の判断をしてよいかの判定。所属、責任、委任を根拠として残す。
+
+## アカウントと従業員の対応 - AccountEmployeeLink
+
+サインインするアカウントと、会社の従業員の結び付き。
+
+## 取引先 - Customer
+
+取引する相手方の法人や個人。[[features/directory/customers|取引先]]
+
+## 社外担当者 - Contact
+
+取引先に所属する人と、その所属期間。[[features/directory/contacts|社外担当者]]
+
+## 提供物 - Offering
+
+会社が提供する商品やサービス。[[features/catalog/offerings|商品・サービス]]
+
+## 商談 - Opportunity
+
+見込みから受注または失注までの一件の営業。[[features/sales/sales-pipeline|商談と営業活動]]
+
+## 営業活動 - Activity
+
+商談に対する訪問、連絡などの活動の記録。
+
+## 見積 - Quotation
+
+提示した条件と明細を版ごとに固定した記録。[[features/sales/quotations|見積]]
+
+## 受注 - Order
+
+合意した条件を固定した記録。後から提供物を訂正しても変わらない。[[features/sales/orders|受注]]
+
+## クライアント案件 - ClientProject
+
+受注を引き受けて進める案件と、その工数。[[features/operations/client-project|クライアント案件]]
+
+## 作業依頼 - SystemWorkItem
+
+一件の依頼と、引き受け、結果の提出、承認、引き継ぎ。[[features/operations/tasks|作業依頼]]
+
+## 現場アプリ - AppDefinition
+
+現場が定義する台帳の項目と規則。[[features/apps/connected-apps|現場アプリ]]
+
+## ピアボーナス - Recognition
+
+同僚への称賛の記録。[[features/people/recognition|ピアボーナス]]
+
+## 評価期間 - ReviewCycle
+
+目標設定から評価までを行う期間。[[features/people/performance-review|目標管理と評価]]
+
+## 評価票 - ReviewSheet
+
+一人の従業員の目標、実績、自己評価、上長評価とその版。
+
+## 記名アンケート - Survey
+
+公開した版ごとに設問を固定した調査。[[features/people/surveys|記名アンケート]]
+
+## 面談 - Meeting
+
+二者が共有する面談の記録。[[features/people/meetings|1対1の面談]]
+
+## 出退勤 - Shift
+
+一勤務の出勤、休憩、退勤の記録。[[features/attendance/attendance-shifts|出退勤]]
+
+## 勤務予定 - Schedule
+
+勤務の予定と残業の申請。[[features/attendance/attendance-schedules|勤務予定と残業申請]]
+
+## 休暇 - Leave
+
+休暇の届出と取得の記録。[[features/attendance/leave|休暇の届出と取得]]
+
+## 備品 - Asset
+
+会社の備品の台帳と貸出。[[features/assets/assets|備品と施設]]
+
+## 施設予約 - Booking
+
+会議室などの予約。[[features/assets/facility-bookings|施設予約]]
+
+## 記事 - Article
+
+社内の知識の記事。[[features/knowledge/knowledge|知識管理]]
+
+## スキルと研修 - Development
+
+本人の技能、資格、研修の記録。[[features/people/skills-and-training|スキル・資格・研修]]

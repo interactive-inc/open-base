@@ -42,3 +42,9 @@ storybook-static/
 !.dev.vars.example
 *.pem
 *.key
+
+.terraform/
+*.tfstate*
+*.tfvars
+*.tfvars.json
+*.tfplan

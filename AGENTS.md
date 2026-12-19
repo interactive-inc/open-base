@@ -2,6 +2,8 @@
 
 独立したオープンソースのライブラリとして開発する。SystemとCompanyを共通基盤とし、独立した業務contextを追加できるTypeScriptモノレポ。会社固有の製品や社内システムとの結合を持ち込まない。Pushはユーザーの明示的な指示がある場合だけ行う。
 
+設計・実装の着手時は [.docs/index.md](.docs/index.md) と [.docs/architecture.md](.docs/architecture.md) を確認する。機能の範囲、危険度、関係する法令は [.docs/features/index.md](.docs/features/index.md) の各機能の Front Matter、法令の要点と改正の予定は [.docs/references/laws/index.md](.docs/references/laws/index.md) を使う。主体・権限・監査の変更は [.docs/features/system/ai-authority.md](.docs/features/system/ai-authority.md)、台帳・参照・検索の変更は [.docs/features/apps/connected-apps.md](.docs/features/apps/connected-apps.md) の受入条件を使う。目標設計を実装済みとみなさない。
+
 ## 公開リポジトリの絶対規範
 
 - 自社・他社の固有名詞、他製品名、他リポジトリの識別子、個人情報、認証情報、社内インフラや統合の詳細をコード、コメント、migration、テスト、設定、生成物、ドキュメント、コミットメッセージ、ログに含めない。
@@ -16,28 +18,32 @@
 
 ## 所有境界
 
-依存方向は 業務context → Company → System の一方向。Systemは会社の語彙を知らず、Companyは業務アプリを知らない。
+このリポジトリにはSystem、Company、汎用業務と公開された接続点を置く。専門業務は別リポジトリで開発する。業種固有のパッケージ、スキーマ、MCPツール、製品構成をここに追加しない。接続方式と外部製品の組み立ては [.docs/features/system/connection-profiles.md](.docs/features/system/connection-profiles.md) を参照する。
 
-- `web/src/contexts/system` はPrincipal、Account、Identity、認証、認可、汎用手続き、案件、判断、委任、承認、実行許可、監査、証跡、通知、非同期処理、添付、外部接続、運用診断を所有する。
-- `web/src/contexts/company` は法人、会社文脈、人、従業員、雇用、組織、所属、役職、等級、責任、会社上の判断資格とAccount対応を所有する。
-- `web/src/api` は認証middleware、context登録、複数contextのread modelとHTTP合成だけを持つ。業務事実の正本を持たない。
-- `web/src/auth.ts` はBetter Authの設定だけを持つ。人のサインインは配備ごとに `SIGN_IN_METHOD` で選ぶパスワード・パスキー・OIDCの一つで、SystemはcompositionがBetter Authで検証したセッションを受け取ってAccountの現在状態と照合する。
-- `web/src/lib` はcontext、API、DB所有schemaに依存しない技術部品だけを置く。
-- `web/src/contexts/performance-review` は評価期間、目標、実績、自己評価・上長評価とその版を所有する。承認の正本はSystem、評価者の会社上の資格はCompanyに委ねる。
-- 給与、税、会計、決済、信用調査、法的・医学的判断を実装しない。業務context同士は直接依存せず、SystemとCompanyから業務contextへ依存しない。
+分類の下に業務ごとの境界を置く。分類自体に共通の業務モデルを作らない。依存方向は 業務context → Company → System の一方向。Systemは会社の語彙を知らず、Companyは業務アプリを知らない。
+
+- `packages/core/src/contexts/system` はPrincipal、Account、Identity、認証、認可、汎用手続き、案件、判断、委任、承認、実行許可、監査、証跡、通知、非同期処理、添付、外部接続、運用診断を所有する。
+- `packages/core/src/contexts/company` は法人、会社文脈、人、従業員、雇用、組織、所属、役職、等級、責任、会社上の判断資格とAccount対応を所有する。
+- `apps/web/src/api` は認証middleware、context登録、複数contextのread modelとHTTP合成だけを持つ。業務事実の正本を持たない。
+- `apps/web/src/auth.ts` はBetter Authの設定だけを持つ。人のサインインは配備ごとに `SIGN_IN_METHOD` で選ぶパスワード・パスキー・OIDCの一つで、SystemはcompositionがBetter Authで検証したセッションを受け取ってAccountの現在状態と照合する。
+- `packages/core/src/lib` と `apps/web/src/lib/http` はcontext、API、DB所有schemaに依存しない技術部品だけを置く。
+- `packages/core/src/contexts/people/reviews` は `people.reviews` の所有者。評価期間、目標、実績、自己評価・上長評価とその版を所有する。承認の正本はSystem、評価者の会社上の資格はCompanyに委ねる。
+- 給与計算、源泉徴収、決済（送金・引き落とし）、信用調査、法的・医学的判断を実装しない。会計と消費税は記録と税額の計算まで実装し、申告は導入先に任せる。業務context同士は直接依存せず、SystemとCompanyから業務contextへ依存しない。
 - Account roleとtechnical permissionを会社上の判断資格の代用にしない。未定義、候補ゼロ、評価不能はfail closedにする。
 
 ## 構成と実装規約
 
-- Bun Workspaces: `web` はVoid（Vite、Cloudflare Workers、D1、Better Auth）とReactの画面、`cli` はHono/Bun、`mcp` はMCP SDK/Bun。
-- `packages/mock` は開発専用。Vite・Storybook・Node試験で架空の状態を共有し、production entryや業務contextから参照しない。
-- contextの層はdomain / application / infrastructure / interface。詳細は各階層のAGENTS.mdに従う。
-- contextのrouteは `interface/routes` のflat file。動的segmentは `$name`。HTTP methodをexportし、context の `interface/route-manifest.ts` で登録する。APIは `/api` 配下に公開する。
-- API route変更後は `bun run --cwd web gen:app`。生成されたapp、runtime-app、`src/routes/api` を手で編集しない。
+- `apps/web` はHonoでAPI、リモートMCP、サインインと判断ページを提供する。`apps/cli` はHTTPクライアント。業務用GUIは置かない。
+- `packages/core` は業務処理とDB定義を所有する。HTTPの入口は `apps/web/src/routes`、補助処理は `apps/web/src/lib`、MCPツールは `apps/web/src/mcp`、接続方式と認証の合成は `apps/web/src/worker` に置く。CoreとHTTPは各パッケージの実ファイルで検査する。所有者の依存は `scripts/web/check-domain-boundaries.ts`、ルートの担当は `scripts/web/ownership.ts` で管理する。
+
+- contextの層はdomain / application / infrastructure / interface。編集前にルートから対象ディレクトリまでの各階層にある README.md を読み、該当する規約に従う。
+- HTTPルートは `apps/web/src/routes` に置く。`operations.tasks.$task.ts` は `/api/operations/tasks/:task` に対応する。動的部分は対象名を単数形で表す。HTTP methodをexportする。
+- 生成、検査、運用のスクリプトは `scripts/web` に置く。
+- API route変更後は `pnpm --dir apps/web run gen:app`。生成されたapp、runtime-app を手で編集しない。
 - routeにはmethodごとに `@authorization` の方針を明記する。宣言の検査は実際の認可の代わりにならない。
-- CLI route追加時は `cli/app/index.ts` に登録する。CLI名は `base`、環境変数は `BASE_` prefix、設定ディレクトリは `~/.config/base` を使う。
-- 画面はVoidの `web/src/pages` に置く。画面はSPAとしてブラウザーで組み立てる。各画面の `.server.ts` で `ssr = false` をexportし、サーバーはloaderの実行と認可だけを行う。ブラウザだけで使うclientは `web/src/client` に置き、サーバーで読み込まない。
-- 部品は `web/src/components/ui` に取り込んだ部品集を使い、色は `globals.css` の役割のtokenで決める。取り込んだ部品は手で書き換えない。画面の共通の組み立ては `web/src/components/app` に置く。書き方は `web/src/components/AGENTS.md` に従う。Storybookで全ページ・部品と主要な状態を管理する。
+- CLI route追加時は `apps/cli/app/index.ts` に登録する。CLI名は `base`、環境変数は `BASE_` prefix、設定ディレクトリは `~/.config/base` を使う。
+- 本人確認と人の判断ページは `apps/web/src/worker/human.ts` に限定する。リモートMCPは要求ごとの資格を使い、ローカルのファイルやCLIの保存済み資格を読み取らない。
+
 - cliから `web/app` を参照するときは型のみimportし、実行時は各クライアントの `hc` を使う。
 - libは利用者の最小共通祖先に置く。re-exportや互換barrelは作らない。Errorは所有単位の `errors.ts` にまとめる。
 - `.claude/rules/` の書式規約に従う。
@@ -50,7 +56,7 @@
 - 外部キー、一意制約、transaction、冪等性、同時実行の保護を持つ。
 - 重要な変更に監査、actor chain、理由、証拠、再構成可能な履歴を持つ。
 - Web、CLI、MCP、APIで同じapplication ruleを適用する。
-- 書き込み（作成、変更、取消など）はCLIとMCPで行う。Webの画面は一覧と詳細を見るためのもので、書き込みのUIを持たない。
+- 書き込み（作成、変更、取消など）はCLIとMCPで行う。業務用の一覧・編集画面は持たない。
 - 人の判断（承認、却下、差し戻し）だけは例外で、Webのサイドバーの無い専用の画面（`/decisions/...`）で行う。CLIとMCPは判断をせず、その画面のURLを示す。判断のAPIは、パスワード・パスキー・OIDCでサインインした画面からの要求だけを受け付け、それ以外の主体には判断を記録せずに画面のURLを返す。
 - 認可、失敗、競合、再試行をテストする。外部連携のtimeout、重複、順序逆転、部分失敗も安全側に扱う。
 - 人のサインインは配備ごとにパスワード・パスキー・OIDCから一つを選ぶ。パスワード資格情報の正本はSystemとし、認証基盤へ現在の検証用ハッシュを同期する。三つの方式で動くようにする。CLIとMCPはデバイス認証のセッション、他のサービスは機械credentialか外部access tokenを使う。高リスク操作の再認証は直前のサインインに限る。
@@ -59,12 +65,11 @@
 
 開発・修正は `inta:dev`、対象を絞った検証は `inta:test`、レビューは `inta:review` を使う。プラグインはプロジェクト設定で有効にし、端末固有のパスや権限設定をリポジトリへ持ち込まない。
 
-`README.md` の手順でローカル設定と新規DBを用意する。秘密値は `bun run --cwd web setup:dev-vars` で生成する。
+`README.md` の手順でローカル設定と新規DBを用意する。秘密値は `pnpm --dir apps/web run setup:dev-vars` で生成する。
 
 `portless.json` がホスト名の正本。画面とAPIは `https://base.localhost`（APIは `/api` 配下）。直接接続はport 18787。パスキーはIPアドレスのoriginで使えないため、ブラウザではホスト名で開く。OIDCの発行者はHTTPSに限り、手元の開発用IdPだけ `http://localhost` を使える。
 
 - 変更後は `vp run check` と `vp run test` を順に実行する。重い検査は同時に一つだけ実行する。整形は `vp run format`、lintのみの実行は `vp run lint` を使う。
 - 型生成、API/CLI/MCP/Webの型検査、formatter/linter、単体テスト、ローカルD1受入を行う。
 - DB判断のunit testは型付きport fakeを使う。SQL・HTTP入口はCloudflareのローカルD1で検証し、D1互換ラッパーを自作しない。
-- SystemとCompanyのmanifestとlockは実ディレクトリ全体を検証する。正当な変更時だけ `--write` で更新する。
 - Push、公開、配備、リモートDB変更は、それぞれユーザーの明示的な指示がある場合だけ行う。

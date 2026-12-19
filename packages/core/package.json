@@ -1,0 +1,32 @@
+{
+  "name": "@open-base/core",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./schema": "./src/database/schema.ts",
+    "./company/*": "./src/contexts/company/*.ts",
+    "./system/*": "./src/contexts/system/*.ts",
+    "./people/*": "./src/contexts/people/*.ts",
+    "./directory/*": "./src/contexts/directory/*.ts",
+    "./knowledge/*": "./src/contexts/knowledge/*.ts",
+    "./attendance/*": "./src/contexts/attendance/*.ts",
+    "./assets/*": "./src/contexts/assets/*.ts",
+    "./catalog/*": "./src/contexts/catalog/*.ts",
+    "./apps/*": "./src/contexts/apps/*.ts",
+    "./sales/*": "./src/contexts/sales/*.ts",
+    "./operations/*": "./src/contexts/operations/*.ts"
+  },
+  "scripts": {
+    "check": "tsc --noEmit -p tsconfig.build.json && tsc --noEmit"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.2",
+    "jose": "^6.2.4",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261019.1",
+    "@types/node": "24.19.2",
+    "typescript": "^5.9.3"
+  }
+}

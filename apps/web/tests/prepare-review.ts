@@ -1,0 +1,106 @@
+import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { expect } from "vitest"
+import type { employedApiFixture } from "@tests/employed-api"
+import { createCompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/company-procedure-decision.policy"
+import { ProcedureDefinitionEntity } from "@/contexts/system/workflow/domain/entities/procedure-definition.entity"
+import { SystemProcedureRepository } from "@/contexts/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
+
+export async function prepareReview(
+  fixture: Awaited<ReturnType<typeof employedApiFixture>>["fixture"],
+  call: Awaited<ReturnType<typeof employedApiFixture>>["call"],
+  key: "quotation_review" | "attendance_review",
+) {
+  const employees = await new LedgerFixture({ database: fixture.database }).findMany({
+    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    types: ["employee"],
+    ids: fixture.people.map((person) => person.employeeId),
+  })
+  if (!employees.ok) throw employees.cause
+  await fixture.write(
+    employees.resources.map((employee) => ({
+      organizationId: employee.organizationId,
+      type: employee.type,
+      id: employee.id,
+      state: employee.state,
+      effectiveFrom: employee.effectiveFrom,
+      effectiveTo: employee.effectiveTo,
+      revision: employee.revision + 1,
+      attributes: {
+        ...employee.attributes,
+        employeeCode: `R${fixture.people.findIndex((person) => person.employeeId === employee.id) + 1}`,
+      },
+    })),
+  )
+  const { governance_authority: _authority, ...defaults } = fixture.step
+  const policy = createCompanyProcedureDecisionPolicy({
+    approverRoles: [],
+    workflow: {
+      version: 1,
+      steps: [
+        {
+          ...defaults,
+          key: "review",
+          name: "Review",
+          rejection_behavior: "return",
+          approvers: [
+            { type: "employee", employee_code: "R2" },
+            { type: "employee", employee_code: "R3" },
+          ],
+          approval_mode: "all",
+        },
+      ],
+    },
+  })
+  if (policy instanceof Error) throw policy
+  const definition = ProcedureDefinitionEntity.create({
+    key,
+    revision: 1,
+    title: key,
+    category: "review",
+    description: null,
+    inputSchema: {
+      fields:
+        key === "attendance_review"
+          ? [{ id: "attendance_record", type: "text", required: true }]
+          : [
+              "quotation_id",
+              "quotation_revision",
+              "quotation_terms",
+              "total_minor",
+              "currency",
+            ].map((id) => ({
+              id,
+              type: ["quotation_revision", "total_minor"].includes(id) ? "number" : "text",
+              required: true,
+            })),
+    },
+    decisionPolicy: policy,
+    completionOperationKey: null,
+    createdByAccountId: fixture.creator.accountId,
+    createdAt: fixture.at,
+  })
+  if (definition instanceof Error) throw definition
+  expect(await new SystemProcedureRepository(fixture.context).publish(definition, 0)).toBe(true)
+  const applications = "company/application-requests"
+  const submit = async (body: Record<string, unknown>) => {
+    const response = await call(applications, { template_code: definition.key, payload: body })
+    if (response.status !== 201)
+      throw new Error("submission failed " + response.status + " " + (await response.text()))
+    const item: { id: number; decision_target: unknown } = await response.json()
+    return item
+  }
+  const approve = async (item: Awaited<ReturnType<typeof submit>>, index: number) => {
+    const response = await call(
+      applications + "/" + item.id + "/approve",
+      { decision_target: item.decision_target, comment: "Reviewed" },
+      undefined,
+      undefined,
+      undefined,
+      fixture.people[index]!,
+    )
+    if (response.status !== 200)
+      throw new Error("decision failed " + response.status + " " + (await response.text()))
+  }
+  return { applications, submit, approve }
+}

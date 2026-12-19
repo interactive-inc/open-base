@@ -1,0 +1,56 @@
+{
+  "name": "web",
+  "type": "module",
+  "exports": {
+    "./app": {
+      "types": "./dist/apps/web/src/api/app.d.ts",
+      "default": "./src/api/app.ts"
+    }
+  },
+  "scripts": {
+    "build": "pnpm run build:types && wrangler deploy --dry-run --config wrangler.local.json --outdir dist/worker",
+    "build:types": "tsc -p tsconfig.build.json",
+    "gen:app": "tsx --tsconfig tsconfig.json ../../scripts/web/gen-app.ts",
+    "gen:app:check": "tsx --tsconfig tsconfig.json ../../scripts/web/gen-app.ts --check",
+    "setup:dev-vars": "bash ../../scripts/web/init-dev-vars.sh",
+    "deploy": "wrangler deploy --config wrangler.jsonc",
+    "dev": "wrangler dev --local --config wrangler.local.json --port ${PORT:-18787}",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local --config wrangler.local.json",
+    "db:migrate": "pnpm run db:check:remote && wrangler d1 migrations apply DB --remote --config wrangler.jsonc",
+    "seed:demo": "tsx --tsconfig tsconfig.json ../../scripts/web/seed-demo.ts",
+    "db:check:remote": "tsx --tsconfig tsconfig.json ../../scripts/web/check-remote-migration-journal.ts",
+    "ops:attachments:replicate": "tsx --tsconfig tsconfig.json ../../scripts/web/replicate-attachments.ts",
+    "ops:attachments:erasure-ledger": "tsx --tsconfig tsconfig.json ../../scripts/web/attachment-erasure-ledger.ts",
+    "lint:route-authorization": "tsx --tsconfig tsconfig.json ../../scripts/web/check-route-authorization.ts",
+    "lint:sql-bind-cast": "tsx --tsconfig tsconfig.json ../../scripts/web/check-sql-bind-cast.ts",
+    "test": "pnpm run test:unit && pnpm run test:d1",
+    "test:unit": "vitest run --exclude '**/*.d1.test.ts' --exclude '../../packages/core/src/**/*.d1.test.ts' --exclude '../../scripts/web/**/*.d1.test.ts'",
+    "test:d1": "vitest run .d1.test.ts",
+    "test:acceptance": "tsx --tsconfig tsconfig.json ../../scripts/web/foundation-only-acceptance.ts",
+    "check": "pnpm run gen:app:check && pnpm run lint:route-authorization && pnpm run lint:boundaries && pnpm run build:types && tsc --noEmit && tsc -p ../../scripts/web",
+    "lint:boundaries": "tsx --tsconfig tsconfig.json ../../scripts/web/check-domain-boundaries.ts && tsx --tsconfig tsconfig.json ../../scripts/web/check-context-boundaries.ts && tsx --tsconfig tsconfig.json ../../scripts/web/check-system-context-boundary.ts && tsx --tsconfig tsconfig.json ../../scripts/web/check-table-ownership-isolation.ts && tsx --tsconfig tsconfig.json ../../scripts/web/check-api-composition-routes.ts"
+  },
+  "dependencies": {
+    "@better-auth/passkey": "1.7.12",
+    "@hono/zod-validator": "^0.7.6",
+    "@modelcontextprotocol/sdk": "^1.30.0",
+    "@open-base/core": "workspace:*",
+    "better-auth": "1.7.12",
+    "drizzle-orm": "^0.45.2",
+    "hono": "^4.12.27",
+    "jose": "^6.2.4",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261019.1",
+    "@simplewebauthn/server": "13.3.3",
+    "@types/node": "24.19.2",
+    "miniflare": "5.20260730.0-alpha",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.118.0"
+  },
+  "systemProductMarkers": [
+    "open-base",
+    "base.localhost"
+  ]
+}

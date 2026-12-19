@@ -1,0 +1,16 @@
+packages:
+  - apps/*
+  - packages/*
+
+overrides:
+  esbuild: "0.28.1"
+  jose: "6.2.4"
+  postcss: "8.5.15"
+  ws: "8.21.0"
+  zod: "4.6.7"
+
+autoInstallPeers: false
+
+allowBuilds:
+  esbuild: true
+  workerd: true

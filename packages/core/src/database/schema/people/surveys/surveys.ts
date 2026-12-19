@@ -1,0 +1,21 @@
+import { sqliteTable, text, integer, primaryKey, unique } from "drizzle-orm/sqlite-core"
+import { systemAccounts } from "@/database/schema/system/identity/system-core"
+
+export const surveyCatalogRevisions = sqliteTable(
+  "survey_catalog_revisions",
+  {
+    recordId: text("record_id").notNull(),
+    revision: integer("revision").notNull(),
+    actorAccountId: text("actor_account_id")
+      .notNull()
+      .references(() => systemAccounts.id, { onDelete: "restrict" }),
+    requestId: text("request_id").notNull(),
+    idempotencyKey: text("idempotency_key").notNull(),
+    recordedAt: text("recorded_at").notNull(),
+    snapshotJson: text("snapshot_json").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.recordId, t.revision] }),
+    unique().on(t.actorAccountId, t.idempotencyKey),
+  ],
+)

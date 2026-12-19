@@ -1,0 +1,62 @@
+import { prepareOrderApproval } from "@/api/http/prepare-order-approval"
+import type { OrderCommand } from "@/contexts/sales/orders/domain/order-command"
+import { requireQualifiedOpportunity } from "@/contexts/sales/opportunities/interface/queries/require-qualified-opportunity"
+import { requireCurrentOfferings } from "@/contexts/catalog/offerings/interface/queries/require-current-offerings"
+import { requireCustomerVersion } from "@/contexts/directory/customers/interface/queries/require-customer-version"
+import type { QuotationCommand } from "@/contexts/sales/quotations/domain/quotation-command"
+import type { Context } from "hono"
+import { HTTPException } from "hono/http-exception"
+import type { HonoEnv } from "@/bindings"
+import { prepareEmployedActor } from "@/api/http/prepare-employed-actor"
+import { requireOpenOpportunity } from "@/contexts/sales/opportunities/interface/queries/require-open-opportunity"
+import { requireActiveCustomer } from "@/contexts/directory/customers/interface/queries/require-active-customer"
+import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
+
+export async function prepareSalesActor(
+  c: Context<HonoEnv>,
+  permission: `${"opportunity" | "activity" | "quotation" | "order"}:${"read" | "write"}`,
+) {
+  const actor = await prepareEmployedActor(c, permission)
+  if (
+    (permission.startsWith("order:") && !actor.permissionKeys.has("quotation:read")) ||
+    !actor.permissionKeys.has("opportunity:read") ||
+    !actor.permissionKeys.has(permission.replace(/:write$/, ":read"))
+  )
+    throw new HTTPException(403, { message: "permission_required" })
+  const disabled = resolveDisabledFeatureKeys({
+    enabledOptInApps: c.env.ENABLED_OPT_IN_APPS,
+    disabledDefaultApps: c.env.DISABLED_DEFAULT_APPS,
+  })
+  const date = actor.now.toISOString().slice(0, 10)
+  const requireCustomer = (id: string) => {
+    if (disabled.includes("customer") || !actor.permissionKeys.has("customer:read"))
+      throw new HTTPException(403, { message: "customer_reference_forbidden" })
+    return requireActiveCustomer(actor.db, id, date)
+  }
+  const requireQuotation = (quote: QuotationCommand) => {
+    if (disabled.includes("offering") || !actor.permissionKeys.has("offering:read"))
+      throw new HTTPException(403, { message: "offering_reference_forbidden" })
+    return [
+      actor.db
+        .prepare("SELECT CASE WHEN ?1 >= ?2 THEN 1 ELSE json_extract('', '$') END AS ok")
+        .bind(quote.valid_through, date),
+      requireCustomer(quote.customer_id),
+      requireCustomerVersion(
+        actor.db,
+        quote.customer_id,
+        quote.customer_revision,
+        quote.customer_name,
+      ),
+      requireQualifiedOpportunity(actor.db, quote.opportunity_id, quote.customer_id),
+      requireCurrentOfferings(actor.db, quote.lines, date),
+    ]
+  }
+  return {
+    ...actor,
+    requireCustomer,
+    requireQuotation,
+    requireApproval: (order: OrderCommand) =>
+      prepareOrderApproval(actor, c.env.SALES_QUOTATION_PROCEDURE, order, requireQuotation),
+    requireOpportunity: (id: string) => requireOpenOpportunity(actor.db, id),
+  }
+}

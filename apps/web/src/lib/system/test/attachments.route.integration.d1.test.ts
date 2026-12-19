@@ -1,0 +1,825 @@
+import { captureMethod } from "@tests/capture-method"
+import { setTimeout as delay } from "node:timers/promises"
+import { execSql } from "@system/test/local-d1/exec-sql.test-support"
+import { SignJWT } from "jose"
+import { createSystemIdentityTestKey } from "@system/test/create-system-identity-test-key.test-support"
+import { describe, expect, vi, test } from "vitest"
+import { drizzle } from "drizzle-orm/d1"
+import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { createSystemSessionApplications } from "@system/test/create-system-session-applications.test-support"
+import { systemFactory } from "@/lib/system/request-environment/system-factory"
+import { GET } from "@/routes/system.attachments.$attachmentId"
+import { POST } from "@/routes/system.attachments"
+import { systemAttachmentSchema } from "@/database/schema/system/attachments/system-attachment"
+import { systemCoreSchema } from "@/database/schema/system/identity/system-core"
+import { createSystemAttachmentTestDatabase } from "@system/test/create-system-attachment-test-database.test-support"
+import { createSystemAttachmentTestKekEnvironment } from "@system/test/create-system-attachment-test-kek-environment.test-support"
+import { SystemAttachmentTestBucket } from "@system/test/system-attachment-test-bucket.test-support"
+import { AccessTokenService } from "@/contexts/system/identity/lib/auth/access-token-service"
+import { SystemAuditEventRepository } from "@/contexts/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SYSTEM_ACCESS_TOKEN_PROFILE } from "@/contexts/system/identity/lib/auth/system-access-token-profile"
+
+const now = new Date("2026-08-20T09:00:00.000Z")
+
+const jwtSecret = "attachments-route-test-secret"
+
+type Fixture = Readonly<{
+  db: D1Database
+  afterObjectRead: (effect: () => Promise<void>) => void
+  advanceClock: (milliseconds: number) => void
+  request: (path: string, init?: RequestInit) => Promise<Response>
+  bucket: SystemAttachmentTestBucket
+  tokenOf: (accountId: string) => Promise<string>
+  sessionOf: (accountId: string) => Promise<Readonly<{ accessToken: string; rawToken: string }>>
+  logout: (rawToken: string) => Promise<void>
+  auditActions: (targetId: string) => Promise<ReadonlyArray<string>>
+}>
+
+async function createFixture(
+  machineKind: "agent" | "service" | "connector" | null = null,
+  external = false,
+): Promise<Fixture> {
+  const db = await createSystemAttachmentTestDatabase()
+  const clock = { current: machineKind === null && !external ? now : new Date() }
+
+  for (const accountId of [
+    "4f810255-55d5-43c8-b43f-2df5e7bf5a3c",
+    "cd2c4c4e-c038-4a89-8411-6f779077ac7e",
+  ]) {
+    await db
+      .prepare(
+        `INSERT INTO system_accounts (id, status, token_version, created_at, updated_at)
+         VALUES (?1, 'active', 0, ?2, ?2)`,
+      )
+      .bind(accountId, clock.current.getTime())
+      .run()
+  }
+
+  if (machineKind !== null) {
+    if (machineKind === "connector") {
+      await db
+        .prepare(`INSERT INTO system_connectors
+        (id, key, name, direction, transport, status, revision, created_at, updated_at)
+        VALUES ('6f1c2a0e-5b7d-4c3a-9e21-8a4d0b6c7e15', 'test-connector', 'Test connector', 'bidirectional', 'api', 'active', 1, ?1, ?1)`)
+        .bind(clock.current.getTime())
+        .run()
+    }
+    await db
+      .prepare(`INSERT INTO system_principals
+      (id, account_id, kind, name, connector_id, revision, created_at, updated_at)
+      VALUES ('f198534a-16c4-4f9b-8359-9a8b4b474f09', '4f810255-55d5-43c8-b43f-2df5e7bf5a3c', ?1, 'Test machine', ?2, 1, ?3, ?3)`)
+      .bind(
+        machineKind,
+        machineKind === "connector" ? "6f1c2a0e-5b7d-4c3a-9e21-8a4d0b6c7e15" : null,
+        clock.current.getTime(),
+      )
+      .run()
+    await db
+      .prepare(`INSERT INTO system_machine_credentials
+      (id, principal_id, name, secret_hash, status, created_at, updated_at, last_used_at)
+      VALUES ('f8b52809-c05c-4f1e-9219-7113b325d70c', 'f198534a-16c4-4f9b-8359-9a8b4b474f09', 'Test credential', ?1, 'active', ?2, ?2, ?2)`)
+      .bind("a".repeat(64), clock.current.getTime())
+      .run()
+  }
+
+  const externalKey = external ? await createSystemIdentityTestKey("attachment-external-key") : null
+  if (external) {
+    await db
+      .prepare(`INSERT INTO system_identity_bindings
+      (id,account_id,provider,subject,created_at,activated_at,revoked_at)
+      VALUES ('91ad8cd2-a9b3-40ad-a5fa-a3546a76df4e','4f810255-55d5-43c8-b43f-2df5e7bf5a3c','oidc','91ad8cd2-a9b3-40ad-a5fa-a3546a76df4e',0,0,NULL)`)
+      .run()
+  }
+  const bucket = new SystemAttachmentTestBucket()
+  const readEffects: Array<() => Promise<void>> = []
+  const getObject = bucket.get.bind(bucket)
+  bucket.get = async (key) => {
+    const object = await getObject(key)
+    for (const effect of readEffects) await effect()
+    return object
+  }
+
+  const app = systemFactory
+    .createApp()
+    .use("*", async (context, next) => {
+      context.set("now", () => clock.current)
+      context.set(
+        "database",
+        drizzle(db, { schema: { ...systemCoreSchema, ...systemAttachmentSchema } }),
+      )
+      await next()
+    })
+    .post("/attachments", ...POST)
+    .get("/attachments/:attachmentId", ...GET)
+
+  const applications = createSystemSessionApplications({
+    context: { env: { DB: db } },
+    jwtSecret,
+    sessionTtlMilliseconds: 604_800_000,
+  })
+
+  if (applications instanceof Error) throw applications
+
+  const sessionOf = async (accountId: string) => {
+    // access token の検証は実時計で行われるため、発行も実時刻にそろえる
+    const issuance = await applications.issue.execute({
+      accountId: zAccountId.parse(accountId),
+      tokenVersion: 0,
+      now: new Date(),
+      auditContext: { authorizationJson: null, metadataJson: null },
+    })
+
+    if (issuance instanceof Error || issuance.kind === "rejected") {
+      throw new Error("テスト用トークンを発行できません")
+    }
+
+    return { accessToken: issuance.accessToken, rawToken: issuance.rawToken }
+  }
+
+  return {
+    db,
+    afterObjectRead: (effect) => readEffects.push(effect),
+    advanceClock: (milliseconds) => {
+      clock.current = new Date(clock.current.getTime() + milliseconds)
+    },
+    bucket,
+    auditActions: async (targetId) => {
+      const rows = await db
+        .prepare(
+          `SELECT action FROM system_audit_events WHERE target_type = 'attachment' AND target_id = ?1`,
+        )
+        .bind(targetId)
+        .all<{ action: string }>()
+
+      return (rows.results ?? []).map((row) => row.action)
+    },
+    request: async (path, init) =>
+      app.request(path, init, {
+        DB: db,
+        JWT_SECRET: jwtSecret,
+        IDENTITY_ACCESS_TOKEN_ISSUER: "https://identity.example.com",
+        IDENTITY_ACCESS_TOKEN_AUDIENCE: "https://api.example.com",
+        IDENTITY_JWKS: externalKey?.jwks,
+        ATTACHMENTS: bucket as unknown as R2Bucket,
+        ATTACHMENT_KEKS: createSystemAttachmentTestKekEnvironment(1),
+      }),
+    tokenOf: async (accountId) => {
+      if (externalKey !== null) {
+        const issuedAt = Math.floor(clock.current.getTime() / 1000)
+        return new SignJWT({
+          email: "you@example.com",
+          email_verified: true,
+          name: "Test owner",
+          client_id: "test-client",
+          scope: "openid",
+        })
+          .setProtectedHeader({ alg: "EdDSA", typ: "at+jwt", kid: externalKey.keyId })
+          .setIssuer("https://identity.example.com")
+          .setAudience("https://api.example.com")
+          .setSubject("91ad8cd2-a9b3-40ad-a5fa-a3546a76df4e")
+          .setJti(crypto.randomUUID())
+          .setIssuedAt(issuedAt)
+          .setExpirationTime(issuedAt + 300)
+          .sign(externalKey.signingKey)
+      }
+      if (machineKind !== null && accountId === "4f810255-55d5-43c8-b43f-2df5e7bf5a3c") {
+        const token = await new AccessTokenService({ profile: SYSTEM_ACCESS_TOKEN_PROFILE }).create(
+          {
+            accountId,
+            tokenVersion: 0,
+            machineCredentialId: "f8b52809-c05c-4f1e-9219-7113b325d70c",
+          },
+          jwtSecret,
+          clock.current,
+        )
+        if (token instanceof Error) throw token
+        return token
+      }
+      return (await sessionOf(accountId)).accessToken
+    },
+    sessionOf,
+    logout: async (rawToken) => {
+      // Session は実時刻で発行しているため、失効も実時刻で記録する
+      const revocation = await applications.revoke.execute({
+        rawToken,
+        now: new Date(),
+        auditContext: { authorizationJson: null, metadataJson: null },
+      })
+
+      if (revocation instanceof Error) throw revocation
+    },
+  }
+}
+
+type CreatedAttachment = Readonly<{
+  id: string
+  status: string
+  file_name: string
+}>
+
+async function createdBody(response: Response): Promise<CreatedAttachment> {
+  const body = await response.json()
+
+  if (typeof body !== "object" || body === null) throw new Error("応答が object ではありません")
+
+  const record: Record<string, unknown> = { ...body }
+
+  if (typeof record.id !== "string") throw new Error("id がありません")
+
+  return {
+    id: record.id,
+    status: String(record.status),
+    file_name: String(record.file_name),
+  }
+}
+
+function receiptForm(fileName = "領収書.pdf", type = "application/pdf"): FormData {
+  const form = new FormData()
+
+  form.set("file", new File([new TextEncoder().encode("%PDF-1.7 領収書")], fileName, { type }))
+
+  return form
+}
+
+describe("POST /attachments", () => {
+  test("認証済みなら添付を預けられ、暗号文だけが保管される", async () => {
+    const fixture = await createFixture()
+
+    const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+
+    const response = await fixture.request("/attachments", {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+      body: receiptForm(),
+    })
+
+    expect(response.status).toBe(201)
+
+    const body = await createdBody(response)
+
+    expect(body.status).toBe("pending")
+    expect(body.file_name).toBe("領収書.pdf")
+    expect(typeof body.id).toBe("string")
+
+    const stored = fixture.bucket.storedBytes(`att/${body.id}`)
+
+    if (stored === null) throw new Error("本体が無い")
+
+    expect(new TextDecoder().decode(stored)).not.toContain("領収書")
+  })
+
+  test("未認証は拒否する", async () => {
+    const fixture = await createFixture()
+
+    const response = await fixture.request("/attachments", {
+      method: "POST",
+      body: receiptForm(),
+    })
+
+    expect(response.status).toBe(401)
+    expect(fixture.bucket.size()).toBe(0)
+  })
+
+  test("許可していない形式を拒否する", async () => {
+    const fixture = await createFixture()
+
+    const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+
+    const response = await fixture.request("/attachments", {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+      body: receiptForm("script.exe", "application/octet-stream"),
+    })
+
+    expect(response.status).toBe(400)
+    expect(fixture.bucket.size()).toBe(0)
+  })
+
+  test("file フィールドが無ければ拒否する", async () => {
+    const fixture = await createFixture()
+
+    const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+
+    const response = await fixture.request("/attachments", {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+      body: new FormData(),
+    })
+
+    expect(response.status).toBe(400)
+  })
+})
+
+describe("GET /attachments/:attachmentId", () => {
+  const machineKinds: ReadonlyArray<"agent" | "service" | "connector"> = [
+    "agent",
+    "service",
+    "connector",
+  ]
+  test.each([...machineKinds])("有効な%sも本人の添付を読める", async (kind) => {
+    const fixture = await createFixture(kind)
+    const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+    const created = await fixture.request("/attachments", {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+      body: receiptForm(),
+    })
+    expect(created.status).toBe(201)
+    const body = await createdBody(created)
+    const response = await fixture.request(`/attachments/${body.id}`, {
+      headers: { authorization: `Bearer ${token}` },
+    })
+    expect(response.status).toBe(200)
+    expect(await response.text()).toContain("領収書")
+    const audit = await fixture.db
+      .prepare(`SELECT authorization_json, metadata_json FROM system_audit_events
+      WHERE action = 'attachment.read' AND target_id = ?1`)
+      .bind(body.id)
+      .first<{ authorization_json: string; metadata_json: string }>()
+    expect(JSON.parse(audit?.authorization_json ?? "null")).toEqual({
+      policy: "owner-unlinked",
+      accountId: "4f810255-55d5-43c8-b43f-2df5e7bf5a3c",
+      tokenVersion: 0,
+      machineCredentialId: "f8b52809-c05c-4f1e-9219-7113b325d70c",
+    })
+    expect(JSON.parse(audit?.metadata_json ?? "null")).toEqual({
+      sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+      byteSize: new TextEncoder().encode("%PDF-1.7 領収書").byteLength,
+    })
+  })
+
+  test("期限を持つ機械資格も期限前なら本人の添付を読める", async () => {
+    const fixture = await createFixture("agent")
+    const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+    const created = await fixture.request("/attachments", {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+      body: receiptForm(),
+    })
+    const body = await createdBody(created)
+    await fixture.db
+      .prepare("UPDATE system_machine_credentials SET expires_at = ?1")
+      .bind(Date.now() + 60_000)
+      .run()
+    const response = await fixture.request(`/attachments/${body.id}`, {
+      headers: { authorization: `Bearer ${token}` },
+    })
+    expect(response.status).toBe(200)
+    expect(await response.text()).toContain("領収書")
+    expect(await fixture.auditActions(body.id)).toContain("attachment.read")
+  })
+
+  test.each([...machineKinds])(
+    "最終検査の準備後に%sの資格が期限切れなら平文と監査を残さない",
+    async (kind) => {
+      const fixture = await createFixture(kind)
+      const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+      const created = await fixture.request("/attachments", {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}` },
+        body: receiptForm(),
+      })
+      expect(created.status).toBe(201)
+      const body = await createdBody(created)
+      const expiresAt = Date.now() + 1000
+      await fixture.db
+        .prepare("UPDATE system_machine_credentials SET expires_at = ?1")
+        .bind(expiresAt)
+        .run()
+      const append = captureMethod(SystemAuditEventRepository.prototype, "append")
+      let delayed = false
+      const pending = vi
+        .spyOn(SystemAuditEventRepository.prototype, "append")
+        .mockImplementation(
+          async function (
+            this: SystemAuditEventRepository,
+            record,
+            assertions,
+            completionAssertions,
+          ) {
+            if (record.action === "attachment.read") {
+              // SQLを組み立てた後、実行する前に期限をまたぐ。DBの時計は実時計のまま使う。
+              expect(record.occurredAtEpochMilliseconds).toBeLessThan(expiresAt)
+              delayed = true
+              await delay(Math.max(0, expiresAt - Date.now()) + 30)
+            }
+            return append(this, record, assertions, completionAssertions)
+          },
+        )
+      try {
+        const response = await fixture.request(`/attachments/${body.id}`, {
+          headers: { authorization: `Bearer ${token}` },
+        })
+        expect(delayed).toBe(true)
+        expect(response.status).toBe(401)
+        expect(await response.text()).not.toContain("領収書")
+        expect(await fixture.auditActions(body.id)).toEqual([])
+      } finally {
+        pending.mockRestore()
+      }
+    },
+  )
+
+  test.each(["revoked", "expired", "connector-disabled"])(
+    "本体取得中の機械認証変更%sで開示を拒否する",
+    async (change) => {
+      const fixture = await createFixture(change === "connector-disabled" ? "connector" : "agent")
+      const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+      const created = await fixture.request("/attachments", {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}` },
+        body: receiptForm(),
+      })
+      expect(created.status).toBe(201)
+      const body = await createdBody(created)
+      if (change === "expired") {
+        await execSql(
+          fixture.db,
+          `UPDATE system_machine_credentials SET expires_at = created_at + 1000
+        WHERE id = 'f8b52809-c05c-4f1e-9219-7113b325d70c'`,
+        )
+      }
+      fixture.afterObjectRead(async () => {
+        if (change === "revoked") {
+          await execSql(
+            fixture.db,
+            `UPDATE system_machine_credentials SET status = 'revoked', revoked_at = updated_at
+          WHERE id = 'f8b52809-c05c-4f1e-9219-7113b325d70c'`,
+          )
+        }
+        if (change === "expired") fixture.advanceClock(1000)
+        if (change === "connector-disabled") {
+          await execSql(
+            fixture.db,
+            `UPDATE system_connectors SET status = 'disabled', revision = revision + 1
+          WHERE id = '6f1c2a0e-5b7d-4c3a-9e21-8a4d0b6c7e15'`,
+          )
+        }
+      })
+
+      const response = await fixture.request(`/attachments/${body.id}`, {
+        headers: { authorization: `Bearer ${token}` },
+      })
+      expect(response.status).toBe(401)
+      expect(await response.text()).not.toContain("領収書")
+      expect(await fixture.auditActions(body.id)).toEqual([])
+    },
+  )
+
+  test.each(["ABORT", "IGNORE"])("閲覧監査のINSERTが%sなら平文を返さない", async (failure) => {
+    const fixture = await createFixture()
+    const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+    const created = await fixture.request("/attachments", {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+      body: receiptForm(),
+    })
+    const body = await createdBody(created)
+    await execSql(
+      fixture.db,
+      `CREATE TRIGGER reject_attachment_read_audit
+      BEFORE INSERT ON system_audit_events WHEN NEW.action = 'attachment.read'
+      BEGIN SELECT RAISE(${failure === "ABORT" ? "ABORT, 'test_audit_failure'" : "IGNORE"}); END;`,
+    )
+
+    const response = await fixture.request(`/attachments/${body.id}`, {
+      headers: { authorization: `Bearer ${token}` },
+    })
+
+    expect(response.status).toBe(503)
+    expect(await response.text()).not.toContain("領収書")
+    expect(await fixture.auditActions(body.id)).toEqual([])
+  })
+
+  test.each([
+    ["業務へ紐付いた", "status = 'linked', linked_at = 1"],
+    ["消去された", "status = 'erased', wrapped_dek = NULL, wrapped_dek_iv = NULL, erased_at = 1"],
+    ["所有者が変わった", "owner_account_id = 'cd2c4c4e-c038-4a89-8411-6f779077ac7e'"],
+    ["名前が変わった", "file_name = 'changed.pdf'"],
+    ["内容digestが変わった", "plaintext_sha256 = 'changed'"],
+    ["容量が変わった", "byte_size = byte_size + 1"],
+    ["鍵が変わった", "wrapped_dek = 'changed'"],
+  ])("本体取得中に%s添付は開示しない", async (_name, changes) => {
+    const fixture = await createFixture()
+    const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+    const created = await fixture.request("/attachments", {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+      body: receiptForm(),
+    })
+    const body = await createdBody(created)
+    fixture.afterObjectRead(async () => {
+      await fixture.db
+        .prepare(`UPDATE system_attachments SET ${changes} WHERE id = ?1`)
+        .bind(body.id)
+        .run()
+    })
+
+    const response = await fixture.request(`/attachments/${body.id}`, {
+      headers: { authorization: `Bearer ${token}` },
+    })
+
+    expect(response.status).toBe(404)
+    expect(await response.text()).not.toContain("領収書")
+    expect(await fixture.auditActions(body.id)).toEqual([])
+  })
+
+  test.each([
+    ["無効化", "status = 'suspended', token_version = token_version + 1"],
+    ["トークン失効", "token_version = token_version + 1"],
+  ])("本体取得中にAccountが%sされたら開示しない", async (_name, changes) => {
+    const fixture = await createFixture()
+    const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+    const created = await fixture.request("/attachments", {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+      body: receiptForm(),
+    })
+    const body = await createdBody(created)
+    fixture.afterObjectRead(async () => {
+      await execSql(
+        fixture.db,
+        `UPDATE system_accounts SET ${changes} WHERE id = '4f810255-55d5-43c8-b43f-2df5e7bf5a3c'`,
+      )
+    })
+
+    const response = await fixture.request(`/attachments/${body.id}`, {
+      headers: { authorization: `Bearer ${token}` },
+    })
+
+    expect(response.status).toBe(401)
+    expect(await response.text()).not.toContain("領収書")
+    expect(await fixture.auditActions(body.id)).toEqual([])
+  })
+
+  test("監査保存と最終検査の間で紐付いた場合は監査も巻き戻す", async () => {
+    const fixture = await createFixture()
+    const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+    const created = await fixture.request("/attachments", {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+      body: receiptForm(),
+    })
+    const body = await createdBody(created)
+    await execSql(
+      fixture.db,
+      `CREATE TRIGGER link_during_attachment_read_audit
+      AFTER INSERT ON system_audit_events WHEN NEW.action = 'attachment.read'
+      BEGIN UPDATE system_attachments SET status = 'linked', linked_at = NEW.occurred_at
+        WHERE id = NEW.target_id; END;`,
+    )
+
+    const response = await fixture.request(`/attachments/${body.id}`, {
+      headers: { authorization: `Bearer ${token}` },
+    })
+
+    expect(response.status).toBe(404)
+    expect(await response.text()).not.toContain("領収書")
+    expect(await fixture.auditActions(body.id)).toEqual([])
+    expect(
+      await fixture.db
+        .prepare("SELECT status FROM system_attachments WHERE id = ?1")
+        .bind(body.id)
+        .first<string>("status"),
+    ).toBe("pending")
+  })
+
+  test("監査保存中にトークンが失効した場合も全体を巻き戻す", async () => {
+    const fixture = await createFixture()
+    const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+    const created = await fixture.request("/attachments", {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+      body: receiptForm(),
+    })
+    const body = await createdBody(created)
+    await execSql(
+      fixture.db,
+      `CREATE TRIGGER revoke_during_attachment_read_audit
+      AFTER INSERT ON system_audit_events WHEN NEW.action = 'attachment.read'
+      BEGIN UPDATE system_accounts SET token_version = token_version + 1
+        WHERE id = NEW.actor_account_id; END;`,
+    )
+
+    const response = await fixture.request(`/attachments/${body.id}`, {
+      headers: { authorization: `Bearer ${token}` },
+    })
+
+    expect(response.status).toBe(401)
+    expect(await response.text()).not.toContain("領収書")
+    expect(await fixture.auditActions(body.id)).toEqual([])
+    expect(
+      await fixture.db
+        .prepare(
+          "SELECT token_version FROM system_accounts WHERE id = '4f810255-55d5-43c8-b43f-2df5e7bf5a3c'",
+        )
+        .first<number>("token_version"),
+    ).toBe(0)
+  })
+
+  test("本体取得中に同じSessionがログアウトしたら開示しない", async () => {
+    const fixture = await createFixture()
+    const session = await fixture.sessionOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+    const headers = { authorization: `Bearer ${session.accessToken}` }
+    const created = await fixture.request("/attachments", {
+      method: "POST",
+      headers,
+      body: receiptForm(),
+    })
+    expect(created.status).toBe(201)
+    const body = await createdBody(created)
+    fixture.afterObjectRead(async () => {
+      await fixture.logout(session.rawToken)
+    })
+
+    const response = await fixture.request(`/attachments/${body.id}`, { headers })
+
+    expect(response.status).toBe(401)
+    expect(await response.text()).not.toContain("領収書")
+    expect(await fixture.auditActions(body.id)).toEqual([])
+    expect(
+      await fixture.db
+        .prepare(
+          "SELECT count(*) AS active FROM system_sessions WHERE account_id = '4f810255-55d5-43c8-b43f-2df5e7bf5a3c' AND revoked_at IS NULL",
+        )
+        .first<number>("active"),
+    ).toBe(0)
+  })
+
+  test("別のSessionがログアウトしても取得中の添付は開示する", async () => {
+    const fixture = await createFixture()
+    const session = await fixture.sessionOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+    const other = await fixture.sessionOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+    const headers = { authorization: `Bearer ${session.accessToken}` }
+    const created = await fixture.request("/attachments", {
+      method: "POST",
+      headers,
+      body: receiptForm(),
+    })
+    const body = await createdBody(created)
+    fixture.afterObjectRead(async () => {
+      await fixture.logout(other.rawToken)
+    })
+
+    const response = await fixture.request(`/attachments/${body.id}`, { headers })
+
+    expect(response.status).toBe(200)
+    expect(await response.text()).toContain("領収書")
+    expect(await fixture.auditActions(body.id)).toEqual(["attachment.read"])
+  })
+
+  test("ログアウトした後に始めた取得は入口で拒否する", async () => {
+    const fixture = await createFixture()
+    const session = await fixture.sessionOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+    const headers = { authorization: `Bearer ${session.accessToken}` }
+    const created = await fixture.request("/attachments", {
+      method: "POST",
+      headers,
+      body: receiptForm(),
+    })
+    const body = await createdBody(created)
+    await fixture.logout(session.rawToken)
+    // 入口の検査は要求時刻より後の失効だけを数えるため、時計をログアウト後へ進める
+    fixture.advanceClock(Date.now() - now.getTime() + 1000)
+
+    const response = await fixture.request(`/attachments/${body.id}`, { headers })
+
+    expect(response.status).toBe(401)
+    expect(await response.text()).not.toContain("領収書")
+    expect(await fixture.auditActions(body.id)).toEqual([])
+  })
+
+  test("保存された容量が本体と異なる場合は開示しない", async () => {
+    const fixture = await createFixture()
+    const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+    const created = await fixture.request("/attachments", {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+      body: receiptForm(),
+    })
+    const body = await createdBody(created)
+    await fixture.db
+      .prepare("UPDATE system_attachments SET byte_size = byte_size + 1 WHERE id = ?1")
+      .bind(body.id)
+      .run()
+
+    const response = await fixture.request(`/attachments/${body.id}`, {
+      headers: { authorization: `Bearer ${token}` },
+    })
+
+    expect(response.status).toBe(404)
+    expect(await response.text()).not.toContain("領収書")
+    expect(await fixture.auditActions(body.id)).toEqual([])
+  })
+
+  test("預けた本人は紐づけ前の添付を取り出せる", async () => {
+    const fixture = await createFixture()
+
+    const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+
+    const created = await fixture.request("/attachments", {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+      body: receiptForm(),
+    })
+
+    const body = await createdBody(created)
+
+    const response = await fixture.request(`/attachments/${body.id}`, {
+      headers: { authorization: `Bearer ${token}` },
+    })
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get("content-type")).toBe("application/pdf")
+    expect(response.headers.get("cache-control")).toBe("no-store")
+    expect(await response.text()).toContain("領収書")
+  })
+
+  test("他人の添付は見えない", async () => {
+    const fixture = await createFixture()
+
+    const ownerToken = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+
+    const created = await fixture.request("/attachments", {
+      method: "POST",
+      headers: { authorization: `Bearer ${ownerToken}` },
+      body: receiptForm(),
+    })
+
+    const body = await createdBody(created)
+
+    const otherToken = await fixture.tokenOf("cd2c4c4e-c038-4a89-8411-6f779077ac7e")
+
+    const response = await fixture.request(`/attachments/${body.id}`, {
+      headers: { authorization: `Bearer ${otherToken}` },
+    })
+
+    expect(response.status).toBe(404)
+  })
+
+  test("取り出しを監査に記録する", async () => {
+    const fixture = await createFixture()
+
+    const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+
+    const created = await fixture.request("/attachments", {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+      body: receiptForm(),
+    })
+
+    const body = await createdBody(created)
+
+    expect(await fixture.auditActions(body.id)).toEqual([])
+
+    const download = await fixture.request(`/attachments/${body.id}`, {
+      headers: { authorization: `Bearer ${token}` },
+    })
+
+    expect(download.status).toBe(200)
+    expect(await fixture.auditActions(body.id)).toEqual(["attachment.read"])
+  })
+
+  test("存在しない添付は 404", async () => {
+    const fixture = await createFixture()
+
+    const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+
+    const response = await fixture.request("/attachments/00000000-0000-4000-8000-000000000000", {
+      headers: { authorization: `Bearer ${token}` },
+    })
+
+    expect(response.status).toBe(404)
+  })
+})
+
+for (const change of ["none", "revoked", "expired"] as const) {
+  test(`外部tokenの添付取得は認証の変化を開示直前に検査する: ${change}`, async () => {
+    const fixture = await createFixture(null, true)
+    const token = await fixture.tokenOf("4f810255-55d5-43c8-b43f-2df5e7bf5a3c")
+    const headers = { authorization: `Bearer ${token}` }
+    const created = await fixture.request("/attachments", {
+      method: "POST",
+      headers,
+      body: receiptForm(),
+    })
+    expect(created.status).toBe(201)
+    const body = await createdBody(created)
+    fixture.afterObjectRead(async () => {
+      if (change === "revoked")
+        await fixture.db
+          .prepare(
+            "UPDATE system_identity_bindings SET revoked_at=?1 WHERE id='91ad8cd2-a9b3-40ad-a5fa-a3546a76df4e'",
+          )
+          .bind(Date.now())
+          .run()
+      if (change === "expired") fixture.advanceClock(301_000)
+    })
+    const response = await fixture.request(`/attachments/${body.id}`, { headers })
+    expect(response.status).toBe(change === "none" ? 200 : 401)
+    expect(await fixture.auditActions(body.id)).toEqual(
+      change === "none" ? ["attachment.read"] : [],
+    )
+    if (change !== "none") expect(await response.text()).not.toContain("領収書")
+  })
+}

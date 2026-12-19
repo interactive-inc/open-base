@@ -1,17 +1,60 @@
 # Open Base
 
-SystemとCompanyを共通基盤とするオープンソースのTypeScriptモノレポです。認証、認可、手続き、承認、監査、通知と、会社、従業員、雇用、組織の正本を提供します。業務contextとして目標管理と評価を提供し、主な利用入口はMCPです。
+Open Baseは、会社の従業員や組織を共通の台帳で管理し、必要な業務を組み合わせてMCPから操作できるオープンソースのTypeScriptモノレポです。たとえば、見積の提出と承認を経て受注を記録し、合意した明細を複数の案件に割り当てられます。現場で定義するアプリからも従業員を参照できます。
 
 会社固有のサービスや社内インフラには依存しません。業務contextはCompanyとSystemを利用し、共通基盤から業務contextへは依存しません。
 
+## 構成
+
+- `packages/core` に各contextの業務ルール、操作、Drizzleのスキーマと永続化処理をまとめています。
+- `apps/web` はHonoでHTTP API、リモートMCP、認証と人の判断に限ったページを提供します。
+- `system`、`company`、`people`、`directory`、`catalog`、`sales`、`operations`、`attendance`、`assets`、`knowledge`、`apps` は分類です。例えば従業員台帳のルールは `packages/core/src/contexts/company/workforce/domain`、評価のルールは `packages/core/src/contexts/people/reviews/domain` にあります。HTTPの入口は `apps/web/src/routes` に置きます。
+- `apps/cli` はAPIに接続するコマンドです。Webのルート型を利用します。
+
+## 機能を選ぶ
+
+[分類と業務の境界](.docs/contexts.md)に各機能の担当と開発計画があります。`packages/core/src/contexts` に業務モデル、`database` に物理スキーマと共有するSQL、`lib` に共通技術部品を置きます。
+
+新規環境では `0024_development.sql` までのマイグレーションを順に適用します。Webの `ENABLED_OPT_IN_APPS` に利用する機能キーをカンマ区切りで指定します。機能の有効化と利用者への権限付与は別々です。
+
+| 業務                                                         | 機能キー               | 主な操作                                           |
+| ------------------------------------------------------------ | ---------------------- | -------------------------------------------------- |
+| [目標と評価](.docs/features/people/performance-review.md)    | 標準有効               | 目標、実績、自己評価と上長評価                     |
+| [人材育成](.docs/features/people/skills-and-training.md)     | `development`          | スキル、資格、研修、1対1の面談、記名アンケート     |
+| [ピアボーナス](.docs/features/people/recognition.md)         | `recognition`          | 月100ポイントまでの付与と取消                      |
+| [勤怠と休暇](.docs/features/attendance/attendance-shifts.md) | `attendance`           | 出退勤と休憩、訂正と締め、勤務予定、残業申請、休暇 |
+| [取引先と商品](.docs/features/directory/customers.md)        | `customer`、`offering` | 取引先と担当者、商品・サービス、提供期間と価格     |
+| [営業](.docs/features/sales/sales-pipeline.md)               | `sales`                | 商談、活動、見積、受注と取消                       |
+| [案件と工数](.docs/features/operations/client-project.md)    | `client-project`       | 案件の引き受け、受注明細の分割、時間予実           |
+| [タスク管理](.docs/features/operations/tasks.md)             | 標準有効               | 依頼、受領、引き継ぎ、成果の提出と差し戻し         |
+| [業務実行](.docs/features/operations/work-execution.md)      | `work-execution`       | 手順の版管理と実行記録                             |
+| [備品と施設](.docs/features/assets/assets.md)                | `assets`               | 貸与、棚卸し、修理、廃棄、施設予約                 |
+| [知識管理](.docs/features/knowledge/knowledge.md)            | `knowledge`            | 文書、議事録、出典付き要約と照合                   |
+| [現場アプリ](.docs/features/apps/connected-apps.md)          | `apps`                 | 項目定義、従業員参照、レコード検索と訂正           |
+
+取引先・商品から案件を登録する例は `ENABLED_OPT_IN_APPS=customer,offering,client-project` です。案件の参照先は既定でローカル台帳です。[外部台帳の設定と制約](.docs/features/operations/client-project.md)も確認できます。営業から引き渡す場合は `sales` も追加し、受注確定に使う承認手続きを `SALES_QUOTATION_PROCEDURE` で指定します。
+
+勤務日の判定には `COMPANY_TIME_ZONE` を使います。勤務の締め・訂正と残業申請の承認反映にはそれぞれ `SHIFT_APPROVAL_PROCEDURE` と `SCHEDULE_APPROVAL_PROCEDURE` を設定してください。個別の権限、申請書式、履歴の扱いは各業務のリンク先に記載しています。
+
+### HTTPクライアントの移行
+
+分類整理前のURLを直接呼ぶ場合は、以下の接頭辞を変更してください。MCPツール名、CLIのコマンド名、機能キー、保存済みのIDと版は変わりません。
+
+| 旧URL                  | 現在のURL                  | 機能キー             |
+| ---------------------- | -------------------------- | -------------------- |
+| `/api/company/reviews` | `/api/people/reviews`      | `performance-review` |
+| `/api/sales/customers` | `/api/directory/customers` | `customer`           |
+| `/api/sales/offerings` | `/api/catalog/offerings`   | `offering`           |
+| `/api/operations/apps` | `/api/apps/collections`    | `apps`               |
+
 ## ローカル開発
 
-Bunとportlessを用意し、次を実行します。
+Node.js 24.12 以上、vp、portlessを用意し、次を実行します。依存管理にはpnpmを使います。
 
 ```sh
 vp install
-bun run --cwd web setup:dev-vars
-bun run --cwd web db:migrate:local
+pnpm --dir apps/web run setup:dev-vars
+pnpm --dir apps/web run db:migrate:local
 portless
 ```
 
@@ -19,52 +62,34 @@ portless
 
 画面とAPIは `https://base.localhost` です。APIは `/api` 配下にあります。直接の接続先は `http://127.0.0.1:18787` ですが、パスキーはIPアドレスのoriginで使えないため、ブラウザではホスト名で開きます。ホスト名は `portless.json` が正本です。
 
-秘密値は `web/.env` に生成されます。`web/.env` の値は `web/void.deploy.json` の同名の設定より優先されるため、配備設定で決める項目を空のまま `web/.env` に書かないでください。本番の配備設定、秘密値、DB、個人情報をコミットしないでください。
+秘密値は `apps/web/.env` に生成します。既存のファイルに署名鍵 `BETTER_AUTH_SECRET` がなければ、セットアップがその鍵だけを追加します。開発用のD1には新しい空のDBを使い、実データや配備先の秘密値は持ち込まないでください。
 
-## バックエンドなしの画面開発
+ローカル設定は `apps/web/wrangler.local.json` です。開発用のAccess除外には `ACCESS_MODE=local` と規定のローカルoriginが必要です。接続先のoriginと `API_ORIGIN` を一致させてください。
 
-```sh
-vp run dev:mock
-vp run storybook
-```
+## 現場アプリを試す
 
-モック画面は `http://127.0.0.1:18788`、Storybookは `http://127.0.0.1:6007` です。それぞれ独立して起動します。実バックエンド、実アカウント、D1、秘密値は不要です。モックのAPIはViteへ組み込み、別サーバーを立てません。
+`ENABLED_OPT_IN_APPS` に `apps` を含めると、従業員名簿とつながる台帳をMCPから作成できます。[図書貸出の定義例](examples/library.json)と[作成・検索・返却の手順](.docs/features/apps/connected-apps.md)を参照してください。初期化とサインインの後、在籍中の従業員にひも付いたアカウントを使います。
 
-`BASE_MOCK_SCENARIO` で `admin`、`member`、`unlinked`、`empty`、`error`、`slow`、`signed-out` を選びます。標準はadminのインメモリ状態です。必要な場合だけ、OSの一時ディレクトリーに作ったフォルダーを `BASE_MOCK_SQLITE_DIR` に指定すると、架空の状態をSQLiteへ保存できます。利用後はそのフォルダーを削除してください。
-
-Storybookでは全ページ・製品コンポーネントの例、操作記録、Controls、Docs、表示幅、背景、テーマ、アクセシビリティと操作テストを確認します。パスキーはモックで成功扱いにせず、通常の開発環境で検証します。
-
-```sh
-vp run check:mock
-vp run test:mock
-vp run test:mock:e2e
-vp run check:storybook
-vp run build:storybook
-vp run test:storybook
-```
-
-ブラウザー試験にはPlaywrightの対応ブラウザーが必要です。既存のGoogle Chromeを使う場合は `PLAYWRIGHT_CHANNEL=chrome` を指定できます。
-
-モックの試験は本番の認証・認可やD1の受入試験を置き換えません。設計の理由は[クライアント開発環境](.docs/features/client-development.md)を参照してください。
+[運用監視の設定](.docs/features/system/observability.md)に、MCP の失敗や検索負荷の調査手順とログの転送範囲をまとめています。
 
 ## 初期化とサインイン
 
 人のサインインは、パスワード・パスキー・OIDCから一つを配備ごとに選びます。`SIGN_IN_METHOD` に `password`、`passkey`（未設定時）、`oidc` のいずれかを設定します。それ以外の値ではサインインを受け付けません。選ばなかった方式の入口は404になります。
 
-`SIGN_IN_METHOD`、`IDENTITY_ISSUER`、`OIDC_CLIENT_ID` は公開可能な配備設定です。ローカルでは、管理対象外の `web/void.deploy.json` の `cloudflare.vars` に設定します。`PEPPER_SECRET` と `OIDC_CLIENT_SECRET` は `web/.env` または配備先の秘密値へ保存します。
+`SIGN_IN_METHOD`、`IDENTITY_ISSUER`、`OIDC_CLIENT_ID` は公開可能な配備設定です。ローカルでは、管理対象外の `apps/web/.env` に設定します。`PEPPER_SECRET` と `OIDC_CLIENT_SECRET` は `apps/web/.env` または配備先の秘密値へ保存します。
 
 OIDCを選ぶときは、発行者を `IDENTITY_ISSUER`、client IDを `OIDC_CLIENT_ID` に設定し、IdPへ戻り先 `https://<host>/api/auth/oidc/callback` を登録します。認可codeとPKCEを使い、confidential clientなら `OIDC_CLIENT_SECRET` も設定します。ID tokenの `sub` に結び付いた有効な `oidc` のIdentityを持つAccountだけがサインインできます。
 
-従業員データは自動投入しません。`web/.env` のBOOTSTRAP_TOKENと、確認済みの会社情報を使って初期化します。
+従業員データは自動投入しません。`apps/web/.env` のBOOTSTRAP_TOKENと、確認済みの会社情報を使って初期化します。
 
 ```sh
-bun cli/index.ts bootstrap --help
-bun cli/index.ts bootstrap --email you@example.com \
+pnpm --dir apps/cli start bootstrap --help
+pnpm --dir apps/cli start bootstrap --email you@example.com \
   --company-data /path/to/confirmed-company.json \
   --idempotency-key "$COMMAND_ID" --token "$BOOTSTRAP_TOKEN"
 ```
 
-初回は初期アカウントを作ります。パスワード方式では、サーバーに `PEPPER_SECRET` を設定し、初期パスワードを環境変数 `BASE_BOOTSTRAP_PASSWORD` で渡して `bootstrap --sign-in-method password` を実行します。秘密値を引数や履歴に残さないでください。パスキーの配備では、表示されたパスキー招待のURLをブラウザで開いてパスキーを登録します。OIDCの配備では `--oidc-subject` に初期管理者のIdPのsubjectを渡すと、そのIdentityでサインインできるアカウントを作ります。`bun cli/index.ts login` でログインしてから、同じコマンドをもう一度実行すると会社を初期化します。
+初回は初期アカウントを作ります。パスワード方式では、サーバーに `PEPPER_SECRET` を設定し、初期パスワードを環境変数 `BASE_BOOTSTRAP_PASSWORD` で渡して `bootstrap --sign-in-method password` を実行します。秘密値を引数や履歴に残さないでください。パスキーの配備では、表示されたパスキー招待のURLをブラウザで開いてパスキーを登録します。OIDCの配備では `--oidc-subject` に初期管理者のIdPのsubjectを渡すと、そのIdentityでサインインできるアカウントを作ります。`pnpm --dir apps/cli start login` でログインしてから、同じコマンドをもう一度実行すると会社を初期化します。
 
 会社情報JSONには以下の形式を使います。実際の情報を記入したファイルはリポジトリ外に置いてください。
 
@@ -92,7 +117,7 @@ COMMAND_IDはUUIDを使用します。初期化後はBOOTSTRAP_TOKENを設定か
 
 従業員を同時に登録する `POST /api/company/employee-registrations` も配備の方式を使います。パスワード方式は `password`、OIDC方式は `oidc_subject` を指定し、パスキー方式では返された招待を本人へ渡します。別方式の資格情報を一緒に送ると拒否します。
 
-CLIの `login` はデバイス認証です。表示されたURLをブラウザで開き、サインインし直してコードを承認します。MCPはCLIのログインを共有します。再認証が必要な管理操作は、ブラウザでサインインした直後（5分以内）だけ行えます。OIDCではIdPで認証した時刻（`auth_time`）で判定し、再認証のときはIdPに認証し直しを求めます。
+CLIの `login` はデバイス認証です。表示されたURLをブラウザで開き、サインインし直してコードを承認します。MCPの接続先には利用者自身のBearerを送ります。再認証が必要な管理操作は、ブラウザでサインインした直後（5分以内）だけ行えます。OIDCではIdPで認証した時刻（`auth_time`）で判定し、再認証のときはIdPに認証し直しを求めます。
 
 外部の認証サービスで管理操作やCLIへのログインを使うには、`max_age=0` による再認証と、ID tokenの `auth_time` が必要です。本人確認した時刻を証明できないサービスでは、通常のログインだけを受け付け、再認証を必要とする操作は拒否します。
 
@@ -143,21 +168,28 @@ if (profile.ok && profile.status === 200) console.log(profile.body)
 
 ## CLIとMCP
 
+ローカルでは、ルートの `.mcp.json` が `apps/web/local-mcp.ts` をNode.jsとtsxで起動し、標準入出力で通信します。ツールの一覧取得に認証設定は不要です。業務操作には `portless` で起動したローカル API と、初期化後に `pnpm --dir apps/cli start login` で取得した本人のセッションを使います。接続先は `https://base.localhost` に固定し、資格情報を `.mcp.json` に書き込みません。ローカルのHTTPS接続にはOSが信頼する証明書を使います。
+
 CLIは `base` コマンド、`BASE_API` などの環境変数を使用します。API接続先ごとに認証情報を分けて保存します。
 
 ```sh
-bun cli/index.ts --help
-bun cli/index.ts login --help
-bun mcp/index.ts
+pnpm --dir apps/cli start --help
+pnpm --dir apps/cli start login --help
 ```
 
-MCPは標準入出力で起動します。`.mcp.json` の接続設定も使用できます。CLIで対象APIへログインすると、MCPも同じ接続先の認証情報を利用します。
+リモートMCPはステートレスなStreamable HTTPで、各POSTにBearerを要求します。MCPからはブラウザのCookieやホストのローカルファイルを使いません。ツール呼び出しは同じWorker内の業務APIを経由し、APIの認可・監査・競合処理を適用します。
 
-APIの配備だけではリモートMCPのツールは公開されません。外部のMCPハブで利用する場合は、ハブ側のツール登録と本人認証の接続も配備してください。Service Bindingの`request`で評価APIを呼ぶ書き込みでは、UUIDの`idempotencyKey`を指定します。APIと同じ理由・期待版・判断対象・権限の検証が適用され、任意のHTTP headerや主体の指定は受け付けません。
+- `CONNECTION_PROFILE=access` が既定です。`/api` と `/mcp` をAccessで保護します。
+- `both` は `/connector` 完全一致だけを専用の認証に切り替えます。
+- `connector` は専用のMCPだけを公開します。この構成ではCLI、初期設定や人の判断に使うページも閉じます。必要な初期設定を済ませてから切り替えてください。
+
+接続先の設定、資格の分離、認可サーバーの役割は[接続方式](.docs/features/system/connection-profiles.md)を参照してください。
+
+Service Bindingの`request`で評価APIを呼ぶ書き込みでは、UUIDの`idempotencyKey`を指定します。APIと同じ理由・期待版・判断対象・権限の検証が適用され、任意のHTTP headerや主体の指定は受け付けません。
 
 ## 目標管理と評価
 
-`performance-review` contextが評価期間・目標・自己評価・評価者の評価を所有し、承認はSystem、判断資格はCompanyを使います。画面は追加せずAPIとMCPを提供します。
+Companyの標準機能である `reviews` contextが評価期間・目標・自己評価・評価者の評価を所有し、承認はSystem、判断資格はCompanyを使います。画面は追加せずAPIとMCPを提供します。
 
 MCPの`review_cycles_create`で評価期間を作り、本人が`review_sheets_create`で目標を作ります。`review_sheets_command`から提出・訂正・自己評価・取消を行います。承認・差戻し・却下は人がブラウザーの判断の画面で行い、MCPの`decision_url`がその画面のURLを返します。評価者は`review_sheets_list`の`scope: "inbox"`で自分が現在判断できる案件を確認します。
 
@@ -165,7 +197,7 @@ CLIの`base reviews`からも同じ操作を行えます。期間ごとに評価
 
 操作前には`review_sheets_show`で期待版と`decision_target`を取得します。変更には理由とUUIDの`idempotency_key`が必要です。同じ要求を再送するときは同じキーを使い、409では読み直して内容を再確認します。
 
-権限、状態、MCPの操作手順は[評価contextの仕様](.docs/features/performance-review.md)を参照してください。
+権限、状態、MCPの操作手順は[評価contextの仕様](.docs/features/people/performance-review.md)を参照してください。
 
 ## 検証とDB
 
@@ -176,25 +208,28 @@ vp run test
 
 コードを整形するには `vp run format`、lintだけを実行するには `vp run lint` を使います。
 
+スキーマの整合性や制約、移行失敗時のロールバックは、Node.js標準の `node:sqlite` でメモリ上に空のDBを作って検証します。Drizzleを通す処理や一括更新の競合は `*.d1.test.ts` に置き、ローカルD1で検証します。
+
 新規DBにはSystem・Companyと評価contextのテーブル、view、制約、初期カタログを作成します。実データや社員の初期データは投入しません。ローカルD1の受入テストで初期化、認証、雇用、組織、判断資格、承認、通知、監査を検証します。
 
-`web/tests/fixtures/released-migrations` は共有contextの過去のschema変換を検証するための固定fixtureです。業務テーブルの旧DDLも含みますが、実行時のmigrationや配備には使いません。実行時の正本は `web/src/db/migrations` だけです。
+`apps/web/tests/fixtures/released-migrations` は共有contextの過去のschema変換を検証するための固定fixtureです。業務テーブルの旧DDLも含みますが、実行時のmigrationや配備には使いません。実行時の正本は `apps/web/src/db/migrations` だけです。
 
 新規インストール用の基盤であり、他の製品の稼働DBへこのmigrationを適用しないでください。
 
-開発規約は `AGENTS.md` と各contextの `AGENTS.md` に集約しています。
+開発規約は `AGENTS.md` と各contextの `README.md` に集約しています。
 
 ## 配備
 
-Cloudflareの配備先は、管理対象外の `web/void.deploy.json` の `cloudflare` に設定します。`void.config.ts` がこの設定を読み、ビルドと移行前の検査で同じ配備先を使います。秘密値はこのファイルへ書かず、配備先の秘密値として管理します。
+配備先は管理対象外の `apps/web/wrangler.jsonc` に定義します。開発用設定は配備しません。`main`、互換設定、定期起動はローカル設定を参照し、配備先専用のDB、添付用バケット、`API_RATE_LIMITER`、保護対象ホストを設定します。既定の公開ホストとプレビューURLは無効にします。
 
-D1の `migrations_dir` は `src/db/migrations` にします。`vp run check` と `vp run test` が通った変更で、次を実行します。
+`API_ORIGIN`、`CORS_ORIGIN`、`COMPANY_TIME_ZONE`、`ACCESS_ISSUER`、`ACCESS_AUDIENCE` と認証方式を指定します。`ACCESS_MODE=local` は配備先で使用しません。`BETTER_AUTH_SECRET` は32文字以上のランダム値とし、`JWT_SECRET`、`AUDIT_HMAC_SECRET`、認証方式や添付に応じた鍵とともに配備先の秘密値に保存します。
+
+`vp run build` はローカルで型とWorkerを生成し、配備しません。リモートのDB変更と配備は別々の操作です。承認された環境だけで次の順に実行してください。DB変更の前に適用履歴を照合します。
 
 ```sh
-bun run --cwd web db:migrate
+pnpm --dir apps/web run db:migrate
+pnpm --dir apps/web run deploy
 ```
-
-最初にリモートの適用記録を読み取り、移行の名前や順序の不整合があれば書き込み前に停止します。検査を通るとVoidがビルド、未適用の移行、配備を進めます。認証サービス側のクライアント登録と、選択した認証方式の設定も配備前に用意してください。
 
 ## リリース
 

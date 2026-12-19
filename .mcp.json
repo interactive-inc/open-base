@@ -1,8 +1,9 @@
 {
   "mcpServers": {
     "base": {
-      "command": "bun",
-      "args": ["mcp/index.ts"]
+      "command": "node",
+      "args": ["--use-system-ca", "--import", "tsx", "apps/web/local-mcp.ts"],
+      "env": { "TSX_TSCONFIG_PATH": "apps/web/tsconfig.json" }
     }
   }
 }

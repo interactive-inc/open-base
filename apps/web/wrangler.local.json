@@ -1,0 +1,59 @@
+{
+  "name": "open-base",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-07-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "redact_query_string": true,
+    "issues": {
+      "enabled": true
+    }
+  },
+  "preview_urls": false,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "base-local",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "src/db/migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "ATTACHMENTS",
+      "bucket_name": "base-local"
+    }
+  ],
+  "triggers": {
+    "crons": ["*/5 * * * *", "2-59/5 * * * *", "17 * * * *", "47 * * * *"]
+  },
+  "vars": {
+    "API_ORIGIN": "https://base.localhost",
+    "ACCESS_MODE": "local",
+    "COMPANY_TIME_ZONE": "Asia/Tokyo",
+    "OPERATION_LOGS": "1"
+  },
+  "dev": {
+    "host": "base.localhost",
+    "upstream_protocol": "https"
+  },
+  "upload_source_maps": true,
+  "logpush": true,
+  "analytics_engine_datasets": [
+    {
+      "binding": "OPERATION_METRICS",
+      "dataset": "base_operations"
+    }
+  ]
+}

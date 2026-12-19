@@ -1,0 +1,84 @@
+import type { Bindings } from "@/bindings"
+import { app } from "@/api/app"
+import { SystemSignedInSessionChannel } from "@/contexts/system/identity/interface/request-environment/system-signed-in-session-channel"
+import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
+import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
+
+export async function employedApiFixture(
+  prefix: string,
+  features: string,
+  permissions: string[],
+  personIndex = 1,
+  directory: Pick<
+    Bindings,
+    "PROJECT_REFERENCE_DIRECTORY" | "PROJECT_CUSTOMER_CONNECTOR" | "PROJECT_OFFERING_CONNECTOR"
+  > = {},
+) {
+  const db = await createLocalD1Database()
+  const fixture = await createGovernanceTaskTestContext(db)
+  const person = fixture.people[personIndex]!
+  const role = crypto.randomUUID()
+  const grant = (key: string) =>
+    db
+      .prepare("INSERT INTO system_iam_role_permissions(role_id,permission_key) VALUES(?,?)")
+      .bind(role, key)
+  await db.batch([
+    db
+      .prepare(
+        "INSERT INTO system_iam_roles(id,key,kind,name,created_at,updated_at) VALUES(?,'custom:example','custom','Example',0,0)",
+      )
+      .bind(role),
+    db
+      .prepare("INSERT INTO system_role_bindings(id,account_id,role_id,created_at) VALUES(?,?,?,0)")
+      .bind(crypto.randomUUID(), person.accountId, role),
+    ...permissions.map(grant),
+  ])
+  const call = async (
+    path: string,
+    record?: unknown,
+    key = crypto.randomUUID(),
+    enabled = features,
+    procedure?: string,
+    asPerson = person,
+    now = fixture.context.env.NOW,
+  ) => {
+    const env = new SystemSignedInSessionChannel({
+      env: {
+        ...fixture.context.env,
+        ...directory,
+        NOW: now,
+        SALES_QUOTATION_PROCEDURE: procedure,
+        SHIFT_APPROVAL_PROCEDURE: procedure,
+        SCHEDULE_APPROVAL_PROCEDURE: procedure,
+        ENABLED_OPT_IN_APPS: enabled,
+        JWT_SECRET: "local-test-signing-secret-value",
+        AUDIT_HMAC_SECRET: "local-test-audit-secret-value",
+        SIGN_IN_METHOD: "oidc",
+        IDENTITY_ISSUER: "https://identity.example.com",
+        OIDC_CLIENT_ID: "example",
+      },
+    }).attach({
+      accountId: asPerson.accountId,
+      sessionId: crypto.randomUUID(),
+      authenticatedAt: fixture.at,
+      createdAt: fixture.at,
+      expiresAt: new Date(Date.now() + 86400000),
+      method: "oidc",
+      accountTokenVersion: 0,
+    })
+    return app.request(
+      prefix + path,
+      {
+        method: record ? "POST" : "GET",
+        headers: {
+          "sec-fetch-site": "same-origin",
+          "content-type": "application/json",
+          "idempotency-key": key,
+        },
+        body: record ? JSON.stringify(record) : undefined,
+      },
+      env,
+    )
+  }
+  return { fixture, db, person, role, grant, call }
+}

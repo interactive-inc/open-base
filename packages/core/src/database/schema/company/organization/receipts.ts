@@ -1,0 +1,88 @@
+import { sql } from "drizzle-orm"
+import { check, foreignKey, integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core"
+import { systemAccounts } from "@/database/schema/system/identity/system-core"
+import { employees } from "@/database/schema/company/workforce/employee"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import {
+  companyOrganizations,
+  companyCommandReceipts,
+} from "@/database/schema/company/ledger/journal"
+
+export const companyBootstrapReceipts = sqliteTable(
+  "company_bootstrap_receipts",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    commandId: text("command_id").notNull().unique(),
+    organizationId: text("organization_id")
+      .notNull()
+      .unique()
+      .references(() => companyOrganizations.id),
+    actorAccountId: text("actor_account_id")
+      .notNull()
+      .references(() => systemAccounts.id),
+    fingerprint: text("fingerprint").notNull(),
+    employeeId: text("employee_id")
+      .notNull()
+      .references(() => employees.id),
+    organizationRevision: integer("organization_revision").notNull(),
+    declarationJson: text("declaration_json").notNull(),
+    sourceJson: text("source_json").notNull(),
+    recordedAt: integer("recorded_at").notNull(),
+  },
+  (table) => [
+    check("company_bootstrap_command", sql`length(${table.commandId}) BETWEEN 1 AND 200`),
+    check(
+      "company_bootstrap_default",
+      sql`${table.organizationId} = ${sql.raw(`'${COMPANY_DEFAULT_ORGANIZATION_ID}'`)}`,
+    ),
+    check(
+      "company_bootstrap_fingerprint",
+      sql`length(${table.fingerprint}) = 64 AND ${table.fingerprint} NOT GLOB '*[^0-9a-f]*'`,
+    ),
+    check("company_bootstrap_revision", sql`${table.organizationRevision} > 0`),
+    check("company_bootstrap_declaration", sql`json_valid(${table.declarationJson})`),
+    check(
+      "company_bootstrap_source",
+      sql`json_valid(${table.sourceJson}) AND length(CAST(${table.sourceJson} AS BLOB)) <= 750000`,
+    ),
+    check("company_bootstrap_time", sql`${table.recordedAt} >= 0`),
+  ],
+)
+
+export const companyProfileChangeReceipts = sqliteTable(
+  "company_profile_change_receipts",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => companyOrganizations.id),
+    commandId: text("command_id").notNull(),
+    fingerprint: text("fingerprint").notNull(),
+    actorAccountId: text("actor_account_id")
+      .notNull()
+      .references(() => systemAccounts.id),
+    organizationRevision: integer("organization_revision").notNull(),
+    declarationJson: text("declaration_json").notNull(),
+    sourceJson: text("source_json").notNull(),
+    recordedAt: integer("recorded_at").notNull(),
+  },
+  (table) => [
+    unique().on(table.organizationId, table.commandId),
+    foreignKey({
+      columns: [table.organizationId, table.commandId],
+      foreignColumns: [companyCommandReceipts.organizationId, companyCommandReceipts.commandId],
+    }),
+    check(
+      "company_profile_change_fingerprint",
+      sql`length(${table.fingerprint}) = 64 AND ${table.fingerprint} NOT GLOB '*[^0-9a-f]*'`,
+    ),
+    check("company_profile_change_revision", sql`${table.organizationRevision} > 0`),
+    check("company_profile_change_declaration", sql`json_valid(${table.declarationJson})`),
+    check("company_profile_change_source", sql`json_valid(${table.sourceJson})`),
+    check("company_profile_change_time", sql`${table.recordedAt} >= 0`),
+  ],
+)

@@ -1,42 +1,34 @@
 {
   "name": "open-base",
   "private": true,
-  "workspaces": [
-    "cli",
-    "mcp",
-    "web",
-    "packages/mock"
-  ],
   "type": "module",
   "scripts": {
-    "dev": "bun run --cwd web dev",
-    "build": "bun run --filter web build",
-    "build:api-types": "bun run --filter web build:types",
-    "typecheck": "bun run build:api-types && bun run --filter cli check",
-    "test:web": "bun run --filter web test",
-    "test": "bun run --cwd web test:unit && bun run --cwd web test:d1 && bun run --cwd web test:acceptance && bun test --cwd cli && bun test --cwd mcp && bun run --cwd packages/mock test",
-    "check": "bun run --cwd web check && bun run --cwd cli check && bun run --cwd mcp check && vp check && bun run check:mock && bun run --cwd web check:storybook",
+    "dev": "pnpm --dir apps/web run dev",
+    "build": "pnpm --filter web run build",
+    "build:api-types": "pnpm --filter web run build:types",
+    "typecheck": "pnpm run build:api-types && pnpm --filter cli run check",
+    "test:web": "pnpm --filter web run test",
+    "test": "pnpm --dir apps/web run test:unit && pnpm --dir apps/web run test:d1 && pnpm --dir apps/web run test:acceptance && pnpm --dir apps/cli run test",
+    "check": "pnpm --dir packages/core run check && pnpm --dir apps/web run check && pnpm --dir apps/cli run check && vp check",
     "format": "vp fmt",
-    "lint": "vp lint",
-    "dev:mock": "bun run --cwd web dev:mock",
-    "storybook": "bun run --cwd web storybook",
-    "build:storybook": "bun run --cwd web build:storybook",
-    "test:mock": "bun run --cwd packages/mock test",
-    "test:storybook": "bun run --cwd web test:storybook",
-    "check:mock": "bun run --cwd packages/mock check && bun run --cwd web check:mock",
-    "test:mock:e2e": "bun run --cwd web test:mock:e2e",
-    "check:storybook": "bun run --cwd web check:storybook"
+    "lint": "vp lint"
   },
   "devDependencies": {
-    "vite-plus": "^0.1.24"
+    "@aws-sdk/client-s3": "^3.1000.0",
+    "@cloudflare/workers-types": "^5.20261019.1",
+    "@hono/node-server": "^1.19.0",
+    "@types/node": "24.19.2",
+    "hono": "^4.12.27",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.0.16",
+    "vite-plus": "^0.1.24",
+    "vitest": "^4.1.0",
+    "wrangler": "^4.118.0",
+    "zod": "^4.3.6"
   },
-  "overrides": {
-    "esbuild": "0.28.1",
-    "form-data": "4.0.6",
-    "jose": "6.2.4",
-    "postcss": "8.5.15",
-    "ws": "8.21.0",
-    "zod": "4.6.7"
+  "engines": {
+    "node": ">=24.12.0"
   },
-  "packageManager": "bun@1.3.14"
+  "packageManager": "pnpm@12.29.0"
 }

@@ -1,0 +1,75 @@
+import { test, expect } from "vitest"
+import { EmploymentChangeEntity } from "@/contexts/company/employment/domain/entities/employment-change.entity"
+import { EmploymentChangeRepository } from "@/contexts/company/employment/infrastructure/repositories/employment-change.repository"
+import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import type { LedgerChangeInput } from "@/contexts/company/ledger/domain/values/ledger-change.value"
+import type { EmploymentActor } from "@/contexts/company/employment/interface/ports/employment-actor"
+
+const actor: EmploymentActor = {
+  accountId: "actor",
+  canAccessOrganization: (id) => id === "org",
+  canUpdateWorkforce: () => true,
+  hasCapability: () => false,
+}
+const employment = {
+  organizationId: "org",
+  id: "employment-1",
+  type: "employment",
+  revision: 2,
+  state: "active",
+  effectiveFrom: restoreCalendarDate("2030-01-01"),
+  effectiveTo: null,
+  attributes: { employeeId: "employee-1", status: "ACTIVE", employmentType: "FULL_TIME" },
+} as const
+const change: Omit<LedgerChangeInput, "actorAccountId"> = {
+  commandId: "change",
+  reason: "Update contract",
+  expectedRevision: 1,
+  recordedAt: 1,
+  resources: [employment],
+}
+
+test("更新権限から登録や取消に切り替えられず、別会社と別の資源も混ぜられない", () => {
+  expect(EmploymentChangeEntity.plan("create", actor, change)).toBe("forbidden")
+  expect(EmploymentChangeEntity.plan("delete", actor, change)).toBe("forbidden")
+  for (const extra of [
+    { ...employment, id: "other", organizationId: "other" },
+    { ...employment, revision: 1 },
+    { ...employment, state: "void" as const },
+    {
+      ...employment,
+      id: "person",
+      type: "person" as const,
+      attributes: { officialName: "Example" },
+    },
+  ]) {
+    expect(
+      EmploymentChangeEntity.plan("update", actor, { ...change, resources: [employment, extra] }),
+    ).toBeInstanceOf(Error)
+  }
+})
+test("保存は検証済みの雇用変更だけを受け取り、依頼者は認証した主体に固定する", async () => {
+  const request = { ...change, actorAccountId: "other" }
+  const aggregate = EmploymentChangeEntity.plan("update", actor, request)
+  if (aggregate instanceof Error || aggregate === "forbidden")
+    throw new Error("expected valid employment")
+  const saved: string[] = []
+  const repository = new EmploymentChangeRepository({
+    append: async (entry) => {
+      saved.push(entry.actorAccountId)
+      return { kind: "applied", organizationRevision: 2, replayed: false }
+    },
+  })
+  const imitation = {
+    commandId: aggregate.commandId,
+    organizationId: aggregate.organizationId,
+    entry: aggregate.entry,
+  }
+  // @ts-expect-error JSON から作った同じ形の値は業務モデルとして保存できない。
+  expect(await repository.save(imitation)).toMatchObject({
+    kind: "invalid",
+  })
+  expect(saved).toEqual([])
+  expect(await repository.save(aggregate)).toMatchObject({ kind: "applied" })
+  expect(saved).toEqual(["actor"])
+})

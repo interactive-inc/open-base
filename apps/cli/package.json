@@ -1,0 +1,24 @@
+{
+  "name": "cli",
+  "private": true,
+  "bin": {
+    "base": "index.ts"
+  },
+  "type": "module",
+  "module": "index.ts",
+  "scripts": {
+    "start": "node --use-system-ca --import tsx index.ts",
+    "check": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hono/zod-validator": "^0.7.6",
+    "hono": "^4.12.27",
+    "web": "workspace:*",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "typescript": "^5.9.3"
+  }
+}

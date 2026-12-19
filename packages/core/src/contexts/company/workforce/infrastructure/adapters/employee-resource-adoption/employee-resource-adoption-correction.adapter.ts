@@ -1,0 +1,71 @@
+import { journalChanges } from "@/database/statements/company/ledger/journal-changes"
+import type { EmployeeResourceAdoptionConfirmation } from "@/contexts/company/workforce/domain/values/employee-resource-adoption-correction.value"
+import { CompanyValidationError } from "@/contexts/company/ledger/domain/errors"
+import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
+
+type Context = D1Database
+
+/** 各対象の訂正版を順番に追記し、元の版を更新せず公開headを進める。 */
+export class EmployeeResourceAdoptionCorrectionAdapter {
+  constructor(private readonly c: Context) {
+    Object.freeze(this)
+  }
+
+  prepare(
+    props: Readonly<{
+      confirmed: ReadonlyArray<EmployeeResourceAdoptionConfirmation>
+      commandId: string
+      partCommandPrefix: string
+      organizationRevision: number
+    }>,
+  ): ReadonlyArray<D1PreparedStatement> | CompanyValidationError {
+    const statements: D1PreparedStatement[] = []
+    const maximum = Math.max(0, ...props.confirmed.map((entry) => entry.corrections.length))
+    for (const index of Array.from({ length: maximum }, (_, offset) => offset)) {
+      const rows: string[] = []
+      for (const entry of props.confirmed) {
+        const resource = entry.corrections[index]
+        if (resource === undefined) continue
+        const attributes = CanonicalSystemJsonValue.create(resource.attributes)
+        if (attributes instanceof Error) return this.invalid()
+        rows.push(
+          JSON.stringify({
+            type: resource.type,
+            id: resource.id,
+            revision: resource.revision,
+            state: resource.state,
+            effectiveFrom: resource.effectiveFrom,
+            effectiveTo: resource.effectiveTo,
+            attributesJson: attributes.toString(),
+            actorAccountId: entry.command.props.actorAccountId,
+            reason: entry.command.props.reason,
+            recordedAt: entry.command.props.recordedAt,
+          }),
+        )
+      }
+      const payload = `[${rows.join(",")}]`
+      if (new TextEncoder().encode(payload).length > 1_750_000) return this.invalid()
+      statements.push(
+        journalChanges
+          .prepareAppendCorrection(this.c)
+          .bind(
+            payload,
+            props.organizationRevision + index,
+            index === 0 ? props.commandId : `${props.partCommandPrefix}:${index}`,
+          ),
+        journalChanges
+          .prepareAdvanceCorrectionHead(this.c)
+          .bind(payload, props.organizationRevision + index),
+      )
+    }
+    if (statements.length > 40) return this.invalid()
+    return statements
+  }
+
+  private invalid() {
+    return new CompanyValidationError(
+      "一括接続の訂正履歴が大きすぎるか不正です",
+      "employee_resource_adoption_batch_too_large",
+    )
+  }
+}

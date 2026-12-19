@@ -1,0 +1,134 @@
+import { expect, test } from "vitest"
+import { employedApiFixture } from "@tests/employed-api"
+
+test("見積は提示条件と参照版を固定し、提出時の差替えと失注後の提出を拒否する", async () => {
+  const { call, grant } = await employedApiFixture("/", "sales,customer,offering", [
+    "opportunity:read",
+    "opportunity:write",
+    "customer:write",
+    "customer:read",
+    "offering:write",
+    "quotation:read",
+    "quotation:write",
+  ])
+  const party = {
+    id: crypto.randomUUID(),
+    name: "Buyer",
+    status: "active",
+    expected_revision: 0,
+    reason: "Register",
+  }
+  const product = {
+    ...party,
+    id: crypto.randomUUID(),
+    type: "service",
+    name: "Example service",
+    code: "SVC",
+  }
+  const lead = {
+    id: crypto.randomUUID(),
+    name: "Example",
+    customer_id: party.id,
+    stage: "lead",
+    expected_close_on: null,
+    expected_revision: 0,
+    reason: "Register",
+  }
+  const path = "sales/quotations"
+  expect((await call("directory/customers", party)).status).toBe(200)
+  expect((await call("catalog/offerings", product)).status).toBe(200)
+  expect((await call("sales/opportunities", lead)).status).toBe(200)
+  const line = {
+    offering_id: product.id,
+    offering_revision: 1,
+    offering_name: product.name,
+    quantity: 2,
+    unit_minor: 100,
+    discount_minor: 10,
+  }
+  const draft = {
+    id: crypto.randomUUID(),
+    name: "Offer",
+    opportunity_id: lead.id,
+    customer_id: party.id,
+    customer_name: party.name,
+    customer_revision: 1,
+    lines: [line],
+    total_minor: 190,
+    currency: "JPY",
+    terms: "One delivery",
+    valid_through: "2099-01-01",
+    expected_revision: 0,
+    status: "draft",
+    reason: "Prepare",
+  }
+  expect((await call(path, draft)).status).toBe(403)
+  await grant("offering:read").run()
+  expect((await call(path, draft)).status).toBe(409)
+  const qualified = { ...lead, stage: "qualified", expected_revision: 1 }
+  expect((await call("sales/opportunities", qualified)).status).toBe(200)
+  for (const invalid of [
+    { customer_name: "Other" },
+    { customer_revision: 2 },
+    { lines: [{ ...line, offering_name: "Other" }] },
+    { valid_through: "2000-01-01" },
+    { status: "submitted" },
+  ])
+    expect((await call(path, { ...draft, ...invalid })).status).toBe(409)
+  for (const invalid of [
+    { total_minor: 180 },
+    { status: "approved" },
+    { lines: [{ ...line, quantity: 3, unit_minor: Number.MAX_SAFE_INTEGER }] },
+    { lines: [{ ...line, discount_minor: 300 }] },
+  ])
+    expect((await call(path, { ...draft, ...invalid })).status).toBe(400)
+  expect((await call(path, draft)).status).toBe(200)
+  const submitted = { ...draft, expected_revision: 1, status: "submitted" }
+  expect((await call(path, { ...submitted, terms: "Other" })).status).toBe(409)
+  const key = crypto.randomUUID()
+  expect((await call(path, submitted, key)).status).toBe(200)
+  const { id, expected_revision: _revision, reason: _reason, status: _status, ...terms } = submitted
+  const response: { data: { approval_payload: { quotation_terms: string } }[] } = await (
+    await call(path + "?id=" + draft.id)
+  ).json()
+  const payload = response.data[0]!.approval_payload
+  expect(payload).toMatchObject({ quotation_id: id, quotation_revision: 2 })
+  expect(JSON.parse(payload.quotation_terms)).toEqual(terms)
+
+  expect(
+    (await call("catalog/offerings", { ...product, name: "Revised", expected_revision: 1 })).status,
+  ).toBe(200)
+  expect((await call(path, submitted, key)).status).toBe(200)
+  expect((await call(path, { ...draft, expected_revision: 2 })).status).toBe(409)
+  const revised = {
+    ...draft,
+    expected_revision: 2,
+    lines: [{ ...line, offering_name: "Revised", offering_revision: 2 }],
+  }
+  expect((await call(path, revised)).status).toBe(200)
+  expect(
+    (
+      await call("sales/opportunities", {
+        ...qualified,
+        expected_revision: 2,
+        stage: "lost",
+        loss_reason: "Budget",
+      })
+    ).status,
+  ).toBe(200)
+  expect((await call(path, { ...revised, status: "submitted", expected_revision: 3 })).status).toBe(
+    409,
+  )
+  expect((await call(path, { ...revised, status: "withdrawn", expected_revision: 3 })).status).toBe(
+    200,
+  )
+  expect((await call(path, { ...revised, expected_revision: 4 })).status).toBe(409)
+  expect(await (await call(path + "?id=" + draft.id + "&history=true")).json()).toMatchObject({
+    data: [
+      { status: "withdrawn" },
+      { status: "draft" },
+      { status: "submitted", lines: [line] },
+      { status: "draft" },
+    ],
+  })
+})

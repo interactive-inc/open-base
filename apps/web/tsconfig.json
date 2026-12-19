@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "lib": ["ESNext"],
+    "types": ["node", "@cloudflare/workers-types"],
+    "paths": {
+      "@/*": ["./src/*", "../../packages/core/src/*"],
+      "@tests/*": ["./tests/*"],
+      "@system/test/*": ["./src/lib/system/test/*"],
+      "@open-base/core/schema": ["../../packages/core/src/database/schema"]
+    },
+    "noEmit": true,
+    "allowImportingTsExtensions": true
+  },
+  "exclude": ["dist", "node_modules", ".void", ".wrangler"]
+}

@@ -1,0 +1,67 @@
+import type { ToolCase } from "@/mcp/tests/support/tool-cases"
+
+const interval = { starts_at: "2099-01-02T00:00:00.000Z", ends_at: "2099-01-02T09:00:00.000Z" }
+export const developmentCases: ToolCase[] = []
+for (const [name, path, details] of [
+  [
+    "development",
+    "/people/development",
+    {
+      action: "record",
+      kind: "skill",
+      name: "Writing",
+      level: 3,
+      on: "2025-01-01",
+      expires_on: null,
+      evidence: null,
+    },
+  ],
+  [
+    "meeting",
+    "/people/meetings",
+    {
+      action: "schedule",
+      partner_id: crypto.randomUUID(),
+      name: "Review",
+      ...interval,
+      notes: null,
+      follow_up: null,
+    },
+  ],
+  [
+    "survey",
+    "/people/surveys",
+    {
+      action: "draft",
+      name: "Feedback",
+      questions: ["What helped?"],
+      participants: [crypto.randomUUID()],
+      deadline: interval.ends_at,
+    },
+  ],
+  [
+    "response",
+    "/people/responses",
+    { action: "submit", survey_id: crypto.randomUUID(), survey_revision: 2, answers: ["Support"] },
+  ],
+] as const) {
+  const record = { id: crypto.randomUUID(), expected_revision: 0, reason: "Record", ...details }
+  const key = crypto.randomUUID()
+  developmentCases.push(
+    {
+      tool: name + "_records",
+      args: { id: record.id },
+      method: "GET",
+      path,
+      query: { id: record.id },
+    },
+    {
+      tool: name + "_save",
+      args: { idempotency_key: key, record },
+      method: "POST",
+      path,
+      body: record,
+      headers: { "idempotency-key": key },
+    },
+  )
+}

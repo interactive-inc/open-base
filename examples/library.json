@@ -1,0 +1,58 @@
+{
+  "appId": "library",
+  "commandId": "library-draft-1",
+  "action": "draft",
+  "expectedVersion": 0,
+  "reason": "社内図書の貸出と返却を管理する",
+  "definition": {
+    "id": "library",
+    "label": "図書",
+    "collections": [
+      {
+        "id": "books",
+        "label": "蔵書",
+        "access": "members",
+        "fields": [
+          {
+            "id": "title",
+            "label": "書名",
+            "kind": "text",
+            "visibility": "members",
+            "required": true
+          }
+        ]
+      },
+      {
+        "id": "loans",
+        "label": "貸出",
+        "access": "self",
+        "ownerField": "borrower",
+        "fields": [
+          {
+            "id": "borrower",
+            "label": "借り手",
+            "kind": "employee",
+            "required": true,
+            "visibility": "owner"
+          },
+          {
+            "id": "book",
+            "label": "蔵書",
+            "kind": "record",
+            "target": "books",
+            "visibility": "members",
+            "required": true,
+            "unique": "active"
+          },
+          {
+            "id": "due",
+            "label": "返却期限",
+            "kind": "date",
+            "visibility": "owner",
+            "required": false
+          }
+        ]
+      }
+    ]
+  }
+}

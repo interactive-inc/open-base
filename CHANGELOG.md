@@ -4,6 +4,14 @@
 
 ## 未リリース
 
+- 顧客、商品、案件のAPIをそれぞれ `/api/directory/customers`、`/api/catalog/offerings`、`/api/operations/projects` に移した。旧URLの別名は用意しない。
+
+- 人事評価のAPIを `/api/performance-review` から `/api/people/reviews` に変更した。評価の権限キー、無効化設定と過去の承認記録は維持する。
+
+- 作業依頼のAPIを `/api/system/work-items` から `/api/operations/tasks`、CLIを `base tasks`、MCPを `tasks_` 接頭辞に変更した。
+- 業務実行台帳のAPIを `/api/work-execution` から `/api/operations/work`、CLIを `base work`、MCPを `work_` 接頭辞に変更した。既存の有効化設定 `work-execution` と権限キー `work_execution:...` は維持する。
+- 型付きクライアントのパス変数に対象名を使う。作業依頼では `:id` が `:task` になる。
+
 ## v2026.11.15 - 2026-11-15
 
 ### 追加

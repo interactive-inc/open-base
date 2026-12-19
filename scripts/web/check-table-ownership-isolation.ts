@@ -1,0 +1,297 @@
+import { coreRoot, webRoot, composed, routeOwner, httpOwners } from "./ownership"
+import { DatabaseSync } from "node:sqlite"
+import { z } from "zod"
+import { globSync, readdirSync, readFileSync } from "node:fs"
+import { relative, resolve } from "node:path"
+import process from "node:process"
+import ts from "typescript"
+import { executeSql } from "./sql-statements"
+
+function foreignTables(database: DatabaseSync, table: string) {
+  return database
+    .prepare('SELECT "table" FROM pragma_foreign_key_list(?)')
+    .all(table)
+    .map((row) => z.string().parse(row.table))
+}
+
+const PROJECT_ROOT = resolve(import.meta.dirname, "../../apps/web")
+
+const MIGRATIONS_ROOT = resolve(PROJECT_ROOT, "src/db/migrations")
+
+const TABLE_DECLARATION_PATTERN = /sqliteTable\(\s*["'`]([a-z][a-z0-9_]*)["'`]/gu
+const TABLE_WRITE_PATTERN =
+  /\b(?:insert(?:\s+or\s+\w+)?\s+into|replace\s+into|update(?:\s+or\s+\w+)?|delete\s+from)\s+["\x60[]?([a-z][a-z0-9_]*)/giu
+const TABLE_REFERENCE_PATTERN =
+  /\b(?:from|join|into|update|references|table(?:\s+if\s+(?:not\s+)?exists)?)\s+["`]?([a-z][a-z0-9_]*)/giu
+
+export type TableOwnershipViolation = Readonly<{
+  file: string
+  reason: string
+}>
+
+function isTestFile(file: string): boolean {
+  return /\.test\.tsx?$|\.test-support\.ts$|(^|\/)test\//u.test(file)
+}
+
+/**
+ * 依存方向は 業務 -> company -> system の一方向とする。
+ * 同じcontextは常に許可し、業務から別の業務、基盤から業務、systemからcompanyを拒否する。
+ */
+export function canOwnerReference(source: string, target: string): boolean {
+  if (source === target) return true
+  if (source === "auth" || source === "lib" || target === "auth") return false
+  if (target.startsWith("system/") || target === "system") return true
+  return isCompany(target) && source !== "system" && !source.startsWith("system/")
+}
+
+function isFoundation(name: string) {
+  return name === "system" || name.startsWith("system/") || isCompany(name)
+}
+function isCompany(name: string) {
+  return name === "company" || name.startsWith("company/")
+}
+
+/**
+ * Better Authが所有するtable。製品のcomposition（src/auth.ts）が設定し、contextは読み書きしない。
+ * contextのtableを外部キーで参照せず、contextからも参照されないことを下の検査で確かめる。
+ */
+const AUTH_TABLES: ReadonlySet<string> = new Set([
+  "account",
+  "deviceCode",
+  "passkey",
+  "rateLimit",
+  "session",
+  "user",
+  "verification",
+])
+const SOFT_REFERENCE_COLUMN_PATTERN = /^([a-z][a-z0-9_]*)_(?:id|code|key|number)$/u
+
+function referencedTableNames(stem: string): string[] {
+  return [stem, `${stem}s`, `${stem}es`, stem.replace(/y$/u, "ies")]
+}
+
+/**
+ * 外部キーを持たない列名だけの参照も、別の業務の記録を指していれば直接依存として拒否する。
+ * `<記録>_id` や `<記録>_code` の記録名が、別の業務が所有するtable名と一致する列を検出する。
+ * 業務間の関連は所有contextが解釈しない不透明な参照か、API compositionのread modelで表す。
+ */
+export function inspectSoftReferences(
+  table: string,
+  owner: string,
+  columns: ReadonlyArray<string>,
+  owners: ReadonlyMap<string, string>,
+): TableOwnershipViolation[] {
+  if (isFoundation(owner)) return []
+  const violations: TableOwnershipViolation[] = []
+  for (const column of columns) {
+    const stem = SOFT_REFERENCE_COLUMN_PATTERN.exec(column)?.[1]
+    if (stem === undefined) continue
+    const names = referencedTableNames(stem)
+    const referenced = [...owners].find(
+      ([candidate, target]) =>
+        target !== owner && !isFoundation(target) && names.includes(candidate),
+    )
+    if (referenced === undefined) continue
+    violations.push({
+      file: "src/db/migrations",
+      reason: `${owner} の ${table}.${column} が ${referenced[1]} の ${referenced[0]} を列名で参照しています`,
+    })
+  }
+  return violations
+}
+
+const API_COMPOSITION = "api-composition"
+
+/** 業務はCompanyの保存先を公開operation経由で使う。外部キーによる参照整合性は許可する。 */
+export function canSourceQueryOwner(_file: string, source: string, target: string): boolean {
+  // API compositionは複数contextのread modelを束ねるため、業務とSystemのtableは読める。
+  if (source !== API_COMPOSITION && !canOwnerReference(source, target)) return false
+  if (!isCompany(target) || isCompany(source)) return true
+  return false
+}
+
+/** SQL文字列が参照するtableのうち、所有者が依存方向に反するものを検出する。 */
+export function inspectTableReferences(
+  file: string,
+  sourceContext: string,
+  sourceText: string,
+  owners: ReadonlyMap<string, string>,
+): TableOwnershipViolation[] {
+  const violations = new Map<string, TableOwnershipViolation>()
+  const sourceFile = ts.createSourceFile(file, sourceText, ts.ScriptTarget.Latest, true)
+
+  function visit(node: ts.Node): void {
+    if (
+      ts.isNoSubstitutionTemplateLiteral(node) ||
+      ts.isTemplateHead(node) ||
+      ts.isTemplateMiddle(node) ||
+      ts.isTemplateTail(node) ||
+      ts.isStringLiteral(node)
+    ) {
+      for (const match of node.text.matchAll(TABLE_WRITE_PATTERN)) {
+        const table = match[1]?.toLowerCase()
+        if (!table) continue
+        const owner = owners.get(table)
+        if (owner && owner !== sourceContext)
+          violations.set(table, {
+            file,
+            reason: sourceContext + " から " + owner + " の " + table + " への直接書き込み",
+          })
+      }
+      for (const match of node.text.matchAll(TABLE_REFERENCE_PATTERN)) {
+        const table = match[1]?.toLowerCase()
+        if (table === undefined) continue
+        const owner = owners.get(table)
+        if (owner === undefined || canSourceQueryOwner(file, sourceContext, owner)) continue
+        violations.set(table, {
+          file,
+          reason: `${sourceContext} が ${owner} の table を SQL で直接参照しています: ${table}`,
+        })
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+
+  visit(sourceFile)
+  return [...violations.values()]
+}
+
+function listProductionSources() {
+  const sources: { context: string; path: string }[] = []
+  for (const root of [coreRoot, webRoot]) {
+    for (const file of globSync("**/*.ts", { cwd: root })) {
+      if (isTestFile(file)) continue
+      const [category, name] = file.split("/")
+      const context =
+        root === coreRoot
+          ? category === "lib"
+            ? "lib"
+            : category === "database"
+              ? name === "schema" || name === "statements"
+                ? file.split("/").slice(2, 4).join("/")
+                : API_COMPOSITION
+              : file.split("/").slice(1, 3).join("/")
+          : category === "routes"
+            ? composed.has(name.replace(/\.ts$/, ""))
+              ? API_COMPOSITION
+              : routeOwner(name)
+            : category === "lib"
+              ? httpOwners[name]
+              : category === "api"
+                ? API_COMPOSITION
+                : null
+      if (context) sources.push({ context, path: resolve(root, file) })
+    }
+  }
+  return sources
+}
+
+/**
+ * 全migrationを適用した構造とproduction sourceのSQLを照合する。
+ * import境界の検査はSQL文字列と外部キーによる他contextへの依存を検出できないため、
+ * 業務contextの物理除去が他の業務と基盤のtableを壊さないことをここで固定する。
+ */
+function collectTableOwnershipViolations(): TableOwnershipViolation[] {
+  using database = new DatabaseSync(":memory:")
+  const migrationFiles = readdirSync(MIGRATIONS_ROOT)
+    .filter((file) => file.endsWith(".sql"))
+    .sort()
+  for (const file of migrationFiles)
+    executeSql(database, readFileSync(resolve(MIGRATIONS_ROOT, file), "utf8"), `migration ${file}`)
+  const violations: TableOwnershipViolation[] = []
+  const sources = listProductionSources()
+  const declaredOwners = new Map<string, string>()
+  function register(table: string, owner: string, file: string) {
+    const existing = declaredOwners.get(table)
+    if (existing && existing !== owner)
+      violations.push({
+        file,
+        reason: "テーブルの二重所有 " + table + " " + existing + " " + owner,
+      })
+    declaredOwners.set(table, owner)
+  }
+  for (const file of globSync("database/schema/*/*/*.sql", { cwd: coreRoot })) {
+    for (const match of readFileSync(resolve(coreRoot, file), "utf8").matchAll(
+      /\bCREATE TABLE (?:IF NOT EXISTS )?"?([a-z][a-z0-9_]*)/gi,
+    )) {
+      register(match[1], file.split("/").slice(2, 4).join("/"), file)
+    }
+  }
+  for (const source of sources) {
+    for (const match of readFileSync(source.path, "utf8").matchAll(TABLE_DECLARATION_PATTERN)) {
+      const table = match[1]
+      if (table !== undefined) register(table, source.context, source.path)
+    }
+  }
+
+  const tables = database
+    .prepare(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\' ORDER BY name",
+    )
+    .all()
+    .map((row) => z.string().parse(row.name))
+
+  const owners = new Map<string, string>()
+  for (const table of tables) {
+    if (AUTH_TABLES.has(table)) {
+      for (const foreignTable of foreignTables(database, table)) {
+        if (AUTH_TABLES.has(foreignTable)) continue
+        violations.push({
+          file: "src/db/migrations",
+          reason: `Better Authのtableがcontextのtableを参照しています: ${table} -> ${foreignTable}`,
+        })
+      }
+      owners.set(table, "auth")
+      continue
+    }
+    const owner = declaredOwners.get(table) ?? null
+    if (owner === null) {
+      violations.push({
+        file: "src/db/migrations",
+        reason: `所有contextを決定できない table です: ${table}`,
+      })
+      continue
+    }
+    owners.set(table, owner)
+  }
+
+  for (const [table, owner] of owners) {
+    for (const foreignTable of foreignTables(database, table)) {
+      const target = owners.get(foreignTable)
+      if (target === undefined || canOwnerReference(owner, target)) continue
+      violations.push({
+        file: "src/db/migrations",
+        reason: `${owner} の ${table} が ${target} の ${foreignTable} へ外部キーで依存しています`,
+      })
+    }
+    const columns = database
+      .prepare("SELECT name FROM pragma_table_info(?)")
+      .all(table)
+      .map((column) => z.string().parse(column.name))
+    violations.push(...inspectSoftReferences(table, owner, columns, owners))
+  }
+
+  for (const source of sources) {
+    violations.push(
+      ...inspectTableReferences(
+        relative(PROJECT_ROOT, source.path),
+        source.context,
+        readFileSync(source.path, "utf8"),
+        owners,
+      ),
+    )
+  }
+
+  return violations
+}
+
+if (import.meta.main) {
+  const violations = collectTableOwnershipViolations()
+
+  if (violations.length > 0) {
+    for (const violation of violations) console.error(`${violation.file}: ${violation.reason}`)
+    process.exit(1)
+  }
+
+  console.log("table の所有境界が 業務 -> company -> system の一方向であることを確認しました")
+}

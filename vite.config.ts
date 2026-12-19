@@ -6,8 +6,7 @@ export default defineConfig({
     ignorePatterns: [".agents/**", ".claude/**"],
   },
   lint: {
-    // 取り込んだUI部品は配布された形のまま置くので、このリポジトリのlintの規約は当てない。
-    ignorePatterns: [".agents/**", ".claude/**", "web/src/components/ui/**"],
+    ignorePatterns: [".agents/**", ".claude/**"],
     options: {
       typeAware: true,
     },
@@ -21,17 +20,5 @@ export default defineConfig({
       ],
       "import-layout/no-blank-line-between-imports": "error",
     },
-    overrides: [
-      {
-        // System と Company は共通基盤を採用する別製品と全ファイルを同一に保ち、hash で固定している。
-        // この製品だけで書き換えると同一性が崩れるため、import 配置の規則を適用しない。
-        files: ["web/src/contexts/system/**", "web/src/contexts/company/**"],
-        rules: {
-          "import/first": "off",
-          "import/newline-after-import": "off",
-          "import-layout/no-blank-line-between-imports": "off",
-        },
-      },
-    ],
   },
 })

@@ -1,6 +1,6 @@
 {
   "apps": {
-    "web": {
+    "apps/web": {
       "name": "base",
       "appPort": 18787
     }

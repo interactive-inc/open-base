@@ -1,0 +1,289 @@
+import { accountChanges } from "@/database/statements/system/identity/account-changes"
+import { SystemLastRootGuardAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-last-root-guard.adapter"
+import {
+  type AccountId,
+  zAccountId,
+} from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import type { AccountStatus } from "@/contexts/system/identity/domain/schemas/iam/account-status.schema"
+import { changeAccountAccess } from "@/contexts/system/identity/domain/policies/change-account-access.policy"
+import type { SystemD1Context } from "@/lib/database/execution-context"
+
+type AccountRow = Readonly<{
+  id: string
+  status: unknown
+  token_version: unknown
+  closed_at: unknown
+  created_at: unknown
+  updated_at: unknown
+}>
+
+type RoleKeyRow = Readonly<{
+  account_id: string
+  role_key: string
+}>
+
+export type SystemAccountCatalogView = Readonly<{
+  id: AccountId
+  status: AccountStatus
+  tokenVersion: number
+  roleKeys: ReadonlyArray<string>
+  createdAt: Date
+  updatedAt: Date
+}>
+
+export type SystemAccountStatusUpdate =
+  | "updated"
+  | "unchanged"
+  | "conflict"
+  | "forbidden"
+  | "last_root"
+type Context = SystemD1Context
+
+/** AccountEntity一覧と、失効を伴うstatus変更をCompanyなしで保存する。 */
+export class SystemAccountCatalogRepository {
+  constructor(private readonly c: Context) {
+    Object.freeze(this)
+  }
+
+  async findMany(): Promise<ReadonlyArray<SystemAccountCatalogView> | Error> {
+    try {
+      const accounts = await this.c.env.DB.prepare(
+        `SELECT id, status, token_version, closed_at, created_at, updated_at
+         FROM system_accounts
+         WHERE closed_at IS NULL
+         ORDER BY id`,
+      ).all<AccountRow>()
+      const roleKeys = await this.c.env.DB.prepare(
+        `SELECT binding.account_id, role.key AS role_key
+         FROM system_role_bindings binding
+         INNER JOIN system_iam_roles role ON role.id = binding.role_id
+         WHERE binding.revoked_at IS NULL
+         ORDER BY binding.account_id, role.key`,
+      ).all<RoleKeyRow>()
+      if (!accounts.success || !roleKeys.success) {
+        return new Error("failed to list System Accounts")
+      }
+
+      const views: Array<SystemAccountCatalogView> = []
+      for (const row of accounts.results) {
+        const view = this.toView(row, roleKeys.results)
+        if (view instanceof Error) return view
+
+        views.push(view)
+      }
+
+      return Object.freeze(views)
+    } catch (caught) {
+      return caught instanceof Error ? caught : new Error("failed to list System Accounts")
+    }
+  }
+
+  async find(accountId: AccountId): Promise<SystemAccountCatalogView | null | Error> {
+    try {
+      const row = await this.c.env.DB.prepare(
+        `SELECT id, status, token_version, closed_at, created_at, updated_at
+         FROM system_accounts
+         WHERE id = ?1 AND closed_at IS NULL
+         LIMIT 1`,
+      )
+        .bind(accountId)
+        .first<AccountRow>()
+      if (row === null) return null
+
+      const roleKeys = await this.c.env.DB.prepare(
+        `SELECT binding.account_id, role.key AS role_key
+         FROM system_role_bindings binding
+         INNER JOIN system_iam_roles role ON role.id = binding.role_id
+         WHERE binding.account_id = ?1 AND binding.revoked_at IS NULL
+         ORDER BY role.key`,
+      )
+        .bind(accountId)
+        .all<RoleKeyRow>()
+      if (!roleKeys.success) return new Error("failed to read System AccountEntity roles")
+
+      return this.toView(row, roleKeys.results)
+    } catch (caught) {
+      return caught instanceof Error ? caught : new Error("failed to read System AccountEntity")
+    }
+  }
+
+  async create(
+    accountId: AccountId,
+    now: Date,
+    auditStatements: ReadonlyArray<D1PreparedStatement>,
+  ): Promise<"created" | "conflict" | Error> {
+    try {
+      const statements = [
+        accountChanges.prepareRegisterAccount(this.c.env.DB).bind(accountId, now.getTime()),
+        accountChanges
+          .prepareRegisterPrincipal(this.c.env.DB)
+          .bind(crypto.randomUUID(), accountId, now.getTime()),
+        ...auditStatements,
+      ]
+      const executions = await this.c.env.DB.batch(statements)
+      if (executions.length !== statements.length || executions.some((entry) => !entry.success)) {
+        return new Error("System AccountEntity creation batch did not succeed")
+      }
+
+      return "created"
+    } catch (caught) {
+      if (caught instanceof Error && caught.message.toLowerCase().includes("unique")) {
+        return "conflict"
+      }
+
+      return caught instanceof Error ? caught : new Error("failed to create System AccountEntity")
+    }
+  }
+
+  async setStatus(
+    input: Readonly<{
+      actorAccountId: AccountId
+      expected: Pick<
+        SystemAccountCatalogView,
+        "id" | "status" | "tokenVersion" | "createdAt" | "updatedAt"
+      >
+      status: AccountStatus
+      now: Date
+      auditStatements: ReadonlyArray<D1PreparedStatement>
+    }>,
+  ): Promise<SystemAccountStatusUpdate | Error> {
+    const target = input.expected
+    if (input.actorAccountId === target.id && input.status !== "active") return "forbidden"
+
+    const changed = changeAccountAccess(
+      {
+        id: target.id,
+        status: target.status,
+        tokenVersion: target.tokenVersion,
+        createdAt: target.createdAt,
+        updatedAt: target.updatedAt,
+      },
+      input.status,
+      input.now,
+    )
+    if (changed instanceof Error) return changed
+    if (changed.tokenVersion === target.tokenVersion) return "unchanged"
+
+    try {
+      const statements = [
+        this.prepareActorAccountGuard(input.actorAccountId, target.id),
+        accountChanges
+          .prepareChangeAccountStatus(this.c.env.DB)
+          .bind(
+            target.id,
+            changed.status,
+            changed.tokenVersion,
+            changed.updatedAt.getTime(),
+            target.status,
+            target.tokenVersion,
+            target.updatedAt.getTime(),
+          ),
+        this.c.env.DB.prepare(
+          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('{}', 'system_account_status_conflict') END AS ok",
+        ),
+        this.prepareLastRootGuard(),
+        ...input.auditStatements,
+      ]
+      const executions = await this.c.env.DB.batch(statements)
+      if (executions.length !== statements.length || executions.some((entry) => !entry.success)) {
+        return new Error("System AccountEntity status batch did not succeed")
+      }
+
+      return "updated"
+    } catch (caught) {
+      if (caught instanceof Error && caught.message.includes("system_account_status_conflict")) {
+        return "conflict"
+      }
+      if (caught instanceof Error && caught.message.includes("integer overflow")) {
+        return "forbidden"
+      }
+      if (caught instanceof Error && caught.message.includes("malformed JSON")) {
+        return "last_root"
+      }
+
+      return caught instanceof Error ? caught : new Error("failed to update System AccountEntity")
+    }
+  }
+
+  private prepareActorAccountGuard(
+    actorAccountId: AccountId,
+    targetAccountId: AccountId,
+  ): D1PreparedStatement {
+    return this.c.env.DB.prepare(
+      `WITH actor_permissions AS (
+         SELECT DISTINCT permission.permission_key AS key
+         FROM system_accounts account
+         INNER JOIN system_role_bindings binding ON binding.account_id = account.id
+         INNER JOIN system_iam_role_permissions permission ON permission.role_id = binding.role_id
+         WHERE account.id = ?1
+           AND account.status = 'active'
+           AND binding.resource_type IS NULL
+           AND binding.revoked_at IS NULL
+       ), target_permissions AS (
+         SELECT DISTINCT permission.permission_key AS key
+         FROM system_role_bindings binding
+         INNER JOIN system_iam_role_permissions permission ON permission.role_id = binding.role_id
+         WHERE binding.account_id = ?2
+           AND binding.revoked_at IS NULL
+       )
+       SELECT CASE WHEN
+         EXISTS (
+           SELECT 1 FROM actor_permissions
+           WHERE key IN ('system:admin', 'iam:write')
+         )
+         AND (
+           EXISTS (SELECT 1 FROM actor_permissions WHERE key = 'system:admin')
+           OR NOT EXISTS (
+             SELECT 1 FROM target_permissions target
+             WHERE NOT EXISTS (
+               SELECT 1 FROM actor_permissions actor WHERE actor.key = target.key
+             )
+           )
+         )
+       THEN 1 ELSE abs(-9223372036854775808) END AS ok`,
+    ).bind(actorAccountId, targetAccountId)
+  }
+
+  private prepareLastRootGuard(): D1PreparedStatement {
+    return new SystemLastRootGuardAdapter({
+      database: this.c.env.DB,
+    }).prepare()
+  }
+
+  private toView(
+    row: AccountRow,
+    roleKeyRows: ReadonlyArray<RoleKeyRow>,
+  ): SystemAccountCatalogView | Error {
+    const accountId = zAccountId.safeParse(row.id)
+    if (!accountId.success) return new Error("System AccountEntity identifier is invalid")
+    if (row.status !== "active" && row.status !== "suspended" && row.status !== "locked") {
+      return new Error("System AccountEntity status is invalid")
+    }
+    if (
+      typeof row.token_version !== "number" ||
+      !Number.isSafeInteger(row.token_version) ||
+      row.token_version < 0
+    ) {
+      return new Error("System AccountEntity token version is invalid")
+    }
+    if (
+      typeof row.created_at !== "number" ||
+      typeof row.updated_at !== "number" ||
+      !Number.isSafeInteger(row.created_at) ||
+      !Number.isSafeInteger(row.updated_at)
+    ) {
+      return new Error("System AccountEntity timestamp is invalid")
+    }
+
+    return Object.freeze({
+      id: accountId.data,
+      status: row.status,
+      tokenVersion: row.token_version,
+      roleKeys: Object.freeze(
+        roleKeyRows.filter((entry) => entry.account_id === row.id).map((entry) => entry.role_key),
+      ),
+      createdAt: new Date(row.created_at),
+      updatedAt: new Date(row.updated_at),
+    })
+  }
+}

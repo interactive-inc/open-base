@@ -1,0 +1,90 @@
+import { lifecycleChanges } from "@/database/statements/company/personnel/lifecycle-changes"
+import { abortWhenPreviousStatementChangedNoRows } from "@/lib/database/abort-when-previous-statement-changed-no-rows"
+import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import { isCalendarDate } from "@/contexts/company/ledger/domain/definitions/is-calendar-date.definition"
+import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
+import { ProposalDigestValue } from "@/contexts/system/workflow/domain/values/workflow/proposal-digest.value"
+import { deterministicCompanyId } from "@/contexts/company/ledger/domain/definitions/deterministic-company-id.definition"
+
+type Props = Readonly<{
+  employeeId: string
+  employmentId: string
+  effectiveOn: CalendarDate
+  status: "active" | "leave"
+  occurredAt: Date
+  actorAccountId: string | null
+  operationId: string
+  reason: string
+}>
+
+export type InitialEmploymentAction = Readonly<{
+  actionId: string
+  /** 発令の行と改訂番号 0 の文。従業員の投影の後、雇用の投影の前に置く。 */
+  statements: ReadonlyArray<D1PreparedStatement>
+}>
+
+type Context = D1Database
+
+/**
+ * 最初の雇用の発令（initial_state）と改訂番号だけを記録する。
+ *
+ * 従業員と雇用の表、期間は公開 resource の投影が書く。発令は、その従業員にまだ発令、雇用期間、
+ * 改訂番号が無いときだけ記録し、既にあれば batch 全体を中断する。
+ */
+export class InitialEmploymentActionAdapter {
+  constructor(private readonly c: Context) {
+    Object.freeze(this)
+  }
+
+  async prepare(props: Props): Promise<InitialEmploymentAction | Error> {
+    if (
+      !isCalendarDate(props.effectiveOn) ||
+      !Number.isFinite(props.occurredAt.getTime()) ||
+      props.operationId.length === 0 ||
+      props.operationId.length > 128 ||
+      props.reason.trim().length === 0 ||
+      props.reason.length > 2000
+    ) {
+      return new Error("invalid initial employment fact")
+    }
+    const summary = CanonicalSystemJsonValue.create({
+      kind: "initial_state",
+      department: null,
+      positionTitle: null,
+      managerEmployeeCode: null,
+      eventOn: props.effectiveOn,
+      status: props.status,
+      employeeId: props.employeeId,
+      employmentId: props.employmentId,
+      actorAccountId: props.actorAccountId,
+      reason: props.reason,
+    })
+    if (summary instanceof Error) return summary
+    const fingerprint = await ProposalDigestValue.create(summary)
+    if (fingerprint instanceof Error) return fingerprint
+    const actionId = deterministicCompanyId("initial-employment", fingerprint.toString())
+    const recordedAt = Math.floor(props.occurredAt.getTime() / 1000)
+
+    return {
+      actionId,
+      statements: [
+        lifecycleChanges
+          .prepareRecordInitialAction(this.c)
+          .bind(
+            actionId,
+            props.employeeId,
+            props.effectiveOn,
+            recordedAt,
+            props.actorAccountId,
+            props.operationId,
+            fingerprint.toString(),
+            summary.toString(),
+          ),
+        abortWhenPreviousStatementChangedNoRows(this.c),
+        lifecycleChanges
+          .prepareInitializeBootstrapRevision(this.c)
+          .bind(props.employeeId, recordedAt),
+      ],
+    }
+  }
+}

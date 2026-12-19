@@ -1,0 +1,45 @@
+# Contexts
+
+バックエンドの機能は次の構成で所有する。
+
+```text
+packages/core/src/contexts/<分類>/<context>/
+  domain/
+  application/
+  infrastructure/
+  interface/       他のcontextに公開する操作
+
+apps/web/src/routes/<分類>.<resource>.$name.ts
+apps/web/src/lib/<context>/
+  test/
+```
+
+- `system` 内の各所有者は他の分類へ依存しない。
+- `company` が他の分類から参照できるのは `system` だけ。分類内の業務判断は登録された依存順序を守る。
+- 削除可能な各 App は独立した業務コンテキストにし、`system` と `company` だけを利用できる。業務同士では依存しない。
+- 複数コンテキストの合成は `apps/web/src/api`、HTTP の入口は `apps/web/src/routes` が担い、コンテキストから API root へ逆依存しない。
+- `src/lib` はコンテキスト、API、DBに依存しない中立な共通処理だけを持つ。
+- Interface は Hono、Infrastructure は Drizzle・D1などの実装技術を利用してよい。
+- Infrastructure 直下は `repositories/`、`adapters/` と必要な `errors.ts` に限定する。物理定義は `database/schema/<分類>/<所有者>` に、関連は `database/relations` に置く。Domain と Application はこれらに依存しない。
+- `*.repository.ts` は集約ルートまたは Entity の永続化を担う、ファイル名と一致した単一の `XxxRepository` class だけに使う。照会、外部通信、通知、base64変換などは `adapters/` の単一 `XxxAdapter` class にする。
+- Application はモデルの変更、参照検査、保存の順序を関数またはクラスで表す。SQL の組み立てと実行は永続化側に置く。一部の操作では同一バッチで検査する文を `D1PreparedStatement` 型で受け渡すため、現状は型まで含めた DB 非依存にはなっていない。
+- Application、Repository、Adapter の constructor は、必要な依存をまとめた `constructor(private readonly c: Context)` だけにする。
+- Application の `Context` は、HTTP runtime の `Context`（`@/env`）ではなく、利用する Repository と Adapter を port として並べた application 固有の `type Context = Readonly<{ ... }>` にしてよい。port は `Pick<XxxRepository, "findById" | "save">` のように実装 class から使うmethodだけを `import type` で切り出し、組み立ては interface（route、scheduled）が `new XxxRepository(c)` で行う。業務判断のテストは port へ型付きfakeを渡し、DBなしで検証する。fakeは D1、Drizzle、SQLのAPIを模倣せず、Repositoryのmethodが返す Domain model と失敗だけを返す。SQLの意味（upsert、条件付き更新、制約、transaction）は Repository の `*.d1.test.ts` でローカルD1に対して検証する。
+- 型のためだけの `contracts` 層は作らず、型の所有レイヤーから `import type` する。
+- `lib` は利用する最小のresourceまで下げる。`interface/lib`、`application/lib`、`http/utils`のようにlayer全体を覆う汎用bucketは作らない。
+- context直下の各libraryはresource直下に`README.md`と直接テストを持ち、責務、対象外、公開入口、検証方法を固定する。配置だけを`lib`へ変えず、純粋な入力と出力、独立した変更理由、consumerが必要とする最小の公開面を維持する。
+- Error classと失敗型は所有単位の`errors.ts`にまとめる。`errors/`、`*.error.ts`、`*.errors.ts`は作らず、別ファイルからre-exportしない。
+- re-exportは禁止する。利用側は定義元を直接importする。
+- 単一層のテストは実装の隣、複数層を横断するテストはcontext直下の単数形 `test/` に置く。複数形 `tests/` は作らない。
+
+削除時は公開操作の利用者、外部キー、履歴の保存、移行手順とAPI登録を確認する。別の所有者のテーブルへの更新は、`database/statements/<分類>/<所有者>` が準備する文を利用する。文の準備から実行や業務ロジックに逆依存しない。
+
+## 所有境界
+
+- `system` は認証、認可、案件、判断、承認、実行許可、監査、通知、非同期処理、外部連携の汎用機構を所有する。
+- `company` は法人、従業員、雇用、組織、所属、責任、権限、System Accountとの対応を所有する。
+- `operations/tasks` は作業依頼、`operations/projects` は案件台帳を所有する。新しい所有者と依存先は `scripts/web/check-domain-boundaries.ts` に登録する。
+- `directory` は取引先と社外担当者、`catalog` は商品・サービス、`sales` は商談・活動・見積・受注を管理する。横断検索や一覧は各所有者の公開情報を合成する。
+- 人材、勤怠、資産、知識、現場アプリを含む[分類と所有者の一覧](../../../.docs/contexts.md)で、変更する事実の正本を確認する。
+
+申請内容と業務上の実行規則は各 App が所有する。System は申請内容の変更不能な参照と digest、状態遷移、判断、承認、実行許可を所有し、Company は判断者の会社上の資格を解決する。System に Employee、Department、Company 固有のpermissionを追加しない。
