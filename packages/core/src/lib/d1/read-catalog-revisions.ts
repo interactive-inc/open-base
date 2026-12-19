@@ -1,34 +1,59 @@
-import type { CatalogQuery, CatalogStorageContext } from "@/lib/d1/catalog-storage"
+import { and, asc, desc, eq, or, sql, type SQL } from "drizzle-orm"
+import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
+import type {
+  CatalogPredicate,
+  CatalogQuery,
+  CatalogStorage,
+  CatalogStorageContext,
+} from "@/lib/d1/catalog-storage"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 
+/**
+ * 台帳の版を一覧する。表には別名 `current` を付けるので、絞り込みは `current` で外側の行を参照できる。
+ */
 export async function readCatalogRevisions<Record extends { expected_revision: number }>(
   context: CatalogStorageContext,
-  source: {
-    target: string
-    table: string
-    predicate: string
-    scope?: { predicate: string; values: string[] }
-  },
+  source: CatalogStorage & { predicate: CatalogPredicate; scope?: SQL },
   query: CatalogQuery,
 ) {
-  const { table, predicate } = source
-  const statement = context.db
-    .prepare(`
-    SELECT record_id, revision, snapshot_json, actor_account_id, recorded_at, request_id
-    FROM ${table} current
-    WHERE ${source.scope?.predicate ?? "1"}
-    AND (?1 IS NULL OR record_id = ?1)
-      AND (?2 IS NULL OR instr(lower(json_extract(snapshot_json, '$.name')), lower(?2)) > 0 OR (${predicate}))
-      AND (?3 = 1 OR revision = (SELECT max(latest.revision) FROM ${table} latest WHERE latest.record_id = current.record_id))
-    ORDER BY record_id, revision DESC LIMIT ?4 OFFSET ?5
-  `)
-    .bind(
-      query.id ?? null,
-      query.search ?? null,
-      Number(query.history),
-      query.limit,
-      query.offset,
-      ...(source.scope?.values ?? []),
-    )
+  const current = alias(source.table, "current")
+  const latest = alias(source.table, "latest")
+  const conditions = [
+    source.scope,
+    query.id === undefined ? undefined : eq(current.recordId, query.id),
+    query.search === undefined
+      ? undefined
+      : or(
+          sql`instr(lower(json_extract(${current.snapshotJson}, '$.name')), lower(${query.search})) > 0`,
+          source.predicate(query.search),
+        ),
+    query.history
+      ? undefined
+      : eq(
+          current.revision,
+          new QueryBuilder()
+            .select({ revision: sql<number>`max(${latest.revision})` })
+            .from(latest)
+            .where(eq(latest.recordId, current.recordId)),
+        ),
+  ]
+  const statement = toD1Statement(
+    context.db,
+    new QueryBuilder()
+      .select({
+        record_id: current.recordId,
+        revision: current.revision,
+        snapshot_json: current.snapshotJson,
+        actor_account_id: current.actorAccountId,
+        recorded_at: current.recordedAt,
+        request_id: current.requestId,
+      })
+      .from(current)
+      .where(and(...conditions))
+      .orderBy(asc(current.recordId), desc(current.revision))
+      .limit(query.limit)
+      .offset(query.offset),
+  )
   const [result] = await context.db.batch<{
     record_id: string
     revision: number

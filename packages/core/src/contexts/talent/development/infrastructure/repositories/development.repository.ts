@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { developmentCatalogRevisions } from "@/database/schema/talent/development/development"
 import {
   developmentSnapshotSchema,
   type DevelopmentSnapshot,
@@ -8,7 +10,7 @@ import { readCatalogRevisions } from "@/lib/d1/read-catalog-revisions"
 import { saveCatalogRevision } from "@/lib/d1/save-catalog-revision"
 import type { CatalogStorageContext, CatalogQuery } from "@/lib/d1/catalog-storage"
 
-const storage = { table: "development_catalog_revisions", target: "development" }
+const storage = { table: developmentCatalogRevisions, target: "development" }
 export class DevelopmentRepository {
   constructor(
     private readonly context: CatalogStorageContext,
@@ -19,12 +21,9 @@ export class DevelopmentRepository {
       this.context,
       {
         ...storage,
-        predicate:
-          "json_extract(snapshot_json,'$.status')=?2 OR json_extract(snapshot_json,'$.kind')=?2",
-        scope: {
-          predicate: "json_extract(snapshot_json,'$.employee_id')=?6",
-          values: [this.employeeId],
-        },
+        predicate: (search) =>
+          sql`json_extract(snapshot_json,'$.status')=${search} OR json_extract(snapshot_json,'$.kind')=${search}`,
+        scope: sql`json_extract(snapshot_json,'$.employee_id')=${this.employeeId}`,
       },
       query,
     )

@@ -20,6 +20,7 @@ apps/web/src/lib/<context>/
 - 複数コンテキストの合成は `apps/web/src/api`、HTTP の入口は `apps/web/src/routes` が担い、コンテキストから API root へ逆依存しない。
 - `src/lib` はコンテキスト、API、DBに依存しない中立な共通処理だけを持つ。
 - Interface は Hono、Infrastructure は Drizzle・D1などの実装技術を利用してよい。
+- SQLはDrizzleのschemaの表と列から組み、`@/lib/d1/to-d1-statement` でD1の文に変えて `db.batch` に並べる。新しく書くSQLと触れたSQLは文字列で書かない（`.docs/decisions/005-drizzle-built-d1-statements.md`）。
 - Infrastructure 直下は `repositories/`、`adapters/` と必要な `errors.ts` に限定する。物理定義は `database/schema/<分類>/<所有者>` に、関連は `database/relations` に置く。Domain と Application はこれらに依存しない。
 - `*.repository.ts` は集約ルートまたは Entity の永続化を担う、ファイル名と一致した単一の `XxxRepository` class だけに使う。照会、外部通信、通知、base64変換などは `adapters/` の単一 `XxxAdapter` class にする。
 - Application はモデルの変更、参照検査、保存の順序を関数またはクラスで表す。SQL の組み立てと実行は永続化側に置く。一部の操作では同一バッチで検査する文を `D1PreparedStatement` 型で受け渡すため、現状は型まで含めた DB 非依存にはなっていない。

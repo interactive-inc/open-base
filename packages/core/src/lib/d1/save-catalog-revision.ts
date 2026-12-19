@@ -1,8 +1,11 @@
-import type { CatalogStorageContext } from "@/lib/d1/catalog-storage"
+import { and, eq, sql } from "drizzle-orm"
+import { QueryBuilder } from "drizzle-orm/sqlite-core"
+import type { CatalogStorage, CatalogStorageContext } from "@/lib/d1/catalog-storage"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 
 export async function saveCatalogRevision(
   context: CatalogStorageContext,
-  destination: { table: string; target: string },
+  destination: CatalogStorage,
   input: {
     command: { id: string; expected_revision: number }
     key: string
@@ -10,34 +13,50 @@ export async function saveCatalogRevision(
   },
 ) {
   const { db, guards, accountId, requestId, now } = context
+  const { table } = destination
   const { command, key } = input
   const snapshot = JSON.stringify(command)
   const revision = command.expected_revision + 1
   const audit = context.audit(destination.target, command.id, revision)
-  const insert = db
-    .prepare(`
-    INSERT INTO ${destination.table} (record_id, revision, actor_account_id, request_id, idempotency_key, recorded_at, snapshot_json)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-  `)
-    .bind(command.id, revision, accountId, requestId, key, now.toISOString(), snapshot)
+  const columns = [
+    table.recordId,
+    table.revision,
+    table.actorAccountId,
+    table.requestId,
+    table.idempotencyKey,
+    table.recordedAt,
+    table.snapshotJson,
+  ].map((column) => sql.identifier(column.name))
+  const values = [command.id, revision, accountId, requestId, key, now.toISOString(), snapshot]
+  const insert = toD1Statement(
+    db,
+    sql`INSERT INTO ${table} (${sql.join(columns, sql`, `)}) VALUES (${sql.join(
+      values.map((value) => sql`${value}`),
+      sql`, `,
+    )})`,
+  )
   try {
     await db.batch([...guards, ...(input.references ?? []), insert, ...audit])
     return { id: command.id, revision }
   } catch (error) {
-    const replay = db
-      .prepare(`
-      SELECT record_id AS id, revision, snapshot_json FROM ${destination.table}
-      WHERE actor_account_id = ? AND idempotency_key = ?
-    `)
-      .bind(accountId, key)
-    const [result] = await db.batch<{ id: string; revision: number; snapshot_json: string }>([
-      replay,
-      ...guards,
-    ])
+    const replay = toD1Statement(
+      db,
+      new QueryBuilder()
+        .select({
+          record_id: table.recordId,
+          revision: table.revision,
+          snapshot_json: table.snapshotJson,
+        })
+        .from(table)
+        .where(and(eq(table.actorAccountId, accountId), eq(table.idempotencyKey, key))),
+    )
+    const [result] = await db.batch<{ record_id: string; revision: number; snapshot_json: string }>(
+      [replay, ...guards],
+    )
     const prior = result?.results[0]
     if (prior)
       return prior.snapshot_json === snapshot
-        ? { id: prior.id, revision: prior.revision }
+        ? { id: prior.record_id, revision: prior.revision }
         : "idempotency_key_reused"
     if (input.references?.length && error instanceof Error && /malformed JSON/i.test(error.message))
       return "reference_unavailable"

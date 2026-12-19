@@ -54,6 +54,7 @@
 - [[decisions/002-accounting-in-scope|会計と消費税を対象に加える]]
 - [[decisions/003-feature-risk-levels|機能と操作に危険度を宣言し、統制を強制する]]
 - [[decisions/004-domain-taxonomy-and-naming|分類とcontextを単数の名詞で名付け、会社の価値の流れで並べる]]
+- [[decisions/005-drizzle-built-d1-statements|SQLはDrizzleで組み、D1の文として一つのバッチで実行する]]
 
 ## 機能の候補
 

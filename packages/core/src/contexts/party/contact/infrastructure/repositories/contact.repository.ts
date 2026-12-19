@@ -1,3 +1,6 @@
+import { readCatalogSnapshot } from "@/lib/d1/read-catalog-snapshot"
+import { sql } from "drizzle-orm"
+import { contactCatalogRevisions } from "@/database/schema/party/contact/contacts"
 import {
   contactCommandSchema,
   type ContactCommand,
@@ -7,30 +10,24 @@ import { saveCatalogRevision } from "@/lib/d1/save-catalog-revision"
 import { readCatalogRevisions } from "@/lib/d1/read-catalog-revisions"
 import type { CatalogStorageContext, CatalogQuery } from "@/lib/d1/catalog-storage"
 
-const storage = { table: "contact_catalog_revisions", target: "contact" }
+const storage = { table: contactCatalogRevisions, target: "contact" }
 export class ContactRepository {
   constructor(private readonly c: CatalogStorageContext) {}
   list(query: CatalogQuery) {
     return readCatalogRevisions<ContactCommand>(
       this.c,
       {
-        target: "contact",
-        table: "contact_catalog_revisions",
-        predicate: "instr(lower(json_extract(snapshot_json, '$.email')), lower(?2)) > 0",
+        ...storage,
+        predicate: (search) =>
+          sql`instr(lower(json_extract(snapshot_json, '$.email')), lower(${search})) > 0`,
       },
       query,
     )
   }
-  async load(id: string, revision: number) {
-    if (revision === 0) return null
-    const statement = this.c.db
-      .prepare(
-        "SELECT snapshot_json FROM contact_catalog_revisions WHERE record_id=? AND revision=?",
-      )
-      .bind(id, revision)
-    const [result] = await this.c.db.batch<{ snapshot_json: string }>([statement, ...this.c.guards])
-    const row = result?.results[0]
-    return row ? contactCommandSchema.parse(JSON.parse(row.snapshot_json)) : null
+  load(id: string, revision: number) {
+    return readCatalogSnapshot(this.c, contactCatalogRevisions, { id, revision }, (value) =>
+      contactCommandSchema.parse(value),
+    )
   }
   save(entity: ContactEntity, key: string, references: readonly D1PreparedStatement[]) {
     return saveCatalogRevision(this.c, storage, { command: entity.command, key, references })

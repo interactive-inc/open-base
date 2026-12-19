@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { surveyCatalogRevisions } from "@/database/schema/talent/survey/surveys"
 import {
   surveySnapshotSchema,
   type SurveySnapshot,
@@ -8,7 +10,7 @@ import { readCatalogRevisions } from "@/lib/d1/read-catalog-revisions"
 import { saveCatalogRevision } from "@/lib/d1/save-catalog-revision"
 import type { CatalogStorageContext, CatalogQuery } from "@/lib/d1/catalog-storage"
 
-const storage = { table: "survey_catalog_revisions", target: "survey" }
+const storage = { table: surveyCatalogRevisions, target: "survey" }
 export class SurveyRepository {
   constructor(
     private readonly context: CatalogStorageContext,
@@ -19,13 +21,9 @@ export class SurveyRepository {
       this.context,
       {
         ...storage,
-        predicate:
-          "json_extract(snapshot_json,'$.status')=?2 OR json_extract(snapshot_json,'$.survey_id')=?2",
-        scope: {
-          predicate:
-            "(json_extract(snapshot_json,'$.employee_id')=?6 OR (json_extract(snapshot_json,'$.status') IN ('open','closed') AND EXISTS(SELECT 1 FROM json_each(snapshot_json,'$.command.participants') p WHERE p.value=?6) AND NOT EXISTS(SELECT 1 FROM survey_catalog_revisions cancelled WHERE cancelled.record_id=current.record_id AND json_extract(cancelled.snapshot_json,'$.status')='cancelled')))",
-          values: [this.employeeId],
-        },
+        predicate: (search) =>
+          sql`json_extract(snapshot_json,'$.status')=${search} OR json_extract(snapshot_json,'$.survey_id')=${search}`,
+        scope: sql`(json_extract(snapshot_json,'$.employee_id')=${this.employeeId} OR (json_extract(snapshot_json,'$.status') IN ('open','closed') AND EXISTS(SELECT 1 FROM json_each(snapshot_json,'$.command.participants') p WHERE p.value=${this.employeeId}) AND NOT EXISTS(SELECT 1 FROM ${surveyCatalogRevisions} cancelled WHERE cancelled.record_id=current.record_id AND json_extract(cancelled.snapshot_json,'$.status')='cancelled')))`,
       },
       query,
     )

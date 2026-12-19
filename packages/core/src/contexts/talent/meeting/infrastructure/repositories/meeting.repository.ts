@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { meetingCatalogRevisions } from "@/database/schema/talent/meeting/meetings"
 import {
   meetingSnapshotSchema,
   type MeetingSnapshot,
@@ -8,7 +10,7 @@ import { readCatalogRevisions } from "@/lib/d1/read-catalog-revisions"
 import { saveCatalogRevision } from "@/lib/d1/save-catalog-revision"
 import type { CatalogStorageContext, CatalogQuery } from "@/lib/d1/catalog-storage"
 
-const storage = { table: "meeting_catalog_revisions", target: "meeting" }
+const storage = { table: meetingCatalogRevisions, target: "meeting" }
 export class MeetingRepository {
   constructor(
     private readonly context: CatalogStorageContext,
@@ -19,13 +21,9 @@ export class MeetingRepository {
       this.context,
       {
         ...storage,
-        predicate:
-          "json_extract(snapshot_json,'$.status')=?2 OR json_extract(snapshot_json,'$.survey_id')=?2",
-        scope: {
-          predicate:
-            "(json_extract(snapshot_json,'$.employee_id')=?6 OR json_extract(snapshot_json,'$.partner_id')=?6)",
-          values: [this.employeeId],
-        },
+        predicate: (search) =>
+          sql`json_extract(snapshot_json,'$.status')=${search} OR json_extract(snapshot_json,'$.survey_id')=${search}`,
+        scope: sql`(json_extract(snapshot_json,'$.employee_id')=${this.employeeId} OR json_extract(snapshot_json,'$.partner_id')=${this.employeeId})`,
       },
       query,
     )

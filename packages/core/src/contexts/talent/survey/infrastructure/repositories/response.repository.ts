@@ -1,3 +1,7 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
+import { surveyCatalogRevisions } from "@/database/schema/talent/survey/surveys"
+import { surveyResponseCatalogRevisions } from "@/database/schema/talent/survey/responses"
 import {
   responseSnapshotSchema,
   type ResponseSnapshot,
@@ -8,7 +12,7 @@ import { readCatalogRevisions } from "@/lib/d1/read-catalog-revisions"
 import { saveCatalogRevision } from "@/lib/d1/save-catalog-revision"
 import type { CatalogStorageContext, CatalogQuery } from "@/lib/d1/catalog-storage"
 
-const storage = { table: "survey_response_catalog_revisions", target: "response" }
+const storage = { table: surveyResponseCatalogRevisions, target: "response" }
 export class ResponseRepository {
   constructor(
     private readonly context: CatalogStorageContext,
@@ -19,13 +23,9 @@ export class ResponseRepository {
       this.context,
       {
         ...storage,
-        predicate:
-          "json_extract(snapshot_json,'$.status')=?2 OR json_extract(snapshot_json,'$.survey_id')=?2",
-        scope: {
-          predicate:
-            "(json_extract(snapshot_json,'$.employee_id')=?6 OR (json_extract(snapshot_json,'$.status')='submitted' AND current.revision=(SELECT max(revision) FROM survey_response_catalog_revisions r WHERE r.record_id=current.record_id) AND EXISTS(SELECT 1 FROM survey_catalog_revisions form WHERE form.record_id=json_extract(current.snapshot_json,'$.survey_id') AND form.revision=(SELECT max(revision) FROM survey_catalog_revisions x WHERE x.record_id=form.record_id) AND json_extract(form.snapshot_json,'$.employee_id')=?6 AND json_extract(form.snapshot_json,'$.status') IN ('open','closed'))))",
-          values: [this.employeeId],
-        },
+        predicate: (search) =>
+          sql`json_extract(snapshot_json,'$.status')=${search} OR json_extract(snapshot_json,'$.survey_id')=${search}`,
+        scope: sql`(json_extract(snapshot_json,'$.employee_id')=${this.employeeId} OR (json_extract(snapshot_json,'$.status')='submitted' AND current.revision=(SELECT max(revision) FROM ${surveyResponseCatalogRevisions} r WHERE r.record_id=current.record_id) AND EXISTS(SELECT 1 FROM ${surveyCatalogRevisions} form WHERE form.record_id=json_extract(current.snapshot_json,'$.survey_id') AND form.revision=(SELECT max(revision) FROM ${surveyCatalogRevisions} x WHERE x.record_id=form.record_id) AND json_extract(form.snapshot_json,'$.employee_id')=${this.employeeId} AND json_extract(form.snapshot_json,'$.status') IN ('open','closed'))))`,
       },
       query,
     )
@@ -38,21 +38,17 @@ export class ResponseRepository {
   save(entity: ResponseEntity, key: string, references: readonly D1PreparedStatement[]) {
     if (entity.snapshot.employee_id !== this.employeeId) throw new Error("invalid_employee")
     const { command } = entity.snapshot
-    const guard = this.context.db
-      .prepare(`SELECT CASE WHEN EXISTS(
-      SELECT 1 FROM survey_catalog_revisions form WHERE form.record_id=? AND form.revision=?
-      AND form.revision=(SELECT max(revision) FROM survey_catalog_revisions x WHERE x.record_id=form.record_id)
-      AND json_extract(form.snapshot_json,'$.status')='open' AND json_extract(form.snapshot_json,'$.command.deadline')>?
-      AND json_array_length(form.snapshot_json,'$.command.questions')=?
-      AND EXISTS(SELECT 1 FROM json_each(form.snapshot_json,'$.command.participants') p WHERE p.value=?)
-    ) THEN 1 ELSE json_extract('', '$') END AS ok`)
-      .bind(
-        command.survey_id,
-        command.survey_revision,
-        this.context.now.toISOString(),
-        command.answers.length,
-        this.employeeId,
-      )
+    const form = surveyCatalogRevisions
+    const guard = toD1Statement(
+      this.context.db,
+      sql`SELECT CASE WHEN EXISTS(
+      SELECT 1 FROM ${form} form WHERE form.record_id=${command.survey_id} AND form.revision=${command.survey_revision}
+      AND form.revision=(SELECT max(revision) FROM ${form} x WHERE x.record_id=form.record_id)
+      AND json_extract(form.snapshot_json,'$.status')='open' AND json_extract(form.snapshot_json,'$.command.deadline')>${this.context.now.toISOString()}
+      AND json_array_length(form.snapshot_json,'$.command.questions')=${command.answers.length}
+      AND EXISTS(SELECT 1 FROM json_each(form.snapshot_json,'$.command.participants') p WHERE p.value=${this.employeeId})
+    ) THEN 1 ELSE json_extract('', '$') END AS ok`,
+    )
     return saveCatalogRevision(this.context, storage, {
       command: entity.snapshot,
       key,

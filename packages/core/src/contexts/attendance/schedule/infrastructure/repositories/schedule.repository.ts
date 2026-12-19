@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { scheduleCatalogRevisions } from "@/database/schema/attendance/schedule/schedules"
 import {
   scheduleSnapshotSchema,
   type ScheduleSnapshot,
@@ -8,7 +10,7 @@ import { readCatalogRevisions } from "@/lib/d1/read-catalog-revisions"
 import { saveCatalogRevision } from "@/lib/d1/save-catalog-revision"
 import type { CatalogStorageContext, CatalogQuery } from "@/lib/d1/catalog-storage"
 
-const storage = { table: "schedule_catalog_revisions", target: "schedule" }
+const storage = { table: scheduleCatalogRevisions, target: "schedule" }
 export class ScheduleRepository {
   constructor(
     private readonly context: CatalogStorageContext,
@@ -19,12 +21,9 @@ export class ScheduleRepository {
       this.context,
       {
         ...storage,
-        predicate:
-          "json_extract(snapshot_json,'$.status')=?2 OR json_extract(snapshot_json,'$.business_date')=?2",
-        scope: {
-          predicate: "json_extract(snapshot_json,'$.employee_id')=?6",
-          values: [this.employeeId],
-        },
+        predicate: (search) =>
+          sql`json_extract(snapshot_json,'$.status')=${search} OR json_extract(snapshot_json,'$.business_date')=${search}`,
+        scope: sql`json_extract(snapshot_json,'$.employee_id')=${this.employeeId}`,
       },
       query,
     )

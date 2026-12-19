@@ -1,3 +1,6 @@
+import { loadCatalogRevision } from "@/lib/d1/load-catalog-revision"
+import { sql } from "drizzle-orm"
+import { recognitionCatalogRevisions } from "@/database/schema/talent/recognition/recognition"
 import {
   recognitionSnapshotSchema,
   type RecognitionSnapshot,
@@ -7,7 +10,7 @@ import { saveCatalogRevision } from "@/lib/d1/save-catalog-revision"
 import { readCatalogRevisions } from "@/lib/d1/read-catalog-revisions"
 import type { CatalogStorageContext, CatalogQuery } from "@/lib/d1/catalog-storage"
 
-const storage = { table: "recognition_catalog_revisions", target: "recognition" }
+const storage = { table: recognitionCatalogRevisions, target: "recognition" }
 export class RecognitionRepository {
   constructor(
     private readonly context: CatalogStorageContext,
@@ -18,38 +21,29 @@ export class RecognitionRepository {
       this.context,
       {
         ...storage,
-        predicate: "instr(lower(json_extract(snapshot_json,'$.message')),lower(?2))>0",
-        scope: {
-          predicate:
-            "(json_extract(snapshot_json,'$.sender_id')=?6 OR json_extract(snapshot_json,'$.recipient_id')=?6)",
-          values: [this.employeeId],
-        },
+        predicate: (search) =>
+          sql`instr(lower(json_extract(snapshot_json,'$.message')),lower(${search}))>0`,
+        scope: sql`(json_extract(snapshot_json,'$.sender_id')=${this.employeeId} OR json_extract(snapshot_json,'$.recipient_id')=${this.employeeId})`,
       },
       query,
     )
   }
   async load(id: string, key: string) {
-    const { db, guards, accountId } = this.context
-    const [replay, first] = await db.batch<{ snapshot_json: string; revision: number }>([
-      db
-        .prepare(
-          "SELECT revision,snapshot_json FROM recognition_catalog_revisions WHERE actor_account_id=? AND idempotency_key=? AND json_extract(snapshot_json,'$.sender_id')=?",
-        )
-        .bind(accountId, key, this.employeeId),
-      db
-        .prepare(
-          "SELECT revision,snapshot_json FROM recognition_catalog_revisions WHERE record_id=? AND revision=1 AND json_extract(snapshot_json,'$.sender_id')=?",
-        )
-        .bind(id, this.employeeId),
-      ...guards,
-    ])
-    const saved = replay?.results[0],
-      original = first?.results[0]
+    const { replay, current } = await loadCatalogRevision(
+      this.context,
+      recognitionCatalogRevisions,
+      {
+        id: id,
+        key,
+        compare: "first",
+        owner: sql`json_extract(${recognitionCatalogRevisions.snapshotJson},'$.sender_id')=${this.employeeId}`,
+      },
+    )
     const parse = (row: { snapshot_json: string }) =>
       recognitionSnapshotSchema.parse(JSON.parse(row.snapshot_json))
     return {
-      replay: saved ? { snapshot: parse(saved), revision: saved.revision } : null,
-      original: original ? parse(original) : null,
+      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
+      original: current ? parse(current) : null,
     }
   }
   save(entity: RecognitionEntity, key: string) {
