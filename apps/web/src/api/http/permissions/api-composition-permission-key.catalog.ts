@@ -28,8 +28,6 @@ export const API_COMPOSITION_PERMISSION_KEYS = [
   "management_dashboard:view",
   "org:manage",
   "position:manage",
-  "year_end_adjustment:manage",
-  "year_end_adjustment:read:all",
 ] as const
 
 export type ApiCompositionPermissionKey = (typeof API_COMPOSITION_PERMISSION_KEYS)[number]

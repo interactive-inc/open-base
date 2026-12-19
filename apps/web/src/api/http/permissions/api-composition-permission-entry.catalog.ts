@@ -175,18 +175,4 @@ export const API_COMPOSITION_PERMISSION_ENTRIES = [
     description: "役職マスタを管理する",
     reason: "Companyが所有する役職マスタ",
   },
-  {
-    key: "year_end_adjustment:manage",
-    category: "year-end",
-    featureKey: null,
-    description: "年末調整の提出状況を管理する",
-    reason: "所有Appが未実装。判定箇所が無くseedのみが参照する",
-  },
-  {
-    key: "year_end_adjustment:read:all",
-    category: "year-end",
-    featureKey: null,
-    description: "全社の年末調整の提出状況を閲覧する",
-    reason: "所有Appが未実装。判定箇所が無くseedのみが参照する",
-  },
 ] satisfies ReadonlyArray<PermissionEntry>

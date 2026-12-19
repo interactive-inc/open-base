@@ -73,7 +73,7 @@
 コードの置き場所、APIのパス、`apps/web/src/lib` の置き場所は新しい名前に移した。`apps/web/src/lib` は業務のcontextの名前（`review`、`project`、`task`、`routine`、`collection`）で置く。データベースの表は `0025_context_table_names.sql` で、所有するcontextの名前を接頭辞にした名前へ改めた。次の名前は、付与済みの設定や記録と結び付くため旧名のまま残っている。
 
 - 機能のキー（`ENABLED_OPT_IN_APPS` の値）。`sales`、`assets`、`apps`、`customer`、`client-project`、`work-execution`、`performance-review`、`development`。
-- 権限のキー。`performance_review:`、`client_project:`、`work_execution:`、`apps:`、`article:`、`customer:`、`org:`、`iam:` など。初期の移行には、対応する機能の無い `year_end_adjustment:`、`thanks_redemption:`、`shift_swap:` も残っている。
+- 権限のキー。`performance_review:`、`client_project:`、`work_execution:`、`apps:`、`article:`、`customer:`、`org:`、`iam:` など。初期の移行には、対応する機能の無い `thanks_redemption:` と `shift_swap:` も残っている。受信箱の件数を外部の業務が合成するときの判断資格として使う。
 - CLIのコマンド名とMCPの道具の名前。`base tasks`、`base work`、`customer_records`、`article_records` など。
 
 ## 取引先と提供物

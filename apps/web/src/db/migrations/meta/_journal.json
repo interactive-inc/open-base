@@ -183,6 +183,13 @@
       "when": 1700000025000,
       "tag": "0026_generic_responsibility_cutover_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "6",
+      "when": 1700000026000,
+      "tag": "0027_remove_year_end_adjustment_permissions",
+      "breakpoints": true
     }
   ]
 }
