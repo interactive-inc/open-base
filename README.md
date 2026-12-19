@@ -235,9 +235,11 @@ pnpm --dir apps/web run deploy
 
 バージョンはリリース日の暦日で `vYYYY.MM.DD` とします。同じ日に2回目以降を出すときは `vYYYY.MM.DD.2` のように連番を付けます。
 
+`packages/core/package.json` の `version` は、同じ暦日をsemverとして有効な `YYYY.MMDD.N` で表します。`MMDD` は先頭の0を除いた月日、`N` は同じ日の連番で、最初の版は0、`.2` を付けた版は2です。たとえば `v2026.11.05` は `2026.1105.0`、`v2026.11.05.2` は `2026.1105.2` になります。月日を一つの数にするため、版は日付の順に並びます。
+
 `main` は開発の統合先、`release` はリリース済みの版だけを指すブランチです。`release` はタグへの早送りだけで進め、直接コミットしません。配備先の自動ビルドは `release` を対象にします。
 
-1. `CHANGELOG.md` の「未リリース」の内容を、新しいバージョンと日付の見出しへ移す
+1. `CHANGELOG.md` の「未リリース」の内容を、新しいバージョンと日付の見出しへ移し、`packages/core/package.json` の `version` を同じ暦日の版にする
 2. `chore(release): vYYYY.MM.DD` としてコミットし、同じ名前の注釈付きタグを付ける
 3. `main` とタグを push し、`release` をそのタグへ早送りする
 4. 該当バージョンの `CHANGELOG.md` の節を本文にして GitHub Release を作る

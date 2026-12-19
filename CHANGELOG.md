@@ -4,6 +4,8 @@
 
 ## 未リリース
 
+- `@open-base/core` の版を、リリースの暦日をsemverとして有効にした `YYYY.MMDD.N` で付ける。手順はREADMEの「リリース」にある。coreは `noUncheckedIndexedAccess` でも型検査を通し、別のworkspaceへ丸ごと写して使える。
+
 - migrationの正本を `apps/web/src/db/migrations` から `packages/core/migrations` へ移した。ファイルの名前と内容は変えていない。配備の `apps/web/wrangler.jsonc` は、DBの `migrations_dir` を `../../packages/core/migrations` に書き換えること。`@open-base/core` は `pnpm pack` でdistとmigrationを含む配布物を作れるようになった。
 
 - 機能のキー、権限のキー、CLIのコマンド名、MCPの道具の名前を、業務のcontextの名前へそろえた。旧名は受け付けない。付与済みのロールの権限は `0028_context_permission_keys.sql` が書き換える。配備の `ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` は新しいキーへ書き換えること。
