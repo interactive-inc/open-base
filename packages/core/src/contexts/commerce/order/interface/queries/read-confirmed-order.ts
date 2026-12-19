@@ -1,18 +1,25 @@
+import { and, eq, sql } from "drizzle-orm"
+import { QueryBuilder } from "drizzle-orm/sqlite-core"
+import { orderCatalogRevisions as orders } from "@/database/schema/commerce/order/orders"
 import { orderSnapshotSchema } from "@/contexts/commerce/order/domain/entities/order.entity"
+import { batchGuard } from "@/lib/d1/batch-guard"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 
 export async function readConfirmedOrder(db: D1Database, id: string, lineNumber: number) {
-  const row = await db
-    .prepare("SELECT snapshot_json FROM order_catalog_revisions WHERE record_id=? AND revision=1")
-    .bind(id)
-    .first<string>("snapshot_json")
+  const row = await toD1Statement(
+    db,
+    new QueryBuilder()
+      .select({ snapshot_json: orders.snapshotJson })
+      .from(orders)
+      .where(and(eq(orders.recordId, id), eq(orders.revision, 1))),
+  ).first<string>("snapshot_json")
   if (!row) return null
   const order = orderSnapshotSchema.parse(JSON.parse(row))
   if (order.status !== "confirmed") return null
-  const guard = db
-    .prepare(`
- SELECT CASE WHEN (SELECT max(revision) FROM order_catalog_revisions WHERE record_id=?)=1 THEN 1 ELSE json_extract('', '$') END AS ok
- `)
-    .bind(id)
+  const guard = batchGuard(
+    db,
+    sql`(SELECT max(${orders.revision}) FROM ${orders} WHERE ${orders.recordId}=${id})=1`,
+  )
   const line = order.agreement.lines[lineNumber - 1]
   return line
     ? {

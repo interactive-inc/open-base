@@ -1,23 +1,31 @@
+import { and, eq, sql } from "drizzle-orm"
+import { QueryBuilder } from "drizzle-orm/sqlite-core"
+import { quotationCatalogRevisions as quotations } from "@/database/schema/commerce/quotation/quotations"
 import { quotationCommandSchema } from "@/contexts/commerce/quotation/domain/quotation-command"
 import { QuotationEntity } from "@/contexts/commerce/quotation/domain/entities/quotation.entity"
+import { batchGuard } from "@/lib/d1/batch-guard"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 
 export async function readSubmittedQuotation(db: D1Database, id: string, revision: number) {
-  const row = await db
-    .prepare(
-      "SELECT snapshot_json,recorded_at,actor_account_id FROM quotation_catalog_revisions WHERE record_id=? AND revision=?",
-    )
-    .bind(id, revision)
-    .first<{ snapshot_json: string; recorded_at: string; actor_account_id: string }>()
+  const row = await toD1Statement(
+    db,
+    new QueryBuilder()
+      .select({
+        snapshot_json: quotations.snapshotJson,
+        recorded_at: quotations.recordedAt,
+        actor_account_id: quotations.actorAccountId,
+      })
+      .from(quotations)
+      .where(and(eq(quotations.recordId, id), eq(quotations.revision, revision))),
+  ).first<{ snapshot_json: string; recorded_at: string; actor_account_id: string }>()
   if (!row) return null
   const quote = quotationCommandSchema.parse(JSON.parse(row.snapshot_json))
   const payload = QuotationEntity.approvalPayload(quote)
   if (!payload) return null
-  const guard = db
-    .prepare(`
- SELECT CASE WHEN (SELECT max(revision) FROM quotation_catalog_revisions WHERE record_id=?)=?
- THEN 1 ELSE json_extract('', '$') END AS ok
- `)
-    .bind(id, revision)
+  const guard = batchGuard(
+    db,
+    sql`(SELECT max(${quotations.revision}) FROM ${quotations} WHERE ${quotations.recordId}=${id})=${revision}`,
+  )
   return {
     quote,
     payload,

@@ -1,11 +1,14 @@
+import { sql } from "drizzle-orm"
+import { opportunityCatalogRevisions as opportunities } from "@/database/schema/commerce/opportunity/opportunities"
+import { batchGuard } from "@/lib/d1/batch-guard"
+
 export function requireQualifiedOpportunity(db: D1Database, id: string, customer: string) {
-  return db
-    .prepare(`
- SELECT CASE WHEN (
+  return batchGuard(
+    db,
+    sql`(
    SELECT json_extract(snapshot_json,'$.stage') IN ('qualified','negotiating')
-   AND json_extract(snapshot_json,'$.customer_id')=?2
-   FROM opportunity_catalog_revisions WHERE record_id=?1 ORDER BY revision DESC LIMIT 1
- ) IS 1 THEN 1 ELSE json_extract('', '$') END AS ok
- `)
-    .bind(id, customer)
+   AND json_extract(snapshot_json,'$.customer_id')=${customer}
+   FROM ${opportunities} WHERE record_id=${id} ORDER BY revision DESC LIMIT 1
+ ) IS 1`,
+  )
 }

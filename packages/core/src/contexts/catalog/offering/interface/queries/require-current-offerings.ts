@@ -1,3 +1,7 @@
+import { sql } from "drizzle-orm"
+import { offeringCatalogRevisions as offerings } from "@/database/schema/catalog/offering/offerings"
+import { batchGuard } from "@/lib/d1/batch-guard"
+
 /** 各明細の品名と版を検証する。価格は見積ごとの提示条件なので標準価格で上書きしない。 */
 export function requireCurrentOfferings(
   db: D1Database,
@@ -9,18 +13,17 @@ export function requireCurrentOfferings(
     revision: offering_revision,
     name: offering_name,
   }))
-  return db
-    .prepare(`
- SELECT CASE WHEN EXISTS (
-   SELECT 1 FROM json_each(?1) item
+  return batchGuard(
+    db,
+    sql`NOT EXISTS (
+   SELECT 1 FROM json_each(${JSON.stringify(references)}) item
    WHERE (SELECT revision=json_extract(item.value,'$.revision')
      AND json_extract(snapshot_json,'$.name')=json_extract(item.value,'$.name')
      AND json_extract(snapshot_json,'$.status')='active'
-     AND coalesce(json_extract(snapshot_json,'$.available_from'),?2)<=?2
-     AND coalesce(json_extract(snapshot_json,'$.available_through'),?2)>=?2
-     FROM offering_catalog_revisions WHERE record_id=json_extract(item.value,'$.id')
+     AND coalesce(json_extract(snapshot_json,'$.available_from'),${date})<=${date}
+     AND coalesce(json_extract(snapshot_json,'$.available_through'),${date})>=${date}
+     FROM ${offerings} WHERE record_id=json_extract(item.value,'$.id')
      ORDER BY revision DESC LIMIT 1) IS NOT 1
- ) THEN json_extract('', '$') ELSE 1 END AS ok
- `)
-    .bind(JSON.stringify(references), date)
+ )`,
+  )
 }
