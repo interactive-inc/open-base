@@ -4,11 +4,17 @@ import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/a
 import { SystemPrincipalUnavailableError, SystemStepUpRequiredError } from "@/lib/system/errors"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 
-/** 高リスク操作の直前に、現在のAccountへ束縛した短命な再認証grantを検証する。 */
-export const requireSystemStepUp = systemFactory.createMiddleware<{
-  // 生のヘッダーを下で検証するため、契約には必須入力だけを宣言する。
-  in: { header: { "x-system-step-up": string } }
-}>(async (context, next) => {
+type StepUpContext = Readonly<{
+  req: { header(name: string): string | undefined }
+  var: { userId?: unknown; now(): Date }
+  env: { DB: D1Database }
+}>
+
+/**
+ * 現在のAccountへ束縛した短命な再認証grantを検証し、一度だけ使う。本文の内容で再認証の要否が
+ * 決まる入口は、本文を検証した後にこれを呼ぶ。
+ */
+export async function verifySystemStepUp(context: StepUpContext) {
   const rawToken = context.req.header("x-system-step-up")
   if (rawToken === undefined || !/^[0-9a-f]{64}$/.test(rawToken)) {
     throw new SystemStepUpRequiredError()
@@ -24,6 +30,13 @@ export const requireSystemStepUp = systemFactory.createMiddleware<{
   )
   if (accepted instanceof Error) throw new SystemPrincipalUnavailableError(accepted)
   if (!accepted) throw new SystemStepUpRequiredError()
+}
 
+/** 高リスク操作の直前に、現在のAccountへ束縛した短命な再認証grantを検証する。 */
+export const requireSystemStepUp = systemFactory.createMiddleware<{
+  // 生のヘッダーを下で検証するため、契約には必須入力だけを宣言する。
+  in: { header: { "x-system-step-up": string } }
+}>(async (context, next) => {
+  await verifySystemStepUp(context)
   await next()
 })

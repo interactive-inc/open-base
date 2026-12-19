@@ -6,6 +6,7 @@ import { equipmentCases } from "@/mcp/tests/cases/equipment"
 import { commerceCases } from "@/mcp/tests/cases/commerce"
 import { recruitmentCases } from "@/mcp/tests/cases/recruitment"
 import { taxCases } from "@/mcp/tests/cases/tax"
+import { journalCases } from "@/mcp/tests/cases/journal"
 import { expect, test } from "vitest"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -82,6 +83,7 @@ test("every MCP tool has a request case and states intent and step-up", async ()
       recognitionCases,
       recruitmentCases,
       taxCases,
+      journalCases,
       documentCases,
       equipmentCases,
       attendanceCases,

@@ -64,6 +64,7 @@ commands:
   routine                                     業務定義とAgentの実行履歴
   project                                     受託案件・工数の記録と予実
   tax                                         消費税の登録情報・税額と控除の割合の計算・規則の版
+  journal                                     勘定科目・仕訳・元帳・試算表と月次・年度の締め
   counterparty                                顧客台帳
   offering                                    商品・サービス台帳
   batch                                       バッチ状況

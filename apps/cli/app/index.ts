@@ -6,6 +6,7 @@ import routineHandler from "@/app/routine/route"
 import projectHandler from "@/app/project/route"
 import recruitmentHandler from "@/app/recruitment/route"
 import taxHandler from "@/app/tax/route"
+import journalHandler from "@/app/journal/route"
 import { catalogRoute } from "@/app/catalog-route"
 import assignmentAdoptionHandler from "@/app/employees/assignment-adoption/route"
 import organizationAdoptionHandler from "@/app/departments/adoption/route"
@@ -168,6 +169,7 @@ routes.post("/routine/:resource?/:operation?", ...routineHandler)
 routes.post("/project/:operation?/:kind?", ...projectHandler)
 routes.post("/recruitment/:resource?/:operation?", ...recruitmentHandler)
 routes.post("/tax/:resource?/:operation?", ...taxHandler)
+routes.post("/journal/:resource?/:operation?", ...journalHandler)
 routes.post("/counterparty/:operation?", ...catalogRoute("counterparty"))
 routes.post("/contact/:operation?", ...catalogRoute("contact"))
 routes.post("/survey-response/:operation?", ...catalogRoute("survey-response"))

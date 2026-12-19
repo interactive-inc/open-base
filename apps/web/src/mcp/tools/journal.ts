@@ -1,0 +1,124 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
+import { z } from "zod"
+import { jsonResult, readOnly, write } from "@/mcp/lib/api-tool"
+import { apiRequest } from "@/mcp/lib/api-client"
+import { stepUpToken } from "@/mcp/lib/tool-inputs"
+import { journalAccountCommandSchema } from "@open-base/core/accounting/journal/domain/account-command"
+import { journalEntryCommandSchema } from "@open-base/core/accounting/journal/domain/entry-command"
+import { journalPeriodCommandSchema } from "@open-base/core/accounting/journal/domain/period-command"
+
+const catalogQuery = {
+  id: z.uuid().optional(),
+  search: z.string().trim().min(1).max(200).optional(),
+  history: z.boolean().optional(),
+  offset: z.number().int().min(0).optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+}
+const code = z.string().regex(/^[0-9A-Za-z][0-9A-Za-z_.-]{0,19}$/)
+
+/** 勘定科目、仕訳、元帳、試算表と締め。計上と締めは承認を受けてから確定し、このツールは承認しない。 */
+export function registerJournalTools(server: McpServer) {
+  server.tool(
+    "journal_account_records",
+    "List the chart of accounts your company defined: code, name, category, validity and sub-accounts. Search by code. Set history with an ID to inspect revisions.",
+    catalogQuery,
+    readOnly,
+    async (query) => jsonResult(await apiRequest("/accounting/journals/accounts", { query })),
+  )
+  server.tool(
+    "journal_account_save",
+    "Register, update or void an account in the chart of accounts only with explicit user intent. Code and category never change; sub-accounts can be added but not removed. Accounts used by posted lines cannot be voided. Expected revision 0 registers an account. Retry with the same body and key.",
+    { idempotency_key: z.uuid(), record: journalAccountCommandSchema },
+    { ...write, idempotentHint: true },
+    async ({ idempotency_key, record }) =>
+      jsonResult(
+        await apiRequest("/accounting/journals/accounts", {
+          method: "POST",
+          json: record,
+          idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+  server.tool(
+    "journal_entry_records",
+    "Search journal entries by entry date range, amount range (debit total in yen), counterparty ID, status, or description and source record ID. Drafts include the approval_payload to submit as an application request; posted entries include their posting number and corrections.",
+    {
+      ...catalogQuery,
+      from: z.iso.date().optional(),
+      to: z.iso.date().optional(),
+      min_amount: z.number().int().min(0).optional(),
+      max_amount: z.number().int().min(0).optional(),
+      counterparty_id: z.uuid().optional(),
+      status: z.enum(["draft", "posted", "discarded"]).optional(),
+    },
+    readOnly,
+    async (query) => jsonResult(await apiRequest("/accounting/journals/entries", { query })),
+  )
+  server.tool(
+    "journal_entry_save",
+    "Draft, revise, post or discard a journal entry only with explicit user intent. Debits must equal credits in integer yen. Lines with a tax category get their tax calculated by the consumption tax rules, and tax lines must match it. Post only a draft revision another person approved, with its application number; this tool cannot approve. Entries in a closed period cannot be posted. Correct a posted entry with a reversal (same lines with sides swapped) and a replacement. Posting a reversal needs a step-up token from `base step-up`. Retry with the same body and key.",
+    {
+      idempotency_key: z.uuid(),
+      record: journalEntryCommandSchema,
+      step_up_token: stepUpToken.optional(),
+    },
+    { ...write, idempotentHint: true },
+    async ({ idempotency_key, record, step_up_token }) =>
+      jsonResult(
+        await apiRequest("/accounting/journals/entries", {
+          method: "POST",
+          json: record,
+          idempotencyKey: idempotency_key,
+          stepUpToken: step_up_token,
+        }),
+      ),
+  )
+  server.tool(
+    "journal_ledger",
+    "Show the general ledger of one account, or a sub-ledger with a sub-account code or counterparty ID, for a date range: opening balance, posted lines with running balance, and closing balance.",
+    {
+      account_code: code,
+      sub_account_code: code.optional(),
+      counterparty_id: z.uuid().optional(),
+      from: z.iso.date(),
+      to: z.iso.date(),
+      offset: z.number().int().min(0).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+    },
+    readOnly,
+    async (query) => jsonResult(await apiRequest("/accounting/journals/ledgers", { query })),
+  )
+  server.tool(
+    "journal_trial_balance",
+    "Show the trial balance of posted entries for a date range: opening, debit, credit and closing per account, and whether debits equal credits. Financial statements are not produced.",
+    { from: z.iso.date(), to: z.iso.date() },
+    readOnly,
+    async (query) => jsonResult(await apiRequest("/accounting/journals/trial-balances", { query })),
+  )
+  server.tool(
+    "journal_period_records",
+    "List month and fiscal-year closing periods with their status and the approval_payload of a pending close or reopen request.",
+    catalogQuery,
+    readOnly,
+    async (query) => jsonResult(await apiRequest("/accounting/journals/periods", { query })),
+  )
+  server.tool(
+    "journal_period_save",
+    "Request, confirm or withdraw closing or reopening a month or fiscal year only with explicit user intent. A fiscal year closes after all its months; a month in a closed fiscal year cannot reopen. Confirm only with the application number another person approved; this tool cannot approve. Confirming needs a step-up token from `base step-up`. Retry with the same body and key.",
+    {
+      idempotency_key: z.uuid(),
+      record: journalPeriodCommandSchema,
+      step_up_token: stepUpToken.optional(),
+    },
+    { ...write, idempotentHint: true },
+    async ({ idempotency_key, record, step_up_token }) =>
+      jsonResult(
+        await apiRequest("/accounting/journals/periods", {
+          method: "POST",
+          json: record,
+          idempotencyKey: idempotency_key,
+          stepUpToken: step_up_token,
+        }),
+      ),
+  )
+}

@@ -225,6 +225,13 @@
       "when": 1700000031000,
       "tag": "0032_taxes",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "6",
+      "when": 1700000032000,
+      "tag": "0033_journals",
+      "breakpoints": true
     }
   ]
 }

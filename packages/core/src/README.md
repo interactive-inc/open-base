@@ -42,6 +42,7 @@ apps/web/src/lib/<context>/
 - `work/task` は作業依頼、`work/project` は案件台帳を所有する。新しい所有者と依存先は `scripts/web/check-domain-boundaries.ts` に登録する。
 - `talent/recruitment` は求人、候補者と応募、候補者の消去を所有する。候補者の個人情報を持つため、応募の版は消去の記録がある候補者だけを削除できる。
 - `party` は取引先と社外担当者、`catalog` は商品・サービス、`commerce` は商談・活動・見積・受注・契約・購買を管理する。横断検索や一覧は各所有者の公開情報を合成する。
+- `accounting/journal` は勘定科目、仕訳、締めの版を所有する。他のcontextからの仕訳の下書きは `interface/operations/open-journal-drafts` で受け、計上はしない。
 - `accounting/tax` は消費税の規則の版と、自社と取引先の消費税の登録情報を所有する。税額と控除の割合の計算は `interface/operations/open-tax-calculator` で、他のcontextが保存する記録に結果と規則の版を固定させる。
 - 人材、勤怠、資産、知識、現場アプリ、会計を含む[分類と所有者の一覧](../../../.docs/contexts.md)で、変更する事実の正本を確認する。
 

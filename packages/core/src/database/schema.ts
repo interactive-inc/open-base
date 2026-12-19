@@ -45,6 +45,13 @@ import {
   recruitmentPostingRevisions,
 } from "@open-base/core/database/schema/talent/recruitment/recruitments"
 import { taxProfileRevisions } from "@open-base/core/database/schema/accounting/tax/taxes"
+import {
+  journalAccountRevisions,
+  journalEntryRevisions,
+  journalLines,
+  journalPeriodRevisions,
+  journalPostings,
+} from "@open-base/core/database/schema/accounting/journal/journals"
 import { quotationCatalogRevisions } from "@open-base/core/database/schema/commerce/quotation/quotations"
 import { activityCatalogRevisions } from "@open-base/core/database/schema/commerce/activity/activities"
 import { opportunityCatalogRevisions } from "@open-base/core/database/schema/commerce/opportunity/opportunities"
@@ -244,6 +251,11 @@ export const schema = {
   recruitmentApplicationRevisions,
   recruitmentErasures,
   taxProfileRevisions,
+  journalAccountRevisions,
+  journalEntryRevisions,
+  journalPeriodRevisions,
+  journalPostings,
+  journalLines,
   quotationCatalogRevisions,
   activityCatalogRevisions,
   opportunityCatalogRevisions,

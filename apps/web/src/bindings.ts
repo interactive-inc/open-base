@@ -66,6 +66,8 @@ export type Bindings = {
   SALES_QUOTATION_PROCEDURE?: string
   PURCHASE_REQUEST_PROCEDURE?: string
   RECRUITMENT_OFFER_PROCEDURE?: string
+  // 仕訳の計上、締め、締めの解除を判断する申請の手続き（`<key>@<revision>`）。未設定なら確定しない。
+  JOURNAL_APPROVAL_PROCEDURE?: string
   // 有効化する opt-in App 機能。"all" か機能キーのカンマ区切り（例: "thanks,one-on-ones"）。
   // 未設定・空・"none" は全 opt-in App 機能を無効にする。
   ENABLED_OPT_IN_APPS?: string

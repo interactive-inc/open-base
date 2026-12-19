@@ -144,6 +144,7 @@ const routes: Readonly<Record<string, readonly string[]>> = {
   "work/routine": ["routines"],
   "work/task": ["tasks"],
   "accounting/tax": ["taxes"],
+  "accounting/journal": ["journals"],
 }
 const byPrefix = new Map<string, string>()
 for (const [owner, names] of Object.entries(routes)) {

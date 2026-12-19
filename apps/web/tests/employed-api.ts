@@ -41,6 +41,7 @@ export async function employedApiFixture(
     procedure?: string,
     asPerson = person,
     now = fixture.context.env.NOW,
+    headers: Readonly<Record<string, string>> = {},
   ) => {
     const env = new SystemSignedInSessionChannel({
       env: {
@@ -50,6 +51,7 @@ export async function employedApiFixture(
         SALES_QUOTATION_PROCEDURE: procedure,
         PURCHASE_REQUEST_PROCEDURE: procedure,
         RECRUITMENT_OFFER_PROCEDURE: procedure,
+        JOURNAL_APPROVAL_PROCEDURE: procedure,
         SHIFT_APPROVAL_PROCEDURE: procedure,
         SCHEDULE_APPROVAL_PROCEDURE: procedure,
         ENABLED_OPT_IN_APPS: enabled,
@@ -76,6 +78,7 @@ export async function employedApiFixture(
           "sec-fetch-site": "same-origin",
           "content-type": "application/json",
           "idempotency-key": key,
+          ...headers,
         },
         body: record ? JSON.stringify(record) : undefined,
       },

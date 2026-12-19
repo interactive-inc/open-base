@@ -1,0 +1,837 @@
+import { expect, test } from "vitest"
+import { employedApiFixture } from "@tests/employed-api"
+import { prepareReview } from "@tests/prepare-review"
+import { seedSystemStepUpGrant } from "@system/test/seed-system-step-up-grant.test-support"
+import { openJournalDrafts } from "@open-base/core/accounting/journal/interface/operations/open-journal-drafts"
+
+const root = "accounting/journals"
+const procedure = "journal_review@1"
+const everything = [
+  "counterparty:read",
+  "counterparty:write",
+  "tax:read",
+  "tax:write",
+  "journal:read",
+  "journal:write",
+  "journal:chart",
+  "journal:close",
+]
+
+type Json = Record<string, unknown>
+type Listed = Json & { id: string; revision: number; approval_payload: Json | null }
+
+const account = (code: string, name: string, category: string, extra: Json = {}) => ({
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  code,
+  name,
+  category,
+  valid_from: "2020-01-01",
+  valid_until: null as string | null,
+  sub_accounts: [] as Json[],
+  status: "active",
+  change: { type: "registered" } as Json,
+  reason: "Register",
+  ...extra,
+})
+const cash = account("100", "Cash", "asset")
+const receivable = account("130", "Accounts receivable", "asset", {
+  sub_accounts: [{ code: "A01", name: "Customer A", valid_from: "2020-01-01", valid_until: null }],
+})
+const taxReceived = account("240", "Consumption tax received", "liability")
+const sales = account("400", "Sales", "revenue")
+const supplies = account("500", "Supplies", "expense")
+const retired = account("590", "Retired expense", "expense", { valid_until: "2027-01-01" })
+const chart = [cash, receivable, taxReceived, sales, supplies, retired]
+
+const line = (side: "debit" | "credit", code: string, amount: number, extra: Json = {}) => ({
+  side,
+  account_code: code,
+  sub_account_code: null as string | null,
+  amount_minor: amount,
+  role: "amount",
+  tax: null as Json | null,
+  memo: null as string | null,
+  ...extra,
+})
+const entry = (lines: Json[], extra: Json = {}) => ({
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  entry_date: "2027-04-10",
+  description: "Sale of services",
+  counterparty: null as Json | null,
+  lines,
+  tax: null as Json | null,
+  source: null as Json | null,
+  corrects: null as Json | null,
+  evidence: [] as Json[],
+  status: "draft",
+  change: { type: "drafted" } as Json,
+  reason: "Record the sale",
+  ...extra,
+})
+const sale = (amount = 1000, extra: Json = {}) =>
+  entry([line("debit", "100", amount), line("credit", "400", amount)], extra)
+
+async function setup(features = "counterparty,tax,journal", permissions = everything) {
+  const api = await employedApiFixture("/", features, permissions, 0)
+  const now = new Date(api.fixture.context.env.NOW ?? Date.now())
+  const token = await seedSystemStepUpGrant({ database: api.db }, api.person.accountId, now)
+  const review = await prepareReview(api.fixture, api.call, "journal_review")
+  type Options = { key?: string; stepUp?: boolean; procedure?: string }
+  const send = (resource: string, body: unknown, options: Options = {}) =>
+    api.call(
+      `${root}/${resource}`,
+      body,
+      options.key,
+      undefined,
+      "procedure" in options ? options.procedure : procedure,
+      undefined,
+      undefined,
+      options.stepUp ? { "x-system-step-up": token } : {},
+    )
+  const read = async <T = Json>(resource: string, query = "") => {
+    const response = await api.call(`${root}/${resource}${query}`)
+    expect(response.status).toBe(200)
+    return (await response.json()) as T
+  }
+  const listed = async (resource: "entries" | "periods", id: string) => {
+    const body = await read<{ data: Listed[] }>(resource, `?id=${id}`)
+    return body.data[0]!
+  }
+  /** 下書きの版を申請し、本人以外の二人が承認する。 */
+  const approved = async (resource: "entries" | "periods", id: string) => {
+    const current = await listed(resource, id)
+    const application = await review.submit(current.approval_payload!)
+    await review.approve(application, 1)
+    await review.approve(application, 2)
+    return application.id
+  }
+  const register = async () => {
+    for (const item of chart) expect((await send("accounts", item)).status).toBe(200)
+  }
+  /** 下書きを承認に回し、承認を受けた版を計上する。 */
+  const post = async (draft: Json, options: Options = {}) => {
+    const number = await approved("entries", draft.id as string)
+    return send(
+      "entries",
+      {
+        ...draft,
+        expected_revision: 1,
+        status: "posted",
+        change: { type: "posted", application_number: number },
+        reason: "Approved",
+      },
+      options,
+    )
+  }
+  return { ...api, now, send, read, listed, approved, register, post, review }
+}
+
+test("勘定科目は機能と権限を確かめ、番号を重複させず、番号と区分を変えず、再送は同じ版を返す", async () => {
+  const reader = await employedApiFixture("/", "journal", ["journal:read"], 0)
+  expect((await reader.call(`${root}/accounts`, cash)).status).toBe(403)
+  expect((await reader.call(`${root}/accounts`, undefined, undefined, "tax")).status).toBe(404)
+  const { send, read } = await setup()
+  const key = crypto.randomUUID()
+  for (let i = 0; i < 2; i++)
+    expect(await (await send("accounts", receivable, { key })).json()).toEqual({
+      id: receivable.id,
+      revision: 1,
+    })
+  expect((await send("accounts", { ...receivable, name: "Other" }, { key })).status).toBe(409)
+  const duplicate = await send("accounts", { ...cash, code: receivable.code })
+  expect(duplicate.status).toBe(409)
+  expect(await duplicate.text()).toContain("journal_account_code_taken")
+  const update = {
+    ...receivable,
+    expected_revision: 1,
+    change: { type: "updated" },
+    reason: "Add a customer",
+  }
+  for (const invalid of [
+    { code: "131" },
+    { category: "liability" },
+    { sub_accounts: [] },
+    { expected_revision: 0 },
+  ])
+    expect((await send("accounts", { ...update, ...invalid })).status).toBe(409)
+  expect((await send("accounts", { ...receivable, valid_until: "2019-01-01" })).status).toBe(400)
+  const subs = [
+    ...receivable.sub_accounts,
+    { code: "A02", name: "Customer B", valid_from: "2027-01-01", valid_until: null },
+  ]
+  expect((await send("accounts", { ...update, sub_accounts: subs })).status).toBe(200)
+  const listed = await read<{ data: Json[] }>("accounts", "?search=130")
+  expect(listed.data).toMatchObject([{ id: receivable.id, revision: 2, sub_accounts: subs }])
+  const history = await read<{ data: Json[] }>("accounts", `?id=${receivable.id}&history=true`)
+  expect(history.data.map((row) => row.revision)).toEqual([2, 1])
+})
+
+test("貸借の不一致、使えない科目と補助科目、古い版を拒否し、データベースも不一致を拒否する", async () => {
+  const { send, register, db, person } = await setup()
+  await register()
+  const unbalanced = await send(
+    "entries",
+    entry([line("debit", "100", 1000), line("credit", "400", 999)]),
+  )
+  expect(unbalanced.status).toBe(400)
+  expect(await unbalanced.text()).toContain("journal_entry_unbalanced")
+  expect((await send("entries", entry([line("debit", "100", 1000)]))).status).toBe(400)
+  for (const lines of [
+    [line("debit", "999", 1000), line("credit", "400", 1000)],
+    [line("debit", "590", 1000), line("credit", "400", 1000)],
+    [line("debit", "130", 1000, { sub_account_code: "Z99" }), line("credit", "400", 1000)],
+  ]) {
+    const rejected = await send("entries", entry(lines))
+    expect(rejected.status).toBe(409)
+    expect(await rejected.text()).toContain("journal_account_invalid")
+  }
+  const draft = sale(1000, {
+    lines: [line("debit", "130", 1000, { sub_account_code: "A01" }), line("credit", "400", 1000)],
+  })
+  expect((await send("entries", draft)).status).toBe(200)
+  const revised = { ...draft, expected_revision: 1, change: { type: "revised" }, reason: "Fix" }
+  expect((await send("entries", { ...revised, description: "Changed" })).status).toBe(200)
+  const stale = await send("entries", { ...revised, description: "Stale" })
+  expect(stale.status).toBe(409)
+  expect(await stale.text()).toContain("journal_entry_revision_conflict")
+  const changedSource = {
+    ...revised,
+    expected_revision: 2,
+    source: { context: "invoice", record_id: "INV-1", revision: 1 },
+  }
+  expect((await send("entries", changedSource)).status).toBe(409)
+  const insert = (snapshot: Json, revision = 1) =>
+    db
+      .prepare(
+        "INSERT INTO journal_entry_revisions (record_id, revision, actor_account_id, request_id, idempotency_key, recorded_at, snapshot_json) VALUES (?,?,?,?,?,?,?)",
+      )
+      .bind(
+        snapshot.id,
+        revision,
+        person.accountId,
+        "request",
+        crypto.randomUUID(),
+        new Date().toISOString(),
+        JSON.stringify(snapshot),
+      )
+      .run()
+  const raw = {
+    ...entry([line("debit", "100", 1000), line("credit", "400", 999)]),
+    total_minor: 1000,
+    approval: null,
+  }
+  await expect(insert(raw)).rejects.toThrow(/journal_entry_unbalanced/)
+  await expect(
+    insert({ ...raw, lines: [line("debit", "100", 1000), line("credit", "400", 1000.5)] }),
+  ).rejects.toThrow(/journal_entry_unbalanced/)
+})
+
+test("計上は本人以外の承認を受けた下書きの版だけで、同時の計上は一つだけ通り、計上した版は変えない", async () => {
+  const { send, register, approved, db, read } = await setup()
+  await register()
+  const draft = sale(1000)
+  expect((await send("entries", draft)).status).toBe(200)
+  const posting = (number: number) => ({
+    ...draft,
+    expected_revision: 1,
+    status: "posted",
+    change: { type: "posted", application_number: number },
+    reason: "Approved",
+  })
+  const number = await approved("entries", draft.id)
+  expect((await send("entries", posting(number), { procedure: undefined })).status).toBe(503)
+  expect((await send("entries", posting(number), { procedure: "journal_review@2" })).status).toBe(
+    409,
+  )
+  expect((await send("entries", posting(number + 1000))).status).toBe(409)
+  expect((await send("entries", { ...posting(number), description: "Other" })).status).toBe(409)
+  const results = await Promise.all([
+    send("entries", posting(number)),
+    send("entries", posting(number)),
+  ])
+  expect(results.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 409])
+  const final = await send("entries", {
+    ...draft,
+    expected_revision: 2,
+    change: { type: "revised" },
+  })
+  expect(final.status).toBe(409)
+  const [listed] = (await read<{ data: Json[] }>("entries", `?id=${draft.id}`)).data
+  expect(listed).toMatchObject({
+    status: "posted",
+    revision: 2,
+    approval: { application_number: number, entry_revision: 1 },
+    approval_payload: null,
+    posting: { number: 1, reversed_by: null, replaced_by: [] },
+  })
+  const other = sale(2000)
+  expect((await send("entries", other)).status).toBe(200)
+  const pending = await send("entries", {
+    ...other,
+    expected_revision: 1,
+    status: "discarded",
+    change: { type: "discarded" },
+    reason: "Mistake",
+  })
+  expect(pending.status).toBe(200)
+  const discarded = await send("entries", {
+    ...other,
+    expected_revision: 2,
+    status: "posted",
+    change: { type: "posted", application_number: number },
+  })
+  expect(discarded.status).toBe(409)
+  expect(await discarded.text()).toContain("journal_entry_final")
+  await expect(
+    db.prepare("UPDATE journal_entry_revisions SET snapshot_json = snapshot_json").run(),
+  ).rejects.toThrow(/catalog_revision_immutable/)
+  await expect(db.prepare("DELETE FROM journal_lines").run()).rejects.toThrow(
+    /catalog_revision_retained/,
+  )
+  await expect(db.prepare("DELETE FROM journal_postings").run()).rejects.toThrow(
+    /catalog_revision_retained/,
+  )
+  await expect(
+    db
+      .prepare(
+        "INSERT INTO journal_lines (entry_id, line_no, entry_date, side, journal_account_code, amount_minor) VALUES (?, 3, '2027-04-10', 'debit', '100', 1)",
+      )
+      .bind(draft.id)
+      .run(),
+  ).rejects.toThrow(/journal_line_derived/)
+  const voided = await send("accounts", {
+    ...cash,
+    expected_revision: 1,
+    status: "voided",
+    change: { type: "voided" },
+    reason: "Mistake",
+  })
+  expect(voided.status).toBe(409)
+  const balance = await read<Json>("trial-balances", "?from=2027-04-01&to=2027-04-30")
+  expect(balance).toMatchObject({
+    debit_minor: 1000,
+    credit_minor: 1000,
+    balanced: true,
+    accounts: [
+      { code: "100", opening_minor: 0, debit_minor: 1000, credit_minor: 0, closing_minor: 1000 },
+      { code: "400", normal_side: "credit", credit_minor: 1000, closing_minor: 1000 },
+    ],
+  })
+})
+
+test("締めは承認と再認証で確定し、二重に締めず、締めた期間に計上させず、年度は月を締めてから締める", async () => {
+  const { send, register, post, approved, listed, db, person } = await setup()
+  await register()
+  const april = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    period: { type: "month", month: "2027-04" },
+    status: "open",
+    pending: "close",
+    change: { type: "close_requested" } as Json,
+    reason: "Close April",
+  }
+  expect((await send("periods", april)).status).toBe(200)
+  expect(await listed("periods", april.id)).toMatchObject({
+    period_key: "month:2027-04",
+    starts_on: "2027-04-01",
+    ends_on: "2027-04-30",
+    approval_payload: { journal_action: "close", journal_record_id: april.id },
+  })
+  const taken = await send("periods", { ...april, id: crypto.randomUUID() })
+  expect(taken.status).toBe(409)
+  expect(await taken.text()).toContain("journal_period_taken")
+  expect((await send("periods", { ...april, expected_revision: 1 })).status).toBe(409)
+  const number = await approved("periods", april.id)
+  const close = {
+    ...april,
+    expected_revision: 1,
+    status: "closed",
+    pending: null,
+    change: { type: "closed", application_number: number },
+    reason: "Approved",
+  }
+  const missing = await send("periods", close)
+  expect(missing.status).toBe(403)
+  expect(await missing.text()).toContain("step_up_required")
+  const results = await Promise.all([
+    send("periods", close, { stepUp: true }),
+    send("periods", close, { stepUp: true }),
+  ])
+  expect(results.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 409])
+  const twice = await send("periods", { ...close, expected_revision: 2 }, { stepUp: true })
+  expect(twice.status).toBe(409)
+  const draft = sale(1000, { entry_date: "2027-04-15" })
+  expect((await send("entries", draft)).status).toBe(200)
+  const closed = await post(draft)
+  expect(closed.status).toBe(409)
+  expect(await closed.text()).toContain("journal_period_closed")
+  const raw = {
+    ...draft,
+    id: crypto.randomUUID(),
+    total_minor: 1000,
+    approval: null,
+    prepared_by: person.accountId,
+  }
+  const insert = (snapshot: Json, revision: number) =>
+    db
+      .prepare(
+        "INSERT INTO journal_entry_revisions (record_id, revision, actor_account_id, request_id, idempotency_key, recorded_at, snapshot_json) VALUES (?,?,?,?,?,?,?)",
+      )
+      .bind(
+        raw.id,
+        revision,
+        person.accountId,
+        "request",
+        crypto.randomUUID(),
+        new Date().toISOString(),
+        JSON.stringify(snapshot),
+      )
+      .run()
+  await insert(raw, 1)
+  await expect(
+    insert(
+      {
+        ...raw,
+        expected_revision: 1,
+        status: "posted",
+        change: { type: "posted", application_number: 1 },
+        approval: { application_number: 1, entry_revision: 1 },
+      },
+      2,
+    ),
+  ).rejects.toThrow(/journal_period_closed/)
+  const year = {
+    ...april,
+    id: crypto.randomUUID(),
+    period: { type: "year", starts_on: "2027-04-01", ends_on: "2028-03-31" },
+  }
+  const months = await send("periods", year)
+  expect(months.status).toBe(409)
+  expect(await months.text()).toContain("journal_period_months_open")
+  expect(
+    (
+      await send("periods", {
+        ...year,
+        period: { type: "year", starts_on: "2027-04-02", ends_on: "2028-03-31" },
+      })
+    ).status,
+  ).toBe(400)
+  const reopen = {
+    ...close,
+    expected_revision: 2,
+    pending: "reopen",
+    change: { type: "reopen_requested" },
+    reason: "Late invoice",
+  }
+  expect((await send("periods", reopen)).status).toBe(200)
+  const reopened = {
+    ...reopen,
+    expected_revision: 3,
+    status: "open",
+    pending: null,
+    change: { type: "reopened", application_number: await approved("periods", april.id) },
+  }
+  expect((await send("periods", reopened)).status).toBe(403)
+  expect((await send("periods", reopened, { stepUp: true })).status).toBe(200)
+  expect(await listed("periods", april.id)).toMatchObject({
+    status: "open",
+    approval: { action: "reopen", period_revision: 3 },
+    approval_payload: null,
+  })
+  const late = await send("entries", {
+    ...draft,
+    expected_revision: 1,
+    status: "posted",
+    change: { type: "posted", application_number: await approved("entries", draft.id) },
+  })
+  expect(late.status).toBe(200)
+
+  const may = { ...april, id: crypto.randomUUID(), period: { type: "month", month: "2027-05" } }
+  expect((await send("periods", may)).status).toBe(200)
+  const confirm = async (request: Json, revision: number) =>
+    send(
+      "periods",
+      {
+        ...request,
+        expected_revision: revision,
+        status: "closed",
+        pending: null,
+        change: {
+          type: "closed",
+          application_number: await approved("periods", request.id as string),
+        },
+      },
+      { stepUp: true },
+    )
+  expect((await confirm(may, 1)).status).toBe(200)
+  const fiscal = {
+    ...april,
+    id: crypto.randomUUID(),
+    period: { type: "year", starts_on: "2027-05-01", ends_on: "2027-05-31" },
+  }
+  expect((await send("periods", fiscal)).status).toBe(200)
+  expect((await confirm(fiscal, 1)).status).toBe(200)
+  const locked = await send("periods", {
+    ...may,
+    expected_revision: 2,
+    status: "closed",
+    pending: "reopen",
+    change: { type: "reopen_requested" },
+  })
+  expect(locked.status).toBe(409)
+  expect(await locked.text()).toContain("journal_period_year_closed")
+})
+
+test("消費税は公開操作で計算して仕訳に固定し、消費税の行と照合する", async () => {
+  const { send, register, read, call } = await setup()
+  await register()
+  const profile = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    name: "Example Company",
+    subject: { type: "self" },
+    taxable: "taxable",
+    registrations: [{ number: "T1234567890123", effective_on: "2023-10-01", expires_on: null }],
+    confirmation: null,
+    invoice_rounding: "floor",
+    status: "active",
+    change: { type: "registered" },
+    reason: "Register",
+  }
+  expect((await call("accounting/taxes/profiles", profile)).status).toBe(200)
+  const taxed = (amount: number) => ({
+    tax: {
+      category: "standard",
+      taxed_on: "2027-04-10",
+      date_basis: "delivery",
+      transitional: null,
+    },
+    amount_minor: amount,
+  })
+  const exclusive = entry(
+    [
+      line("debit", "130", 1105, { sub_account_code: "A01" }),
+      line("credit", "400", 1005, taxed(1005)),
+      line("credit", "240", 100, { role: "tax" }),
+    ],
+    { tax: { price_basis: "exclusive", rounding: null } },
+  )
+  expect((await send("entries", exclusive)).status).toBe(200)
+  const [saved] = (await read<{ data: Json[] }>("entries", `?id=${exclusive.id}`)).data
+  expect(saved).toMatchObject({
+    tax_result: {
+      price_basis: "exclusive",
+      rounding: "floor",
+      rounding_source: "profile",
+      profile: { id: profile.id, revision: 1 },
+      debit: null,
+      credit: {
+        consideration_minor: 1005,
+        tax_minor: 100,
+        rule_versions: ["2027-04-01"],
+        lines: [{ index: 1, category: "standard", rule_version: "2027-04-01" }],
+      },
+    },
+  })
+  const mismatch = await send(
+    "entries",
+    entry(
+      [
+        line("debit", "130", 1106),
+        line("credit", "400", 1005, taxed(1005)),
+        line("credit", "240", 101, { role: "tax" }),
+      ],
+      { tax: { price_basis: "exclusive", rounding: null } },
+    ),
+  )
+  expect(mismatch.status).toBe(409)
+  expect(await mismatch.text()).toContain("journal_tax_mismatch")
+  const ceiling = entry(
+    [
+      line("debit", "100", 1106),
+      line("credit", "400", 1005, taxed(1005)),
+      line("credit", "240", 101, { role: "tax" }),
+    ],
+    { tax: { price_basis: "exclusive", rounding: "ceil" } },
+  )
+  expect((await send("entries", ceiling)).status).toBe(200)
+  const inclusive = entry([line("debit", "100", 1100), line("credit", "400", 1100, taxed(1100))], {
+    tax: { price_basis: "inclusive", rounding: "floor" },
+  })
+  expect((await send("entries", inclusive)).status).toBe(200)
+  const [included] = (await read<{ data: Json[] }>("entries", `?id=${inclusive.id}`)).data
+  expect(included).toMatchObject({
+    tax_result: {
+      rounding_source: "entry",
+      profile: null,
+      credit: { tax_minor: 100, total_minor: 1100 },
+    },
+  })
+  const unknown = entry(
+    [
+      line("debit", "100", 1100),
+      line("credit", "400", 1100, { tax: { ...taxed(0).tax, category: "unknown_rate" } }),
+    ],
+    { tax: { price_basis: "inclusive", rounding: "floor" } },
+  )
+  expect((await send("entries", unknown)).status).toBe(409)
+  const disabled = await call(
+    `${root}/entries`,
+    { ...inclusive, id: crypto.randomUUID() },
+    undefined,
+    "counterparty,journal",
+  )
+  expect(disabled.status).toBe(403)
+  expect(await disabled.text()).toContain("tax_reference_forbidden")
+  const changed = await call("accounting/taxes/profiles", {
+    ...profile,
+    expected_revision: 1,
+    invoice_rounding: "ceil",
+    change: { type: "updated" },
+    reason: "Change rounding",
+  })
+  expect(changed.status).toBe(200)
+  const recalculated = {
+    ...exclusive,
+    expected_revision: 1,
+    change: { type: "revised" },
+    reason: "Recalculate",
+  }
+  const outdated = await send("entries", recalculated)
+  expect(outdated.status).toBe(409)
+  expect(await outdated.text()).toContain("journal_tax_mismatch")
+  const rounded = {
+    ...recalculated,
+    lines: [
+      line("debit", "130", 1106, { sub_account_code: "A01" }),
+      line("credit", "400", 1005, taxed(1005)),
+      line("credit", "240", 101, { role: "tax" }),
+    ],
+  }
+  expect((await send("entries", rounded)).status).toBe(200)
+  const [current] = (await read<{ data: Json[] }>("entries", `?id=${exclusive.id}`)).data
+  expect(current).toMatchObject({
+    revision: 2,
+    tax_result: { rounding: "ceil", profile: { id: profile.id, revision: 2 } },
+  })
+})
+
+test("計上した仕訳は反対仕訳で一度だけ取り消し、新しい仕訳は取消の後に計上し、元の仕訳に結ぶ", async () => {
+  const { send, register, post, read } = await setup()
+  await register()
+  const original = sale(1000)
+  expect((await send("entries", original)).status).toBe(200)
+  expect((await post(original)).status).toBe(200)
+  const replacement = sale(1200, {
+    corrects: { entry_id: original.id, kind: "replacement" },
+    description: "Corrected sale",
+  })
+  expect((await send("entries", replacement)).status).toBe(200)
+  const early = await post(replacement)
+  expect(early.status).toBe(409)
+  expect(await early.text()).toContain("journal_replacement_unreversed")
+  const mirrored = [line("credit", "100", 1000), line("debit", "400", 1000)]
+  const crooked = entry([line("credit", "100", 900), line("debit", "400", 900)], {
+    corrects: { entry_id: original.id, kind: "reversal" },
+  })
+  expect((await send("entries", crooked)).status).toBe(409)
+  const reversal = entry(mirrored, {
+    corrects: { entry_id: original.id, kind: "reversal" },
+    description: "Reverse the sale",
+    entry_date: "2027-05-01",
+  })
+  const drafted = await send("entries", reversal)
+  expect(await drafted.text()).toBe('{"id":"' + reversal.id + '","revision":1}')
+  const unauthenticated = await post(reversal)
+  expect(unauthenticated.status).toBe(403)
+  expect(await unauthenticated.text()).toContain("step_up_required")
+  expect((await post(reversal, { stepUp: true })).status).toBe(200)
+  const again = entry(mirrored, { corrects: { entry_id: original.id, kind: "reversal" } })
+  expect((await send("entries", again)).status).toBe(409)
+  const ofReversal = entry([line("debit", "100", 1000), line("credit", "400", 1000)], {
+    corrects: { entry_id: reversal.id, kind: "reversal" },
+  })
+  expect((await send("entries", ofReversal)).status).toBe(409)
+  expect((await post(replacement)).status).toBe(200)
+  const [corrected] = (await read<{ data: Json[] }>("entries", `?id=${original.id}`)).data
+  expect(corrected).toMatchObject({
+    status: "posted",
+    posting: { number: 1, reversed_by: reversal.id, replaced_by: [replacement.id] },
+  })
+  const balance = await read<Json>("trial-balances", "?from=2027-04-01&to=2027-05-31")
+  expect(balance).toMatchObject({
+    balanced: true,
+    accounts: [
+      { code: "100", debit_minor: 2200, credit_minor: 1000, closing_minor: 1200 },
+      { code: "400", debit_minor: 1000, credit_minor: 2200, closing_minor: 1200 },
+    ],
+  })
+  const april = await read<Json>("trial-balances", "?from=2027-05-01&to=2027-05-31")
+  expect(april).toMatchObject({
+    accounts: [
+      { code: "100", opening_minor: 2200, credit_minor: 1000, closing_minor: 1200 },
+      { code: "400", opening_minor: 2200, debit_minor: 1000, closing_minor: 1200 },
+    ],
+  })
+})
+
+test("100を超える明細の仕訳を一つの束縛で保存して計上し、元帳でページを分けて残高を辿れる", async () => {
+  const { send, register, post, read } = await setup()
+  await register()
+  const lines = [
+    ...Array.from({ length: 149 }, (_, index) =>
+      line("debit", "500", 10, { memo: `Item ${index + 1}` }),
+    ),
+    line("credit", "100", 1490),
+  ]
+  const large = entry(lines, { description: "Many supplies" })
+  expect((await send("entries", large)).status).toBe(200)
+  expect((await post(large)).status).toBe(200)
+  const first = await read<Json & { rows: Json[] }>(
+    "ledgers",
+    "?account_code=500&from=2027-04-01&to=2027-04-30&limit=100",
+  )
+  expect(first).toMatchObject({
+    account: { code: "500", normal_side: "debit" },
+    opening_minor: 0,
+    debit_minor: 1490,
+    credit_minor: 0,
+    closing_minor: 1490,
+    next_offset: 100,
+  })
+  expect(first.rows).toHaveLength(100)
+  expect(first.rows[0]).toMatchObject({
+    entry_id: large.id,
+    entry_number: 1,
+    line_no: 1,
+    memo: "Item 1",
+    counter_account_codes: ["100"],
+    debit_minor: 10,
+    credit_minor: null,
+    balance_minor: 10,
+  })
+  const second = await read<Json & { rows: Json[] }>(
+    "ledgers",
+    "?account_code=500&from=2027-04-01&to=2027-04-30&limit=100&offset=100",
+  )
+  expect(second.rows).toHaveLength(49)
+  expect(second.rows.at(-1)).toMatchObject({ line_no: 149, balance_minor: 1490 })
+  expect(second.next_offset).toBeNull()
+  const cashBook = await read<Json & { rows: Json[] }>(
+    "ledgers",
+    "?account_code=100&from=2027-04-11&to=2027-04-30",
+  )
+  expect(cashBook).toMatchObject({ opening_minor: -1490, closing_minor: -1490, rows: [] })
+  expect(
+    (await send("entries", entry(Array.from({ length: 1001 }, () => line("debit", "500", 1)))))
+      .status,
+  ).toBe(400)
+  expect((await read<Json>("trial-balances", "?from=2027-04-01&to=2027-04-30")).balanced).toBe(true)
+})
+
+test("仕訳は日付、金額、取引先を範囲で組み合わせて検索し、取引先の版と元の記録の重複を確かめる", async () => {
+  const { send, register, read, call } = await setup()
+  await register()
+  const party = {
+    id: crypto.randomUUID(),
+    name: "Example Customer",
+    status: "active",
+    relationships: [{ role: "customer", starts_on: null, ends_on: null }],
+    expected_revision: 0,
+    reason: "Register",
+  }
+  expect((await call("party/counterparties", party)).status).toBe(200)
+  const counterparty = { id: party.id, revision: 1, name: party.name }
+  const early = sale(1000, { counterparty, entry_date: "2027-06-01" })
+  const large = sale(5000, { counterparty, entry_date: "2027-06-15" })
+  const anonymous = sale(5000, { entry_date: "2027-06-20" })
+  for (const item of [early, large, anonymous])
+    expect((await send("entries", item)).status).toBe(200)
+  const stale = await send(
+    "entries",
+    sale(1000, { counterparty: { ...counterparty, revision: 2 } }),
+  )
+  expect(stale.status).toBe(409)
+  const found = await read<{ data: Json[] }>(
+    "entries",
+    `?from=2027-06-10&to=2027-06-30&min_amount=4000&counterparty_id=${party.id}`,
+  )
+  expect(found.data.map((row) => row.id)).toEqual([large.id])
+  const range = await read<{ data: Json[] }>(
+    "entries",
+    "?from=2027-06-01&to=2027-06-30&max_amount=4999",
+  )
+  expect(range.data.map((row) => row.id)).toEqual([early.id])
+  const all = await read<{ data: Json[] }>("entries", "?from=2027-06-01&to=2027-06-30&status=draft")
+  expect(new Set(all.data.map((row) => row.id))).toEqual(
+    new Set([early.id, large.id, anonymous.id]),
+  )
+  expect((await call(`${root}/entries?from=2027-06-30&to=2027-06-01`)).status).toBe(400)
+  const source = { context: "invoice", record_id: "INV-0001", revision: 1 }
+  expect((await send("entries", sale(1000, { source }))).status).toBe(200)
+  const duplicate = await send("entries", sale(1000, { source }))
+  expect(duplicate.status).toBe(409)
+  expect(await duplicate.text()).toContain("journal_source_taken")
+  const bySource = await read<{ data: Json[] }>("entries", "?search=INV-0001")
+  expect(bySource.data).toMatchObject([{ source }])
+})
+
+test("他のcontextは公開操作で仕訳の下書きを自分のバッチに並べ、再送は文を返さず、計上はしない", async () => {
+  const { send, register, db, person, read } = await setup()
+  await register()
+  const audits: string[] = []
+  const context = {
+    db,
+    guards: [],
+    accountId: person.accountId,
+    requestId: crypto.randomUUID(),
+    now: new Date(),
+    disclose: async () => {},
+    audit: (target: string) => {
+      audits.push(target)
+      return []
+    },
+  }
+  const drafts = openJournalDrafts(context, {
+    accountId: person.accountId,
+    tax: async () => ({ result: null, guards: [] }),
+    references: async () => [],
+  })
+  const draft = sale(3000, { source: { context: "expense", record_id: "EXP-1", revision: 2 } })
+  const key = crypto.randomUUID()
+  const prepared = await drafts.prepare(draft, key)
+  if (typeof prepared === "string") throw new Error(prepared)
+  expect(prepared).toMatchObject({ id: draft.id, revision: 1 })
+  await db.batch([...prepared.statements])
+  expect(audits).toEqual(["journal_entry"])
+  expect(await drafts.prepare(draft, key)).toEqual({ id: draft.id, revision: 1, statements: [] })
+  expect(await drafts.prepare({ ...draft, source: null }, crypto.randomUUID())).toBe(
+    "journal_draft_invalid",
+  )
+  expect(
+    await drafts.prepare(
+      {
+        ...draft,
+        id: crypto.randomUUID(),
+        status: "posted",
+        change: { type: "posted", application_number: 1 },
+      },
+      crypto.randomUUID(),
+    ),
+  ).toBe("journal_draft_invalid")
+  expect(await drafts.save(sale(3000, { source: draft.source }), crypto.randomUUID())).toBe(
+    "journal_source_taken",
+  )
+  const [saved] = (await read<{ data: Json[] }>("entries", `?id=${draft.id}`)).data
+  expect(saved).toMatchObject({
+    status: "draft",
+    source: draft.source,
+    prepared_by: person.accountId,
+  })
+  expect(
+    (await send("entries", { ...draft, expected_revision: 1, change: { type: "revised" } })).status,
+  ).toBe(200)
+})

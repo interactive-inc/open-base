@@ -27,6 +27,7 @@ export const optInAppRoutePrefixes: Readonly<Record<string, ReadonlyArray<string
   document: ["/knowledge/documents"],
   collection: ["/app/collections"],
   tax: ["/accounting/taxes"],
+  journal: ["/accounting/journals"],
 }
 export const defaultAppRoutePrefixes: Readonly<Record<string, ReadonlyArray<string>>> = {
   review: ["/talent/reviews"],

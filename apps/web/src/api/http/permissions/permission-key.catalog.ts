@@ -20,6 +20,7 @@ import { ORDER_PERMISSION_KEYS } from "@open-base/core/commerce/order/domain/cat
 import { CONTRACT_PERMISSION_KEYS } from "@open-base/core/commerce/contract/domain/catalogs/contract-permission.catalog"
 import { PURCHASE_PERMISSION_KEYS } from "@open-base/core/commerce/purchase/domain/catalogs/purchase-permission.catalog"
 import { TAX_PERMISSION_KEYS } from "@open-base/core/accounting/tax/domain/catalogs/tax-permission.catalog"
+import { JOURNAL_PERMISSION_KEYS } from "@open-base/core/accounting/journal/domain/catalogs/journal-permission.catalog"
 import { QUOTATION_PERMISSION_KEYS } from "@open-base/core/commerce/quotation/domain/catalogs/quotation-permission.catalog"
 import { ACTIVITY_PERMISSION_KEYS } from "@open-base/core/commerce/activity/domain/catalogs/activity-permission.catalog"
 import { OPPORTUNITY_PERMISSION_KEYS } from "@open-base/core/commerce/opportunity/domain/catalogs/opportunity-permission.catalog"
@@ -56,6 +57,7 @@ export const PERMISSION_KEYS = [
   ...CONTRACT_PERMISSION_KEYS,
   ...PURCHASE_PERMISSION_KEYS,
   ...TAX_PERMISSION_KEYS,
+  ...JOURNAL_PERMISSION_KEYS,
   ...QUOTATION_PERMISSION_KEYS,
   ...ACTIVITY_PERMISSION_KEYS,
   ...OPPORTUNITY_PERMISSION_KEYS,
@@ -90,6 +92,7 @@ export const PERMISSION_KEYS_BY_CONTEXT = {
   contract: CONTRACT_PERMISSION_KEYS,
   purchase: PURCHASE_PERMISSION_KEYS,
   tax: TAX_PERMISSION_KEYS,
+  journal: JOURNAL_PERMISSION_KEYS,
   quotation: QUOTATION_PERMISSION_KEYS,
   activity: ACTIVITY_PERMISSION_KEYS,
   opportunity: OPPORTUNITY_PERMISSION_KEYS,
