@@ -34,13 +34,14 @@ export function readReleasedSystemMigration(stableName: string): string {
     }
   })
 
-  if (matches.length !== 1) {
+  const [match] = matches
+  if (matches.length !== 1 || match === undefined) {
     throw new Error(
       `Expected exactly one released System migration for ${stableName}, found ${matches.length}`,
     )
   }
 
-  return readFileSync(matches[0], "utf8")
+  return readFileSync(match, "utf8")
 }
 
 /** `package.json` を持つ最も近い祖先を製品の root として返す。製品ごとに context の深さが違っても同じ root を指す。 */

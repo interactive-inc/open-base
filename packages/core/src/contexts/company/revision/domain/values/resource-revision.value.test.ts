@@ -167,7 +167,7 @@ describe("ResourceRevisionValue", () => {
   })
 
   test("職務・組織役職・責務scope・合議体を型付きresourceとして検証する", () => {
-    const resources: ReadonlyArray<ResourceRevisionInput> = [
+    const resources = [
       {
         ...employee,
         type: "job",
@@ -208,7 +208,7 @@ describe("ResourceRevisionValue", () => {
           decisionRule: "majority",
         },
       },
-    ]
+    ] as const satisfies ReadonlyArray<ResourceRevisionInput>
 
     expect(
       resources

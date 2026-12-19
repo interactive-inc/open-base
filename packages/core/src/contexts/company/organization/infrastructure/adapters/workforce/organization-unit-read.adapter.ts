@@ -51,7 +51,12 @@ export class OrganizationUnitReadAdapter implements OrganizationUnitReadPort {
       .where(eq(organizationLifecycleStates.id, 1))
       .limit(2)
     const revision = rows[0]?.revision
-    if (rows.length !== 1 || !Number.isSafeInteger(revision) || revision < 0) {
+    if (
+      rows.length !== 1 ||
+      revision === undefined ||
+      !Number.isSafeInteger(revision) ||
+      revision < 0
+    ) {
       throw new InvalidOrganizationLifecycleStateError()
     }
     return revision

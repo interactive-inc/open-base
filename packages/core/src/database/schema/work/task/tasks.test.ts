@@ -26,7 +26,7 @@ test("work revision declarations match the indexes and unique constraint in cano
     .map((index) =>
       database
         .prepare("SELECT name FROM pragma_index_info(?) ORDER BY seqno")
-        .all(index.name)
+        .all(String(index.name))
         .map((column) => column.name),
     )
   expect(uniqueColumns).toContainEqual(revisionColumns)

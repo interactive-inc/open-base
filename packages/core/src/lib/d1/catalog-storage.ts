@@ -1,5 +1,5 @@
 import type { SQL } from "drizzle-orm"
-import type { SQLiteColumn, SQLiteTable } from "drizzle-orm/sqlite-core"
+import type { SQLiteColumn, SQLiteTableWithColumns } from "drizzle-orm/sqlite-core"
 
 export type CatalogStorageContext = Readonly<{
   db: D1Database
@@ -23,19 +23,21 @@ export type CatalogQuery = Readonly<{
 }>
 
 /** 版を追記する台帳の表。各業務の schema が同じ列を持つ表を定義し、ここへ渡す。 */
-export type CatalogRevisionTable = SQLiteTable &
-  Readonly<
-    Record<
-      | "recordId"
-      | "revision"
-      | "actorAccountId"
-      | "requestId"
-      | "idempotencyKey"
-      | "recordedAt"
-      | "snapshotJson",
-      SQLiteColumn
-    >
+export type CatalogRevisionTable = SQLiteTableWithColumns<{
+  name: string
+  schema: undefined
+  dialect: "sqlite"
+  columns: Record<
+    | "recordId"
+    | "revision"
+    | "actorAccountId"
+    | "requestId"
+    | "idempotencyKey"
+    | "recordedAt"
+    | "snapshotJson",
+    SQLiteColumn
   >
+}>
 
 export type CatalogStorage = Readonly<{ table: CatalogRevisionTable; target: string }>
 

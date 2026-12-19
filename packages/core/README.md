@@ -82,3 +82,13 @@ wranglerはDBごとに一つの `migrations_dir` しか読まない。アプリ�
 - applicationの操作は、使うRepositoryとAdapterを並べた `Context` をconstructorで受け取る。利用側のcomposition rootで `new XxxRepository(c)` のように組み立てて渡す。組み立ての例は `apps/web/src/routes` と `apps/web/src/api` にある。
 - 別のcontextへは各contextの `interface` が公開する操作を使う。
 - 書込みは各所有者が返すD1の文を一つの `db.batch` に並べて原子的に実行する。理由は `.docs/decisions/005-drizzle-built-d1-statements.md` にある。
+
+### ソースを写して使う
+
+npmに公開する前でも、このディレクトリを丸ごと利用側のpnpm workspaceへ写せば使える。workspaceの中では exports が `src` を指すため、ビルドは要らない。
+
+- このディレクトリを `node_modules` と `dist` を除いて利用側の `packages/` などへ写し、`pnpm-workspace.yaml` に加える。更新するときは同じ場所へ丸ごと上書きし、利用側でこのディレクトリの中を直接編集しない。
+- 利用側の `package.json` に `"@open-base/core": "workspace:*"` と、peerDependenciesの `drizzle-orm` と `zod` を足す。
+- coreの表は利用側の既存の表と同じ名前を持つことがあるため、既存のDBには適用せず、coreのための別のD1を割り当てる。その `migrations_dir` に写したディレクトリの `migrations` を指定する。
+- coreはTypeScriptの `strict` と `noUncheckedIndexedAccess` で型検査を通す。利用側の型検査がcoreのソースも読むため、利用側がこれらの設定を使っていても通る。
+- 写したディレクトリは利用側の整形と静的検査の対象から外す。整形の道具の版が違うと、書式だけの差分が出る。
