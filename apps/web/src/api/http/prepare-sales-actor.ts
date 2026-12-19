@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { batchGuard } from "@/lib/d1/batch-guard"
 import { prepareOrderApproval } from "@/api/http/prepare-order-approval"
 import type { OrderCommand } from "@/contexts/commerce/order/domain/order-command"
 import { requireQualifiedOpportunity } from "@/contexts/commerce/opportunity/interface/queries/require-qualified-opportunity"
@@ -37,9 +39,7 @@ export async function prepareSalesActor(
     if (disabled.includes("offering") || !actor.permissionKeys.has("offering:read"))
       throw new HTTPException(403, { message: "offering_reference_forbidden" })
     return [
-      actor.db
-        .prepare("SELECT CASE WHEN ?1 >= ?2 THEN 1 ELSE json_extract('', '$') END AS ok")
-        .bind(quote.valid_through, date),
+      batchGuard(actor.db, sql`${quote.valid_through} >= ${date}`),
       requireCustomer(quote.customer_id),
       requireCustomerVersion(
         actor.db,
