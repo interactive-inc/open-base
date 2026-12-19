@@ -24,6 +24,7 @@
 - 採用。求人の選考に関わる従業員が、候補者の受付、評価、段階の進行、不採用を記録し、内定の案はSystemで案を記録した人と異なる人の承認を受けてから内定にする。承諾した候補者は、会社の台帳に登録した従業員の識別子を一度だけ記録して引き渡す。従業員台帳には書き込まず、Companyからは在籍と従業員の有無だけを読む。選考を終えた候補者は求人ごとの期限で消去し、事実と識別子だけを残す。
 - 仕訳と帳簿。経理の担当者が勘定科目を版で定義し、仕訳を下書きして、本人以外の承認を受けた版を計上する。月と年度の締めと解除も承認を受けて確定し、計上した仕訳は取消の仕訳と新しい仕訳で訂正する。請求、経費、固定資産からは元の記録の識別子と版を付けた下書きだけを受け、元の記録は書き換えない。税額は消費税の公開操作で計算した結果を版に固定し、取引先は識別子と版を参照として持つ。
 - 請求と入金。経理の担当者が請求書を下書きし、下書きを記録した人と異なる人の承認を受けた版を交付する。交付した請求書は承認を受けた取消と修正した請求書の交付、返還の請求書で直し、入金を記録して交付した請求書と消し込む。受注の明細、契約の版と期間、取引先の識別子と版は参照として持ち、発行者の登録番号と税額は消費税の公開操作の結果を版に固定する。仕訳には元の記録の識別子と版を付けた下書きだけを渡し、受注、契約、取引先、仕訳を書き換えない。
+- 経費精算。在籍する従業員が立て替えた経費を証憑とともに下書きし、下書きを記録した人と異なる人の承認を受けた版を承認する。承認した経費は承認を受けた取消と新しい申請で直し、本人以外が払い戻した事実を記録する。証憑はSystemの添付の内容のハッシュと名前を版に固定し、支払先の登録、税額、控除の割合は消費税の公開操作の結果を版に固定する。取引先は識別子と版を参照として持ち、仕訳には元の記録の識別子と版を付けた下書きだけを渡す。精算金は送らない。
 - 消費税。担当者が自社と取引先の課税事業者か、登録番号と登録の期間、登録を確かめた日と方法を版で記録する。税率と経過措置は施行日付きの規則の版としてコードで持ち、請求と仕訳には取引の日付で選んだ税率、税率ごとの税額、控除できる割合と、当てた規則の版を計算の結果として渡す。計算の結果を保存するのは請求と仕訳で、取引先の台帳は書き換えない。
 
 受注と案件では一件の数え方が変わる。案件を作った後も営業が合意した数量は変わらず、案件の取消で変わるのは残りの割り当てられる数だけ。
@@ -58,7 +59,7 @@
 
 ### お金
 
-- accounting。journal。勘定科目の版、仕訳の下書きと計上、元帳と試算表、月と年度の締め。tax。消費税の規則の版と、自社と取引先の消費税の登録情報、請求書の税額と仕入の控除の割合の計算。invoice。請求書と返還の請求書の版、交付の番号、入金と消し込み、売掛金。expense、budget、fixed-assetを加える予定。経費精算、予算と実績、固定資産と償却を持つ。
+- accounting。journal。勘定科目の版、仕訳の下書きと計上、元帳と試算表、月と年度の締め。tax。消費税の規則の版と、自社と取引先の消費税の登録情報、請求書の税額と仕入の控除の割合の計算。invoice。請求書と返還の請求書の版、交付の番号、入金と消し込み、売掛金。expense。経費の申請、承認、取消、払い戻しの記録と証憑の使用。budget、fixed-assetを加える予定。予算と実績、固定資産と償却を持つ。
 
 ### 統べる・守る
 
@@ -80,7 +81,7 @@
 
 利用者から見える名前もcontextの名前にそろえた。旧名は受け付けない。
 
-- 機能のキー（`ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` の値）はcontextの名前。`development`、`meeting`、`survey`、`recognition`、`recruitment`、`review`、`shift`、`schedule`、`leave`、`counterparty`、`contact`、`offering`、`opportunity`、`activity`、`quotation`、`order`、`contract`、`purchase`、`project`、`routine`、`journal`、`tax`、`invoice`、`equipment`、`booking`、`document`、`collection`。記録の作成に別のcontextが欠かせない機能は、前提の機能が無効なら無効になる。対応は `apps/web/src/api/http/features/feature-route-registry.ts` が持つ。
+- 機能のキー（`ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` の値）はcontextの名前。`development`、`meeting`、`survey`、`recognition`、`recruitment`、`review`、`shift`、`schedule`、`leave`、`counterparty`、`contact`、`offering`、`opportunity`、`activity`、`quotation`、`order`、`contract`、`purchase`、`project`、`routine`、`journal`、`tax`、`invoice`、`expense`、`equipment`、`booking`、`document`、`collection`。記録の作成に別のcontextが欠かせない機能は、前提の機能が無効なら無効になる。対応は `apps/web/src/api/http/features/feature-route-registry.ts` が持つ。
 - 権限のキーの接頭辞はcontextの名前。`review:`、`project:`、`routine:`、`collection:`、`document:`、`counterparty:`、`equipment:`。調査の回答は `survey_response:`。付与済みのロールは `0028_context_permission_keys.sql` が書き換えた。
 - CLIのコマンド名とMCPの道具の名前もcontextの名前。`base collection`、`base project`、`base routine`、`base counterparty`、`base document`、`base equipment`、`base survey-response`、`collection_search`、`project_records`、`routine_runs`、`counterparty_records`、`document_records`、`equipment_records`、`survey_response_records` など。
 

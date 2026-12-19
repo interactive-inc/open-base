@@ -1,0 +1,44 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
+import { z } from "zod"
+import { jsonResult, readOnly, write } from "@/mcp/lib/api-tool"
+import { apiRequest } from "@/mcp/lib/api-client"
+import { expenseCommandSchema } from "@open-base/core/accounting/expense/domain/expense-command"
+
+/** 立て替えた経費と証憑。承認と取消は承認を受けてから確定し、このツールは承認も送金もしない。 */
+export function registerExpenseTools(server: McpServer) {
+  server.tool(
+    "expense_records",
+    "Search expense claims and their receipts by the date paid, the amount range including tax, the payee counterparty ID, the claimant employee ID or status, or by payee name, registration number, purpose, note and receipt file name. Scanned receipts can be filtered by days from receipt to input. Without audit or settle permission only your own claims are returned. Drafts include the approval_payload to submit for approval and approved claims the payload to submit for voiding. Set history with an id to read every revision with who changed what.",
+    {
+      id: z.uuid().optional(),
+      search: z.string().trim().min(1).max(200).optional(),
+      history: z.boolean().optional(),
+      offset: z.number().int().min(0).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+      from: z.iso.date().optional(),
+      to: z.iso.date().optional(),
+      min_minor: z.number().int().min(0).optional(),
+      max_minor: z.number().int().min(0).optional(),
+      counterparty_id: z.uuid().optional(),
+      employee_id: z.string().min(1).max(100).optional(),
+      status: z.enum(["draft", "approved", "reimbursed", "voided", "discarded"]).optional(),
+      scan_input_over: z.number().int().min(0).max(3650).optional(),
+    },
+    readOnly,
+    async (query) => jsonResult(await apiRequest("/accounting/expenses", { query })),
+  )
+  server.tool(
+    "expense_save",
+    "Draft, revise, record approval, record reimbursement, void or discard an expense you paid on behalf of the company only with explicit user intent. Amounts are integer yen including tax; give one line per tax rate as printed on the receipt with the stated tax if printed, and the payee's registration number only if the receipt shows it. Attach receipts you uploaded as attachments with their hash, mark each as electronic or scanned with the date received, and add more later without removing any. Record approval only with the application number another person approved; this tool cannot approve. Reimbursement records the fact only and never sends money; it needs settle permission and cannot be recorded by the claimant. Fix an approved claim by voiding it with approval and drafting a new claim that names it in corrects. Retry with the same body and key.",
+    { idempotency_key: z.uuid(), record: expenseCommandSchema },
+    { ...write, idempotentHint: true },
+    async ({ idempotency_key, record }) =>
+      jsonResult(
+        await apiRequest("/accounting/expenses", {
+          method: "POST",
+          json: record,
+          idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+}

@@ -73,6 +73,14 @@ export type Bindings = {
   // 請求と入金から仕訳の下書きを作るときの勘定科目（例: "receivable=130,revenue=400,tax=240,cash=100"）。
   // 未設定なら下書きを作らない。`journal` の機能が無効でも作らない。
   INVOICE_JOURNAL_ACCOUNTS?: string
+  // 経費の承認と、承認した経費の取消を判断する申請の手続き（`<key>@<revision>`）。未設定なら承認も取消もしない。
+  EXPENSE_APPROVAL_PROCEDURE?: string
+  // 経費から仕訳の下書きを作るときの勘定科目（例: "expense=600,payable=210,cash=100"）。
+  // 未設定なら下書きを作らない。`journal` の機能が無効でも作らない。
+  EXPENSE_JOURNAL_ACCOUNTS?: string
+  // 登録の無い相手からの仕入の上限を数える課税期間の初日の月日（例: "04-01"）。
+  // 未設定なら、登録の無い相手からの課税の仕入の経費を下書きにしない。
+  EXPENSE_TAX_PERIOD_START?: string
   // 有効化する opt-in App 機能。"all" か機能キーのカンマ区切り（例: "thanks,one-on-ones"）。
   // 未設定・空・"none" は全 opt-in App 機能を無効にする。
   ENABLED_OPT_IN_APPS?: string

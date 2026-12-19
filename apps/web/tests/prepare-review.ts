@@ -15,7 +15,8 @@ export async function prepareReview(
     | "purchase_review"
     | "offer_review"
     | "journal_review"
-    | "invoice_review",
+    | "invoice_review"
+    | "expense_review",
 ) {
   const employees = await new RevisionFixture({ database: fixture.database }).findMany({
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
@@ -85,21 +86,28 @@ export async function prepareReview(
                       "invoice_record_revision",
                       "invoice_terms",
                     ]
-                  : key === "purchase_review"
+                  : key === "expense_review"
                     ? [
-                        "purchase_id",
-                        "purchase_revision",
-                        "purchase_terms",
-                        "total_minor",
-                        "currency",
+                        "expense_action",
+                        "expense_record_id",
+                        "expense_record_revision",
+                        "expense_terms",
                       ]
-                    : [
-                        "quotation_id",
-                        "quotation_revision",
-                        "quotation_terms",
-                        "total_minor",
-                        "currency",
-                      ]
+                    : key === "purchase_review"
+                      ? [
+                          "purchase_id",
+                          "purchase_revision",
+                          "purchase_terms",
+                          "total_minor",
+                          "currency",
+                        ]
+                      : [
+                          "quotation_id",
+                          "quotation_revision",
+                          "quotation_terms",
+                          "total_minor",
+                          "currency",
+                        ]
             ).map((id) => ({
               id,
               type: [
@@ -108,6 +116,7 @@ export async function prepareReview(
                 "application_revision",
                 "journal_record_revision",
                 "invoice_record_revision",
+                "expense_record_revision",
                 "total_minor",
               ].includes(id)
                 ? "number"

@@ -58,6 +58,10 @@ import {
   invoicePaymentRevisions,
   invoiceRevisions,
 } from "@open-base/core/database/schema/accounting/invoice/invoices"
+import {
+  expenseReceipts,
+  expenseRevisions,
+} from "@open-base/core/database/schema/accounting/expense/expenses"
 import { quotationCatalogRevisions } from "@open-base/core/database/schema/commerce/quotation/quotations"
 import { activityCatalogRevisions } from "@open-base/core/database/schema/commerce/activity/activities"
 import { opportunityCatalogRevisions } from "@open-base/core/database/schema/commerce/opportunity/opportunities"
@@ -266,6 +270,8 @@ export const schema = {
   invoiceIssues,
   invoicePaymentRevisions,
   invoiceAllocations,
+  expenseRevisions,
+  expenseReceipts,
   quotationCatalogRevisions,
   activityCatalogRevisions,
   opportunityCatalogRevisions,

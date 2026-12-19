@@ -15,6 +15,8 @@ export async function employedApiFixture(
     | "PROJECT_CUSTOMER_CONNECTOR"
     | "PROJECT_OFFERING_CONNECTOR"
     | "INVOICE_JOURNAL_ACCOUNTS"
+    | "EXPENSE_JOURNAL_ACCOUNTS"
+    | "EXPENSE_TAX_PERIOD_START"
   > = {},
 ) {
   const db = await createLocalD1Database()
@@ -56,6 +58,7 @@ export async function employedApiFixture(
         RECRUITMENT_OFFER_PROCEDURE: procedure,
         JOURNAL_APPROVAL_PROCEDURE: procedure,
         INVOICE_APPROVAL_PROCEDURE: procedure,
+        EXPENSE_APPROVAL_PROCEDURE: procedure,
         SHIFT_APPROVAL_PROCEDURE: procedure,
         SCHEDULE_APPROVAL_PROCEDURE: procedure,
         ENABLED_OPT_IN_APPS: enabled,

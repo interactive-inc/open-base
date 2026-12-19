@@ -29,6 +29,7 @@ export const optInAppRoutePrefixes: Readonly<Record<string, ReadonlyArray<string
   tax: ["/accounting/taxes"],
   journal: ["/accounting/journals"],
   invoice: ["/accounting/invoices"],
+  expense: ["/accounting/expenses"],
 }
 export const defaultAppRoutePrefixes: Readonly<Record<string, ReadonlyArray<string>>> = {
   review: ["/talent/reviews"],
@@ -46,5 +47,6 @@ export const featurePrerequisites: Readonly<Record<string, ReadonlyArray<string>
   contract: ["counterparty"],
   purchase: ["counterparty"],
   invoice: ["counterparty", "tax"],
+  expense: ["tax"],
   booking: ["equipment"],
 }
