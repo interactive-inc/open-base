@@ -8,7 +8,7 @@ aliases:
   - 要約
   - ナレッジ
 layer: business
-context: knowledge/library
+context: knowledge/document
 status: 一部
 decision: 要相談
 risk: 中

@@ -13,7 +13,7 @@ const record = {
   reason: "New",
 }
 const key = crypto.randomUUID()
-const path = "/assets/inventory"
+const path = "/asset/equipment"
 export const assetCases: ToolCase[] = [
   {
     tool: "asset_records",
@@ -41,7 +41,7 @@ const slot = {
   reason: "Meeting",
   status: "reserved",
 }
-const bookingPath = "/assets/bookings"
+const bookingPath = "/asset/bookings"
 assetCases.push(
   {
     tool: "booking_records",

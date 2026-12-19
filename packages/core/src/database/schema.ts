@@ -15,36 +15,36 @@ import {
   appValues,
   appRecordLinks,
   appEmployeeLinks,
-} from "@/database/schema/apps/collections/apps"
+} from "@/database/schema/app/collection/apps"
 import { companyWorkforceConnectionCompletions } from "@/database/schema/company/workforce/connections"
 import { companyCalendarDays } from "@/database/schema/company/workforce/calendar"
 import {
   companyAuditAppendGuard,
   companyAuditEventAppends,
 } from "@/database/schema/company/audit/audit-appends"
-import { offeringCatalogRevisions } from "@/database/schema/catalog/offerings/offerings"
-import { customerCatalogRevisions } from "@/database/schema/directory/customers/customers"
-import { contactCatalogRevisions } from "@/database/schema/directory/contacts/contacts"
-import { responseCatalogRevisions } from "@/database/schema/people/surveys/responses"
-import { surveyCatalogRevisions } from "@/database/schema/people/surveys/surveys"
-import { meetingCatalogRevisions } from "@/database/schema/people/meetings/meetings"
-import { developmentCatalogRevisions } from "@/database/schema/people/development/development"
-import { articleCatalogRevisions } from "@/database/schema/knowledge/library/library"
+import { offeringCatalogRevisions } from "@/database/schema/catalog/offering/offerings"
+import { customerCatalogRevisions } from "@/database/schema/party/counterparty/customers"
+import { contactCatalogRevisions } from "@/database/schema/party/contact/contacts"
+import { responseCatalogRevisions } from "@/database/schema/talent/survey/responses"
+import { surveyCatalogRevisions } from "@/database/schema/talent/survey/surveys"
+import { meetingCatalogRevisions } from "@/database/schema/talent/meeting/meetings"
+import { developmentCatalogRevisions } from "@/database/schema/talent/development/development"
+import { articleCatalogRevisions } from "@/database/schema/knowledge/document/library"
 import { leaveCatalogRevisions } from "@/database/schema/attendance/leave/leave"
-import { scheduleCatalogRevisions } from "@/database/schema/attendance/schedules/schedules"
-import { shiftCatalogRevisions } from "@/database/schema/attendance/shifts/shifts"
-import { assetCatalogRevisions } from "@/database/schema/assets/inventory/inventory"
-import { bookingCatalogRevisions } from "@/database/schema/assets/bookings/bookings"
-import { recognitionCatalogRevisions } from "@/database/schema/people/recognition/recognition"
-import { orderCatalogRevisions } from "@/database/schema/sales/orders/orders"
-import { quotationCatalogRevisions } from "@/database/schema/sales/quotations/quotations"
-import { activityCatalogRevisions } from "@/database/schema/sales/activities/activities"
-import { opportunityCatalogRevisions } from "@/database/schema/sales/opportunities/opportunities"
+import { scheduleCatalogRevisions } from "@/database/schema/attendance/schedule/schedules"
+import { shiftCatalogRevisions } from "@/database/schema/attendance/shift/shifts"
+import { assetCatalogRevisions } from "@/database/schema/asset/equipment/inventory"
+import { bookingCatalogRevisions } from "@/database/schema/asset/booking/bookings"
+import { recognitionCatalogRevisions } from "@/database/schema/talent/recognition/recognition"
+import { orderCatalogRevisions } from "@/database/schema/commerce/order/orders"
+import { quotationCatalogRevisions } from "@/database/schema/commerce/quotation/quotations"
+import { activityCatalogRevisions } from "@/database/schema/commerce/activity/activities"
+import { opportunityCatalogRevisions } from "@/database/schema/commerce/opportunity/opportunities"
 import {
   clientProjectRecords,
   clientProjectRevisions,
-} from "@/database/schema/operations/projects/projects"
-import { workExecutionDefinitions, workExecutionRuns } from "@/database/schema/operations/work/work"
+} from "@/database/schema/work/project/projects"
+import { workExecutionDefinitions, workExecutionRuns } from "@/database/schema/work/routine/work"
 import { employmentPeriodVersions } from "@/database/schema/company/employment/employment-periods"
 import { employments, employmentAttributes } from "@/database/schema/company/employment/employment"
 import { organizationLifecycleState } from "@/database/schema/company/organization/lifecycle"
@@ -70,17 +70,17 @@ import {
 } from "@/database/schema/company/personnel/employee-lifecycle"
 import { companyGradeAwardArchives } from "@/database/schema/company/personnel/grade-awards"
 import { personnelAnnotations } from "@/database/schema/company/personnel/personnel-annotation"
-import { accountEmployeeLinks } from "@/database/schema/company/profiles/account-employee-links"
+import { accountEmployeeLinks } from "@/database/schema/company/profile/account-employee-links"
 import {
   companyAccountProfiles,
   companyExternalIdentityImports,
   companyExternalIdentitySources,
-} from "@/database/schema/company/profiles/profiles"
+} from "@/database/schema/company/profile/profiles"
 import {
   reviewCycles,
   reviewSheets,
   reviewSheetRevisions,
-} from "@/database/schema/people/reviews/review"
+} from "@/database/schema/talent/review/review"
 import {
   auditLogs,
   auditBatchDecisions,
@@ -106,11 +106,11 @@ import {
   systemWorkItems,
   systemWorkItemRevisions,
   systemWorkEvidence,
-} from "@/database/schema/operations/tasks/system-work-item"
+} from "@/database/schema/work/task/system-work-item"
 import {
   systemAttachments,
   systemAttachmentPreservations,
-} from "@/database/schema/system/attachments/system-attachment"
+} from "@/database/schema/system/attachment/system-attachment"
 import {
   systemAuditEvents,
   systemAuditDisclosurePolicyRevisions,
@@ -161,12 +161,12 @@ import {
   systemExternalAssertions,
   systemReconciliationRuns,
   systemReconciliationItems,
-} from "@/database/schema/system/integrations/system-integration"
+} from "@/database/schema/system/integration/system-integration"
 import {
   systemNotificationMessages,
   systemNotificationResourceScopes,
   systemNotificationDeliveries,
-} from "@/database/schema/system/notifications/notifications"
+} from "@/database/schema/system/notification/notifications"
 import {
   systemDelegationProcedureScopes,
   systemDelegationNumbers,

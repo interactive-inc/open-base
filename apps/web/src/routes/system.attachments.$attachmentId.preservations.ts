@@ -1,7 +1,7 @@
 import { SystemAttachmentPreservationHttpError } from "@/lib/system/errors"
-import { CreateAttachmentPreservation } from "@/contexts/system/attachments/application/attachments/create-attachment-preservation"
-import { attachmentPreservationCommandSchema } from "@/contexts/system/attachments/domain/schemas/attachments/attachment-preservation.schema"
-import { AttachmentPreservationRepository } from "@/contexts/system/attachments/infrastructure/repositories/attachments/attachment-preservation.repository"
+import { CreateAttachmentPreservation } from "@/contexts/system/attachment/application/attachments/create-attachment-preservation"
+import { attachmentPreservationCommandSchema } from "@/contexts/system/attachment/domain/schemas/attachments/attachment-preservation.schema"
+import { AttachmentPreservationRepository } from "@/contexts/system/attachment/infrastructure/repositories/attachments/attachment-preservation.repository"
 import { prepareAttachmentPreservationAuthorization } from "@/lib/system/authorization/prepare-attachment-preservation-authorization"
 import { toAttachmentPreservationHttpFailure } from "@/lib/system/attachments/to-attachment-preservation-http-failure"
 import {

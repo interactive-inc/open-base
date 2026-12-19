@@ -1,4 +1,4 @@
-import { PrepareRecordRetirementSourceAttachmentsAdapter } from "@/contexts/system/records/infrastructure/adapters/records/prepare-record-retirement-source-attachments.adapter"
+import { PrepareRecordRetirementSourceAttachmentsAdapter } from "@/contexts/system/record/infrastructure/adapters/records/prepare-record-retirement-source-attachments.adapter"
 
 /** 検査した原添付が同じ停止世代で保護されていることを検査する。ストレージ本体の再取得は行わない。 */
 export function prepareSystemRecordRetirementSourceAttachments(

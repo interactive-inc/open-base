@@ -2,24 +2,24 @@ import { readOnly, destructive } from "@/mcp/lib/api-tool"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { apiRequest } from "@/mcp/lib/api-client"
-import { contactCommandSchema } from "@/contexts/directory/contacts/domain/contact-command"
-import { responseCommandSchema } from "@/contexts/people/surveys/domain/response-command"
-import { surveyCommandSchema } from "@/contexts/people/surveys/domain/survey-command"
-import { meetingCommandSchema } from "@/contexts/people/meetings/domain/meeting-command"
-import { developmentCommandSchema } from "@/contexts/people/development/domain/development-command"
-import { articleCommandSchema } from "@/contexts/knowledge/library/domain/article-command"
+import { contactCommandSchema } from "@/contexts/party/contact/domain/contact-command"
+import { responseCommandSchema } from "@/contexts/talent/survey/domain/response-command"
+import { surveyCommandSchema } from "@/contexts/talent/survey/domain/survey-command"
+import { meetingCommandSchema } from "@/contexts/talent/meeting/domain/meeting-command"
+import { developmentCommandSchema } from "@/contexts/talent/development/domain/development-command"
+import { articleCommandSchema } from "@/contexts/knowledge/document/domain/article-command"
 import { leaveCommandSchema } from "@/contexts/attendance/leave/domain/leave-command"
-import { scheduleCommandSchema } from "@/contexts/attendance/schedules/domain/schedule-command"
-import { shiftCommandSchema } from "@/contexts/attendance/shifts/domain/shift-command"
-import { assetCommandSchema } from "@/contexts/assets/inventory/domain/asset-command"
-import { bookingCommandSchema } from "@/contexts/assets/bookings/domain/booking-command"
-import { recognitionCommandSchema } from "@/contexts/people/recognition/domain/recognition-command"
-import { orderCommandSchema } from "@/contexts/sales/orders/domain/order-command"
-import { quotationCommandSchema } from "@/contexts/sales/quotations/domain/quotation-command"
-import { activityCommandSchema } from "@/contexts/sales/activities/domain/activity-command"
-import { opportunityCommandSchema } from "@/contexts/sales/opportunities/domain/opportunity-command"
-import { customerCommandSchema } from "@/contexts/directory/customers/domain/customer-command"
-import { offeringCommandSchema } from "@/contexts/catalog/offerings/domain/offering-command"
+import { scheduleCommandSchema } from "@/contexts/attendance/schedule/domain/schedule-command"
+import { shiftCommandSchema } from "@/contexts/attendance/shift/domain/shift-command"
+import { assetCommandSchema } from "@/contexts/asset/equipment/domain/asset-command"
+import { bookingCommandSchema } from "@/contexts/asset/booking/domain/booking-command"
+import { recognitionCommandSchema } from "@/contexts/talent/recognition/domain/recognition-command"
+import { orderCommandSchema } from "@/contexts/commerce/order/domain/order-command"
+import { quotationCommandSchema } from "@/contexts/commerce/quotation/domain/quotation-command"
+import { activityCommandSchema } from "@/contexts/commerce/activity/domain/activity-command"
+import { opportunityCommandSchema } from "@/contexts/commerce/opportunity/domain/opportunity-command"
+import { customerCommandSchema } from "@/contexts/party/counterparty/domain/customer-command"
+import { offeringCommandSchema } from "@/contexts/catalog/offering/domain/offering-command"
 
 export function registerCatalogTools(server: McpServer) {
   for (const [catalog, schema, description] of [
@@ -107,23 +107,23 @@ export function registerCatalogTools(server: McpServer) {
     ["offering", offeringCommandSchema, "products and services (search by name or code)"],
   ] as const) {
     const path = {
-      customer: "/directory/customers",
-      contact: "/directory/contacts",
-      response: "/people/responses",
-      survey: "/people/surveys",
-      meeting: "/people/meetings",
-      development: "/people/development",
-      article: "/knowledge/library",
+      customer: "/party/counterparties",
+      contact: "/party/contacts",
+      response: "/talent/responses",
+      survey: "/talent/surveys",
+      meeting: "/talent/meetings",
+      development: "/talent/development",
+      article: "/knowledge/documents",
       leave: "/attendance/leave",
       schedule: "/attendance/schedules",
       shift: "/attendance/shifts",
-      asset: "/assets/inventory",
-      booking: "/assets/bookings",
-      recognition: "/people/recognition",
-      order: "/sales/orders",
-      quotation: "/sales/quotations",
-      activity: "/sales/activities",
-      opportunity: "/sales/opportunities",
+      asset: "/asset/equipment",
+      booking: "/asset/bookings",
+      recognition: "/talent/recognition",
+      order: "/commerce/orders",
+      quotation: "/commerce/quotations",
+      activity: "/commerce/activities",
+      opportunity: "/commerce/opportunities",
       offering: "/catalog/offerings",
     }[catalog]
     server.tool(

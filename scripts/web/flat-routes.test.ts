@@ -36,7 +36,7 @@ test("固定パス、単一の変数、残りのパスの順に一致する", as
 })
 test("非公開の認証ルートを生成しない", async () => {
   const routes = await collectRegistrations()
-  expect(routes.some((r) => r.url === "/operations/tasks/:task")).toBe(true)
+  expect(routes.some((r) => r.url === "/work/tasks/:task")).toBe(true)
   expect(
     routes.filter((r) =>
       /^\/system\/(?:sessions|browser-login-codes|browser-sessions|cli-authorizations|cli-authorization-callback|cli-sessions|identity-sessions|oauth\/mcp-grants)$/.test(
@@ -47,9 +47,9 @@ test("非公開の認証ルートを生成しない", async () => {
 })
 
 test("公開URLは必ずcontextの名前から始まる", () => {
-  const contexts = new Set(["company", "system", "people"])
-  expect(contextUrls("people.reviews.sheets.$sheet.ts", contexts)).toEqual([
-    "/people/reviews/sheets/:sheet",
+  const contexts = new Set(["company", "system", "talent"])
+  expect(contextUrls("talent.reviews.sheets.$sheet.ts", contexts)).toEqual([
+    "/talent/reviews/sheets/:sheet",
   ])
   expect(() => contextUrls("users.$user.ts", contexts)).toThrow()
   expect(() => contextUrls("(company).users.$user.ts", contexts)).toThrow()
@@ -57,8 +57,8 @@ test("公開URLは必ずcontextの名前から始まる", () => {
 
 test("会社の標準機能として公開する評価にも独立したモデル境界を適用する", () => {
   expect(routeOwner("company.employees.ts")).toBe("company/workforce")
-  const owner = routeOwner("people.reviews.sheets.$sheet.ts")
-  expect(owner).toBe("people/reviews")
+  const owner = routeOwner("talent.reviews.sheets.$sheet.ts")
+  expect(owner).toBe("talent/review")
   const file = owner + "/domain/entities/review-sheet.entity.ts"
   expect(
     inspectDependencies(

@@ -48,7 +48,7 @@ test("現場アプリの全操作で同じHTTP入口にJSONを渡し、高リス
       expect(response.status).toBe(200)
       const req = captured.requests.at(-1)!
       expect(new URL(req.url).pathname).toBe(
-        "/api/apps/collections" + (action === "change" ? "" : "/" + action),
+        "/api/app/collections" + (action === "change" ? "" : "/" + action),
       )
       expect(req.headers.get("x-system-step-up")).toBe(elevated ? "b".repeat(64) : null)
       expect(await req.json()).toEqual(command)

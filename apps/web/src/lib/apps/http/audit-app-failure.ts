@@ -2,11 +2,11 @@ import { createFactory } from "hono/factory"
 import type { HonoEnv } from "@/bindings"
 import { requestChannel } from "@/lib/http/request-channel"
 import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
-import { AuditArchiveAdapter } from "@/contexts/apps/collections/infrastructure/adapters/audit-archive.adapter"
+import { AuditArchiveAdapter } from "@/contexts/app/collection/infrastructure/adapters/audit-archive.adapter"
 import {
   appKey,
   applicationId,
-} from "@/contexts/apps/collections/domain/definitions/collection.definition"
+} from "@/contexts/app/collection/domain/definitions/collection.definition"
 import { z } from "zod"
 
 const target = z.object({

@@ -8,7 +8,7 @@ aliases:
   - 提供物
   - 価格表
 layer: business
-context: catalog/offerings
+context: catalog/offering
 status: 実装済
 decision: 決定
 risk: 低

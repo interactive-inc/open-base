@@ -1,11 +1,11 @@
 /** /system/integration-exchanges */
 import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
 import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { CreateIntegrationExchange } from "@/contexts/system/integrations/application/integration/create-integration-exchange"
-import { IntegrationExchangeEntity } from "@/contexts/system/integrations/domain/entities/integration-exchange.entity"
+import { CreateIntegrationExchange } from "@/contexts/system/integration/application/integration/create-integration-exchange"
+import { IntegrationExchangeEntity } from "@/contexts/system/integration/domain/entities/integration-exchange.entity"
 import { StableSystemAuditJsonValue } from "@/contexts/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { SystemAuditEventRepository } from "@/contexts/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
-import { SystemIntegrationExchangeRepository } from "@/contexts/system/integrations/infrastructure/repositories/integration/system-integration-exchange.repository"
+import { SystemIntegrationExchangeRepository } from "@/contexts/system/integration/infrastructure/repositories/integration/system-integration-exchange.repository"
 import { authorizeSystemOperation } from "@/lib/system/authorization/authorize-system-operation"
 import {
   SystemForbiddenError,

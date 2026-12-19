@@ -1,0 +1,13 @@
+import type { CollectionDefinition } from "@/contexts/app/collection/domain/definitions/collection.definition"
+import type { AppRow } from "@/contexts/app/collection/domain/entities/app-change.entity"
+
+export function employeeReferences(collection: CollectionDefinition, row: AppRow) {
+  const ids = new Set<string>()
+  for (const field of collection.fields) {
+    if (field.kind !== "employee") continue
+    const value = row.values[field.id]
+    if (typeof value === "string") ids.add(value)
+    else if (Array.isArray(value)) for (const id of value) ids.add(id)
+  }
+  return [...ids]
+}

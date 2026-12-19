@@ -6,15 +6,15 @@
     "./schema": "./src/database/schema.ts",
     "./company/*": "./src/contexts/company/*.ts",
     "./system/*": "./src/contexts/system/*.ts",
-    "./people/*": "./src/contexts/people/*.ts",
-    "./directory/*": "./src/contexts/directory/*.ts",
+    "./talent/*": "./src/contexts/talent/*.ts",
+    "./party/*": "./src/contexts/party/*.ts",
     "./knowledge/*": "./src/contexts/knowledge/*.ts",
     "./attendance/*": "./src/contexts/attendance/*.ts",
-    "./assets/*": "./src/contexts/assets/*.ts",
+    "./asset/*": "./src/contexts/asset/*.ts",
     "./catalog/*": "./src/contexts/catalog/*.ts",
-    "./apps/*": "./src/contexts/apps/*.ts",
-    "./sales/*": "./src/contexts/sales/*.ts",
-    "./operations/*": "./src/contexts/operations/*.ts"
+    "./app/*": "./src/contexts/app/*.ts",
+    "./commerce/*": "./src/contexts/commerce/*.ts",
+    "./work/*": "./src/contexts/work/*.ts"
   },
   "scripts": {
     "check": "tsc --noEmit -p tsconfig.build.json && tsc --noEmit"

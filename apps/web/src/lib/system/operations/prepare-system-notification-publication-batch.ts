@@ -1,7 +1,7 @@
-import { NotificationDeliveryBatchValue } from "@/contexts/system/notifications/domain/values/notifications/notification-delivery-batch.value"
-import { NotificationDeliveryEntity } from "@/contexts/system/notifications/domain/entities/notification-delivery.entity"
-import { NotificationMessageEntity } from "@/contexts/system/notifications/domain/entities/notification-message.entity"
-import { SystemNotificationRepository } from "@/contexts/system/notifications/infrastructure/repositories/notifications/system-notification.repository"
+import { NotificationDeliveryBatchValue } from "@/contexts/system/notification/domain/values/notifications/notification-delivery-batch.value"
+import { NotificationDeliveryEntity } from "@/contexts/system/notification/domain/entities/notification-delivery.entity"
+import { NotificationMessageEntity } from "@/contexts/system/notification/domain/entities/notification-message.entity"
+import { SystemNotificationRepository } from "@/contexts/system/notification/infrastructure/repositories/notifications/system-notification.repository"
 
 type Reference = Readonly<{ type: string; id: string }>
 

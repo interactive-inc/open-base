@@ -7,7 +7,7 @@ aliases:
   - 連絡先
   - 名刺
 layer: business
-context: directory/contacts
+context: party/contact
 status: 実装済
 decision: 決定
 risk: 中

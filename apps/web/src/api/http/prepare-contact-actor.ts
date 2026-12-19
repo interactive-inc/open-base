@@ -1,4 +1,4 @@
-import { requireKnownParties } from "@/contexts/directory/customers/interface/queries/require-known-parties"
+import { requireKnownParties } from "@/contexts/party/counterparty/interface/queries/require-known-parties"
 import { prepareEmployedActor } from "@/api/http/prepare-employed-actor"
 import type { Context } from "hono"
 import type { HonoEnv } from "@/bindings"

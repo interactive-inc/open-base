@@ -102,14 +102,14 @@ test("MCP exposes foundation tools and rejects business paths and traversal", as
       expect(result.isError).not.toBe(true)
     }
     expect(requests.slice(1)).toEqual([
-      "/api/directory/contacts",
-      "/api/directory/customers",
+      "/api/party/contacts",
+      "/api/party/counterparties",
       "/api/catalog/offerings",
-      "/api/operations/projects",
-      "/api/directory/customers",
-      "/api/directory/contacts",
+      "/api/work/projects",
+      "/api/party/counterparties",
+      "/api/party/contacts",
       "/api/catalog/offerings",
-      "/api/operations/projects",
+      "/api/work/projects",
     ])
     expect(writes).toMatchObject([
       { key, body: { id, expected_revision: 0 } },
@@ -150,10 +150,10 @@ test("MCP exposes foundation tools and rejects business paths and traversal", as
     })
     expect(deleted.isError).not.toBe(true)
     expect(requests.slice(-4)).toEqual([
-      "/api/operations/work/definitions",
-      "/api/operations/work/runs",
-      "/api/operations/work/runs",
-      "/api/operations/work/definitions/example-follow-up",
+      "/api/work/routines/definitions",
+      "/api/work/routines/runs",
+      "/api/work/routines/runs",
+      "/api/work/routines/definitions/example-follow-up",
     ])
   } finally {
     await client.close()

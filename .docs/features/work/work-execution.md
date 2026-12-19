@@ -7,7 +7,7 @@ aliases:
   - 業務定義
   - 実行履歴
 layer: business
-context: operations/work
+context: work/routine
 status: 実装済
 decision: 決定
 risk: 低

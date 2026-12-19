@@ -1,4 +1,4 @@
-import { PreservedRecordRepository } from "@/contexts/system/records/infrastructure/repositories/records/preserved-record.repository"
+import { PreservedRecordRepository } from "@/contexts/system/record/infrastructure/repositories/records/preserved-record.repository"
 
 /** 保全済み本文と確定記録の保存口を開く。 */
 export function openSystemPreservedRecords(

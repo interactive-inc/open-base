@@ -1,6 +1,6 @@
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
 import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import type { RecordPreservationProposalValue } from "@/contexts/system/records/domain/values/records/record-preservation-proposal.value"
+import type { RecordPreservationProposalValue } from "@/contexts/system/record/domain/values/records/record-preservation-proposal.value"
 import { CompanyForbiddenError } from "@/contexts/company/ledger/domain/errors"
 import { RevalidateCompanyProcedureExecutionAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/revalidate-company-procedure-execution.adapter"
 

@@ -1,9 +1,9 @@
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { SystemForbiddenError, SystemPreservedRecordUnavailableError } from "@/lib/system/errors"
-import { PreservedRecordDisclosureDeniedError } from "@/contexts/system/records/domain/errors"
-import { DisclosePreservedRecordDossier } from "@/contexts/system/records/application/records/disclose-preserved-record-dossier"
-import { DisclosePreservedRecordDossierPersistenceAdapter } from "@/contexts/system/records/infrastructure/adapters/records/disclose-preserved-record-dossier-persistence.adapter"
+import { PreservedRecordDisclosureDeniedError } from "@/contexts/system/record/domain/errors"
+import { DisclosePreservedRecordDossier } from "@/contexts/system/record/application/records/disclose-preserved-record-dossier"
+import { DisclosePreservedRecordDossierPersistenceAdapter } from "@/contexts/system/record/infrastructure/adapters/records/disclose-preserved-record-dossier-persistence.adapter"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 

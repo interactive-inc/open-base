@@ -1,5 +1,5 @@
 import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { SystemNotificationReferenceAdapter } from "@/contexts/system/notifications/infrastructure/adapters/notifications/system-notification-reference.adapter"
+import { SystemNotificationReferenceAdapter } from "@/contexts/system/notification/infrastructure/adapters/notifications/system-notification-reference.adapter"
 import type { SystemNotificationVisibility } from "@/lib/system/ports/system-notification-visibility"
 import { drizzle } from "drizzle-orm/d1"
 

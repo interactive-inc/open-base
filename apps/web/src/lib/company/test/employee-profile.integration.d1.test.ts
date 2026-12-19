@@ -18,7 +18,7 @@ import { employeeProfileVersionSchema } from "@/contexts/company/workforce/domai
 import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
 import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
 import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
-import { ReadCompanyAccountDisplayNamesAdapter } from "@/contexts/company/profiles/infrastructure/adapters/account-profile/read-company-account-display-names.adapter"
+import { ReadCompanyAccountDisplayNamesAdapter } from "@/contexts/company/profile/infrastructure/adapters/account-profile/read-company-account-display-names.adapter"
 import { CompanyEmployeeDirectoryReadAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
 import { EmployeeProfileSnapshotAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee/employee-profile-snapshot.adapter"
 import { readCompanyEmployeeProfiles } from "@/lib/company/operations/read-company-employee-profiles"

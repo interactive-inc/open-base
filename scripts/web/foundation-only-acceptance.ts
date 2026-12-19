@@ -20,9 +20,9 @@ for (const route of productApp.routes) {
   const foundation =
     route.path === "/*" ||
     (/^\/(system|company)(?:\/|$)/u.test(route.path) &&
-      !/^\/people\/reviews(?:\/|$)/u.test(route.path))
+      !/^\/talent\/reviews(?:\/|$)/u.test(route.path))
   if (foundation) app.on(route.method, route.path, route.handler)
-  if (foundation || /^\/operations\/tasks(?:\/|$)/u.test(route.path))
+  if (foundation || /^\/work\/tasks(?:\/|$)/u.test(route.path))
     withTasks.on(route.method, route.path, route.handler)
 }
 
@@ -92,8 +92,7 @@ async function call(
   const session = options.token === undefined ? undefined : signedInSessions.get(options.token)
   const bearer = options.token !== undefined && session === undefined ? options.token : undefined
   // 作業依頼は独立した業務なので、基盤に載せた場合の受入だけ作業依頼を追加した構成を使う。
-  const target =
-    path === "/operations/tasks" || path.startsWith("/operations/tasks/") ? withTasks : app
+  const target = path === "/work/tasks" || path.startsWith("/work/tasks/") ? withTasks : app
   const response = await target.request(
     path,
     {
@@ -144,10 +143,8 @@ assert.deepEqual(
   "SystemとCompany以外のrouteが登録されています",
 )
 
-assert(!app.routes.some((route) => /^\/people\/reviews(?:\/|$)/u.test(route.path)))
-assert(
-  withTasks.routes.some((route) => route.path === "/operations/tasks" && route.method === "POST"),
-)
+assert(!app.routes.some((route) => /^\/talent\/reviews(?:\/|$)/u.test(route.path)))
+assert(withTasks.routes.some((route) => route.path === "/work/tasks" && route.method === "POST"))
 
 const local = await startLocalD1({ migrated: ["foundation-only-acceptance"] })
 try {
@@ -527,11 +524,7 @@ try {
     401,
     "誤った機械資格情報",
   )
-  expectStatus(
-    await call(env, "GET", "/operations/tasks", { token: machine }),
-    200,
-    "機械主体の参照",
-  )
+  expectStatus(await call(env, "GET", "/work/tasks", { token: machine }), 200, "機械主体の参照")
 
   // 共通の作業承認
   const workItemId = randomUUID()
@@ -542,7 +535,7 @@ try {
     ...extra,
   })
   expectStatus(
-    await call(env, "POST", "/operations/tasks", {
+    await call(env, "POST", "/work/tasks", {
       token: root,
       body: {
         ...command(0),
@@ -559,7 +552,7 @@ try {
     "作業の依頼",
   )
   expectStatus(
-    await call(env, "POST", `/operations/tasks/${workItemId}/accept`, {
+    await call(env, "POST", `/work/tasks/${workItemId}/accept`, {
       token: machine,
       body: command(1),
     }),
@@ -570,7 +563,7 @@ try {
     .object({ workItem: z.object({ result: z.object({ id: z.string(), digest: z.string() }) }) })
     .parse(
       expectStatus(
-        await call(env, "POST", `/operations/tasks/${workItemId}/results`, {
+        await call(env, "POST", `/work/tasks/${workItemId}/results`, {
           token: machine,
           body: command(2, { result: { summary: "Done", evidence: [] } }),
         }),
@@ -580,7 +573,7 @@ try {
     ).workItem.result
   const approval = command(3, { resultId: submitted.id, resultDigest: submitted.digest })
   expectStatus(
-    await call(env, "POST", `/operations/tasks/${workItemId}/approve`, {
+    await call(env, "POST", `/work/tasks/${workItemId}/approve`, {
       token: machine,
       body: approval,
     }),
@@ -588,7 +581,7 @@ try {
     "作業者自身の承認",
   )
   expectStatus(
-    await call(env, "POST", `/operations/tasks/${workItemId}/approve`, {
+    await call(env, "POST", `/work/tasks/${workItemId}/approve`, {
       token: root,
       body: approval,
     }),
@@ -597,7 +590,7 @@ try {
   )
   const approved = z.object({ workItem: z.object({ state: z.string() }) }).parse(
     expectStatus(
-      await call(env, "POST", `/operations/tasks/${workItemId}/approve`, {
+      await call(env, "POST", `/work/tasks/${workItemId}/approve`, {
         token: root,
         headers: elevated,
         body: approval,
@@ -608,7 +601,7 @@ try {
   )
   assert.equal(approved.workItem.state, "completed")
   expectStatus(
-    await call(env, "GET", `/operations/tasks/${workItemId}/history`, { token: root }),
+    await call(env, "GET", `/work/tasks/${workItemId}/history`, { token: root }),
     200,
     "作業の履歴",
   )
@@ -703,7 +696,7 @@ try {
     "機械主体の停止",
   )
   expectStatus(
-    await call(env, "GET", "/operations/tasks", { token: machine }),
+    await call(env, "GET", "/work/tasks", { token: machine }),
     401,
     "停止後の機械session",
   )

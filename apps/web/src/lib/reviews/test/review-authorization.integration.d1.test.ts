@@ -1,19 +1,19 @@
 import { expect, vi, test } from "vitest"
 import { rejects } from "node:assert/strict"
 import { reviewHttpFixture } from "@/lib/reviews/test/review-http.test-support"
-import { REVIEW_PERMISSION_KEYS } from "@/contexts/people/reviews/domain/catalogs/review-permission.catalog"
-import { CreateReviewSheet } from "@/contexts/people/reviews/application/create-review-sheet"
-import { ChangeReviewSheet } from "@/contexts/people/reviews/application/change-review-sheet"
-import { ReviewCycleRepository } from "@/contexts/people/reviews/infrastructure/repositories/review-cycle.repository"
-import { ReviewSheetRepository } from "@/contexts/people/reviews/infrastructure/repositories/review-sheet.repository"
-import { ReviewAccessAdapter } from "@/contexts/people/reviews/infrastructure/adapters/review-access.adapter"
-import { ReviewWorkflowAdapter } from "@/contexts/people/reviews/infrastructure/adapters/review-workflow.adapter"
+import { REVIEW_PERMISSION_KEYS } from "@/contexts/talent/review/domain/catalogs/review-permission.catalog"
+import { CreateReviewSheet } from "@/contexts/talent/review/application/create-review-sheet"
+import { ChangeReviewSheet } from "@/contexts/talent/review/application/change-review-sheet"
+import { ReviewCycleRepository } from "@/contexts/talent/review/infrastructure/repositories/review-cycle.repository"
+import { ReviewSheetRepository } from "@/contexts/talent/review/infrastructure/repositories/review-sheet.repository"
+import { ReviewAccessAdapter } from "@/contexts/talent/review/infrastructure/adapters/review-access.adapter"
+import { ReviewWorkflowAdapter } from "@/contexts/talent/review/infrastructure/adapters/review-workflow.adapter"
 import { SystemD1ProcedureDelegationAdapter } from "@/contexts/system/workflow/infrastructure/adapters/workflow/system-d1-procedure-delegation.adapter"
 import { SystemD1ProposalAdapter } from "@/contexts/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
-import { ReviewReadAuthorityAdapter } from "@/contexts/people/reviews/infrastructure/adapters/review-read-authority.adapter"
+import { ReviewReadAuthorityAdapter } from "@/contexts/talent/review/infrastructure/adapters/review-read-authority.adapter"
 import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
-import { ReviewCycleEntity } from "@/contexts/people/reviews/domain/entities/review-cycle.entity"
+import { ReviewCycleEntity } from "@/contexts/talent/review/domain/entities/review-cycle.entity"
 
 type Fixture = Awaited<ReturnType<typeof reviewHttpFixture>>
 
@@ -66,7 +66,7 @@ test("評価権限を失った過去の判断者へ共通履歴APIからも評�
     reason: "確認",
   })
   await permissions(fixture, 1, ["system:procedure:read"])
-  expect((await fixture.call(1, `/people/reviews/sheets/${fixture.sheet.id}`)).status).toBe(403)
+  expect((await fixture.call(1, `/talent/reviews/sheets/${fixture.sheet.id}`)).status).toBe(403)
   expect(
     (await fixture.call(1, `/system/proposals/${submitted.approval!.number}/versions/1`)).status,
   ).toBe(404)
@@ -80,7 +80,7 @@ test("共通の全件閲覧権限でも無関係な評価と無効化した業�
     reason: "提出",
   })
   await permissions(fixture, 3, ["system:procedure:read", "system:procedure:read:all"])
-  expect((await fixture.call(3, `/people/reviews/sheets/${fixture.sheet.id}`)).status).toBe(403)
+  expect((await fixture.call(3, `/talent/reviews/sheets/${fixture.sheet.id}`)).status).toBe(403)
   const path = `/system/proposals/${submitted.approval!.number}/versions/1`
   expect((await fixture.call(3, path)).status).toBe(404)
   expect(
@@ -139,10 +139,10 @@ async function delegatedFixture() {
 
 test("全社閲覧のない正当な委任先も一覧・詳細・履歴を読み、取消後はすべて拒否する", async () => {
   const fixture = await delegatedFixture()
-  const path = `/people/reviews/sheets/${fixture.delegatedSheet.id}`
+  const path = `/talent/reviews/sheets/${fixture.delegatedSheet.id}`
   expect((await fixture.call(3, path)).status).toBe(200)
   expect((await fixture.call(3, `${path}/history`)).status).toBe(200)
-  const inbox = await fixture.call(3, "/people/reviews/sheets?scope=inbox")
+  const inbox = await fixture.call(3, "/talent/reviews/sheets?scope=inbox")
   expect(await inbox.json()).toMatchObject({ data: [{ id: fixture.delegatedSheet.id }] })
   await fixture.delegations.revoke({
     number: fixture.delegation.number,
@@ -151,7 +151,7 @@ test("全社閲覧のない正当な委任先も一覧・詳細・履歴を読�
   })
   expect((await fixture.call(3, path)).status).toBe(403)
   expect((await fixture.call(3, `${path}/history`)).status).toBe(403)
-  expect(await (await fixture.call(3, "/people/reviews/sheets?scope=inbox")).json()).toMatchObject({
+  expect(await (await fixture.call(3, "/talent/reviews/sheets?scope=inbox")).json()).toMatchObject({
     data: [],
   })
 })
@@ -160,19 +160,19 @@ test("本人・評価者・無関係な利用者・全社閲覧者・管理者�
   const fixture = await reviewHttpFixture()
   const localKeys = REVIEW_PERMISSION_KEYS.filter((key) => key !== "performance_review:read:all")
   for (const index of [0, 1, 2, 3]) await permissions(fixture, index, localKeys)
-  const path = `/people/reviews/sheets/${fixture.sheet.id}`
+  const path = `/talent/reviews/sheets/${fixture.sheet.id}`
   expect((await fixture.call(0, path)).status).toBe(200)
   expect((await fixture.call(1, path)).status).toBe(403)
   await fixture.change(0, { operation: "submit_goals", expected_revision: 1, reason: "提出" })
   expect((await fixture.call(1, path)).status).toBe(200)
   expect((await fixture.call(3, path)).status).toBe(403)
   expect((await fixture.call(3, `${path}/history`)).status).toBe(403)
-  expect((await fixture.call(3, "/people/reviews/sheets?scope=all")).status).toBe(403)
+  expect((await fixture.call(3, "/talent/reviews/sheets?scope=all")).status).toBe(403)
   await permissions(fixture, 3, ["performance_review:read", "performance_review:read:all"])
   expect((await fixture.call(3, path)).status).toBe(200)
   await permissions(fixture, 3, ["system:admin"])
   expect((await fixture.call(3, path)).status).toBe(200)
-  expect((await fixture.call(1, "/people/reviews/sheets?scope=all")).status).toBe(403)
+  expect((await fixture.call(1, "/talent/reviews/sheets?scope=all")).status).toBe(403)
 })
 
 /** 従業員番号を公開Company経由で訂正し、資格の変化を実データとして作る。 */
@@ -201,7 +201,7 @@ async function employeeCode(fixture: Fixture, index: number, code: string) {
 test("従業員番号の再割当てで旧評価者も新しい番号の保持者も既存案件を読めない", async () => {
   const fixture = await reviewHttpFixture()
   await fixture.change(0, { operation: "submit_goals", expected_revision: 1, reason: "提出" })
-  const path = `/people/reviews/sheets/${fixture.sheet.id}`
+  const path = `/talent/reviews/sheets/${fixture.sheet.id}`
   expect((await fixture.call(1, path)).status).toBe(200)
   await employeeCode(fixture, 1, "OLD-REVIEWER")
   await employeeCode(fixture, 3, "R2")
@@ -229,11 +229,11 @@ test.each(["detail", "history", "inbox"] as const)(
       return delegation
     })
     try {
-      const base = `/people/reviews/sheets/${fixture.delegatedSheet.id}`
+      const base = `/talent/reviews/sheets/${fixture.delegatedSheet.id}`
       const paths = {
         detail: base,
         history: `${base}/history`,
-        inbox: "/people/reviews/sheets?scope=inbox",
+        inbox: "/talent/reviews/sheets?scope=inbox",
       }
       const response = await fixture.call(3, paths[view])
       expect(response.status).toBe(409)
@@ -256,7 +256,7 @@ test("会社資格の検査後に資格が失われたら履歴の開示を拒�
     return guards
   })
   try {
-    const response = await fixture.call(1, `/people/reviews/sheets/${fixture.sheet.id}/history`)
+    const response = await fixture.call(1, `/talent/reviews/sheets/${fixture.sheet.id}/history`)
     expect(response.status).toBe(409)
     expect(await response.text()).not.toContain(fixture.goal.success_criteria)
   } finally {
@@ -280,7 +280,7 @@ test("全社閲覧の取消が履歴の取得中でも開示を止める", async
     return history
   })
   try {
-    const response = await fixture.call(3, `/people/reviews/sheets/${fixture.sheet.id}/history`)
+    const response = await fixture.call(3, `/talent/reviews/sheets/${fixture.sheet.id}/history`)
     expect(response.status).toBe(409)
     expect(await response.text()).not.toContain(fixture.goal.success_criteria)
   } finally {
@@ -290,7 +290,7 @@ test("全社閲覧の取消が履歴の取得中でも開示を止める", async
 
 test("委任の期限切れ・在籍資格の喪失・閲覧権限の取消後は詳細と履歴を拒否する", async () => {
   const fixture = await delegatedFixture()
-  const path = `/people/reviews/sheets/${fixture.delegatedSheet.id}`
+  const path = `/talent/reviews/sheets/${fixture.delegatedSheet.id}`
   const later = new Date(fixture.delegation.endsAt.getTime() + 1).toISOString()
   expect((await fixture.call(3, path, undefined, { NOW: later })).status).toBe(403)
   expect((await fixture.call(3, `${path}/history`, undefined, { NOW: later })).status).toBe(403)
@@ -314,7 +314,7 @@ test("評価者の判断権限だけでは他人の目標を変更できず、�
     new ReviewAccessAdapter(machine).prepare("performance_review:read"),
     /human_session_required/,
   )
-  const response = await fixture.call(1, `/people/reviews/sheets/${fixture.sheet.id}/commands`, {
+  const response = await fixture.call(1, `/talent/reviews/sheets/${fixture.sheet.id}/commands`, {
     method: "POST",
     headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
     body: JSON.stringify({
@@ -325,7 +325,7 @@ test("評価者の判断権限だけでは他人の目標を変更できず、�
     }),
   })
   expect(response.status).toBe(403)
-  const own = await fixture.call(0, `/people/reviews/sheets/${fixture.sheet.id}`)
+  const own = await fixture.call(0, `/talent/reviews/sheets/${fixture.sheet.id}`)
   expect(own.headers.get("cache-control")).toBe("no-store")
 })
 

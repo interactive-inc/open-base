@@ -1,9 +1,9 @@
-import { UpdateIntegrationExchange } from "@/contexts/system/integrations/application/integration/update-integration-exchange"
+import { UpdateIntegrationExchange } from "@/contexts/system/integration/application/integration/update-integration-exchange"
 import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { IntegrationExchangeEntity } from "@/contexts/system/integrations/domain/entities/integration-exchange.entity"
+import { IntegrationExchangeEntity } from "@/contexts/system/integration/domain/entities/integration-exchange.entity"
 import { SystemAuditEventEntity } from "@/contexts/system/audit/domain/entities/system-audit-event.entity"
 import { SystemAuditEventRepository } from "@/contexts/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
-import { SystemIntegrationExchangeRepository } from "@/contexts/system/integrations/infrastructure/repositories/integration/system-integration-exchange.repository"
+import { SystemIntegrationExchangeRepository } from "@/contexts/system/integration/infrastructure/repositories/integration/system-integration-exchange.repository"
 import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
 import { describe, expect, test } from "vitest"
 

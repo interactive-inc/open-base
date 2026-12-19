@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest"
 import ts from "typescript"
 
 const productionFiles = productionSources("company")
-  .filter((file) => !file.includes("/people/reviews/") && !file.includes("/routes/people.reviews."))
+  .filter((file) => !file.includes("/talent/reviews/") && !file.includes("/routes/talent.reviews."))
   .filter((file) => !file.endsWith(".test.ts") && !file.startsWith("test/"))
   .sort()
 

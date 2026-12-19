@@ -1,4 +1,4 @@
-import { saveSchedule } from "@/contexts/attendance/schedules/application/save-schedule"
+import { saveSchedule } from "@/contexts/attendance/schedule/application/save-schedule"
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
 import { HTTPException } from "hono/http-exception"
@@ -6,8 +6,8 @@ import { z } from "zod"
 import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
 import { prepareAttendanceActor } from "@/api/http/prepare-attendance-actor"
-import { scheduleCommandSchema } from "@/contexts/attendance/schedules/domain/schedule-command"
-import { ScheduleRepository } from "@/contexts/attendance/schedules/infrastructure/repositories/schedule.repository"
+import { scheduleCommandSchema } from "@/contexts/attendance/schedule/domain/schedule-command"
+import { ScheduleRepository } from "@/contexts/attendance/schedule/infrastructure/repositories/schedule.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 
 const factory = createFactory<HonoEnv>()

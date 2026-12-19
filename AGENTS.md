@@ -27,7 +27,7 @@
 - `apps/web/src/api` は認証middleware、context登録、複数contextのread modelとHTTP合成だけを持つ。業務事実の正本を持たない。
 - `apps/web/src/auth.ts` はBetter Authの設定だけを持つ。人のサインインは配備ごとに `SIGN_IN_METHOD` で選ぶパスワード・パスキー・OIDCの一つで、SystemはcompositionがBetter Authで検証したセッションを受け取ってAccountの現在状態と照合する。
 - `packages/core/src/lib` と `apps/web/src/lib/http` はcontext、API、DB所有schemaに依存しない技術部品だけを置く。
-- `packages/core/src/contexts/people/reviews` は `people.reviews` の所有者。評価期間、目標、実績、自己評価・上長評価とその版を所有する。承認の正本はSystem、評価者の会社上の資格はCompanyに委ねる。
+- `packages/core/src/contexts/talent/review` は `talent.reviews` の所有者。評価期間、目標、実績、自己評価・上長評価とその版を所有する。承認の正本はSystem、評価者の会社上の資格はCompanyに委ねる。
 - 給与計算、源泉徴収、決済（送金・引き落とし）、信用調査、法的・医学的判断を実装しない。会計と消費税は記録と税額の計算まで実装し、申告は導入先に任せる。業務context同士は直接依存せず、SystemとCompanyから業務contextへ依存しない。
 - Account roleとtechnical permissionを会社上の判断資格の代用にしない。未定義、候補ゼロ、評価不能はfail closedにする。
 
@@ -37,7 +37,7 @@
 - `packages/core` は業務処理とDB定義を所有する。HTTPの入口は `apps/web/src/routes`、補助処理は `apps/web/src/lib`、MCPツールは `apps/web/src/mcp`、接続方式と認証の合成は `apps/web/src/worker` に置く。CoreとHTTPは各パッケージの実ファイルで検査する。所有者の依存は `scripts/web/check-domain-boundaries.ts`、ルートの担当は `scripts/web/ownership.ts` で管理する。
 
 - contextの層はdomain / application / infrastructure / interface。編集前にルートから対象ディレクトリまでの各階層にある README.md を読み、該当する規約に従う。
-- HTTPルートは `apps/web/src/routes` に置く。`operations.tasks.$task.ts` は `/api/operations/tasks/:task` に対応する。動的部分は対象名を単数形で表す。HTTP methodをexportする。
+- HTTPルートは `apps/web/src/routes` に置く。`work.tasks.$task.ts` は `/api/work/tasks/:task` に対応する。動的部分は対象名を単数形で表す。HTTP methodをexportする。
 - 生成、検査、運用のスクリプトは `scripts/web` に置く。
 - API route変更後は `pnpm --dir apps/web run gen:app`。生成されたapp、runtime-app を手で編集しない。
 - routeにはmethodごとに `@authorization` の方針を明記する。宣言の検査は実際の認可の代わりにならない。

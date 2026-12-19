@@ -1,9 +1,9 @@
 import type { Bindings } from "@/bindings"
-import { checkpointSchema } from "@/contexts/apps/collections/domain/values/audit-checkpoint.value"
+import { checkpointSchema } from "@/contexts/app/collection/domain/values/audit-checkpoint.value"
 import {
   AuditArchiveAdapter,
   type ArchivePort,
-} from "@/contexts/apps/collections/infrastructure/adapters/audit-archive.adapter"
+} from "@/contexts/app/collection/infrastructure/adapters/audit-archive.adapter"
 
 export function archivePort(service: NonNullable<Bindings["APP_AUDIT_ARCHIVE"]>): ArchivePort {
   async function request(sequence: number, body?: string) {

@@ -1,8 +1,8 @@
 import { expect, test } from "vitest"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { definitionInput, executionInput } from "@/contexts/operations/work/domain/work-input"
-import { WorkExecutionRepository } from "@/contexts/operations/work/infrastructure/repositories/work.repository"
+import { definitionInput, executionInput } from "@/contexts/work/routine/domain/work-input"
+import { WorkExecutionRepository } from "@/contexts/work/routine/infrastructure/repositories/work.repository"
 
 test("records only assigned agent executions and retains idempotent history after retirement", async () => {
   const fixture = await createGovernanceTaskTestContext(await createLocalD1Database())

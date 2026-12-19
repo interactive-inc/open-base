@@ -2,7 +2,7 @@ import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/ac
 import {
   SystemNotificationRepository,
   type SystemNotificationRecord,
-} from "@/contexts/system/notifications/infrastructure/repositories/notifications/system-notification.repository"
+} from "@/contexts/system/notification/infrastructure/repositories/notifications/system-notification.repository"
 
 /** 受信Accountの通知を、旧形式を含めて読み取る公開契約。 */
 export async function listSystemNotificationRecords(

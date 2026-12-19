@@ -16,25 +16,25 @@ function payload(result: unknown) {
 
 test("HTTP入口は認証とfeature gateを強制し、固定した規程と判断対象を返す", async () => {
   const f = await httpFixture()
-  expect((await f.call(null, "/people/reviews/cycles")).status).toBe(401)
+  expect((await f.call(null, "/talent/reviews/cycles")).status).toBe(401)
   expect(
     (
-      await f.call(0, "/people/reviews/cycles", undefined, {
+      await f.call(0, "/talent/reviews/cycles", undefined, {
         DISABLED_DEFAULT_APPS: "performance-review",
       })
     ).status,
   ).toBe(404)
-  const cycleResponse = await f.call(0, `/people/reviews/cycles/${f.cycle.id}`)
+  const cycleResponse = await f.call(0, `/talent/reviews/cycles/${f.cycle.id}`)
   expect(cycleResponse.status).toBe(200)
   const cycle = (await cycleResponse.json()) as { goal_approval: { workflow: unknown } }
   expect(cycle.goal_approval.workflow).toMatchObject({ version: 1 })
-  const invalid = await f.call(0, `/people/reviews/sheets/${f.sheet.id}/commands`, {
+  const invalid = await f.call(0, `/talent/reviews/sheets/${f.sheet.id}/commands`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ operation: "submit_goals", expected_revision: 1, reason: "提出" }),
   })
   expect(invalid.status).toBe(400)
-  const submitted = await f.call(0, `/people/reviews/sheets/${f.sheet.id}/commands`, {
+  const submitted = await f.call(0, `/talent/reviews/sheets/${f.sheet.id}/commands`, {
     method: "POST",
     headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
     body: JSON.stringify({ operation: "submit_goals", expected_revision: 1, reason: "提出" }),
@@ -43,7 +43,7 @@ test("HTTP入口は認証とfeature gateを強制し、固定した規程と判�
   const submittedBody = (await submitted.json()) as { approval: { number: number } }
   const generic = await f.call(1, `/company/application-requests/${submittedBody.approval.number}`)
   expect(generic.status).toBe(404)
-  const inbox = await f.call(1, "/people/reviews/sheets?scope=inbox")
+  const inbox = await f.call(1, "/talent/reviews/sheets?scope=inbox")
   expect(inbox.status).toBe(200)
   expect(await inbox.json()).toMatchObject({
     data: [{ id: f.sheet.id, decision_target: { task_key: "review" } }],
@@ -153,7 +153,7 @@ test("実MCPからローカルD1のHTTPへ期間・目標を作り、本人の�
       })
       expect(refused.isError, JSON.stringify(refused)).toBe(true)
       // CLIとMCPのセッション、画面の外からの要求は、判断を記録せずに判断の画面のURLを受け取る。
-      const path = `/people/reviews/sheets/${sheetId}/commands`
+      const path = `/talent/reviews/sheets/${sheetId}/commands`
       const post = () => ({
         method: "POST",
         headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
@@ -176,7 +176,7 @@ test("実MCPからローカルD1のHTTPへ期間・目標を作り、本人の�
         "decision_requires_browser",
       )
       // 画面と同じHTTPの経路で承認する。
-      const approved = await f.call(index + 1, `/people/reviews/sheets/${sheetId}/commands`, {
+      const approved = await f.call(index + 1, `/talent/reviews/sheets/${sheetId}/commands`, {
         method: "POST",
         headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
         body: JSON.stringify(command),
@@ -231,7 +231,7 @@ test("直属上長が未定義の既定フローは提出を拒否し、案件�
   })
   expect(
     (
-      await f.call(0, "/people/reviews/cycles", {
+      await f.call(0, "/talent/reviews/cycles", {
         method: "POST",
         headers: headers(),
         body: JSON.stringify({
@@ -246,7 +246,7 @@ test("直属上長が未定義の既定フローは提出を拒否し、案件�
   ).toBe(201)
   expect(
     (
-      await f.call(0, "/people/reviews/sheets", {
+      await f.call(0, "/talent/reviews/sheets", {
         method: "POST",
         headers: headers(),
         body: JSON.stringify({ id: sheetId, cycle_id: cycleId, goals: [f.goal], reason: "作成" }),
@@ -255,7 +255,7 @@ test("直属上長が未定義の既定フローは提出を拒否し、案件�
   ).toBe(201)
   expect(
     (
-      await f.call(0, `/people/reviews/sheets/${sheetId}/commands`, {
+      await f.call(0, `/talent/reviews/sheets/${sheetId}/commands`, {
         method: "POST",
         headers: headers(),
         body: JSON.stringify({ operation: "submit_goals", expected_revision: 1, reason: "提出" }),

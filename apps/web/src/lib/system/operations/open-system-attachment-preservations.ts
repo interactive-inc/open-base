@@ -1,4 +1,4 @@
-import { AttachmentPreservationRepository } from "@/contexts/system/attachments/infrastructure/repositories/attachments/attachment-preservation.repository"
+import { AttachmentPreservationRepository } from "@/contexts/system/attachment/infrastructure/repositories/attachments/attachment-preservation.repository"
 
 /** 添付の保全を、現在の操作資格と監査の検査を含むtransactionで扱う保存口を開く。 */
 export function openSystemAttachmentPreservations(

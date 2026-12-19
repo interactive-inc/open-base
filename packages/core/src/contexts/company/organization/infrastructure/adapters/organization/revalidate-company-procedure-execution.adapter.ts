@@ -1,7 +1,7 @@
 import { openSystemProposals } from "@/contexts/system/workflow/interface/operations/open-system-proposals"
 import { openRevalidateSystemExecutionAttestations } from "@/contexts/system/workflow/interface/operations/open-revalidate-system-execution-attestations"
 import { openEmployeeAccess } from "@/contexts/company/workforce/interface/operations/open-employee-access"
-import { openAccountEmployeeLinkRead } from "@/contexts/company/profiles/interface/operations/open-account-employee-link-read"
+import { openAccountEmployeeLinkRead } from "@/contexts/company/profile/interface/operations/open-account-employee-link-read"
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
 import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
 import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"

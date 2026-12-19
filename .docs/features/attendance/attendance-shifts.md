@@ -7,7 +7,7 @@ aliases:
   - 勤務実績
   - 勤怠
 layer: business
-context: attendance/shifts
+context: attendance/shift
 status: 実装済
 decision: 決定
 risk: 高

@@ -3,8 +3,8 @@ import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.tes
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
 import { expect, test } from "vitest"
 import { reviewFixture } from "@/lib/reviews/test/review-fixture.test-support"
-import { ReviewSheetRepository } from "@/contexts/people/reviews/infrastructure/repositories/review-sheet.repository"
-import { ReviewAccessAdapter } from "@/contexts/people/reviews/infrastructure/adapters/review-access.adapter"
+import { ReviewSheetRepository } from "@/contexts/talent/review/infrastructure/repositories/review-sheet.repository"
+import { ReviewAccessAdapter } from "@/contexts/talent/review/infrastructure/adapters/review-access.adapter"
 
 test("目標提出、二人の承認、自己評価、上長の評価と承認を通して確定し、理由と履歴を保全する", async () => {
   const f = await reviewFixture()

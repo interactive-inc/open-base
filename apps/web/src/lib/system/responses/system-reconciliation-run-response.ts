@@ -1,4 +1,4 @@
-import type { ReconciliationRunEntity } from "@/contexts/system/integrations/domain/entities/reconciliation-run.entity"
+import type { ReconciliationRunEntity } from "@/contexts/system/integration/domain/entities/reconciliation-run.entity"
 
 /** 照合の記録をHTTP応答と監査で共通の形式へ変換する。 */
 export function systemReconciliationRunResponse(run: ReconciliationRunEntity) {

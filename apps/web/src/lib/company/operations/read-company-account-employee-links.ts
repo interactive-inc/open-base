@@ -1,4 +1,4 @@
-import { CompanyAccountEmployeeLinksReadAdapter } from "@/contexts/company/profiles/infrastructure/adapters/workforce/company-account-employee-links-read.adapter"
+import { CompanyAccountEmployeeLinksReadAdapter } from "@/contexts/company/profile/infrastructure/adapters/workforce/company-account-employee-links-read.adapter"
 
 /** Account と従業員の対応を会社営業日で読む公開境界。 */
 export function readCompanyAccountEmployeeLinks(

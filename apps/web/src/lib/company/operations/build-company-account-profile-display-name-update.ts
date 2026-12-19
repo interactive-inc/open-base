@@ -1,4 +1,4 @@
-import { companyAccountProfiles } from "@/database/schema/company/profiles/profiles"
+import { companyAccountProfiles } from "@/database/schema/company/profile/profiles"
 import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 import { and, eq } from "drizzle-orm"
 import type { DrizzleD1Database } from "drizzle-orm/d1"

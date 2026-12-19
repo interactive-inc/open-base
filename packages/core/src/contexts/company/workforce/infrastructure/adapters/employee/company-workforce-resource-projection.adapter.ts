@@ -1,4 +1,4 @@
-import { profileChanges } from "@/database/statements/company/profiles/profile-changes"
+import { profileChanges } from "@/database/statements/company/profile/profile-changes"
 import { openCompanyEmploymentResourceProjection } from "@/contexts/company/employment/interface/operations/open-company-employment-resource-projection"
 import { isCanonicalEmployeeText } from "@/contexts/company/ledger/domain/definitions/is-canonical-employee-text.definition"
 import type { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"

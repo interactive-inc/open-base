@@ -166,7 +166,7 @@ export function createAppBase() {
       .use("*", databaseMiddleware)
       .use("/system/bootstrap", guardBootstrapSignInMethod)
       .use("/company/*", companyAuthenticationMiddleware)
-      .use("/people/*", companyAuthenticationMiddleware)
+      .use("/talent/*", companyAuthenticationMiddleware)
       .onError(handleApiError)
   )
 }

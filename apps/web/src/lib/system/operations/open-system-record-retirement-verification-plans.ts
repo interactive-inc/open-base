@@ -1,4 +1,4 @@
-import { RecordRetirementVerificationPlanRepository } from "@/contexts/system/records/infrastructure/repositories/records/record-retirement-verification-plan.repository"
+import { RecordRetirementVerificationPlanRepository } from "@/contexts/system/record/infrastructure/repositories/records/record-retirement-verification-plan.repository"
 
 /** 撤去検査計画を照合文付きで読み書きするSystemの保存口を開く。 */
 export function openSystemRecordRetirementVerificationPlans(

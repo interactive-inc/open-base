@@ -10,7 +10,7 @@ import { createSystemSessionApplications } from "@system/test/create-system-sess
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { GET } from "@/routes/system.attachments.$attachmentId"
 import { POST } from "@/routes/system.attachments"
-import { systemAttachmentSchema } from "@/database/schema/system/attachments/system-attachment"
+import { systemAttachmentSchema } from "@/database/schema/system/attachment/system-attachment"
 import { systemCoreSchema } from "@/database/schema/system/identity/system-core"
 import { createSystemAttachmentTestDatabase } from "@system/test/create-system-attachment-test-database.test-support"
 import { createSystemAttachmentTestKekEnvironment } from "@system/test/create-system-attachment-test-kek-environment.test-support"

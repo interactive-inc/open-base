@@ -2,7 +2,7 @@ import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create
 import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
 import { StableSystemAuditJsonValue } from "@/contexts/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { SystemAuditEventRepository } from "@/contexts/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
-import { SystemConnectorRepository } from "@/contexts/system/integrations/infrastructure/repositories/integration/system-connector.repository"
+import { SystemConnectorRepository } from "@/contexts/system/integration/infrastructure/repositories/integration/system-connector.repository"
 import { authorizeSystemOperation } from "@/lib/system/authorization/authorize-system-operation"
 import {
   SystemForbiddenError,

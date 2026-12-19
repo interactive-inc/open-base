@@ -6,7 +6,7 @@ aliases:
   - 会議室予約
   - 予約
 layer: business
-context: assets/bookings
+context: asset/booking
 status: 実装済
 decision: 決定
 risk: 低

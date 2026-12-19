@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest"
 import { toCompanyActorGrants } from "@/api/http/company/to-company-actor-grants"
 import { ApplyOrganizationChange } from "@/contexts/company/organization/application/organization/apply-organization-change"
-import { CreateAccountEmployeeLinks } from "@/contexts/company/profiles/application/account-employee-links/create-account-employee-links"
+import { CreateAccountEmployeeLinks } from "@/contexts/company/profile/application/account-employee-links/create-account-employee-links"
 import { CreateEmployees } from "@/contexts/company/workforce/application/employees/create-employees"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
 import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"

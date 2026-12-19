@@ -7,7 +7,7 @@ aliases:
   - 残業申請
   - 時間外勤務
 layer: business
-context: attendance/schedules
+context: attendance/schedule
 status: 実装済
 decision: 決定
 risk: 高

@@ -5,7 +5,7 @@ export const developmentCases: ToolCase[] = []
 for (const [name, path, details] of [
   [
     "development",
-    "/people/development",
+    "/talent/development",
     {
       action: "record",
       kind: "skill",
@@ -18,7 +18,7 @@ for (const [name, path, details] of [
   ],
   [
     "meeting",
-    "/people/meetings",
+    "/talent/meetings",
     {
       action: "schedule",
       partner_id: crypto.randomUUID(),
@@ -30,7 +30,7 @@ for (const [name, path, details] of [
   ],
   [
     "survey",
-    "/people/surveys",
+    "/talent/surveys",
     {
       action: "draft",
       name: "Feedback",
@@ -41,7 +41,7 @@ for (const [name, path, details] of [
   ],
   [
     "response",
-    "/people/responses",
+    "/talent/responses",
     { action: "submit", survey_id: crypto.randomUUID(), survey_revision: 2, answers: ["Support"] },
   ],
 ] as const) {

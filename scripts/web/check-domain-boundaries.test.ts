@@ -3,7 +3,7 @@ import { inspectDependencies } from "./check-domain-boundaries"
 import { expect, test } from "vitest"
 
 test("評価は台帳の公開操作を使い、従業員の実体と永続化には触れない", () => {
-  const file = "people/reviews/application/example.ts"
+  const file = "talent/review/application/example.ts"
   expect(
     inspectDependencies(
       file,
@@ -27,8 +27,8 @@ test("評価は台帳の公開操作を使い、従業員の実体と永続化�
 test("同じ分類の別業務と基盤からの逆依存を検出する", () => {
   expect(
     inspectDependencies(
-      "operations/tasks/domain/example.ts",
-      'import("@/contexts/operations/projects/domain/project")',
+      "work/task/domain/example.ts",
+      'import("@/contexts/work/project/domain/project")',
     ),
   ).toHaveLength(1)
   expect(

@@ -1,4 +1,4 @@
-import { AttachmentAdapter } from "@/contexts/system/attachments/infrastructure/adapters/attachments/attachment.adapter"
+import { AttachmentAdapter } from "@/contexts/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
 
 /** 添付メタデータの保存口を開く。本体の所在と復号鍵はここだけが持つ。 */
 export function openSystemAttachments(

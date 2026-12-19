@@ -1,11 +1,11 @@
-import { decryptAttachment } from "@/contexts/system/attachments/application/attachments/lib/decrypt-attachment"
-import { encryptAttachment } from "@/contexts/system/attachments/application/attachments/lib/encrypt-attachment"
-import { fromBase64 } from "@/contexts/system/attachments/application/attachments/lib/from-base64"
-import { rewrapAttachmentKey } from "@/contexts/system/attachments/application/attachments/lib/rewrap-attachment-key"
-import { toSha256Hex } from "@/contexts/system/attachments/application/attachments/lib/to-sha256-hex"
+import { decryptAttachment } from "@/contexts/system/attachment/application/attachments/lib/decrypt-attachment"
+import { encryptAttachment } from "@/contexts/system/attachment/application/attachments/lib/encrypt-attachment"
+import { fromBase64 } from "@/contexts/system/attachment/application/attachments/lib/from-base64"
+import { rewrapAttachmentKey } from "@/contexts/system/attachment/application/attachments/lib/rewrap-attachment-key"
+import { toSha256Hex } from "@/contexts/system/attachment/application/attachments/lib/to-sha256-hex"
 import { createSystemAttachmentTestKekEnvironment } from "@system/test/create-system-attachment-test-kek-environment.test-support"
 import { describe, expect, test } from "vitest"
-import { AttachmentKekRegistry } from "@/contexts/system/attachments/application/attachments/lib/attachment-kek-registry"
+import { AttachmentKekRegistry } from "@/contexts/system/attachment/application/attachments/lib/attachment-kek-registry"
 
 function receiptBytes(): Uint8Array<ArrayBuffer> {
   return new TextEncoder().encode("%PDF-1.7 領収書 12,800円")

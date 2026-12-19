@@ -10,7 +10,7 @@ const record = {
   reason: "Support",
 }
 const key = crypto.randomUUID()
-const path = "/people/recognition"
+const path = "/talent/recognition"
 export const recognitionCases: ToolCase[] = [
   {
     tool: "recognition_records",

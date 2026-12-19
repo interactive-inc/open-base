@@ -1,4 +1,4 @@
-import { ExecuteRecordPreservationAdapter } from "@/contexts/system/records/infrastructure/adapters/records/execute-record-preservation.adapter"
+import { ExecuteRecordPreservationAdapter } from "@/contexts/system/record/infrastructure/adapters/records/execute-record-preservation.adapter"
 
 /** 承認済みの記録保全を原記録の再検査後に一回だけ確定する。 */
 export function executeSystemRecordPreservation(

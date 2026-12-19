@@ -1,4 +1,4 @@
-import { PrepareRecordRetirementStorageKeysAdapter } from "@/contexts/system/records/infrastructure/adapters/records/prepare-record-retirement-storage-keys.adapter"
+import { PrepareRecordRetirementStorageKeysAdapter } from "@/contexts/system/record/infrastructure/adapters/records/prepare-record-retirement-storage-keys.adapter"
 
 /** ページ検査時に使った鍵が現在も同じ設定で存在することを確認する。 */
 export function prepareSystemRecordRetirementStorageKeys(

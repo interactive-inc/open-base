@@ -7,7 +7,7 @@ aliases:
   - 依頼
   - 引き継ぎ
 layer: business
-context: operations/tasks
+context: work/task
 status: 実装済
 decision: 決定
 risk: 低

@@ -69,7 +69,7 @@ test("独自の尺度と区分配分をCLIとMCPで作成・提出し、HTTPで�
       command: Record<string, unknown>,
     ) =>
       (
-        await fixture.call(actor, `/people/reviews/sheets/${sheet}/commands`, {
+        await fixture.call(actor, `/talent/reviews/sheets/${sheet}/commands`, {
           method: "POST",
           headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
           body: JSON.stringify({ operation: "decide", action: "approve", ...command }),

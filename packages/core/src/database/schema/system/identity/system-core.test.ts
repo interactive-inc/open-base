@@ -1,7 +1,7 @@
 import * as accessSetup from "@/database/schema/system/authorization/access-setup"
 import { readColumnNames, readSchemaSql } from "@/lib/database/schema.test-support"
 import * as roles from "@/database/schema/system/authorization/roles"
-import * as notifications from "@/database/schema/system/notifications/notifications"
+import * as notifications from "@/database/schema/system/notification/notifications"
 import * as batchjobs from "@/database/schema/system/delivery/batch-jobs"
 import * as audit from "@/database/schema/system/audit/audit"
 import { systemCoreSchema as accounts } from "@/database/schema/system/identity/system-core"

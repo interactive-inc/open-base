@@ -1,6 +1,6 @@
 import { openCompanyEmployeeDirectory } from "@/contexts/company/workforce/interface/operations/open-company-employee-directory"
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import type { RecordProcedureDecisionContext } from "@/contexts/system/records/configuration/record-procedure-decision-context"
+import type { RecordProcedureDecisionContext } from "@/contexts/system/record/configuration/record-procedure-decision-context"
 import {
   CompanyConflictError,
   CompanyForbiddenError,

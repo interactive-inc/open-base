@@ -4,12 +4,14 @@
 
 ## 未リリース
 
-- 顧客、商品、案件のAPIをそれぞれ `/api/directory/customers`、`/api/catalog/offerings`、`/api/operations/projects` に移した。旧URLの別名は用意しない。
+- 分類とcontextの名前を単数の名詞にそろえ、APIのパスを `/api/<分類>/<資源>` に改めた。旧URLの別名は用意しない。対応は次のとおり。人材は `/api/talent/...`（評価、育成、面談、調査、回答、称賛）、取引先は `/api/party/counterparties` と `/api/party/contacts`、商取引は `/api/commerce/...`（商談、活動、見積、受注）、業務は `/api/work/projects`、`/api/work/tasks`、`/api/work/routines`、備品は `/api/asset/equipment` と `/api/asset/bookings`、知識は `/api/knowledge/documents`、現場アプリは `/api/app/collections`。機能のキー、権限のキー、CLIのコマンド名、MCPの道具の名前は変えていない。
 
-- 人事評価のAPIを `/api/performance-review` から `/api/people/reviews` に変更した。評価の権限キー、無効化設定と過去の承認記録は維持する。
+- 顧客、商品、案件のAPIをそれぞれ `/api/party/counterparties`、`/api/catalog/offerings`、`/api/work/projects` に移した。
 
-- 作業依頼のAPIを `/api/system/work-items` から `/api/operations/tasks`、CLIを `base tasks`、MCPを `tasks_` 接頭辞に変更した。
-- 業務実行台帳のAPIを `/api/work-execution` から `/api/operations/work`、CLIを `base work`、MCPを `work_` 接頭辞に変更した。既存の有効化設定 `work-execution` と権限キー `work_execution:...` は維持する。
+- 人事評価のAPIを `/api/performance-review` から `/api/talent/reviews` に変更した。評価の権限キー、無効化設定と過去の承認記録は維持する。
+
+- 作業依頼のAPIを `/api/system/work-items` から `/api/work/tasks`、CLIを `base tasks`、MCPを `tasks_` 接頭辞に変更した。
+- 業務実行台帳のAPIを `/api/work-execution` から `/api/work/routines`、CLIを `base work`、MCPを `work_` 接頭辞に変更した。既存の有効化設定 `work-execution` と権限キー `work_execution:...` は維持する。
 - 型付きクライアントのパス変数に対象名を使う。作業依頼では `:id` が `:task` になる。
 
 ## v2026.11.15 - 2026-11-15

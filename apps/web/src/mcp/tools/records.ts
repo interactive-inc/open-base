@@ -3,7 +3,7 @@ import { z } from "zod"
 import { destructive, readOnly, registerApiTool, segment, write } from "@/mcp/lib/api-tool"
 import { entityIdSegment } from "@/mcp/lib/entity-id"
 import { intentNote, outputPath } from "@/mcp/lib/tool-inputs"
-import { preservedRecordSearchSchema } from "@/contexts/system/records/domain/schemas/records/preserved-record-search.schema"
+import { preservedRecordSearchSchema } from "@/contexts/system/record/domain/schemas/records/preserved-record-search.schema"
 
 const search = preservedRecordSearchSchema.shape
 const purpose = z.string().trim().min(1).max(255).describe("Why you read it; recorded in audit")

@@ -4,8 +4,8 @@ import { testAccountId, testDerivedId } from "@system/test/system-test-id.test-s
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { zAccessTokenClaims } from "@/contexts/system/identity/domain/schemas/auth/access-token-claims.schema"
 import { SystemPrincipalSecretService } from "@/contexts/system/identity/lib/auth/system-principal-secret-service"
-import { SystemWorkAuthorizationAdapter } from "@/contexts/operations/tasks/infrastructure/adapters/work/system-work-authorization.adapter"
-import { SystemWorkItemRepository } from "@/contexts/operations/tasks/infrastructure/repositories/work/system-work-item.repository"
+import { SystemWorkAuthorizationAdapter } from "@/contexts/work/task/infrastructure/adapters/work/system-work-authorization.adapter"
+import { SystemWorkItemRepository } from "@/contexts/work/task/infrastructure/repositories/work/system-work-item.repository"
 
 /** 他のcontextと製品migrationを使わず、作業の権限・監査・証拠を検証する。 */
 export async function createSystemWorkTestFixture() {

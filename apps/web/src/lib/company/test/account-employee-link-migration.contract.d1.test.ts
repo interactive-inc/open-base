@@ -9,7 +9,7 @@ import { createExternalIdentityImportTestContext } from "@/lib/company/test/exte
 import { prepareHistoricalCompanyResourceRevisionFixture } from "@/lib/company/test/historical-company-resource-revision.test-support"
 import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
 import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
-import { CompanyAccountEmployeeLinksReadAdapter } from "@/contexts/company/profiles/infrastructure/adapters/workforce/company-account-employee-links-read.adapter"
+import { CompanyAccountEmployeeLinksReadAdapter } from "@/contexts/company/profile/infrastructure/adapters/workforce/company-account-employee-links-read.adapter"
 import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
 import { alignHistoricalMigrationSql } from "@/lib/company/test/align-historical-organization-identity.test-support"

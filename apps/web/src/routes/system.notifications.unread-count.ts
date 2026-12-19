@@ -1,7 +1,7 @@
 /** /system/notifications/unread-count */
 import { SystemInvalidSessionError, SystemNotificationUnavailableError } from "@/lib/system/errors"
 import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { SystemNotificationRepository } from "@/contexts/system/notifications/infrastructure/repositories/notifications/system-notification.repository"
+import { SystemNotificationRepository } from "@/contexts/system/notification/infrastructure/repositories/notifications/system-notification.repository"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { selectVisibleSystemNotificationDeliveryIds } from "@/lib/system/operations/select-visible-system-notification-delivery-ids"

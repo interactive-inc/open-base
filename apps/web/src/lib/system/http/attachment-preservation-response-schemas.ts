@@ -1,4 +1,4 @@
-import { attachmentPreservationSnapshotSchema } from "@/contexts/system/attachments/domain/schemas/attachments/attachment-preservation.schema"
+import { attachmentPreservationSnapshotSchema } from "@/contexts/system/attachment/domain/schemas/attachments/attachment-preservation.schema"
 import { z } from "zod"
 
 export const attachmentPreservationResponseSchema = z.strictObject({

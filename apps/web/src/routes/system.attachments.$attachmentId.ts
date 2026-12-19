@@ -1,13 +1,13 @@
 /** /attachments/:attachmentId */
 import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
 import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { decryptAttachment } from "@/contexts/system/attachments/application/attachments/lib/decrypt-attachment"
-import { SystemAttachmentError } from "@/contexts/system/attachments/domain/errors"
-import { toSha256Hex } from "@/contexts/system/attachments/application/attachments/lib/to-sha256-hex"
-import { AttachmentKekRegistry } from "@/contexts/system/attachments/application/attachments/lib/attachment-kek-registry"
-import { AttachmentObjectAdapter } from "@/contexts/system/attachments/infrastructure/adapters/attachments/attachment-object.adapter"
-import { PrepareAttachmentReadGuardAdapter } from "@/contexts/system/attachments/infrastructure/adapters/attachments/prepare-attachment-read-guard.adapter"
-import { AttachmentAdapter } from "@/contexts/system/attachments/infrastructure/adapters/attachments/attachment.adapter"
+import { decryptAttachment } from "@/contexts/system/attachment/application/attachments/lib/decrypt-attachment"
+import { SystemAttachmentError } from "@/contexts/system/attachment/domain/errors"
+import { toSha256Hex } from "@/contexts/system/attachment/application/attachments/lib/to-sha256-hex"
+import { AttachmentKekRegistry } from "@/contexts/system/attachment/application/attachments/lib/attachment-kek-registry"
+import { AttachmentObjectAdapter } from "@/contexts/system/attachment/infrastructure/adapters/attachments/attachment-object.adapter"
+import { PrepareAttachmentReadGuardAdapter } from "@/contexts/system/attachment/infrastructure/adapters/attachments/prepare-attachment-read-guard.adapter"
+import { AttachmentAdapter } from "@/contexts/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
 import { SystemAuditEventRepository } from "@/contexts/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
 import {
   SystemAttachmentInternalError,

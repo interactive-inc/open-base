@@ -1,6 +1,6 @@
 import { OrganizationReceiptsAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/organization-receipts.adapter"
 import { lifecycleChanges } from "@/database/statements/company/personnel/lifecycle-changes"
-import { profileChanges } from "@/database/statements/company/profiles/profile-changes"
+import { profileChanges } from "@/database/statements/company/profile/profile-changes"
 import { openPublishedInitialWorkforce } from "@/contexts/company/workforce/interface/operations/open-published-initial-workforce"
 import type { CompanyBootstrapEntity } from "@/contexts/company/organization/domain/entities/company-bootstrap.entity"
 import {

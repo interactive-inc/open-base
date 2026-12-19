@@ -8,7 +8,7 @@ aliases:
   - 台帳作成
   - 社内図書
 layer: business
-context: apps/collections
+context: app/collection
 status: 一部
 decision: 決定
 risk: 中
@@ -91,7 +91,7 @@ erDiagram
 
 ## 実装を試す
 
-配備先の初期設定で移行ファイル `0015_apps.sql` まで適用し、`ENABLED_OPT_IN_APPS` のカンマ区切りの一覧に `apps` を含める。実装は `packages/core/src/contexts/apps/collections`、HTTP は `/api/apps/collections` 配下にある。通常の利用開始には、在籍中の従業員と結び付いたアカウントを使う。
+配備先の初期設定で移行ファイル `0015_apps.sql` まで適用し、`ENABLED_OPT_IN_APPS` のカンマ区切りの一覧に `apps` を含める。実装は `packages/core/src/contexts/app/collection`、HTTP は `/api/app/collections` 配下にある。通常の利用開始には、在籍中の従業員と結び付いたアカウントを使う。
 
 蔵書の管理番号が B01 で、貸出番号が L01 の場合を考える。総務が作成した図書アプリに、蔵書と貸出という二つの台帳がある。どちらのデータも `app_records` に入る。アプリ ID が library、台帳 ID が books、レコード ID が B01 の行には書名が入る。台帳 ID が loans、レコード ID が L01 の行には B01 と従業員 ID が入る。書名を修正しても貸出番号や参照先の ID は変わらない。
 
@@ -196,7 +196,7 @@ CLI でも `base apps change --data examples/library.json` で同じ下書きを
 
 蔵書と貸出の保存先は固定でも、指定された列や条件によって効率のよい読み方は変わる。書名の完全一致は該当する値の索引からレコード ID を取得する。部分一致は指定列の値を調べるため、件数に応じて負荷が増える。単一参照では表示、絞り込み、並べ替えで同じ結合結果を利用する。
 
-`apps/web` から `APP_QUERY_PROFILE=1 pnpm exec vitest run ../../packages/core/src/contexts/apps/collections -t SQL文数` を実行する。新しいローカル DB に蔵書と貸出を百件ずつ作り、実際の検索 SQL に対して実行計画、読み取り行数、初回を除いた十回の中央値をミリ秒で出力する。認証、定義取得、監査、外部ネットワークの時間は含まない。リモートでの利用速度は別に測定する。
+`apps/web` から `APP_QUERY_PROFILE=1 pnpm exec vitest run ../../packages/core/src/contexts/app/collections -t SQL文数` を実行する。新しいローカル DB に蔵書と貸出を百件ずつ作り、実際の検索 SQL に対して実行計画、読み取り行数、初回を除いた十回の中央値をミリ秒で出力する。認証、定義取得、監査、外部ネットワークの時間は含まない。リモートでの利用速度は別に測定する。
 
 貸出先の表示名は検索時点の会社名簿から取得する。改名すると現在の表示名で並び替わる。所属が増えても貸出の行は増えない。退職後は現在の表示名を返さず、貸出記録には元の従業員 ID を保持する。
 
@@ -250,7 +250,7 @@ CLI でも `base apps change --data examples/library.json` で同じ下書きを
 空のローカル DB を使う。テストは下記のファイルから実行できる。公開前にはリポジトリ全体の検査も行う。
 
 - `apps/web/src/worker/apps.d1.test.ts` は図書貸出の定義例を読み、本人・代理・自律の各主体、二人の同時貸出、訂正と返却の競合、権限取消、版変更、退職、例外、監査障害を検証する。直接の API と二つの MCP 入口を通す。ローカルでは入口のネットワーク制限を省略するため、本番のアクセス制限は配備先で別に検証する。
-- `packages/core/src/contexts/apps/collections/infrastructure/repositories/app.repository.d1.test.ts` は定義変更、移行失敗時の復旧、データの分離、参照、SQL 文数、監査を用意できないときの拒否を検証する。
+- `packages/core/src/contexts/app/collection/infrastructure/repositories/app.repository.d1.test.ts` は定義変更、移行失敗時の復旧、データの分離、参照、SQL 文数、監査を用意できないときの拒否を検証する。
 - `apps/web/src/mcp/tests/apps-tools.test.ts` と `apps/cli/app/apps/route.test.ts` は各操作が呼び出すパス、要求本体、再認証ヘッダーを検証する。
 
 同じ主体が同じコマンドを再送したときは、現在の権限を検証し、元の更新番号を返す。再取得は `apps.replay` として監査する。別の主体や異なる内容で同じコマンド ID を使っても以前の結果を開示しない。

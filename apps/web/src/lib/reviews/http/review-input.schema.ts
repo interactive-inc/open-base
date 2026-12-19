@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { zApplicationWorkflow } from "@/contexts/company/organization/domain/definitions/company-procedure-workflow.definition"
-import { goalSchema } from "@/contexts/people/reviews/domain/entities/review-sheet.entity"
-import { reviewEvaluationPolicySchema } from "@/contexts/people/reviews/domain/values/review-evaluation-policy.value"
+import { goalSchema } from "@/contexts/talent/review/domain/entities/review-sheet.entity"
+import { reviewEvaluationPolicySchema } from "@/contexts/talent/review/domain/values/review-evaluation-policy.value"
 
 const defaultWorkflow: z.input<typeof zApplicationWorkflow> = {
   version: 1,

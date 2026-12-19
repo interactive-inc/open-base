@@ -2,7 +2,7 @@ import { productionSources, sourceText } from "@tests/sources"
 import { expect, test } from "vitest"
 
 const productionFiles = productionSources("company")
-  .filter((file) => !file.includes("/people/reviews/") && !file.includes("/routes/people.reviews."))
+  .filter((file) => !file.includes("/talent/reviews/") && !file.includes("/routes/talent.reviews."))
   .filter(
     (file) =>
       !file.endsWith(".test.ts") && !file.endsWith(".test-support.ts") && !file.startsWith("test/"),
@@ -26,7 +26,7 @@ const ALLOWED_WRITERS = [
   // 公開履歴へ未接続の雇用への人事発令と、訂正で元の発令を戻す段階の一時的な開き直し。
   "packages/core/src/database/statements/company/employment/employment-changes.ts",
   // 会社の初期構築の、Account と従業員の対応の挿入。
-  "packages/core/src/database/statements/company/profiles/profile-changes.ts",
+  "packages/core/src/database/statements/company/profile/profile-changes.ts",
 ]
 
 test("従業員、雇用、対応の表へ書く製品のコードを、投影と決められた例外に限る", () => {

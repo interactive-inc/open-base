@@ -60,7 +60,7 @@ export default factory.createHandlers(
         throw new UsageError("decideには引数を指定できません")
       return c.text(decisionPageGuide("review_sheet", id))
     }
-    const base = `/people/reviews/${resource}`
+    const base = `/talent/reviews/${resource}`
     const isRead = ["list", "show", "history"].includes(operation)
     if (isRead) {
       if (flags.data !== undefined || flags["idempotency-key"] !== undefined)

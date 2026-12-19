@@ -77,7 +77,7 @@ async function start(){
  const review=path.startsWith("/decisions/reviews/")
  const id=path.split("/").pop()
  if(!/^[a-zA-Z0-9-]+$/.test(id))throw Error()
- const url=(review?"/people/reviews/sheets/":"/company/application-requests/")+id
+ const url=(review?"/talent/reviews/sheets/":"/company/application-requests/")+id
  add("h1",review?"評価の確認":"申請の確認")
  button("再サインイン",()=>location.assign("/sign-in?next="+encodeURIComponent(path)))
  const item=await api(url)

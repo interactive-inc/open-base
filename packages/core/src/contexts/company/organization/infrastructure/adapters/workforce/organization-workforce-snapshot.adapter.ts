@@ -1,6 +1,6 @@
 import { openAccountDirectory } from "@/contexts/system/identity/interface/operations/open-account-directory"
 import { readWorkforceBaselineStates } from "@/contexts/company/workforce/interface/operations/read-workforce-baseline-states"
-import { openCompanyAccountEmployeeLinksRead } from "@/contexts/company/profiles/interface/operations/open-company-account-employee-links-read"
+import { openCompanyAccountEmployeeLinksRead } from "@/contexts/company/profile/interface/operations/open-company-account-employee-links-read"
 import { openEmployeeLifecycle } from "@/contexts/company/organization/interface/operations/open-employee-lifecycle"
 import { companyEmployeeProfileSql } from "@/contexts/company/workforce/interface/queries/company-employee-profile-sql"
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"

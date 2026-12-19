@@ -42,13 +42,13 @@ flowchart BT
 
 `packages/core/src/contexts/<分類>/<所有者>` に各業務のモデルと処理を置く。以下は現在の配置。
 
-- `company` では `ledger` が会社台帳の版、変更履歴、更新の競合と再送を扱う。`audit` は操作記録に会社での従業員情報を関連付け、監査用に検索・出力する。`workforce` は人と従業員の識別、氏名や連絡先の変更を扱う。`employment` は雇用開始や訂正、`organization` は組織・所属と判断資格、`personnel` は人事発令と関連する変更、`profiles` はアカウントとの対応や外部識別子を扱う。
-- `people` の `reviews` は評価期間と評価票の版を管理する。`recognition` は同僚への称賛と取消を扱い、評価者に当事者のメッセージを自動開示しない。`development` は本人の技能・資格と研修記録、`meetings` は二者の共有記録を管理する。`surveys` の調査と回答は独立した集約で、調査の公開版と回答者の組み合わせを保存時に検査する。
-- `directory/customers` は取引先と役割、`directory/contacts` は社外担当者と所属期間、`catalog/offerings` は提供する商品やサービスを管理する。
-- `apps/collections` は現場アプリの定義とレコードを扱う。
-- `sales/opportunities` は見込みから商談化、失注、再開、取消までを管理する。`sales/activities` は営業活動の版を管理し、新規登録時に商談の現在状態を検査する。`sales/quotations` は見積の提示条件と明細の版を固定する。`sales/orders` は受注と取消を記録する。Webは提出済み見積と申請・判断の証跡を取得する。受注のドメインが承認の適合性を判定し、合意条件を受注に固定する。案件への割り当てでは受注側が指定行の取引先ID、提供物ID、数量を返す。保存時に受注の取消と残数量を再検査する。
-- `operations` では `projects` が案件台帳、`tasks` が個別の依頼と引き渡し、`work` が繰り返す業務の定義と実行記録を扱う。一件の依頼が終わっても案件全体は完了しない。
-- `system` は `identity`、`authorization`、`workflow`、`audit`、`notifications`、`delivery`、`attachments`、`integrations`、`records` に分ける。通知の内容と宛先は `notifications` が扱い、非同期の配信やジョブの実行記録は `delivery` が扱う。本人確認、操作の許可、業務上の判断、監査記録の開示をそれぞれの規則で扱う。
+- `company` では `ledger` が会社台帳の版、変更履歴、更新の競合と再送を扱う。`audit` は操作記録に会社での従業員情報を関連付け、監査用に検索・出力する。`workforce` は人と従業員の識別、氏名や連絡先の変更を扱う。`employment` は雇用開始や訂正、`organization` は組織・所属と判断資格、`personnel` は人事発令と関連する変更、`profile` はアカウントとの対応や外部識別子を扱う。
+- `talent` の `review` は評価期間と評価票の版を管理する。`recognition` は同僚への称賛と取消を扱い、評価者に当事者のメッセージを自動開示しない。`development` は本人の技能・資格と研修記録、`meeting` は二者の共有記録を管理する。`survey` の調査と回答は独立した集約で、調査の公開版と回答者の組み合わせを保存時に検査する。
+- `party/counterparty` は取引先と役割、`party/contact` は社外担当者と所属期間、`catalog/offering` は提供する商品やサービスを管理する。
+- `app/collection` は現場アプリの定義とレコードを扱う。
+- `commerce/opportunity` は見込みから商談化、失注、再開、取消までを管理する。`commerce/activity` は営業活動の版を管理し、新規登録時に商談の現在状態を検査する。`commerce/quotation` は見積の提示条件と明細の版を固定する。`commerce/order` は受注と取消を記録する。Webは提出済み見積と申請・判断の証跡を取得する。受注のドメインが承認の適合性を判定し、合意条件を受注に固定する。案件への割り当てでは受注側が指定行の取引先ID、提供物ID、数量を返す。保存時に受注の取消と残数量を再検査する。
+- `work` では `project` が案件台帳、`task` が個別の依頼と引き渡し、`routine` が繰り返す業務の定義と実行記録を扱う。一件の依頼が終わっても案件全体は完了しない。
+- `system` は `identity`、`authorization`、`workflow`、`audit`、`notification`、`delivery`、`attachment`、`integration`、`record` に分ける。通知の内容と宛先は `notification` が扱い、非同期の配信やジョブの実行記録は `delivery` が扱う。本人確認、操作の許可、業務上の判断、監査記録の開示をそれぞれの規則で扱う。
 
 ## 実装で境界を追う例
 
@@ -83,11 +83,11 @@ flowchart BT
 - `scripts/web/check-table-ownership-isolation.ts` は新しいローカルDBに全移行を適用し、各テーブルを `database/schema/<分類>/<所有者>` の定義と照合する。書き込みは所有側に集める。静的検査で識別できない動的なSQLや競合、途中失敗は実DBでも試験する。
 - `packages/core/src/database/schema.ts` が物理定義を合成する。テーブル間の関連は `database/relations` に置く。外部キーを追加するためにコンテキスト間の依存を増やさない。現在は一つのDBで制約を保証する。個別の配備や削除にはデータ移行と復旧の設計が別途必要になる。
 
-HTTPの先頭は分類を表す。`scripts/web/ownership.ts` が分類とリソース名からルートの担当を決める。複数の業務を合成するルートは別に登録する。従業員一覧は `/api/company/employees`、評価は `/api/people/reviews` を使う。`assets/inventory` は備品と施設の利用状態、`assets/bookings` は施設の時間枠を所有する。予約の重複は予約側、施設の利用可否は備品側が検査する。Webで保存時の検査を組み合わせる。
+HTTPの先頭は分類を表す。`scripts/web/ownership.ts` が分類とリソース名からルートの担当を決める。複数の業務を合成するルートは別に登録する。従業員一覧は `/api/company/employees`、評価は `/api/talent/reviews` を使う。`asset/equipment` は備品と施設の利用状態、`asset/booking` は施設の時間枠を所有する。予約の重複は予約側、施設の利用可否は備品側が検査する。Webで保存時の検査を組み合わせる。
 
-`attendance/shifts` は一回の勤務とその訂正、`attendance/schedules` は予定と残業申請、`attendance/leave` は休暇の届出と取得を所有する。勤務実績と予定はSystemが検証した承認の申請番号と本文を自分の対象版に照合する。休暇の届出には承認を求めない。
+`attendance/shift` は一回の勤務とその訂正、`attendance/schedule` は予定と残業申請、`attendance/leave` は休暇の届出と取得を所有する。勤務実績と予定はSystemが検証した承認の申請番号と本文を自分の対象版に照合する。休暇の届出には承認を求めない。
 
-`knowledge/library` は業務上の文書と派生文書の閲覧条件を所有する。出典の版や閲覧範囲が変わった場合は、派生文書の再確認が必要になる。照合は人の判断の証明や承認の代用には使わない。
+`knowledge/document` は業務上の文書と派生文書の閲覧条件を所有する。出典の版や閲覧範囲が変わった場合は、派生文書の再確認が必要になる。照合は人の判断の証明や承認の代用には使わない。
 
 本人と上長が同じ評価票の同じ版を扱う場合は、閲覧範囲と操作権限を分ける。表示項目の違いは用途別の読み取りモデルで表現する。退職後は新しい評価提出を止めても未返却の備品は残る。このように事実の有効期間、訂正の理由、同時に守る制約が異なる場合は、同じ担当者が使ってもモデルを分ける。
 

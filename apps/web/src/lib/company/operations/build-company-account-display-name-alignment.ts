@@ -1,4 +1,4 @@
-import { AlignAccountDisplayNameToEmployeeAdapter } from "@/contexts/company/profiles/infrastructure/adapters/account-profile/align-account-display-name-to-employee.adapter"
+import { AlignAccountDisplayNameToEmployeeAdapter } from "@/contexts/company/profile/infrastructure/adapters/account-profile/align-account-display-name-to-employee.adapter"
 
 /** Account の表示名を従業員の氏名へ揃える文を作る公開境界。 */
 export function buildCompanyAccountDisplayNameAlignment(

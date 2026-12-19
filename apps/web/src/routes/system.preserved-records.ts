@@ -1,11 +1,11 @@
-import { DisclosePreservedRecordIndexPersistenceAdapter } from "@/contexts/system/records/infrastructure/adapters/records/disclose-preserved-record-index-persistence.adapter"
+import { DisclosePreservedRecordIndexPersistenceAdapter } from "@/contexts/system/record/infrastructure/adapters/records/disclose-preserved-record-index-persistence.adapter"
 import { z } from "zod"
 import { zValidator } from "@hono/zod-validator"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { preparePreservedRecordReadAuthorization } from "@/lib/system/authorization/prepare-preserved-record-read-authorization"
-import { DisclosePreservedRecordIndex } from "@/contexts/system/records/application/records/disclose-preserved-record-index"
-import { preservedRecordSearchSchema } from "@/contexts/system/records/domain/schemas/records/preserved-record-search.schema"
+import { DisclosePreservedRecordIndex } from "@/contexts/system/record/application/records/disclose-preserved-record-index"
+import { preservedRecordSearchSchema } from "@/contexts/system/record/domain/schemas/records/preserved-record-search.schema"
 import { SystemForbiddenError, SystemPreservedRecordUnavailableError } from "@/lib/system/errors"
 
 // @authorization service - 現在の参照・出力権限と個別開示条件を満たす保全記録だけを探す

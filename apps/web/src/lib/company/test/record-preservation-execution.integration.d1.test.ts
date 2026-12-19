@@ -12,7 +12,7 @@ import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-t
 import { RevalidateRecordPreservationExecutionAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/revalidate-record-preservation-execution.adapter"
 import { PrepareCompanyRecordProcedureTaskAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/prepare-company-record-procedure-task.adapter"
 import { createCompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/company-procedure-decision.policy"
-import { RecordPreservationProposalValue } from "@/contexts/system/records/domain/values/records/record-preservation-proposal.value"
+import { RecordPreservationProposalValue } from "@/contexts/system/record/domain/values/records/record-preservation-proposal.value"
 import { ProcedureDefinitionEntity } from "@/contexts/system/workflow/domain/entities/procedure-definition.entity"
 import { SystemProcedureRepository } from "@/contexts/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
 import {

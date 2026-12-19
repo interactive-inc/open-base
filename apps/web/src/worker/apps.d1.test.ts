@@ -1,11 +1,11 @@
 import { URL } from "node:url"
 import { readFile as readLocalFile } from "node:fs/promises"
-import { AgentGrantRepository } from "@/contexts/apps/collections/infrastructure/repositories/agent-grant.repository"
-import { appCommand } from "@/contexts/apps/collections/domain/definitions/command.definition"
+import { AgentGrantRepository } from "@/contexts/app/collection/infrastructure/repositories/agent-grant.repository"
+import { appCommand } from "@/contexts/app/collection/domain/definitions/command.definition"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
 import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
 import { remindReviews } from "@/lib/apps/notify-exception"
-import { AuditArchiveAdapter } from "@/contexts/apps/collections/infrastructure/adapters/audit-archive.adapter"
+import { AuditArchiveAdapter } from "@/contexts/app/collection/infrastructure/adapters/audit-archive.adapter"
 import { receiveAudit } from "./audit-archive"
 import { archivePort, flushArchive, monitorArchive } from "@/lib/apps/flush-archive"
 import { SystemPrincipalSecretService } from "@/contexts/system/identity/lib/auth/system-principal-secret-service"
@@ -1067,7 +1067,7 @@ test("公開差分の確認後に表示範囲を変更し、元の定義で復�
 
 function directSearch(env: Environment, token: string, collectionId: string) {
   return gateway.fetch(
-    new Request(origin + "/api/apps/collections/search", {
+    new Request(origin + "/api/app/collections/search", {
       method: "POST",
       headers: {
         "content-type": "application/json",

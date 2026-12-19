@@ -102,7 +102,7 @@ export function registerPerformanceReviewTools(server: McpServer) {
       inputSchema: page,
       annotations: read,
     },
-    async (args) => result(await apiRequest("/people/reviews/cycles", { query: args })),
+    async (args) => result(await apiRequest("/talent/reviews/cycles", { query: args })),
   )
   server.registerTool(
     "review_cycles_show",
@@ -112,7 +112,7 @@ export function registerPerformanceReviewTools(server: McpServer) {
       inputSchema: { cycle_id: uuid },
       annotations: read,
     },
-    async ({ cycle_id }) => result(await apiRequest(`/people/reviews/cycles/${cycle_id}`)),
+    async ({ cycle_id }) => result(await apiRequest(`/talent/reviews/cycles/${cycle_id}`)),
   )
   server.registerTool(
     "review_cycles_create",
@@ -157,7 +157,7 @@ export function registerPerformanceReviewTools(server: McpServer) {
     },
     async ({ idempotency_key, ...body }) =>
       result(
-        await apiRequest("/people/reviews/cycles", {
+        await apiRequest("/talent/reviews/cycles", {
           method: "POST",
           idempotencyKey: idempotency_key,
           json: body,
@@ -176,7 +176,7 @@ export function registerPerformanceReviewTools(server: McpServer) {
       },
       annotations: read,
     },
-    async (args) => result(await apiRequest("/people/reviews/sheets", { query: args })),
+    async (args) => result(await apiRequest("/talent/reviews/sheets", { query: args })),
   )
   server.registerTool(
     "review_sheets_create",
@@ -194,7 +194,7 @@ export function registerPerformanceReviewTools(server: McpServer) {
     },
     async ({ idempotency_key, ...body }) =>
       result(
-        await apiRequest("/people/reviews/sheets", {
+        await apiRequest("/talent/reviews/sheets", {
           method: "POST",
           idempotencyKey: idempotency_key,
           json: body,
@@ -209,7 +209,7 @@ export function registerPerformanceReviewTools(server: McpServer) {
       inputSchema: { sheet_id: uuid },
       annotations: read,
     },
-    async ({ sheet_id }) => result(await apiRequest(`/people/reviews/sheets/${sheet_id}`)),
+    async ({ sheet_id }) => result(await apiRequest(`/talent/reviews/sheets/${sheet_id}`)),
   )
   server.registerTool(
     "review_sheets_history",
@@ -220,7 +220,7 @@ export function registerPerformanceReviewTools(server: McpServer) {
       annotations: read,
     },
     async ({ sheet_id, ...query }) =>
-      result(await apiRequest(`/people/reviews/sheets/${sheet_id}/history`, { query })),
+      result(await apiRequest(`/talent/reviews/sheets/${sheet_id}/history`, { query })),
   )
   server.registerTool(
     "review_sheets_command",
@@ -232,7 +232,7 @@ export function registerPerformanceReviewTools(server: McpServer) {
     },
     async ({ sheet_id, idempotency_key, command }) =>
       result(
-        await apiRequest(`/people/reviews/sheets/${sheet_id}/commands`, {
+        await apiRequest(`/talent/reviews/sheets/${sheet_id}/commands`, {
           method: "POST",
           idempotencyKey: idempotency_key,
           json: command,

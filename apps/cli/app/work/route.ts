@@ -36,7 +36,7 @@ export default factory.createHandlers(
     const operation = c.req.param("operation")
     if (flags.help || !resource) return c.text(help)
     if (resource !== "definitions" && resource !== "runs") throw new UsageError(help)
-    const path = `/operations/work/${resource}`
+    const path = `/work/routines/${resource}`
     const {
       data,
       help: _,

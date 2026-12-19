@@ -47,10 +47,10 @@ const quotation = {
 }
 export const salesCases: ToolCase[] = []
 for (const [name, path, record] of [
-  ["opportunity", "/sales/opportunities", opportunity],
+  ["opportunity", "/commerce/opportunities", opportunity],
   [
     "order",
-    "/sales/orders",
+    "/commerce/orders",
     {
       id: crypto.randomUUID(),
       expected_revision: 0,
@@ -62,8 +62,8 @@ for (const [name, path, record] of [
       reason: "Received",
     },
   ],
-  ["quotation", "/sales/quotations", quotation],
-  ["activity", "/sales/activities", activity],
+  ["quotation", "/commerce/quotations", quotation],
+  ["activity", "/commerce/activities", activity],
 ] as const) {
   const key = crypto.randomUUID()
   salesCases.push(

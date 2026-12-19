@@ -1,4 +1,4 @@
-import { CompanyAccountProfileRenameGuardAdapter } from "@/contexts/company/profiles/infrastructure/adapters/account-profile/company-account-profile-rename-guard.adapter"
+import { CompanyAccountProfileRenameGuardAdapter } from "@/contexts/company/profile/infrastructure/adapters/account-profile/company-account-profile-rename-guard.adapter"
 
 /** 従業員に接続した Account の表示名を直接変更させない保護文を作る公開境界。 */
 export function buildCompanyAccountProfileRenameGuard(

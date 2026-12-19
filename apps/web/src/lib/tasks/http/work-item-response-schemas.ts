@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { systemWorkItemSchema } from "@/contexts/operations/tasks/domain/schemas/work/system-work-item.schema"
+import { systemWorkItemSchema } from "@/contexts/work/task/domain/schemas/work/system-work-item.schema"
 
 export const systemWorkItemResponseSchema = z.strictObject({ workItem: systemWorkItemSchema })
 export const systemWorkCommandResponseSchema = systemWorkItemResponseSchema.extend({

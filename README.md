@@ -8,7 +8,7 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 
 - `packages/core` に各contextの業務ルール、操作、Drizzleのスキーマと永続化処理をまとめています。
 - `apps/web` はHonoでHTTP API、リモートMCP、認証と人の判断に限ったページを提供します。
-- `system`、`company`、`people`、`directory`、`catalog`、`sales`、`operations`、`attendance`、`assets`、`knowledge`、`apps` は分類です。例えば従業員台帳のルールは `packages/core/src/contexts/company/workforce/domain`、評価のルールは `packages/core/src/contexts/people/reviews/domain` にあります。HTTPの入口は `apps/web/src/routes` に置きます。
+- `system`、`company`、`talent`、`attendance`、`party`、`catalog`、`commerce`、`work`、`asset`、`knowledge`、`app` は分類です。例えば従業員台帳のルールは `packages/core/src/contexts/company/workforce/domain`、評価のルールは `packages/core/src/contexts/talent/review/domain` にあります。HTTPの入口は `apps/web/src/routes` に置きます。
 - `apps/cli` はAPIに接続するコマンドです。Webのルート型を利用します。
 
 ## 機能を選ぶ
@@ -40,12 +40,12 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 
 分類整理前のURLを直接呼ぶ場合は、以下の接頭辞を変更してください。MCPツール名、CLIのコマンド名、機能キー、保存済みのIDと版は変わりません。
 
-| 旧URL                  | 現在のURL                  | 機能キー             |
-| ---------------------- | -------------------------- | -------------------- |
-| `/api/company/reviews` | `/api/people/reviews`      | `performance-review` |
-| `/api/sales/customers` | `/api/directory/customers` | `customer`           |
-| `/api/sales/offerings` | `/api/catalog/offerings`   | `offering`           |
-| `/api/operations/apps` | `/api/apps/collections`    | `apps`               |
+| 旧URL                  | 現在のURL                   | 機能キー             |
+| ---------------------- | --------------------------- | -------------------- |
+| `/api/company/reviews` | `/api/talent/reviews`       | `performance-review` |
+| `/api/sales/customers` | `/api/party/counterparties` | `customer`           |
+| `/api/sales/offerings` | `/api/catalog/offerings`    | `offering`           |
+| `/api/operations/apps` | `/api/app/collections`      | `apps`               |
 
 ## ローカル開発
 

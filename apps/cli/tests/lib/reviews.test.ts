@@ -48,9 +48,9 @@ test("実CLIで評価の経路・冪等キー・commandを送り、不正な入�
       ).code,
     ).toBe(0)
     expect(requests).toMatchObject([
-      { path: "/api/people/reviews/sheets", key: null },
+      { path: "/api/talent/reviews/sheets", key: null },
       {
-        path: `/api/people/reviews/sheets/${id}/commands`,
+        path: `/api/talent/reviews/sheets/${id}/commands`,
         key,
         body: { operation: "submit_goals", expected_revision: 2 },
       },

@@ -8,7 +8,7 @@ aliases:
   - 貸与品
   - 棚卸し
 layer: business
-context: assets/inventory
+context: asset/equipment
 status: 実装済
 decision: 決定
 risk: 低

@@ -1,5 +1,5 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { InitialAccountProfileStatementAdapter } from "@/contexts/company/profiles/infrastructure/adapters/account-profile/initial-account-profile-statement.adapter"
+import { InitialAccountProfileStatementAdapter } from "@/contexts/company/profile/infrastructure/adapters/account-profile/initial-account-profile-statement.adapter"
 import { FindRegisteredEmployeeByOperationAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/find-registered-employee-by-operation.adapter"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { expect, test } from "vitest"

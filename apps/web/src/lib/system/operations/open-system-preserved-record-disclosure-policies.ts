@@ -1,4 +1,4 @@
-import { PreservedRecordDisclosurePolicyRepository } from "@/contexts/system/records/infrastructure/repositories/records/preserved-record-disclosure-policy.repository"
+import { PreservedRecordDisclosurePolicyRepository } from "@/contexts/system/record/infrastructure/repositories/records/preserved-record-disclosure-policy.repository"
 
 /** 保全記録の開示設定と監査を同時に扱う保存口を開く。 */
 export function openSystemPreservedRecordDisclosurePolicies(

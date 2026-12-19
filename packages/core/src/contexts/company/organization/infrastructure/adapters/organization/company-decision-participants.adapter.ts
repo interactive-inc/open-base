@@ -1,5 +1,5 @@
 import { openEmployeeAccess } from "@/contexts/company/workforce/interface/operations/open-employee-access"
-import { openCompanyAccountEmployeeLinksRead } from "@/contexts/company/profiles/interface/operations/open-company-account-employee-links-read"
+import { openCompanyAccountEmployeeLinksRead } from "@/contexts/company/profile/interface/operations/open-company-account-employee-links-read"
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
 import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
 import type { CompanyGovernanceAuthorityCandidate } from "@/contexts/company/organization/domain/policies/company-governance-authority.policy"

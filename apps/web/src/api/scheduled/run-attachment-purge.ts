@@ -1,6 +1,6 @@
 import { openSystemAttachmentObjects } from "@/lib/system/operations/open-system-attachment-objects"
 import { openSystemAttachments } from "@/lib/system/operations/open-system-attachments"
-import { UNLINKED_ATTACHMENT_RETENTION_MILLISECONDS } from "@/contexts/system/attachments/domain/catalogs/attachments/unlinked-attachment-retention.catalog"
+import { UNLINKED_ATTACHMENT_RETENTION_MILLISECONDS } from "@/contexts/system/attachment/domain/catalogs/attachments/unlinked-attachment-retention.catalog"
 import { openSystemAttachmentDatabase } from "@/lib/system/operations/open-system-attachment-database"
 import type { Bindings } from "@/bindings"
 

@@ -1,6 +1,6 @@
-import { RecordRetirementVerificationPlanEntity } from "@/contexts/system/records/domain/entities/record-retirement-verification-plan.entity"
-import { RecordRetirementVerificationReceiptEntity } from "@/contexts/system/records/domain/entities/record-retirement-verification-receipt.entity"
-import { RecordCoveragePageEntity } from "@/contexts/system/records/domain/entities/record-coverage-page.entity"
+import { RecordRetirementVerificationPlanEntity } from "@/contexts/system/record/domain/entities/record-retirement-verification-plan.entity"
+import { RecordRetirementVerificationReceiptEntity } from "@/contexts/system/record/domain/entities/record-retirement-verification-receipt.entity"
+import { RecordCoveragePageEntity } from "@/contexts/system/record/domain/entities/record-coverage-page.entity"
 
 export async function createRetirementDecisionProposal() {
   const freezeId = crypto.randomUUID()

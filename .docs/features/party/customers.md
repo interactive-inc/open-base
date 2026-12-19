@@ -7,7 +7,7 @@ aliases:
   - 仕入先
   - 取引先台帳
 layer: business
-context: directory/customers
+context: party/counterparty
 status: 実装済
 decision: 決定
 risk: 中

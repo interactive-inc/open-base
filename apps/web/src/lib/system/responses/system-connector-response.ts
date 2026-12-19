@@ -1,4 +1,4 @@
-import type { SystemConnectorEntity } from "@/contexts/system/integrations/domain/entities/system-connector.entity"
+import type { SystemConnectorEntity } from "@/contexts/system/integration/domain/entities/system-connector.entity"
 
 export function systemConnectorResponse(connector: SystemConnectorEntity) {
   return {

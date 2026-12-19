@@ -1,11 +1,11 @@
 /** /system/connectors */
 import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
 import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { CreateSystemConnector } from "@/contexts/system/integrations/application/integration/create-system-connector"
-import { SystemConnectorEntity } from "@/contexts/system/integrations/domain/entities/system-connector.entity"
+import { CreateSystemConnector } from "@/contexts/system/integration/application/integration/create-system-connector"
+import { SystemConnectorEntity } from "@/contexts/system/integration/domain/entities/system-connector.entity"
 import { StableSystemAuditJsonValue } from "@/contexts/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { SystemAuditEventRepository } from "@/contexts/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
-import { SystemConnectorRepository } from "@/contexts/system/integrations/infrastructure/repositories/integration/system-connector.repository"
+import { SystemConnectorRepository } from "@/contexts/system/integration/infrastructure/repositories/integration/system-connector.repository"
 import { authorizeSystemOperation } from "@/lib/system/authorization/authorize-system-operation"
 import {
   SystemForbiddenError,

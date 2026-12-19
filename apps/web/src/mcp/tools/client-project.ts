@@ -4,7 +4,7 @@ import { apiRequest } from "@/mcp/lib/api-client"
 import {
   clientProjectCommandSchema,
   recordKinds,
-} from "@/contexts/operations/projects/domain/client-project-command"
+} from "@/contexts/work/project/domain/client-project-command"
 
 export function registerClientProjectTools(server: McpServer) {
   server.tool(
@@ -24,7 +24,7 @@ export function registerClientProjectTools(server: McpServer) {
       content: [
         {
           type: "text" as const,
-          text: JSON.stringify(await apiRequest("/operations/projects", { query })),
+          text: JSON.stringify(await apiRequest("/work/projects", { query })),
         },
       ],
     }),
@@ -41,7 +41,7 @@ export function registerClientProjectTools(server: McpServer) {
         {
           type: "text" as const,
           text: JSON.stringify(
-            await apiRequest("/operations/projects", {
+            await apiRequest("/work/projects", {
               method: "POST",
               json: record,
               idempotencyKey: idempotency_key,

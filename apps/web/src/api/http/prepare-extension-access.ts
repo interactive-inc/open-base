@@ -1,5 +1,5 @@
-import { currentCustomerExtensions } from "@/contexts/directory/customers/interface/queries/current-customer-extensions"
-import { currentOfferingExtensions } from "@/contexts/catalog/offerings/interface/queries/current-offering-extensions"
+import { currentCustomerExtensions } from "@/contexts/party/counterparty/interface/queries/current-customer-extensions"
+import { currentOfferingExtensions } from "@/contexts/catalog/offering/interface/queries/current-offering-extensions"
 import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"

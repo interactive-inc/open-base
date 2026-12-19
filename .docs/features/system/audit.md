@@ -8,7 +8,7 @@ aliases:
   - 保全
   - 添付
 layer: system
-context: system/audit, system/records, system/attachments
+context: system/audit, system/record, system/attachment
 status: 実装済
 decision: 決定
 risk: 重大

@@ -1,7 +1,7 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { createSystemAttachmentTestDatabase } from "@system/test/create-system-attachment-test-database.test-support"
-import { PreparePreservedRecordDossierAuthorizationAdapter } from "@/contexts/system/records/infrastructure/adapters/records/prepare-preserved-record-dossier-authorization.adapter"
+import { PreparePreservedRecordDossierAuthorizationAdapter } from "@/contexts/system/record/infrastructure/adapters/records/prepare-preserved-record-dossier-authorization.adapter"
 import { SystemAuditDisclosurePolicyRepository } from "@/contexts/system/audit/infrastructure/repositories/audit/system-audit-disclosure-policy.repository"
 import { SystemAuditDisclosurePolicyEntity } from "@/contexts/system/audit/domain/entities/system-audit-disclosure-policy.entity"
 import { auditDisclosureFieldSchema } from "@/contexts/system/audit/domain/schemas/audit/system-audit-disclosure-policy.schema"

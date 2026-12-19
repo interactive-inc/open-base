@@ -25,14 +25,14 @@ export function registerTaskTools(server: McpServer) {
     description: "List work items I participate in or administer. Continue with after.",
     annotations: readOnly,
     input: { after: z.uuid().optional(), limit: z.number().int().min(1).max(50).optional() },
-    request: (query) => ({ path: "/operations/tasks", query }),
+    request: (query) => ({ path: "/work/tasks", query }),
   })
   registerApiTool(server, {
     name: "tasks_show",
     description: "Read the latest revision of a work item, including its result and handover.",
     annotations: readOnly,
     input: { id: workItemId },
-    request: ({ id }) => ({ path: `/operations/tasks/${segment(id)}` }),
+    request: ({ id }) => ({ path: `/work/tasks/${segment(id)}` }),
   })
   registerApiTool(server, {
     name: "tasks_history",
@@ -43,7 +43,7 @@ export function registerTaskTools(server: McpServer) {
       after: z.number().int().nonnegative().optional(),
       limit: z.number().int().min(1).max(50).optional(),
     },
-    request: ({ id, ...query }) => ({ path: `/operations/tasks/${segment(id)}/history`, query }),
+    request: ({ id, ...query }) => ({ path: `/work/tasks/${segment(id)}/history`, query }),
   })
   registerApiTool(server, {
     name: "tasks_evidence",
@@ -56,7 +56,7 @@ export function registerTaskTools(server: McpServer) {
       output_path: outputPath,
     },
     request: ({ id, attachment_id, output_path }) => ({
-      path: `/operations/tasks/${segment(id)}/evidence/${segment(attachment_id)}`,
+      path: `/work/tasks/${segment(id)}/evidence/${segment(attachment_id)}`,
       outputPath: output_path,
     }),
   })
@@ -75,7 +75,7 @@ export function registerTaskTools(server: McpServer) {
       dueAt: z.iso.datetime().nullable(),
       previousRevisionId: z.uuid().nullable(),
     },
-    request: (body) => ({ path: "/operations/tasks", method: "POST", json: body }),
+    request: (body) => ({ path: "/work/tasks", method: "POST", json: body }),
   })
   registerApiTool(server, {
     name: "tasks_accept",
@@ -83,7 +83,7 @@ export function registerTaskTools(server: McpServer) {
     annotations: write,
     input: { id: workItemId, ...command },
     request: ({ id, ...body }) => ({
-      path: `/operations/tasks/${segment(id)}/accept`,
+      path: `/work/tasks/${segment(id)}/accept`,
       method: "POST",
       json: body,
     }),
@@ -103,7 +103,7 @@ export function registerTaskTools(server: McpServer) {
       }),
     },
     request: ({ id, ...body }) => ({
-      path: `/operations/tasks/${segment(id)}/results`,
+      path: `/work/tasks/${segment(id)}/results`,
       method: "POST",
       json: body,
     }),
@@ -132,7 +132,7 @@ export function registerTaskTools(server: McpServer) {
         step_up_token: stepUpToken,
       },
       request: ({ id, step_up_token, ...body }) => ({
-        path: `/operations/tasks/${segment(id)}/${action}`,
+        path: `/work/tasks/${segment(id)}/${action}`,
         method: "POST",
         json: body,
         stepUpToken: step_up_token,
@@ -145,7 +145,7 @@ export function registerTaskTools(server: McpServer) {
     annotations: write,
     input: { id: workItemId, ...command, toAccountId: z.uuid(), step_up_token: stepUpToken },
     request: ({ id, step_up_token, ...body }) => ({
-      path: `/operations/tasks/${segment(id)}/handovers`,
+      path: `/work/tasks/${segment(id)}/handovers`,
       method: "POST",
       json: body,
       stepUpToken: step_up_token,
@@ -161,7 +161,7 @@ export function registerTaskTools(server: McpServer) {
       annotations: write,
       input: { id: workItemId, ...command, handoverId: z.uuid(), step_up_token: stepUpToken },
       request: ({ id, step_up_token, ...body }) => ({
-        path: `/operations/tasks/${segment(id)}/${path}`,
+        path: `/work/tasks/${segment(id)}/${path}`,
         method: "POST",
         json: body,
         stepUpToken: step_up_token,
@@ -174,7 +174,7 @@ export function registerTaskTools(server: McpServer) {
     annotations: destructive,
     input: { id: workItemId, ...command, step_up_token: stepUpToken },
     request: ({ id, step_up_token, ...body }) => ({
-      path: `/operations/tasks/${segment(id)}/cancel`,
+      path: `/work/tasks/${segment(id)}/cancel`,
       method: "POST",
       json: body,
       stepUpToken: step_up_token,

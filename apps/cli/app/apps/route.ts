@@ -29,7 +29,7 @@ export default factory.createHandlers(
     const stepUpToken = input["step-up"]
     const sensitive = result.data === "grants" || result.data === "exceptions"
     if (sensitive !== !!stepUpToken) throw new UsageError(help)
-    const path = result.data === "change" ? "/apps/collections" : "/apps/collections/" + result.data
+    const path = result.data === "change" ? "/app/collections" : "/app/collections/" + result.data
     const json = await readJsonObjectFile(input.data)
     return c.text(JSON.stringify(await api(path, { method: "POST", json, stepUpToken }), null, 2))
   },

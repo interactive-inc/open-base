@@ -1,8 +1,8 @@
-import { UpdateCompanyAccountProfile } from "@/contexts/company/profiles/application/account-profile/update-company-account-profile"
-import { CompanyAccountProfileRepository } from "@/contexts/company/profiles/infrastructure/repositories/account-profile/company-account-profile.repository"
+import { UpdateCompanyAccountProfile } from "@/contexts/company/profile/application/account-profile/update-company-account-profile"
+import { CompanyAccountProfileRepository } from "@/contexts/company/profile/infrastructure/repositories/account-profile/company-account-profile.repository"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { describe, expect, test } from "vitest"
-import { CompanyAccountNameManagedByEmployeeError } from "@/contexts/company/profiles/domain/errors"
+import { CompanyAccountNameManagedByEmployeeError } from "@/contexts/company/profile/domain/errors"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
 
 const schemaSql = `

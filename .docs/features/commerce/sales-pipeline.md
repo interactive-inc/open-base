@@ -8,7 +8,7 @@ aliases:
   - 営業活動
   - リード
 layer: business
-context: sales/opportunities, sales/activities
+context: commerce/opportunity, commerce/activity
 status: 実装済
 decision: 決定
 risk: 低

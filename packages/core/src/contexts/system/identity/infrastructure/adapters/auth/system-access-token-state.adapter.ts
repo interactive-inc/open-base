@@ -8,7 +8,7 @@ import {
 } from "@/contexts/system/identity/domain/policies/account-session.policy"
 import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 import { systemAccounts } from "@/database/schema/system/identity/system-core"
-import { connectorStatuses } from "@/contexts/system/integrations/interface/queries/connector-statuses"
+import { connectorStatuses } from "@/contexts/system/integration/interface/queries/connector-statuses"
 import {
   systemMachineCredentials,
   systemPrincipals,

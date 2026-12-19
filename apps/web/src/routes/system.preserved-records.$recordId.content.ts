@@ -1,14 +1,14 @@
-import { AttachmentRecordContentValue } from "@/contexts/system/records/domain/values/records/attachment-record-content.value"
-import { ATTACHMENT_RECORD_FORMAT_ID } from "@/contexts/system/attachments/domain/catalogs/records/attachment-record-format.catalog"
-import { DisclosePreservedRecordPersistenceAdapter } from "@/contexts/system/records/infrastructure/adapters/records/disclose-preserved-record-persistence.adapter"
+import { AttachmentRecordContentValue } from "@/contexts/system/record/domain/values/records/attachment-record-content.value"
+import { ATTACHMENT_RECORD_FORMAT_ID } from "@/contexts/system/attachment/domain/catalogs/records/attachment-record-format.catalog"
+import { DisclosePreservedRecordPersistenceAdapter } from "@/contexts/system/record/infrastructure/adapters/records/disclose-preserved-record-persistence.adapter"
 import { toBase64 } from "@/lib/crypto/to-base64"
 import { z } from "zod"
 import { zValidator } from "@hono/zod-validator"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { preparePreservedRecordReadAuthorization } from "@/lib/system/authorization/prepare-preserved-record-read-authorization"
-import { DisclosePreservedRecordContent } from "@/contexts/system/records/application/records/disclose-preserved-record-content"
-import { PreservedRecordDisclosureDeniedError } from "@/contexts/system/records/domain/errors"
+import { DisclosePreservedRecordContent } from "@/contexts/system/record/application/records/disclose-preserved-record-content"
+import { PreservedRecordDisclosureDeniedError } from "@/contexts/system/record/domain/errors"
 import {
   SystemForbiddenError,
   SystemPreservedRecordNotAttachmentError,

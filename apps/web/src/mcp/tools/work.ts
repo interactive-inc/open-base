@@ -7,7 +7,7 @@ import {
   executionQuery,
   executionInput,
   workSlug,
-} from "@/contexts/operations/work/domain/work-input"
+} from "@/contexts/work/routine/domain/work-input"
 
 export function registerWorkExecutionTools(server: McpServer) {
   server.tool(
@@ -19,7 +19,7 @@ export function registerWorkExecutionTools(server: McpServer) {
         {
           type: "text" as const,
           text: JSON.stringify(
-            await apiRequest("/operations/work/runs", {
+            await apiRequest("/work/routines/runs", {
               method: "POST",
               json: execution,
             }),
@@ -36,7 +36,7 @@ export function registerWorkExecutionTools(server: McpServer) {
       content: [
         {
           type: "text" as const,
-          text: JSON.stringify(await apiRequest("/operations/work/definitions", { query })),
+          text: JSON.stringify(await apiRequest("/work/routines/definitions", { query })),
         },
       ],
     }),
@@ -50,7 +50,7 @@ export function registerWorkExecutionTools(server: McpServer) {
         {
           type: "text" as const,
           text: JSON.stringify(
-            await apiRequest("/operations/work/definitions", { method: "POST", json: definition }),
+            await apiRequest("/work/routines/definitions", { method: "POST", json: definition }),
           ),
         },
       ],
@@ -64,7 +64,7 @@ export function registerWorkExecutionTools(server: McpServer) {
       content: [
         {
           type: "text" as const,
-          text: JSON.stringify(await apiRequest("/operations/work/runs", { query })),
+          text: JSON.stringify(await apiRequest("/work/routines/runs", { query })),
         },
       ],
     }),
@@ -85,7 +85,7 @@ export function registerWorkExecutionTools(server: McpServer) {
         {
           type: "text" as const,
           text: JSON.stringify(
-            await apiRequest(`/operations/work/definitions/${encodeURIComponent(slug)}`, {
+            await apiRequest(`/work/routines/definitions/${encodeURIComponent(slug)}`, {
               method: "DELETE",
               query: { expected_revision },
             }),

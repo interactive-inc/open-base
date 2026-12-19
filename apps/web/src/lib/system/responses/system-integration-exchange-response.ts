@@ -1,4 +1,4 @@
-import type { IntegrationExchangeEntity } from "@/contexts/system/integrations/domain/entities/integration-exchange.entity"
+import type { IntegrationExchangeEntity } from "@/contexts/system/integration/domain/entities/integration-exchange.entity"
 
 export function systemIntegrationExchangeResponse(exchange: IntegrationExchangeEntity) {
   return {

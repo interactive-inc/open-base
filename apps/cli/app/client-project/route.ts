@@ -28,7 +28,7 @@ export default factory.createHandlers(
     const flags = c.req.valid("json")
     const operation = c.req.param("operation")
     const kind = c.req.param("kind")
-    const path = "/operations/projects"
+    const path = "/work/projects"
     if (flags.help || operation === undefined) return c.text(help)
     if (operation === "save" && flags.data && flags["idempotency-key"] && kind === undefined) {
       const json = await readJsonObjectFile(flags.data)

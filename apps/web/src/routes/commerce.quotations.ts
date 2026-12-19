@@ -1,0 +1,45 @@
+import { saveQuotation } from "@/contexts/commerce/quotation/application/save-quotation"
+import { zValidator } from "@hono/zod-validator"
+import { createFactory } from "hono/factory"
+import { HTTPException } from "hono/http-exception"
+import { z } from "zod"
+import type { HonoEnv } from "@/bindings"
+import { verifyBearer } from "@/api/http/verify-bearer"
+import { prepareSalesActor } from "@/api/http/prepare-sales-actor"
+import { quotationCommandSchema } from "@/contexts/commerce/quotation/domain/quotation-command"
+import { QuotationRepository } from "@/contexts/commerce/quotation/infrastructure/repositories/quotation.repository"
+import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
+
+const factory = createFactory<HonoEnv>()
+
+// @authorization permission - 在籍と見積台帳の参照権限を検査する
+export const GET = factory.createHandlers(
+  verifyBearer,
+  zValidator("query", catalogQuerySchema),
+  async (c) => {
+    const actor = await prepareSalesActor(c, "quotation:read")
+    const repository = new QuotationRepository(actor)
+    const query = c.req.valid("query")
+    const data = await repository.list(query)
+    return c.json({
+      data,
+      next_offset: data.length === query.limit ? query.offset + query.limit : null,
+    })
+  },
+)
+
+// @authorization permission - 在籍と見積台帳の変更権限を検査する
+export const POST = factory.createHandlers(
+  verifyBearer,
+  zValidator("json", quotationCommandSchema),
+  async (c) => {
+    const command = c.req.valid("json")
+    const key = z.uuid().safeParse(c.req.header("idempotency-key"))
+    if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    const actor = await prepareSalesActor(c, "quotation:write")
+    const repository = new QuotationRepository(actor)
+    const result = await saveQuotation(repository, command, key.data, actor.requireQuotation)
+    if (typeof result === "string") throw new HTTPException(409, { message: result })
+    return c.json(result)
+  },
+)

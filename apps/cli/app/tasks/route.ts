@@ -76,7 +76,7 @@ export default factory.createHandlers(
       throw new UsageError("作業のUUIDを指定してください")
     if ((name === "list" || name === "create") && id !== undefined)
       throw new UsageError("この操作にpathのidは指定できません")
-    const base = "/operations/tasks"
+    const base = "/work/tasks"
     if (name === "list" || name === "show" || name === "history") {
       if (
         input.data !== undefined ||
@@ -115,7 +115,7 @@ export default factory.createHandlers(
       )
         throw new UsageError("証拠は --attachment-id と --output を指定してください")
       const client = await createClient()
-      const response = await client.operations.tasks[":task"].evidence[":attachmentId"].$get({
+      const response = await client.work.tasks[":task"].evidence[":attachmentId"].$get({
         param: { task: id ?? "", attachmentId: input["attachment-id"] },
       })
       if (!response.ok) throw new ApiError(response.status, "証拠の取得に失敗しました")

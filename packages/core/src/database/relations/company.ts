@@ -1,7 +1,7 @@
 import { relations } from "drizzle-orm"
-import { companyAccountProfiles } from "@/database/schema/company/profiles/profiles"
+import { companyAccountProfiles } from "@/database/schema/company/profile/profiles"
 import { companyOrganizations } from "@/database/schema/company/ledger/journal"
-import { accountEmployeeLinks } from "@/database/schema/company/profiles/account-employee-links"
+import { accountEmployeeLinks } from "@/database/schema/company/profile/account-employee-links"
 import { employees } from "@/database/schema/company/workforce/employee"
 import { employmentAttributes, employments } from "@/database/schema/company/employment/employment"
 import {

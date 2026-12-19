@@ -1,4 +1,4 @@
-import { SystemAttachmentError } from "@/contexts/system/attachments/domain/errors"
+import { SystemAttachmentError } from "@/contexts/system/attachment/domain/errors"
 import { SystemHumanOperationAuthorizationAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-human-operation-authorization.adapter"
 import type { SystemHTTPExceptionProps } from "@/lib/system/errors"
 

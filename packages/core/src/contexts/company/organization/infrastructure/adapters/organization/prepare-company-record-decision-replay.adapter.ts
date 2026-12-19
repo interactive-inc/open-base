@@ -1,7 +1,7 @@
 import { openSystemProposals } from "@/contexts/system/workflow/interface/operations/open-system-proposals"
 import { openCompanyEmployeeDirectory } from "@/contexts/company/workforce/interface/operations/open-company-employee-directory"
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import type { RecordRetirementDecisionContext } from "@/contexts/system/records/configuration/record-retirement-decision-context"
+import type { RecordRetirementDecisionContext } from "@/contexts/system/record/configuration/record-retirement-decision-context"
 import { CompanyForbiddenError } from "@/contexts/company/ledger/domain/errors"
 import { parseCompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/parse-company-procedure-decision.policy"
 import { CompanyAuthoritySnapshotGuardAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-authority-snapshot-guard.adapter"

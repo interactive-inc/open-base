@@ -1,4 +1,4 @@
-import { CompanyAccountDisplayNameProjectionAdapter } from "@/contexts/company/profiles/infrastructure/adapters/account-profile/company-account-display-name-projection.adapter"
+import { CompanyAccountDisplayNameProjectionAdapter } from "@/contexts/company/profile/infrastructure/adapters/account-profile/company-account-display-name-projection.adapter"
 
 /** Account の表示名を会社の正本から読む式を作る公開境界。 */
 export function projectCompanyAccountDisplayName(

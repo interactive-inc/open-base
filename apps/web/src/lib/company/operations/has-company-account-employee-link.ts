@@ -1,4 +1,4 @@
-import { accountEmployeeLinks } from "@/database/schema/company/profiles/account-employee-links"
+import { accountEmployeeLinks } from "@/database/schema/company/profile/account-employee-links"
 import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 import { eq } from "drizzle-orm"
 import type { DrizzleD1Database } from "drizzle-orm/d1"

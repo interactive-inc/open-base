@@ -1,12 +1,12 @@
 /** /company/account-employee-links */
-import { AccountLinkChangeRepository } from "@/contexts/company/profiles/infrastructure/repositories/account-link-change.repository"
+import { AccountLinkChangeRepository } from "@/contexts/company/profile/infrastructure/repositories/account-link-change.repository"
 import { openCompanyLedger } from "@/contexts/company/organization/interface/operations/open-company-ledger"
 import { openCompanyResources } from "@/contexts/company/ledger/interface/operations/open-company-resources"
 import { canReadCompanyResource } from "@/lib/company/operations/company-resource-read-permission"
 import { resolveCompanyRecordedAt } from "@/lib/company/request-environment/resolve-company-recorded-at"
-import { CreateAccountEmployeeLinks } from "@/contexts/company/profiles/application/account-employee-links/create-account-employee-links"
-import { DeleteAccountEmployeeLinks } from "@/contexts/company/profiles/application/account-employee-links/delete-account-employee-links"
-import { UpdateAccountEmployeeLinks } from "@/contexts/company/profiles/application/account-employee-links/update-account-employee-links"
+import { CreateAccountEmployeeLinks } from "@/contexts/company/profile/application/account-employee-links/create-account-employee-links"
+import { DeleteAccountEmployeeLinks } from "@/contexts/company/profile/application/account-employee-links/delete-account-employee-links"
+import { UpdateAccountEmployeeLinks } from "@/contexts/company/profile/application/account-employee-links/update-account-employee-links"
 import {
   CompanyResourceValidationError,
   CompanySnapshotRevisionError,

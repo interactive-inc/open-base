@@ -52,11 +52,11 @@ test("CLI sends definition updates and execution filters to their respective API
       0,
     )
     expect(requests).toEqual([
-      { path: "/api/operations/work/definitions", query: "", body: definition },
-      { path: "/api/operations/work/runs", query: "?slug=example-follow-up", body: null },
-      { path: "/api/operations/work/runs", query: "", body: report },
+      { path: "/api/work/routines/definitions", query: "", body: definition },
+      { path: "/api/work/routines/runs", query: "?slug=example-follow-up", body: null },
+      { path: "/api/work/routines/runs", query: "", body: report },
       {
-        path: "/api/operations/work/definitions/example-follow-up",
+        path: "/api/work/routines/definitions/example-follow-up",
         query: "?expected_revision=2",
         body: null,
       },

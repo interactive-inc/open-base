@@ -3,13 +3,13 @@ import { describe, expect, vi, test } from "vitest"
 import { createExternalIdentityImportTestContext } from "@/lib/company/test/external-identity-import.test-support"
 import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
 import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import type { ExternalIdentityImportInput } from "@/contexts/company/profiles/domain/entities/external-identity-import.entity"
+import type { ExternalIdentityImportInput } from "@/contexts/company/profile/domain/entities/external-identity-import.entity"
 import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { CompanyAccountEmployeeLinksReadAdapter } from "@/contexts/company/profiles/infrastructure/adapters/workforce/company-account-employee-links-read.adapter"
+import { CompanyAccountEmployeeLinksReadAdapter } from "@/contexts/company/profile/infrastructure/adapters/workforce/company-account-employee-links-read.adapter"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
-import { ApplyExternalIdentities } from "@/contexts/company/profiles/application/external-identities/apply-external-identities"
-import { ExternalIdentityImportRepository } from "@/contexts/company/profiles/infrastructure/repositories/external-identities/external-identity-import.repository"
-import { SystemIdentityAttachmentAdapter } from "@/contexts/system/attachments/infrastructure/adapters/identity/system-identity-attachment.adapter"
+import { ApplyExternalIdentities } from "@/contexts/company/profile/application/external-identities/apply-external-identities"
+import { ExternalIdentityImportRepository } from "@/contexts/company/profile/infrastructure/repositories/external-identities/external-identity-import.repository"
+import { SystemIdentityAttachmentAdapter } from "@/contexts/system/attachment/infrastructure/adapters/identity/system-identity-attachment.adapter"
 
 function update(
   input: ExternalIdentityImportInput,

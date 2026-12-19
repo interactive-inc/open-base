@@ -6,18 +6,18 @@ import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { SystemHTTPException } from "@/lib/system/errors"
 import { AccessTokenService } from "@/contexts/system/identity/lib/auth/access-token-service"
 import { SYSTEM_ACCESS_TOKEN_PROFILE } from "@/contexts/system/identity/lib/auth/system-access-token-profile"
-import { POST as CREATE, GET as LIST } from "@/routes/operations.tasks"
-import { GET as DETAIL } from "@/routes/operations.tasks.$task"
-import { GET as HISTORY } from "@/routes/operations.tasks.$task.history"
-import { GET as EVIDENCE } from "@/routes/operations.tasks.$task.evidence.$attachmentId"
-import { POST as ACCEPT } from "@/routes/operations.tasks.$task.accept"
-import { POST as SUBMIT } from "@/routes/operations.tasks.$task.results"
-import { POST as APPROVE } from "@/routes/operations.tasks.$task.approve"
-import { POST as RETURN } from "@/routes/operations.tasks.$task.return"
-import { POST as HANDOVER } from "@/routes/operations.tasks.$task.handovers"
-import { POST as RECEIVE } from "@/routes/operations.tasks.$task.handovers.accept"
-import { POST as DECLINE } from "@/routes/operations.tasks.$task.handovers.decline"
-import { POST as CANCEL } from "@/routes/operations.tasks.$task.cancel"
+import { POST as CREATE, GET as LIST } from "@/routes/work.tasks"
+import { GET as DETAIL } from "@/routes/work.tasks.$task"
+import { GET as HISTORY } from "@/routes/work.tasks.$task.history"
+import { GET as EVIDENCE } from "@/routes/work.tasks.$task.evidence.$attachmentId"
+import { POST as ACCEPT } from "@/routes/work.tasks.$task.accept"
+import { POST as SUBMIT } from "@/routes/work.tasks.$task.results"
+import { POST as APPROVE } from "@/routes/work.tasks.$task.approve"
+import { POST as RETURN } from "@/routes/work.tasks.$task.return"
+import { POST as HANDOVER } from "@/routes/work.tasks.$task.handovers"
+import { POST as RECEIVE } from "@/routes/work.tasks.$task.handovers.accept"
+import { POST as DECLINE } from "@/routes/work.tasks.$task.handovers.decline"
+import { POST as CANCEL } from "@/routes/work.tasks.$task.cancel"
 import { POST as UPLOAD } from "@/routes/system.attachments"
 import {
   systemWorkCommandResponseSchema,
@@ -44,19 +44,19 @@ async function fixture() {
         ? c.json({ error: error.code }, error.status)
         : c.json({ error: "internal" }, 500),
     )
-    .post("/operations/tasks", ...CREATE)
-    .get("/operations/tasks", ...LIST)
-    .get("/operations/tasks/:task", ...DETAIL)
-    .get("/operations/tasks/:task/history", ...HISTORY)
-    .get("/operations/tasks/:task/evidence/:attachmentId", ...EVIDENCE)
-    .post("/operations/tasks/:task/accept", ...ACCEPT)
-    .post("/operations/tasks/:task/results", ...SUBMIT)
-    .post("/operations/tasks/:task/approve", ...APPROVE)
-    .post("/operations/tasks/:task/return", ...RETURN)
-    .post("/operations/tasks/:task/handovers", ...HANDOVER)
-    .post("/operations/tasks/:task/handovers/accept", ...RECEIVE)
-    .post("/operations/tasks/:task/handovers/decline", ...DECLINE)
-    .post("/operations/tasks/:task/cancel", ...CANCEL)
+    .post("/work/tasks", ...CREATE)
+    .get("/work/tasks", ...LIST)
+    .get("/work/tasks/:task", ...DETAIL)
+    .get("/work/tasks/:task/history", ...HISTORY)
+    .get("/work/tasks/:task/evidence/:attachmentId", ...EVIDENCE)
+    .post("/work/tasks/:task/accept", ...ACCEPT)
+    .post("/work/tasks/:task/results", ...SUBMIT)
+    .post("/work/tasks/:task/approve", ...APPROVE)
+    .post("/work/tasks/:task/return", ...RETURN)
+    .post("/work/tasks/:task/handovers", ...HANDOVER)
+    .post("/work/tasks/:task/handovers/accept", ...RECEIVE)
+    .post("/work/tasks/:task/handovers/decline", ...DECLINE)
+    .post("/work/tasks/:task/cancel", ...CANCEL)
     .post("/system/attachments", ...UPLOAD)
   const headers = new Map<string, Record<string, string>>()
   for (const account of [
@@ -117,7 +117,7 @@ async function fixture() {
     return { commandId: crypto.randomUUID(), expectedRevision, reason: "確認した", ...extra }
   }
   async function create() {
-    const response = await post("/operations/tasks", command)
+    const response = await post("/work/tasks", command)
     expect(response.status).toBe(201)
     return systemWorkCommandResponseSchema.parse(await response.json()).workItem
   }
@@ -126,14 +126,14 @@ async function fixture() {
     expect(
       (
         await post(
-          `/operations/tasks/${command.id}/accept`,
+          `/work/tasks/${command.id}/accept`,
           operation(1),
           "caf47224-b967-45fd-85b2-8d67e7bdd8c9",
         )
       ).status,
     ).toBe(201)
     const response = await post(
-      `/operations/tasks/${command.id}/results`,
+      `/work/tasks/${command.id}/results`,
       operation(2, { result: { summary: "確認用の成果", evidence } }),
       "caf47224-b967-45fd-85b2-8d67e7bdd8c9",
     )
@@ -146,18 +146,18 @@ async function fixture() {
 test("APIは同時再送を一件に集約し、別の内容・別のactor・旧版を拒否する", async () => {
   const f = await fixture()
   const responses = await Promise.all([
-    f.post("/operations/tasks", f.command),
-    f.post("/operations/tasks", f.command),
+    f.post("/work/tasks", f.command),
+    f.post("/work/tasks", f.command),
   ])
   expect(responses.map((r) => r.status).toSorted((left, right) => left - right)).toEqual([200, 201])
-  expect((await f.post("/operations/tasks", { ...f.command, title: "別内容" })).status).toBe(409)
+  expect((await f.post("/work/tasks", { ...f.command, title: "別内容" })).status).toBe(409)
   expect(
-    (await f.post("/operations/tasks", f.command, "28689052-c77f-42e5-8f85-1b461d9f5514")).status,
+    (await f.post("/work/tasks", f.command, "28689052-c77f-42e5-8f85-1b461d9f5514")).status,
   ).toBe(409)
   expect(
     (
       await f.post(
-        `/operations/tasks/${f.command.id}/accept`,
+        `/work/tasks/${f.command.id}/accept`,
         f.operation(1),
         "28689052-c77f-42e5-8f85-1b461d9f5514",
       )
@@ -165,12 +165,12 @@ test("APIは同時再送を一件に集約し、別の内容・別のactor・旧
   ).toBe(404)
   const competing = await Promise.all([
     f.post(
-      `/operations/tasks/${f.command.id}/accept`,
+      `/work/tasks/${f.command.id}/accept`,
       f.operation(1),
       "caf47224-b967-45fd-85b2-8d67e7bdd8c9",
     ),
     f.post(
-      `/operations/tasks/${f.command.id}/accept`,
+      `/work/tasks/${f.command.id}/accept`,
       f.operation(1),
       "caf47224-b967-45fd-85b2-8d67e7bdd8c9",
     ),
@@ -195,7 +195,7 @@ test("AI成果を独立した人が再認証して確認し、完了後は変更
   expect(
     (
       await f.post(
-        `/operations/tasks/${f.command.id}/approve`,
+        `/work/tasks/${f.command.id}/approve`,
         approval,
         "caf47224-b967-45fd-85b2-8d67e7bdd8c9",
       )
@@ -205,34 +205,32 @@ test("AI成果を独立した人が再認証して確認し、完了後は変更
   delete plain["x-system-step-up"]
   expect(
     (
-      await f.request(`/operations/tasks/${f.command.id}/approve`, {
+      await f.request(`/work/tasks/${f.command.id}/approve`, {
         method: "POST",
         headers: plain,
         body: JSON.stringify(approval),
       })
     ).status,
   ).toBe(403)
-  const response = await f.post(`/operations/tasks/${f.command.id}/approve`, approval)
+  const response = await f.post(`/work/tasks/${f.command.id}/approve`, approval)
   expect(response.status).toBe(201)
   expect(systemWorkCommandResponseSchema.parse(await response.json()).workItem.state).toBe(
     "completed",
   )
-  expect((await f.post(`/operations/tasks/${f.command.id}/approve`, approval)).status).toBe(200)
-  expect((await f.post(`/operations/tasks/${f.command.id}/cancel`, f.operation(4))).status).toBe(
-    409,
-  )
+  expect((await f.post(`/work/tasks/${f.command.id}/approve`, approval)).status).toBe(200)
+  expect((await f.post(`/work/tasks/${f.command.id}/cancel`, f.operation(4))).status).toBe(409)
   expect(
     (
-      await f.request(`/operations/tasks/${f.command.id}`, {
+      await f.request(`/work/tasks/${f.command.id}`, {
         headers: f.headers.get("28689052-c77f-42e5-8f85-1b461d9f5514"),
       })
     ).status,
   ).toBe(404)
-  const history = await f.request(`/operations/tasks/${f.command.id}/history?limit=2`, {
+  const history = await f.request(`/work/tasks/${f.command.id}/history?limit=2`, {
     headers: f.headers.get("45712a13-6a79-4dff-b2b0-d518052d6101"),
   })
   expect(systemWorkHistoryResponseSchema.parse(await history.json()).nextRevision).toBe(2)
-  const listing = await f.request("/operations/tasks", {
+  const listing = await f.request("/work/tasks", {
     headers: f.headers.get("28689052-c77f-42e5-8f85-1b461d9f5514"),
   })
   expect(systemWorkListResponseSchema.parse(await listing.json()).workItems).toEqual([])
@@ -243,22 +241,22 @@ test("差戻しは前の成果を保持し、新しい成果の確認に古いdi
   const submitted = await f.submit()
   const oldResult = { resultId: submitted.result?.id, resultDigest: submitted.result?.digest }
   expect(
-    (await f.post(`/operations/tasks/${f.command.id}/return`, f.operation(3, oldResult))).status,
+    (await f.post(`/work/tasks/${f.command.id}/return`, f.operation(3, oldResult))).status,
   ).toBe(201)
   const response = await f.post(
-    `/operations/tasks/${f.command.id}/results`,
+    `/work/tasks/${f.command.id}/results`,
     f.operation(4, { result: { summary: "修正した成果", evidence: [] } }),
     "caf47224-b967-45fd-85b2-8d67e7bdd8c9",
   )
   expect(response.status).toBe(201)
   const updated = systemWorkCommandResponseSchema.parse(await response.json()).workItem
   expect(
-    (await f.post(`/operations/tasks/${f.command.id}/approve`, f.operation(5, oldResult))).status,
+    (await f.post(`/work/tasks/${f.command.id}/approve`, f.operation(5, oldResult))).status,
   ).toBe(409)
   expect(
     (
       await f.post(
-        `/operations/tasks/${f.command.id}/approve`,
+        `/work/tasks/${f.command.id}/approve`,
         f.operation(5, { resultId: updated.result?.id, resultDigest: updated.result?.digest }),
       )
     ).status,
@@ -269,7 +267,7 @@ test("引き継ぎ先は辞退も受領も選べ、責任と閲覧は受領時�
   const f = await fixture()
   await f.create()
   const request = await f.post(
-    `/operations/tasks/${f.command.id}/handovers`,
+    `/work/tasks/${f.command.id}/handovers`,
     f.operation(1, { toAccountId: "86bb9cb9-9f16-4b64-865d-2e7954cf484d" }),
   )
   expect(request.status).toBe(201)
@@ -277,7 +275,7 @@ test("引き継ぎ先は辞退も受領も選べ、責任と閲覧は受領時�
   expect(
     (
       await f.post(
-        `/operations/tasks/${f.command.id}/accept`,
+        `/work/tasks/${f.command.id}/accept`,
         f.operation(2),
         "caf47224-b967-45fd-85b2-8d67e7bdd8c9",
       )
@@ -286,7 +284,7 @@ test("引き継ぎ先は辞退も受領も選べ、責任と閲覧は受領時�
   expect(
     (
       await f.post(
-        `/operations/tasks/${f.command.id}/handovers/accept`,
+        `/work/tasks/${f.command.id}/handovers/accept`,
         f.operation(2, { handoverId: offered.handover?.id }),
         "28689052-c77f-42e5-8f85-1b461d9f5514",
       )
@@ -295,21 +293,21 @@ test("引き継ぎ先は辞退も受領も選べ、責任と閲覧は受領時�
   expect(
     (
       await f.post(
-        `/operations/tasks/${f.command.id}/handovers/decline`,
+        `/work/tasks/${f.command.id}/handovers/decline`,
         f.operation(2, { handoverId: offered.handover?.id }),
         "86bb9cb9-9f16-4b64-865d-2e7954cf484d",
       )
     ).status,
   ).toBe(201)
   const retry = await f.post(
-    `/operations/tasks/${f.command.id}/handovers`,
+    `/work/tasks/${f.command.id}/handovers`,
     f.operation(3, { toAccountId: "86bb9cb9-9f16-4b64-865d-2e7954cf484d" }),
   )
   const next = systemWorkCommandResponseSchema.parse(await retry.json()).workItem
   expect(
     (
       await f.post(
-        `/operations/tasks/${f.command.id}/handovers/accept`,
+        `/work/tasks/${f.command.id}/handovers/accept`,
         f.operation(4, { handoverId: next.handover?.id }),
         "86bb9cb9-9f16-4b64-865d-2e7954cf484d",
       )
@@ -317,7 +315,7 @@ test("引き継ぎ先は辞退も受領も選べ、責任と閲覧は受領時�
   ).toBe(201)
   expect(
     (
-      await f.request(`/operations/tasks/${f.command.id}/history`, {
+      await f.request(`/work/tasks/${f.command.id}/history`, {
         headers: f.headers.get("45712a13-6a79-4dff-b2b0-d518052d6101"),
       })
     ).status,
@@ -325,7 +323,7 @@ test("引き継ぎ先は辞退も受領も選べ、責任と閲覧は受領時�
   expect(
     (
       await f.post(
-        `/operations/tasks/${f.command.id}/cancel`,
+        `/work/tasks/${f.command.id}/cancel`,
         f.operation(5),
         "86bb9cb9-9f16-4b64-865d-2e7954cf484d",
       )
@@ -336,7 +334,7 @@ test("引き継ぎ先は辞退も受領も選べ、責任と閲覧は受領時�
 test("両当事者が失権した引き継ぎを管理者が復旧し、新しい人の受領まで責任を維持する", async () => {
   const f = await fixture()
   await f.create()
-  const path = `/operations/tasks/${f.command.id}/handovers`
+  const path = `/work/tasks/${f.command.id}/handovers`
   const first = await f.post(
     path,
     f.operation(1, { toAccountId: "86bb9cb9-9f16-4b64-865d-2e7954cf484d" }),
@@ -407,24 +405,23 @@ test("両当事者が失権した引き継ぎを管理者が復旧し、新し�
 
 test("未認証、主体の偽装、machine依頼、入力の余分な項目を公開APIで拒否する", async () => {
   const f = await fixture()
-  expect((await f.request("/operations/tasks")).status).toBe(401)
+  expect((await f.request("/work/tasks")).status).toBe(401)
   expect(
-    (await f.post("/operations/tasks", f.command, "caf47224-b967-45fd-85b2-8d67e7bdd8c9")).status,
+    (await f.post("/work/tasks", f.command, "caf47224-b967-45fd-85b2-8d67e7bdd8c9")).status,
   ).toBe(403)
   expect(
     (
-      await f.post("/operations/tasks", {
+      await f.post("/work/tasks", {
         ...f.command,
         actor: { accountId: "282b84eb-787d-4655-a88b-c072960fc970" },
       })
     ).status,
   ).toBe(400)
+  expect((await f.post("/work/tasks", { ...f.command, assigneeAccountId: "missing" })).status).toBe(
+    400,
+  )
   expect(
-    (await f.post("/operations/tasks", { ...f.command, assigneeAccountId: "missing" })).status,
-  ).toBe(400)
-  expect(
-    (await f.post("/operations/tasks", { ...f.command, previousRevisionId: crypto.randomUUID() }))
-      .status,
+    (await f.post("/work/tasks", { ...f.command, previousRevisionId: crypto.randomUUID() })).status,
   ).toBe(409)
   expect(
     await f.db
@@ -459,7 +456,7 @@ async function evidenceFixture() {
   )
     throw new Error("upload response invalid")
   const submitted = await f.submit([{ attachmentId: uploaded.id, sha256: uploaded.sha256 }])
-  const path = `/operations/tasks/${f.command.id}/evidence/${uploaded.id}`
+  const path = `/work/tasks/${f.command.id}/evidence/${uploaded.id}`
   return {
     ...f,
     uploaded: { id: uploaded.id, sha256: uploaded.sha256 },
@@ -511,7 +508,7 @@ test("復号中に責任・権限・添付が変わった場合は証拠を返�
         expect(
           (
             await f.post(
-              `/operations/tasks/${f.command.id}/handovers`,
+              `/work/tasks/${f.command.id}/handovers`,
               f.operation(3, { toAccountId: "86bb9cb9-9f16-4b64-865d-2e7954cf484d" }),
             )
           ).status,

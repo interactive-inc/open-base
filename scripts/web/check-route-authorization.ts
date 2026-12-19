@@ -212,7 +212,7 @@ export async function checkRouteAuthorization(): Promise<{
   // この登録の実際の例外と認証はcompany.external-identity-imports.d1.test.tsが検証する。
   const authenticatedPrefixes = Array.from(
     appBase.matchAll(
-      /\.use\(\s*["']\/(company|people)\/\*["']\s*,\s*(?:verifyBearer|companyAuthenticationMiddleware)\s*\)/g,
+      /\.use\(\s*["']\/(company|talent)\/\*["']\s*,\s*(?:verifyBearer|companyAuthenticationMiddleware)\s*\)/g,
     ),
     (match) => `/${match[1]}/`,
   )

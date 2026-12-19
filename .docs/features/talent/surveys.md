@@ -6,7 +6,7 @@ aliases:
   - アンケート
   - 社内調査
 layer: business
-context: people/surveys
+context: talent/survey
 status: 実装済
 decision: 決定
 risk: 中

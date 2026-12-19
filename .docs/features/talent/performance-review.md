@@ -7,7 +7,7 @@ aliases:
   - 評価
   - MBO
 layer: business
-context: people/reviews
+context: talent/review
 status: 実装済
 decision: 決定
 risk: 高

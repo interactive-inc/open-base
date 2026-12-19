@@ -1,5 +1,5 @@
-import { CompanyAccountProfileEntity } from "@/contexts/company/profiles/domain/entities/company-account-profile.entity"
-import { companyAccountProfiles } from "@/database/schema/company/profiles/profiles"
+import { CompanyAccountProfileEntity } from "@/contexts/company/profile/domain/entities/company-account-profile.entity"
+import { companyAccountProfiles } from "@/database/schema/company/profile/profiles"
 import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 import type { DrizzleD1Database } from "drizzle-orm/d1"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"

@@ -1,5 +1,5 @@
 import { restoreExecutionAuthorizationSnapshot } from "@/contexts/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
-import { resolveActiveSystemAccountId } from "@/contexts/company/profiles/interface/operations/resolve-active-system-account-id"
+import { resolveActiveSystemAccountId } from "@/contexts/company/profile/interface/operations/resolve-active-system-account-id"
 import { PersonnelActionCompletionPreparationAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-completion-preparation.adapter"
 import { FindPersonnelActionRequestAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/find-personnel-action-request.adapter"
 import type { CompanyPersonnelSession } from "@/contexts/company/personnel/domain/definitions/company-personnel-session.definition"

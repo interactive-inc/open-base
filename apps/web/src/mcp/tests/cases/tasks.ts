@@ -1,7 +1,7 @@
 import { ids } from "@/mcp/tests/cases/ids"
 import { stepUp, type ToolCase } from "@/mcp/tests/support/tool-cases"
 
-const item = `/operations/tasks/${ids.a}`
+const item = `/work/tasks/${ids.a}`
 const command = { commandId: ids.b, expectedRevision: 2, reason: "Proceed" }
 const reviewed = { ...command, resultId: ids.c, resultDigest: ids.digest }
 
@@ -10,7 +10,7 @@ export const workItemCases: ReadonlyArray<ToolCase> = [
     tool: "tasks_list",
     args: { limit: 10 },
     method: "GET",
-    path: "/operations/tasks",
+    path: "/work/tasks",
     query: { limit: "10" },
   },
   { tool: "tasks_show", args: { id: ids.a }, method: "GET", path: item },
@@ -43,7 +43,7 @@ export const workItemCases: ReadonlyArray<ToolCase> = [
       previousRevisionId: null,
     },
     method: "POST",
-    path: "/operations/tasks",
+    path: "/work/tasks",
     body: {
       id: ids.a,
       commandId: ids.b,

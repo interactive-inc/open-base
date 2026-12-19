@@ -1,4 +1,4 @@
-import { PreparePreservedRecordRetentionHistoryAdapter } from "@/contexts/system/records/infrastructure/adapters/records/prepare-preserved-record-retention-history.adapter"
+import { PreparePreservedRecordRetentionHistoryAdapter } from "@/contexts/system/record/infrastructure/adapters/records/prepare-preserved-record-retention-history.adapter"
 
 /** 同じ原文への全保全・解除を取得し、取得中の追加や解除を最終transactionで検知する。 */
 export function prepareSystemPreservedRecordRetentionHistory(

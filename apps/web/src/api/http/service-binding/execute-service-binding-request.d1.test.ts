@@ -197,7 +197,7 @@ describe("executeServiceBindingRequest", () => {
     const token = await tokenOf(rootSubject, serviceBindingAudience)
     const input = {
       method: "POST",
-      path: "/people/reviews/cycles",
+      path: "/talent/reviews/cycles",
       idempotencyKey: crypto.randomUUID(),
       body: {
         id: crypto.randomUUID(),
@@ -249,8 +249,8 @@ describe("executeServiceBindingRequest", () => {
     const inputs: ReadonlyArray<unknown> = [
       undefined,
       "GET /company/current-profile",
-      { method: "POST", path: "/people/reviews/cycles", idempotencyKey: "bad\r\nheader" },
-      { method: "POST", path: "/people/reviews/cycles", headers: { authorization: "forged" } },
+      { method: "POST", path: "/talent/reviews/cycles", idempotencyKey: "bad\r\nheader" },
+      { method: "POST", path: "/talent/reviews/cycles", headers: { authorization: "forged" } },
       { method: "TRACE", path: "/company/current-profile" },
       { method: "get", path: "/company/current-profile" },
       { method: "GET", path: "https://example.com/company/current-profile" },
