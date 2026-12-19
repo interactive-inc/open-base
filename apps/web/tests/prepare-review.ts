@@ -9,7 +9,7 @@ import { SystemProcedureRepository } from "@open-base/core/system/workflow/infra
 export async function prepareReview(
   fixture: Awaited<ReturnType<typeof employedApiFixture>>["fixture"],
   call: Awaited<ReturnType<typeof employedApiFixture>>["call"],
-  key: "quotation_review" | "attendance_review" | "purchase_review",
+  key: "quotation_review" | "attendance_review" | "purchase_review" | "offer_review",
 ) {
   const employees = await new RevisionFixture({ database: fixture.database }).findMany({
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
@@ -63,12 +63,25 @@ export async function prepareReview(
       fields:
         key === "attendance_review"
           ? [{ id: "attendance_record", type: "text", required: true }]
-          : (key === "purchase_review"
-              ? ["purchase_id", "purchase_revision", "purchase_terms", "total_minor", "currency"]
-              : ["quotation_id", "quotation_revision", "quotation_terms", "total_minor", "currency"]
+          : (key === "offer_review"
+              ? ["application_id", "application_revision", "offer_terms"]
+              : key === "purchase_review"
+                ? ["purchase_id", "purchase_revision", "purchase_terms", "total_minor", "currency"]
+                : [
+                    "quotation_id",
+                    "quotation_revision",
+                    "quotation_terms",
+                    "total_minor",
+                    "currency",
+                  ]
             ).map((id) => ({
               id,
-              type: ["quotation_revision", "purchase_revision", "total_minor"].includes(id)
+              type: [
+                "quotation_revision",
+                "purchase_revision",
+                "application_revision",
+                "total_minor",
+              ].includes(id)
                 ? "number"
                 : "text",
               required: true,

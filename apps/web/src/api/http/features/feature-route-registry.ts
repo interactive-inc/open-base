@@ -6,6 +6,7 @@ export const optInAppRoutePrefixes: Readonly<Record<string, ReadonlyArray<string
   recognition: ["/talent/recognition"],
   development: ["/talent/development"],
   meeting: ["/talent/meetings"],
+  recruitment: ["/talent/recruitments"],
   survey: ["/talent/surveys", "/talent/responses"],
   shift: ["/attendance/shifts"],
   schedule: ["/attendance/schedules"],

@@ -39,6 +39,11 @@ import { recognitionCatalogRevisions } from "@open-base/core/database/schema/tal
 import { orderCatalogRevisions } from "@open-base/core/database/schema/commerce/order/orders"
 import { contractCatalogRevisions } from "@open-base/core/database/schema/commerce/contract/contracts"
 import { purchaseCatalogRevisions } from "@open-base/core/database/schema/commerce/purchase/purchases"
+import {
+  recruitmentApplicationRevisions,
+  recruitmentErasures,
+  recruitmentPostingRevisions,
+} from "@open-base/core/database/schema/talent/recruitment/recruitments"
 import { quotationCatalogRevisions } from "@open-base/core/database/schema/commerce/quotation/quotations"
 import { activityCatalogRevisions } from "@open-base/core/database/schema/commerce/activity/activities"
 import { opportunityCatalogRevisions } from "@open-base/core/database/schema/commerce/opportunity/opportunities"
@@ -234,6 +239,9 @@ export const schema = {
   orderCatalogRevisions,
   contractCatalogRevisions,
   purchaseCatalogRevisions,
+  recruitmentPostingRevisions,
+  recruitmentApplicationRevisions,
+  recruitmentErasures,
   quotationCatalogRevisions,
   activityCatalogRevisions,
   opportunityCatalogRevisions,

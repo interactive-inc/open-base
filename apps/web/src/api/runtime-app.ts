@@ -178,30 +178,33 @@ const route147: RouteModuleLoader = () => import("@/routes/system.step-up-grants
 const route149: RouteModuleLoader = () => import("@/routes/talent.development")
 const route150: RouteModuleLoader = () => import("@/routes/talent.meetings")
 const route151: RouteModuleLoader = () => import("@/routes/talent.recognition")
-const route152: RouteModuleLoader = () => import("@/routes/talent.responses")
-const route154: RouteModuleLoader = () => import("@/routes/talent.reviews.cycles")
-const route153: RouteModuleLoader = () => import("@/routes/talent.reviews.cycles.$cycle")
-const route158: RouteModuleLoader = () => import("@/routes/talent.reviews.sheets")
-const route157: RouteModuleLoader = () => import("@/routes/talent.reviews.sheets.$sheet")
-const route155: RouteModuleLoader = () => import("@/routes/talent.reviews.sheets.$sheet.commands")
-const route156: RouteModuleLoader = () => import("@/routes/talent.reviews.sheets.$sheet.history")
-const route159: RouteModuleLoader = () => import("@/routes/talent.surveys")
-const route160: RouteModuleLoader = () => import("@/routes/work.projects")
-const route162: RouteModuleLoader = () => import("@/routes/work.routines.definitions")
-const route161: RouteModuleLoader = () => import("@/routes/work.routines.definitions.$slug")
-const route163: RouteModuleLoader = () => import("@/routes/work.routines.runs")
-const route175: RouteModuleLoader = () => import("@/routes/work.tasks")
-const route174: RouteModuleLoader = () => import("@/routes/work.tasks.$task")
-const route164: RouteModuleLoader = () => import("@/routes/work.tasks.$task.accept")
-const route165: RouteModuleLoader = () => import("@/routes/work.tasks.$task.approve")
-const route166: RouteModuleLoader = () => import("@/routes/work.tasks.$task.cancel")
-const route167: RouteModuleLoader = () => import("@/routes/work.tasks.$task.evidence.$attachmentId")
-const route170: RouteModuleLoader = () => import("@/routes/work.tasks.$task.handovers")
-const route168: RouteModuleLoader = () => import("@/routes/work.tasks.$task.handovers.accept")
-const route169: RouteModuleLoader = () => import("@/routes/work.tasks.$task.handovers.decline")
-const route171: RouteModuleLoader = () => import("@/routes/work.tasks.$task.history")
-const route172: RouteModuleLoader = () => import("@/routes/work.tasks.$task.results")
-const route173: RouteModuleLoader = () => import("@/routes/work.tasks.$task.return")
+const route152: RouteModuleLoader = () => import("@/routes/talent.recruitments.applications")
+const route153: RouteModuleLoader = () => import("@/routes/talent.recruitments.erasures")
+const route154: RouteModuleLoader = () => import("@/routes/talent.recruitments.postings")
+const route155: RouteModuleLoader = () => import("@/routes/talent.responses")
+const route157: RouteModuleLoader = () => import("@/routes/talent.reviews.cycles")
+const route156: RouteModuleLoader = () => import("@/routes/talent.reviews.cycles.$cycle")
+const route161: RouteModuleLoader = () => import("@/routes/talent.reviews.sheets")
+const route160: RouteModuleLoader = () => import("@/routes/talent.reviews.sheets.$sheet")
+const route158: RouteModuleLoader = () => import("@/routes/talent.reviews.sheets.$sheet.commands")
+const route159: RouteModuleLoader = () => import("@/routes/talent.reviews.sheets.$sheet.history")
+const route162: RouteModuleLoader = () => import("@/routes/talent.surveys")
+const route163: RouteModuleLoader = () => import("@/routes/work.projects")
+const route165: RouteModuleLoader = () => import("@/routes/work.routines.definitions")
+const route164: RouteModuleLoader = () => import("@/routes/work.routines.definitions.$slug")
+const route166: RouteModuleLoader = () => import("@/routes/work.routines.runs")
+const route178: RouteModuleLoader = () => import("@/routes/work.tasks")
+const route177: RouteModuleLoader = () => import("@/routes/work.tasks.$task")
+const route167: RouteModuleLoader = () => import("@/routes/work.tasks.$task.accept")
+const route168: RouteModuleLoader = () => import("@/routes/work.tasks.$task.approve")
+const route169: RouteModuleLoader = () => import("@/routes/work.tasks.$task.cancel")
+const route170: RouteModuleLoader = () => import("@/routes/work.tasks.$task.evidence.$attachmentId")
+const route173: RouteModuleLoader = () => import("@/routes/work.tasks.$task.handovers")
+const route171: RouteModuleLoader = () => import("@/routes/work.tasks.$task.handovers.accept")
+const route172: RouteModuleLoader = () => import("@/routes/work.tasks.$task.handovers.decline")
+const route174: RouteModuleLoader = () => import("@/routes/work.tasks.$task.history")
+const route175: RouteModuleLoader = () => import("@/routes/work.tasks.$task.results")
+const route176: RouteModuleLoader = () => import("@/routes/work.tasks.$task.return")
 
 const ROUTES: ReadonlyArray<readonly [RouteMethod, string, RouteModuleLoader]> = [
   ["POST", "/app/collections", route4],
@@ -414,38 +417,44 @@ const ROUTES: ReadonlyArray<readonly [RouteMethod, string, RouteModuleLoader]> =
   ["POST", "/talent/meetings", route150],
   ["GET", "/talent/recognition", route151],
   ["POST", "/talent/recognition", route151],
-  ["GET", "/talent/responses", route152],
-  ["POST", "/talent/responses", route152],
-  ["GET", "/talent/reviews/cycles", route154],
-  ["POST", "/talent/reviews/cycles", route154],
-  ["GET", "/talent/reviews/cycles/:cycle", route153],
-  ["GET", "/talent/reviews/sheets", route158],
-  ["POST", "/talent/reviews/sheets", route158],
-  ["GET", "/talent/reviews/sheets/:sheet", route157],
-  ["POST", "/talent/reviews/sheets/:sheet/commands", route155],
-  ["GET", "/talent/reviews/sheets/:sheet/history", route156],
-  ["GET", "/talent/surveys", route159],
-  ["POST", "/talent/surveys", route159],
-  ["GET", "/work/projects", route160],
-  ["POST", "/work/projects", route160],
-  ["GET", "/work/routines/definitions", route162],
-  ["POST", "/work/routines/definitions", route162],
-  ["DELETE", "/work/routines/definitions/:slug", route161],
-  ["GET", "/work/routines/runs", route163],
-  ["POST", "/work/routines/runs", route163],
-  ["GET", "/work/tasks", route175],
-  ["POST", "/work/tasks", route175],
-  ["GET", "/work/tasks/:task", route174],
-  ["POST", "/work/tasks/:task/accept", route164],
-  ["POST", "/work/tasks/:task/approve", route165],
-  ["POST", "/work/tasks/:task/cancel", route166],
-  ["GET", "/work/tasks/:task/evidence/:attachmentId", route167],
-  ["POST", "/work/tasks/:task/handovers", route170],
-  ["POST", "/work/tasks/:task/handovers/accept", route168],
-  ["POST", "/work/tasks/:task/handovers/decline", route169],
-  ["GET", "/work/tasks/:task/history", route171],
-  ["POST", "/work/tasks/:task/results", route172],
-  ["POST", "/work/tasks/:task/return", route173],
+  ["GET", "/talent/recruitments/applications", route152],
+  ["POST", "/talent/recruitments/applications", route152],
+  ["GET", "/talent/recruitments/erasures", route153],
+  ["POST", "/talent/recruitments/erasures", route153],
+  ["GET", "/talent/recruitments/postings", route154],
+  ["POST", "/talent/recruitments/postings", route154],
+  ["GET", "/talent/responses", route155],
+  ["POST", "/talent/responses", route155],
+  ["GET", "/talent/reviews/cycles", route157],
+  ["POST", "/talent/reviews/cycles", route157],
+  ["GET", "/talent/reviews/cycles/:cycle", route156],
+  ["GET", "/talent/reviews/sheets", route161],
+  ["POST", "/talent/reviews/sheets", route161],
+  ["GET", "/talent/reviews/sheets/:sheet", route160],
+  ["POST", "/talent/reviews/sheets/:sheet/commands", route158],
+  ["GET", "/talent/reviews/sheets/:sheet/history", route159],
+  ["GET", "/talent/surveys", route162],
+  ["POST", "/talent/surveys", route162],
+  ["GET", "/work/projects", route163],
+  ["POST", "/work/projects", route163],
+  ["GET", "/work/routines/definitions", route165],
+  ["POST", "/work/routines/definitions", route165],
+  ["DELETE", "/work/routines/definitions/:slug", route164],
+  ["GET", "/work/routines/runs", route166],
+  ["POST", "/work/routines/runs", route166],
+  ["GET", "/work/tasks", route178],
+  ["POST", "/work/tasks", route178],
+  ["GET", "/work/tasks/:task", route177],
+  ["POST", "/work/tasks/:task/accept", route167],
+  ["POST", "/work/tasks/:task/approve", route168],
+  ["POST", "/work/tasks/:task/cancel", route169],
+  ["GET", "/work/tasks/:task/evidence/:attachmentId", route170],
+  ["POST", "/work/tasks/:task/handovers", route173],
+  ["POST", "/work/tasks/:task/handovers/accept", route171],
+  ["POST", "/work/tasks/:task/handovers/decline", route172],
+  ["GET", "/work/tasks/:task/history", route174],
+  ["POST", "/work/tasks/:task/results", route175],
+  ["POST", "/work/tasks/:task/return", route176],
 ]
 
 export function createRuntimeApp() {

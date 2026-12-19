@@ -1,0 +1,90 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
+import { z } from "zod"
+import { destructive, jsonResult, readOnly, write } from "@/mcp/lib/api-tool"
+import { apiRequest } from "@/mcp/lib/api-client"
+import { applicationCommandSchema } from "@open-base/core/talent/recruitment/domain/application-command"
+import { erasureCommandSchema } from "@open-base/core/talent/recruitment/domain/erasure-command"
+import { FREE_TEXT_GUIDANCE } from "@open-base/core/talent/recruitment/domain/free-text"
+import { postingCommandSchema } from "@open-base/core/talent/recruitment/domain/posting-command"
+
+const listQuery = {
+  id: z.uuid().optional(),
+  search: z.string().trim().min(1).max(200).optional(),
+  history: z.boolean().optional(),
+  offset: z.number().int().min(0).optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+}
+
+/** 採用の求人、候補者と応募、候補者の消去。合否と内定の承認は人が決め、このツールは決めない。 */
+export function registerRecruitmentTools(server: McpServer) {
+  server.tool(
+    "recruitment_posting_records",
+    "List job postings with the working conditions shown to applicants, selection stages, the employees involved in selection and the retention days before candidate data is erased. Set history with an ID to inspect revisions.",
+    listQuery,
+    readOnly,
+    async (query) => jsonResult(await apiRequest("/talent/recruitments/postings", { query })),
+  )
+  server.tool(
+    "recruitment_posting_save",
+    "Open, revise, correct, close or reopen a job posting only with explicit user intent. You must stay one of the selectors. Expected revision 0 opens a posting. Retry with the same body and key.",
+    { idempotency_key: z.uuid(), record: postingCommandSchema },
+    { ...write, idempotentHint: true },
+    async ({ idempotency_key, record }) =>
+      jsonResult(
+        await apiRequest("/talent/recruitments/postings", {
+          method: "POST",
+          json: record,
+          idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+  server.tool(
+    "recruitment_application_records",
+    "List candidates and their applications for postings where you are a selector. Every read is audited. Search by candidate ID, posting ID, status or name. Set history with an ID to inspect revisions.",
+    listQuery,
+    readOnly,
+    async (query) => jsonResult(await apiRequest("/talent/recruitments/applications", { query })),
+  )
+  server.tool(
+    "recruitment_application_save",
+    `Record an application step only with explicit user intent that states the decision. You may organize documents and schedules, but never decide to advance, reject or offer on your own. Make an offer only with an application number approved on the decision page for the listed approval_payload. Hand over only to an employee already registered in the company ledger. ${FREE_TEXT_GUIDANCE} Retry with the same body and key.`,
+    { idempotency_key: z.uuid(), record: applicationCommandSchema },
+    { ...write, idempotentHint: true },
+    async ({ idempotency_key, record }) =>
+      jsonResult(
+        await apiRequest("/talent/recruitments/applications", {
+          method: "POST",
+          json: record,
+          idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+  server.tool(
+    "recruitment_erasure_records",
+    "List candidates whose applications have all ended, with their erasure due dates. Returns identifiers only.",
+    {
+      due_by: z.iso
+        .date()
+        .optional()
+        .describe("Only candidates whose erasure due date is on or before this date"),
+      offset: z.number().int().min(0).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+    },
+    readOnly,
+    async (query) => jsonResult(await apiRequest("/talent/recruitments/erasures", { query })),
+  )
+  server.tool(
+    "recruitment_erasure_execute",
+    "Permanently erase a candidate and all of their applications only with explicit user intent. Use retention_expired after the due date, or candidate_request when the candidate asked. Only the fact and identifiers remain. Retry with the same body and key.",
+    { idempotency_key: z.uuid(), record: erasureCommandSchema },
+    { ...destructive, idempotentHint: true },
+    async ({ idempotency_key, record }) =>
+      jsonResult(
+        await apiRequest("/talent/recruitments/erasures", {
+          method: "POST",
+          json: record,
+          idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+}

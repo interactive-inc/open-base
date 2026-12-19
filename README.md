@@ -15,13 +15,14 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 
 [分類と業務の境界](.docs/contexts.md)に各機能の担当と開発計画があります。`packages/core/src/contexts` に業務モデル、`database` に物理スキーマと共有するSQL、`lib` に共通技術部品を置きます。
 
-新規環境では `0030_purchases.sql` までのマイグレーションを順に適用します。Webの `ENABLED_OPT_IN_APPS` に利用する機能キーをカンマ区切りで指定します。機能キーは業務のcontextの名前です。記録の作成に別のcontextが欠かせない機能は、前提の機能も有効にしないと無効のままです。`contact` は `counterparty`、`activity` と `quotation` は `opportunity`、`order` は `quotation`、`contract` と `purchase` は `counterparty`、`booking` は `equipment` が前提です。機能の有効化と利用者への権限付与は別々です。
+新規環境では `0031_recruitments.sql` までのマイグレーションを順に適用します。Webの `ENABLED_OPT_IN_APPS` に利用する機能キーをカンマ区切りで指定します。機能キーは業務のcontextの名前です。記録の作成に別のcontextが欠かせない機能は、前提の機能も有効にしないと無効のままです。`contact` は `counterparty`、`activity` と `quotation` は `opportunity`、`order` は `quotation`、`contract` と `purchase` は `counterparty`、`booking` は `equipment` が前提です。機能の有効化と利用者への権限付与は別々です。
 
 | 業務                                                         | 機能キー                                        | 主な操作                                           |
 | ------------------------------------------------------------ | ----------------------------------------------- | -------------------------------------------------- |
 | [目標と評価](.docs/features/talent/performance-review.md)    | 標準有効                                        | 目標、実績、自己評価と上長評価                     |
 | [人材育成](.docs/features/talent/skills-and-training.md)     | `development`、`meeting`、`survey`              | スキル、資格、研修、1対1の面談、記名アンケート     |
 | [ピアボーナス](.docs/features/talent/recognition.md)         | `recognition`                                   | 月100ポイントまでの付与と取消                      |
+| [採用](.docs/features/talent/recruitment.md)                 | `recruitment`                                   | 求人と労働条件、選考と評価、内定、引き渡し、消去   |
 | [勤怠と休暇](.docs/features/attendance/attendance-shifts.md) | `shift`、`schedule`、`leave`                    | 出退勤と休憩、訂正と締め、勤務予定、残業申請、休暇 |
 | [取引先と商品](.docs/features/party/customers.md)            | `counterparty`、`contact`、`offering`           | 取引先と担当者、商品・サービス、提供期間と価格     |
 | [営業](.docs/features/commerce/sales-pipeline.md)            | `opportunity`、`activity`、`quotation`、`order` | 商談、活動、見積、受注と取消                       |
@@ -34,7 +35,7 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 | [知識管理](.docs/features/knowledge/knowledge.md)            | `document`                                      | 文書、議事録、出典付き要約と照合                   |
 | [現場アプリ](.docs/features/app/connected-apps.md)           | `collection`                                    | 項目定義、従業員参照、レコード検索と訂正           |
 
-取引先・商品から案件を登録する例は `ENABLED_OPT_IN_APPS=counterparty,offering,project` です。案件の参照先は既定でローカル台帳です。[外部台帳の設定と制約](.docs/features/work/client-project.md)も確認できます。営業から引き渡す場合は `opportunity,activity,quotation,order` も追加し、受注確定に使う承認手続きを `SALES_QUOTATION_PROCEDURE` で指定します。購買と外注では、発注に使う承認手続きを `PURCHASE_REQUEST_PROCEDURE` で指定します。
+取引先・商品から案件を登録する例は `ENABLED_OPT_IN_APPS=counterparty,offering,project` です。案件の参照先は既定でローカル台帳です。[外部台帳の設定と制約](.docs/features/work/client-project.md)も確認できます。営業から引き渡す場合は `opportunity,activity,quotation,order` も追加し、受注確定に使う承認手続きを `SALES_QUOTATION_PROCEDURE` で指定します。購買と外注では、発注に使う承認手続きを `PURCHASE_REQUEST_PROCEDURE` で指定します。採用では、内定に使う承認手続きを `RECRUITMENT_OFFER_PROCEDURE` で指定します。
 
 勤務日の判定には `COMPANY_TIME_ZONE` を使います。勤務の締め・訂正と残業申請の承認反映にはそれぞれ `SHIFT_APPROVAL_PROCEDURE` と `SCHEDULE_APPROVAL_PROCEDURE` を設定してください。個別の権限、申請書式、履歴の扱いは各業務のリンク先に記載しています。
 

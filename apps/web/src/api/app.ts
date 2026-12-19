@@ -146,30 +146,33 @@ import * as route147 from "@/routes/system.step-up-grants"
 import * as route149 from "@/routes/talent.development"
 import * as route150 from "@/routes/talent.meetings"
 import * as route151 from "@/routes/talent.recognition"
-import * as route152 from "@/routes/talent.responses"
-import * as route154 from "@/routes/talent.reviews.cycles"
-import * as route153 from "@/routes/talent.reviews.cycles.$cycle"
-import * as route158 from "@/routes/talent.reviews.sheets"
-import * as route157 from "@/routes/talent.reviews.sheets.$sheet"
-import * as route155 from "@/routes/talent.reviews.sheets.$sheet.commands"
-import * as route156 from "@/routes/talent.reviews.sheets.$sheet.history"
-import * as route159 from "@/routes/talent.surveys"
-import * as route160 from "@/routes/work.projects"
-import * as route162 from "@/routes/work.routines.definitions"
-import * as route161 from "@/routes/work.routines.definitions.$slug"
-import * as route163 from "@/routes/work.routines.runs"
-import * as route175 from "@/routes/work.tasks"
-import * as route174 from "@/routes/work.tasks.$task"
-import * as route164 from "@/routes/work.tasks.$task.accept"
-import * as route165 from "@/routes/work.tasks.$task.approve"
-import * as route166 from "@/routes/work.tasks.$task.cancel"
-import * as route167 from "@/routes/work.tasks.$task.evidence.$attachmentId"
-import * as route170 from "@/routes/work.tasks.$task.handovers"
-import * as route168 from "@/routes/work.tasks.$task.handovers.accept"
-import * as route169 from "@/routes/work.tasks.$task.handovers.decline"
-import * as route171 from "@/routes/work.tasks.$task.history"
-import * as route172 from "@/routes/work.tasks.$task.results"
-import * as route173 from "@/routes/work.tasks.$task.return"
+import * as route152 from "@/routes/talent.recruitments.applications"
+import * as route153 from "@/routes/talent.recruitments.erasures"
+import * as route154 from "@/routes/talent.recruitments.postings"
+import * as route155 from "@/routes/talent.responses"
+import * as route157 from "@/routes/talent.reviews.cycles"
+import * as route156 from "@/routes/talent.reviews.cycles.$cycle"
+import * as route161 from "@/routes/talent.reviews.sheets"
+import * as route160 from "@/routes/talent.reviews.sheets.$sheet"
+import * as route158 from "@/routes/talent.reviews.sheets.$sheet.commands"
+import * as route159 from "@/routes/talent.reviews.sheets.$sheet.history"
+import * as route162 from "@/routes/talent.surveys"
+import * as route163 from "@/routes/work.projects"
+import * as route165 from "@/routes/work.routines.definitions"
+import * as route164 from "@/routes/work.routines.definitions.$slug"
+import * as route166 from "@/routes/work.routines.runs"
+import * as route178 from "@/routes/work.tasks"
+import * as route177 from "@/routes/work.tasks.$task"
+import * as route167 from "@/routes/work.tasks.$task.accept"
+import * as route168 from "@/routes/work.tasks.$task.approve"
+import * as route169 from "@/routes/work.tasks.$task.cancel"
+import * as route170 from "@/routes/work.tasks.$task.evidence.$attachmentId"
+import * as route173 from "@/routes/work.tasks.$task.handovers"
+import * as route171 from "@/routes/work.tasks.$task.handovers.accept"
+import * as route172 from "@/routes/work.tasks.$task.handovers.decline"
+import * as route174 from "@/routes/work.tasks.$task.history"
+import * as route175 from "@/routes/work.tasks.$task.results"
+import * as route176 from "@/routes/work.tasks.$task.return"
 
 const routePart0 = createRouteApp()
   .post("/app/collections", ...route4.POST)
@@ -454,40 +457,46 @@ const routePart29 = createRouteApp()
   .post("/talent/meetings", ...route150.POST)
   .get("/talent/recognition", ...route151.GET)
   .post("/talent/recognition", ...route151.POST)
-  .get("/talent/responses", ...route152.GET)
-  .post("/talent/responses", ...route152.POST)
-  .get("/talent/reviews/cycles", ...route154.GET)
-  .post("/talent/reviews/cycles", ...route154.POST)
+  .get("/talent/recruitments/applications", ...route152.GET)
+  .post("/talent/recruitments/applications", ...route152.POST)
+  .get("/talent/recruitments/erasures", ...route153.GET)
+  .post("/talent/recruitments/erasures", ...route153.POST)
 
 const routePart30 = createRouteApp()
-  .get("/talent/reviews/cycles/:cycle", ...route153.GET)
-  .get("/talent/reviews/sheets", ...route158.GET)
-  .post("/talent/reviews/sheets", ...route158.POST)
-  .get("/talent/reviews/sheets/:sheet", ...route157.GET)
-  .post("/talent/reviews/sheets/:sheet/commands", ...route155.POST)
-  .get("/talent/reviews/sheets/:sheet/history", ...route156.GET)
-  .get("/talent/surveys", ...route159.GET)
-  .post("/talent/surveys", ...route159.POST)
-  .get("/work/projects", ...route160.GET)
-  .post("/work/projects", ...route160.POST)
-  .get("/work/routines/definitions", ...route162.GET)
-  .post("/work/routines/definitions", ...route162.POST)
-  .delete("/work/routines/definitions/:slug", ...route161.DELETE)
-  .get("/work/routines/runs", ...route163.GET)
-  .post("/work/routines/runs", ...route163.POST)
-  .get("/work/tasks", ...route175.GET)
-  .post("/work/tasks", ...route175.POST)
-  .get("/work/tasks/:task", ...route174.GET)
-  .post("/work/tasks/:task/accept", ...route164.POST)
-  .post("/work/tasks/:task/approve", ...route165.POST)
-  .post("/work/tasks/:task/cancel", ...route166.POST)
-  .get("/work/tasks/:task/evidence/:attachmentId", ...route167.GET)
-  .post("/work/tasks/:task/handovers", ...route170.POST)
-  .post("/work/tasks/:task/handovers/accept", ...route168.POST)
-  .post("/work/tasks/:task/handovers/decline", ...route169.POST)
-  .get("/work/tasks/:task/history", ...route171.GET)
-  .post("/work/tasks/:task/results", ...route172.POST)
-  .post("/work/tasks/:task/return", ...route173.POST)
+  .get("/talent/recruitments/postings", ...route154.GET)
+  .post("/talent/recruitments/postings", ...route154.POST)
+  .get("/talent/responses", ...route155.GET)
+  .post("/talent/responses", ...route155.POST)
+  .get("/talent/reviews/cycles", ...route157.GET)
+  .post("/talent/reviews/cycles", ...route157.POST)
+  .get("/talent/reviews/cycles/:cycle", ...route156.GET)
+  .get("/talent/reviews/sheets", ...route161.GET)
+  .post("/talent/reviews/sheets", ...route161.POST)
+  .get("/talent/reviews/sheets/:sheet", ...route160.GET)
+  .post("/talent/reviews/sheets/:sheet/commands", ...route158.POST)
+  .get("/talent/reviews/sheets/:sheet/history", ...route159.GET)
+  .get("/talent/surveys", ...route162.GET)
+  .post("/talent/surveys", ...route162.POST)
+  .get("/work/projects", ...route163.GET)
+  .post("/work/projects", ...route163.POST)
+  .get("/work/routines/definitions", ...route165.GET)
+  .post("/work/routines/definitions", ...route165.POST)
+  .delete("/work/routines/definitions/:slug", ...route164.DELETE)
+  .get("/work/routines/runs", ...route166.GET)
+  .post("/work/routines/runs", ...route166.POST)
+  .get("/work/tasks", ...route178.GET)
+  .post("/work/tasks", ...route178.POST)
+  .get("/work/tasks/:task", ...route177.GET)
+  .post("/work/tasks/:task/accept", ...route167.POST)
+  .post("/work/tasks/:task/approve", ...route168.POST)
+  .post("/work/tasks/:task/cancel", ...route169.POST)
+  .get("/work/tasks/:task/evidence/:attachmentId", ...route170.GET)
+  .post("/work/tasks/:task/handovers", ...route173.POST)
+  .post("/work/tasks/:task/handovers/accept", ...route171.POST)
+  .post("/work/tasks/:task/handovers/decline", ...route172.POST)
+  .get("/work/tasks/:task/history", ...route174.GET)
+  .post("/work/tasks/:task/results", ...route175.POST)
+  .post("/work/tasks/:task/return", ...route176.POST)
 
 export const app = createAppBase()
   .route("/", routePart0)

@@ -21,6 +21,7 @@
 - 案件。案件の担当者が、どの明細の何個を担当するかを登録する。割り当ての残りと取消を渡す。
 - 契約。契約の担当者が、締結した条件と期間を版で記録し、変更、更新、解約を新しい版として足す。取引先の識別子と版、原本の添付は参照として持ち、取引先の台帳と添付を書き換えない。
 - 購買。依頼した人が依頼の内容を記録して承認に回し、発注の担当者が承認を受けた依頼の版を明示事項とともに発注として固定する。受領、検査、協議、支払いを済ませた事実を版として足す。取引先と契約の識別子と版は参照として持ち、承認の結果はSystemの判断を使う。
+- 採用。求人の選考に関わる従業員が、候補者の受付、評価、段階の進行、不採用を記録し、内定の案はSystemで案を記録した人と異なる人の承認を受けてから内定にする。承諾した候補者は、会社の台帳に登録した従業員の識別子を一度だけ記録して引き渡す。従業員台帳には書き込まず、Companyからは在籍と従業員の有無だけを読む。選考を終えた候補者は求人ごとの期限で消去し、事実と識別子だけを残す。
 
 受注と案件では一件の数え方が変わる。案件を作った後も営業が合意した数量は変わらず、案件の取消で変わるのは残りの割り当てられる数だけ。
 
@@ -35,7 +36,7 @@
 
 ### 人と時間
 
-- talent。review、development、meeting、survey、recognition。評価、本人の育成記録、面談、調査と回答、称賛と月の上限。recruitmentを加える予定。
+- talent。review、development、meeting、survey、recognition、recruitment。評価、本人の育成記録、面談、調査と回答、称賛と月の上限、求人と候補者の選考から内定と引き渡しまで。
 - attendance。shift、schedule、leave。本人の実績、勤務予定と残業申請、休暇の届出と取得を独立して記録する。
 
 ### 取引の相手と商品
@@ -76,7 +77,7 @@
 
 利用者から見える名前もcontextの名前にそろえた。旧名は受け付けない。
 
-- 機能のキー（`ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` の値）はcontextの名前。`development`、`meeting`、`survey`、`recognition`、`review`、`shift`、`schedule`、`leave`、`counterparty`、`contact`、`offering`、`opportunity`、`activity`、`quotation`、`order`、`contract`、`purchase`、`project`、`routine`、`equipment`、`booking`、`document`、`collection`。記録の作成に別のcontextが欠かせない機能は、前提の機能が無効なら無効になる。対応は `apps/web/src/api/http/features/feature-route-registry.ts` が持つ。
+- 機能のキー（`ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` の値）はcontextの名前。`development`、`meeting`、`survey`、`recognition`、`recruitment`、`review`、`shift`、`schedule`、`leave`、`counterparty`、`contact`、`offering`、`opportunity`、`activity`、`quotation`、`order`、`contract`、`purchase`、`project`、`routine`、`equipment`、`booking`、`document`、`collection`。記録の作成に別のcontextが欠かせない機能は、前提の機能が無効なら無効になる。対応は `apps/web/src/api/http/features/feature-route-registry.ts` が持つ。
 - 権限のキーの接頭辞はcontextの名前。`review:`、`project:`、`routine:`、`collection:`、`document:`、`counterparty:`、`equipment:`。調査の回答は `survey_response:`。付与済みのロールは `0028_context_permission_keys.sql` が書き換えた。
 - CLIのコマンド名とMCPの道具の名前もcontextの名前。`base collection`、`base project`、`base routine`、`base counterparty`、`base document`、`base equipment`、`base survey-response`、`collection_search`、`project_records`、`routine_runs`、`counterparty_records`、`document_records`、`equipment_records`、`survey_response_records` など。
 

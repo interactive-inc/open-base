@@ -15,6 +15,7 @@ import { SHIFT_PERMISSION_KEYS } from "@open-base/core/attendance/shift/domain/c
 import { EQUIPMENT_PERMISSION_KEYS } from "@open-base/core/asset/equipment/domain/catalogs/equipment-permission.catalog"
 import { BOOKING_PERMISSION_KEYS } from "@open-base/core/asset/booking/domain/catalogs/booking-permission.catalog"
 import { RECOGNITION_PERMISSION_KEYS } from "@open-base/core/talent/recognition/domain/catalogs/recognition-permission.catalog"
+import { RECRUITMENT_PERMISSION_KEYS } from "@open-base/core/talent/recruitment/domain/catalogs/recruitment-permission.catalog"
 import { ORDER_PERMISSION_KEYS } from "@open-base/core/commerce/order/domain/catalogs/order-permission.catalog"
 import { CONTRACT_PERMISSION_KEYS } from "@open-base/core/commerce/contract/domain/catalogs/contract-permission.catalog"
 import { PURCHASE_PERMISSION_KEYS } from "@open-base/core/commerce/purchase/domain/catalogs/purchase-permission.catalog"
@@ -49,6 +50,7 @@ export const PERMISSION_KEYS = [
   ...EQUIPMENT_PERMISSION_KEYS,
   ...BOOKING_PERMISSION_KEYS,
   ...RECOGNITION_PERMISSION_KEYS,
+  ...RECRUITMENT_PERMISSION_KEYS,
   ...ORDER_PERMISSION_KEYS,
   ...CONTRACT_PERMISSION_KEYS,
   ...PURCHASE_PERMISSION_KEYS,
@@ -81,6 +83,7 @@ export const PERMISSION_KEYS_BY_CONTEXT = {
   equipment: EQUIPMENT_PERMISSION_KEYS,
   booking: BOOKING_PERMISSION_KEYS,
   recognition: RECOGNITION_PERMISSION_KEYS,
+  recruitment: RECRUITMENT_PERMISSION_KEYS,
   order: ORDER_PERMISSION_KEYS,
   contract: CONTRACT_PERMISSION_KEYS,
   purchase: PURCHASE_PERMISSION_KEYS,

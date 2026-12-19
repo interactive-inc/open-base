@@ -60,6 +60,7 @@ commands:
   collection                                  現場アプリの定義・検索・更新・委任と緊急閲覧
   tasks                                       作業の依頼・受領・成果確認・責任の引き継ぎ
   reviews                                     評価期間・目標・自己評価・判断の画面・履歴
+  recruitment                                 求人・候補者と応募・内定・引き渡し・候補者の消去
   routine                                     業務定義とAgentの実行履歴
   project                                     受託案件・工数の記録と予実
   counterparty                                顧客台帳

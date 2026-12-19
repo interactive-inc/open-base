@@ -214,6 +214,18 @@ webhook などで外部に事実を渡す接続点の定義。[[features/system/
 
 二者が共有する面談の記録。[[features/talent/meetings|1対1の面談]]
 
+## 求人 - Posting
+
+募集の時に明示する労働条件、選考の段階、選考に関わる従業員、候補者の情報を消去するまでの日数を版で持つ記録。[[features/talent/recruitment|採用]]
+
+## 応募 - Application
+
+候補者の情報と一件の求人への応募を版で持つ記録。評価、段階、内定、承諾か辞退、従業員台帳への引き渡しを版として足す。同じ人の別の応募は候補者の識別子で結び付ける。System の申請（Application request）とは別の言葉。[[features/talent/recruitment|採用]]
+
+## 候補者の消去 - CandidateErasure
+
+選考を終えた候補者の全ての応募の版を削除し、消去した事実と識別子だけを残す記録。[[features/talent/recruitment|採用]]
+
 ## 出退勤 - Shift
 
 一勤務の出勤、休憩、退勤の記録。[[features/attendance/attendance-shifts|出退勤]]
