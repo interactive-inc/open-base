@@ -176,6 +176,13 @@
       "when": 1700000024000,
       "tag": "0025_context_table_names",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "6",
+      "when": 1700000025000,
+      "tag": "0026_generic_responsibility_cutover_guard",
+      "breakpoints": true
     }
   ]
 }

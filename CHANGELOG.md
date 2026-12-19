@@ -6,6 +6,8 @@
 
 - 分類とcontextの名前を単数の名詞にそろえ、APIのパスを `/api/<分類>/<資源>` に改めた。旧URLの別名は用意しない。対応は次のとおり。人材は `/api/talent/...`（評価、育成、面談、調査、回答、称賛）、取引先は `/api/party/counterparties` と `/api/party/contacts`、商取引は `/api/commerce/...`（商談、活動、見積、受注）、業務は `/api/work/projects`、`/api/work/tasks`、`/api/work/routines`、備品は `/api/asset/equipment` と `/api/asset/bookings`、知識は `/api/knowledge/documents`、現場アプリは `/api/app/collections`。機能のキー、権限のキー、CLIのコマンド名、MCPの道具の名前は変えていない。
 
+- 責任の出所の切替を記録するときの確認を、Companyが採用した記録だけで行うようにした。これまでの確認はリポジトリに無い表を参照していたため、切替の記録が必ず失敗していた。出所の表と採用の記録の一致は、出所を持つ業務が自分のmigrationで確かめる。migrationのtriggerとviewが存在する表だけを参照することを検査に加えた。
+
 - 業務の表の名前を、所有するcontextの名前を接頭辞にした形へ改めた。`0025_context_table_names.sql` が既存の表、索引、trigger、viewを改名し、保存済みの行はそのまま残る。対応は次のとおり。評価は `performance_review_*` から `review_*`、案件は `client_project_*` から `project_*`、作業依頼は `system_work_*` から `tasks`、`task_revisions`、`task_evidence`、業務の実行は `work_execution_*` から `routine_*`、取引先は `customer_catalog_revisions` から `counterparty_catalog_revisions`、現場アプリは `app_*` から `collection_*`、文書は `article_catalog_revisions` から `document_catalog_revisions`、備品は `asset_catalog_revisions` から `equipment_catalog_revisions`、調査の回答は `response_catalog_revisions` から `survey_response_catalog_revisions`。
 
 - 顧客、商品、案件のAPIをそれぞれ `/api/party/counterparties`、`/api/catalog/offerings`、`/api/work/projects` に移した。
