@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import { SystemTotpLoginChallengeEntity } from "@/contexts/system/identity/domain/entities/system-totp-login-challenge.entity"
 
@@ -11,8 +13,7 @@ type ChallengeRow = Readonly<{
   expires_at: number
 }>
 
-const ABORT_WHEN_NO_ROWS_CHANGED =
-  "SELECT CASE WHEN changes() = 0 THEN json_extract('', '$') ELSE 1 END"
+const ABORT_WHEN_NO_ROWS_CHANGED = sql`SELECT CASE WHEN changes() = 0 THEN json_extract('', '$') ELSE 1 END`
 
 /** パスワードを確かめた後の 2 段目を待つ challenge。raw の値は保存せず、hash だけで引く。 */
 export class SystemTotpLoginChallengeRepository {
@@ -25,25 +26,16 @@ export class SystemTotpLoginChallengeRepository {
     try {
       const database = this.c.env.DB
       await database.batch([
-        database
-          .prepare(
-            "DELETE FROM system_totp_login_challenges WHERE account_id = ?1 AND expires_at <= ?2",
-          )
-          .bind(challenge.accountId, challenge.createdAt.getTime()),
-        database
-          .prepare(
-            `INSERT INTO system_totp_login_challenges
+        toD1Statement(
+          database,
+          sql`DELETE FROM system_totp_login_challenges WHERE account_id = ${challenge.accountId} AND expires_at <= ${challenge.createdAt.getTime()}`,
+        ),
+        toD1Statement(
+          database,
+          sql`INSERT INTO system_totp_login_challenges
                (challenge_hash, account_id, token_version, failed_attempts, created_at, expires_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)`,
-          )
-          .bind(
-            challenge.challengeHash,
-            challenge.accountId,
-            challenge.tokenVersion,
-            challenge.failedAttempts,
-            challenge.createdAt.getTime(),
-            challenge.expiresAt.getTime(),
-          ),
+             VALUES (${challenge.challengeHash}, ${challenge.accountId}, ${challenge.tokenVersion}, ${challenge.failedAttempts}, ${challenge.createdAt.getTime()}, ${challenge.expiresAt.getTime()})`,
+        ),
       ])
 
       return null
@@ -54,12 +46,11 @@ export class SystemTotpLoginChallengeRepository {
 
   async find(challengeHash: string): Promise<SystemTotpLoginChallengeEntity | null | Error> {
     try {
-      const row = await this.c.env.DB.prepare(
-        `SELECT account_id, token_version, failed_attempts, created_at, expires_at
-         FROM system_totp_login_challenges WHERE challenge_hash = ?1`,
-      )
-        .bind(challengeHash)
-        .first<ChallengeRow>()
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT account_id, token_version, failed_attempts, created_at, expires_at
+         FROM system_totp_login_challenges WHERE challenge_hash = ${challengeHash}`,
+      ).first<ChallengeRow>()
       if (row === null) return null
 
       return SystemTotpLoginChallengeEntity.create({
@@ -83,19 +74,17 @@ export class SystemTotpLoginChallengeRepository {
     try {
       const database = this.c.env.DB
       await database.batch([
-        database
-          .prepare(
-            `UPDATE system_totp_login_challenges
+        toD1Statement(
+          database,
+          sql`UPDATE system_totp_login_challenges
              SET failed_attempts = failed_attempts + 1
-             WHERE challenge_hash = ?1`,
-          )
-          .bind(challenge.challengeHash),
-        database
-          .prepare(
-            `DELETE FROM system_totp_login_challenges
-             WHERE challenge_hash = ?1 AND failed_attempts >= ?2`,
-          )
-          .bind(challenge.challengeHash, SystemTotpLoginChallengeEntity.MAX_FAILED_ATTEMPTS),
+             WHERE challenge_hash = ${challenge.challengeHash}`,
+        ),
+        toD1Statement(
+          database,
+          sql`DELETE FROM system_totp_login_challenges
+             WHERE challenge_hash = ${challenge.challengeHash} AND failed_attempts >= ${SystemTotpLoginChallengeEntity.MAX_FAILED_ATTEMPTS}`,
+        ),
         ...auditStatements,
       ])
 
@@ -116,19 +105,18 @@ export class SystemTotpLoginChallengeRepository {
     const database = this.c.env.DB
 
     return [
-      database
-        .prepare(
-          `DELETE FROM system_totp_login_challenges
-           WHERE challenge_hash = ?1 AND expires_at > ?2
+      toD1Statement(
+        database,
+        sql`DELETE FROM system_totp_login_challenges
+           WHERE challenge_hash = ${challenge.challengeHash} AND expires_at > ${now.getTime()}
              AND EXISTS (
                SELECT 1 FROM system_accounts account
                WHERE account.id = system_totp_login_challenges.account_id
                  AND account.token_version = system_totp_login_challenges.token_version
                  AND account.status = 'active' AND account.closed_at IS NULL
              )`,
-        )
-        .bind(challenge.challengeHash, now.getTime()),
-      database.prepare(ABORT_WHEN_NO_ROWS_CHANGED),
+      ),
+      toD1Statement(database, ABORT_WHEN_NO_ROWS_CHANGED),
     ]
   }
 }

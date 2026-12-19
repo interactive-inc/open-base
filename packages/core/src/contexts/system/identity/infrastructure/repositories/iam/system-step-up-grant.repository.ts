@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import type { SystemStepUpGrantEntity } from "@/contexts/system/identity/domain/entities/system-step-up-grant.entity"
@@ -14,25 +16,21 @@ export class SystemStepUpGrantRepository {
     grant: SystemStepUpGrantEntity,
     auditStatements: ReadonlyArray<D1PreparedStatement>,
   ): Promise<"created" | Error> {
+    const issuedAt = grant.issuedAt.getTime()
     try {
       const statements = [
-        this.c.env.DB.prepare(
-          `UPDATE system_step_up_grants
-           SET revoked_at = ?2
-           WHERE account_id = ?1 AND revoked_at IS NULL
-             AND issued_at <= ?2 AND expires_at > ?2`,
-        ).bind(grant.accountId, grant.issuedAt.getTime()),
-        this.c.env.DB.prepare(
-          `INSERT INTO system_step_up_grants
+        toD1Statement(
+          this.c.env.DB,
+          sql`UPDATE system_step_up_grants
+           SET revoked_at = ${issuedAt}
+           WHERE account_id = ${grant.accountId} AND revoked_at IS NULL
+             AND issued_at <= ${issuedAt} AND expires_at > ${issuedAt}`,
+        ),
+        toD1Statement(
+          this.c.env.DB,
+          sql`INSERT INTO system_step_up_grants
              (id, account_id, token_hash, method, issued_at, expires_at, last_used_at, revoked_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL, NULL)`,
-        ).bind(
-          grant.id,
-          grant.accountId,
-          grant.tokenHash,
-          grant.method,
-          grant.issuedAt.getTime(),
-          grant.expiresAt.getTime(),
+           VALUES (${grant.id}, ${grant.accountId}, ${grant.tokenHash}, ${grant.method}, ${issuedAt}, ${grant.expiresAt.getTime()}, NULL, NULL)`,
         ),
         ...auditStatements,
       ]
@@ -47,16 +45,18 @@ export class SystemStepUpGrantRepository {
   }
 
   async use(accountId: AccountId, tokenHash: string, now: Date): Promise<boolean | Error> {
+    const usedAt = now.getTime()
     try {
       const statements = [
-        this.c.env.DB.prepare(
-          `UPDATE system_step_up_grants
-           SET last_used_at = ?3
-           WHERE account_id = ?1 AND token_hash = ?2
-             AND issued_at <= ?3 AND expires_at > ?3 AND revoked_at IS NULL
-             AND (last_used_at IS NULL OR last_used_at <= ?3)`,
-        ).bind(accountId, tokenHash, now.getTime()),
-        this.c.env.DB.prepare("SELECT changes() AS changed"),
+        toD1Statement(
+          this.c.env.DB,
+          sql`UPDATE system_step_up_grants
+           SET last_used_at = ${usedAt}
+           WHERE account_id = ${accountId} AND token_hash = ${tokenHash}
+             AND issued_at <= ${usedAt} AND expires_at > ${usedAt} AND revoked_at IS NULL
+             AND (last_used_at IS NULL OR last_used_at <= ${usedAt})`,
+        ),
+        toD1Statement(this.c.env.DB, sql`SELECT changes() AS changed`),
       ]
       const results = await this.c.env.DB.batch<{ changed?: number }>(statements)
       if (results.length !== statements.length || results.some((result) => !result.success)) {

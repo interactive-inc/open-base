@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import {
   type AccountId,
   zAccountId,
@@ -17,13 +19,12 @@ export class ConsumeSystemCliLoginCodeAdapter {
     now: Date,
   ): Promise<Readonly<{ accountId: AccountId; tokenVersion: number }> | null | Error> {
     try {
-      const row = await this.c.env.DB.prepare(
-        `DELETE FROM system_cli_login_codes
-       WHERE code_hash = ?1 AND expires_at > ?2
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`DELETE FROM system_cli_login_codes
+       WHERE code_hash = ${codeHash} AND expires_at > ${now.getTime()}
        RETURNING account_id, token_version`,
-      )
-        .bind(codeHash, now.getTime())
-        .first<{ account_id: string; token_version: number }>()
+      ).first<{ account_id: string; token_version: number }>()
       if (row === null) return null
       const accountId = zAccountId.safeParse(row.account_id)
       if (!accountId.success) return new Error("invalid System AccountEntity ID")

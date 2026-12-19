@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
 import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
 import { SystemCredentialIssuanceAuthorityAdapter } from "@/contexts/system/identity/infrastructure/adapters/identity/system-credential-issuance-authority.adapter"
@@ -57,10 +59,10 @@ export class CreatePendingSystemPasswordIdentityAdapter {
 
     try {
       const database = this.c.env.DB
-      const accountExists = await database
-        .prepare("SELECT 1 AS found FROM system_accounts WHERE id = ?1 AND status = 'active'")
-        .bind(accountId.data)
-        .first<number>("found")
+      const accountExists = await toD1Statement(
+        database,
+        sql`SELECT 1 AS found FROM system_accounts WHERE id = ${accountId.data} AND status = 'active'`,
+      ).first<number>("found")
       if (accountExists === null) return "account_not_found"
 
       const afterJson = StableSystemAuditJsonValue.create({
@@ -99,67 +101,61 @@ export class CreatePendingSystemPasswordIdentityAdapter {
       if (identityAudit instanceof Error) return identityAudit
       if (challengeAudit instanceof Error) return challengeAudit
       const auditRepository = openAuditWriter(this.c)
-      const authorityGuard = new SystemCredentialIssuanceAuthorityAdapter(database)
-        .prepare({
-          actorAccountId: actorAccountId.data,
-          accountId: accountId.data,
-          now: input.now,
-          allowSelf: true,
-        })
-        .toSQL()
+      const authorityGuard = new SystemCredentialIssuanceAuthorityAdapter(database).prepare({
+        actorAccountId: actorAccountId.data,
+        accountId: accountId.data,
+        now: input.now,
+        allowSelf: true,
+      })
       const statements = [
-        database.prepare(authorityGuard.sql).bind(...authorityGuard.params),
-        database
-          .prepare(
-            `INSERT INTO system_identity_bindings
+        toD1Statement(database, authorityGuard),
+        toD1Statement(
+          database,
+          sql`INSERT INTO system_identity_bindings
              (id, account_id, provider, subject, created_at, activated_at, revoked_at)
-           VALUES (?1, ?2, 'password', ?3, ?4, NULL, NULL)`,
-          )
-          .bind(identityId.data, accountId.data, subject.data, now),
-        database
-          .prepare(
-            `INSERT INTO system_identity_profiles
+           VALUES (${identityId.data}, ${accountId.data}, 'password', ${subject.data}, ${now}, NULL, NULL)`,
+        ),
+        toD1Statement(
+          database,
+          sql`INSERT INTO system_identity_profiles
              (identity_id, email, email_verified, last_used_at, updated_at)
-           VALUES (?1, ?2, 0, NULL, ?3)`,
-          )
-          .bind(identityId.data, subject.data, now),
-        database
-          .prepare(
-            `INSERT INTO system_password_credentials
+           VALUES (${identityId.data}, ${subject.data}, 0, NULL, ${now})`,
+        ),
+        toD1Statement(
+          database,
+          sql`INSERT INTO system_password_credentials
              (identity_id, password_hash, changed_at, created_at, updated_at)
-           VALUES (?1, ?2, ?3, ?3, ?3)`,
-          )
-          .bind(identityId.data, input.pendingPasswordHash, now),
-        database
-          .prepare(
-            `INSERT INTO system_password_reset_challenges
+           VALUES (${identityId.data}, ${input.pendingPasswordHash}, ${now}, ${now}, ${now})`,
+        ),
+        toD1Statement(
+          database,
+          sql`INSERT INTO system_password_reset_challenges
              (id, token_hash, account_id, identity_id, created_at, expires_at, used_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL)`,
-          )
-          .bind(challengeId, input.tokenHash, accountId.data, identityId.data, now, expiresAt),
-        database
-          .prepare(
-            // 設定待ちの追加は既存の認証情報に影響しないため、セッションの世代を進めない。
-            `UPDATE system_accounts
-           SET updated_at = max(updated_at, ?2)
-           WHERE id = ?1 AND status = 'active'`,
-          )
-          .bind(accountId.data, now),
-        database.prepare("SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END"),
+           VALUES (${challengeId}, ${input.tokenHash}, ${accountId.data}, ${identityId.data}, ${now}, ${expiresAt}, NULL)`,
+        ),
+        toD1Statement(
+          database,
+          sql`UPDATE system_accounts
+           SET updated_at = max(updated_at, ${now})
+           WHERE id = ${accountId.data} AND status = 'active'`,
+        ),
+        toD1Statement(
+          database,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END`,
+        ),
         ...auditRepository.prepareAppend(identityAudit),
         ...auditRepository.prepareAppend(challengeAudit),
-        database
-          .prepare(
-            `SELECT CASE WHEN
-             EXISTS (SELECT 1 FROM system_identity_bindings WHERE id = ?1 AND activated_at IS NULL)
-             AND EXISTS (SELECT 1 FROM system_password_credentials WHERE identity_id = ?1)
+        toD1Statement(
+          database,
+          sql`SELECT CASE WHEN
+             EXISTS (SELECT 1 FROM system_identity_bindings WHERE id = ${identityId.data} AND activated_at IS NULL)
+             AND EXISTS (SELECT 1 FROM system_password_credentials WHERE identity_id = ${identityId.data})
              AND EXISTS (
                SELECT 1 FROM system_password_reset_challenges
-               WHERE id = ?2 AND identity_id = ?1 AND used_at IS NULL
+               WHERE id = ${challengeId} AND identity_id = ${identityId.data} AND used_at IS NULL
              )
            THEN 1 ELSE json_extract('', '$') END`,
-          )
-          .bind(identityId.data, challengeId),
+        ),
       ]
       const results = await database.batch(statements)
       if (results.length !== statements.length || results.some((result) => !result.success)) {

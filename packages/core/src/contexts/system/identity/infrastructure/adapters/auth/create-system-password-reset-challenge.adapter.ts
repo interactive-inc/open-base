@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
 import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
 import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
@@ -43,24 +45,22 @@ export class CreateSystemPasswordResetChallengeAdapter {
       const createdAt = props.createdAt.getTime()
       const expiresAt = props.expiresAt.getTime()
       const statements = [
-        database
-          .prepare(
-            `INSERT INTO system_password_reset_challenges
+        toD1Statement(
+          database,
+          sql`INSERT INTO system_password_reset_challenges
              (id, token_hash, account_id, identity_id, created_at, expires_at, used_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL)`,
-          )
-          .bind(props.id, props.tokenHash, props.accountId, props.identityId, createdAt, expiresAt),
+           VALUES (${props.id}, ${props.tokenHash}, ${props.accountId}, ${props.identityId}, ${createdAt}, ${expiresAt}, NULL)`,
+        ),
         ...openAuditWriter(this.c).prepareAppend(audit),
-        database
-          .prepare(
-            `SELECT CASE WHEN EXISTS (
+        toD1Statement(
+          database,
+          sql`SELECT CASE WHEN EXISTS (
                SELECT 1 FROM system_password_reset_challenges
-               WHERE id = ?3 AND token_hash = ?4 AND account_id = ?1 AND identity_id = ?2
-                 AND created_at = ?5 AND expires_at = ?6 AND used_at IS NULL
+               WHERE id = ${props.id} AND token_hash = ${props.tokenHash} AND account_id = ${props.accountId} AND identity_id = ${props.identityId}
+                 AND created_at = ${createdAt} AND expires_at = ${expiresAt} AND used_at IS NULL
              )
            THEN 1 ELSE json_extract('', '$') END AS ok`,
-          )
-          .bind(props.accountId, props.identityId, props.id, props.tokenHash, createdAt, expiresAt),
+        ),
       ]
       const batchResults = await database.batch(statements)
 

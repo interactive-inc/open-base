@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 
 type Context = SystemD1Context
@@ -13,13 +15,12 @@ export class ConsumeSystemCliLoginStateAdapter {
     now: Date,
   ): Promise<Readonly<{ port: number; cliState: string; codeVerifier: string }> | null | Error> {
     try {
-      const row = await this.c.env.DB.prepare(
-        `DELETE FROM system_cli_login_states
-       WHERE state = ?1 AND expires_at > ?2
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`DELETE FROM system_cli_login_states
+       WHERE state = ${state} AND expires_at > ${now.getTime()}
        RETURNING port, cli_state, code_verifier`,
-      )
-        .bind(state, now.getTime())
-        .first<{ port: number; cli_state: string; code_verifier: string }>()
+      ).first<{ port: number; cli_state: string; code_verifier: string }>()
       return row === null
         ? null
         : { port: row.port, cliState: row.cli_state, codeVerifier: row.code_verifier }

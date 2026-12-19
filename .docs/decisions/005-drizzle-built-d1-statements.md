@@ -25,5 +25,6 @@
 - Companyの従業員名簿と雇用状態の断片は、営業日を引数で受け取って `SQL` を返す。現場アプリのレコード検索は、参照列と名簿の断片を一つの `SQL` に組んで実行する。拡張に公開する最新版の列は、所有者が公開する固定の問い合わせを文字列のまま埋め込む。
 - Companyの文の準備（`database/statements/company`）は、値を受け取って `SQL` を返す。呼び出し側が `toD1Statement` でD1の文に変える。
 - Systemの記録の保全・撤去（`system/record`）は、値を束縛した `sql` の断片で組む。`database/statements/system/attachment/record-attachment` も値を受け取って `SQL` を返す。Systemの承認の確認（`openTaskApprovalGuard`）へ渡す文は文字列のまま残す。
+- Systemの認証と主体（`system/identity`）も、値を束縛した `sql` の断片で組む。`database/statements/system/audit/session-rotation` は値を受け取って `SQL` を返す。Systemの認可と共有する `database/statements/system/identity/account-changes` と、`lib/database` の中断の文は文字列のまま残す。
 - System のほかの所有者と、Systemの承認の確認へ渡すCompanyの文には文字列のSQLが残る。所有者ごとに移し、移すたびにローカルD1の検査を通す。
 - migrationはSQLのまま書く。triggerとviewはDrizzleのschemaで表せない。

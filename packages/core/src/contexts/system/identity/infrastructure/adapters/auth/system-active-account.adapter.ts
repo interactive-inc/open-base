@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 
@@ -14,14 +16,13 @@ export class SystemActiveAccountAdapter {
     if (uniqueAccountIds.length === 0 || uniqueAccountIds.length > 100) return false
 
     try {
-      const total = await this.c.env.DB.prepare(
-        `SELECT count(*) AS total
+      const total = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT count(*) AS total
          FROM system_accounts
          WHERE status = 'active'
-           AND id IN (SELECT value FROM json_each(?1))`,
-      )
-        .bind(JSON.stringify(uniqueAccountIds))
-        .first<number>("total")
+           AND id IN (SELECT value FROM json_each(${JSON.stringify(uniqueAccountIds)}))`,
+      ).first<number>("total")
 
       return total === uniqueAccountIds.length
     } catch (caught) {

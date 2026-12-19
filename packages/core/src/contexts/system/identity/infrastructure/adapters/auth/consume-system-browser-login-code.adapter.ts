@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
 import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
 import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
@@ -29,9 +31,9 @@ export class ConsumeSystemBrowserLoginCodeAdapter {
   > {
     try {
       const database = this.c.env.DB
-      const row = await database
-        .prepare(
-          `SELECT code.account_id,
+      const row = await toD1Statement(
+        database,
+        sql`SELECT code.account_id,
                   code.token_version,
                   CASE
                     WHEN code.session_family_id IS NULL THEN 1
@@ -39,16 +41,14 @@ export class ConsumeSystemBrowserLoginCodeAdapter {
                       SELECT 1 FROM system_sessions AS session
                       WHERE session.family_id = code.session_family_id
                         AND session.account_id = code.account_id
-                        AND (session.revoked_at IS NULL OR session.revoked_at > ?2)
-                        AND session.expires_at > ?2
+                        AND (session.revoked_at IS NULL OR session.revoked_at > ${now.getTime()})
+                        AND session.expires_at > ${now.getTime()}
                     )
                   END AS session_family_active
            FROM system_browser_login_codes AS code
-           WHERE code.code_hash = ?1 AND code.expires_at > ?2
+           WHERE code.code_hash = ${codeHash} AND code.expires_at > ${now.getTime()}
            LIMIT 1`,
-        )
-        .bind(codeHash, now.getTime())
-        .first<{ account_id: string; token_version: number; session_family_active: number }>()
+      ).first<{ account_id: string; token_version: number; session_family_active: number }>()
       if (row === null) return null
       const accountId = zAccountId.safeParse(row.account_id)
       if (!accountId.success) return new Error("invalid System AccountEntity ID")
@@ -72,14 +72,14 @@ export class ConsumeSystemBrowserLoginCodeAdapter {
       if (audit instanceof Error) return audit
 
       const statements = [
-        database
-          .prepare(
-            `DELETE FROM system_browser_login_codes
-             WHERE code_hash = ?1 AND account_id = ?2 AND expires_at > ?3`,
-          )
-          .bind(codeHash, accountId.data, now.getTime()),
-        database.prepare(
-          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok",
+        toD1Statement(
+          database,
+          sql`DELETE FROM system_browser_login_codes
+             WHERE code_hash = ${codeHash} AND account_id = ${accountId.data} AND expires_at > ${now.getTime()}`,
+        ),
+        toD1Statement(
+          database,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
         ),
         ...openAuditWriter(this.c).prepareAppend(audit),
       ]

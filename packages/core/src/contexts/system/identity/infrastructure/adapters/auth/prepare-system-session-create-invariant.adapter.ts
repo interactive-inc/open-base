@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SessionEntity } from "@/contexts/system/identity/domain/entities/session.entity"
 
 type PrepareSystemSessionCreateInvariantAdapterContext = D1Database
@@ -10,32 +12,21 @@ export class PrepareSystemSessionCreateInvariantAdapter {
   }
 
   prepareSystemSessionCreateInvariant(session: SessionEntity): D1PreparedStatement {
-    return this.c
-      .prepare(
-        `SELECT CASE WHEN EXISTS (
+    return toD1Statement(
+      this.c,
+      sql`SELECT CASE WHEN EXISTS (
          SELECT 1
          FROM system_sessions
-         WHERE id = ?1
-           AND account_id = ?2
-           AND family_id = ?3
-           AND token_hash = ?4
-           AND token_version = ?5
-           AND created_at = ?6
-           AND expires_at = ?7
-           AND rotated_at IS ?8
-           AND revoked_at IS ?9
+         WHERE id = ${session.id}
+           AND account_id = ${session.accountId}
+           AND family_id = ${session.familyId}
+           AND token_hash = ${session.tokenHash}
+           AND token_version = ${session.tokenVersion}
+           AND created_at = ${session.createdAt.getTime()}
+           AND expires_at = ${session.expiresAt.getTime()}
+           AND rotated_at IS ${session.rotatedAt?.getTime() ?? null}
+           AND revoked_at IS ${session.revokedAt?.getTime() ?? null}
        ) THEN 1 ELSE json_extract('', '$') END AS ok`,
-      )
-      .bind(
-        session.id,
-        session.accountId,
-        session.familyId,
-        session.tokenHash,
-        session.tokenVersion,
-        session.createdAt.getTime(),
-        session.expiresAt.getTime(),
-        session.rotatedAt?.getTime() ?? null,
-        session.revokedAt?.getTime() ?? null,
-      )
+    )
   }
 }

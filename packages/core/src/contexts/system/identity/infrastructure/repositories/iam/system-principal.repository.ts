@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import { SystemPrincipalEntity } from "@/contexts/system/identity/domain/entities/system-principal.entity"
 import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
@@ -31,14 +33,17 @@ export class SystemPrincipalRepository {
   ): Promise<ReadonlyArray<SystemPrincipalEntity> | Error> {
     if (query?.accountIds.length === 0) return []
     try {
-      const result = await this.c.env.DB.prepare(
-        `SELECT id, account_id, kind, name, connector_id, revision, created_at, updated_at
+      const accountFilter =
+        query === undefined
+          ? sql.empty()
+          : sql`WHERE account_id IN (SELECT value FROM json_each(${JSON.stringify([...new Set(query.accountIds)])}))`
+      const result = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT id, account_id, kind, name, connector_id, revision, created_at, updated_at
          FROM system_principals
-         ${query === undefined ? "" : "WHERE account_id IN (SELECT value FROM json_each(?1))"}
+         ${accountFilter}
          ORDER BY kind, id`,
-      )
-        .bind(...(query === undefined ? [] : [JSON.stringify([...new Set(query.accountIds)])]))
-        .all<PrincipalRow>()
+      ).all<PrincipalRow>()
       if (!result.success) return new Error("failed to list System Principals")
 
       const principals: Array<SystemPrincipalEntity> = []
@@ -57,22 +62,20 @@ export class SystemPrincipalRepository {
     try {
       const row =
         props.principalId !== undefined
-          ? await this.c.env.DB.prepare(
-              `SELECT id, account_id, kind, name, connector_id, revision, created_at, updated_at
+          ? await toD1Statement(
+              this.c.env.DB,
+              sql`SELECT id, account_id, kind, name, connector_id, revision, created_at, updated_at
          FROM system_principals
-         WHERE id = ?1
+         WHERE id = ${props.principalId}
          LIMIT 1`,
-            )
-              .bind(props.principalId)
-              .first<PrincipalRow>()
-          : await this.c.env.DB.prepare(
-              `SELECT id, account_id, kind, name, connector_id, revision, created_at, updated_at
+            ).first<PrincipalRow>()
+          : await toD1Statement(
+              this.c.env.DB,
+              sql`SELECT id, account_id, kind, name, connector_id, revision, created_at, updated_at
          FROM system_principals
-         WHERE account_id = ?1
+         WHERE account_id = ${props.accountId}
          LIMIT 1`,
-            )
-              .bind(props.accountId)
-              .first<PrincipalRow>()
+            ).first<PrincipalRow>()
 
       return row === null ? null : this.restore(row)
     } catch (caught) {
@@ -86,30 +89,24 @@ export class SystemPrincipalRepository {
   ): Promise<"created" | "conflict" | Error> {
     try {
       const statements = [
-        this.c.env.DB.prepare(
-          `INSERT INTO system_accounts (id, status, token_version, created_at, updated_at)
-           VALUES (?1, 'active', 0, ?2, ?2)`,
-        ).bind(principal.accountId, principal.createdAt.getTime()),
-        this.c.env.DB.prepare(
-          `INSERT INTO system_principals
-             (id, account_id, kind, name, connector_id, revision, created_at, updated_at)
-           SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8
-           WHERE ?3 <> 'human'
-             AND (?3 <> 'connector' OR EXISTS (
-               SELECT 1 FROM system_connectors WHERE id = ?5 AND status = 'active'
-             ))`,
-        ).bind(
-          principal.id,
-          principal.accountId,
-          principal.kind,
-          principal.name,
-          principal.connectorId,
-          principal.revision,
-          principal.createdAt.getTime(),
-          principal.updatedAt.getTime(),
+        toD1Statement(
+          this.c.env.DB,
+          sql`INSERT INTO system_accounts (id, status, token_version, created_at, updated_at)
+           VALUES (${principal.accountId}, 'active', 0, ${principal.createdAt.getTime()}, ${principal.createdAt.getTime()})`,
         ),
-        this.c.env.DB.prepare(
-          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE abs(-9223372036854775808) END AS ok",
+        toD1Statement(
+          this.c.env.DB,
+          sql`INSERT INTO system_principals
+             (id, account_id, kind, name, connector_id, revision, created_at, updated_at)
+           SELECT ${principal.id}, ${principal.accountId}, ${principal.kind}, ${principal.name}, ${principal.connectorId}, ${principal.revision}, ${principal.createdAt.getTime()}, ${principal.updatedAt.getTime()}
+           WHERE ${principal.kind} <> 'human'
+             AND (${principal.kind} <> 'connector' OR EXISTS (
+               SELECT 1 FROM system_connectors WHERE id = ${principal.connectorId} AND status = 'active'
+             ))`,
+        ),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE abs(-9223372036854775808) END AS ok`,
         ),
         ...auditStatements,
       ]
@@ -140,19 +137,15 @@ export class SystemPrincipalRepository {
     try {
       const statements = [
         new SystemActorPrincipalGuardAdapter(this.c).prepare(actorAccountId, principal.id),
-        this.c.env.DB.prepare(
-          `UPDATE system_principals
-           SET name = ?2, revision = ?3, updated_at = ?4
-           WHERE id = ?1 AND revision = ?5`,
-        ).bind(
-          principal.id,
-          principal.name,
-          principal.revision,
-          principal.updatedAt.getTime(),
-          expectedRevision,
+        toD1Statement(
+          this.c.env.DB,
+          sql`UPDATE system_principals
+           SET name = ${principal.name}, revision = ${principal.revision}, updated_at = ${principal.updatedAt.getTime()}
+           WHERE id = ${principal.id} AND revision = ${expectedRevision}`,
         ),
-        this.c.env.DB.prepare(
-          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok",
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
         ),
         ...auditStatements,
       ]

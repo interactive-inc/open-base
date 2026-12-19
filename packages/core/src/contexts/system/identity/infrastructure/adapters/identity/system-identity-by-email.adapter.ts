@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import {
   zAccountId,
   type AccountId,
@@ -22,20 +24,19 @@ export class SystemIdentityByEmailAdapter {
 
   async execute(email: string): Promise<SystemIdentityByEmail | null | Error> {
     try {
-      const row = await this.c.env.DB.prepare(
-        `SELECT identity.id AS identity_id, identity.account_id
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT identity.id AS identity_id, identity.account_id
          FROM system_identity_profiles profile
          INNER JOIN system_identity_bindings identity ON identity.id = profile.identity_id
-         WHERE lower(profile.email) = lower(?1)
+         WHERE lower(profile.email) = lower(${email})
            AND profile.email_verified = 1
            AND identity.activated_at IS NOT NULL
            AND identity.revoked_at IS NULL
          ORDER BY CASE WHEN identity.provider = 'password' THEN 0 ELSE 1 END,
                   identity.created_at, identity.id
          LIMIT 1`,
-      )
-        .bind(email)
-        .first<{ account_id: unknown; identity_id: unknown }>()
+      ).first<{ account_id: unknown; identity_id: unknown }>()
       if (row === null) return null
       const accountId = zAccountId.safeParse(row.account_id)
       const identityId = zIdentityId.safeParse(row.identity_id)

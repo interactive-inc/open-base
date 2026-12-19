@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
 import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
 import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
@@ -28,37 +30,42 @@ export type SystemBrowserLoginCodeCreation = "created" | "rejected"
  * 失効は発行処理が取った時刻ではなく保存の時点の行で判定する。時刻を取った後に完了した
  * ログアウトは、それより後の時刻を刻むため、時刻との比較では見逃す。
  */
-const insertSql = `INSERT INTO system_browser_login_codes
+function insertStatement(
+  input: Readonly<{ codeHash: string; origin: Origin; createdAt: number; expiresAt: number }>,
+) {
+  const { createdAt, expiresAt } = input
+  return sql`INSERT INTO system_browser_login_codes
     (code_hash, account_id, token_version, session_family_id, created_at, expires_at)
-  SELECT ?1, account.id, ?5, ?6, ?3, ?4
+  SELECT ${input.codeHash}, account.id, ${input.origin.tokenVersion}, ${input.origin.sessionFamilyId}, ${createdAt}, ${expiresAt}
   FROM system_accounts account
-  WHERE account.id = ?2
+  WHERE account.id = ${input.origin.accountId}
     AND account.status = 'active'
     AND account.closed_at IS NULL
-    AND account.token_version = ?5
-    AND (?6 IS NULL OR EXISTS (
+    AND account.token_version = ${input.origin.tokenVersion}
+    AND (${input.origin.sessionFamilyId} IS NULL OR EXISTS (
       SELECT 1 FROM system_sessions session
-      WHERE session.family_id = ?6
+      WHERE session.family_id = ${input.origin.sessionFamilyId}
         AND session.account_id = account.id
         AND session.revoked_at IS NULL
-        AND session.expires_at > ?3
+        AND session.expires_at > ${createdAt}
     ))
-    AND (?7 IS NULL OR EXISTS (
+    AND (${input.origin.machineCredentialId} IS NULL OR EXISTS (
       SELECT 1 FROM system_principals principal
       INNER JOIN system_machine_credentials credential ON credential.principal_id = principal.id
       WHERE principal.account_id = account.id
-        AND credential.id = ?7
+        AND credential.id = ${input.origin.machineCredentialId}
         AND credential.status = 'active'
         AND credential.revoked_at IS NULL
-        AND (credential.expires_at IS NULL OR credential.expires_at > ?3)
+        AND (credential.expires_at IS NULL OR credential.expires_at > ${createdAt})
     ))
-    AND (?8 IS NULL OR EXISTS (
+    AND (${input.origin.identityBindingId} IS NULL OR EXISTS (
       SELECT 1 FROM system_identity_bindings identity
-      WHERE identity.id = ?8
+      WHERE identity.id = ${input.origin.identityBindingId}
         AND identity.account_id = account.id
         AND identity.activated_at IS NOT NULL
         AND identity.revoked_at IS NULL
     ))`
+}
 
 /** browser token交換用codeのhashとAccount、発行元credentialの束縛を短期間保存し、発行監査と同じbatchで確定する。 */
 export class CreateSystemBrowserLoginCodeAdapter {
@@ -92,21 +99,19 @@ export class CreateSystemBrowserLoginCodeAdapter {
     try {
       const database = this.c.env.DB
       const statements = [
-        database
-          .prepare(insertSql)
-          .bind(
-            input.codeHash,
-            input.origin.accountId,
-            input.createdAt.getTime(),
-            input.expiresAt.getTime(),
-            input.origin.tokenVersion,
-            input.origin.sessionFamilyId,
-            input.origin.machineCredentialId,
-            input.origin.identityBindingId,
-          ),
+        toD1Statement(
+          database,
+          insertStatement({
+            codeHash: input.codeHash,
+            origin: input.origin,
+            createdAt: input.createdAt.getTime(),
+            expiresAt: input.expiresAt.getTime(),
+          }),
+        ),
         // 認証が失効していれば batch ごと取り消し、コードも成功監査も残さない。
-        database.prepare(
-          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok",
+        toD1Statement(
+          database,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
         ),
         ...openAuditWriter(this.c).prepareAppend(audit),
       ]

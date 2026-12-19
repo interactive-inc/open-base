@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
 import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
 import type { RefreshTokenRotationDecision } from "@/contexts/system/identity/domain/definitions/auth/refresh-token-rotation-decision.definition"
@@ -78,8 +80,9 @@ export class SystemSessionRepository {
    */
   async find(tokenHash: SessionTokenHash): Promise<SessionEntity | null | Error> {
     try {
-      const storageRow = await this.c.context.env.DB.prepare(
-        `SELECT session.id, session.account_id, session.family_id, session.token_hash,
+      const storageRow = await toD1Statement(
+        this.c.context.env.DB,
+        sql`SELECT session.id, session.account_id, session.family_id, session.token_hash,
                 session.token_version,
                 coalesce(session.authenticated_at, (
                   SELECT min(family.created_at) FROM system_sessions AS family
@@ -87,11 +90,9 @@ export class SystemSessionRepository {
                 )) AS authenticated_at,
                 session.created_at, session.expires_at, session.rotated_at, session.revoked_at
          FROM system_sessions AS session
-         WHERE session.token_hash = ?1
+         WHERE session.token_hash = ${tokenHash}
          LIMIT 1`,
-      )
-        .bind(tokenHash)
-        .first<Record<string, unknown>>()
+      ).first<Record<string, unknown>>()
 
       return storageRow === null ? null : toSystemSession(storageRow)
     } catch (caught) {
@@ -182,22 +183,20 @@ export class SystemSessionRepository {
       const auditStatements = openAuditWriter(this.c.context).prepareAppend(props.audit)
       // 監査には要求時刻を残し、失効時刻は先に確定した更新・後継の作成時刻より前へ戻さない。
       const results = await database.batch([
-        database
-          .prepare(
-            `UPDATE system_sessions
-             SET revoked_at = max(created_at, coalesce(rotated_at, created_at), ?1)
-             WHERE family_id = ?2
+        toD1Statement(
+          database,
+          sql`UPDATE system_sessions
+             SET revoked_at = max(created_at, coalesce(rotated_at, created_at), ${props.revokedAt.getTime()})
+             WHERE family_id = ${props.familyId}
                AND revoked_at IS NULL`,
-          )
-          .bind(props.revokedAt.getTime(), props.familyId),
+        ),
         ...auditStatements,
-        database
-          .prepare(
-            `SELECT CASE WHEN NOT EXISTS (
-               SELECT 1 FROM system_sessions WHERE family_id = ?1 AND revoked_at IS NULL
+        toD1Statement(
+          database,
+          sql`SELECT CASE WHEN NOT EXISTS (
+               SELECT 1 FROM system_sessions WHERE family_id = ${props.familyId} AND revoked_at IS NULL
              ) THEN 1 ELSE json_extract('', '$') END AS ok`,
-          )
-          .bind(props.familyId),
+        ),
       ])
 
       return results.length === 4 && results.every((result) => result.success)
@@ -211,25 +210,17 @@ export class SystemSessionRepository {
   }
 
   private prepareCreate(session: SessionEntity): D1PreparedStatement {
-    return this.c.context.env.DB.prepare(
-      `INSERT INTO system_sessions
+    return toD1Statement(
+      this.c.context.env.DB,
+      sql`INSERT INTO system_sessions
          (id, account_id, family_id, token_hash, token_version,
           created_at, expires_at, rotated_at, revoked_at, authenticated_at)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, NULL, ?8
+       SELECT ${session.id}, ${session.accountId}, ${session.familyId}, ${session.tokenHash}, ${session.tokenVersion}, ${session.createdAt.getTime()}, ${session.expiresAt.getTime()}, NULL, NULL, ${session.authenticatedAt.getTime()}
        WHERE EXISTS (
          SELECT 1 FROM system_accounts
-         WHERE id = ?2 AND status = 'active' AND token_version = ?5
+         WHERE id = ${session.accountId} AND status = 'active' AND token_version = ${session.tokenVersion}
        )
        RETURNING id`,
-    ).bind(
-      session.id,
-      session.accountId,
-      session.familyId,
-      session.tokenHash,
-      session.tokenVersion,
-      session.createdAt.getTime(),
-      session.expiresAt.getTime(),
-      session.authenticatedAt.getTime(),
     )
   }
 
@@ -239,23 +230,14 @@ export class SystemSessionRepository {
   ): D1PreparedStatement {
     const previous = rotation.previous
 
-    return this.c.context.env.DB.prepare(
-      `UPDATE system_sessions
-       SET rotated_at = ?1
-       WHERE id = ?2 AND token_hash = ?3 AND account_id = ?4 AND family_id = ?5
-         AND token_version = ?6 AND created_at = ?7 AND expires_at = ?8
+    return toD1Statement(
+      this.c.context.env.DB,
+      sql`UPDATE system_sessions
+       SET rotated_at = ${previous.rotatedAt?.getTime() ?? Number.NaN}
+       WHERE id = ${previous.id} AND token_hash = ${previous.tokenHash} AND account_id = ${previous.accountId} AND family_id = ${previous.familyId}
+         AND token_version = ${previous.tokenVersion} AND created_at = ${previous.createdAt.getTime()} AND expires_at = ${previous.expiresAt.getTime()}
          AND rotated_at IS NULL AND revoked_at IS NULL
-         AND EXISTS (SELECT 1 FROM system_audit_events WHERE event_id = ?9)`,
-    ).bind(
-      previous.rotatedAt?.getTime() ?? Number.NaN,
-      previous.id,
-      previous.tokenHash,
-      previous.accountId,
-      previous.familyId,
-      previous.tokenVersion,
-      previous.createdAt.getTime(),
-      previous.expiresAt.getTime(),
-      audits.rotated.eventId,
+         AND EXISTS (SELECT 1 FROM system_audit_events WHERE event_id = ${audits.rotated.eventId})`,
     )
   }
 
@@ -266,28 +248,17 @@ export class SystemSessionRepository {
     const previous = rotation.previous
     const successor = rotation.successor
 
-    return this.c.context.env.DB.prepare(
-      `INSERT INTO system_sessions
+    return toD1Statement(
+      this.c.context.env.DB,
+      sql`INSERT INTO system_sessions
          (id, account_id, family_id, token_hash, token_version,
           created_at, expires_at, rotated_at, revoked_at, authenticated_at)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, NULL, ?11
-       WHERE EXISTS (SELECT 1 FROM system_audit_events WHERE event_id = ?8)
+       SELECT ${successor.id}, ${successor.accountId}, ${successor.familyId}, ${successor.tokenHash}, ${successor.tokenVersion}, ${successor.createdAt.getTime()}, ${successor.expiresAt.getTime()}, NULL, NULL, ${successor.authenticatedAt.getTime()}
+       WHERE EXISTS (SELECT 1 FROM system_audit_events WHERE event_id = ${audits.rotated.eventId})
          AND EXISTS (
            SELECT 1 FROM system_sessions
-           WHERE id = ?9 AND token_hash = ?10 AND rotated_at = ?6 AND revoked_at IS NULL
+           WHERE id = ${previous.id} AND token_hash = ${previous.tokenHash} AND rotated_at = ${successor.createdAt.getTime()} AND revoked_at IS NULL
          )`,
-    ).bind(
-      successor.id,
-      successor.accountId,
-      successor.familyId,
-      successor.tokenHash,
-      successor.tokenVersion,
-      successor.createdAt.getTime(),
-      successor.expiresAt.getTime(),
-      audits.rotated.eventId,
-      previous.id,
-      previous.tokenHash,
-      successor.authenticatedAt.getTime(),
     )
   }
 
@@ -297,18 +268,14 @@ export class SystemSessionRepository {
   ): D1PreparedStatement {
     const previous = rotation.previous
 
-    return this.c.context.env.DB.prepare(
-      `UPDATE system_sessions
-       SET revoked_at = max(created_at, coalesce(rotated_at, created_at), ?1)
-       WHERE family_id = ?2 AND revoked_at IS NULL
+    return toD1Statement(
+      this.c.context.env.DB,
+      sql`UPDATE system_sessions
+       SET revoked_at = max(created_at, coalesce(rotated_at, created_at), ${previous.rotatedAt?.getTime() ?? Number.NaN})
+       WHERE family_id = ${previous.familyId} AND revoked_at IS NULL
          AND EXISTS (
-           SELECT 1 FROM system_audit_events WHERE event_id IN (?3, ?4)
+           SELECT 1 FROM system_audit_events WHERE event_id IN (${audits.reused.eventId}, ${audits.invalid.eventId})
          )`,
-    ).bind(
-      previous.rotatedAt?.getTime() ?? Number.NaN,
-      previous.familyId,
-      audits.reused.eventId,
-      audits.invalid.eventId,
     )
   }
 }

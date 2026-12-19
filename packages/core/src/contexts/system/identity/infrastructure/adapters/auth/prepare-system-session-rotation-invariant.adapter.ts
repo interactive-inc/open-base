@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SessionRotationAuditEvents } from "@/contexts/system/identity/domain/definitions/auth/session-rotation-audit-events.definition"
 import type { SessionRotationValue } from "@/contexts/system/identity/domain/values/auth/session-rotation.value"
 
@@ -14,54 +16,34 @@ export class PrepareSystemSessionRotationInvariantAdapter {
     const successor = props.rotation.successor
     const rotatedAt = previous.rotatedAt?.getTime() ?? Number.NaN
 
-    return props.database
-      .prepare(
-        `SELECT CASE WHEN
+    return toD1Statement(
+      props.database,
+      sql`SELECT CASE WHEN
          (SELECT COUNT(*) FROM system_audit_events
-          WHERE event_id IN (?1, ?2, ?3)) = 1
+          WHERE event_id IN (${props.audits.rotated.eventId}, ${props.audits.reused.eventId}, ${props.audits.invalid.eventId})) = 1
          AND CASE
-           WHEN EXISTS (SELECT 1 FROM system_audit_events WHERE event_id = ?1) THEN
+           WHEN EXISTS (SELECT 1 FROM system_audit_events WHERE event_id = ${props.audits.rotated.eventId}) THEN
              EXISTS (
                SELECT 1 FROM system_sessions
-               WHERE id = ?4 AND token_hash = ?5 AND account_id = ?6 AND family_id = ?7
-                 AND token_version = ?8 AND created_at = ?9 AND expires_at = ?10
-                 AND rotated_at = ?11 AND revoked_at IS NULL
+               WHERE id = ${previous.id} AND token_hash = ${previous.tokenHash} AND account_id = ${previous.accountId} AND family_id = ${previous.familyId}
+                 AND token_version = ${previous.tokenVersion} AND created_at = ${previous.createdAt.getTime()} AND expires_at = ${previous.expiresAt.getTime()}
+                 AND rotated_at = ${rotatedAt} AND revoked_at IS NULL
              )
              AND EXISTS (
                SELECT 1 FROM system_sessions
-               WHERE id = ?12 AND token_hash = ?13 AND account_id = ?14 AND family_id = ?15
-                 AND token_version = ?16 AND created_at = ?17 AND expires_at = ?18
+               WHERE id = ${successor.id} AND token_hash = ${successor.tokenHash} AND account_id = ${successor.accountId} AND family_id = ${successor.familyId}
+                 AND token_version = ${successor.tokenVersion} AND created_at = ${successor.createdAt.getTime()} AND expires_at = ${successor.expiresAt.getTime()}
                  AND rotated_at IS NULL AND revoked_at IS NULL
              )
              AND (SELECT COUNT(*) FROM system_sessions
-                  WHERE family_id = ?7 AND rotated_at IS NULL AND revoked_at IS NULL) = 1
-           WHEN EXISTS (SELECT 1 FROM system_audit_events WHERE event_id IN (?2, ?3)) THEN
+                  WHERE family_id = ${previous.familyId} AND rotated_at IS NULL AND revoked_at IS NULL) = 1
+           WHEN EXISTS (SELECT 1 FROM system_audit_events WHERE event_id IN (${props.audits.reused.eventId}, ${props.audits.invalid.eventId})) THEN
              NOT EXISTS (
-               SELECT 1 FROM system_sessions WHERE family_id = ?7 AND revoked_at IS NULL
+               SELECT 1 FROM system_sessions WHERE family_id = ${previous.familyId} AND revoked_at IS NULL
              )
            ELSE 0
          END
        THEN 1 ELSE json_extract('', '$') END AS ok`,
-      )
-      .bind(
-        props.audits.rotated.eventId,
-        props.audits.reused.eventId,
-        props.audits.invalid.eventId,
-        previous.id,
-        previous.tokenHash,
-        previous.accountId,
-        previous.familyId,
-        previous.tokenVersion,
-        previous.createdAt.getTime(),
-        previous.expiresAt.getTime(),
-        rotatedAt,
-        successor.id,
-        successor.tokenHash,
-        successor.accountId,
-        successor.familyId,
-        successor.tokenVersion,
-        successor.createdAt.getTime(),
-        successor.expiresAt.getTime(),
-      )
+    )
   }
 }

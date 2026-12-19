@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 
@@ -14,13 +16,14 @@ export class SystemActorPrincipalGuardAdapter {
   }
 
   prepare(actorAccountId: AccountId, principalId: string): D1PreparedStatement {
-    return this.c.env.DB.prepare(
-      `WITH actor_permissions AS (
+    return toD1Statement(
+      this.c.env.DB,
+      sql`WITH actor_permissions AS (
          SELECT DISTINCT permission.permission_key AS key
          FROM system_accounts account
          INNER JOIN system_role_bindings binding ON binding.account_id = account.id
          INNER JOIN system_iam_role_permissions permission ON permission.role_id = binding.role_id
-         WHERE account.id = ?1
+         WHERE account.id = ${actorAccountId}
            AND account.status = 'active'
            AND binding.resource_type IS NULL
            AND binding.revoked_at IS NULL
@@ -29,7 +32,7 @@ export class SystemActorPrincipalGuardAdapter {
          FROM system_principals principal
          INNER JOIN system_role_bindings binding ON binding.account_id = principal.account_id
          INNER JOIN system_iam_role_permissions permission ON permission.role_id = binding.role_id
-         WHERE principal.id = ?2
+         WHERE principal.id = ${principalId}
            AND binding.revoked_at IS NULL
        )
        SELECT CASE WHEN
@@ -44,6 +47,6 @@ export class SystemActorPrincipalGuardAdapter {
            )
          )
        THEN 1 ELSE abs(-9223372036854775808) END AS ok`,
-    ).bind(actorAccountId, principalId)
+    )
   }
 }

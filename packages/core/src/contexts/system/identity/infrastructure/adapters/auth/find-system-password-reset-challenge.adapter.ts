@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { PasswordResetTokenHash } from "@/contexts/system/identity/domain/schemas/auth/password-reset-token-hash.schema"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 
@@ -20,8 +22,9 @@ export class FindSystemPasswordResetChallengeAdapter {
     now: Date,
   ): Promise<SystemPasswordResetChallenge | null | Error> {
     try {
-      const row = await this.c.env.DB.prepare(
-        `SELECT challenge.id, challenge.account_id, challenge.identity_id,
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT challenge.id, challenge.account_id, challenge.identity_id,
               account.token_version AS account_token_version
        FROM system_password_reset_challenges AS challenge
        INNER JOIN system_accounts AS account ON account.id = challenge.account_id
@@ -29,17 +32,15 @@ export class FindSystemPasswordResetChallengeAdapter {
          ON binding.id = challenge.identity_id AND binding.account_id = challenge.account_id
        INNER JOIN system_password_credentials AS credential
          ON credential.identity_id = challenge.identity_id
-       WHERE challenge.token_hash = ?1
+       WHERE challenge.token_hash = ${tokenHash}
          AND challenge.used_at IS NULL
-         AND challenge.created_at <= ?2
-         AND challenge.expires_at >= ?2
+         AND challenge.created_at <= ${now.getTime()}
+         AND challenge.expires_at >= ${now.getTime()}
          AND account.status = 'active'
          AND binding.provider = 'password'
          AND binding.revoked_at IS NULL
        LIMIT 1`,
-      )
-        .bind(tokenHash, now.getTime())
-        .first<Record<string, unknown>>()
+      ).first<Record<string, unknown>>()
 
       if (row === null) return null
       if (

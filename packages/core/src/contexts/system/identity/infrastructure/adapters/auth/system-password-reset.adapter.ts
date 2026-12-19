@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { InvalidateSystemPasswordResetChallengesAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/invalidate-system-password-reset-challenges.adapter"
 import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 import {
@@ -26,17 +28,16 @@ export class SystemPasswordResetAdapter {
 
   async findIdentityIds(accountId: AccountId): Promise<ReadonlyArray<IdentityId> | Error> {
     try {
-      const rows = await this.c.env.DB.prepare(
-        `SELECT id
+      const rows = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT id
          FROM system_identity_bindings
-         WHERE account_id = ?1
+         WHERE account_id = ${accountId}
            AND provider = 'password'
            AND activated_at IS NOT NULL
            AND revoked_at IS NULL
          ORDER BY created_at, id`,
-      )
-        .bind(accountId)
-        .all<Readonly<{ id: string }>>()
+      ).all<Readonly<{ id: string }>>()
       if (!rows.success) return new Error("failed to read System password Identity")
       const identityIds = zIdentityId.array().safeParse(rows.results.map((row) => row.id))
 
@@ -48,45 +49,52 @@ export class SystemPasswordResetAdapter {
 
   async reset(props: ResetProps): Promise<SystemPasswordResetMutation | Error> {
     try {
-      const invalidation = new InvalidateSystemPasswordResetChallengesAdapter(this.c.env.DB)
-        .prepare({ accountId: props.targetAccountId, identityId: undefined, now: props.now })
-        .toSQL()
+      const now = props.now.getTime()
+      const invalidation = new InvalidateSystemPasswordResetChallengesAdapter(
+        this.c.env.DB,
+      ).prepare({ accountId: props.targetAccountId, identityId: undefined, now: props.now })
       const statements = [
         this.prepareActorAccountGuard(props.actorAccountId, props.targetAccountId),
-        this.c.env.DB.prepare(
-          `UPDATE system_password_credentials
-           SET password_hash = ?2,
-               changed_at = max(changed_at + 1, ?3),
-               updated_at = max(updated_at + 1, ?3)
+        toD1Statement(
+          this.c.env.DB,
+          sql`UPDATE system_password_credentials
+           SET password_hash = ${props.passwordHash},
+               changed_at = max(changed_at + 1, ${now}),
+               updated_at = max(updated_at + 1, ${now})
            WHERE identity_id IN (
                SELECT id FROM system_identity_bindings
-               WHERE account_id = ?1
+               WHERE account_id = ${props.targetAccountId}
                  AND provider = 'password'
                  AND activated_at IS NOT NULL
                  AND revoked_at IS NULL
              )`,
-        ).bind(props.targetAccountId, props.passwordHash, props.now.getTime()),
-        this.c.env.DB.prepare(
-          "SELECT CASE WHEN changes() > 0 THEN 1 ELSE json_extract('', '$') END AS ok",
         ),
-        this.c.env.DB.prepare(
-          `UPDATE system_accounts
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN changes() > 0 THEN 1 ELSE json_extract('', '$') END AS ok`,
+        ),
+        toD1Statement(
+          this.c.env.DB,
+          sql`UPDATE system_accounts
            SET token_version = token_version + 1,
-               updated_at = max(updated_at, ?2)
-           WHERE id = ?1 AND token_version < 9007199254740991`,
-        ).bind(props.targetAccountId, props.now.getTime()),
-        this.c.env.DB.prepare(
-          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok",
+               updated_at = max(updated_at, ${now})
+           WHERE id = ${props.targetAccountId} AND token_version < 9007199254740991`,
+        ),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
         ),
         // 管理者による再設定は、端末も復旧コードも失った本人を救う手段でもある。二段階認証の登録と
         // 待機中のログインの challenge を同じbatchで消し、新しいパスワードだけでログインできるようにする。
-        this.c.env.DB.prepare("DELETE FROM system_totp_credentials WHERE account_id = ?1").bind(
-          props.targetAccountId,
+        toD1Statement(
+          this.c.env.DB,
+          sql`DELETE FROM system_totp_credentials WHERE account_id = ${props.targetAccountId}`,
         ),
-        this.c.env.DB.prepare(
-          "DELETE FROM system_totp_login_challenges WHERE account_id = ?1",
-        ).bind(props.targetAccountId),
-        this.c.env.DB.prepare(invalidation.sql).bind(...invalidation.params),
+        toD1Statement(
+          this.c.env.DB,
+          sql`DELETE FROM system_totp_login_challenges WHERE account_id = ${props.targetAccountId}`,
+        ),
+        toD1Statement(this.c.env.DB, invalidation),
         ...(props.additionalStatements ?? []),
         ...props.auditStatements,
       ]
@@ -116,13 +124,14 @@ export class SystemPasswordResetAdapter {
     actorAccountId: AccountId,
     targetAccountId: AccountId,
   ): D1PreparedStatement {
-    return this.c.env.DB.prepare(
-      `WITH actor_permissions AS (
+    return toD1Statement(
+      this.c.env.DB,
+      sql`WITH actor_permissions AS (
          SELECT DISTINCT permission.permission_key AS key
          FROM system_accounts account
          INNER JOIN system_role_bindings binding ON binding.account_id = account.id
          INNER JOIN system_iam_role_permissions permission ON permission.role_id = binding.role_id
-         WHERE account.id = ?1
+         WHERE account.id = ${actorAccountId}
            AND account.status = 'active'
            AND binding.resource_type IS NULL
            AND binding.revoked_at IS NULL
@@ -130,7 +139,7 @@ export class SystemPasswordResetAdapter {
          SELECT DISTINCT permission.permission_key AS key
          FROM system_role_bindings binding
          INNER JOIN system_iam_role_permissions permission ON permission.role_id = binding.role_id
-         WHERE binding.account_id = ?2 AND binding.revoked_at IS NULL
+         WHERE binding.account_id = ${targetAccountId} AND binding.revoked_at IS NULL
        )
        SELECT CASE WHEN
          EXISTS (SELECT 1 FROM actor_permissions WHERE key = 'system:admin')
@@ -144,6 +153,6 @@ export class SystemPasswordResetAdapter {
            )
          )
        THEN 1 ELSE abs(-9223372036854775808) END AS ok`,
-    ).bind(actorAccountId, targetAccountId)
+    )
   }
 }

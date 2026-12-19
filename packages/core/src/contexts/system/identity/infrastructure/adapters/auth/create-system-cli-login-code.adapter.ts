@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 
@@ -19,19 +21,12 @@ export class CreateSystemCliLoginCodeAdapter {
     }>,
   ): Promise<null | Error> {
     try {
-      await this.c.env.DB.prepare(
-        `INSERT INTO system_cli_login_codes
+      await toD1Statement(
+        this.c.env.DB,
+        sql`INSERT INTO system_cli_login_codes
          (code_hash, account_id, token_version, created_at, expires_at)
-       VALUES (?1, ?2, ?3, ?4, ?5)`,
-      )
-        .bind(
-          input.codeHash,
-          input.accountId,
-          input.tokenVersion,
-          input.createdAt.getTime(),
-          input.expiresAt.getTime(),
-        )
-        .run()
+       VALUES (${input.codeHash}, ${input.accountId}, ${input.tokenVersion}, ${input.createdAt.getTime()}, ${input.expiresAt.getTime()})`,
+      ).run()
       return null
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("failed to create System CLI login code")

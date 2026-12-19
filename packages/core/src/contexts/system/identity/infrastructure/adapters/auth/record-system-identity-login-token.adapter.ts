@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 
 type Context = SystemD1Context
@@ -12,13 +14,12 @@ export class RecordSystemIdentityLoginTokenAdapter {
     input: Readonly<{ jti: string; expiresAt: Date; usedAt: Date }>,
   ): Promise<"recorded" | "replayed" | Error> {
     try {
-      const result = await this.c.env.DB.prepare(
-        `INSERT INTO system_identity_login_tokens (jti, expires_at, used_at)
-       VALUES (?1, ?2, ?3)
+      const result = await toD1Statement(
+        this.c.env.DB,
+        sql`INSERT INTO system_identity_login_tokens (jti, expires_at, used_at)
+       VALUES (${input.jti}, ${input.expiresAt.getTime()}, ${input.usedAt.getTime()})
        ON CONFLICT(jti) DO NOTHING`,
-      )
-        .bind(input.jti, input.expiresAt.getTime(), input.usedAt.getTime())
-        .run()
+      ).run()
       return result.meta.changes > 0 ? "recorded" : "replayed"
     } catch (caught) {
       return caught instanceof Error

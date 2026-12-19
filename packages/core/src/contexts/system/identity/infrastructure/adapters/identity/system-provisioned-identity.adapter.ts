@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import {
   zAccountId,
@@ -28,7 +30,9 @@ export class SystemProvisionedIdentityAdapter {
 
   async find(provider: string, subject: string): Promise<SystemProvisionedIdentity | null | Error> {
     try {
-      const row = await this.c.env.DB.prepare(`SELECT binding.id AS identityId,
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT binding.id AS identityId,
         binding.account_id AS accountId, profile.email, profile.updated_at AS updatedAt,
         binding.activated_at AS activatedAt, binding.revoked_at AS revokedAt,
         account.status AS accountStatus, principal.kind AS principalKind
@@ -36,9 +40,8 @@ export class SystemProvisionedIdentityAdapter {
         JOIN system_identity_profiles profile ON profile.identity_id = binding.id
         JOIN system_accounts account ON account.id = binding.account_id
         LEFT JOIN system_principals principal ON principal.account_id = account.id
-        WHERE binding.provider = ?1 AND binding.subject = ?2`)
-        .bind(provider, subject)
-        .first()
+        WHERE binding.provider = ${provider} AND binding.subject = ${subject}`,
+      ).first()
       if (row === null) return null
       const parsed = identity.safeParse(row)
       return parsed.success
@@ -57,35 +60,36 @@ export class SystemProvisionedIdentityAdapter {
     }>,
   ): ReadonlyArray<D1PreparedStatement> {
     return [
-      this.c.env.DB.prepare(`UPDATE system_identity_profiles
-      SET email = ?2, updated_at = max(updated_at + 1, ?3)
-      WHERE identity_id = ?1 AND updated_at = ?4
+      toD1Statement(
+        this.c.env.DB,
+        sql`UPDATE system_identity_profiles
+      SET email = ${input.email}, updated_at = max(updated_at + 1, ${input.now.getTime()})
+      WHERE identity_id = ${input.current.identityId} AND updated_at = ${input.current.updatedAt}
         AND EXISTS (
           SELECT 1 FROM system_identity_bindings binding
           JOIN system_accounts account ON account.id = binding.account_id
           LEFT JOIN system_principals principal ON principal.account_id = account.id
-          WHERE binding.id = ?1 AND account.id = ?5 AND account.status = 'active'
-            AND binding.activated_at <= ?3 AND binding.revoked_at IS NULL
+          WHERE binding.id = ${input.current.identityId} AND account.id = ${input.current.accountId} AND account.status = 'active'
+            AND binding.activated_at <= ${input.now.getTime()} AND binding.revoked_at IS NULL
             AND (principal.id IS NULL OR principal.kind = 'human')
-        )`).bind(
-        input.current.identityId,
-        input.email,
-        input.now.getTime(),
-        input.current.updatedAt,
-        input.current.accountId,
+        )`,
       ),
-      this.c.env.DB.prepare(
-        "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok",
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
       ),
     ]
   }
 
   prepareTargetGuard(accountId: AccountId, tokenVersion: number): D1PreparedStatement {
-    return this.c.env.DB.prepare(`SELECT CASE WHEN EXISTS (
+    return toD1Statement(
+      this.c.env.DB,
+      sql`SELECT CASE WHEN EXISTS (
       SELECT 1 FROM system_accounts account
       LEFT JOIN system_principals principal ON principal.account_id = account.id
-      WHERE account.id = ?1 AND account.status = 'active' AND account.token_version = ?2
+      WHERE account.id = ${accountId} AND account.status = 'active' AND account.token_version = ${tokenVersion}
         AND (principal.id IS NULL OR principal.kind = 'human')
-    ) THEN 1 ELSE json_extract('', '$') END AS ok`).bind(accountId, tokenVersion)
+    ) THEN 1 ELSE json_extract('', '$') END AS ok`,
+    )
   }
 }

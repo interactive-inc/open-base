@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import {
   zAccountId,
   type AccountId,
@@ -49,15 +51,14 @@ export class SystemMachineCredentialRepository {
     principalId: string,
   ): Promise<ReadonlyArray<SystemMachineCredentialEntity> | Error> {
     try {
-      const result = await this.c.env.DB.prepare(
-        `SELECT id, principal_id, name, secret_hash, status, created_at, updated_at,
+      const result = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT id, principal_id, name, secret_hash, status, created_at, updated_at,
                 expires_at, last_used_at, revoked_at
          FROM system_machine_credentials
-         WHERE principal_id = ?1
+         WHERE principal_id = ${principalId}
          ORDER BY created_at, id`,
-      )
-        .bind(principalId)
-        .all<CredentialRow>()
+      ).all<CredentialRow>()
       if (!result.success) return new Error("failed to list System machine credentials")
 
       const credentials: Array<SystemMachineCredentialEntity> = []
@@ -90,22 +91,12 @@ export class SystemMachineCredentialRepository {
           actorAccountId,
           credential.principalId,
         ),
-        this.c.env.DB.prepare(
-          `INSERT INTO system_machine_credentials
+        toD1Statement(
+          this.c.env.DB,
+          sql`INSERT INTO system_machine_credentials
              (id, principal_id, name, secret_hash, status, created_at, updated_at,
               expires_at, last_used_at, revoked_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`,
-        ).bind(
-          credential.id,
-          credential.principalId,
-          credential.name,
-          credential.secretHash,
-          credential.status,
-          credential.createdAt.getTime(),
-          credential.updatedAt.getTime(),
-          credential.expiresAt?.getTime() ?? null,
-          credential.lastUsedAt?.getTime() ?? null,
-          credential.revokedAt?.getTime() ?? null,
+           VALUES (${credential.id}, ${credential.principalId}, ${credential.name}, ${credential.secretHash}, ${credential.status}, ${credential.createdAt.getTime()}, ${credential.updatedAt.getTime()}, ${credential.expiresAt?.getTime() ?? null}, ${credential.lastUsedAt?.getTime() ?? null}, ${credential.revokedAt?.getTime() ?? null})`,
         ),
         ...auditStatements,
       ]
@@ -134,8 +125,9 @@ export class SystemMachineCredentialRepository {
     prepareAuditStatements: (accountId: AccountId) => ReadonlyArray<D1PreparedStatement> | Error,
   ): Promise<SystemMachineAuthentication | Error> {
     try {
-      const row = await this.c.env.DB.prepare(
-        `SELECT credential.id, credential.principal_id, credential.name, credential.secret_hash,
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT credential.id, credential.principal_id, credential.name, credential.secret_hash,
                 credential.status, credential.created_at, credential.updated_at,
                 credential.expires_at, credential.last_used_at, credential.revoked_at,
                 principal.account_id, principal.kind AS principal_kind,
@@ -145,11 +137,9 @@ export class SystemMachineCredentialRepository {
          INNER JOIN system_principals AS principal ON principal.id = credential.principal_id
          INNER JOIN system_accounts AS account ON account.id = principal.account_id
          LEFT JOIN system_connectors AS connector ON connector.id = principal.connector_id
-         WHERE credential.id = ?1 AND credential.secret_hash = ?2
+         WHERE credential.id = ${credentialId} AND credential.secret_hash = ${secretHash}
          LIMIT 1`,
-      )
-        .bind(credentialId, secretHash)
-        .first<AuthenticationRow>()
+      ).first<AuthenticationRow>()
       if (
         row === null ||
         row.account_status !== "active" ||
@@ -168,6 +158,7 @@ export class SystemMachineCredentialRepository {
       if (used instanceof Error) return Object.freeze({ kind: "rejected" as const })
       const auditStatements = prepareAuditStatements(accountId.data)
       if (auditStatements instanceof Error) return auditStatements
+      const usedAt = now.getTime()
 
       const statements = [
         /**
@@ -175,25 +166,27 @@ export class SystemMachineCredentialRepository {
          * 後続の認証を 401 にしてしまう。失効・期限・Account・Connector は保存の時点で確かめ、
          * secret と失効の不可逆性は trigger が守る。利用時刻は大きい方へ進める。
          */
-        this.c.env.DB.prepare(
-          `UPDATE system_machine_credentials
-           SET updated_at = max(updated_at, ?2),
-               last_used_at = max(coalesce(last_used_at, ?2), ?2)
-           WHERE id = ?1 AND status = 'active'
-             AND created_at <= ?2 AND (expires_at IS NULL OR expires_at > ?2)
+        toD1Statement(
+          this.c.env.DB,
+          sql`UPDATE system_machine_credentials
+           SET updated_at = max(updated_at, ${usedAt}),
+               last_used_at = max(coalesce(last_used_at, ${usedAt}), ${usedAt})
+           WHERE id = ${credential.id} AND status = 'active'
+             AND created_at <= ${usedAt} AND (expires_at IS NULL OR expires_at > ${usedAt})
              AND EXISTS (
                SELECT 1 FROM system_principals AS principal
                INNER JOIN system_accounts AS account ON account.id = principal.account_id
                LEFT JOIN system_connectors AS connector ON connector.id = principal.connector_id
                WHERE principal.id = system_machine_credentials.principal_id
-                 AND principal.account_id = ?3 AND account.status = 'active'
-                 AND account.token_version = ?4
+                 AND principal.account_id = ${accountId.data} AND account.status = 'active'
+                 AND account.token_version = ${row.token_version}
                  AND principal.kind IN ('agent', 'service', 'connector')
                  AND (principal.kind <> 'connector' OR connector.status = 'active')
              )`,
-        ).bind(credential.id, now.getTime(), accountId.data, row.token_version),
-        this.c.env.DB.prepare(
-          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE abs(-9223372036854775808) END AS ok",
+        ),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE abs(-9223372036854775808) END AS ok`,
         ),
         ...auditStatements,
       ]
@@ -223,31 +216,33 @@ export class SystemMachineCredentialRepository {
     auditStatements: ReadonlyArray<D1PreparedStatement>,
   ): Promise<"revoked" | "unchanged" | "not_found" | "forbidden" | Error> {
     try {
-      const row = await this.c.env.DB.prepare(
-        `SELECT id, principal_id, name, secret_hash, status, created_at, updated_at,
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT id, principal_id, name, secret_hash, status, created_at, updated_at,
                 expires_at, last_used_at, revoked_at
          FROM system_machine_credentials
-         WHERE id = ?1 AND principal_id = ?2
+         WHERE id = ${credentialId} AND principal_id = ${principalId}
          LIMIT 1`,
-      )
-        .bind(credentialId, principalId)
-        .first<CredentialRow>()
+      ).first<CredentialRow>()
       if (row === null) return "not_found"
       const credential = this.restore(row)
       if (credential instanceof Error) return credential
       const revoked = credential.revoke(now)
       if (revoked instanceof Error) return revoked
       if (revoked === credential) return "unchanged"
+      const revokedAt = now.getTime()
 
       const statements = [
         new SystemActorPrincipalGuardAdapter(this.c).prepare(actorAccountId, principalId),
-        this.c.env.DB.prepare(
-          `UPDATE system_machine_credentials
-           SET status = 'revoked', updated_at = max(updated_at, ?2), revoked_at = max(updated_at, ?2)
-           WHERE id = ?1 AND principal_id = ?3 AND status = 'active'`,
-        ).bind(credential.id, now.getTime(), principalId),
-        this.c.env.DB.prepare(
-          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('{}', 'machine_credential_revoke_changed') END AS ok",
+        toD1Statement(
+          this.c.env.DB,
+          sql`UPDATE system_machine_credentials
+           SET status = 'revoked', updated_at = max(updated_at, ${revokedAt}), revoked_at = max(updated_at, ${revokedAt})
+           WHERE id = ${credential.id} AND principal_id = ${principalId} AND status = 'active'`,
+        ),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('{}', 'machine_credential_revoke_changed') END AS ok`,
         ),
         ...auditStatements,
       ]
@@ -261,10 +256,10 @@ export class SystemMachineCredentialRepository {
         return "forbidden"
       }
       if (this.isRevocationConflict(caught)) {
-        const concurrent = await this.c.env.DB.prepare(
-          "SELECT id FROM system_machine_credentials WHERE id = ?1 AND principal_id = ?2 AND status = 'revoked'",
+        const concurrent = await toD1Statement(
+          this.c.env.DB,
+          sql`SELECT id FROM system_machine_credentials WHERE id = ${credentialId} AND principal_id = ${principalId} AND status = 'revoked'`,
         )
-          .bind(credentialId, principalId)
           .first<{ id: string }>()
           .catch(() => null)
         if (concurrent !== null) return "unchanged"

@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { AccountEntity } from "@/contexts/system/identity/domain/entities/account.entity"
 import type { IdentityProvider } from "@/contexts/system/identity/domain/schemas/identity/identity-provider.schema"
 import { IdentityBindingEntity } from "@/contexts/system/identity/domain/entities/identity-binding.entity"
@@ -35,8 +37,9 @@ export class SystemIdentityLoginAdapter {
     subject: IdentitySubject,
   ): Promise<SystemIdentityLogin | null | Error> {
     try {
-      const row = await this.c.env.DB.prepare(
-        `SELECT account.id AS account_id, account.status AS account_status,
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT account.id AS account_id, account.status AS account_status,
                 account.token_version AS account_token_version,
                 account.created_at AS account_created_at, account.updated_at AS account_updated_at,
                 identity.id AS identity_id, identity.provider AS identity_provider,
@@ -45,12 +48,10 @@ export class SystemIdentityLoginAdapter {
                 identity.revoked_at AS identity_revoked_at
          FROM system_identity_bindings identity
          INNER JOIN system_accounts account ON account.id = identity.account_id
-         WHERE identity.provider = ?1 AND identity.subject = ?2
+         WHERE identity.provider = ${provider} AND identity.subject = ${subject}
            AND identity.activated_at IS NOT NULL AND identity.revoked_at IS NULL
          LIMIT 1`,
-      )
-        .bind(provider, subject)
-        .first<Row>()
+      ).first<Row>()
       if (row === null) return null
 
       const account = AccountEntity.create({

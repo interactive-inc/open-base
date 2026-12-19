@@ -1,10 +1,48 @@
+import { sql, type SQL } from "drizzle-orm"
+
+type RotationAuditRow = Readonly<{
+  eventId: string
+  actorAccountId: string | null
+  action: string
+  targetType: string
+  targetId: string | null
+  outcome: string
+  reasonCode: string | null
+  authorizationJson: string | null
+  beforeJson: string | null
+  afterJson: string | null
+  metadataJson: string | null
+  occurredAtEpochMilliseconds: number
+}>
+
+export type RecordRotationOutcomeInput = Readonly<{
+  previous: Readonly<{
+    id: string
+    tokenHash: string
+    accountId: string
+    familyId: string
+    tokenVersion: number
+    createdAt: number
+    expiresAt: number
+  }>
+  rotatedAt: number
+  rotated: RotationAuditRow
+  reused: RotationAuditRow
+  invalid: RotationAuditRow
+}>
+
+function auditValues(audit: RotationAuditRow): SQL {
+  return sql`${audit.eventId}, ${audit.actorAccountId}, ${audit.action}, ${audit.targetType}, ${audit.targetId}, ${audit.outcome}, ${audit.reasonCode}, ${audit.authorizationJson}, ${audit.beforeJson}, ${audit.afterJson}, ${audit.metadataJson}, ${audit.occurredAtEpochMilliseconds}`
+}
+
 /** 同一バッチに組み込む文を準備する。実行と監査は呼び出し元がまとめる。 */
-export function prepareRecordRotationOutcome(database: D1Database): D1PreparedStatement {
-  return database.prepare(`WITH rotation_decision(value) AS (
+export function recordRotationOutcome(input: RecordRotationOutcomeInput): SQL {
+  const previous = input.previous
+  return sql`WITH rotation_decision(value) AS (
          SELECT COALESCE((
            SELECT CASE
              WHEN session.rotated_at IS NOT NULL OR session.revoked_at IS NOT NULL THEN 'reused'
-             WHEN session.created_at > ?8 OR session.expires_at <= ?8 THEN 'invalid'
+             WHEN session.created_at > ${input.rotatedAt} OR session.expires_at <= ${input.rotatedAt} THEN 'invalid'
              WHEN account.id IS NULL
                OR account.status <> 'active'
                OR account.token_version <> session.token_version
@@ -21,25 +59,25 @@ export function prepareRecordRotationOutcome(database: D1Database): D1PreparedSt
            END
            FROM system_sessions AS session
            LEFT JOIN system_accounts AS account ON account.id = session.account_id
-           WHERE session.id = ?1
-             AND session.token_hash = ?2
-             AND session.account_id = ?3
-             AND session.family_id = ?4
-             AND session.token_version = ?5
-             AND session.created_at = ?6
-             AND session.expires_at = ?7
+           WHERE session.id = ${previous.id}
+             AND session.token_hash = ${previous.tokenHash}
+             AND session.account_id = ${previous.accountId}
+             AND session.family_id = ${previous.familyId}
+             AND session.token_version = ${previous.tokenVersion}
+             AND session.created_at = ${previous.createdAt}
+             AND session.expires_at = ${previous.expiresAt}
          ), 'invalid')
        )
        INSERT INTO system_audit_events
          (event_id, actor_account_id, action, target_type, target_id, outcome, reason_code,
           authorization_json, before_json, after_json, metadata_json, occurred_at)
-       SELECT ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20
+       SELECT ${auditValues(input.rotated)}
        FROM rotation_decision WHERE value = 'rotated'
        UNION ALL
-       SELECT ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32
+       SELECT ${auditValues(input.reused)}
        FROM rotation_decision WHERE value = 'reused'
        UNION ALL
-       SELECT ?33, ?34, ?35, ?36, ?37, ?38, ?39, ?40, ?41, ?42, ?43, ?44
+       SELECT ${auditValues(input.invalid)}
        FROM rotation_decision WHERE value = 'invalid'
-       RETURNING event_id`)
+       RETURNING event_id`
 }

@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
 import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
 import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
@@ -42,8 +44,7 @@ export type PreparedSystemPasskeyEnrollment = Readonly<{
   statements: ReadonlyArray<D1PreparedStatement>
 }>
 
-const ABORT_UNLESS_ONE_CHANGED =
-  "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok"
+const ABORT_UNLESS_ONE_CHANGED = sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`
 
 /**
  * パスキー招待をtokenのhashだけで保存する。
@@ -121,51 +122,40 @@ export class SystemPasskeyEnrollmentAdapter {
   /** 発行用の文。呼び出し側がAccountやIdentityの作成と同じbatchへ載せる。 */
   prepareIssue(issue: SystemPasskeyEnrollmentIssue): ReadonlyArray<D1PreparedStatement> {
     const database = this.c.env.DB
+    const createdAt = issue.createdAt.getTime()
     return [
-      database
-        .prepare(
-          `UPDATE system_passkey_enrollments
-           SET revoked_at = ?2
-           WHERE account_id = ?1 AND consumed_at IS NULL AND revoked_at IS NULL
-             AND created_at <= ?2`,
-        )
-        .bind(issue.accountId, issue.createdAt.getTime()),
-      database
-        .prepare(
-          `INSERT INTO system_passkey_enrollments
+      toD1Statement(
+        database,
+        sql`UPDATE system_passkey_enrollments
+           SET revoked_at = ${createdAt}
+           WHERE account_id = ${issue.accountId} AND consumed_at IS NULL AND revoked_at IS NULL
+             AND created_at <= ${createdAt}`,
+      ),
+      toD1Statement(
+        database,
+        sql`INSERT INTO system_passkey_enrollments
              (id, account_id, identity_id, token_hash, reason, issued_by_account_id,
               created_at, expires_at, consumed_at, revoked_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, NULL, NULL)`,
-        )
-        .bind(
-          issue.id,
-          issue.accountId,
-          issue.identityId,
-          issue.tokenHash,
-          issue.reason,
-          issue.issuedByAccountId,
-          issue.createdAt.getTime(),
-          issue.expiresAt.getTime(),
-        ),
+           VALUES (${issue.id}, ${issue.accountId}, ${issue.identityId}, ${issue.tokenHash}, ${issue.reason}, ${issue.issuedByAccountId}, ${createdAt}, ${issue.expiresAt.getTime()}, NULL, NULL)`,
+      ),
     ]
   }
 
   /** 招待の対象にできる、有効なAccountのパスキーIdentityを返す。 */
   async findTarget(accountId: AccountId): Promise<SystemPasskeyEnrollmentTarget | null | Error> {
     try {
-      const row = await this.c.env.DB.prepare(
-        `SELECT identity.account_id, identity.id AS identity_id, profile.email
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT identity.account_id, identity.id AS identity_id, profile.email
          FROM system_identity_bindings identity
          INNER JOIN system_accounts account
            ON account.id = identity.account_id
           AND account.status = 'active' AND account.closed_at IS NULL
          INNER JOIN system_identity_profiles profile ON profile.identity_id = identity.id
-         WHERE identity.account_id = ?1 AND identity.provider = 'passkey'
+         WHERE identity.account_id = ${accountId} AND identity.provider = 'passkey'
            AND identity.revoked_at IS NULL
          LIMIT 1`,
-      )
-        .bind(accountId)
-        .first<TargetRow>()
+      ).first<TargetRow>()
       return row === null ? null : toTarget(row)
     } catch (caught) {
       return caught instanceof Error
@@ -179,9 +169,11 @@ export class SystemPasskeyEnrollmentAdapter {
     tokenHash: string,
     now: Date,
   ): Promise<SystemPasskeyEnrollmentTarget | null | Error> {
+    const at = now.getTime()
     try {
-      const row = await this.c.env.DB.prepare(
-        `SELECT enrollment.account_id, enrollment.identity_id, profile.email
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT enrollment.account_id, enrollment.identity_id, profile.email
          FROM system_passkey_enrollments enrollment
          INNER JOIN system_accounts account
            ON account.id = enrollment.account_id
@@ -191,13 +183,11 @@ export class SystemPasskeyEnrollmentAdapter {
           AND identity.account_id = enrollment.account_id
           AND identity.provider = 'passkey' AND identity.revoked_at IS NULL
          INNER JOIN system_identity_profiles profile ON profile.identity_id = identity.id
-         WHERE enrollment.token_hash = ?1
+         WHERE enrollment.token_hash = ${tokenHash}
            AND enrollment.consumed_at IS NULL AND enrollment.revoked_at IS NULL
-           AND enrollment.created_at <= ?2 AND enrollment.expires_at > ?2
+           AND enrollment.created_at <= ${at} AND enrollment.expires_at > ${at}
          LIMIT 1`,
-      )
-        .bind(tokenHash, now.getTime())
-        .first<TargetRow>()
+      ).first<TargetRow>()
       return row === null ? null : toTarget(row)
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("failed to read passkey enrollment")
@@ -214,14 +204,15 @@ export class SystemPasskeyEnrollmentAdapter {
     auditStatements: ReadonlyArray<D1PreparedStatement>,
   ): Promise<"consumed" | null | Error> {
     const database = this.c.env.DB
+    const consumedAt = now.getTime()
     const statements = [
-      database
-        .prepare(
-          `UPDATE system_passkey_enrollments
-           SET consumed_at = ?2
-           WHERE token_hash = ?1
+      toD1Statement(
+        database,
+        sql`UPDATE system_passkey_enrollments
+           SET consumed_at = ${consumedAt}
+           WHERE token_hash = ${tokenHash}
              AND consumed_at IS NULL AND revoked_at IS NULL
-             AND created_at <= ?2 AND expires_at > ?2
+             AND created_at <= ${consumedAt} AND expires_at > ${consumedAt}
              AND EXISTS (
                SELECT 1 FROM system_accounts account
                JOIN system_identity_bindings identity ON identity.account_id = account.id
@@ -230,23 +221,20 @@ export class SystemPasskeyEnrollmentAdapter {
                  AND account.status = 'active' AND account.closed_at IS NULL
                  AND identity.provider = 'passkey' AND identity.revoked_at IS NULL
              )`,
-        )
-        .bind(tokenHash, now.getTime()),
-      database.prepare(ABORT_UNLESS_ONE_CHANGED),
-      database
-        .prepare(
-          `UPDATE system_identity_bindings
-           SET activated_at = ?2
-           WHERE id = (SELECT identity_id FROM system_passkey_enrollments WHERE token_hash = ?1)
+      ),
+      toD1Statement(database, ABORT_UNLESS_ONE_CHANGED),
+      toD1Statement(
+        database,
+        sql`UPDATE system_identity_bindings
+           SET activated_at = ${consumedAt}
+           WHERE id = (SELECT identity_id FROM system_passkey_enrollments WHERE token_hash = ${tokenHash})
              AND activated_at IS NULL AND revoked_at IS NULL`,
-        )
-        .bind(tokenHash, now.getTime()),
-      database
-        .prepare(
-          `UPDATE system_accounts SET token_version = token_version + 1, updated_at = ?2
-         WHERE id = (SELECT account_id FROM system_passkey_enrollments WHERE token_hash = ?1)`,
-        )
-        .bind(tokenHash, now.getTime()),
+      ),
+      toD1Statement(
+        database,
+        sql`UPDATE system_accounts SET token_version = token_version + 1, updated_at = ${consumedAt}
+         WHERE id = (SELECT account_id FROM system_passkey_enrollments WHERE token_hash = ${tokenHash})`,
+      ),
       ...auditStatements,
     ]
     try {

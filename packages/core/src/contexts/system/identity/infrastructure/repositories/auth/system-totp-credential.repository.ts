@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import { SystemTotpCredentialEntity } from "@/contexts/system/identity/domain/entities/system-totp-credential.entity"
 import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
@@ -28,11 +30,10 @@ export type SystemTotpCredentialWrite =
     }>
   | Readonly<{ kind: "delete"; previous: SystemTotpCredentialEntity }>
 
-const COLUMNS = `account_id, secret_ciphertext, status, last_used_step, recovery_code_hashes,
+const COLUMNS = sql`account_id, secret_ciphertext, status, last_used_step, recovery_code_hashes,
   created_at, updated_at, enabled_at`
 
-const ABORT_WHEN_NO_ROWS_CHANGED =
-  "SELECT CASE WHEN changes() = 0 THEN json_extract('', '$') ELSE 1 END"
+const ABORT_WHEN_NO_ROWS_CHANGED = sql`SELECT CASE WHEN changes() = 0 THEN json_extract('', '$') ELSE 1 END`
 
 /** 認証アプリの登録を読み書きする。書き込みは監査文と同じbatchで確定させる。 */
 export class SystemTotpCredentialRepository {
@@ -42,11 +43,10 @@ export class SystemTotpCredentialRepository {
 
   async find(accountId: AccountId): Promise<SystemTotpCredentialEntity | null | Error> {
     try {
-      const row = await this.c.env.DB.prepare(
-        `SELECT ${COLUMNS} FROM system_totp_credentials WHERE account_id = ?1`,
-      )
-        .bind(accountId)
-        .first<CredentialRow>()
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT ${COLUMNS} FROM system_totp_credentials WHERE account_id = ${accountId}`,
+      ).first<CredentialRow>()
 
       return row === null ? null : toEntity(row)
     } catch (caught) {
@@ -79,20 +79,21 @@ export class SystemTotpCredentialRepository {
 
   private prepare(write: SystemTotpCredentialWrite): ReadonlyArray<D1PreparedStatement> {
     const database = this.c.env.DB
-    const guard = database.prepare(ABORT_WHEN_NO_ROWS_CHANGED)
+    const guard = toD1Statement(database, ABORT_WHEN_NO_ROWS_CHANGED)
 
     if (write.kind === "begin") {
       const credential = write.credential
+      const createdAt = credential.createdAt.getTime()
 
       // 有効な登録は上書きしない。作りかけ（pending）の登録だけを新しい秘密鍵で作り直す。
       return [
-        database
-          .prepare(
-            `INSERT INTO system_totp_credentials (${COLUMNS})
-             SELECT ?1, ?2, 'pending', NULL, '[]', ?3, ?3, NULL
+        toD1Statement(
+          database,
+          sql`INSERT INTO system_totp_credentials (${COLUMNS})
+             SELECT ${credential.accountId}, ${credential.secretCiphertext}, 'pending', NULL, '[]', ${createdAt}, ${createdAt}, NULL
              WHERE EXISTS (
                SELECT 1 FROM system_accounts account
-               WHERE account.id = ?1 AND account.status = 'active' AND account.closed_at IS NULL
+               WHERE account.id = ${credential.accountId} AND account.status = 'active' AND account.closed_at IS NULL
              )
              ON CONFLICT (account_id) DO UPDATE SET
                secret_ciphertext = excluded.secret_ciphertext,
@@ -101,8 +102,7 @@ export class SystemTotpCredentialRepository {
                created_at = excluded.created_at,
                updated_at = excluded.updated_at
              WHERE system_totp_credentials.status = 'pending'`,
-          )
-          .bind(credential.accountId, credential.secretCiphertext, credential.createdAt.getTime()),
+        ),
         guard,
       ]
     }
@@ -111,38 +111,28 @@ export class SystemTotpCredentialRepository {
       const credential = write.credential
 
       return [
-        database
-          .prepare(
-            `UPDATE system_totp_credentials
-             SET status = ?3, last_used_step = ?4, recovery_code_hashes = ?5,
-                 updated_at = ?6, enabled_at = ?7
-             WHERE account_id = ?1 AND updated_at = ?2 AND status = ?8`,
-          )
-          .bind(
-            credential.accountId,
-            write.previous.updatedAt.getTime(),
-            credential.status,
-            credential.lastUsedStep,
-            JSON.stringify(credential.recoveryCodeHashes),
-            credential.updatedAt.getTime(),
-            credential.enabledAt?.getTime() ?? null,
-            write.previous.status,
-          ),
+        toD1Statement(
+          database,
+          sql`UPDATE system_totp_credentials
+             SET status = ${credential.status}, last_used_step = ${credential.lastUsedStep}, recovery_code_hashes = ${JSON.stringify(credential.recoveryCodeHashes)},
+                 updated_at = ${credential.updatedAt.getTime()}, enabled_at = ${credential.enabledAt?.getTime() ?? null}
+             WHERE account_id = ${credential.accountId} AND updated_at = ${write.previous.updatedAt.getTime()} AND status = ${write.previous.status}`,
+        ),
         guard,
       ]
     }
 
     return [
-      database
-        .prepare(
-          `DELETE FROM system_totp_credentials
-           WHERE account_id = ?1 AND updated_at = ?2 AND status = ?3`,
-        )
-        .bind(write.previous.accountId, write.previous.updatedAt.getTime(), write.previous.status),
+      toD1Statement(
+        database,
+        sql`DELETE FROM system_totp_credentials
+           WHERE account_id = ${write.previous.accountId} AND updated_at = ${write.previous.updatedAt.getTime()} AND status = ${write.previous.status}`,
+      ),
       guard,
-      database
-        .prepare("DELETE FROM system_totp_login_challenges WHERE account_id = ?1")
-        .bind(write.previous.accountId),
+      toD1Statement(
+        database,
+        sql`DELETE FROM system_totp_login_challenges WHERE account_id = ${write.previous.accountId}`,
+      ),
     ]
   }
 }

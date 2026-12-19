@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
 import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
 import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
@@ -38,116 +40,88 @@ export class CompleteSystemPasswordResetChallengeAdapter {
       occurredAt: props.completedAt,
     })
     if (audit instanceof Error) return audit
+    const completedAt = props.completedAt.getTime()
 
     try {
       const database = this.c.env.DB
-      const completedAt = props.completedAt.getTime()
-      const challengeIsAvailable = `EXISTS (
+      const challengeIsAvailable = sql`EXISTS (
       SELECT 1 FROM system_password_reset_challenges
-      WHERE id = ?1 AND token_hash = ?2 AND account_id = ?3 AND identity_id = ?4
-        AND used_at IS NULL AND created_at <= ?5 AND expires_at >= ?5
+      WHERE id = ${props.challengeId} AND token_hash = ${props.tokenHash} AND account_id = ${props.accountId} AND identity_id = ${props.identityId}
+        AND used_at IS NULL AND created_at <= ${completedAt} AND expires_at >= ${completedAt}
     )`
       const statements = [
-        database
-          .prepare(
-            `UPDATE system_password_credentials
-           SET password_hash = ?6,
-               changed_at = max(changed_at + 1, ?5),
-               updated_at = max(updated_at + 1, ?5)
-           WHERE identity_id = ?4 AND ${challengeIsAvailable}`,
-          )
-          .bind(
-            props.challengeId,
-            props.tokenHash,
-            props.accountId,
-            props.identityId,
-            completedAt,
-            props.passwordHash,
-          ),
+        toD1Statement(
+          database,
+          sql`UPDATE system_password_credentials
+           SET password_hash = ${props.passwordHash},
+               changed_at = max(changed_at + 1, ${completedAt}),
+               updated_at = max(updated_at + 1, ${completedAt})
+           WHERE identity_id = ${props.identityId} AND ${challengeIsAvailable}`,
+        ),
         abortWhenPreviousStatementChangedNoRows(database),
-        database
-          .prepare(
-            `UPDATE system_identity_bindings
-           SET activated_at = coalesce(activated_at, ?5)
-           WHERE id = ?4 AND account_id = ?3 AND provider = 'password' AND revoked_at IS NULL
+        toD1Statement(
+          database,
+          sql`UPDATE system_identity_bindings
+           SET activated_at = coalesce(activated_at, ${completedAt})
+           WHERE id = ${props.identityId} AND account_id = ${props.accountId} AND provider = 'password' AND revoked_at IS NULL
              AND ${challengeIsAvailable}`,
-          )
-          .bind(props.challengeId, props.tokenHash, props.accountId, props.identityId, completedAt),
+        ),
         abortWhenPreviousStatementChangedNoRows(database),
-        database
-          .prepare(
-            `UPDATE system_identity_profiles
-           SET email_verified = 1, updated_at = max(updated_at, ?5)
-           WHERE identity_id = ?4 AND ${challengeIsAvailable}`,
-          )
-          .bind(props.challengeId, props.tokenHash, props.accountId, props.identityId, completedAt),
+        toD1Statement(
+          database,
+          sql`UPDATE system_identity_profiles
+           SET email_verified = 1, updated_at = max(updated_at, ${completedAt})
+           WHERE identity_id = ${props.identityId} AND ${challengeIsAvailable}`,
+        ),
         abortWhenPreviousStatementChangedNoRows(database),
-        database
-          .prepare(
-            `UPDATE system_accounts
-           SET token_version = token_version + 1, updated_at = max(updated_at, ?5)
-           WHERE id = ?3 AND status = 'active' AND token_version = ?6
+        toD1Statement(
+          database,
+          sql`UPDATE system_accounts
+           SET token_version = token_version + 1, updated_at = max(updated_at, ${completedAt})
+           WHERE id = ${props.accountId} AND status = 'active' AND token_version = ${props.accountTokenVersion}
              AND ${challengeIsAvailable}`,
-          )
-          .bind(
-            props.challengeId,
-            props.tokenHash,
-            props.accountId,
-            props.identityId,
-            completedAt,
-            props.accountTokenVersion,
-          ),
+        ),
         abortWhenPreviousStatementChangedNoRows(database),
-        database
-          .prepare(
-            `UPDATE system_sessions
-           SET revoked_at = max(created_at, coalesce(rotated_at, created_at), ?1)
-           WHERE account_id = ?2 AND revoked_at IS NULL`,
-          )
-          .bind(completedAt, props.accountId),
-        database
-          .prepare(
-            `UPDATE system_password_reset_challenges
-           SET used_at = max(created_at, ?5)
-           WHERE account_id = ?3 AND identity_id = ?4 AND used_at IS NULL
+        toD1Statement(
+          database,
+          sql`UPDATE system_sessions
+           SET revoked_at = max(created_at, coalesce(rotated_at, created_at), ${completedAt})
+           WHERE account_id = ${props.accountId} AND revoked_at IS NULL`,
+        ),
+        toD1Statement(
+          database,
+          sql`UPDATE system_password_reset_challenges
+           SET used_at = max(created_at, ${completedAt})
+           WHERE account_id = ${props.accountId} AND identity_id = ${props.identityId} AND used_at IS NULL
              AND ${challengeIsAvailable}`,
-          )
-          .bind(props.challengeId, props.tokenHash, props.accountId, props.identityId, completedAt),
+        ),
         abortWhenPreviousStatementChangedNoRows(database),
         ...openAuditWriter(this.c).prepareAppend(audit),
-        database
-          .prepare(
-            `SELECT CASE WHEN
+        toD1Statement(
+          database,
+          sql`SELECT CASE WHEN
              EXISTS (
                SELECT 1 FROM system_password_reset_challenges
-               WHERE id = ?1 AND token_hash = ?2 AND account_id = ?3 AND identity_id = ?4
-                 AND used_at = max(created_at, ?5)
+               WHERE id = ${props.challengeId} AND token_hash = ${props.tokenHash} AND account_id = ${props.accountId} AND identity_id = ${props.identityId}
+                 AND used_at = max(created_at, ${completedAt})
              )
              AND EXISTS (
                SELECT 1 FROM system_accounts
-               WHERE id = ?3 AND token_version = ?6 + 1
+               WHERE id = ${props.accountId} AND token_version = ${props.accountTokenVersion} + 1
              )
              AND EXISTS (
                SELECT 1 FROM system_identity_bindings
-               WHERE id = ?4 AND account_id = ?3 AND activated_at IS NOT NULL AND revoked_at IS NULL
+               WHERE id = ${props.identityId} AND account_id = ${props.accountId} AND activated_at IS NOT NULL AND revoked_at IS NULL
              )
              AND EXISTS (
                SELECT 1 FROM system_identity_profiles
-               WHERE identity_id = ?4 AND email_verified = 1
+               WHERE identity_id = ${props.identityId} AND email_verified = 1
              )
              AND NOT EXISTS (
-               SELECT 1 FROM system_sessions WHERE account_id = ?3 AND revoked_at IS NULL
+               SELECT 1 FROM system_sessions WHERE account_id = ${props.accountId} AND revoked_at IS NULL
              )
            THEN 1 ELSE json_extract('', '$') END AS ok`,
-          )
-          .bind(
-            props.challengeId,
-            props.tokenHash,
-            props.accountId,
-            props.identityId,
-            completedAt,
-            props.accountTokenVersion,
-          ),
+        ),
       ]
       const batchResults = await database.batch(statements)
 
@@ -160,19 +134,12 @@ export class CompleteSystemPasswordResetChallengeAdapter {
         caught instanceof Error ? caught : new Error("failed to complete password reset")
 
       try {
-        const available = await this.c.env.DB.prepare(
-          `SELECT 1 AS available FROM system_password_reset_challenges
-         WHERE id = ?1 AND token_hash = ?2 AND account_id = ?3 AND identity_id = ?4
-           AND used_at IS NULL AND created_at <= ?5 AND expires_at >= ?5`,
-        )
-          .bind(
-            props.challengeId,
-            props.tokenHash,
-            props.accountId,
-            props.identityId,
-            props.completedAt.getTime(),
-          )
-          .first<number>("available")
+        const available = await toD1Statement(
+          this.c.env.DB,
+          sql`SELECT 1 AS available FROM system_password_reset_challenges
+         WHERE id = ${props.challengeId} AND token_hash = ${props.tokenHash} AND account_id = ${props.accountId} AND identity_id = ${props.identityId}
+           AND used_at IS NULL AND created_at <= ${completedAt} AND expires_at >= ${completedAt}`,
+        ).first<number>("available")
 
         return available === null ? false : failure
       } catch {
