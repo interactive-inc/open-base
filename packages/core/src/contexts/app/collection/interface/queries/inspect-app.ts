@@ -3,6 +3,14 @@ import type { z } from "zod"
 import type { AppActor } from "@/contexts/app/collection/domain/definitions/command.definition"
 import { appDefinition } from "@/contexts/app/collection/domain/definitions/collection.definition"
 import type { inspectApp } from "@/contexts/app/collection/domain/definitions/inspect.definition"
+import {
+  collectionEvents,
+  collectionMigrationRows,
+  collectionPublications,
+  collectionVersions,
+} from "@/database/schema/app/collection/collections"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 
 type Context = {
   database: D1Database
@@ -36,20 +44,15 @@ export async function inspectApplication(c: Context, query: z.infer<typeof inspe
   if (!audit.length) return "unavailable"
   if (query.view === "history") {
     if (!actor.canManage) return "forbidden"
-    const history = database
-      .prepare(`SELECT e.sequence,e.command_id,e.actor_json,e.reason,e.action,e.recorded_at,e.effective_at,coalesce(m.snapshot_json,e.snapshot_json) AS snapshot_json
- FROM collection_events e LEFT JOIN collection_migration_rows m ON m.organization_id=e.organization_id AND m.app_id=e.app_id AND m.sequence=e.sequence AND m.collection_id=?4 AND m.record_id=?5
- WHERE e.organization_id=?1 AND e.app_id=?2 AND e.sequence<?3
- AND (m.sequence IS NOT NULL OR (json_extract(e.snapshot_json,'$.row.collectionId')=?4 AND json_extract(e.snapshot_json,'$.row.recordId')=?5))
- ORDER BY e.sequence DESC LIMIT ?`)
-      .bind(
-        organization,
-        query.appId,
-        query.before ?? Number.MAX_SAFE_INTEGER,
-        query.collectionId,
-        query.recordId,
-        query.limit + 1,
-      )
+    const { appId, collectionId, recordId } = query
+    const history = toD1Statement(
+      database,
+      sql`SELECT e.sequence,e.command_id,e.actor_json,e.reason,e.action,e.recorded_at,e.effective_at,coalesce(m.snapshot_json,e.snapshot_json) AS snapshot_json
+ FROM ${collectionEvents} e LEFT JOIN ${collectionMigrationRows} m ON m.organization_id=e.organization_id AND m.app_id=e.app_id AND m.sequence=e.sequence AND m.collection_id=${collectionId} AND m.record_id=${recordId}
+ WHERE e.organization_id=${organization} AND e.app_id=${appId} AND e.sequence<${query.before ?? Number.MAX_SAFE_INTEGER}
+ AND (m.sequence IS NOT NULL OR (json_extract(e.snapshot_json,'$.row.collectionId')=${collectionId} AND json_extract(e.snapshot_json,'$.row.recordId')=${recordId}))
+ ORDER BY e.sequence DESC LIMIT ${query.limit + 1}`,
+    )
     const batch = await database.batch<HistoryRow>([...guards, history, ...audit])
     const rows = batch[guards.length]!.results
     return {
@@ -70,18 +73,20 @@ export async function inspectApplication(c: Context, query: z.infer<typeof inspe
   if (query.view === "definition" && !designer) return "forbidden"
   const statement =
     query.view === "catalog"
-      ? database
-          .prepare(`SELECT p.app_id,p.version,v.definition_json FROM (
- SELECT organization_id,app_id,max(version) AS version FROM collection_publications
- WHERE organization_id=? AND app_id>? AND app_id NOT LIKE 'ext:%' GROUP BY organization_id,app_id ORDER BY app_id LIMIT ?
- ) p JOIN collection_versions v USING(organization_id,app_id,version) ORDER BY p.app_id`)
-          .bind(organization, query.after ?? "", query.limit + 1)
-      : database
-          .prepare(`SELECT v.app_id,v.version,v.definition_json,(SELECT max(sequence) FROM collection_events WHERE organization_id=v.organization_id AND app_id=v.app_id) AS sequence,(SELECT coalesce(max(version),0) FROM collection_publications p WHERE p.organization_id=v.organization_id AND p.app_id=v.app_id) AS published,
- (SELECT current.definition_json FROM collection_publications p JOIN collection_versions current USING(organization_id,app_id,version)
+      ? toD1Statement(
+          database,
+          sql`SELECT p.app_id,p.version,v.definition_json FROM (
+ SELECT organization_id,app_id,max(version) AS version FROM ${collectionPublications}
+ WHERE organization_id=${organization} AND app_id>${query.after ?? ""} AND app_id NOT LIKE 'ext:%' GROUP BY organization_id,app_id ORDER BY app_id LIMIT ${query.limit + 1}
+ ) p JOIN ${collectionVersions} v USING(organization_id,app_id,version) ORDER BY p.app_id`,
+        )
+      : toD1Statement(
+          database,
+          sql`SELECT v.app_id,v.version,v.definition_json,(SELECT max(sequence) FROM ${collectionEvents} WHERE organization_id=v.organization_id AND app_id=v.app_id) AS sequence,(SELECT coalesce(max(version),0) FROM ${collectionPublications} p WHERE p.organization_id=v.organization_id AND p.app_id=v.app_id) AS published,
+ (SELECT current.definition_json FROM ${collectionPublications} p JOIN ${collectionVersions} current USING(organization_id,app_id,version)
  WHERE p.organization_id=v.organization_id AND p.app_id=v.app_id ORDER BY p.version DESC LIMIT 1) AS published_json
- FROM collection_versions v WHERE v.organization_id=? AND v.app_id=? AND (? IS NULL OR version=?) ORDER BY version DESC LIMIT 1`)
-          .bind(organization, query.appId, query.version ?? null, query.version ?? null)
+ FROM ${collectionVersions} v WHERE v.organization_id=${organization} AND v.app_id=${query.appId} ${query.version === undefined ? sql`` : sql`AND version=${query.version}`} ORDER BY version DESC LIMIT 1`,
+        )
   const results = await database.batch<DefinitionRow>([...guards, statement, ...audit])
   const rows = results[guards.length]!.results
   if (query.view === "definition") {

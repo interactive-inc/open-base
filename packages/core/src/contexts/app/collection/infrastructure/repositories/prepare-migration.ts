@@ -5,6 +5,15 @@ import { recordValues } from "@/contexts/app/collection/domain/definitions/colle
 import type { AppRow } from "@/contexts/app/collection/domain/entities/app-change.entity"
 import { migrateRecords } from "@/contexts/app/collection/domain/policies/migrate-records.policy"
 import { projectFields } from "@/contexts/app/collection/infrastructure/repositories/project-record"
+import {
+  collectionEmployeeLinks,
+  collectionMigrationRows,
+  collectionRecordLinks,
+  collectionRecords,
+  collectionValues,
+} from "@/database/schema/app/collection/collections"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 
 type Props = {
   db: D1Database
@@ -35,14 +44,12 @@ export async function prepareMigration({
   plan,
   canReferenceEmployees,
 }: Props) {
-  const predicate = "organization_id=? AND app_id=?"
-  const rows = await db
-    .prepare(
-      "SELECT collection_id,record_id,revision,state,owner_id,values_json FROM collection_records WHERE " +
-        predicate,
-    )
-    .bind(...scope)
-    .all<Stored>()
+  const [organizationId, appId] = scope
+  const predicate = sql`organization_id=${organizationId} AND app_id=${appId}`
+  const rows = await toD1Statement(
+    db,
+    sql`SELECT collection_id,record_id,revision,state,owner_id,values_json FROM ${collectionRecords} WHERE ${predicate}`,
+  ).all<Stored>()
   const converted = migrateRecords(
     previous,
     definition,
@@ -58,9 +65,9 @@ export async function prepareMigration({
   )
   if (!converted) return null
   const statements = [
-    db.prepare("DELETE FROM collection_record_links WHERE " + predicate).bind(...scope),
-    db.prepare("DELETE FROM collection_employee_links WHERE " + predicate).bind(...scope),
-    db.prepare("DELETE FROM collection_values WHERE " + predicate).bind(...scope),
+    toD1Statement(db, sql`DELETE FROM ${collectionRecordLinks} WHERE ${predicate}`),
+    toD1Statement(db, sql`DELETE FROM ${collectionEmployeeLinks} WHERE ${predicate}`),
+    toD1Statement(db, sql`DELETE FROM ${collectionValues} WHERE ${predicate}`),
   ]
   // 全件の競合検査と確定は一つの batch。束縛する JSON は小さく分割する。
   const chunks: string[] = []
@@ -85,49 +92,42 @@ export async function prepareMigration({
   if (chunk.length) chunks.push("[" + chunk.join(",") + "]")
   for (const json of chunks) {
     statements.push(
-      db
-        .prepare(`INSERT INTO collection_migration_rows
- SELECT ?,?,?,value->>'$.snapshot.row.collectionId',value->>'$.snapshot.row.recordId',value->'$.snapshot' FROM json_each(?)`)
-        .bind(...scope, sequence, json),
-      db
-        .prepare(`UPDATE collection_records AS r SET revision=revision+1,version=?,sequence=?,values_json=x.value->'$.snapshot.row.values',owner_id=x.value->>'$.snapshot.row.owner'
- FROM json_each(?) x WHERE r.organization_id=? AND r.app_id=? AND r.collection_id=x.value->>'$.snapshot.row.collectionId' AND r.record_id=x.value->>'$.snapshot.row.recordId'`)
-        .bind(version, sequence, json, ...scope),
+      toD1Statement(
+        db,
+        sql`INSERT INTO ${collectionMigrationRows}
+ SELECT ${organizationId},${appId},${sequence},value->>'$.snapshot.row.collectionId',value->>'$.snapshot.row.recordId',value->'$.snapshot' FROM json_each(${json})`,
+      ),
+      toD1Statement(
+        db,
+        sql`UPDATE ${collectionRecords} AS r SET revision=revision+1,version=${version},sequence=${sequence},values_json=x.value->'$.snapshot.row.values',owner_id=x.value->>'$.snapshot.row.owner'
+ FROM json_each(${json}) x WHERE r.organization_id=${organizationId} AND r.app_id=${appId} AND r.collection_id=x.value->>'$.snapshot.row.collectionId' AND r.record_id=x.value->>'$.snapshot.row.recordId'`,
+      ),
     )
   }
   for (const json of chunks) {
-    const base =
-      " SELECT ?,?,x.value->>'$.snapshot.row.collectionId',x.value->>'$.snapshot.row.recordId',?,v.value->>0,v.value->>1,v.value->>2"
+    const base = sql`SELECT ${organizationId},${appId},x.value->>'$.snapshot.row.collectionId',x.value->>'$.snapshot.row.recordId',${version},v.value->>0,v.value->>1,v.value->>2`
     statements.push(
-      db
-        .prepare(
-          "INSERT INTO collection_values" +
-            base +
-            ",v.value->>3 FROM json_each(?) x,json_each(x.value,'$.values') v",
-        )
-        .bind(...scope, version, json),
-      db
-        .prepare(
-          "INSERT INTO collection_record_links" +
-            base +
-            ",v.value->>3 FROM json_each(?) x,json_each(x.value,'$.links') v",
-        )
-        .bind(...scope, version, json),
-      db
-        .prepare(
-          "INSERT INTO collection_employee_links" +
-            base +
-            " FROM json_each(?) x,json_each(x.value,'$.employees') v",
-        )
-        .bind(...scope, version, json),
+      toD1Statement(
+        db,
+        sql`INSERT INTO ${collectionValues} ${base},v.value->>3 FROM json_each(${json}) x,json_each(x.value,'$.values') v`,
+      ),
+      toD1Statement(
+        db,
+        sql`INSERT INTO ${collectionRecordLinks} ${base},v.value->>3 FROM json_each(${json}) x,json_each(x.value,'$.links') v`,
+      ),
+      toD1Statement(
+        db,
+        sql`INSERT INTO ${collectionEmployeeLinks} ${base} FROM json_each(${json}) x,json_each(x.value,'$.employees') v`,
+      ),
     )
   }
   statements.push(
-    db
-      .prepare(`SELECT CASE WHEN
- (SELECT count(*) FROM collection_records WHERE organization_id=? AND app_id=? AND sequence=?)=?
- THEN 1 ELSE json_extract('{}','migration_count_mismatch') END`)
-      .bind(...scope, sequence, converted.length),
+    toD1Statement(
+      db,
+      sql`SELECT CASE WHEN
+ (SELECT count(*) FROM ${collectionRecords} WHERE ${predicate} AND sequence=${sequence})=${converted.length}
+ THEN 1 ELSE json_extract('{}','migration_count_mismatch') END`,
+    ),
   )
   return statements
 }

@@ -1,7 +1,16 @@
 import { HistoryExceptionEntity } from "@/contexts/app/collection/domain/entities/history-exception.entity"
 import type { AppActor } from "@/contexts/app/collection/domain/definitions/command.definition"
+import {
+  collectionEvents,
+  collectionExceptionActions,
+  collectionHistoryExceptions,
+  collectionMigrationRows,
+  collectionRecords,
+} from "@/database/schema/app/collection/collections"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 
-const clock = "CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)"
+const clock = sql`CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)`
 type Access = {
   database: D1Database
   actor: AppActor
@@ -20,12 +29,10 @@ export class HistoryExceptionRepository {
     const { database: db } = this.access
     const { organizationId: org, accountId: account } = actor
     const { exceptionId: id, appId } = command
-    const eligible = await db
-      .prepare(
-        `SELECT 1 FROM collection_history_exceptions x WHERE id=? AND organization_id=? AND app_id=? AND recipient=? AND expires_at>${clock} AND NOT EXISTS(SELECT 1 FROM collection_exception_actions WHERE exception_id=x.id)`,
-      )
-      .bind(id, org, appId, account)
-      .first()
+    const eligible = await toD1Statement(
+      db,
+      sql`SELECT 1 FROM ${collectionHistoryExceptions} x WHERE id=${id} AND organization_id=${org} AND app_id=${appId} AND recipient=${account} AND expires_at>${clock} AND NOT EXISTS(SELECT 1 FROM ${collectionExceptionActions} WHERE exception_id=x.id)`,
+    ).first()
     return !!eligible
   }
   async save(exception: HistoryExceptionEntity) {
@@ -39,59 +46,46 @@ export class HistoryExceptionRepository {
     if (command.action === "issue") {
       const { recipient, expiresAt, incident, recordId, collectionId, recordSequence } = command
       statements.push(
-        db
-          .prepare(`INSERT INTO collection_history_exceptions
- SELECT ?,organization_id,app_id,collection_id,record_id,sequence,?,?,?,?,?,?
- FROM collection_records WHERE organization_id=? AND app_id=? AND collection_id=? AND record_id=? AND sequence=? AND ?>${clock}
- AND EXISTS(SELECT 1 FROM system_accounts WHERE id=? AND status='active' AND closed_at IS NULL)`)
-          .bind(
-            id,
-            account,
-            recipient,
-            incident,
-            reason,
-            now,
-            expiresAt,
-            org,
-            appId,
-            collectionId,
-            recordId,
-            recordSequence,
-            expiresAt,
-            recipient,
-          ),
+        toD1Statement(
+          db,
+          sql`INSERT INTO ${collectionHistoryExceptions}
+ SELECT ${id},organization_id,app_id,collection_id,record_id,sequence,${account},${recipient},${incident},${reason},${now},${expiresAt}
+ FROM ${collectionRecords} WHERE organization_id=${org} AND app_id=${appId} AND collection_id=${collectionId} AND record_id=${recordId} AND sequence=${recordSequence} AND ${expiresAt}>${clock}
+ AND EXISTS(SELECT 1 FROM system_accounts WHERE id=${recipient} AND status='active' AND closed_at IS NULL)`,
+        ),
       )
     } else {
       const condition =
         action === "read"
-          ? `recipient=? AND issued_at<=${clock} AND expires_at>${clock}
- AND NOT EXISTS(SELECT 1 FROM collection_exception_actions WHERE exception_id=x.id)
- AND EXISTS(SELECT 1 FROM collection_records r WHERE r.organization_id=x.organization_id AND r.app_id=x.app_id AND r.collection_id=x.collection_id AND r.record_id=x.record_id AND r.sequence=x.record_sequence)`
+          ? sql`recipient=${account} AND issued_at<=${clock} AND expires_at>${clock}
+ AND NOT EXISTS(SELECT 1 FROM ${collectionExceptionActions} WHERE exception_id=x.id)
+ AND EXISTS(SELECT 1 FROM ${collectionRecords} r WHERE r.organization_id=x.organization_id AND r.app_id=x.app_id AND r.collection_id=x.collection_id AND r.record_id=x.record_id AND r.sequence=x.record_sequence)`
           : action === "review"
-            ? `recipient<>? AND (expires_at<=${clock} OR EXISTS(SELECT 1 FROM collection_exception_actions WHERE exception_id=x.id AND action IN ('read','revoke')))`
-            : `recipient<>? AND NOT EXISTS(SELECT 1 FROM collection_exception_actions WHERE exception_id=x.id AND action IN ('read','review'))`
+            ? sql`recipient<>${account} AND (expires_at<=${clock} OR EXISTS(SELECT 1 FROM ${collectionExceptionActions} WHERE exception_id=x.id AND action IN ('read','revoke')))`
+            : sql`recipient<>${account} AND NOT EXISTS(SELECT 1 FROM ${collectionExceptionActions} WHERE exception_id=x.id AND action IN ('read','review'))`
       statements.push(
-        db
-          .prepare(
-            `INSERT INTO collection_exception_actions SELECT id,?,?,?,${clock} FROM collection_history_exceptions x WHERE id=? AND organization_id=? AND app_id=? AND ${condition}`,
-          )
-          .bind(action, account, reason, id, org, appId, account),
+        toD1Statement(
+          db,
+          sql`INSERT INTO ${collectionExceptionActions} SELECT id,${action},${account},${reason},${clock} FROM ${collectionHistoryExceptions} x WHERE id=${id} AND organization_id=${org} AND app_id=${appId} AND ${condition}`,
+        ),
       )
     }
     statements.push(
-      db.prepare(
-        "SELECT CASE WHEN changes()=1 THEN 1 ELSE json_extract('{}','exception_denied') END",
+      toD1Statement(
+        db,
+        sql`SELECT CASE WHEN changes()=1 THEN 1 ELSE json_extract('{}','exception_denied') END`,
       ),
     )
     if (action === "read")
       statements.push(
-        db
-          .prepare(`SELECT e.sequence,e.recorded_at,coalesce(m.snapshot_json,e.snapshot_json) AS snapshot
-FROM collection_history_exceptions x JOIN collection_events e ON e.organization_id=x.organization_id AND e.app_id=x.app_id
-LEFT JOIN collection_migration_rows m ON m.organization_id=e.organization_id AND m.app_id=e.app_id AND m.sequence=e.sequence AND m.collection_id=x.collection_id AND m.record_id=x.record_id
-WHERE x.id=? AND e.sequence<=x.record_sequence AND (m.sequence IS NOT NULL OR (json_extract(e.snapshot_json,'$.row.collectionId')=x.collection_id AND json_extract(e.snapshot_json,'$.row.recordId')=x.record_id))
-ORDER BY e.sequence DESC LIMIT 21`)
-          .bind(id),
+        toD1Statement(
+          db,
+          sql`SELECT e.sequence,e.recorded_at,coalesce(m.snapshot_json,e.snapshot_json) AS snapshot
+FROM ${collectionHistoryExceptions} x JOIN ${collectionEvents} e ON e.organization_id=x.organization_id AND e.app_id=x.app_id
+LEFT JOIN ${collectionMigrationRows} m ON m.organization_id=e.organization_id AND m.app_id=e.app_id AND m.sequence=e.sequence AND m.collection_id=x.collection_id AND m.record_id=x.record_id
+WHERE x.id=${id} AND e.sequence<=x.record_sequence AND (m.sequence IS NOT NULL OR (json_extract(e.snapshot_json,'$.row.collectionId')=x.collection_id AND json_extract(e.snapshot_json,'$.row.recordId')=x.record_id))
+ORDER BY e.sequence DESC LIMIT 21`,
+        ),
       )
     const audit = this.access.auditRead(appId, "exception." + action, metadata)
     if (!audit.length) return "forbidden" as const

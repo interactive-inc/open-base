@@ -7,6 +7,13 @@ import {
 } from "@/contexts/app/collection/domain/definitions/collection.definition"
 import { appSearch } from "@/contexts/app/collection/domain/definitions/search.definition"
 import type { AppActor } from "@/contexts/app/collection/domain/definitions/command.definition"
+import {
+  collectionEvents,
+  collectionPublications,
+  collectionVersions,
+} from "@/database/schema/app/collection/collections"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 
 type Context = {
   extensionSource?: string | undefined
@@ -47,12 +54,13 @@ export async function searchRecords(
   const parsed = appSearch.safeParse(input)
   if (!parsed.success) return "invalid"
   const query = parsed.data
-  const scope = [actor.organizationId, query.appId]
-  const publication = await database
-    .prepare(`SELECT p.version,d.definition_json,(SELECT max(sequence) FROM collection_events e WHERE e.organization_id=p.organization_id AND e.app_id=p.app_id) AS sequence FROM collection_publications p JOIN collection_versions d USING(organization_id,app_id,version)
- WHERE p.organization_id=? AND p.app_id=? ORDER BY p.version DESC LIMIT 1`)
-    .bind(...scope)
-    .first<{ version: number; definition_json: string; sequence: number }>()
+  const { organizationId } = actor
+  const { appId } = query
+  const publication = await toD1Statement(
+    database,
+    sql`SELECT p.version,d.definition_json,(SELECT max(sequence) FROM ${collectionEvents} e WHERE e.organization_id=p.organization_id AND e.app_id=p.app_id) AS sequence FROM ${collectionPublications} p JOIN ${collectionVersions} d USING(organization_id,app_id,version)
+ WHERE p.organization_id=${organizationId} AND p.app_id=${appId} ORDER BY p.version DESC LIMIT 1`,
+  ).first<{ version: number; definition_json: string; sequence: number }>()
   if (!publication) return "unavailable"
   const definition = appDefinition.parse(JSON.parse(publication.definition_json))
   const prepared = compileRecordSearch(
@@ -62,8 +70,9 @@ export async function searchRecords(
     publication.version,
   )
   if (typeof prepared === "string") return prepared
-  const { sql, parameters, fields } = prepared
-  const statement = database.prepare(sql).bind(...parameters)
+  const { sql: text, parameters, fields } = prepared
+  // 検索文は参照列と会社の名簿の断片を位置引数で合成するため、文字列のまま実行する。
+  const statement = database.prepare(text).bind(...parameters)
   const batch = await database.batch<Row>([...guards, statement])
   const { results: rows, meta } = batch[guards.length]!
   observeSearch?.({
@@ -103,11 +112,10 @@ export async function searchRecords(
     })),
   })
   if (!audit.length) return "unavailable"
-  const sameSnapshot = database
-    .prepare(
-      `SELECT CASE WHEN ?=(SELECT max(sequence) FROM collection_events WHERE organization_id=? AND app_id=?) THEN 1 ELSE json_extract('{}','app_snapshot_changed') END`,
-    )
-    .bind(publication.sequence, ...scope)
+  const sameSnapshot = toD1Statement(
+    database,
+    sql`SELECT CASE WHEN ${publication.sequence}=(SELECT max(sequence) FROM ${collectionEvents} WHERE organization_id=${organizationId} AND app_id=${appId}) THEN 1 ELSE json_extract('{}','app_snapshot_changed') END`,
+  )
   await database.batch([...guards, sameSnapshot, ...audit])
   return result
 }
@@ -263,7 +271,7 @@ export function compileRecordSearch(
     coalesce(x.state,'active') AS state,x.created_at,x.ended_at
     FROM (${extensionSource}) b LEFT JOIN collection_records x ON x.organization_id=? AND x.app_id=? AND x.collection_id=? AND x.record_id=b.record_id)`
     : "collection_records"
-  const sql =
+  const text =
     refs.prefix +
     (extensionSource ? "SELECT r.standard_revision,r.standard," : "SELECT NULL AS standard,") +
     refs.select +
@@ -288,5 +296,5 @@ export function compileRecordSearch(
     query.limit + 1,
     query.offset,
   ]
-  return { sql, parameters, fields }
+  return { sql: text, parameters, fields }
 }

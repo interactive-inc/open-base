@@ -15,6 +15,15 @@ import {
   recordValues,
 } from "@/contexts/app/collection/domain/definitions/collection.definition"
 import { projectRecord } from "@/contexts/app/collection/infrastructure/repositories/project-record"
+import {
+  collectionEvents,
+  collectionFields,
+  collectionPublications,
+  collectionRecords,
+  collectionVersions,
+} from "@/database/schema/app/collection/collections"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 
 type Context = Readonly<{
   database: D1Database
@@ -32,11 +41,10 @@ export class AppRepository {
   constructor(private readonly c: Context) {}
   async receipt(command: AppCommand, fingerprint: string) {
     const db = this.c.database
-    const receipt = db
-      .prepare(
-        "SELECT fingerprint,sequence FROM collection_events WHERE organization_id=? AND app_id=? AND command_id=?",
-      )
-      .bind(this.c.actor.organizationId, command.appId, command.commandId)
+    const receipt = toD1Statement(
+      db,
+      sql`SELECT fingerprint,sequence FROM ${collectionEvents} WHERE organization_id=${this.c.actor.organizationId} AND app_id=${command.appId} AND command_id=${command.commandId}`,
+    )
     const result = await db.batch<{ fingerprint: string; sequence: number }>([
       ...this.c.guards,
       receipt,
@@ -54,39 +62,34 @@ export class AppRepository {
     return { sequence: row.sequence, replayed: true }
   }
   async load(command: AppCommand): Promise<AppSnapshot> {
-    const scope = [this.c.actor.organizationId, command.appId]
     const db = this.c.database
-    const predicate = " WHERE organization_id=? AND app_id=?"
-    const head = await db
-      .prepare(`SELECT
- (SELECT coalesce(max(sequence),0) FROM collection_events ${predicate}) AS sequence,
- (SELECT coalesce(max(version),0) FROM collection_versions ${predicate}) AS latest,
- (SELECT coalesce(max(version),0) FROM collection_publications ${predicate}) AS published`)
-      .bind(...scope, ...scope, ...scope)
-      .first<{ sequence: number; latest: number; published: number }>()
+    const predicate = sql`WHERE organization_id=${this.c.actor.organizationId} AND app_id=${command.appId}`
+    const head = await toD1Statement(
+      db,
+      sql`SELECT
+ (SELECT coalesce(max(sequence),0) FROM ${collectionEvents} ${predicate}) AS sequence,
+ (SELECT coalesce(max(version),0) FROM ${collectionVersions} ${predicate}) AS latest,
+ (SELECT coalesce(max(version),0) FROM ${collectionPublications} ${predicate}) AS published`,
+    ).first<{ sequence: number; latest: number; published: number }>()
     if (!head) throw new Error("Missing app snapshot")
     const version = command.action === "publish" ? command.version : head.published
     const definition = version
-      ? await db
-          .prepare("SELECT definition_json FROM collection_versions" + predicate + " AND version=?")
-          .bind(...scope, version)
-          .first<string>("definition_json")
+      ? await toD1Statement(
+          db,
+          sql`SELECT definition_json FROM ${collectionVersions} ${predicate} AND version=${version}`,
+        ).first<string>("definition_json")
       : null
     const record =
       "recordId" in command
-        ? await db
-            .prepare(
-              "SELECT revision,state,values_json,owner_id FROM collection_records" +
-                predicate +
-                " AND collection_id=? AND record_id=?",
-            )
-            .bind(...scope, command.collectionId, command.recordId)
-            .first<{
-              revision: number
-              state: AppRow["state"]
-              values_json: string
-              owner_id: string | null
-            }>()
+        ? await toD1Statement(
+            db,
+            sql`SELECT revision,state,values_json,owner_id FROM ${collectionRecords} ${predicate} AND collection_id=${command.collectionId} AND record_id=${command.recordId}`,
+          ).first<{
+            revision: number
+            state: AppRow["state"]
+            values_json: string
+            owner_id: string | null
+          }>()
         : null
     return {
       ...head,
@@ -110,54 +113,43 @@ export class AppRepository {
     const { command, actor, definition, row, sequence, now } = change
     const db = this.c.database
     const scope = [actor.organizationId, command.appId]
+    const app = sql`${actor.organizationId},${command.appId}`
     const version = command.action === "draft" ? command.expectedVersion + 1 : command.version
     const statements = [
       ...this.c.guards,
-      db
-        .prepare(`INSERT INTO collection_events
+      toD1Statement(
+        db,
+        sql`INSERT INTO ${collectionEvents}
  (organization_id,app_id,sequence,command_id,fingerprint,actor_account_id,actor_json,reason,action,recorded_at,effective_at,snapshot_json)
- VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`)
-        .bind(
-          ...scope,
-          sequence,
-          command.commandId,
-          fingerprint,
-          actor.accountId,
-          JSON.stringify(actor),
-          command.reason,
-          command.action,
-          now,
-          command.effectiveAt ?? now,
-          JSON.stringify({ version, row }),
-        ),
+ VALUES(${app},${sequence},${command.commandId},${fingerprint},${actor.accountId},${JSON.stringify(actor)},${command.reason},${command.action},${now},${command.effectiveAt ?? now},${JSON.stringify({ version, row })})`,
+      ),
     ]
     if (command.action === "draft") {
       const fields = definition.collections.flatMap((c) =>
         c.fields.map((f) => [c.id, f.id, f.kind, f.many ? 32 : 1, f.target ?? null]),
       )
       statements.push(
-        db
-          .prepare("INSERT INTO collection_versions VALUES(?,?,?,?,?)")
-          .bind(...scope, version, sequence, JSON.stringify(definition)),
-        db
-          .prepare(
-            "INSERT INTO collection_fields SELECT ?,?,value->>0,?,value->>1,value->>2,value->>3,value->>4 FROM json_each(?)",
-          )
-          .bind(...scope, version, JSON.stringify(fields)),
+        toD1Statement(
+          db,
+          sql`INSERT INTO ${collectionVersions} VALUES(${app},${version},${sequence},${JSON.stringify(definition)})`,
+        ),
+        toD1Statement(
+          db,
+          sql`INSERT INTO ${collectionFields} SELECT ${app},value->>0,${version},value->>1,value->>2,value->>3,value->>4 FROM json_each(${JSON.stringify(fields)})`,
+        ),
       )
     } else if (command.action === "publish") {
       statements.push(
-        db
-          .prepare("INSERT INTO collection_publications VALUES(?,?,?,?)")
-          .bind(...scope, version, sequence),
+        toD1Statement(
+          db,
+          sql`INSERT INTO ${collectionPublications} VALUES(${app},${version},${sequence})`,
+        ),
       )
       if (command.expectedPublishedVersion) {
-        const raw = await db
-          .prepare(
-            "SELECT definition_json FROM collection_versions WHERE organization_id=? AND app_id=? AND version=?",
-          )
-          .bind(...scope, command.expectedPublishedVersion)
-          .first<string>("definition_json")
+        const raw = await toD1Statement(
+          db,
+          sql`SELECT definition_json FROM ${collectionVersions} WHERE organization_id=${actor.organizationId} AND app_id=${command.appId} AND version=${command.expectedPublishedVersion}`,
+        ).first<string>("definition_json")
         if (!raw) return "conflict" as const
         const previous = appDefinition.parse(JSON.parse(raw))
         if (command.migration) {

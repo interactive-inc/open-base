@@ -18,6 +18,12 @@ import { prepareCompanyAuthoritySnapshotGuard } from "@/contexts/company/organiz
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 import type { AppActor } from "@/contexts/app/collection/domain/definitions/command.definition"
 import type { AppChangeEntity } from "@/contexts/app/collection/domain/entities/app-change.entity"
+import {
+  collectionAuditQueue,
+  collectionAuditReceipts,
+} from "@/database/schema/app/collection/collections"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 
 export async function prepareAppAccess(
   c: Context<HonoEnv>,
@@ -153,19 +159,16 @@ export async function prepareAppAccess(
       try {
         await database.batch([...guards, ...new AuditArchiveAdapter(database).prepare(event)])
         await flushArchive(c.env)
-        const receipt = await database
-          .prepare(
-            "SELECT sequence FROM collection_audit_queue JOIN collection_audit_receipts USING(sequence) WHERE event_id=? AND envelope=?",
-          )
-          .bind(event.eventId, JSON.stringify(event))
-          .first<number>("sequence")
+        const receipt = await toD1Statement(
+          database,
+          sql`SELECT sequence FROM ${collectionAuditQueue} JOIN ${collectionAuditReceipts} USING(sequence) WHERE event_id=${event.eventId} AND envelope=${JSON.stringify(event)}`,
+        ).first<number>("sequence")
         if (!receipt) throw new Error("Unconfirmed intent")
         guards.push(
-          database
-            .prepare(
-              "SELECT CASE WHEN EXISTS (SELECT 1 FROM collection_audit_receipts r JOIN collection_audit_queue q USING(sequence) WHERE q.event_id=? AND r.sequence=?) THEN 1 ELSE json_extract('{}','missing_receipt') END",
-            )
-            .bind(event.eventId, receipt),
+          toD1Statement(
+            database,
+            sql`SELECT CASE WHEN EXISTS (SELECT 1 FROM ${collectionAuditReceipts} r JOIN ${collectionAuditQueue} q USING(sequence) WHERE q.event_id=${event.eventId} AND r.sequence=${receipt}) THEN 1 ELSE json_extract('{}','missing_receipt') END`,
+          ),
         )
         intentId = event.eventId
       } catch {

@@ -1,13 +1,30 @@
 import { AgentGrantEntity } from "@/contexts/app/collection/domain/entities/agent-grant.entity"
 import { grantOperations } from "@/contexts/app/collection/domain/definitions/agent-grant.definition"
 import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import {
+  collectionAgentGrants,
+  collectionAgentRevocations,
+  collectionFields,
+  collectionPublications,
+} from "@/database/schema/app/collection/collections"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 
-const liveGrant = `SELECT g.* FROM collection_agent_grants g
- JOIN collection_publications p ON p.organization_id=g.organization_id AND p.app_id=g.app_id AND p.version=g.version
- WHERE g.organization_id=?1 AND g.credential_id=?2 AND g.principal_id=?3 AND g.channel=?4
- AND g.issued_at<=?5 AND g.expires_at>max(?5,CAST((julianday('now')-2440587.5)*86400000 AS INTEGER))
- AND NOT EXISTS (SELECT 1 FROM collection_agent_revocations WHERE grant_id=g.id)
- AND NOT EXISTS (SELECT 1 FROM collection_publications newer WHERE newer.organization_id=g.organization_id AND newer.app_id=g.app_id AND newer.version>g.version)`
+type LiveGrant = Readonly<{
+  organizationId: string
+  credentialId: string
+  principalId: string
+  channel: string
+  now: number
+}>
+function liveGrant({ organizationId, credentialId, principalId, channel, now }: LiveGrant) {
+  return sql`SELECT g.* FROM ${collectionAgentGrants} g
+ JOIN ${collectionPublications} p ON p.organization_id=g.organization_id AND p.app_id=g.app_id AND p.version=g.version
+ WHERE g.organization_id=${organizationId} AND g.credential_id=${credentialId} AND g.principal_id=${principalId} AND g.channel=${channel}
+ AND g.issued_at<=${now} AND g.expires_at>max(${now},CAST((julianday('now')-2440587.5)*86400000 AS INTEGER))
+ AND NOT EXISTS (SELECT 1 FROM ${collectionAgentRevocations} WHERE grant_id=g.id)
+ AND NOT EXISTS (SELECT 1 FROM ${collectionPublications} newer WHERE newer.organization_id=g.organization_id AND newer.app_id=g.app_id AND newer.version>g.version)`
+}
 type Stored = {
   id: string
   sponsor_id: string
@@ -32,17 +49,8 @@ export class AgentGrantRepository {
     appId?: string
     collectionId?: string
   }) {
-    const parameters = [
-      input.organizationId,
-      input.credentialId,
-      input.principalId,
-      input.channel,
-      input.now,
-    ]
-    const row = await this.database
-      .prepare(liveGrant)
-      .bind(...parameters)
-      .first<Stored>()
+    const live = liveGrant(input)
+    const row = await toD1Statement(this.database, live).first<Stored>()
     if (
       !row ||
       row.app_id !== input.appId ||
@@ -58,11 +66,10 @@ export class AgentGrantRepository {
       tokenVersion: row.token_version,
       expiresAt: row.expires_at,
       version: row.version,
-      guard: this.database
-        .prepare(
-          `SELECT CASE WHEN EXISTS (SELECT 1 FROM (${liveGrant}) WHERE id=?6) THEN 1 ELSE json_extract('{}','app_grant_changed') END`,
-        )
-        .bind(...parameters, row.id),
+      guard: toD1Statement(
+        this.database,
+        sql`SELECT CASE WHEN EXISTS (SELECT 1 FROM (${live}) WHERE id=${row.id}) THEN 1 ELSE json_extract('{}','app_grant_changed') END`,
+      ),
     }
   }
   async save(
@@ -73,111 +80,52 @@ export class AgentGrantRepository {
     if (!(grant instanceof AgentGrantEntity) || !audit.length) return false
     const { command, actor, now, tokenVersion } = grant
     const db = this.database
+    const canManage = Number(actor.canManage)
+    // 付与先は有効な別人の agent と機械資格に限り、最新の公開版と存在する collection だけを対象にする。
     const statement =
       command.action === "grant"
-        ? db
-            .prepare(`INSERT INTO collection_agent_grants
- SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(
+        ? toD1Statement(
+            db,
+            sql`INSERT INTO ${collectionAgentGrants}
+ SELECT ${command.grantId},${actor.organizationId},${command.appId},${command.version},${command.collectionId ?? null},${command.principalId},${command.credentialId},${actor.accountId},${actor.employeeId},${tokenVersion},${command.mode},${JSON.stringify(command.operations)},${command.channel},${command.reason},${now},${command.expiresAt} WHERE EXISTS(
  SELECT 1 FROM system_principals p JOIN system_machine_credentials c ON c.principal_id=p.id
  JOIN system_accounts a ON a.id=p.account_id
- WHERE p.kind='agent' AND p.id=? AND c.id=? AND p.account_id<>? AND a.status='active' AND a.closed_at IS NULL
- AND c.status='active' AND c.revoked_at IS NULL AND (c.expires_at IS NULL OR c.expires_at>=?))
- AND ?=(SELECT max(version) FROM collection_publications WHERE organization_id=? AND app_id=?)
- AND (? IS NULL OR EXISTS(SELECT 1 FROM collection_fields WHERE organization_id=? AND app_id=? AND version=? AND collection_id=?))
- ON CONFLICT(id) DO NOTHING`)
-            .bind(
-              command.grantId,
-              actor.organizationId,
-              command.appId,
-              command.version,
-              command.collectionId ?? null,
-              command.principalId,
-              command.credentialId,
-              actor.accountId,
-              actor.employeeId,
-              tokenVersion,
-              command.mode,
-              JSON.stringify(command.operations),
-              command.channel,
-              command.reason,
-              now,
-              command.expiresAt,
-              command.principalId,
-              command.credentialId,
-              actor.accountId,
-              command.expiresAt,
-              command.version,
-              actor.organizationId,
-              command.appId,
-              command.collectionId ?? null,
-              actor.organizationId,
-              command.appId,
-              command.version,
-              command.collectionId ?? null,
-            )
-        : db
-            .prepare(
-              `INSERT INTO collection_agent_revocations SELECT id,?,?,? FROM collection_agent_grants WHERE id=? AND organization_id=? AND app_id=? AND (sponsor_id=? OR ?=1) ON CONFLICT(grant_id) DO NOTHING`,
-            )
-            .bind(
-              actor.accountId,
-              command.reason,
-              now,
-              command.grantId,
-              actor.organizationId,
-              command.appId,
-              actor.accountId,
-              Number(actor.canManage),
-            )
+ WHERE p.kind='agent' AND p.id=${command.principalId} AND c.id=${command.credentialId} AND p.account_id<>${actor.accountId} AND a.status='active' AND a.closed_at IS NULL
+ AND c.status='active' AND c.revoked_at IS NULL AND (c.expires_at IS NULL OR c.expires_at>=${command.expiresAt}))
+ AND ${command.version}=(SELECT max(version) FROM ${collectionPublications} WHERE organization_id=${actor.organizationId} AND app_id=${command.appId})
+ AND (${command.collectionId ?? null} IS NULL OR EXISTS(SELECT 1 FROM ${collectionFields} WHERE organization_id=${actor.organizationId} AND app_id=${command.appId} AND version=${command.version} AND collection_id=${command.collectionId ?? null}))
+ ON CONFLICT(id) DO NOTHING`,
+          )
+        : toD1Statement(
+            db,
+            sql`INSERT INTO ${collectionAgentRevocations} SELECT id,${actor.accountId},${command.reason},${now} FROM ${collectionAgentGrants} WHERE id=${command.grantId} AND organization_id=${actor.organizationId} AND app_id=${command.appId} AND (sponsor_id=${actor.accountId} OR ${canManage}=1) ON CONFLICT(grant_id) DO NOTHING`,
+          )
     try {
       await db.batch([
         ...guards,
         statement,
         command.action === "grant"
-          ? db
-              .prepare(`SELECT CASE WHEN EXISTS (
- SELECT 1 FROM (${liveGrant}) g JOIN system_machine_credentials c ON c.id=g.credential_id
+          ? toD1Statement(
+              db,
+              sql`SELECT CASE WHEN EXISTS (
+ SELECT 1 FROM (${liveGrant({ organizationId: actor.organizationId, credentialId: command.credentialId, principalId: command.principalId, channel: command.channel, now })}) g JOIN system_machine_credentials c ON c.id=g.credential_id
  JOIN system_principals p ON p.id=c.principal_id JOIN system_accounts a ON a.id=p.account_id
- WHERE g.id=?6 AND g.app_id=?7 AND g.version=?8 AND g.collection_id IS ?9
- AND g.sponsor_id=?10 AND g.employee_id=?11 AND g.token_version=?12
- AND g.mode=?13 AND g.operations=?14 AND g.reason=?15 AND g.expires_at=?16
+ WHERE g.id=${command.grantId} AND g.app_id=${command.appId} AND g.version=${command.version} AND g.collection_id IS ${command.collectionId ?? null}
+ AND g.sponsor_id=${actor.accountId} AND g.employee_id=${actor.employeeId} AND g.token_version=${tokenVersion}
+ AND g.mode=${command.mode} AND g.operations=${JSON.stringify(command.operations)} AND g.reason=${command.reason} AND g.expires_at=${command.expiresAt}
  AND p.id=g.principal_id AND p.kind='agent' AND p.account_id<>g.sponsor_id
  AND a.status='active' AND a.closed_at IS NULL AND c.status='active' AND c.revoked_at IS NULL
  AND (c.expires_at IS NULL OR c.expires_at>=g.expires_at)
- ) THEN 1 ELSE json_extract('{}','app_grant_denied') END`)
-              .bind(
-                actor.organizationId,
-                command.credentialId,
-                command.principalId,
-                command.channel,
-                now,
-                command.grantId,
-                command.appId,
-                command.version,
-                command.collectionId ?? null,
-                actor.accountId,
-                actor.employeeId,
-                tokenVersion,
-                command.mode,
-                JSON.stringify(command.operations),
-                command.reason,
-                command.expiresAt,
-              )
-          : db
-              .prepare(`SELECT CASE WHEN EXISTS (
- SELECT 1 FROM collection_agent_revocations r JOIN collection_agent_grants g ON g.id=r.grant_id
- WHERE g.id=? AND g.organization_id=? AND g.app_id=? AND r.actor_id=? AND r.reason=?
- AND (g.sponsor_id=? OR ?=1)
- ) THEN 1 ELSE json_extract('{}','app_grant_denied') END`)
-              .bind(
-                command.grantId,
-                actor.organizationId,
-                command.appId,
-                actor.accountId,
-                command.reason,
-                actor.accountId,
-                Number(actor.canManage),
-              ),
+ ) THEN 1 ELSE json_extract('{}','app_grant_denied') END`,
+            )
+          : toD1Statement(
+              db,
+              sql`SELECT CASE WHEN EXISTS (
+ SELECT 1 FROM ${collectionAgentRevocations} r JOIN ${collectionAgentGrants} g ON g.id=r.grant_id
+ WHERE g.id=${command.grantId} AND g.organization_id=${actor.organizationId} AND g.app_id=${command.appId} AND r.actor_id=${actor.accountId} AND r.reason=${command.reason}
+ AND (g.sponsor_id=${actor.accountId} OR ${canManage}=1)
+ ) THEN 1 ELSE json_extract('{}','app_grant_denied') END`,
+            ),
         ...audit,
       ])
       return true

@@ -6,6 +6,14 @@ import {
 } from "@/contexts/app/collection/domain/values/audit-checkpoint.value"
 import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
 import { prepareSystemAuditEventAppend } from "@/contexts/system/audit/interface/operations/prepare-system-audit-event-append"
+import {
+  collectionAuditQueue,
+  collectionAuditReceipts,
+  collectionAuditVerification,
+} from "@/database/schema/app/collection/collections"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { and, asc, desc, eq, gt, sql } from "drizzle-orm"
+import { drizzle } from "drizzle-orm/d1"
 
 export type ArchivePort = {
   read: (sequence: number) => Promise<Checkpoint | null>
@@ -16,25 +24,31 @@ type Stored = {
   envelope: string
   digest: string | null
   signature: string | null
-  queued_at: number
+}
+const checkpoint = {
+  sequence: collectionAuditReceipts.sequence,
+  digest: collectionAuditReceipts.digest,
+  signature: collectionAuditReceipts.signature,
 }
 export class AuditArchiveAdapter {
   constructor(private readonly db: D1Database) {}
   prepare(event: SystemAuditEventProps) {
     return [
       ...prepareSystemAuditEventAppend({ database: this.db, event }),
-      this.db
-        .prepare("INSERT INTO collection_audit_queue(event_id,envelope,queued_at) VALUES(?,?,?)")
-        .bind(event.eventId, JSON.stringify(event), event.occurredAtEpochMilliseconds),
+      toD1Statement(
+        this.db,
+        sql`INSERT INTO ${collectionAuditQueue}(event_id,envelope,queued_at) VALUES(${event.eventId},${JSON.stringify(event)},${event.occurredAtEpochMilliseconds})`,
+      ),
     ]
   }
   guard(maxDelayMs: number) {
-    return this.db
-      .prepare(`SELECT CASE WHEN (SELECT failed FROM collection_audit_verification WHERE id=1)=0 AND NOT EXISTS(
- SELECT 1 FROM collection_audit_queue WHERE sequence=(SELECT coalesce(max(sequence),0)+1 FROM collection_audit_receipts)
- AND queued_at+?<=CAST((julianday('now')-2440587.5)*86400000 AS INTEGER))
- THEN 1 ELSE json_extract('{}','app_archive_delayed') END`)
-      .bind(maxDelayMs)
+    return toD1Statement(
+      this.db,
+      sql`SELECT CASE WHEN (SELECT failed FROM ${collectionAuditVerification} WHERE id=1)=0 AND NOT EXISTS(
+ SELECT 1 FROM ${collectionAuditQueue} WHERE sequence=(SELECT coalesce(max(sequence),0)+1 FROM ${collectionAuditReceipts})
+ AND queued_at+${maxDelayMs}<=CAST((julianday('now')-2440587.5)*86400000 AS INTEGER))
+ THEN 1 ELSE json_extract('{}','app_archive_delayed') END`,
+    )
   }
   private async compare(archive: ArchivePort, key: CryptoKey, sequence: number, digest: string) {
     const remote = await archive.read(sequence)
@@ -47,20 +61,21 @@ export class AuditArchiveAdapter {
     let sequence = start,
       previous = genesis
     if (start) {
-      const anchor = await this.db
-        .prepare("SELECT sequence,digest,signature FROM collection_audit_receipts WHERE sequence=?")
-        .bind(start)
-        .first<Checkpoint>()
+      const anchor = await drizzle(this.db)
+        .select(checkpoint)
+        .from(collectionAuditReceipts)
+        .where(eq(collectionAuditReceipts.sequence, start))
+        .get()
       if (!anchor) throw new Error("Missing local checkpoint")
       await verifyCheckpoint(key, anchor)
       previous = anchor.digest
     }
     while (sequence < end) {
-      const rows = await this.db
-        .prepare(`SELECT q.sequence,q.envelope,r.digest,r.signature FROM collection_audit_queue q JOIN collection_audit_receipts r USING(sequence)
- WHERE q.sequence>? AND q.sequence<=? ORDER BY q.sequence LIMIT 100`)
-        .bind(sequence, end)
-        .all<Stored>()
+      const rows = await toD1Statement(
+        this.db,
+        sql`SELECT q.sequence,q.envelope,r.digest,r.signature FROM ${collectionAuditQueue} q JOIN ${collectionAuditReceipts} r USING(sequence)
+ WHERE q.sequence>${sequence} AND q.sequence<=${end} ORDER BY q.sequence LIMIT 100`,
+      ).all<Stored>()
       if (!rows.results.length) throw new Error("Audit sequence gap")
       for (const row of rows.results) {
         if (
@@ -77,11 +92,7 @@ export class AuditArchiveAdapter {
     }
   }
   private async tail(archive: ArchivePort, key: CryptoKey) {
-    const last = await this.db
-      .prepare(
-        "SELECT sequence,digest,signature FROM collection_audit_receipts ORDER BY sequence DESC LIMIT 1",
-      )
-      .first<Checkpoint>()
+    const last = await this.latest()
     if (last) {
       await verifyCheckpoint(key, last)
       await this.compare(archive, key, last.sequence, last.digest)
@@ -91,10 +102,12 @@ export class AuditArchiveAdapter {
     const next = await archive.read(sequence + 1)
     if (next) {
       await verifyCheckpoint(key, next)
-      const pending = await this.db
-        .prepare("SELECT envelope FROM collection_audit_queue WHERE sequence=?")
-        .bind(sequence + 1)
-        .first<string>("envelope")
+      const pending = await drizzle(this.db)
+        .select({ envelope: collectionAuditQueue.envelope })
+        .from(collectionAuditQueue)
+        .where(eq(collectionAuditQueue.sequence, sequence + 1))
+        .get()
+        .then((row) => row?.envelope)
       if (
         !pending ||
         next.sequence !== sequence + 1 ||
@@ -103,6 +116,15 @@ export class AuditArchiveAdapter {
         throw new Error("Local audit tail missing")
     }
     return sequence
+  }
+
+  private latest() {
+    return drizzle(this.db)
+      .select(checkpoint)
+      .from(collectionAuditReceipts)
+      .orderBy(desc(collectionAuditReceipts.sequence))
+      .limit(1)
+      .get()
   }
 
   async verify(archive: ArchivePort, key: CryptoKey) {
@@ -114,9 +136,15 @@ export class AuditArchiveAdapter {
   // 一巡開始時の末尾を固定し、書き込みが続いても先頭から再検査できるようにする。
   async verifyNext(archive: ArchivePort, key: CryptoKey, limit = 32) {
     if (!Number.isSafeInteger(limit) || limit < 1) throw new Error("Invalid verification limit")
-    const state = await this.db
-      .prepare("SELECT cursor,high_water,checked_at FROM collection_audit_verification WHERE id=1")
-      .first<{ cursor: number; high_water: number; checked_at: number }>()
+    const state = await drizzle(this.db)
+      .select({
+        cursor: collectionAuditVerification.cursor,
+        high_water: collectionAuditVerification.highWater,
+        checked_at: collectionAuditVerification.checkedAt,
+      })
+      .from(collectionAuditVerification)
+      .where(eq(collectionAuditVerification.id, 1))
+      .get()
     if (!state) throw new Error("Missing audit verification state")
     try {
       const last = await this.tail(archive, key)
@@ -126,51 +154,51 @@ export class AuditArchiveAdapter {
       const high = restart ? last : state.high_water
       const end = Math.min(high, start + limit)
       await this.verifyRange(archive, key, start, end)
-      await this.db
-        .prepare(
-          "UPDATE collection_audit_verification SET cursor=?,high_water=?,checked_at=?,failed=0 WHERE id=1 AND checked_at=?",
+      await drizzle(this.db)
+        .update(collectionAuditVerification)
+        .set({ cursor: end, highWater: high, checkedAt: Date.now(), failed: 0 })
+        .where(
+          and(
+            eq(collectionAuditVerification.id, 1),
+            eq(collectionAuditVerification.checkedAt, state.checked_at),
+          ),
         )
-        .bind(end, high, Date.now(), state.checked_at)
         .run()
       return end
     } catch (error) {
-      await this.db
-        .prepare("UPDATE collection_audit_verification SET failed=1,checked_at=? WHERE id=1")
-        .bind(Date.now())
+      await drizzle(this.db)
+        .update(collectionAuditVerification)
+        .set({ failed: 1, checkedAt: Date.now() })
+        .where(eq(collectionAuditVerification.id, 1))
         .run()
       throw error
     }
   }
   async deliver(archive: ArchivePort, key: CryptoKey, limit = 100) {
-    const last = await this.db
-      .prepare(
-        "SELECT sequence,digest,signature FROM collection_audit_receipts ORDER BY sequence DESC LIMIT 1",
-      )
-      .first<Checkpoint>()
+    const last = await this.latest()
     if (last) await verifyCheckpoint(key, last)
     let sequence = last?.sequence ?? 0,
       previous = last?.digest ?? genesis
-    const pending = await this.db
-      .prepare(
-        "SELECT sequence,envelope,queued_at FROM collection_audit_queue WHERE sequence>? ORDER BY sequence LIMIT ?",
-      )
-      .bind(sequence, limit)
-      .all<Stored>()
-    for (const row of pending.results) {
+    const pending = await drizzle(this.db)
+      .select({ sequence: collectionAuditQueue.sequence, envelope: collectionAuditQueue.envelope })
+      .from(collectionAuditQueue)
+      .where(gt(collectionAuditQueue.sequence, sequence))
+      .orderBy(asc(collectionAuditQueue.sequence))
+      .limit(limit)
+    for (const row of pending) {
       if (row.sequence !== ++sequence) throw new Error("Audit sequence gap")
       const expected = await envelopeDigest(sequence, previous, row.envelope)
       const receipt = await archive.append(sequence, previous, row.envelope)
       await verifyCheckpoint(key, receipt)
       if (receipt.sequence !== sequence || receipt.digest !== expected)
         throw new Error("Archive receipt mismatch")
-      await this.db
-        .prepare(
-          "INSERT INTO collection_audit_receipts(sequence,digest,signature,received_at) SELECT ?1,?2,?3,?4 WHERE NOT EXISTS(SELECT 1 FROM collection_audit_receipts WHERE sequence=?1 AND digest=?2 AND signature=?3)",
-        )
-        .bind(sequence, expected, receipt.signature, Date.now())
-        .run()
+      // 同じ受領の再送は無視し、別の受領は主キーの重複で失敗させる。
+      await toD1Statement(
+        this.db,
+        sql`INSERT INTO ${collectionAuditReceipts}(sequence,digest,signature,received_at) SELECT ${sequence},${expected},${receipt.signature},${Date.now()} WHERE NOT EXISTS(SELECT 1 FROM ${collectionAuditReceipts} WHERE sequence=${sequence} AND digest=${expected} AND signature=${receipt.signature})`,
+      ).run()
       previous = expected
     }
-    return pending.results.length
+    return pending.length
   }
 }
