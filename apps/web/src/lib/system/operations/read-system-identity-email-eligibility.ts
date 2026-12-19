@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { identitySubjectSchema } from "@/contexts/system/identity/domain/schemas/identity/identity-subject.schema"
 
 /** provider主体に対応するIdentityのメール受信可否を読む。profile不在時はnull。 */
@@ -10,15 +12,13 @@ export async function readSystemIdentityEmailEligibility(
     return new Error("Invalid System Identity subject")
   }
   try {
-    const row = await database
-      .prepare(
-        `SELECT profile.can_receive_email
+    const row = await toD1Statement(
+      database,
+      sql`SELECT profile.can_receive_email
          FROM system_identity_bindings AS identity
          LEFT JOIN system_identity_profiles AS profile ON profile.identity_id = identity.id
-         WHERE identity.provider = ?1 AND identity.subject = ?2 LIMIT 1`,
-      )
-      .bind(input.provider, subject.data)
-      .first<{ can_receive_email: number | null }>()
+         WHERE identity.provider = ${input.provider} AND identity.subject = ${subject.data} LIMIT 1`,
+    ).first<{ can_receive_email: number | null }>()
     if (row === null || row.can_receive_email === null) return null
     if (row.can_receive_email !== 0 && row.can_receive_email !== 1) {
       return new Error("Invalid System Identity email eligibility")

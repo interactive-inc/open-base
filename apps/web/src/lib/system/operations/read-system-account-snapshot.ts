@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 
 export type SystemAccountSnapshot = Readonly<{
@@ -16,19 +18,17 @@ export async function readSystemAccountSnapshot(
   const id = zAccountId.safeParse(accountId)
   if (!id.success) return new Error("Invalid System Account ID")
   try {
-    const row = await database
-      .prepare(
-        `SELECT id, status, token_version, closed_at, updated_at
-         FROM system_accounts WHERE id = ?1`,
-      )
-      .bind(id.data)
-      .first<{
-        id: string
-        status: string
-        token_version: number
-        closed_at: number | null
-        updated_at: number
-      }>()
+    const row = await toD1Statement(
+      database,
+      sql`SELECT id, status, token_version, closed_at, updated_at
+         FROM system_accounts WHERE id = ${id.data}`,
+    ).first<{
+      id: string
+      status: string
+      token_version: number
+      closed_at: number | null
+      updated_at: number
+    }>()
     if (row === null) return null
     if (
       !["active", "suspended", "locked"].includes(row.status) ||

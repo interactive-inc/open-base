@@ -1,10 +1,12 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
 import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import { AttachmentPreservationEntity } from "@/contexts/system/attachment/domain/entities/attachment-preservation.entity"
 
 type Context = SystemD1Context & Readonly<{ assertions: ReadonlyArray<D1PreparedStatement> }>
-const projection = `json_object('id', id, 'attachmentId', attachment_id, 'sha256', plaintext_sha256,
+const projection = sql`json_object('id', id, 'attachmentId', attachment_id, 'sha256', plaintext_sha256,
   'kind', kind, 'retainUntil', strftime('%Y-%m-%dT%H:%M:%fZ', retain_until / 1000.0, 'unixepoch'),
   'reason', reason, 'actorAccountId', created_by_account_id,
   'createdAt', strftime('%Y-%m-%dT%H:%M:%fZ', created_at / 1000.0, 'unixepoch'),
@@ -22,9 +24,10 @@ export class AttachmentPreservationRepository {
 
   async find(id: string): Promise<AttachmentPreservationEntity | null | Error> {
     const rows = await this.read(
-      this.c.env.DB.prepare(
-        `SELECT ${projection} FROM system_attachment_preservations WHERE id = ?1`,
-      ).bind(id),
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT ${projection} FROM system_attachment_preservations WHERE id = ${id}`,
+      ),
     )
     return rows instanceof Error ? rows : (rows.at(0) ?? null)
   }
@@ -35,11 +38,10 @@ export class AttachmentPreservationRepository {
     limit: number,
   ): Promise<ReadonlyArray<AttachmentPreservationEntity> | Error> {
     return this.read(
-      this.c.env.DB.prepare(`SELECT ${projection} FROM system_attachment_preservations
-      WHERE attachment_id = ?1 AND id > ?2 ORDER BY id LIMIT ?3`).bind(
-        attachmentId,
-        afterId,
-        limit,
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT ${projection} FROM system_attachment_preservations
+      WHERE attachment_id = ${attachmentId} AND id > ${afterId} ORDER BY id LIMIT ${limit}`,
       ),
     )
   }
@@ -75,36 +77,26 @@ export class AttachmentPreservationRepository {
     const release = value.release
     const statement =
       release === null
-        ? this.c.env.DB.prepare(`INSERT INTO system_attachment_preservations
+        ? toD1Statement(
+            this.c.env.DB,
+            sql`INSERT INTO system_attachment_preservations
         (id, attachment_id, plaintext_sha256, kind, retain_until, reason, created_by_account_id, created_at, created_audit_event_id, revision)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 1)`).bind(
-            value.id,
-            value.attachmentId,
-            value.sha256,
-            value.kind,
-            value.retainUntil === null ? null : Date.parse(value.retainUntil),
-            value.reason,
-            value.actorAccountId,
-            Date.parse(value.createdAt),
-            value.auditEventId,
+        VALUES (${value.id}, ${value.attachmentId}, ${value.sha256}, ${value.kind}, ${value.retainUntil === null ? null : Date.parse(value.retainUntil)}, ${value.reason}, ${value.actorAccountId}, ${Date.parse(value.createdAt)}, ${value.auditEventId}, 1)`,
           )
-        : this.c.env.DB.prepare(`UPDATE system_attachment_preservations SET revision = 2,
-        release_operation_id = ?2, released_by_account_id = ?3, released_at = ?4, release_reason = ?5,
-        release_audit_event_id = ?6 WHERE id = ?1 AND revision = 1 AND kind = 'hold'`).bind(
-            value.id,
-            release.operationId,
-            release.actorAccountId,
-            Date.parse(release.at),
-            release.reason,
-            release.auditEventId,
+        : toD1Statement(
+            this.c.env.DB,
+            sql`UPDATE system_attachment_preservations SET revision = 2,
+        release_operation_id = ${release.operationId}, released_by_account_id = ${release.actorAccountId}, released_at = ${Date.parse(release.at)}, release_reason = ${release.reason},
+        release_audit_event_id = ${release.auditEventId} WHERE id = ${value.id} AND revision = 1 AND kind = 'hold'`,
           )
     return [
       ...this.c.assertions,
       ...openAuditWriter(this.c).prepareAppend(audit),
       statement,
       // 同じ保全への同時の書込みに負けた時は、対象が見つからない失敗と区別して競合として扱う。
-      this.c.env.DB.prepare(
-        "SELECT CASE WHEN changes() = 0 THEN json_extract('{}', 'attachment_preservation_revision_changed') ELSE 1 END AS ok",
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT CASE WHEN changes() = 0 THEN json_extract('{}', 'attachment_preservation_revision_changed') ELSE 1 END AS ok`,
       ),
     ]
   }

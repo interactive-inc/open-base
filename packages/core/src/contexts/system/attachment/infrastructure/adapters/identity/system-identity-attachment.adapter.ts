@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm"
 import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { accountChanges } from "@/database/statements/system/identity/account-changes"
 import { openSystemCredentialIssuanceAuthority } from "@/contexts/system/identity/interface/operations/open-system-credential-issuance-authority"
@@ -78,12 +79,13 @@ export class SystemIdentityAttachmentAdapter {
     })
     if (auditEvent instanceof Error) return auditEvent
     const database = this.c.env.DB
-    const authorityGuard = openSystemCredentialIssuanceAuthority(database)
-      .prepare({ ...input, allowSelf: false })
-      .toSQL()
+    const authorityGuard = openSystemCredentialIssuanceAuthority(database).prepare({
+      ...input,
+      allowSelf: false,
+    })
     const statements = [
       // 事前判定の後に権限が変わっても、同じ変更単位の中で再検査して昇格を拒否する。
-      database.prepare(authorityGuard.sql).bind(...authorityGuard.params),
+      toD1Statement(database, authorityGuard),
       toD1Statement(
         database,
         accountChanges.attachIdentity({
@@ -94,8 +96,9 @@ export class SystemIdentityAttachmentAdapter {
           at: input.now.getTime(),
         }),
       ),
-      database.prepare(
-        "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok",
+      toD1Statement(
+        database,
+        sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
       ),
       toD1Statement(
         database,
@@ -112,8 +115,9 @@ export class SystemIdentityAttachmentAdapter {
           at: input.now.getTime(),
         }),
       ),
-      database.prepare(
-        "SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok",
+      toD1Statement(
+        database,
+        sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
       ),
       ...openAuditWriter(this.c).prepareAppend(auditEvent),
     ]

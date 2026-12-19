@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import {
   zAccountId,
@@ -20,19 +22,18 @@ export async function findSystemOidcSignInAccount(
 ): Promise<SystemOidcSignInAccount | null | Error> {
   if (subject.length === 0 || subject.length > 255) return null
   try {
-    const row = await context.env.DB.prepare(
-      `SELECT identity.account_id, profile.email
+    const row = await toD1Statement(
+      context.env.DB,
+      sql`SELECT identity.account_id, profile.email
        FROM system_identity_bindings identity
        INNER JOIN system_accounts account
          ON account.id = identity.account_id
         AND account.status = 'active' AND account.closed_at IS NULL
        LEFT JOIN system_identity_profiles profile ON profile.identity_id = identity.id
-       WHERE identity.provider = 'oidc' AND identity.subject = ?1
+       WHERE identity.provider = 'oidc' AND identity.subject = ${subject}
          AND identity.activated_at IS NOT NULL AND identity.revoked_at IS NULL
        LIMIT 1`,
-    )
-      .bind(subject)
-      .first<{ account_id: string; email: string | null }>()
+    ).first<{ account_id: string; email: string | null }>()
     if (row === null) return null
     const accountId = zAccountId.safeParse(row.account_id)
     if (!accountId.success) return new Error("OIDC Account id is invalid")

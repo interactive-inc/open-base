@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { openPrincipalSecrets } from "@/contexts/system/identity/interface/operations/open-principal-secrets"
 import { openSystemServiceOperationAuthorization } from "@/contexts/system/authorization/interface/operations/open-system-service-operation-authorization"
 import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
@@ -53,11 +55,10 @@ export class SystemManagedJobRunnerAdapter {
 
   private async authorization(at: Date) {
     try {
-      const tokenVersion = await this.c.env.DB.prepare(
-        "SELECT token_version FROM system_accounts WHERE id = ?1",
-      )
-        .bind(this.c.workerAccountId)
-        .first<number>("token_version")
+      const tokenVersion = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT token_version FROM system_accounts WHERE id = ${this.c.workerAccountId}`,
+      ).first<number>("token_version")
       if (tokenVersion === null) return new Error("managed job Service is unavailable")
       const authorization = await openSystemServiceOperationAuthorization(this.c).prepare({
         accountId: this.c.workerAccountId,

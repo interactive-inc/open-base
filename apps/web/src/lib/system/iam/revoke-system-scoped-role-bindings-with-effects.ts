@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
 import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
 import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
@@ -105,22 +107,15 @@ export async function revokeSystemScopedRoleBindingsWithEffects(
   if (relatedResourceIds.length > 0) {
     let invitations: D1Result<{ id: string; role_id: string }>
     try {
-      invitations = await input.database
-        .prepare(
-          `SELECT id, role_id FROM system_account_invitations
-           WHERE resource_type = ?1 AND resource_id = ?2
-             AND related_resource_id IN (SELECT value FROM json_each(?3))
+      invitations = await toD1Statement(
+        input.database,
+        sql`SELECT id, role_id FROM system_account_invitations
+           WHERE resource_type = ${input.resourceType} AND resource_id = ${input.resourceId}
+             AND related_resource_id IN (SELECT value FROM json_each(${JSON.stringify(relatedResourceIds)}))
              AND accepted_by_account_id IS NULL AND revoked_at IS NULL
-             AND expires_at > ?4 AND created_at <= ?4
+             AND expires_at > ${input.now.getTime()} AND created_at <= ${input.now.getTime()}
            ORDER BY id`,
-        )
-        .bind(
-          input.resourceType,
-          input.resourceId,
-          JSON.stringify(relatedResourceIds),
-          input.now.getTime(),
-        )
-        .all<{ id: string; role_id: string }>()
+      ).all<{ id: string; role_id: string }>()
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("System invitation lookup failed")
     }

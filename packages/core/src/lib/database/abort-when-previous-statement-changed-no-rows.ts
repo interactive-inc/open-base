@@ -1,3 +1,6 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+
 /**
  * 直前のステートメントが 0 行変更だったとき、json_extract('', '$') で D1 batch を
  * アボートさせるガード文を返す。
@@ -7,5 +10,8 @@
  * 意図的にエラーを発生させてバッチ全体を rollback する。
  */
 export function abortWhenPreviousStatementChangedNoRows(db: D1Database): D1PreparedStatement {
-  return db.prepare("SELECT CASE WHEN changes() = 0 THEN json_extract('', '$') ELSE 1 END AS ok")
+  return toD1Statement(
+    db,
+    sql`SELECT CASE WHEN changes() = 0 THEN json_extract('', '$') ELSE 1 END AS ok`,
+  )
 }

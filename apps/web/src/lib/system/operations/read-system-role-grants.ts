@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { iamRoleIdSchema } from "@/contexts/system/authorization/domain/schemas/iam/iam-role.schema"
 
 export type SystemRoleGrants = Readonly<{
@@ -13,15 +15,13 @@ export async function readSystemRoleGrants(
   const parsed = iamRoleIdSchema.safeParse(roleId)
   if (!parsed.success) return null
   try {
-    const rows = await database
-      .prepare(
-        `SELECT roles.resource_type, grants.permission_key
+    const rows = await toD1Statement(
+      database,
+      sql`SELECT roles.resource_type, grants.permission_key
          FROM system_iam_roles AS roles
          LEFT JOIN system_iam_role_permissions AS grants ON grants.role_id = roles.id
-         WHERE roles.id = ?1 ORDER BY grants.permission_key`,
-      )
-      .bind(parsed.data)
-      .all<{ resource_type: string | null; permission_key: string | null }>()
+         WHERE roles.id = ${parsed.data} ORDER BY grants.permission_key`,
+    ).all<{ resource_type: string | null; permission_key: string | null }>()
     if (rows.results.length === 0) return null
     const resourceType = rows.results[0]?.resource_type ?? null
     if (resourceType !== null && (resourceType.length < 3 || resourceType.length > 100)) {

@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { reconciliationJobs } from "@/database/statements/system/delivery/reconciliation-jobs"
 import { preparePriorityNotification } from "@/contexts/system/notification/interface/operations/prepare-priority-notification"
 import { listSystemPermissionHolderAccounts } from "@/contexts/system/authorization/interface/operations/list-system-permission-holder-accounts"
@@ -32,8 +34,7 @@ export type AttachmentReconciliationOutcome =
 
 const zRecordedCursor = z.object({ nextCursor: z.string().min(1).max(255).nullable() })
 
-const ABORT_UNLESS_ONE_CHANGE =
-  "SELECT CASE WHEN changes() = 1 THEN 1 ELSE abs(-9223372036854775808) END AS ok"
+const ABORT_UNLESS_ONE_CHANGE = sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE abs(-9223372036854775808) END AS ok`
 
 /**
  * 保存済みの添付行をid順に辿り、本体の実在を確認する。object storageの全件一覧は使わない。
@@ -67,13 +68,12 @@ export class AttachmentReconciliationAdapter {
       let failed = false
 
       for (let chunk = 0; chunk < input.maxChunks && !failed; chunk++) {
-        const rows = await this.c.env.DB.prepare(
-          `SELECT id, object_key AS objectKey FROM system_attachments
-           WHERE status IN ('pending', 'linked') AND (?1 IS NULL OR id > ?1)
-           ORDER BY id LIMIT ?2`,
-        )
-          .bind(cursor, input.chunkSize)
-          .all<{ id: string; objectKey: string }>()
+        const rows = await toD1Statement(
+          this.c.env.DB,
+          sql`SELECT id, object_key AS objectKey FROM system_attachments
+           WHERE status IN ('pending', 'linked') AND (${cursor} IS NULL OR id > ${cursor})
+           ORDER BY id LIMIT ${input.chunkSize}`,
+        ).all<{ id: string; objectKey: string }>()
         for (const row of rows.results) {
           if (row.objectKey !== `att/${row.id}`) {
             missing.push(row.id)
@@ -121,10 +121,16 @@ export class AttachmentReconciliationAdapter {
         notifiedAccounts: recipients.length,
       })
       await this.c.env.DB.batch([
-        reconciliationJobs
-          .prepareFinishReconciliation(this.c.env.DB)
-          .bind(runId, status, finishedAt.getTime(), message),
-        this.c.env.DB.prepare(ABORT_UNLESS_ONE_CHANGE),
+        toD1Statement(
+          this.c.env.DB,
+          reconciliationJobs.finishReconciliation({
+            id: runId,
+            status,
+            finishedAt: finishedAt.getTime(),
+            message,
+          }),
+        ),
+        toD1Statement(this.c.env.DB, ABORT_UNLESS_ONE_CHANGE),
         ...notification,
       ])
 
@@ -144,24 +150,29 @@ export class AttachmentReconciliationAdapter {
   /** 期限を過ぎた実行を失敗として閉じ、実行中の記録が無い場合だけ新しい実行を始める。 */
   private async start(runId: string, at: Date): Promise<boolean> {
     await this.c.env.DB.batch([
-      reconciliationJobs
-        .prepareFailReconciliation(this.c.env.DB)
-        .bind(
-          ATTACHMENT_RECONCILIATION_JOB_NAME,
-          at.getTime(),
-          JSON.stringify({ failure: "lease_expired" }),
-          at.getTime() - ATTACHMENT_RECONCILIATION_LEASE_MILLISECONDS,
-        ),
-      reconciliationJobs
-        .prepareStartReconciliation(this.c.env.DB)
-        .bind(runId, ATTACHMENT_RECONCILIATION_JOB_NAME, at.getTime()),
+      toD1Statement(
+        this.c.env.DB,
+        reconciliationJobs.failReconciliation({
+          name: ATTACHMENT_RECONCILIATION_JOB_NAME,
+          finishedAt: at.getTime(),
+          message: JSON.stringify({ failure: "lease_expired" }),
+          startedBefore: at.getTime() - ATTACHMENT_RECONCILIATION_LEASE_MILLISECONDS,
+        }),
+      ),
+      toD1Statement(
+        this.c.env.DB,
+        reconciliationJobs.startReconciliation({
+          id: runId,
+          name: ATTACHMENT_RECONCILIATION_JOB_NAME,
+          startedAt: at.getTime(),
+        }),
+      ),
     ])
     // batchの件数表示に頼らず、この実行の記録が保存されたかを読んで判定する。
-    const own = await this.c.env.DB.prepare(
-      "SELECT 1 AS found FROM system_batch_jobs WHERE id = ?1",
-    )
-      .bind(runId)
-      .first<number>("found")
+    const own = await toD1Statement(
+      this.c.env.DB,
+      sql`SELECT 1 AS found FROM system_batch_jobs WHERE id = ${runId}`,
+    ).first<number>("found")
     return own === 1
   }
 
@@ -170,17 +181,19 @@ export class AttachmentReconciliationAdapter {
     runId: string,
   ): Promise<Readonly<{ status: "completed" | "failed" | null; cursor: string | null }>> {
     const [last, recorded] = await this.c.env.DB.batch<{ status?: string; message?: string }>([
-      this.c.env.DB.prepare(
-        `SELECT status FROM system_batch_jobs
-         WHERE name = ?1 AND id <> ?2 AND status IN ('completed', 'failed')
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT status FROM system_batch_jobs
+         WHERE name = ${ATTACHMENT_RECONCILIATION_JOB_NAME} AND id <> ${runId} AND status IN ('completed', 'failed')
          ORDER BY finished_at DESC, rowid DESC LIMIT 1`,
-      ).bind(ATTACHMENT_RECONCILIATION_JOB_NAME, runId),
-      this.c.env.DB.prepare(
-        `SELECT message FROM system_batch_jobs
-         WHERE name = ?1 AND id <> ?2 AND status IN ('completed', 'failed')
+      ),
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT message FROM system_batch_jobs
+         WHERE name = ${ATTACHMENT_RECONCILIATION_JOB_NAME} AND id <> ${runId} AND status IN ('completed', 'failed')
            AND json_valid(message) AND json_type(message, '$.nextCursor') IS NOT NULL
          ORDER BY finished_at DESC, rowid DESC LIMIT 1`,
-      ).bind(ATTACHMENT_RECONCILIATION_JOB_NAME, runId),
+      ),
     ])
     const status = last?.results[0]?.status
     const message = recorded?.results[0]?.message

@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 import { readSystemAccountSnapshot } from "@/lib/system/operations/read-system-account-snapshot"
 
@@ -25,29 +27,25 @@ export async function readSystemInitialPasswordTarget(
   try {
     const [account, identities, root] = await Promise.all([
       readSystemAccountSnapshot(database, parsed.data),
-      database
-        .prepare(
-          `SELECT identity.id, profile.email, profile.can_receive_email
+      toD1Statement(
+        database,
+        sql`SELECT identity.id, profile.email, profile.can_receive_email
            FROM system_identity_bindings AS identity
            LEFT JOIN system_identity_profiles AS profile ON profile.identity_id = identity.id
-           WHERE identity.account_id = ?1
+           WHERE identity.account_id = ${parsed.data}
              AND identity.provider = 'password'
              AND identity.activated_at IS NOT NULL
              AND identity.revoked_at IS NULL
            ORDER BY identity.created_at, identity.id`,
-        )
-        .bind(parsed.data)
-        .all<{ id: string; email: string | null; can_receive_email: number | null }>(),
-      database
-        .prepare(
-          `SELECT 1 AS found
+      ).all<{ id: string; email: string | null; can_receive_email: number | null }>(),
+      toD1Statement(
+        database,
+        sql`SELECT 1 AS found
            FROM system_role_bindings AS binding
            JOIN system_iam_role_permissions AS grant_row ON grant_row.role_id = binding.role_id
-           WHERE binding.account_id = ?1 AND binding.revoked_at IS NULL
+           WHERE binding.account_id = ${parsed.data} AND binding.revoked_at IS NULL
              AND grant_row.permission_key = 'system:admin' LIMIT 1`,
-        )
-        .bind(parsed.data)
-        .first<{ found: number }>(),
+      ).first<{ found: number }>(),
     ])
     if (account instanceof Error) return account
     const mappedIdentities: Array<{

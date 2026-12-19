@@ -10,6 +10,7 @@ import type { SystemD1Context } from "@/lib/database/execution-context"
 import { systemAuditEvents } from "@/database/schema/system/audit/audit"
 import { and, sql, type SQL } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 
 export type SystemAuditEventPage = Readonly<{
   events: ReadonlyArray<SystemAuditDisclosedEvent>
@@ -106,12 +107,10 @@ export class SystemAuditEventQueryAdapter {
         .orderBy(sql`occurred_at DESC`, sql`event_id DESC`)
         .limit(limit)
         .offset(offset)
-        .toSQL()
       const count = database
         .select({ total: sql<number>`count(*)`.as("total") })
         .from(systemAuditEvents)
         .where(condition)
-        .toSQL()
       const newest = database
         .select({
           occurredAt: sql<number>`occurred_at`.as("occurred_at"),
@@ -121,7 +120,6 @@ export class SystemAuditEventQueryAdapter {
         .where(condition)
         .orderBy(sql`occurred_at DESC`, sql`event_id DESC`)
         .limit(1)
-        .toSQL()
       const results = await this.c.env.DB.batch<{
         snapshot_json?: string
         total?: number
@@ -129,10 +127,10 @@ export class SystemAuditEventQueryAdapter {
         event_id?: string
       }>([
         ...disclosure.assertions,
-        this.c.env.DB.prepare(select.sql).bind(...select.params),
-        this.c.env.DB.prepare(count.sql).bind(...count.params),
+        toD1Statement(this.c.env.DB, select),
+        toD1Statement(this.c.env.DB, count),
         // 先頭から読むときは1行目が最新行なので、続きの位置から境界なしで読むときだけ最新行を別に読む。
-        ...(readsNewest ? [this.c.env.DB.prepare(newest.sql).bind(...newest.params)] : []),
+        ...(readsNewest ? [toD1Statement(this.c.env.DB, newest)] : []),
       ])
       const base = disclosure.assertions.length
       if (

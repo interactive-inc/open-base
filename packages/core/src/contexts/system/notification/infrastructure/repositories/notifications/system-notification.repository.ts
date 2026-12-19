@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 import type { NotificationDeliveryEntity } from "@/contexts/system/notification/domain/entities/notification-delivery.entity"
 import type { NotificationDeliveryId } from "@/contexts/system/notification/domain/schemas/notifications/notification-delivery-id.schema"
@@ -111,13 +113,12 @@ export class SystemNotificationRepository {
       return new Error("System Notification publication keys payload is too large")
     }
     try {
-      const found = await this.c.context.env.DB.prepare(
-        `SELECT dedupe_key AS publication_key
+      const found = await toD1Statement(
+        this.c.context.env.DB,
+        sql`SELECT dedupe_key AS publication_key
            FROM system_notification_messages
-          WHERE dedupe_key IN (SELECT value FROM json_each(?1))`,
-      )
-        .bind(payload)
-        .all<{ publication_key: string }>()
+          WHERE dedupe_key IN (SELECT value FROM json_each(${payload}))`,
+      ).all<{ publication_key: string }>()
       return new Set(found.results.map((row) => row.publication_key))
     } catch (cause) {
       return cause instanceof Error ? cause : new Error("System Notification key lookup failed")
@@ -179,10 +180,13 @@ export class SystemNotificationRepository {
   async findMany(props: ListSystemNotificationsProps): Promise<SystemNotificationPage | Error> {
     try {
       const database = this.c.context.env.DB
+      const read = props.read === null ? null : props.read ? 1 : 0
+      const visible =
+        props.visibleDeliveryIds == null ? null : JSON.stringify(props.visibleDeliveryIds)
       const results = await database.batch([
-        database
-          .prepare(
-            `SELECT
+        toD1Statement(
+          database,
+          sql`SELECT
                delivery.id AS delivery_id,
                delivery.message_id,
                delivery.recipient_account_id,
@@ -205,34 +209,22 @@ export class SystemNotificationRepository {
              FROM system_notification_deliveries AS delivery
              INNER JOIN system_notification_messages AS message ON message.id = delivery.message_id
              LEFT JOIN system_notification_resource_scopes AS scope ON scope.message_id = message.id
-             WHERE delivery.recipient_account_id = ?1
+             WHERE delivery.recipient_account_id = ${props.recipientAccountId}
                AND delivery.dismissed_at IS NULL
-               AND (?2 IS NULL OR (delivery.read_at IS NOT NULL) = ?2)
-               AND (?5 IS NULL OR delivery.id IN (SELECT value FROM json_each(?5)))
+               AND (${read} IS NULL OR (delivery.read_at IS NOT NULL) = ${read})
+               AND (${visible} IS NULL OR delivery.id IN (SELECT value FROM json_each(${visible})))
              ORDER BY delivery.delivered_at DESC, delivery.id DESC
-             LIMIT ?3 OFFSET ?4`,
-          )
-          .bind(
-            props.recipientAccountId,
-            props.read === null ? null : props.read ? 1 : 0,
-            props.limit,
-            props.offset,
-            props.visibleDeliveryIds == null ? null : JSON.stringify(props.visibleDeliveryIds),
-          ),
-        database
-          .prepare(
-            `SELECT count(*) AS total
+             LIMIT ${props.limit} OFFSET ${props.offset}`,
+        ),
+        toD1Statement(
+          database,
+          sql`SELECT count(*) AS total
              FROM system_notification_deliveries
-             WHERE recipient_account_id = ?1
+             WHERE recipient_account_id = ${props.recipientAccountId}
                AND dismissed_at IS NULL
-               AND (?2 IS NULL OR (read_at IS NOT NULL) = ?2)
-               AND (?3 IS NULL OR id IN (SELECT value FROM json_each(?3)))`,
-          )
-          .bind(
-            props.recipientAccountId,
-            props.read === null ? null : props.read ? 1 : 0,
-            props.visibleDeliveryIds == null ? null : JSON.stringify(props.visibleDeliveryIds),
-          ),
+               AND (${read} IS NULL OR (read_at IS NOT NULL) = ${read})
+               AND (${visible} IS NULL OR id IN (SELECT value FROM json_each(${visible})))`,
+        ),
       ])
 
       if (results.length !== 2 || results.some((result) => !result.success)) {
@@ -264,21 +256,21 @@ export class SystemNotificationRepository {
     deliveryId: string | null = null,
   ): Promise<ReadonlyArray<SystemNotificationRecord> | Error> {
     try {
-      const result = await this.c.context.env.DB.prepare(
-        `SELECT delivery.id, delivery.message_id, delivery.delivered_at, delivery.read_at,
+      const readFlag = read === null ? null : read ? 1 : 0
+      const result = await toD1Statement(
+        this.c.context.env.DB,
+        sql`SELECT delivery.id, delivery.message_id, delivery.delivered_at, delivery.read_at,
                 message.kind, message.title, message.body, message.priority,
                 message.action_url, message.action_type, message.action_id,
                 scope.resource_type, scope.resource_id
            FROM system_notification_deliveries AS delivery
            INNER JOIN system_notification_messages AS message ON message.id = delivery.message_id
            LEFT JOIN system_notification_resource_scopes AS scope ON scope.message_id = message.id
-          WHERE delivery.recipient_account_id = ?1
+          WHERE delivery.recipient_account_id = ${recipientAccountId}
             AND delivery.dismissed_at IS NULL
-            AND (?2 IS NULL OR (delivery.read_at IS NOT NULL) = ?2)
-            AND (?3 IS NULL OR delivery.id = ?3)`,
-      )
-        .bind(recipientAccountId, read === null ? null : read ? 1 : 0, deliveryId)
-        .all()
+            AND (${readFlag} IS NULL OR (delivery.read_at IS NOT NULL) = ${readFlag})
+            AND (${deliveryId} IS NULL OR delivery.id = ${deliveryId})`,
+      ).all()
       if (!result.success) return new Error("System Notification record list did not succeed")
       const records: Array<SystemNotificationRecord> = []
       for (const raw of result.results) {
@@ -299,17 +291,14 @@ export class SystemNotificationRepository {
     visibleDeliveryIds: ReadonlyArray<string> | null = null,
   ): Promise<number | Error> {
     try {
-      const total = await this.c.context.env.DB.prepare(
-        `SELECT count(*) AS total
+      const visible = visibleDeliveryIds === null ? null : JSON.stringify(visibleDeliveryIds)
+      const total = await toD1Statement(
+        this.c.context.env.DB,
+        sql`SELECT count(*) AS total
            FROM system_notification_deliveries
-           WHERE recipient_account_id = ?1 AND read_at IS NULL AND dismissed_at IS NULL
-             AND (?2 IS NULL OR id IN (SELECT value FROM json_each(?2)))`,
-      )
-        .bind(
-          recipientAccountId,
-          visibleDeliveryIds === null ? null : JSON.stringify(visibleDeliveryIds),
-        )
-        .first<number>("total")
+           WHERE recipient_account_id = ${recipientAccountId} AND read_at IS NULL AND dismissed_at IS NULL
+             AND (${visible} IS NULL OR id IN (SELECT value FROM json_each(${visible})))`,
+      ).first<number>("total")
 
       return typeof total === "number" && Number.isSafeInteger(total) && total >= 0
         ? total
@@ -343,17 +332,16 @@ export class SystemNotificationRepository {
       return new Error("System Notification read selection is too large")
     }
     try {
-      const result = await this.c.context.env.DB.prepare(
-        `UPDATE system_notification_deliveries
-            SET read_at = ?1
-          WHERE recipient_account_id = ?2
-            AND id IN (SELECT value FROM json_each(?3))
+      const result = await toD1Statement(
+        this.c.context.env.DB,
+        sql`UPDATE system_notification_deliveries
+            SET read_at = ${input.readAt.getTime()}
+          WHERE recipient_account_id = ${input.recipientAccountId}
+            AND id IN (SELECT value FROM json_each(${payload}))
             AND read_at IS NULL
             AND dismissed_at IS NULL
-            AND delivered_at <= ?1`,
-      )
-        .bind(input.readAt.getTime(), input.recipientAccountId, payload)
-        .run()
+            AND delivered_at <= ${input.readAt.getTime()}`,
+      ).run()
       const changes = result.meta.changes
       return Number.isSafeInteger(changes) && changes >= 0 && changes <= input.deliveryIds.length
         ? changes
@@ -369,17 +357,16 @@ export class SystemNotificationRepository {
     try {
       const database = this.c.context.env.DB
       const results = await database.batch([
-        database
-          .prepare(
-            `UPDATE system_notification_deliveries
-             SET read_at = coalesce(read_at, ?1)
-             WHERE id = ?2
-               AND recipient_account_id = ?3
+        toD1Statement(
+          database,
+          sql`UPDATE system_notification_deliveries
+             SET read_at = coalesce(read_at, ${props.readAt.getTime()})
+             WHERE id = ${props.deliveryId}
+               AND recipient_account_id = ${props.recipientAccountId}
                AND dismissed_at IS NULL
-               AND delivered_at <= ?1
-               AND (read_at IS NULL OR read_at <= ?1)`,
-          )
-          .bind(props.readAt.getTime(), props.deliveryId, props.recipientAccountId),
+               AND delivered_at <= ${props.readAt.getTime()}
+               AND (read_at IS NULL OR read_at <= ${props.readAt.getTime()})`,
+        ),
         prepareDeliverySelect(database, props.deliveryId, props.recipientAccountId),
       ])
 
@@ -415,16 +402,15 @@ export class SystemNotificationRepository {
     readAt: Date,
   ): Promise<number | Error> {
     try {
-      const result = await this.c.context.env.DB.prepare(
-        `UPDATE system_notification_deliveries
-           SET read_at = ?1
-           WHERE recipient_account_id = ?2
+      const result = await toD1Statement(
+        this.c.context.env.DB,
+        sql`UPDATE system_notification_deliveries
+           SET read_at = ${readAt.getTime()}
+           WHERE recipient_account_id = ${recipientAccountId}
              AND read_at IS NULL
              AND dismissed_at IS NULL
-             AND delivered_at <= ?1`,
-      )
-        .bind(readAt.getTime(), recipientAccountId)
-        .run()
+             AND delivered_at <= ${readAt.getTime()}`,
+      ).run()
 
       const changes = result.meta.changes
       return Number.isSafeInteger(changes) && changes >= 0
@@ -443,14 +429,13 @@ export class SystemNotificationRepository {
     dismissedAt: Date,
   ): Promise<boolean | Error> {
     try {
-      const result = await this.c.context.env.DB.prepare(
-        `UPDATE system_notification_deliveries
-           SET dismissed_at = ?3
-           WHERE id = ?1 AND recipient_account_id = ?2
-             AND dismissed_at IS NULL AND delivered_at <= ?3`,
-      )
-        .bind(deliveryId, recipientAccountId, dismissedAt.getTime())
-        .run()
+      const result = await toD1Statement(
+        this.c.context.env.DB,
+        sql`UPDATE system_notification_deliveries
+           SET dismissed_at = ${dismissedAt.getTime()}
+           WHERE id = ${deliveryId} AND recipient_account_id = ${recipientAccountId}
+             AND dismissed_at IS NULL AND delivered_at <= ${dismissedAt.getTime()}`,
+      ).run()
 
       return result.meta.changes === 1
     } catch (caught) {
@@ -479,47 +464,22 @@ function prepareMessageInsert(
   message: NotificationMessageEntity,
 ): D1PreparedStatement {
   if (message.publicationKey !== null) {
-    return database
-      .prepare(
-        `INSERT INTO system_notification_messages
+    return toD1Statement(
+      database,
+      sql`INSERT INTO system_notification_messages
            (id, kind, title, body, source_type, source_id, priority,
             action_type, action_id, dedupe_key, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+         VALUES (${message.id}, ${message.kind}, ${message.title}, ${message.body}, ${message.source?.type ?? null}, ${message.source?.id ?? null}, ${message.priority}, ${message.action?.type ?? null}, ${message.action?.id ?? null}, ${message.publicationKey}, ${message.createdAt.getTime()})
          ON CONFLICT(dedupe_key) DO NOTHING`,
-      )
-      .bind(
-        message.id,
-        message.kind,
-        message.title,
-        message.body,
-        message.source?.type ?? null,
-        message.source?.id ?? null,
-        message.priority,
-        message.action?.type ?? null,
-        message.action?.id ?? null,
-        message.publicationKey,
-        message.createdAt.getTime(),
-      )
+    )
   }
-  return database
-    .prepare(
-      `INSERT INTO system_notification_messages
+  return toD1Statement(
+    database,
+    sql`INSERT INTO system_notification_messages
          (id, kind, title, body, source_type, source_id, priority,
           action_type, action_id, created_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`,
-    )
-    .bind(
-      message.id,
-      message.kind,
-      message.title,
-      message.body,
-      message.source?.type ?? null,
-      message.source?.id ?? null,
-      message.priority,
-      message.action?.type ?? null,
-      message.action?.id ?? null,
-      message.createdAt.getTime(),
-    )
+       VALUES (${message.id}, ${message.kind}, ${message.title}, ${message.body}, ${message.source?.type ?? null}, ${message.source?.id ?? null}, ${message.priority}, ${message.action?.type ?? null}, ${message.action?.id ?? null}, ${message.createdAt.getTime()})`,
+  )
 }
 
 function prepareResourceScopeInsert(
@@ -529,22 +489,20 @@ function prepareResourceScopeInsert(
   const scope = message.resourceScope
   if (scope === null) throw new Error("notification resource scope is missing")
   if (message.publicationKey !== null) {
-    return database
-      .prepare(
-        `INSERT INTO system_notification_resource_scopes
+    return toD1Statement(
+      database,
+      sql`INSERT INTO system_notification_resource_scopes
            (message_id, resource_type, resource_id)
-         SELECT id, ?2, ?3 FROM system_notification_messages WHERE dedupe_key = ?1
+         SELECT id, ${scope.type}, ${scope.id} FROM system_notification_messages WHERE dedupe_key = ${message.publicationKey}
          ON CONFLICT(message_id) DO NOTHING`,
-      )
-      .bind(message.publicationKey, scope.type, scope.id)
-  }
-  return database
-    .prepare(
-      `INSERT INTO system_notification_resource_scopes
-         (message_id, resource_type, resource_id)
-       VALUES (?1, ?2, ?3)`,
     )
-    .bind(message.id, scope.type, scope.id)
+  }
+  return toD1Statement(
+    database,
+    sql`INSERT INTO system_notification_resource_scopes
+         (message_id, resource_type, resource_id)
+       VALUES (${message.id}, ${scope.type}, ${scope.id})`,
+  )
 }
 
 function prepareDeliveryFanOut(
@@ -553,9 +511,9 @@ function prepareDeliveryFanOut(
   payload: string,
 ): D1PreparedStatement {
   if (message.publicationKey !== null) {
-    return database
-      .prepare(
-        `INSERT INTO system_notification_deliveries
+    return toD1Statement(
+      database,
+      sql`INSERT INTO system_notification_deliveries
            (id, message_id, recipient_account_id, delivered_at, read_at)
          SELECT
            json_extract(item.value, '$.id'),
@@ -563,9 +521,9 @@ function prepareDeliveryFanOut(
            json_extract(item.value, '$.recipientAccountId'),
            json_extract(item.value, '$.deliveredAt'),
            NULL
-         FROM json_each(?1) AS item
+         FROM json_each(${payload}) AS item
          INNER JOIN system_notification_messages AS message
-           ON message.dedupe_key = ?2
+           ON message.dedupe_key = ${message.publicationKey}
          INNER JOIN system_accounts AS account
            ON account.id = json_extract(item.value, '$.recipientAccountId')
           AND account.status = 'active'
@@ -575,12 +533,11 @@ function prepareDeliveryFanOut(
              WHERE existing.message_id = message.id
                AND existing.recipient_account_id = account.id
            )`,
-      )
-      .bind(payload, message.publicationKey)
+    )
   }
-  return database
-    .prepare(
-      `INSERT INTO system_notification_deliveries
+  return toD1Statement(
+    database,
+    sql`INSERT INTO system_notification_deliveries
          (id, message_id, recipient_account_id, delivered_at, read_at)
        SELECT
          json_extract(item.value, '$.id'),
@@ -588,15 +545,14 @@ function prepareDeliveryFanOut(
          json_extract(item.value, '$.recipientAccountId'),
          json_extract(item.value, '$.deliveredAt'),
          NULL
-       FROM json_each(?1) AS item
+       FROM json_each(${payload}) AS item
        INNER JOIN system_accounts AS account
          ON account.id = json_extract(item.value, '$.recipientAccountId')
         AND account.status = 'active'
-       WHERE json_extract(item.value, '$.messageId') = ?2
-         AND json_extract(item.value, '$.deliveredAt') >= ?3
+       WHERE json_extract(item.value, '$.messageId') = ${message.id}
+         AND json_extract(item.value, '$.deliveredAt') >= ${message.createdAt.getTime()}
          AND json_extract(item.value, '$.readAt') IS NULL`,
-    )
-    .bind(payload, message.id, message.createdAt.getTime())
+  )
 }
 
 function preparePublicationInvariant(
@@ -605,85 +561,71 @@ function preparePublicationInvariant(
   payload: string,
 ): D1PreparedStatement {
   if (message.publicationKey !== null) {
-    return database
-      .prepare(
-        `SELECT CASE WHEN
-           json_array_length(?1) > 0
+    return toD1Statement(
+      database,
+      sql`SELECT CASE WHEN
+           json_array_length(${payload}) > 0
            AND EXISTS (
              SELECT 1 FROM system_notification_messages
-             WHERE dedupe_key = ?2 AND kind = ?3 AND title = ?4 AND body IS ?5
-               AND source_type IS ?6 AND source_id IS ?7
-               AND priority = ?8 AND action_type IS ?9 AND action_id IS ?10
+             WHERE dedupe_key = ${message.publicationKey} AND kind = ${message.kind} AND title = ${message.title} AND body IS ${message.body}
+               AND source_type IS ${message.source?.type ?? null} AND source_id IS ${message.source?.id ?? null}
+               AND priority = ${message.priority} AND action_type IS ${message.action?.type ?? null} AND action_id IS ${message.action?.id ?? null}
            )
            AND (
-             (?11 IS NULL AND NOT EXISTS (
+             (${message.resourceScope?.type ?? null} IS NULL AND NOT EXISTS (
                SELECT 1 FROM system_notification_resource_scopes AS scope
                INNER JOIN system_notification_messages AS existing
                  ON existing.id = scope.message_id
-               WHERE existing.dedupe_key = ?2
+               WHERE existing.dedupe_key = ${message.publicationKey}
              ))
              OR EXISTS (
                SELECT 1 FROM system_notification_resource_scopes AS scope
                INNER JOIN system_notification_messages AS existing
                  ON existing.id = scope.message_id
-               WHERE existing.dedupe_key = ?2
-                 AND scope.resource_type = ?11 AND scope.resource_id = ?12
+               WHERE existing.dedupe_key = ${message.publicationKey}
+                 AND scope.resource_type = ${message.resourceScope?.type ?? null} AND scope.resource_id = ${message.resourceScope?.id ?? null}
              )
            )
            AND (
              SELECT count(*) FROM system_notification_deliveries AS delivery
              INNER JOIN system_notification_messages AS existing
                ON existing.id = delivery.message_id
-             WHERE existing.dedupe_key = ?2
-           ) = json_array_length(?1)
+             WHERE existing.dedupe_key = ${message.publicationKey}
+           ) = json_array_length(${payload})
            AND NOT EXISTS (
-             SELECT 1 FROM json_each(?1) AS item
+             SELECT 1 FROM json_each(${payload}) AS item
              LEFT JOIN system_notification_deliveries AS delivery
                ON delivery.recipient_account_id = json_extract(item.value, '$.recipientAccountId')
               AND delivery.message_id = (
-                SELECT id FROM system_notification_messages WHERE dedupe_key = ?2
+                SELECT id FROM system_notification_messages WHERE dedupe_key = ${message.publicationKey}
               )
              WHERE delivery.id IS NULL
            )
          THEN 1 ELSE json_extract('', '$') END AS ok`,
-      )
-      .bind(
-        payload,
-        message.publicationKey,
-        message.kind,
-        message.title,
-        message.body,
-        message.source?.type ?? null,
-        message.source?.id ?? null,
-        message.priority,
-        message.action?.type ?? null,
-        message.action?.id ?? null,
-        message.resourceScope?.type ?? null,
-        message.resourceScope?.id ?? null,
-      )
+    )
   }
-  return database
-    .prepare(
-      `SELECT CASE WHEN
-         json_array_length(?1) > 0
+  return toD1Statement(
+    database,
+    sql`SELECT CASE WHEN
+         json_array_length(${payload}) > 0
          AND EXISTS (
            SELECT 1 FROM system_notification_messages
-           WHERE id = ?2 AND kind = ?3 AND title = ?4 AND body IS ?5
-             AND source_type IS ?6 AND source_id IS ?7 AND created_at = ?8
-             AND priority = ?9 AND action_type IS ?10 AND action_id IS ?11
+           WHERE id = ${message.id} AND kind = ${message.kind} AND title = ${message.title} AND body IS ${message.body}
+             AND source_type IS ${message.source?.type ?? null} AND source_id IS ${message.source?.id ?? null} AND created_at = ${message.createdAt.getTime()}
+             AND priority = ${message.priority} AND action_type IS ${message.action?.type ?? null} AND action_id IS ${message.action?.id ?? null}
          )
          AND (
-           (?12 IS NULL AND NOT EXISTS (
-             SELECT 1 FROM system_notification_resource_scopes WHERE message_id = ?2
+           (${message.resourceScope?.type ?? null} IS NULL AND NOT EXISTS (
+             SELECT 1 FROM system_notification_resource_scopes WHERE message_id = ${message.id}
            ))
            OR EXISTS (
              SELECT 1 FROM system_notification_resource_scopes
-             WHERE message_id = ?2 AND resource_type = ?12 AND resource_id = ?13
+             WHERE message_id = ${message.id} AND resource_type = ${message.resourceScope?.type ?? null} AND resource_id = ${message.resourceScope?.id ?? null}
            )
          )
          AND NOT EXISTS (
            SELECT 1
-           FROM json_each(?1) AS item
+           FROM json_each(${payload}) AS item
            LEFT JOIN system_notification_deliveries AS delivery
              ON delivery.id = json_extract(item.value, '$.id')
             AND delivery.message_id = json_extract(item.value, '$.messageId')
@@ -693,22 +635,7 @@ function preparePublicationInvariant(
            WHERE delivery.id IS NULL
          )
        THEN 1 ELSE json_extract('', '$') END AS ok`,
-    )
-    .bind(
-      payload,
-      message.id,
-      message.kind,
-      message.title,
-      message.body,
-      message.source?.type ?? null,
-      message.source?.id ?? null,
-      message.createdAt.getTime(),
-      message.priority,
-      message.action?.type ?? null,
-      message.action?.id ?? null,
-      message.resourceScope?.type ?? null,
-      message.resourceScope?.id ?? null,
-    )
+  )
 }
 
 function prepareDeliverySelect(
@@ -716,14 +643,13 @@ function prepareDeliverySelect(
   deliveryId: NotificationDeliveryId,
   recipientAccountId: AccountId,
 ): D1PreparedStatement {
-  return database
-    .prepare(
-      `SELECT id, message_id, recipient_account_id, delivered_at, read_at, dismissed_at
+  return toD1Statement(
+    database,
+    sql`SELECT id, message_id, recipient_account_id, delivered_at, read_at, dismissed_at
        FROM system_notification_deliveries
-       WHERE id = ?1 AND recipient_account_id = ?2 AND dismissed_at IS NULL
+       WHERE id = ${deliveryId} AND recipient_account_id = ${recipientAccountId} AND dismissed_at IS NULL
        LIMIT 1`,
-    )
-    .bind(deliveryId, recipientAccountId)
+  )
 }
 
 function prepareNotificationSelect(
@@ -731,9 +657,9 @@ function prepareNotificationSelect(
   deliveryId: NotificationDeliveryId,
   recipientAccountId: AccountId,
 ): D1PreparedStatement {
-  return database
-    .prepare(
-      `SELECT
+  return toD1Statement(
+    database,
+    sql`SELECT
          delivery.id AS delivery_id,
          delivery.message_id,
          delivery.recipient_account_id,
@@ -756,11 +682,10 @@ function prepareNotificationSelect(
        FROM system_notification_deliveries AS delivery
        INNER JOIN system_notification_messages AS message ON message.id = delivery.message_id
        LEFT JOIN system_notification_resource_scopes AS scope ON scope.message_id = message.id
-       WHERE delivery.id = ?1 AND delivery.recipient_account_id = ?2
+       WHERE delivery.id = ${deliveryId} AND delivery.recipient_account_id = ${recipientAccountId}
          AND delivery.dismissed_at IS NULL
        LIMIT 1`,
-    )
-    .bind(deliveryId, recipientAccountId)
+  )
 }
 
 function toSystemNotification(row: unknown): SystemNotification | Error {

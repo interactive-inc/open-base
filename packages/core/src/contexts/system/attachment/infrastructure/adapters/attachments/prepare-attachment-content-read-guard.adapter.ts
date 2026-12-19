@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import type { SystemAttachmentRow } from "@/database/schema/system/attachment/system-attachment"
 
@@ -14,30 +16,16 @@ export class PrepareAttachmentContentReadGuardAdapter {
     at: Date,
     expectedStatus: "pending" | "linked" = "linked",
   ): D1PreparedStatement {
-    return this.c.env.DB.prepare(`SELECT CASE WHEN EXISTS (
-      SELECT 1 FROM system_attachments WHERE id = ?1 AND owner_account_id = ?2 AND object_key = ?3
-        AND status = ?15 AND ?16 = ?15 AND file_name = ?4 AND content_type = ?5 AND byte_size = ?6
-        AND plaintext_sha256 = ?7 AND wrapped_dek = ?8 AND wrapped_dek_iv = ?9 AND content_iv = ?10
-        AND kek_version = ?11 AND created_at = ?12 AND created_at <= ?14
-        AND ((?15 = 'linked' AND linked_at = ?13 AND linked_at <= ?14)
-          OR (?15 = 'pending' AND linked_at IS NULL)) AND erased_at IS NULL
-    ) THEN 1 ELSE json_extract('{}','attachment_read_content_changed') END`).bind(
-      attachment.id,
-      attachment.ownerAccountId,
-      attachment.objectKey,
-      attachment.fileName,
-      attachment.contentType,
-      attachment.byteSize,
-      attachment.plaintextSha256,
-      attachment.wrappedDek,
-      attachment.wrappedDekIv,
-      attachment.contentIv,
-      attachment.kekVersion,
-      attachment.createdAt.getTime(),
-      attachment.linkedAt?.getTime() ?? null,
-      at.getTime(),
-      expectedStatus,
-      attachment.status,
+    return toD1Statement(
+      this.c.env.DB,
+      sql`SELECT CASE WHEN EXISTS (
+      SELECT 1 FROM system_attachments WHERE id = ${attachment.id} AND owner_account_id = ${attachment.ownerAccountId} AND object_key = ${attachment.objectKey}
+        AND status = ${expectedStatus} AND ${attachment.status} = ${expectedStatus} AND file_name = ${attachment.fileName} AND content_type = ${attachment.contentType} AND byte_size = ${attachment.byteSize}
+        AND plaintext_sha256 = ${attachment.plaintextSha256} AND wrapped_dek = ${attachment.wrappedDek} AND wrapped_dek_iv = ${attachment.wrappedDekIv} AND content_iv = ${attachment.contentIv}
+        AND kek_version = ${attachment.kekVersion} AND created_at = ${attachment.createdAt.getTime()} AND created_at <= ${at.getTime()}
+        AND ((${expectedStatus} = 'linked' AND linked_at = ${attachment.linkedAt?.getTime() ?? null} AND linked_at <= ${at.getTime()})
+          OR (${expectedStatus} = 'pending' AND linked_at IS NULL)) AND erased_at IS NULL
+    ) THEN 1 ELSE json_extract('{}','attachment_read_content_changed') END`,
     )
   }
 }

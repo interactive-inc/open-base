@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import {
   zAccountId,
@@ -10,8 +12,9 @@ export async function findSystemPasskeyAccountByEmail(
   email: string,
 ): Promise<AccountId | null | Error> {
   try {
-    const rows = await context.env.DB.prepare(
-      `SELECT DISTINCT identity.account_id
+    const rows = await toD1Statement(
+      context.env.DB,
+      sql`SELECT DISTINCT identity.account_id
        FROM system_identity_profiles profile
        INNER JOIN system_identity_bindings identity
          ON identity.id = profile.identity_id
@@ -19,11 +22,9 @@ export async function findSystemPasskeyAccountByEmail(
        INNER JOIN system_accounts account
          ON account.id = identity.account_id
         AND account.status = 'active' AND account.closed_at IS NULL
-       WHERE profile.email = ?1
+       WHERE profile.email = ${email}
        LIMIT 2`,
-    )
-      .bind(email)
-      .all<{ account_id: string }>()
+    ).all<{ account_id: string }>()
     if (!rows.success) return new Error("failed to find passkey Account by email")
     // 同じメールアドレスのAccountが複数あれば、どれか一方を選ばずに見つからない扱いにする。
     if (rows.results.length !== 1) return null

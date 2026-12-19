@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import {
   toSystemAccountInvitationRecord,
   type SystemAccountInvitationRecord,
@@ -19,15 +21,13 @@ export async function readSystemAccountInvitationCandidates(
   }
 
   try {
-    const placeholders = tokens.map((_, index) => `?${index + 1}`).join(", ")
-    const rows = await database
-      .prepare(
-        `SELECT id, token, subject, role_id, resource_type, resource_id, related_resource_id,
+    const rows = await toD1Statement(
+      database,
+      sql`SELECT id, token, subject, role_id, resource_type, resource_id, related_resource_id,
                 accepted_by_account_id, expires_at, revoked_at, created_at, updated_at
-         FROM system_account_invitations WHERE token IN (${placeholders}) ORDER BY id`,
-      )
-      .bind(...tokens)
-      .all<SystemAccountInvitationStorageRow>()
+         FROM system_account_invitations
+         WHERE token IN (SELECT value FROM json_each(${JSON.stringify(tokens)})) ORDER BY id`,
+    ).all<SystemAccountInvitationStorageRow>()
     if (!rows.success) return new Error("System account invitation lookup failed")
     const records: SystemAccountInvitationRecord[] = []
     for (const row of rows.results) {

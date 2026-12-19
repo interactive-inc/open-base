@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { NotificationDeliveryBatchValue } from "@/contexts/system/notification/domain/values/notifications/notification-delivery-batch.value"
 import { NotificationMessageEntity } from "@/contexts/system/notification/domain/entities/notification-message.entity"
 
@@ -119,10 +121,13 @@ export function prepareSystemNotificationPublicationBatch(
 ): ReadonlyArray<D1PreparedStatement> | Error {
   const payload = toPayload(publications)
   if (payload instanceof Error) return payload
+  // 最後の検査は同じJSONを何度も読むため、値を一度だけ束縛してinputから参照する。
+  const requestedMessages = sql`(SELECT messages FROM input)`
+  const requestedDeliveries = sql`(SELECT deliveries FROM input)`
   return [
-    database
-      .prepare(
-        `INSERT INTO system_notification_messages
+    toD1Statement(
+      database,
+      sql`INSERT INTO system_notification_messages
            (id, kind, title, body, source_type, source_id, priority,
             action_type, action_id, dedupe_key, created_at)
          SELECT
@@ -137,20 +142,19 @@ export function prepareSystemNotificationPublicationBatch(
            json_extract(item.value, '$.actionId'),
            json_extract(item.value, '$.publicationKey'),
            json_extract(item.value, '$.createdAt')
-         FROM json_each(?1) AS item
+         FROM json_each(${payload.messages}) AS item
          WHERE 1
          ON CONFLICT(dedupe_key) DO NOTHING`,
-      )
-      .bind(payload.messages),
-    database
-      .prepare(
-        `INSERT INTO system_notification_resource_scopes
+    ),
+    toD1Statement(
+      database,
+      sql`INSERT INTO system_notification_resource_scopes
            (message_id, resource_type, resource_id)
          SELECT
            message.id,
            json_extract(item.value, '$.resourceType'),
            json_extract(item.value, '$.resourceId')
-         FROM json_each(?1) AS item
+         FROM json_each(${payload.messages}) AS item
          INNER JOIN system_notification_messages AS message
            ON (
              json_extract(item.value, '$.publicationKey') IS NOT NULL
@@ -161,11 +165,10 @@ export function prepareSystemNotificationPublicationBatch(
            )
          WHERE json_extract(item.value, '$.resourceType') IS NOT NULL
          ON CONFLICT(message_id) DO NOTHING`,
-      )
-      .bind(payload.messages),
-    database
-      .prepare(
-        `INSERT INTO system_notification_deliveries
+    ),
+    toD1Statement(
+      database,
+      sql`INSERT INTO system_notification_deliveries
            (id, message_id, recipient_account_id, delivered_at, read_at)
          SELECT
            json_extract(delivery.value, '$.id'),
@@ -173,8 +176,8 @@ export function prepareSystemNotificationPublicationBatch(
            account.id,
            json_extract(delivery.value, '$.deliveredAt'),
            NULL
-         FROM json_each(?1) AS delivery
-         INNER JOIN json_each(?2) AS requested
+         FROM json_each(${payload.deliveries}) AS delivery
+         INNER JOIN json_each(${payload.messages}) AS requested
            ON json_extract(requested.value, '$.id') = json_extract(delivery.value, '$.messageId')
          INNER JOIN system_notification_messages AS message
            ON (
@@ -189,14 +192,14 @@ export function prepareSystemNotificationPublicationBatch(
           AND account.status = 'active'
          WHERE 1
          ON CONFLICT(message_id, recipient_account_id) DO NOTHING`,
-      )
-      .bind(payload.deliveries, payload.messages),
-    database
-      .prepare(
-        `SELECT CASE WHEN
-           json_array_length(?1) > 0
+    ),
+    toD1Statement(
+      database,
+      sql`WITH input AS (SELECT ${payload.messages} AS messages, ${payload.deliveries} AS deliveries)
+         SELECT CASE WHEN
+           json_array_length(${requestedMessages}) > 0
            AND NOT EXISTS (
-             SELECT 1 FROM json_each(?1) AS requested
+             SELECT 1 FROM json_each(${requestedMessages}) AS requested
              LEFT JOIN system_notification_messages AS message
                ON (
                  json_extract(requested.value, '$.publicationKey') IS NOT NULL
@@ -224,8 +227,8 @@ export function prepareSystemNotificationPublicationBatch(
                 )
            )
            AND NOT EXISTS (
-             SELECT 1 FROM json_each(?2) AS delivery
-             LEFT JOIN json_each(?1) AS requested
+             SELECT 1 FROM json_each(${requestedDeliveries}) AS delivery
+             LEFT JOIN json_each(${requestedMessages}) AS requested
                ON json_extract(requested.value, '$.id') = json_extract(delivery.value, '$.messageId')
              LEFT JOIN system_notification_messages AS message
                ON (
@@ -241,7 +244,7 @@ export function prepareSystemNotificationPublicationBatch(
              WHERE requested.value IS NULL OR existing.id IS NULL
            )
            AND NOT EXISTS (
-             SELECT 1 FROM json_each(?1) AS requested
+             SELECT 1 FROM json_each(${requestedMessages}) AS requested
              INNER JOIN system_notification_messages AS message
                ON (
                  json_extract(requested.value, '$.publicationKey') IS NOT NULL
@@ -254,13 +257,12 @@ export function prepareSystemNotificationPublicationBatch(
                SELECT count(*) FROM system_notification_deliveries AS existing
                WHERE existing.message_id = message.id
              ) != (
-               SELECT count(*) FROM json_each(?2) AS delivery
+               SELECT count(*) FROM json_each(${requestedDeliveries}) AS delivery
                WHERE json_extract(delivery.value, '$.messageId') =
                  json_extract(requested.value, '$.id')
              )
            )
          THEN 1 ELSE json_extract('', '$') END AS ok`,
-      )
-      .bind(payload.messages, payload.deliveries),
+    ),
   ]
 }

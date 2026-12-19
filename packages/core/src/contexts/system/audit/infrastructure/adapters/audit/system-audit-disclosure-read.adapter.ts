@@ -1,3 +1,5 @@
+import { sql, type SQL } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { z } from "zod"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import { SystemAuditDisclosurePolicyEntity } from "@/contexts/system/audit/domain/entities/system-audit-disclosure-policy.entity"
@@ -8,22 +10,32 @@ import type { PreparedSystemAuditDisclosure } from "@/contexts/system/audit/inte
 
 type Context = SystemD1Context
 
-const authorization = `WITH grants AS (
+type AuthorizationInput = Readonly<{
+  accountId: string
+  tokenVersion: number
+  at: number
+  permission: string
+  sessionFamilyId: string | null
+}>
+
+function authorization(input: AuthorizationInput): SQL {
+  return sql`WITH grants AS (
   SELECT binding.id, binding.role_id, binding.created_at, binding.revoked_at, role.updated_at, permission.permission_key
   FROM system_role_bindings binding JOIN system_iam_roles role ON role.id = binding.role_id
   JOIN system_iam_role_permissions permission ON permission.role_id = role.id
-  WHERE binding.account_id = ?1 AND binding.resource_type IS NULL AND binding.resource_id IS NULL
-    AND role.resource_type IS NULL AND role.created_at <= ?3 AND binding.created_at <= ?3
-    AND (binding.revoked_at IS NULL OR binding.revoked_at > ?3)
+  WHERE binding.account_id = ${input.accountId} AND binding.resource_type IS NULL AND binding.resource_id IS NULL
+    AND role.resource_type IS NULL AND role.created_at <= ${input.at} AND binding.created_at <= ${input.at}
+    AND (binding.revoked_at IS NULL OR binding.revoked_at > ${input.at})
   ORDER BY binding.id, permission.permission_key
 )
 SELECT json_object('updatedAt', account.updated_at, 'grants', (SELECT json_group_array(json_object(
   'id', id, 'role', role_id, 'createdAt', created_at, 'revokedAt', revoked_at, 'updatedAt', updated_at, 'permission', permission_key)) FROM grants)) AS snapshot
-FROM system_accounts account WHERE account.id = ?1 AND account.status = 'active' AND account.closed_at IS NULL
-  AND account.token_version = ?2 AND account.created_at <= ?3
-  AND (?5 IS NULL OR EXISTS (SELECT 1 FROM system_sessions session
-    WHERE session.family_id = ?5 AND session.account_id = account.id AND session.revoked_at IS NULL))
-  AND EXISTS (SELECT 1 FROM grants WHERE permission_key IN (?4, 'system:admin'))`
+FROM system_accounts account WHERE account.id = ${input.accountId} AND account.status = 'active' AND account.closed_at IS NULL
+  AND account.token_version = ${input.tokenVersion} AND account.created_at <= ${input.at}
+  AND (${input.sessionFamilyId} IS NULL OR EXISTS (SELECT 1 FROM system_sessions session
+    WHERE session.family_id = ${input.sessionFamilyId} AND session.account_id = account.id AND session.revoked_at IS NULL))
+  AND EXISTS (SELECT 1 FROM grants WHERE permission_key IN (${input.permission}, 'system:admin'))`
+}
 
 /** 読取資格と開示条件の同じsnapshotを一覧・件数・最終監査でも要求する。 */
 export class SystemAuditDisclosureReadAdapter {
@@ -50,28 +62,29 @@ export class SystemAuditDisclosureReadAdapter {
       input.now.getTime() < 0
     )
       return new SystemAuditDisclosureError("forbidden")
-    const args = [
-      input.accountId,
-      input.tokenVersion,
-      input.now.getTime(),
-      input.permission,
-      input.sessionFamilyId,
-    ]
+    const access: AuthorizationInput = {
+      accountId: input.accountId,
+      tokenVersion: input.tokenVersion,
+      at: input.now.getTime(),
+      permission: input.permission,
+      sessionFamilyId: input.sessionFamilyId,
+    }
     try {
       const batch = await this.c.env.DB.batch<{
         snapshot?: string
         epoch?: number
         snapshot_json?: string
       }>([
-        this.c.env.DB.prepare(authorization).bind(...args),
-        this.c.env.DB.prepare(
-          // 版は削除も更新もできないため、行数が増えたかどうかで変更を検知する。
-          "SELECT count(*) AS epoch FROM system_audit_disclosure_policy_revisions",
+        toD1Statement(this.c.env.DB, authorization(access)),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT count(*) AS epoch FROM system_audit_disclosure_policy_revisions`,
         ),
-        this.c.env.DB.prepare(`SELECT audit.after_json AS snapshot_json FROM system_audit_disclosure_policy_revisions policy
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT audit.after_json AS snapshot_json FROM system_audit_disclosure_policy_revisions policy
           JOIN system_audit_events audit ON audit.event_id = policy.audit_event_id
-          WHERE policy.scope IN ('*', ?1) AND policy.revision = (SELECT MAX(revision) FROM system_audit_disclosure_policy_revisions latest WHERE latest.scope = policy.scope)`).bind(
-          input.accountId,
+          WHERE policy.scope IN ('*', ${input.accountId}) AND policy.revision = (SELECT MAX(revision) FROM system_audit_disclosure_policy_revisions latest WHERE latest.scope = policy.scope)`,
         ),
       ])
       if (batch.length !== 3 || batch.some((result) => !result.success))
@@ -99,14 +112,15 @@ export class SystemAuditDisclosureReadAdapter {
       return Object.freeze({
         value,
         assertions: Object.freeze([
-          this.c.env.DB.prepare(`SELECT CASE WHEN EXISTS (SELECT 1 FROM (${authorization}) actor WHERE actor.snapshot = ?6)
-          THEN 1 ELSE json_extract('{}', 'system_audit_read_authorization_changed') END AS ok`).bind(
-            ...args,
-            actor,
+          toD1Statement(
+            this.c.env.DB,
+            sql`SELECT CASE WHEN EXISTS (SELECT 1 FROM (${authorization(access)}) actor WHERE actor.snapshot = ${actor})
+          THEN 1 ELSE json_extract('{}', 'system_audit_read_authorization_changed') END AS ok`,
           ),
-          this.c.env.DB.prepare(`SELECT CASE WHEN count(*) = ?1 THEN 1
-          ELSE json_extract('{}', 'system_audit_disclosure_changed') END AS ok FROM system_audit_disclosure_policy_revisions`).bind(
-            epoch,
+          toD1Statement(
+            this.c.env.DB,
+            sql`SELECT CASE WHEN count(*) = ${epoch} THEN 1
+          ELSE json_extract('{}', 'system_audit_disclosure_changed') END AS ok FROM system_audit_disclosure_policy_revisions`,
           ),
         ]),
       })

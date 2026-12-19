@@ -1,3 +1,5 @@
+import { sql, type SQL } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
 import type {
@@ -9,12 +11,14 @@ import type { AttachmentErasureScope } from "@/contexts/system/attachment/domain
 type Context = SystemD1Context
 type TargetRow = Readonly<{ id: string; erased: number; preserved: number }>
 
-const preservedCondition = `EXISTS (
+function preservedCondition(at: number): SQL {
+  return sql`EXISTS (
   SELECT 1 FROM system_attachment_preservations preservation
   WHERE preservation.attachment_id = attachment.id
     AND ((preservation.kind = 'hold' AND preservation.released_at IS NULL)
-      OR (preservation.kind = 'retention' AND preservation.retain_until > ?2))
+      OR (preservation.kind = 'retention' AND preservation.retain_until > ${at}))
 )`
+}
 
 /**
  * D1の添付行から包んだDEKを消し、`erased` へ移す。本体とメタデータの行は残し、
@@ -31,17 +35,20 @@ export class AttachmentKeyDestructionAdapter implements AttachmentKeyDestruction
   ): Promise<AttachmentErasureTargets | Error> {
     if (!Number.isSafeInteger(at.getTime())) return new Error("erasure time is invalid")
     try {
-      const rows = await this.c.env.DB.prepare(
-        `SELECT attachment.id AS id,
+      const target =
+        scope.kind === "attachment"
+          ? sql`attachment.id = ${scope.attachmentId}`
+          : sql`attachment.owner_account_id = ${scope.accountId}`
+      const rows = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT attachment.id AS id,
                 CASE WHEN attachment.wrapped_dek IS NULL THEN 1 ELSE 0 END AS erased,
-                CASE WHEN ${preservedCondition} THEN 1 ELSE 0 END AS preserved
+                CASE WHEN ${preservedCondition(at.getTime())} THEN 1 ELSE 0 END AS preserved
          FROM system_attachments attachment
-         WHERE ${scope.kind === "attachment" ? "attachment.id = ?1" : "attachment.owner_account_id = ?1"}
+         WHERE ${target}
          ORDER BY attachment.id
          LIMIT 1001`,
-      )
-        .bind(scope.kind === "attachment" ? scope.attachmentId : scope.accountId, at.getTime())
-        .all<TargetRow>()
+      ).all<TargetRow>()
       if (rows.results.length > 1000) return new Error("too many attachments for one erasure")
       return {
         erasable: rows.results
@@ -65,18 +72,20 @@ export class AttachmentKeyDestructionAdapter implements AttachmentKeyDestruction
       return new Error("attachment key destruction input is invalid")
     const ids = JSON.stringify(input.attachmentIds)
     return [
-      this.c.env.DB.prepare(
-        `UPDATE system_attachments
-         SET status = 'erased', wrapped_dek = NULL, wrapped_dek_iv = NULL, erased_at = ?2
-         WHERE id IN (SELECT value FROM json_each(?1)) AND wrapped_dek IS NOT NULL`,
-      ).bind(ids, input.erasedAt.getTime()),
-      this.c.env.DB.prepare(
-        `SELECT CASE WHEN
+      toD1Statement(
+        this.c.env.DB,
+        sql`UPDATE system_attachments
+         SET status = 'erased', wrapped_dek = NULL, wrapped_dek_iv = NULL, erased_at = ${input.erasedAt.getTime()}
+         WHERE id IN (SELECT value FROM json_each(${ids})) AND wrapped_dek IS NOT NULL`,
+      ),
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT CASE WHEN
            (SELECT count(*) FROM system_attachments
-            WHERE id IN (SELECT value FROM json_each(?1))
-              AND status = 'erased' AND wrapped_dek IS NULL AND wrapped_dek_iv IS NULL) = json_array_length(?1)
+            WHERE id IN (SELECT value FROM json_each(${ids}))
+              AND status = 'erased' AND wrapped_dek IS NULL AND wrapped_dek_iv IS NULL) = json_array_length(${ids})
          THEN 1 ELSE json_extract('{}', 'attachment_key_destruction_incomplete') END AS ok`,
-      ).bind(ids),
+      ),
     ]
   }
 
@@ -85,19 +94,19 @@ export class AttachmentKeyDestructionAdapter implements AttachmentKeyDestruction
    * 既に判断待ちか承認済みの申請がある添付へ、二重に申請させない。
    */
   prepareNoOpenErasure(attachmentIds: ReadonlyArray<string>): D1PreparedStatement {
-    return this.c.env.DB.prepare(
-      `SELECT CASE WHEN NOT EXISTS (${openErasureSql})
+    return toD1Statement(
+      this.c.env.DB,
+      sql`SELECT CASE WHEN NOT EXISTS (${openErasure(JSON.stringify(attachmentIds))})
        THEN 1 ELSE json_extract('{}', 'attachment_erasure_duplicate') END AS ok`,
-    ).bind(JSON.stringify(attachmentIds))
+    )
   }
 
   async hasOpenErasure(attachmentIds: ReadonlyArray<string>): Promise<boolean | Error> {
     try {
-      const row = await this.c.env.DB.prepare(
-        `SELECT CASE WHEN EXISTS (${openErasureSql}) THEN 1 ELSE 0 END AS found`,
-      )
-        .bind(JSON.stringify(attachmentIds))
-        .first<number>("found")
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT CASE WHEN EXISTS (${openErasure(JSON.stringify(attachmentIds))}) THEN 1 ELSE 0 END AS found`,
+      ).first<number>("found")
       return row === 1
     } catch (cause) {
       return new Error("failed to inspect open attachment erasures", { cause })
@@ -107,26 +116,27 @@ export class AttachmentKeyDestructionAdapter implements AttachmentKeyDestruction
   /** 実行済みの消去案件について、破棄を記録した監査が残っているかを確かめる。 */
   async findDestructionAudit(requestId: string): Promise<string | null | Error> {
     try {
-      return await this.c.env.DB.prepare(
-        `SELECT event_id FROM system_audit_events
-         WHERE action = ?2
-           AND target_type = 'system:attachment-erasure' AND target_id = ?1
+      return await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT event_id FROM system_audit_events
+         WHERE action = ${SYSTEM_AUDIT_ACTIONS.systemAttachmentKeyDestroyed}
+           AND target_type = 'system:attachment-erasure' AND target_id = ${requestId}
            AND outcome = 'succeeded'
          LIMIT 1`,
-      )
-        .bind(requestId, SYSTEM_AUDIT_ACTIONS.systemAttachmentKeyDestroyed)
-        .first<string>("event_id")
+      ).first<string>("event_id")
     } catch (cause) {
       return new Error("failed to find attachment key destruction audit", { cause })
     }
   }
 }
 
-const openErasureSql = `SELECT 1
+function openErasure(attachmentIds: string): SQL {
+  return sql`SELECT 1
   FROM system_proposals proposal
   JOIN system_proposal_cases association ON association.proposal_id = proposal.id
   JOIN system_cases workflow_case ON workflow_case.id = association.case_id
   JOIN json_each(json_extract(proposal.body_json, '$.targetAttachmentIds')) target
   WHERE workflow_case.status IN ('pending', 'approved')
     AND json_extract(proposal.body_json, '$.operation') = 'system.attachment.erase'
-    AND target.value IN (SELECT value FROM json_each(?1))`
+    AND target.value IN (SELECT value FROM json_each(${attachmentIds}))`
+}

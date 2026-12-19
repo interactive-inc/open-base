@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import { IntegrationExchangeEntity } from "@/contexts/system/integration/domain/entities/integration-exchange.entity"
 
@@ -17,14 +19,13 @@ export class SystemIntegrationExchangeRepository {
 
   async find(id: string): Promise<IntegrationExchangeEntity | null | Error> {
     try {
-      const row = await this.c.env.DB.prepare(
-        `SELECT id, connector_id, direction, operation_key, idempotency_key, payload_digest,
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT id, connector_id, direction, operation_key, idempotency_key, payload_digest,
                 status, attempt, external_reference, last_error_code,
                 created_at, updated_at, completed_at
-         FROM system_integration_exchanges WHERE id = ?1 LIMIT 1`,
-      )
-        .bind(id)
-        .first<ExchangeRow>()
+         FROM system_integration_exchanges WHERE id = ${id} LIMIT 1`,
+      ).first<ExchangeRow>()
       return row === null ? null : toExchange(row)
     } catch (cause) {
       return cause instanceof Error ? cause : new Error("failed to find integration exchange")
@@ -33,15 +34,14 @@ export class SystemIntegrationExchangeRepository {
 
   async findMany(connectorId: string): Promise<ReadonlyArray<IntegrationExchangeEntity> | Error> {
     try {
-      const rows = await this.c.env.DB.prepare(
-        `SELECT id, connector_id, direction, operation_key, idempotency_key, payload_digest,
+      const rows = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT id, connector_id, direction, operation_key, idempotency_key, payload_digest,
                 status, attempt, external_reference, last_error_code,
                 created_at, updated_at, completed_at
-         FROM system_integration_exchanges WHERE connector_id = ?1
+         FROM system_integration_exchanges WHERE connector_id = ${connectorId}
          ORDER BY created_at DESC, id DESC LIMIT 100`,
-      )
-        .bind(connectorId)
-        .all<ExchangeRow>()
+      ).all<ExchangeRow>()
       const exchanges: IntegrationExchangeEntity[] = []
       for (const row of rows.results) {
         const exchange = toExchange(row)
@@ -76,13 +76,16 @@ export class SystemIntegrationExchangeRepository {
     auditStatements: ReadonlyArray<D1PreparedStatement>,
   ): Promise<void> {
     const statements = [
-      this.c.env.DB.prepare(
-        `INSERT INTO system_integration_exchanges
+      toD1Statement(
+        this.c.env.DB,
+        sql`INSERT INTO system_integration_exchanges
            (id, connector_id, direction, operation_key, idempotency_key, payload_digest,
             status, attempt, external_reference, last_error_code, created_at, updated_at,
             completed_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)`,
-      ).bind(...exchangeValues(exchange)),
+         VALUES (${exchange.id}, ${exchange.connectorId}, ${exchange.direction}, ${exchange.operationKey}, ${exchange.idempotencyKey}, ${exchange.payloadDigest},
+                 ${exchange.status}, ${exchange.attempt}, ${exchange.externalReference}, ${exchange.lastErrorCode}, ${exchange.createdAt.getTime()}, ${exchange.updatedAt.getTime()},
+                 ${exchange.completedAt?.getTime() ?? null})`,
+      ),
       ...auditStatements,
     ]
     const results = await this.c.env.DB.batch(statements)
@@ -98,25 +101,16 @@ export class SystemIntegrationExchangeRepository {
   ): Promise<SystemIntegrationExchangeWriteResult> {
     try {
       const statements = [
-        this.c.env.DB.prepare(
-          `UPDATE system_integration_exchanges
-           SET status = ?1, attempt = ?2, external_reference = ?3, last_error_code = ?4,
-               updated_at = ?5, completed_at = ?6
-           WHERE id = ?7 AND updated_at = ?8 AND status = ?9 AND attempt = ?10`,
-        ).bind(
-          exchange.status,
-          exchange.attempt,
-          exchange.externalReference,
-          exchange.lastErrorCode,
-          exchange.updatedAt.getTime(),
-          exchange.completedAt?.getTime() ?? null,
-          exchange.id,
-          expectedExchange.updatedAt.getTime(),
-          expectedExchange.status,
-          expectedExchange.attempt,
+        toD1Statement(
+          this.c.env.DB,
+          sql`UPDATE system_integration_exchanges
+           SET status = ${exchange.status}, attempt = ${exchange.attempt}, external_reference = ${exchange.externalReference}, last_error_code = ${exchange.lastErrorCode},
+               updated_at = ${exchange.updatedAt.getTime()}, completed_at = ${exchange.completedAt?.getTime() ?? null}
+           WHERE id = ${exchange.id} AND updated_at = ${expectedExchange.updatedAt.getTime()} AND status = ${expectedExchange.status} AND attempt = ${expectedExchange.attempt}`,
         ),
-        this.c.env.DB.prepare(
-          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE abs(-9223372036854775808) END AS ok",
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE abs(-9223372036854775808) END AS ok`,
         ),
         ...auditStatements,
       ]
@@ -153,38 +147,19 @@ export class SystemIntegrationExchangeRepository {
     idempotencyKey: string,
   ): Promise<IntegrationExchangeEntity | null | Error> {
     try {
-      const row = await this.c.env.DB.prepare(
-        `SELECT id, connector_id, direction, operation_key, idempotency_key, payload_digest,
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT id, connector_id, direction, operation_key, idempotency_key, payload_digest,
                 status, attempt, external_reference, last_error_code,
                 created_at, updated_at, completed_at
          FROM system_integration_exchanges
-         WHERE connector_id = ?1 AND idempotency_key = ?2 LIMIT 1`,
-      )
-        .bind(connectorId, idempotencyKey)
-        .first<ExchangeRow>()
+         WHERE connector_id = ${connectorId} AND idempotency_key = ${idempotencyKey} LIMIT 1`,
+      ).first<ExchangeRow>()
       return row === null ? null : toExchange(row)
     } catch (cause) {
       return cause instanceof Error ? cause : new Error("failed to find exchange command")
     }
   }
-}
-
-function exchangeValues(exchange: IntegrationExchangeEntity) {
-  return [
-    exchange.id,
-    exchange.connectorId,
-    exchange.direction,
-    exchange.operationKey,
-    exchange.idempotencyKey,
-    exchange.payloadDigest,
-    exchange.status,
-    exchange.attempt,
-    exchange.externalReference,
-    exchange.lastErrorCode,
-    exchange.createdAt.getTime(),
-    exchange.updatedAt.getTime(),
-    exchange.completedAt?.getTime() ?? null,
-  ]
 }
 
 function toExchange(row: ExchangeRow): IntegrationExchangeEntity | Error {

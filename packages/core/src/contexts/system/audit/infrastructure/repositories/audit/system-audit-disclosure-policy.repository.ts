@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import { SystemAuditDisclosurePolicyEntity } from "@/contexts/system/audit/domain/entities/system-audit-disclosure-policy.entity"
 import { SystemAuditDisclosureError } from "@/contexts/system/audit/domain/errors"
@@ -14,17 +16,23 @@ export class SystemAuditDisclosurePolicyRepository {
 
   async findCommand(commandId: string) {
     return this.read(
-      this.c.env.DB.prepare(`SELECT audit.after_json AS snapshot_json
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT audit.after_json AS snapshot_json
       FROM system_audit_disclosure_policy_revisions policy JOIN system_audit_events audit ON audit.event_id = policy.audit_event_id
-      WHERE policy.command_id = ?1`).bind(commandId),
+      WHERE policy.command_id = ${commandId}`,
+      ),
     )
   }
 
   async findCurrent(scope: string) {
     return this.read(
-      this.c.env.DB.prepare(`SELECT audit.after_json AS snapshot_json
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT audit.after_json AS snapshot_json
       FROM system_audit_disclosure_policy_revisions policy JOIN system_audit_events audit ON audit.event_id = policy.audit_event_id
-      WHERE policy.scope = ?1 ORDER BY policy.revision DESC LIMIT 1`).bind(scope),
+      WHERE policy.scope = ${scope} ORDER BY policy.revision DESC LIMIT 1`,
+      ),
     )
   }
 
@@ -60,22 +68,11 @@ export class SystemAuditDisclosurePolicyRepository {
       const statements = [
         ...this.c.assertions,
         ...new SystemAuditEventRepository(this.c).prepareAppend(audit),
-        this.c.env.DB.prepare(`INSERT INTO system_audit_disclosure_policy_revisions
+        toD1Statement(
+          this.c.env.DB,
+          sql`INSERT INTO system_audit_disclosure_policy_revisions
         (id, scope, revision, command_id, enabled, allowed_fields_json, allowed_target_types_json, allowed_purposes_json, expires_at, reason, actor_account_id, recorded_at, audit_event_id)
-        VALUES (?13, ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)`).bind(
-          value.scope,
-          value.revision,
-          value.commandId,
-          value.enabled ? 1 : 0,
-          JSON.stringify(value.allowedFields),
-          value.allowedTargetTypes === null ? null : JSON.stringify(value.allowedTargetTypes),
-          value.allowedPurposes === null ? null : JSON.stringify(value.allowedPurposes),
-          value.expiresAt === null ? null : Date.parse(value.expiresAt),
-          value.reason,
-          value.actorAccountId,
-          Date.parse(value.recordedAt),
-          value.auditEventId,
-          crypto.randomUUID(),
+        VALUES (${crypto.randomUUID()}, ${value.scope}, ${value.revision}, ${value.commandId}, ${value.enabled ? 1 : 0}, ${JSON.stringify(value.allowedFields)}, ${value.allowedTargetTypes === null ? null : JSON.stringify(value.allowedTargetTypes)}, ${value.allowedPurposes === null ? null : JSON.stringify(value.allowedPurposes)}, ${value.expiresAt === null ? null : Date.parse(value.expiresAt)}, ${value.reason}, ${value.actorAccountId}, ${Date.parse(value.recordedAt)}, ${value.auditEventId})`,
         ),
         abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
       ]

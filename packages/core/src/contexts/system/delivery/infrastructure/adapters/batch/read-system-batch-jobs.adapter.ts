@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemBatchJobStatus } from "@/contexts/system/delivery/domain/schemas/batch/system-batch-job-status.schema"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 
@@ -30,24 +32,24 @@ export class ReadSystemBatchJobsAdapter {
     }
     try {
       const [rows, total] = await Promise.all([
-        this.c.env.DB.prepare(
-          `SELECT id, name, status, started_at, finished_at, message
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT id, name, status, started_at, finished_at, message
          FROM system_batch_jobs
          ORDER BY rowid DESC
-         LIMIT ?1 OFFSET ?2`,
-        )
-          .bind(input.limit, input.offset)
-          .all<{
-            id: string
-            name: string
-            status: SystemBatchJobStatus
-            started_at: number | null
-            finished_at: number | null
-            message: string | null
-          }>(),
-        this.c.env.DB.prepare("SELECT count(*) AS total FROM system_batch_jobs").first<number>(
-          "total",
-        ),
+         LIMIT ${input.limit} OFFSET ${input.offset}`,
+        ).all<{
+          id: string
+          name: string
+          status: SystemBatchJobStatus
+          started_at: number | null
+          finished_at: number | null
+          message: string | null
+        }>(),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT count(*) AS total FROM system_batch_jobs`,
+        ).first<number>("total"),
       ])
       return {
         jobs: rows.results.map((row) => ({

@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import type { SystemAuthorizationContext } from "@/contexts/system/identity/configuration/system-context"
 import { SystemHumanOperationAuthorizationAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-human-operation-authorization.adapter"
@@ -21,13 +23,12 @@ export async function prepareAuditDisclosureAuthorization(
   if (hash instanceof Error) return hash
   return [
     ...proof.assertions,
-    context.env.DB.prepare(`SELECT CASE WHEN EXISTS (
-    SELECT 1 FROM system_step_up_grants WHERE account_id = ?1 AND token_hash = ?2
-      AND issued_at <= ?3 AND expires_at > ?3 AND revoked_at IS NULL AND last_used_at <= ?3
-    ) THEN 1 ELSE json_extract('{}', 'system_human_authorization_changed') END`).bind(
-      context.var.userId,
-      hash,
-      input.now.getTime(),
+    toD1Statement(
+      context.env.DB,
+      sql`SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM system_step_up_grants WHERE account_id = ${context.var.userId} AND token_hash = ${hash}
+      AND issued_at <= ${input.now.getTime()} AND expires_at > ${input.now.getTime()} AND revoked_at IS NULL AND last_used_at <= ${input.now.getTime()}
+    ) THEN 1 ELSE json_extract('{}', 'system_human_authorization_changed') END`,
     ),
   ]
 }

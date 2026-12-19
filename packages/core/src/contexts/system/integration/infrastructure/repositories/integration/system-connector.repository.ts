@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import { SystemConnectorEntity } from "@/contexts/system/integration/domain/entities/system-connector.entity"
 
@@ -18,8 +20,9 @@ export class SystemConnectorRepository {
 
   async findMany(): Promise<ReadonlyArray<SystemConnectorEntity> | Error> {
     try {
-      const rows = await this.c.env.DB.prepare(
-        `SELECT id, key, name, direction, transport, status, revision, created_at, updated_at
+      const rows = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT id, key, name, direction, transport, status, revision, created_at, updated_at
          FROM system_connectors ORDER BY key`,
       ).all<ConnectorRow>()
       const connectors: SystemConnectorEntity[] = []
@@ -40,20 +43,11 @@ export class SystemConnectorRepository {
   ): Promise<SystemConnectorWriteResult> {
     try {
       const statements = [
-        this.c.env.DB.prepare(
-          `INSERT INTO system_connectors
+        toD1Statement(
+          this.c.env.DB,
+          sql`INSERT INTO system_connectors
              (id, key, name, direction, transport, status, revision, created_at, updated_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`,
-        ).bind(
-          connector.id,
-          connector.key,
-          connector.name,
-          connector.direction,
-          connector.transport,
-          connector.status,
-          connector.revision,
-          connector.createdAt.getTime(),
-          connector.updatedAt.getTime(),
+           VALUES (${connector.id}, ${connector.key}, ${connector.name}, ${connector.direction}, ${connector.transport}, ${connector.status}, ${connector.revision}, ${connector.createdAt.getTime()}, ${connector.updatedAt.getTime()})`,
         ),
         ...auditStatements,
       ]
@@ -74,12 +68,11 @@ export class SystemConnectorRepository {
 
   async find(id: string): Promise<SystemConnectorEntity | null | Error> {
     try {
-      const row = await this.c.env.DB.prepare(
-        `SELECT id, key, name, direction, transport, status, revision, created_at, updated_at
-         FROM system_connectors WHERE id = ?1 LIMIT 1`,
-      )
-        .bind(id)
-        .first<ConnectorRow>()
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT id, key, name, direction, transport, status, revision, created_at, updated_at
+         FROM system_connectors WHERE id = ${id} LIMIT 1`,
+      ).first<ConnectorRow>()
       return row === null ? null : toConnector(row)
     } catch (cause) {
       return cause instanceof Error ? cause : new Error("failed to find System Connector")
@@ -97,20 +90,15 @@ export class SystemConnectorRepository {
     if (current.revision !== expectedRevision) return "conflict"
     try {
       const statements = [
-        this.c.env.DB.prepare(
-          `UPDATE system_connectors
-           SET name = ?2, status = ?3, revision = ?4, updated_at = ?5
-           WHERE id = ?1 AND revision = ?6`,
-        ).bind(
-          connector.id,
-          connector.name,
-          connector.status,
-          connector.revision,
-          connector.updatedAt.getTime(),
-          expectedRevision,
+        toD1Statement(
+          this.c.env.DB,
+          sql`UPDATE system_connectors
+           SET name = ${connector.name}, status = ${connector.status}, revision = ${connector.revision}, updated_at = ${connector.updatedAt.getTime()}
+           WHERE id = ${connector.id} AND revision = ${expectedRevision}`,
         ),
-        this.c.env.DB.prepare(
-          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE abs(-9223372036854775808) END AS ok",
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE abs(-9223372036854775808) END AS ok`,
         ),
         ...auditStatements,
       ]
@@ -127,12 +115,11 @@ export class SystemConnectorRepository {
 
   private async findByKey(key: string): Promise<SystemConnectorEntity | null | Error> {
     try {
-      const row = await this.c.env.DB.prepare(
-        `SELECT id, key, name, direction, transport, status, revision, created_at, updated_at
-         FROM system_connectors WHERE key = ?1 LIMIT 1`,
-      )
-        .bind(key)
-        .first<ConnectorRow>()
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT id, key, name, direction, transport, status, revision, created_at, updated_at
+         FROM system_connectors WHERE key = ${key} LIMIT 1`,
+      ).first<ConnectorRow>()
       return row === null ? null : toConnector(row)
     } catch (cause) {
       return cause instanceof Error ? cause : new Error("failed to find System Connector")

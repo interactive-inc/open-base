@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import { SystemDeliveryEntity } from "@/contexts/system/delivery/domain/entities/system-delivery.entity"
@@ -82,18 +84,17 @@ export class SystemDeliveryRepository {
     const table = kind === "job" ? "system_jobs" : "system_outbox_messages"
     const operationColumn = kind === "job" ? "operation_key" : "topic"
     try {
-      const result = await this.c.env.DB.prepare(
-        `SELECT id, ${operationColumn} AS operation_key, handler_key, payload_digest, idempotency_key,
+      const result = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT id, ${sql.identifier(operationColumn)} AS operation_key, handler_key, payload_digest, idempotency_key,
                 status, attempt, max_attempts, available_at, lease_account_id,
                 lease_token_hash, lease_expires_at, last_error_code, created_at,
                 updated_at, completed_at
-         FROM ${table}
-         WHERE (?1 IS NULL OR status = ?1)
+         FROM ${sql.identifier(table)}
+         WHERE (${status} IS NULL OR status = ${status})
          ORDER BY available_at, id
          LIMIT 100`,
-      )
-        .bind(status)
-        .all<DeliveryRow>()
+      ).all<DeliveryRow>()
       if (!result.success) return new Error("failed to list System deliveries")
       const deliveries: SystemDeliveryEntity[] = []
       for (const row of result.results) {
@@ -114,15 +115,15 @@ export class SystemDeliveryRepository {
     if (!Number.isSafeInteger(input.limit) || input.limit < 1 || input.limit > 100)
       return new Error("invalid delivery limit")
     try {
-      const rows =
-        await this.c.env.DB.prepare(`SELECT id, operation_key, handler_key, payload_digest, idempotency_key,
+      const rows = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT id, operation_key, handler_key, payload_digest, idempotency_key,
        status, attempt, max_attempts, available_at, lease_account_id, lease_token_hash,
        lease_expires_at, last_error_code, created_at, updated_at, completed_at
-       FROM system_jobs WHERE handler_key = ?1 AND
-       ((status = 'queued' AND available_at <= ?2) OR (status = 'leased' AND lease_expires_at <= ?2))
-       ORDER BY available_at, id LIMIT ?3`)
-          .bind(input.handlerKey, input.at.getTime(), input.limit)
-          .all<DeliveryRow>()
+       FROM system_jobs WHERE handler_key = ${input.handlerKey} AND
+       ((status = 'queued' AND available_at <= ${input.at.getTime()}) OR (status = 'leased' AND lease_expires_at <= ${input.at.getTime()}))
+       ORDER BY available_at, id LIMIT ${input.limit}`,
+      ).all<DeliveryRow>()
       if (!rows.success) return new Error("failed to find ready System deliveries")
       const deliveries: SystemDeliveryEntity[] = []
       for (const row of rows.results) {
@@ -140,15 +141,14 @@ export class SystemDeliveryRepository {
     const table = kind === "job" ? "system_jobs" : "system_outbox_messages"
     const operationColumn = kind === "job" ? "operation_key" : "topic"
     try {
-      const row = await this.c.env.DB.prepare(
-        `SELECT id, ${operationColumn} AS operation_key, handler_key, payload_digest, idempotency_key,
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT id, ${sql.identifier(operationColumn)} AS operation_key, handler_key, payload_digest, idempotency_key,
                 status, attempt, max_attempts, available_at, lease_account_id,
                 lease_token_hash, lease_expires_at, last_error_code, created_at,
                 updated_at, completed_at
-         FROM ${table} WHERE id = ?1 LIMIT 1`,
-      )
-        .bind(id)
-        .first<DeliveryRow>()
+         FROM ${sql.identifier(table)} WHERE id = ${id} LIMIT 1`,
+      ).first<DeliveryRow>()
       return row === null ? null : this.restore(kind, row)
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("failed to read System delivery")
@@ -208,53 +208,29 @@ export class SystemDeliveryRepository {
       return new Error("System delivery creation is invalid")
     if (outboxSource !== null && outboxSource.topic !== delivery.operationKey)
       return new Error("System delivery topic changed")
+    // outboxの文は上の検査でoutboxSourceがある場合だけ選ばれる。nullの判定は型を絞るために並べる。
     const insert =
-      delivery.kind === "job"
-        ? this.c.env.DB.prepare(
-            `INSERT INTO system_jobs
+      delivery.kind === "job" || outboxSource === null
+        ? toD1Statement(
+            this.c.env.DB,
+            sql`INSERT INTO system_jobs
                  (id, operation_key, payload_digest, idempotency_key, created_by_account_id,
                   status, attempt, max_attempts, available_at, lease_account_id,
                   lease_token_hash, lease_expires_at, last_error_code, created_at,
                   updated_at, completed_at, handler_key)
-               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, NULL, NULL, NULL,
-                       NULL, ?10, ?10, NULL, ?11)`,
-          ).bind(
-            delivery.id,
-            delivery.operationKey,
-            delivery.payloadDigest,
-            delivery.idempotencyKey,
-            createdByAccountId,
-            delivery.status,
-            delivery.attempt,
-            delivery.maxAttempts,
-            delivery.availableAt.getTime(),
-            delivery.createdAt.getTime(),
-            delivery.handlerKey,
+               VALUES (${delivery.id}, ${delivery.operationKey}, ${delivery.payloadDigest}, ${delivery.idempotencyKey}, ${createdByAccountId}, ${delivery.status}, ${delivery.attempt}, ${delivery.maxAttempts}, ${delivery.availableAt.getTime()}, NULL, NULL, NULL,
+                       NULL, ${delivery.createdAt.getTime()}, ${delivery.createdAt.getTime()}, NULL, ${delivery.handlerKey})`,
           )
-        : this.c.env.DB.prepare(
-            `INSERT INTO system_outbox_messages
+        : toD1Statement(
+            this.c.env.DB,
+            sql`INSERT INTO system_outbox_messages
                  (id, topic, source_context, source_kind, source_id, source_version,
                   payload_digest, idempotency_key, created_by_account_id, status, attempt,
                   max_attempts, available_at, lease_account_id, lease_token_hash,
                   lease_expires_at, last_error_code, created_at, updated_at, completed_at, handler_key)
-               VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13,
-                       NULL, NULL, NULL, NULL, ?14, ?14, NULL, ?15)`,
-          ).bind(
-            delivery.id,
-            outboxSource?.topic,
-            outboxSource?.sourceContext,
-            outboxSource?.sourceKind,
-            outboxSource?.sourceId,
-            outboxSource?.sourceVersion,
-            delivery.payloadDigest,
-            delivery.idempotencyKey,
-            createdByAccountId,
-            delivery.status,
-            delivery.attempt,
-            delivery.maxAttempts,
-            delivery.availableAt.getTime(),
-            delivery.createdAt.getTime(),
-            delivery.handlerKey,
+               VALUES (${delivery.id}, ${outboxSource.topic}, ${outboxSource.sourceContext}, ${outboxSource.sourceKind}, ${outboxSource.sourceId}, ${outboxSource.sourceVersion},
+                       ${delivery.payloadDigest}, ${delivery.idempotencyKey}, ${createdByAccountId}, ${delivery.status}, ${delivery.attempt}, ${delivery.maxAttempts}, ${delivery.availableAt.getTime()},
+                       NULL, NULL, NULL, NULL, ${delivery.createdAt.getTime()}, ${delivery.createdAt.getTime()}, NULL, ${delivery.handlerKey})`,
           )
     return [insert]
   }
@@ -297,58 +273,30 @@ export class SystemDeliveryRepository {
     }
     const table = next.kind === "job" ? "system_jobs" : "system_outbox_messages"
     const statements: D1PreparedStatement[] = [
-      this.c.env.DB.prepare(
-        `UPDATE ${table}
-           SET status = ?2, attempt = ?3, available_at = ?4, lease_account_id = ?5,
-               lease_token_hash = ?6, lease_expires_at = ?7, last_error_code = ?8,
-               updated_at = ?9, completed_at = ?10
-           WHERE id = ?1 AND status = ?11 AND attempt = ?12 AND updated_at = ?13
-             AND lease_account_id IS ?14 AND lease_token_hash IS ?15 AND lease_expires_at IS ?16
-             AND available_at = ?17 AND last_error_code IS ?18 AND completed_at IS ?19
-             AND handler_key IS ?20 AND payload_digest = ?21 AND idempotency_key = ?22`,
-      ).bind(
-        next.id,
-        next.status,
-        next.attempt,
-        next.availableAt.getTime(),
-        next.leaseAccountId,
-        next.leaseTokenHash,
-        next.leaseExpiresAt?.getTime() ?? null,
-        next.lastErrorCode,
-        next.updatedAt.getTime(),
-        next.completedAt?.getTime() ?? null,
-        previous.status,
-        previous.attempt,
-        previous.updatedAt.getTime(),
-        previous.leaseAccountId,
-        previous.leaseTokenHash,
-        previous.leaseExpiresAt?.getTime() ?? null,
-        previous.availableAt.getTime(),
-        previous.lastErrorCode,
-        previous.completedAt?.getTime() ?? null,
-        previous.handlerKey,
-        previous.payloadDigest,
-        previous.idempotencyKey,
+      toD1Statement(
+        this.c.env.DB,
+        sql`UPDATE ${sql.identifier(table)}
+           SET status = ${next.status}, attempt = ${next.attempt}, available_at = ${next.availableAt.getTime()}, lease_account_id = ${next.leaseAccountId},
+               lease_token_hash = ${next.leaseTokenHash}, lease_expires_at = ${next.leaseExpiresAt?.getTime() ?? null}, last_error_code = ${next.lastErrorCode},
+               updated_at = ${next.updatedAt.getTime()}, completed_at = ${next.completedAt?.getTime() ?? null}
+           WHERE id = ${next.id} AND status = ${previous.status} AND attempt = ${previous.attempt} AND updated_at = ${previous.updatedAt.getTime()}
+             AND lease_account_id IS ${previous.leaseAccountId} AND lease_token_hash IS ${previous.leaseTokenHash} AND lease_expires_at IS ${previous.leaseExpiresAt?.getTime() ?? null}
+             AND available_at = ${previous.availableAt.getTime()} AND last_error_code IS ${previous.lastErrorCode} AND completed_at IS ${previous.completedAt?.getTime() ?? null}
+             AND handler_key IS ${previous.handlerKey} AND payload_digest = ${previous.payloadDigest} AND idempotency_key = ${previous.idempotencyKey}`,
       ),
-      this.c.env.DB.prepare(
-        "SELECT CASE WHEN changes() = 1 THEN 1 ELSE abs(-9223372036854775808) END AS ok",
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE abs(-9223372036854775808) END AS ok`,
       ),
     ]
     if (next.status === "dead_letter") {
       statements.push(
-        this.c.env.DB.prepare(
-          `INSERT INTO system_dead_letters
+        toD1Statement(
+          this.c.env.DB,
+          sql`INSERT INTO system_dead_letters
                (id, source_type, source_id, payload_digest, reason_code, attempt,
                 recorded_at, requeued_job_id, requeued_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL, NULL)`,
-        ).bind(
-          crypto.randomUUID(),
-          next.kind,
-          next.id,
-          next.payloadDigest,
-          next.lastErrorCode,
-          next.attempt,
-          next.updatedAt.getTime(),
+             VALUES (${crypto.randomUUID()}, ${next.kind}, ${next.id}, ${next.payloadDigest}, ${next.lastErrorCode}, ${next.attempt}, ${next.updatedAt.getTime()}, NULL, NULL)`,
         ),
       )
     }
@@ -378,17 +326,12 @@ export class SystemDeliveryRepository {
           : "conflict"
       }
       const statements = [
-        this.c.env.DB.prepare(
-          `INSERT INTO system_inbox_messages
+        toD1Statement(
+          this.c.env.DB,
+          sql`INSERT INTO system_inbox_messages
              (id, source_key, external_message_id, payload_digest, status,
               received_at, processed_at, reason_code)
-           VALUES (?1, ?2, ?3, ?4, 'accepted', ?5, NULL, NULL)`,
-        ).bind(
-          input.id,
-          input.sourceKey,
-          input.externalMessageId,
-          input.payloadDigest,
-          input.receivedAt.getTime(),
+           VALUES (${input.id}, ${input.sourceKey}, ${input.externalMessageId}, ${input.payloadDigest}, 'accepted', ${input.receivedAt.getTime()}, NULL, NULL)`,
         ),
         ...auditStatements,
       ]
@@ -434,23 +377,26 @@ export class SystemDeliveryRepository {
     if ((outcome === "rejected") !== (reasonCode !== null)) return "conflict"
     try {
       const statements: D1PreparedStatement[] = [
-        this.c.env.DB.prepare(
-          `UPDATE system_inbox_messages
-           SET status = ?2, processed_at = ?3, reason_code = ?4
-           WHERE id = ?1 AND status = 'accepted'`,
-        ).bind(id, outcome, at.getTime(), reasonCode),
-        this.c.env.DB.prepare(
-          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE abs(-9223372036854775808) END AS ok",
+        toD1Statement(
+          this.c.env.DB,
+          sql`UPDATE system_inbox_messages
+           SET status = ${outcome}, processed_at = ${at.getTime()}, reason_code = ${reasonCode}
+           WHERE id = ${id} AND status = 'accepted'`,
+        ),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE abs(-9223372036854775808) END AS ok`,
         ),
       ]
       if (outcome === "rejected") {
         statements.push(
-          this.c.env.DB.prepare(
-            `INSERT INTO system_dead_letters
+          toD1Statement(
+            this.c.env.DB,
+            sql`INSERT INTO system_dead_letters
                (id, source_type, source_id, payload_digest, reason_code, attempt,
                 recorded_at, requeued_job_id, requeued_at)
-             VALUES (?1, 'inbox', ?2, ?3, ?4, 0, ?5, NULL, NULL)`,
-          ).bind(crypto.randomUUID(), id, current.payloadDigest, reasonCode, at.getTime()),
+             VALUES (${crypto.randomUUID()}, 'inbox', ${id}, ${current.payloadDigest}, ${reasonCode}, 0, ${at.getTime()}, NULL, NULL)`,
+          ),
         )
       }
       statements.push(...auditStatements)
@@ -467,8 +413,9 @@ export class SystemDeliveryRepository {
 
   async findDeadLetters(): Promise<ReadonlyArray<SystemDeadLetterView> | Error> {
     try {
-      const result = await this.c.env.DB.prepare(
-        `SELECT id, source_type, source_id, payload_digest, reason_code, attempt,
+      const result = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT id, source_type, source_id, payload_digest, reason_code, attempt,
                 recorded_at, requeued_job_id, requeued_at
          FROM system_dead_letters ORDER BY recorded_at DESC, id LIMIT 100`,
       ).all<{
@@ -502,23 +449,22 @@ export class SystemDeliveryRepository {
 
   async findDeadLetter(id: string): Promise<SystemDeadLetterView | null | Error> {
     try {
-      const row = await this.c.env.DB.prepare(
-        `SELECT id, source_type, source_id, payload_digest, reason_code, attempt,
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT id, source_type, source_id, payload_digest, reason_code, attempt,
                 recorded_at, requeued_job_id, requeued_at
-         FROM system_dead_letters WHERE id = ?1 LIMIT 1`,
-      )
-        .bind(id)
-        .first<{
-          id: string
-          source_type: "job" | "outbox" | "inbox"
-          source_id: string
-          payload_digest: string
-          reason_code: string
-          attempt: number
-          recorded_at: number
-          requeued_job_id: string | null
-          requeued_at: number | null
-        }>()
+         FROM system_dead_letters WHERE id = ${id} LIMIT 1`,
+      ).first<{
+        id: string
+        source_type: "job" | "outbox" | "inbox"
+        source_id: string
+        payload_digest: string
+        reason_code: string
+        attempt: number
+        recorded_at: number
+        requeued_job_id: string | null
+        requeued_at: number | null
+      }>()
       return row === null ? null : toDeadLetterView(row)
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("failed to read System dead letter")
@@ -548,32 +494,25 @@ export class SystemDeliveryRepository {
     } else if (job.handlerKey !== null) return "conflict"
     try {
       const statements: D1PreparedStatement[] = [
-        this.c.env.DB.prepare(
-          `INSERT INTO system_jobs
+        toD1Statement(
+          this.c.env.DB,
+          sql`INSERT INTO system_jobs
              (id, operation_key, payload_digest, idempotency_key, created_by_account_id,
               status, attempt, max_attempts, available_at, lease_account_id,
               lease_token_hash, lease_expires_at, last_error_code, created_at,
               updated_at, completed_at, handler_key)
-           VALUES (?1, ?2, ?3, ?4, ?5, 'queued', 0, ?6, ?7, NULL, NULL, NULL,
-                   NULL, ?8, ?8, NULL, ?9)`,
-        ).bind(
-          job.id,
-          job.operationKey,
-          job.payloadDigest,
-          job.idempotencyKey,
-          createdByAccountId,
-          job.maxAttempts,
-          job.availableAt.getTime(),
-          job.createdAt.getTime(),
-          job.handlerKey,
+           VALUES (${job.id}, ${job.operationKey}, ${job.payloadDigest}, ${job.idempotencyKey}, ${createdByAccountId}, 'queued', 0, ${job.maxAttempts}, ${job.availableAt.getTime()}, NULL, NULL, NULL,
+                   NULL, ${job.createdAt.getTime()}, ${job.createdAt.getTime()}, NULL, ${job.handlerKey})`,
         ),
-        this.c.env.DB.prepare(
-          `UPDATE system_dead_letters
-           SET requeued_job_id = ?2, requeued_at = ?3
-           WHERE id = ?1 AND requeued_at IS NULL`,
-        ).bind(deadLetterId, job.id, job.createdAt.getTime()),
-        this.c.env.DB.prepare(
-          "SELECT CASE WHEN changes() = 1 THEN 1 ELSE abs(-9223372036854775808) END AS ok",
+        toD1Statement(
+          this.c.env.DB,
+          sql`UPDATE system_dead_letters
+           SET requeued_job_id = ${job.id}, requeued_at = ${job.createdAt.getTime()}
+           WHERE id = ${deadLetterId} AND requeued_at IS NULL`,
+        ),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE abs(-9223372036854775808) END AS ok`,
         ),
         ...auditStatements,
       ]
@@ -599,12 +538,11 @@ export class SystemDeliveryRepository {
     input: Readonly<{ sourceKey: string; externalMessageId: string }>,
   ): Promise<SystemInboxMessageView | null | Error> {
     try {
-      const row = await this.c.env.DB.prepare(
-        `SELECT id FROM system_inbox_messages
-         WHERE source_key = ?1 AND external_message_id = ?2 LIMIT 1`,
-      )
-        .bind(input.sourceKey, input.externalMessageId)
-        .first<{ id: string }>()
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT id FROM system_inbox_messages
+         WHERE source_key = ${input.sourceKey} AND external_message_id = ${input.externalMessageId} LIMIT 1`,
+      ).first<{ id: string }>()
       return row === null ? null : this.findInbox(row.id)
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("failed to replay System inbox message")
@@ -613,22 +551,21 @@ export class SystemDeliveryRepository {
 
   private async findInbox(id: string): Promise<SystemInboxMessageView | null | Error> {
     try {
-      const row = await this.c.env.DB.prepare(
-        `SELECT id, source_key, external_message_id, payload_digest, status,
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT id, source_key, external_message_id, payload_digest, status,
                 received_at, processed_at, reason_code
-         FROM system_inbox_messages WHERE id = ?1 LIMIT 1`,
-      )
-        .bind(id)
-        .first<{
-          id: string
-          source_key: string
-          external_message_id: string
-          payload_digest: string
-          status: "accepted" | "processed" | "rejected"
-          received_at: number
-          processed_at: number | null
-          reason_code: string | null
-        }>()
+         FROM system_inbox_messages WHERE id = ${id} LIMIT 1`,
+      ).first<{
+        id: string
+        source_key: string
+        external_message_id: string
+        payload_digest: string
+        status: "accepted" | "processed" | "rejected"
+        received_at: number
+        processed_at: number | null
+        reason_code: string | null
+      }>()
       return row === null
         ? null
         : {
@@ -652,16 +589,15 @@ export class SystemDeliveryRepository {
     const table = delivery.kind === "job" ? "system_jobs" : "system_outbox_messages"
     const operationColumn = delivery.kind === "job" ? "operation_key" : "topic"
     try {
-      const row = await this.c.env.DB.prepare(
-        `SELECT id, ${operationColumn} AS operation_key, handler_key, payload_digest, idempotency_key,
+      const row = await toD1Statement(
+        this.c.env.DB,
+        sql`SELECT id, ${sql.identifier(operationColumn)} AS operation_key, handler_key, payload_digest, idempotency_key,
                 status, attempt, max_attempts, available_at, lease_account_id,
                 lease_token_hash, lease_expires_at, last_error_code, created_at,
                 updated_at, completed_at
-         FROM ${table}
-         WHERE ${operationColumn} = ?1 AND idempotency_key = ?2 LIMIT 1`,
-      )
-        .bind(delivery.operationKey, delivery.idempotencyKey)
-        .first<DeliveryRow>()
+         FROM ${sql.identifier(table)}
+         WHERE ${sql.identifier(operationColumn)} = ${delivery.operationKey} AND idempotency_key = ${delivery.idempotencyKey} LIMIT 1`,
+      ).first<DeliveryRow>()
       return row === null ? null : this.restore(delivery.kind, row)
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("failed to replay System delivery")

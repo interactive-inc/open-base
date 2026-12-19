@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { iamRoleIdSchema } from "@/contexts/system/authorization/domain/schemas/iam/iam-role.schema"
 
 export type SystemRoleRevision = Readonly<{
@@ -15,13 +17,11 @@ export async function readSystemRoleRevision(
   const parsed = iamRoleIdSchema.safeParse(roleId)
   if (!parsed.success) return null
   try {
-    const row = await database
-      .prepare(
-        `SELECT id, name, resource_type, updated_at
-         FROM system_iam_roles WHERE id = ?1`,
-      )
-      .bind(parsed.data)
-      .first<{ id: string; name: string; resource_type: string | null; updated_at: number }>()
+    const row = await toD1Statement(
+      database,
+      sql`SELECT id, name, resource_type, updated_at
+         FROM system_iam_roles WHERE id = ${parsed.data}`,
+    ).first<{ id: string; name: string; resource_type: string | null; updated_at: number }>()
     if (row === null) return null
     if (
       row.name.length < 1 ||

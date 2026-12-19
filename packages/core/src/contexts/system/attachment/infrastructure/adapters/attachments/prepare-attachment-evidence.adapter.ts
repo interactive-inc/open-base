@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import {
   attachmentEvidenceSchema,
@@ -57,13 +59,14 @@ export class PrepareAttachmentEvidenceAdapter {
     const effects: D1PreparedStatement[] = []
     try {
       for (const id of [...ids.data].sort()) {
-        const stored = await this.c.env.DB.prepare(`SELECT id, owner_account_id AS ownerAccountId,
+        const stored = await toD1Statement(
+          this.c.env.DB,
+          sql`SELECT id, owner_account_id AS ownerAccountId,
           object_key AS objectKey, status, plaintext_sha256 AS sha256, file_name AS fileName,
           content_type AS contentType, byte_size AS byteSize, wrapped_dek AS wrappedDek,
           wrapped_dek_iv AS wrappedDekIv, content_iv AS contentIv, kek_version AS kekVersion,
-          created_at AS createdAt, linked_at AS linkedAt FROM system_attachments WHERE id = ?1`)
-          .bind(id)
-          .first()
+          created_at AS createdAt, linked_at AS linkedAt FROM system_attachments WHERE id = ${id}`,
+        ).first()
         if (stored === null)
           return new SystemAttachmentError(
             "not_found",
@@ -104,33 +107,22 @@ export class PrepareAttachmentEvidenceAdapter {
         })
         evidence.push(snapshot)
         guards.push(
-          this.c.env.DB.prepare(`SELECT CASE WHEN EXISTS (
-          SELECT 1 FROM system_attachments WHERE id = ?1 AND owner_account_id = ?2 AND status = ?3
-            AND plaintext_sha256 = ?4 AND file_name = ?5 AND content_type = ?6 AND byte_size = ?7
-            AND object_key = ?8 AND wrapped_dek = ?9 AND wrapped_dek_iv = ?10 AND content_iv = ?11
-            AND kek_version = ?12 AND created_at = ?13 AND linked_at IS ?14 AND erased_at IS NULL
-          ) THEN 1 ELSE abs(-9223372036854775808) END`).bind(
-            id,
-            attachment.ownerAccountId,
-            status,
-            snapshot.sha256,
-            snapshot.fileName,
-            snapshot.contentType,
-            snapshot.byteSize,
-            attachment.objectKey,
-            attachment.wrappedDek,
-            attachment.wrappedDekIv,
-            attachment.contentIv,
-            attachment.kekVersion,
-            attachment.createdAt,
-            attachment.linkedAt,
+          toD1Statement(
+            this.c.env.DB,
+            sql`SELECT CASE WHEN EXISTS (
+          SELECT 1 FROM system_attachments WHERE id = ${id} AND owner_account_id = ${attachment.ownerAccountId} AND status = ${status}
+            AND plaintext_sha256 = ${snapshot.sha256} AND file_name = ${snapshot.fileName} AND content_type = ${snapshot.contentType} AND byte_size = ${snapshot.byteSize}
+            AND object_key = ${attachment.objectKey} AND wrapped_dek = ${attachment.wrappedDek} AND wrapped_dek_iv = ${attachment.wrappedDekIv} AND content_iv = ${attachment.contentIv}
+            AND kek_version = ${attachment.kekVersion} AND created_at = ${attachment.createdAt} AND linked_at IS ${attachment.linkedAt} AND erased_at IS NULL
+          ) THEN 1 ELSE abs(-9223372036854775808) END`,
           ),
         )
         if (status === "pending")
           effects.push(
-            this.c.env.DB.prepare(
-              "UPDATE system_attachments SET status = 'linked', linked_at = ?2 WHERE id = ?1 AND status = 'pending'",
-            ).bind(id, input.at.getTime()),
+            toD1Statement(
+              this.c.env.DB,
+              sql`UPDATE system_attachments SET status = 'linked', linked_at = ${input.at.getTime()} WHERE id = ${id} AND status = 'pending'`,
+            ),
             abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
           )
       }

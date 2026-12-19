@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { SystemOperationReceiptEntity } from "@/contexts/system/delivery/domain/entities/system-operation-receipt.entity"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 
@@ -32,12 +34,11 @@ export class SystemOperationReceiptRepository {
     try {
       const results = await this.c.env.DB.batch([
         ...assertions,
-        this.c.env.DB.prepare(`SELECT operation_key, scope_key, command_id, actor_account_id,
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT operation_key, scope_key, command_id, actor_account_id,
           actor_principal_id, request_digest, result_json, result_digest, recorded_at
-          FROM system_operation_receipts WHERE operation_key = ?1 AND scope_key = ?2 AND command_id = ?3`).bind(
-          key.operationKey,
-          key.scopeKey,
-          key.commandId,
+          FROM system_operation_receipts WHERE operation_key = ${key.operationKey} AND scope_key = ${key.scopeKey} AND command_id = ${key.commandId}`,
         ),
       ])
       const result = results.at(-1)
@@ -70,20 +71,12 @@ export class SystemOperationReceiptRepository {
 
   prepare(receipt: SystemOperationReceiptEntity): D1PreparedStatement {
     const props = receipt.props
-    return this.c.env.DB.prepare(`INSERT INTO system_operation_receipts
+    return toD1Statement(
+      this.c.env.DB,
+      sql`INSERT INTO system_operation_receipts
       (id, operation_key, scope_key, command_id, actor_account_id, actor_principal_id,
        request_digest, result_json, result_digest, recorded_at)
-      VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`).bind(
-      crypto.randomUUID(),
-      props.operationKey,
-      props.scopeKey,
-      props.commandId,
-      props.actorAccountId,
-      props.actorPrincipalId,
-      props.requestDigest,
-      props.resultJson,
-      props.resultDigest,
-      props.recordedAt,
+      VALUES (${crypto.randomUUID()}, ${props.operationKey}, ${props.scopeKey}, ${props.commandId}, ${props.actorAccountId}, ${props.actorPrincipalId}, ${props.requestDigest}, ${props.resultJson}, ${props.resultDigest}, ${props.recordedAt})`,
     )
   }
 }

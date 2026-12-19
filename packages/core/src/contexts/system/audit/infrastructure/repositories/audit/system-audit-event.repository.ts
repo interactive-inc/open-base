@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { SystemAuditEventEntity } from "@/contexts/system/audit/domain/entities/system-audit-event.entity"
 import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
 import { PrepareSystemAuditAppendInvariantAdapter } from "@/contexts/system/audit/infrastructure/adapters/audit/prepare-system-audit-append-invariant.adapter"
@@ -19,27 +21,13 @@ export class SystemAuditEventRepository {
     const record = SystemAuditEventEntity.restore(input)
     if (record instanceof Error) throw record
     const database = this.c.env.DB
-    const insert = database
-      .prepare(
-        `INSERT INTO system_audit_events
+    const insert = toD1Statement(
+      database,
+      sql`INSERT INTO system_audit_events
            (event_id, actor_account_id, action, target_type, target_id, outcome, reason_code,
             authorization_json, before_json, after_json, metadata_json, occurred_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)`,
-      )
-      .bind(
-        record.eventId,
-        record.actorAccountId,
-        record.action,
-        record.targetType,
-        record.targetId,
-        record.outcome,
-        record.reasonCode,
-        record.authorizationJson,
-        record.beforeJson,
-        record.afterJson,
-        record.metadataJson,
-        record.occurredAtEpochMilliseconds,
-      )
+         VALUES (${record.eventId}, ${record.actorAccountId}, ${record.action}, ${record.targetType}, ${record.targetId}, ${record.outcome}, ${record.reasonCode}, ${record.authorizationJson}, ${record.beforeJson}, ${record.afterJson}, ${record.metadataJson}, ${record.occurredAtEpochMilliseconds})`,
+    )
 
     return Object.freeze([
       insert,
@@ -83,32 +71,18 @@ export class SystemAuditEventRepository {
       return new Error("limited audit append requires an account-scoped access denial")
     try {
       const database = this.c.env.DB
-      const insert = database
-        .prepare(`INSERT INTO system_audit_events
+      const insert = toD1Statement(
+        database,
+        sql`INSERT INTO system_audit_events
         (event_id, actor_account_id, action, target_type, target_id, outcome, reason_code,
          authorization_json, before_json, after_json, metadata_json, occurred_at)
-        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12
+        SELECT ${record.eventId}, ${record.actorAccountId}, ${record.action}, ${record.targetType}, ${record.targetId}, ${record.outcome}, ${record.reasonCode}, ${record.authorizationJson}, ${record.beforeJson}, ${record.afterJson}, ${record.metadataJson}, ${record.occurredAtEpochMilliseconds}
         WHERE (
           SELECT count(*) FROM system_audit_events
-          WHERE actor_account_id = ?2 AND outcome = 'denied' AND target_type <> 'auth'
-            AND occurred_at >= ?13
-        ) < ?14`)
-        .bind(
-          record.eventId,
-          record.actorAccountId,
-          record.action,
-          record.targetType,
-          record.targetId,
-          record.outcome,
-          record.reasonCode,
-          record.authorizationJson,
-          record.beforeJson,
-          record.afterJson,
-          record.metadataJson,
-          record.occurredAtEpochMilliseconds,
-          record.occurredAtEpochMilliseconds - DENIED_AUDIT_WINDOW_MILLISECONDS,
-          DENIED_AUDIT_LIMIT_PER_WINDOW,
-        )
+          WHERE actor_account_id = ${record.actorAccountId} AND outcome = 'denied' AND target_type <> 'auth'
+            AND occurred_at >= ${record.occurredAtEpochMilliseconds - DENIED_AUDIT_WINDOW_MILLISECONDS}
+        ) < ${DENIED_AUDIT_LIMIT_PER_WINDOW}`,
+      )
       const results = await database.batch([
         insert,
         new PrepareSystemAuditAppendInvariantAdapter(database).prepareSystemAuditAppendInvariant(
