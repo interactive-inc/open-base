@@ -4,20 +4,20 @@ import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/accoun
 import { fingerprintPersonnelAction } from "@/contexts/company/personnel/domain/definitions/fingerprint-personnel-action.definition"
 import { expect, test } from "vitest"
 import { createCompanyGradeAssignmentTestContext } from "@/lib/company/test/company-grade-assignment.test-support"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { resolvePersonnelActionInput } from "@/lib/company/operations/resolve-personnel-action-input"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 test("旧役職台帳の撤去後も確認した会社版と発効日の役職を解決し、改名後の再送で変えない", async () => {
   const f = await createCompanyGradeAssignmentTestContext()
-  const repository = new LedgerFixture({ database: f.database })
+  const repository = new RevisionFixture({ database: f.database })
   for (const [index, name, effectiveFrom] of [
     [0, "Coordinator", "2030-01-01"],
     [1, "Lead Coordinator", "2030-07-01"],
   ] as const) {
-    const change = LedgerChangeValue.create({
+    const change = CompanyChangeValue.create({
       commandId: `position:revision:${index}`,
       expectedRevision: await f.companyRevision(),
       actorAccountId: f.creator.accountId,
@@ -79,7 +79,7 @@ test("旧役職台帳の撤去後も確認した会社版と発効日の役職�
     await resolvePersonnelActionInput(f.context, { ...action, positionCode: "MISSING" }, latest),
   ).toBeInstanceOf(Error)
   expect(await resolvePersonnelActionInput(f.context, action, latest + 1)).toBeInstanceOf(Error)
-  const sameName = LedgerChangeValue.create({
+  const sameName = CompanyChangeValue.create({
     commandId: "position:same-name",
     expectedRevision: latest,
     actorAccountId: f.creator.accountId,

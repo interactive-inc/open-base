@@ -1,4 +1,4 @@
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 
 type Period = Readonly<{ startsOn: CalendarDate; endsOn: CalendarDate | null }>
 

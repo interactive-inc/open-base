@@ -91,7 +91,7 @@ import {
   companyResourceHeads,
   companyResourceRevisions,
   companyCommandReceipts,
-} from "@/database/schema/company/ledger/journal"
+} from "@/database/schema/company/revision/journal"
 import {
   companyWorkforceResourceBindings,
   companyEmployeeResourceAdoptions,

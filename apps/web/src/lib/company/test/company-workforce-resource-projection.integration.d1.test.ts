@@ -9,9 +9,9 @@ import type { PersonnelActionInput } from "@/contexts/company/personnel/domain/d
 import { DirectPersonnelActionAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/direct-personnel-action.adapter"
 import { PersonnelActionAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action.adapter"
 import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
 import { CompanyEmployeeDirectoryReadAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
 import { readCompanyEmploymentStartDates } from "@/lib/company/operations/read-company-employment-start-dates"
 import { ResolveLiveEmployeeAccessAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee/resolve-live-employee-access.adapter"
@@ -32,8 +32,8 @@ import { GET as GET_EMPLOYMENTS, POST as POST_EMPLOYMENTS } from "@/routes/compa
 import { CompanyHTTPException } from "@/lib/company/errors"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-directory.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
-import { deterministicCompanyId } from "@/contexts/company/ledger/domain/definitions/deterministic-company-id.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
 
 const schemaSql = readdirSync(COMPANY_TEST_MIGRATIONS_DIR)
   .filter((file) => file.endsWith(".sql"))

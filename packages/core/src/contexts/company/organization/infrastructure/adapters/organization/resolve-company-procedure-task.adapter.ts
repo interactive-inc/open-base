@@ -10,7 +10,7 @@ import type { CompanyContext } from "@/contexts/company/workforce/configuration/
 import type { StartSystemProcedureTask } from "@/contexts/system/workflow/domain/policies/decision-task.policy"
 import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
 import { ProposalDigestValue } from "@/contexts/system/workflow/domain/values/workflow/proposal-digest.value"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 export type CompanyProcedureApplicant = Readonly<{
   employeeId: EmployeeId

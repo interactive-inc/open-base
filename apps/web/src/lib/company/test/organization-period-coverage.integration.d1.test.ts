@@ -7,7 +7,7 @@ import {
 } from "@/lib/company/test/employee-resource-adoption.test-support"
 import { OrganizationUnitReadAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
 import { OrganizationStructureValue } from "@/contexts/company/organization/domain/values/organization-structure.value"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 
 async function fixture() {
   const f = await createEmployeeAdoptionFixture()

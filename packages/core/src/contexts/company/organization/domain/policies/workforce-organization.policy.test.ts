@@ -11,8 +11,8 @@ import {
   type WorkforceScheduleProps,
 } from "@/contexts/company/organization/domain/entities/workforce-schedule.entity"
 import { validateWorkforceOrganization } from "@/contexts/company/organization/domain/policies/workforce-organization.policy"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 const managerId = restoreWorkforceId("employee", testLiteralId("employee-manager"))
 const memberId = restoreWorkforceId("employee", testLiteralId("employee-member"))

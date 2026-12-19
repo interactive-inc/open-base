@@ -3,9 +3,9 @@ import { expect, test } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { drizzle } from "drizzle-orm/d1"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import { CompanyResourceJournalAdapter } from "@/contexts/company/ledger/infrastructure/adapters/core/company-resource-journal.adapter"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import { CompanyResourceJournalAdapter } from "@/contexts/company/revision/infrastructure/adapters/core/company-resource-journal.adapter"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { createCompanyPlaceTestContext } from "@/lib/company/test/company-place.test-support"
 import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-directory.test-support"
 import { splitSqlStatements } from "@/lib/database/split-sql-statements"
@@ -123,7 +123,7 @@ test("Applicationの検証を通さないbatchでも会社版の確定時に拒�
     kind: "applied",
   })
   const before = await f.saved()
-  const change = LedgerChangeValue.create({
+  const change = CompanyChangeValue.create({
     commandId: "direct-command",
     actorAccountId: "account:operator",
     reason: "Attempt independent closure",

@@ -1,10 +1,10 @@
 import { testLiteralId } from "@/lib/system/test/system-test-id.test-support"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import {
   OrganizationStructureValue,
   type OrganizationUnitPeriod,
 } from "@/contexts/company/organization/domain/values/organization-structure.value"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import { describe, expect, test } from "vitest"
 
 const rootId = restoreWorkforceId("organization_unit", testLiteralId("company"))

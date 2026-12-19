@@ -1,9 +1,9 @@
 import {
   COMPANY_DEFAULT_ORGANIZATION_ID,
   COMPANY_ROOT_ORGANIZATION_UNIT_ID,
-} from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
-import { deterministicCompanyId } from "@/contexts/company/ledger/domain/definitions/deterministic-company-id.definition"
-import { companyOperationId } from "@/contexts/company/ledger/domain/definitions/company-operation-id.definition"
+} from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
+import { companyOperationId } from "@/contexts/company/kernel/domain/definitions/company-operation-id.definition"
 
 const LEGACY_ORGANIZATION_ID = "organization:default"
 const LEGACY_ROOT_ORGANIZATION_UNIT_ID = "company:root"

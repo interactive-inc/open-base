@@ -2,7 +2,7 @@ import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create
 import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
 import { StableSystemAuditJsonValue } from "@/contexts/system/audit/domain/values/audit/stable-system-audit-json.value"
 import type { SystemRequestAudit } from "@/contexts/system/identity/configuration/system-context"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 /** Company の重要操作を canonical System 監査イベントへ変換する。 */
 export function createCompanySystemAuditEvent(input: {

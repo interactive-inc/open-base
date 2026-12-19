@@ -1,7 +1,7 @@
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import { CompanyEmployeeDirectoryReadAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
 import { EmployeeEntity } from "@/contexts/company/workforce/domain/entities/employee.entity"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
 import { companyEmployeeProfileSql } from "@/contexts/company/workforce/interface/queries/company-employee-profile-sql"
 

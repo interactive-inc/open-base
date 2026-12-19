@@ -1,7 +1,7 @@
-import type { CompanyResourceType } from "@/contexts/company/ledger/domain/catalogs/company-resource-type.catalog"
-import type { ResourceRevisionInput } from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import { CompanyResourceValidationError } from "@/contexts/company/ledger/domain/errors"
-import { CompanyResourceHistoryRepository } from "@/contexts/company/ledger/infrastructure/repositories/core/company-resource-history.repository"
+import type { CompanyResourceType } from "@/contexts/company/revision/domain/catalogs/company-resource-type.catalog"
+import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
+import { CompanyResourceHistoryRepository } from "@/contexts/company/revision/infrastructure/repositories/core/company-resource-history.repository"
 
 export type CompanyStartCorrectionHistory = Readonly<{
   organizationRevision: number

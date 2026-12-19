@@ -1,5 +1,5 @@
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
-import { zEmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id-validation.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import { zEmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id-validation.definition"
 import type {
   AuditEventDetail,
   AuditEventRecord,
@@ -22,7 +22,7 @@ import {
   CompanyPayloadTooLargeError,
   CompanyUnavailableError,
   CompanyValidationError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import { z } from "zod"
 import {
   zAccountId,

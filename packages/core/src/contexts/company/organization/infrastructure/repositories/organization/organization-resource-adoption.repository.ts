@@ -1,16 +1,16 @@
-import { openCompanyResources } from "@/contexts/company/ledger/interface/operations/open-company-resources"
-import { openCompanyResourceJournal } from "@/contexts/company/ledger/interface/operations/open-company-resource-journal"
+import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
+import { openCompanyResourceJournal } from "@/contexts/company/revision/interface/operations/open-company-resource-journal"
 import { projectOrganizationUnit } from "@/contexts/company/organization/domain/policies/project-organization-unit.policy"
-import { companyOperationId } from "@/contexts/company/ledger/domain/definitions/company-operation-id.definition"
+import { companyOperationId } from "@/contexts/company/kernel/domain/definitions/company-operation-id.definition"
 import type { OrganizationResourceAdoptionEntity } from "@/contexts/company/organization/domain/entities/organization-resource-adoption.entity"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
 import {
   CompanyConflictError,
   CompanyNotFoundError,
   CompanyUnavailableError,
   CompanyValidationError,
   type CompanyOperationError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import { OrganizationResourceAdoptionSnapshotAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/organization-resource-adoption-snapshot.adapter"
 import type { OrganizationResourceAdoptionSnapshotValue } from "@/contexts/company/organization/domain/values/organization-resource-adoption-snapshot.value"
 import { validateCompanyOrganizationChange } from "@/contexts/company/organization/domain/policies/company-organization.policy"
@@ -21,9 +21,9 @@ import { drizzle } from "drizzle-orm/d1"
 import { z } from "zod"
 import { OrganizationWorkforceChangeEntity } from "@/contexts/company/organization/domain/entities/organization-workforce-change.entity"
 import { OrganizationUnitChangeStatementAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/organization-unit-change-statement.adapter"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 type Context = Readonly<{ env: Readonly<{ DB: D1Database; COMPANY_TIME_ZONE?: string }> }>
 export type OrganizationResourceAdoptionResult = Readonly<{
@@ -110,7 +110,7 @@ export class OrganizationResourceAdoptionRepository {
             ),
           ),
       )
-    const validationChange = LedgerChangeValue.create({
+    const validationChange = CompanyChangeValue.create({
       commandId: command.props.commandId,
       expectedRevision: command.props.expectedRevision,
       actorAccountId: command.props.actorAccountId,
@@ -230,7 +230,7 @@ export class OrganizationResourceAdoptionRepository {
   }
   private async hasResources(
     organizationUnitId: string,
-    changes: ReadonlyArray<LedgerChangeValue>,
+    changes: ReadonlyArray<CompanyChangeValue>,
   ): Promise<boolean> {
     return (
       (await this.c.env.DB.prepare(`SELECT 1 FROM company_resource_heads WHERE organization_id = '${COMPANY_DEFAULT_ORGANIZATION_ID}' AND resource_type = 'organization-unit'

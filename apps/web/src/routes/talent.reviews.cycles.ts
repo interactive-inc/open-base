@@ -5,13 +5,13 @@ import { CreateReviewCycle } from "@/contexts/talent/review/application/create-r
 import { ReviewCycleRepository } from "@/contexts/talent/review/infrastructure/repositories/review-cycle.repository"
 import { ReviewAccessAdapter } from "@/contexts/talent/review/infrastructure/adapters/review-access.adapter"
 import { ReviewWorkflowAdapter } from "@/contexts/talent/review/infrastructure/adapters/review-workflow.adapter"
-import { createReviewCycleSchema } from "@/lib/reviews/http/review-input.schema"
+import { createReviewCycleSchema } from "@/lib/review/http/review-input.schema"
 import {
   reviewContext,
   reviewCommand,
   reviewResult,
   reviewPaginationSchema,
-} from "@/lib/reviews/http/review-runtime"
+} from "@/lib/review/http/review-runtime"
 
 const factory = createFactory<HonoEnv>()
 // @authorization permission - 評価を読む操作能力と現在の在籍を検査する

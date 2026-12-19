@@ -1,11 +1,11 @@
 import { expect, test } from "vitest"
-import { ResourceRevisionValue } from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import type { ResourceRevisionInput } from "@/contexts/company/ledger/domain/values/resource-revision.value"
+import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
 import { AssignmentResourceConnectionValue } from "@/contexts/company/organization/domain/values/assignment-resource-connection.value"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
 import type { OrgAssignmentPeriod } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 function resource(overrides: Partial<ResourceRevisionInput> = {}) {
   const created = ResourceRevisionValue.create({

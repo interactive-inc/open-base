@@ -12,7 +12,7 @@ import type { OrganizationalAuthorityManagementEdgeEvidence } from "@/contexts/c
 import type { AccountEmployeeLink } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
 import { resolveWorkforceManagementRelations } from "@/contexts/company/organization/domain/policies/resolve-workforce-management-relations.policy"
 import { validateOrganizationalAuthorityProjection } from "@/contexts/company/organization/domain/policies/validate-organizational-authority-projection.policy"
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import type { OrganizationUnitSnapshot } from "@/contexts/company/organization/domain/definitions/organization-unit.definition"
 import {
   resolveWorkforceStateAt,

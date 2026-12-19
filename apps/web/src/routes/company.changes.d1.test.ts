@@ -7,17 +7,17 @@ import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/co
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { GET } from "@/routes/company.changes"
 import { GET as peopleGET } from "@/routes/company.people"
 import { GET as employeesGET } from "@/routes/company.employees"
 import { GET as employmentsGET } from "@/routes/company.employments"
 import { GET as organizationSnapshotsGET } from "@/routes/company.organization-snapshots"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
-import { CompanyChangeFeedRepository } from "@/contexts/company/ledger/infrastructure/repositories/core/company-change-feed.repository"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
+import { CompanyChangeFeedRepository } from "@/contexts/company/revision/infrastructure/repositories/core/company-change-feed.repository"
 import { createCompanyPlaceTestContext } from "@/lib/company/test/company-place.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const pageSchema = z.object({
   data: z.array(
@@ -144,7 +144,7 @@ test("変更取得は保存済みの変更者と理由を同じ会社版に返�
 
 test("原資料参照は正式revisionに残り、変更取得と再送判定に反映される", async () => {
   const f = await createCompanyPlaceTestContext()
-  const repository = new LedgerFixture({ database: f.database })
+  const repository = new RevisionFixture({ database: f.database })
   const props = {
     commandId: "evidence:initial",
     actorAccountId: "86adb280-2461-48cf-a05d-f13348222317",
@@ -156,17 +156,17 @@ test("原資料参照は正式revisionに残り、変更取得と再送判定に
     ],
     resources: f.resources,
   }
-  const command = LedgerChangeValue.create(props)
+  const command = CompanyChangeValue.create(props)
   if (command instanceof Error) throw command
   expect(await repository.write(command)).toMatchObject({ kind: "applied" })
   expect(await repository.write(command)).toMatchObject({ kind: "applied", replayed: true })
-  const changedEvidence = LedgerChangeValue.create({
+  const changedEvidence = CompanyChangeValue.create({
     ...props,
     evidenceReferences: [{ ...props.evidenceReferences[0]!, version: "2" }],
   })
   if (changedEvidence instanceof Error) throw changedEvidence
   expect(await repository.write(changedEvidence)).toMatchObject({ kind: "command_conflict" })
-  const correction = LedgerChangeValue.create({
+  const correction = CompanyChangeValue.create({
     ...props,
     commandId: "evidence:correction",
     expectedRevision: 1,

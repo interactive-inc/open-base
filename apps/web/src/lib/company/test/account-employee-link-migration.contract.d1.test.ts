@@ -7,11 +7,11 @@ import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-direc
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { createExternalIdentityImportTestContext } from "@/lib/company/test/external-identity-import.test-support"
 import { prepareHistoricalCompanyResourceRevisionFixture } from "@/lib/company/test/historical-company-resource-revision.test-support"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
 import { CompanyAccountEmployeeLinksReadAdapter } from "@/contexts/company/profile/infrastructure/adapters/workforce/company-account-employee-links-read.adapter"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 import { alignHistoricalMigrationSql } from "@/lib/company/test/align-historical-organization-identity.test-support"
 
 async function fixture() {
@@ -36,7 +36,7 @@ async function fixture() {
   )
   const c = await createExternalIdentityImportTestContext("oidc", database)
   expect((await c.application.execute(c.input)).kind).toBe("applied")
-  const repository = new LedgerFixture({ database })
+  const repository = new RevisionFixture({ database })
   const resources = await repository.findMany({
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     types: ["account-employee-link"],
@@ -51,7 +51,7 @@ async function fixture() {
       )
       .first<number>("revision")
     if (revision === null) throw new Error("organization missing")
-    const change = LedgerChangeValue.create({
+    const change = CompanyChangeValue.create({
       commandId: crypto.randomUUID(),
       expectedRevision: revision,
       actorAccountId: c.actor.accountId,

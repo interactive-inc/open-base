@@ -4,14 +4,14 @@ import { Hono } from "hono"
 import { z } from "zod"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
 import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
 import { CompanyHTTPException } from "@/lib/company/errors"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { GET } from "@/routes/company.personnel-actions"
 import { GET as LEGACY_GET } from "@/routes/company.legacy-personnel-action-records"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 async function fixture() {
   const f = await createCompanyAssignmentResourceTestContext()
@@ -193,7 +193,7 @@ test("旧記録は保全して別の読取口へ残し、APIとDBの新規書込
     .first<string>("sql")
   if (guard === null) throw new Error("legacy write guard missing")
   await execSql(f.database, "DROP TRIGGER company_legacy_personnel_action_write_guard")
-  const change = LedgerChangeValue.create({
+  const change = CompanyChangeValue.create({
     actorAccountId: f.creator.accountId,
     commandId: "legacy:existing",
     expectedRevision: await f.companyRevision(),
@@ -213,7 +213,7 @@ test("旧記録は保全して別の読取口へ残し、APIとDBの新規書込
     ],
   })
   if (change instanceof Error) throw change
-  expect(await new LedgerFixture({ database: f.database }).write(change)).toMatchObject({
+  expect(await new RevisionFixture({ database: f.database }).write(change)).toMatchObject({
     kind: "applied",
   })
   await execSql(f.database, guard)
@@ -238,7 +238,7 @@ test("旧記録は保全して別の読取口へ残し、APIとDBの新規書込
       .parse(await (await f.app.request("/actions", {}, f.context.env)).json())
       .data.map((row) => row.id),
   ).not.toContain("legacy:1")
-  const attempted = LedgerChangeValue.create({
+  const attempted = CompanyChangeValue.create({
     actorAccountId: change.actorAccountId,
     reason: change.reason,
     recordedAt: change.recordedAt,
@@ -249,7 +249,7 @@ test("旧記録は保全して別の読取口へ残し、APIとDBの新規書込
     resources: change.resources.map((row) => ({ ...row.toProps(), id: "legacy:2" })),
   })
   if (attempted instanceof Error) throw attempted
-  expect(await new LedgerFixture({ database: f.database }).write(attempted)).toMatchObject({
+  expect(await new RevisionFixture({ database: f.database }).write(attempted)).toMatchObject({
     kind: "unavailable",
   })
   expect(await f.persisted()).toEqual(before)

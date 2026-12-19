@@ -1,6 +1,6 @@
-import { journalChanges } from "@/database/statements/company/ledger/journal-changes"
+import { journalChanges } from "@/database/statements/company/revision/journal-changes"
 import type { EmployeeResourceAdoptionConfirmation } from "@/contexts/company/workforce/domain/values/employee-resource-adoption-correction.value"
-import { CompanyValidationError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
 import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
 
 type Context = D1Database

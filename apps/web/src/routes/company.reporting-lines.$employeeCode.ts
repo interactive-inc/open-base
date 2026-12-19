@@ -2,7 +2,7 @@
 import { canReadCompanyResource } from "@/lib/company/operations/company-resource-read-permission"
 import { ReadCanonicalOrganizationStateAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/read-canonical-organization-state.adapter"
 import { ReadCompanySnapshotEmployeesAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/read-company-snapshot-employees.adapter"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import {
   CompanyAuthenticationRequiredError,
   CompanyDatabaseUnavailableError,
@@ -15,7 +15,7 @@ import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/c
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const factory = createFactory<CompanyHttpEnvironment>()
 

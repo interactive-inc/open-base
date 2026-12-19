@@ -1,11 +1,11 @@
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
 import { z } from "zod"
-import { companyResourceTypes } from "@/contexts/company/ledger/domain/catalogs/company-resource-type.catalog"
+import { companyResourceTypes } from "@/contexts/company/revision/domain/catalogs/company-resource-type.catalog"
 import { canReadCompanyResource } from "@/lib/company/operations/company-resource-read-permission"
 import { redactCompanyResourceReasons } from "@/lib/company/readers/redact-company-resource-reasons"
-import { CompanySnapshotRevisionError } from "@/contexts/company/ledger/domain/errors"
-import { CompanyResourceHistoryRepository } from "@/contexts/company/ledger/infrastructure/repositories/core/company-resource-history.repository"
+import { CompanySnapshotRevisionError } from "@/contexts/company/kernel/domain/errors"
+import { CompanyResourceHistoryRepository } from "@/contexts/company/revision/infrastructure/repositories/core/company-resource-history.repository"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import {
   CompanyAccessDeniedError,

@@ -1,4 +1,4 @@
-import { journalChanges } from "@/database/statements/company/ledger/journal-changes"
+import { journalChanges } from "@/database/statements/company/revision/journal-changes"
 import { openPrincipalDirectory } from "@/contexts/system/identity/interface/operations/open-principal-directory"
 import { openAccountDirectory } from "@/contexts/system/identity/interface/operations/open-account-directory"
 import { openSystemProvisionedIdentity } from "@/contexts/system/identity/interface/operations/open-system-provisioned-identity"
@@ -9,28 +9,28 @@ import { openMachineAuthorization } from "@/contexts/system/authorization/interf
 import { openSystemActorAccountCoverage } from "@/contexts/system/authorization/interface/operations/open-system-actor-account-coverage"
 import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
 import { openSystemIdentityAttachment } from "@/contexts/system/attachment/interface/operations/open-system-identity-attachment"
-import { openCompanyResources } from "@/contexts/company/ledger/interface/operations/open-company-resources"
+import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
 import { openCompanyWorkforceResourceProjection } from "@/contexts/company/workforce/interface/operations/open-company-workforce-resource-projection"
-import { openCompanyResourceJournal } from "@/contexts/company/ledger/interface/operations/open-company-resource-journal"
+import { openCompanyResourceJournal } from "@/contexts/company/revision/interface/operations/open-company-resource-journal"
 import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
-import { deterministicCompanyId } from "@/contexts/company/ledger/domain/definitions/deterministic-company-id.definition"
+import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
 import { CompanyAccountEmployeeLinksReadAdapter } from "@/contexts/company/profile/infrastructure/adapters/workforce/company-account-employee-links-read.adapter"
 import type {
   ExternalIdentityImportEntity,
   ExternalIdentityImportItem,
 } from "@/contexts/company/profile/domain/entities/external-identity-import.entity"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import type { ResourceRevisionInput } from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import { type SystemMachineOperationActor } from "@/contexts/system/authorization/interface/ports/machine-actor"
 import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
 import { ProposalDigestValue } from "@/contexts/system/workflow/domain/values/workflow/proposal-digest.value"
 import type { IdentityId } from "@/contexts/system/identity/domain/schemas/identity/identity-id.schema"
 import { drizzle } from "drizzle-orm/d1"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const organizationId = COMPANY_DEFAULT_ORGANIZATION_ID
 const summarySchema = z
@@ -138,7 +138,7 @@ export class ExternalIdentityImportRepository {
       ]
       const database = this.c.env.DB
       if (resources.length > 0) {
-        const change = LedgerChangeValue.create({
+        const change = CompanyChangeValue.create({
           commandId: `external-identity:${command.props.commandId}`,
           expectedRevision: command.props.expectedRevision,
           actorAccountId: actor.accountId,

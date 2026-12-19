@@ -2,15 +2,15 @@ import {
   ResourceRevisionValue,
   type CompanyJsonObject,
   type ResourceRevisionInput,
-} from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import { CompanyResourceEffectiveHistoryValue } from "@/contexts/company/ledger/domain/values/company-resource-effective-history.value"
-import { CompanyResourceValidationError } from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { CompanyResourceEffectiveHistoryValue } from "@/contexts/company/revision/domain/values/company-resource-effective-history.value"
+import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
 import type {
   EmploymentPeriod,
   EmployeeStatusPeriod,
-} from "@/contexts/company/ledger/domain/definitions/lifecycle-schedule.definition"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { isCalendarDate } from "@/contexts/company/ledger/domain/definitions/is-calendar-date.definition"
+} from "@/contexts/company/kernel/domain/definitions/lifecycle-schedule.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
 import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
 
 type Props = Readonly<{

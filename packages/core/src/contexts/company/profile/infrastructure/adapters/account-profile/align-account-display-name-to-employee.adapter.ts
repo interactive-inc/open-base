@@ -1,9 +1,9 @@
 import { accountEmployeeLinks } from "@/database/schema/company/profile/account-employee-links"
 import { companyAccountProfiles } from "@/database/schema/company/profile/profiles"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import { and, eq, inArray } from "drizzle-orm"
 import type { DrizzleD1Database } from "drizzle-orm/d1"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 /** Companyの既定organization。 */
 const DEFAULT_ORGANIZATION_ID = COMPANY_DEFAULT_ORGANIZATION_ID

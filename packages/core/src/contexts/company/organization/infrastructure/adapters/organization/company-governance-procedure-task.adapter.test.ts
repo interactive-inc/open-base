@@ -1,6 +1,6 @@
 import { testDerivedId } from "@system/test/system-test-id.test-support"
 import { CompanyGovernanceProcedureTaskAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-governance-procedure-task.adapter"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { CompanyGovernanceAuthorityError } from "@/contexts/company/organization/domain/errors"
 import type {
   CompanyGovernanceAuthorityQualification,

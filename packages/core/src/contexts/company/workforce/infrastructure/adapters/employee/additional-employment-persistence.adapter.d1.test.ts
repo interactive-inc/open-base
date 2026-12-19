@@ -3,13 +3,13 @@ import { expect, test } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { AdditionalEmploymentPersistenceAdapter } from "./additional-employment-persistence.adapter"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import type { ResourceRevisionInput } from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-directory.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 // 両製品の全migrationを適用するfixtureを使うため、各caseの上限は20秒とする。
 const schemaSql = readdirSync(COMPANY_TEST_MIGRATIONS_DIR)
@@ -47,7 +47,7 @@ async function write(
   resources: ReadonlyArray<ResourceRevisionInput>,
   revision = 0,
 ) {
-  const change = LedgerChangeValue.create({
+  const change = CompanyChangeValue.create({
     resources,
     expectedRevision: revision,
     commandId: `setup:${revision}`,
@@ -56,7 +56,7 @@ async function write(
     recordedAt: Date.parse("2026-09-08T00:00:00Z"),
   })
   if (change instanceof Error) throw change
-  const result = await new LedgerFixture({ database }).write(change)
+  const result = await new RevisionFixture({ database }).write(change)
   if (result.kind !== "applied") throw new Error(JSON.stringify(result))
 }
 async function fixture() {
@@ -152,7 +152,7 @@ test("既存の人物・従業員・旧雇用を保ち、追加雇用の公開�
     ["2026-08-15", []],
     ["2026-09-01", ["f9fa16ba-b4c2-4359-af81-c3e56ab539c0"]],
   ] as const) {
-    const result = await new LedgerFixture({ database }).findMany({
+    const result = await new RevisionFixture({ database }).findMany({
       organizationId,
       types: ["employment"],
       effectiveOn: restoreCalendarDate(date),

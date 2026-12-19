@@ -1,9 +1,9 @@
 import { expect, test } from "vitest"
 import { EmployeeResourceAdoptionBatchEntity } from "@/contexts/company/workforce/domain/entities/employee-resource-adoption-batch.entity"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { CompanyValidationError } from "@/contexts/company/ledger/domain/errors"
-import type { ResourceRevisionInput } from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
+import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const input = {
   commandId: "confirmed-batch",

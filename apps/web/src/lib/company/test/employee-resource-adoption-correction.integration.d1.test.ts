@@ -8,7 +8,7 @@ import {
 import type { AdoptionResource } from "@/lib/company/test/employee-resource-adoption.test-support"
 import { CompanyEmploymentResourceHistoryAdapter } from "@/contexts/company/employment/infrastructure/adapters/employee/company-employment-resource-history.adapter"
 import { CompanyEmploymentResourceTimelineValue } from "@/contexts/company/employment/domain/values/company-employment-resource-timeline.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 async function fixture() {
   const imported: AdoptionResource[] = []

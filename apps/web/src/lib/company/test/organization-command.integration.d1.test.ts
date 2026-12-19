@@ -1,20 +1,20 @@
-import { LedgerReaderAdapter } from "@/contexts/company/ledger/infrastructure/adapters/ledger-reader.adapter"
+import { CompanyRevisionReaderAdapter } from "@/contexts/company/revision/infrastructure/adapters/company-revision-reader.adapter"
 import { readSchemaSql } from "@/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { describe, expect, vi, test } from "vitest"
 import { Hono } from "hono"
 import { z } from "zod"
 import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { CompanyHTTPException } from "@/lib/company/errors"
 import { POST } from "@/routes/company.organization-changes"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
-import { type CompanyResourceWriteResult } from "@/contexts/company/ledger/interface/ports/company-resources"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
+import { type CompanyResourceWriteResult } from "@/contexts/company/revision/interface/ports/company-resources"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { createEmployeeAdoptionFixture } from "@/lib/company/test/employee-resource-adoption.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 /** 組織の変更要求の ID。 */
 const ORGANIZATION_REQUEST_ID = "a5c0e2d4-7b1f-4c3e-9a8d-2f6b1e0c9d7a"
@@ -185,7 +185,7 @@ describe("organization command receipts and boundaries", () => {
     const f = await fixture()
     expect((await f.post([root], 0, "root-create")).status).toBe(201)
     const interception = vi
-      .spyOn(LedgerReaderAdapter.prototype, "findMany")
+      .spyOn(CompanyRevisionReaderAdapter.prototype, "findMany")
       .mockRejectedValue(new Error("snapshot unavailable"))
     try {
       expect((await f.post([root], 0, "root-create")).status).toBe(200)
@@ -209,10 +209,10 @@ describe("organization command receipts and boundaries", () => {
 
   test("初回receipt照会後に同じ依頼が確定しても保存済みの再送結果を返す", async () => {
     const f = await fixture()
-    const repository = new LedgerFixture({ database: f.database })
+    const repository = new RevisionFixture({ database: f.database })
     const findMany = repository.findMany.bind(repository)
     const interception = vi
-      .spyOn(LedgerReaderAdapter.prototype, "findMany")
+      .spyOn(CompanyRevisionReaderAdapter.prototype, "findMany")
       .mockImplementationOnce(async (query) => {
         expect((await f.post([root], 0, "root-create")).status).toBe(201)
         return findMany(query)
@@ -256,7 +256,7 @@ describe("organization command receipts and boundaries", () => {
   test("組織snapshotの読取失敗では未成功の依頼を保存しない", async () => {
     const f = await fixture()
     const interception = vi
-      .spyOn(LedgerReaderAdapter.prototype, "findMany")
+      .spyOn(CompanyRevisionReaderAdapter.prototype, "findMany")
       .mockRejectedValueOnce(new Error("snapshot unavailable"))
     try {
       expect((await f.post([root], 0, "unavailable-read")).status).toBe(503)
@@ -269,9 +269,9 @@ describe("organization command receipts and boundaries", () => {
   test("検証後に組織が変更されても古い依頼を確定しない", async () => {
     const f = await fixture()
     expect((await f.post([root], 0, "root-create")).status).toBe(201)
-    const repository = new LedgerFixture({ database: f.database })
+    const repository = new RevisionFixture({ database: f.database })
     const findMany = repository.findMany.bind(repository)
-    const competing = LedgerChangeValue.create({
+    const competing = CompanyChangeValue.create({
       commandId: "competing-root",
       expectedRevision: 1,
       actorAccountId: "d2c82c1d-214f-4a0e-8162-09c1f6704ea5",
@@ -290,7 +290,7 @@ describe("organization command receipts and boundaries", () => {
     if (competing instanceof Error) throw competing
     const competingResults: CompanyResourceWriteResult[] = []
     const interception = vi
-      .spyOn(LedgerReaderAdapter.prototype, "findMany")
+      .spyOn(CompanyRevisionReaderAdapter.prototype, "findMany")
       .mockImplementationOnce(async (query) => {
         const snapshot = await findMany(query)
         competingResults.push(await repository.write(competing))

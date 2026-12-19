@@ -3,9 +3,9 @@ import { CompanyEmploymentResourceTimelineValue } from "@/contexts/company/emplo
 import {
   ResourceRevisionValue,
   type ResourceRevisionInput,
-} from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+} from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 function resource(
   revision: number,

@@ -1,7 +1,7 @@
 import type { OrganizationalAuthorityProjection } from "@/contexts/company/organization/domain/definitions/organizational-authority.definition"
 import { isEligibleWorkforceState } from "@/contexts/company/workforce/domain/policies/is-eligible-workforce-state.policy"
 import type { WorkforceStateAt } from "@/contexts/company/workforce/domain/policies/resolve-workforce-state.policy"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 export function isInWorkforceManagementChain(props: {
   states: ReadonlyMap<EmployeeId, WorkforceStateAt>

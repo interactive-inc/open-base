@@ -17,14 +17,14 @@ import {
 } from "@/lib/errors"
 import { fingerprintPersonnelAction } from "@/contexts/company/personnel/domain/definitions/fingerprint-personnel-action.definition"
 import type { PersonnelActionInput } from "@/contexts/company/personnel/domain/definitions/lifecycle-types.definition"
-import { CompanyOperationError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
 import { prepareSystemAccountProvisioning } from "@/lib/system/operations/prepare-system-account-provisioning"
 import { hasSystemRegisteredEmail } from "@/lib/system/operations/has-system-registered-email"
 import { readSystemAccountRegistration } from "@/lib/system/operations/read-system-account-registration"
 import { openSystemRoleCatalog } from "@/lib/system/operations/open-system-role-catalog"
 import { prepareSystemPasskeyEnrollment } from "@/lib/system/operations/prepare-system-passkey-enrollment"
 import { isCompanyWriteAbortedByGuard as isAbortedByGuard } from "@/lib/company/operations/is-company-write-aborted-by-guard"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 /**
  * 登録時に既定で割り当てるrole key。このroleは全従業員が持つ基準の権限集合なので、

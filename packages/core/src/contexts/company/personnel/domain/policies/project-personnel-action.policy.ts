@@ -4,7 +4,7 @@ import type {
 } from "@/contexts/company/organization/domain/definitions/lifecycle-references.definition"
 import { toWorkforceResponsibilityType } from "@/contexts/company/workforce/domain/definitions/to-workforce-responsibility-type.definition"
 import { applyLifecycleMutations } from "@/contexts/company/personnel/domain/policies/apply-lifecycle-mutations.policy"
-import { containsDate } from "@/contexts/company/ledger/domain/definitions/contains-date.definition"
+import { containsDate } from "@/contexts/company/kernel/domain/definitions/contains-date.definition"
 import type {
   EmployeeStatusPeriod,
   EmploymentPeriod,
@@ -12,7 +12,7 @@ import type {
   LifecycleVersionMutation,
   OrgAssignmentPeriod,
   OrgResponsibilityPeriod,
-} from "@/contexts/company/ledger/domain/definitions/lifecycle-schedule.definition"
+} from "@/contexts/company/kernel/domain/definitions/lifecycle-schedule.definition"
 import { normalizeLifecycleSchedule } from "@/contexts/company/workforce/domain/definitions/normalize-lifecycle-schedule.definition"
 import {
   personnelActionInputSchema,
@@ -23,20 +23,20 @@ import {
   type PersonnelActionSummary,
 } from "@/contexts/company/personnel/domain/definitions/personnel-action-summary.definition"
 import { validateLifecycleSchedules } from "@/contexts/company/organization/domain/policies/validate-lifecycle-schedule.policy"
-import { nextCalendarDate } from "@/contexts/company/ledger/domain/definitions/next-calendar-date.definition"
+import { nextCalendarDate } from "@/contexts/company/kernel/domain/definitions/next-calendar-date.definition"
 import {
   CompanyOperationError,
   CompanyConflictError,
   CompanyValidationError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import type {
   EmployeeId,
   OrganizationUnitId,
-} from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
+} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
 import type { EmploymentType } from "@/contexts/company/employment/domain/definitions/employment-type.definition"
 import { splitAssignmentManagerPeriod } from "@/contexts/company/organization/domain/policies/split-assignment-manager-period.policy"
-import { deterministicCompanyId } from "@/contexts/company/ledger/domain/definitions/deterministic-company-id.definition"
+import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
 
 export type PersonnelActionProjection = {
   newEmploymentType: EmploymentType | null

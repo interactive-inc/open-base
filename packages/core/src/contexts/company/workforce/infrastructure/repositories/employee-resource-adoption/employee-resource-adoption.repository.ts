@@ -1,5 +1,5 @@
-import { journalChanges } from "@/database/statements/company/ledger/journal-changes"
-import { openCompanyResourceJournal } from "@/contexts/company/ledger/interface/operations/open-company-resource-journal"
+import { journalChanges } from "@/database/statements/company/revision/journal-changes"
+import { openCompanyResourceJournal } from "@/contexts/company/revision/interface/operations/open-company-resource-journal"
 import type { EmployeeResourceAdoptionSnapshotValue } from "@/contexts/company/workforce/domain/values/employee-resource-adoption-snapshot.value"
 import type { EmployeeResourceAdoptionEntity } from "@/contexts/company/workforce/domain/entities/employee-resource-adoption.entity"
 import {
@@ -8,14 +8,14 @@ import {
   CompanyUnavailableError,
   CompanyValidationError,
   type CompanyOperationError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import { EmployeeResourceAdoptionSnapshotAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee-resource-adoption/employee-resource-adoption-snapshot.adapter"
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
 import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
 import { ProposalDigestValue } from "@/contexts/system/workflow/domain/values/workflow/proposal-digest.value"
 import { drizzle } from "drizzle-orm/d1"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 type Context = Readonly<{ env: Readonly<{ DB: D1Database; COMPANY_TIME_ZONE?: string }> }>
 export type EmployeeResourceAdoptionResult = Readonly<{

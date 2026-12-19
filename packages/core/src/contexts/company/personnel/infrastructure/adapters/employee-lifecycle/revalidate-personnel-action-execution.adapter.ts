@@ -2,7 +2,7 @@ import { openRevalidateCompanyProcedureExecution } from "@/contexts/company/orga
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
 import type { CompanyPersonnelSession } from "@/contexts/company/personnel/domain/definitions/company-personnel-session.definition"
 import type { PersonnelActionRequestRecord } from "@/contexts/company/personnel/domain/definitions/personnel-action-request-record.definition"
-import type { CompanyOperationError } from "@/contexts/company/ledger/domain/errors"
+import type { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
 
 type Context = CompanyContext
 type Input = Readonly<{

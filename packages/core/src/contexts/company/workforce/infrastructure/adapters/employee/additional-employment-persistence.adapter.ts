@@ -1,10 +1,10 @@
 import { openCompanyWorkforceResourceProjection } from "@/contexts/company/workforce/interface/operations/open-company-workforce-resource-projection"
-import { openCompanyResourceJournal } from "@/contexts/company/ledger/interface/operations/open-company-resource-journal"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import { openCompanyResourceJournal } from "@/contexts/company/revision/interface/operations/open-company-resource-journal"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import type { EmploymentType } from "@/contexts/company/employment/domain/definitions/employment-type.definition"
 import { drizzle } from "drizzle-orm/d1"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 type Employment = Readonly<{
   employeeId: string
@@ -33,7 +33,7 @@ export class AdditionalEmploymentPersistenceAdapter {
       return new Error("one additional employment per employee is required")
     const statements: D1PreparedStatement[] = []
     for (const [index, input] of inputs.entries()) {
-      const change = LedgerChangeValue.create({
+      const change = CompanyChangeValue.create({
         commandId: input.operationId,
         actorAccountId: input.actorAccountId,
         expectedRevision: expectedOrganizationRevision + index,

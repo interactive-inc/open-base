@@ -19,7 +19,7 @@ export function registerAuditTools(server: McpServer) {
   registerApiTool(server, {
     name: "company_audit_events_list",
     description:
-      "Search the Company audit ledger. Timestamps are exact seconds with offset. Continue with cursor. Reading is itself audited.",
+      "Search the Company audit log. Timestamps are exact seconds with offset. Continue with cursor. Reading is itself audited.",
     annotations: readOnly,
     input: {
       ...companyFilters,
@@ -47,7 +47,7 @@ export function registerAuditTools(server: McpServer) {
   registerApiTool(server, {
     name: "system_audit_events_list",
     description:
-      "Search the append-only System audit ledger under the disclosure policy. Pass the boundary from the first page to later pages. Reading is itself audited.",
+      "Search the append-only System audit log under the disclosure policy. Pass the boundary from the first page to later pages. Reading is itself audited.",
     annotations: readOnly,
     input: {
       purpose: z.string().trim().min(1).max(100).optional(),

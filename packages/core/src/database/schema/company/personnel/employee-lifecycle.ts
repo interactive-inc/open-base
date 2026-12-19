@@ -3,7 +3,7 @@ import type {
   EmployeeId,
   EmploymentId,
   PersonnelActionId,
-} from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 import type { InferSelectModel } from "drizzle-orm"
 import { sql } from "drizzle-orm"

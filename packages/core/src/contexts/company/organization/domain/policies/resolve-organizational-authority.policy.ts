@@ -8,7 +8,7 @@ import type {
 import { resolveOrganizationalAuthorityCriterion } from "@/contexts/company/organization/domain/policies/resolve-organizational-authority-criterion.policy"
 import { validateOrganizationalAuthorityProjection } from "@/contexts/company/organization/domain/policies/validate-organizational-authority-projection.policy"
 import type { AccountEmployeeLink } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 /** Companyの固定済みWorkforce projectionだけから組織上の判断候補を解決する。 */
 export function resolveOrganizationalAuthority(

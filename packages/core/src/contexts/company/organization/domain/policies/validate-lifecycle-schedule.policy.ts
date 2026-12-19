@@ -1,5 +1,5 @@
 import type { OrganizationUnitPeriod } from "@/contexts/company/organization/domain/definitions/organization-unit.definition"
-import type { LifecycleSchedule } from "@/contexts/company/ledger/domain/definitions/lifecycle-schedule.definition"
+import type { LifecycleSchedule } from "@/contexts/company/kernel/domain/definitions/lifecycle-schedule.definition"
 import { toWorkforceLifecycleSchedules } from "@/contexts/company/workforce/domain/policies/to-workforce-lifecycle-schedules.policy"
 import type {
   WorkforceInvariantCode,
@@ -9,7 +9,7 @@ import { validateWorkforceLifecycleSchedules } from "@/contexts/company/organiza
 import {
   CompanyOperationError,
   CompanyConflictError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 
 type ValidateLifecycleSchedulesProps = {
   schedules: ReadonlyArray<LifecycleSchedule>

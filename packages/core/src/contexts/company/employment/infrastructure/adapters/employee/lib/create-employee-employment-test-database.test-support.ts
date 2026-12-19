@@ -1,5 +1,5 @@
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const schema = `
   CREATE TABLE company_workforce_resource_bindings (

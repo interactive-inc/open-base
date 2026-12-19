@@ -1,5 +1,5 @@
 import { type EmployeeManagementAuthority as OrganizationAuthority } from "@/contexts/company/organization/domain/definitions/employee-management-authority.definition"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import { resolveEmployeeManagementAuthority } from "@/contexts/company/organization/domain/policies/resolve-employee-management-authority.policy"
 import { ReadCanonicalOrganizationStateAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/read-canonical-organization-state.adapter"
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest"
 import { AuditCursor } from "@/contexts/company/audit/domain/definitions/audit-cursor.definition"
 import type { AuditCursorPosition } from "@/contexts/company/audit/domain/definitions/audit-cursor.definition"
-import { CompanyValidationError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
 
 function encodeRawJson(json: string): string {
   const bytes = new TextEncoder().encode(json)

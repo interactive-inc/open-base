@@ -1,9 +1,9 @@
-import { openCompanyResources } from "@/contexts/company/ledger/interface/operations/open-company-resources"
+import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { POST as definitionsPOST } from "@/routes/company.definitions"
 import { CompanyResponsibilityJournalAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-responsibility-journal.adapter"
 import { POST as organizationChangesPOST } from "@/routes/company.organization-changes"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
 import { CompanyResponsibilityResourceProjectionAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-responsibility-resource-projection.adapter"
 import { CompanyGovernanceAuthorityResolutionAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-governance-authority-resolution.adapter"
 import { PersonnelActionCompletionPreparationAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-completion-preparation.adapter"
@@ -30,11 +30,11 @@ import { z } from "zod"
 import { drizzle } from "drizzle-orm/d1"
 import { DirectPersonnelActionAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/direct-personnel-action.adapter"
 import { EmployeeLifecycleAdapter } from "@/contexts/company/organization/infrastructure/adapters/employee-lifecycle/employee-lifecycle.adapter"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 /** 組織単位の作成要求の ID。 */
 const UNIT_REQUEST_ID = "6f0d3c2a-1b4e-4a7d-9c8e-5d2f1a0b3c41"
@@ -649,7 +649,7 @@ async function responsibilityLifecycleFixture() {
     ORDER BY responsibility_type`)
         .all()
     ).results
-  const repository = new LedgerFixture({ database: f.database })
+  const repository = new RevisionFixture({ database: f.database })
   const publicResource = async (responsibilityType = "PEOPLE_OPERATIONS") => {
     const id = await f.database
       .prepare(

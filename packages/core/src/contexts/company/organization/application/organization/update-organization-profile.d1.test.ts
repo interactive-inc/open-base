@@ -1,10 +1,10 @@
 import { expect, vi, test } from "vitest"
 import { UpdateOrganizationProfile } from "@/contexts/company/organization/application/organization/update-organization-profile"
-import { CompanyForbiddenError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyForbiddenError } from "@/contexts/company/kernel/domain/errors"
 import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
 import { OrganizationProfileChangeRepository } from "@/contexts/company/organization/infrastructure/repositories/organization/organization-profile-change.repository"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 test("別organizationへのプロフィール変更を保存前に拒否する", async () => {
   const repository = new OrganizationProfileChangeRepository(

@@ -1,7 +1,7 @@
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import type { AccountEmployeeLink } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
 import { z } from "zod"
 

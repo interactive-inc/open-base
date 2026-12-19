@@ -10,7 +10,7 @@ import {
   CompanyPayloadTooLargeError,
   CompanyUnavailableError,
   CompanyValidationError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import { auditUnavailable } from "@/api/http/audit/audit-unavailable"
 
 /**

@@ -5,15 +5,15 @@ import {
   CompanyEmploymentResourceHistoryAdapter,
   type CompanyEmploymentResourceHistoryEntry,
 } from "@/contexts/company/employment/infrastructure/adapters/employee/company-employment-resource-history.adapter"
-import type { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import type { ResourceRevisionValue } from "@/contexts/company/ledger/domain/values/resource-revision.value"
+import type { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import type { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
 import { CompanyEmploymentResourceTimelineValue } from "@/contexts/company/employment/domain/values/company-employment-resource-timeline.value"
-import { CompanyResourceValidationError } from "@/contexts/company/ledger/domain/errors"
-import { isCalendarDate } from "@/contexts/company/ledger/domain/definitions/is-calendar-date.definition"
+import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
+import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
 import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
 import { ProposalDigestValue } from "@/contexts/system/workflow/domain/values/workflow/proposal-digest.value"
 import { z } from "zod"
-import { deterministicCompanyId } from "@/contexts/company/ledger/domain/definitions/deterministic-company-id.definition"
+import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
 
 const date = z.string().refine(isCalendarDate)
 const periodRow = z.object({
@@ -36,7 +36,7 @@ type Context = D1Database
 type Props = Readonly<{
   resource: ResourceRevisionValue
   stagedHistory: ReadonlyArray<ResourceRevisionValue>
-  change: LedgerChangeValue
+  change: CompanyChangeValue
   fingerprint: string
   revisionOffset: number
   /**

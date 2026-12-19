@@ -1,5 +1,5 @@
 import { openCompanyEmployeeDirectory } from "@/contexts/company/workforce/interface/operations/open-company-employee-directory"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import type { CompanySessionValue } from "@/contexts/company/workforce/domain/values/company-session.value"
 import type { CompanyNotificationKind } from "@/api/http/notifications/notification-kind.definition"
 import type { PublishedEmployeeNotification } from "@/api/http/notifications/employee-notification.adapter"

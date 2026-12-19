@@ -1,7 +1,7 @@
 /** /company/organization-units/:code */
 import { DeleteOrganizationUnit } from "@/contexts/company/organization/application/organization/delete-organization-unit"
 import { UpdateOrganizationUnit } from "@/contexts/company/organization/application/organization/update-organization-unit"
-import { CompanyOperationError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
 import { CurrentOrganizationReadModelAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/current-organization-read-model.adapter"
 import { OrganizationWorkforceChangeRepository } from "@/contexts/company/organization/infrastructure/repositories/organization/organization-workforce-change.repository"
 import {
@@ -19,7 +19,7 @@ import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/c
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const factory = createFactory<CompanyHttpEnvironment>()
 

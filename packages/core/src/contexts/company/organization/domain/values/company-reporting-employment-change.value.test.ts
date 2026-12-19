@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest"
-import { ResourceRevisionValue } from "@/contexts/company/ledger/domain/values/resource-revision.value"
+import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
 import { CompanyReportingEmploymentChangeValue } from "@/contexts/company/organization/domain/values/company-reporting-employment-change.value"
 import { CompanyReportingRelationTimelineValue } from "@/contexts/company/organization/domain/values/company-reporting-relation-timeline.value"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 function version(
   revision: number,

@@ -1,18 +1,18 @@
-import { deterministicCompanyId } from "@/contexts/company/ledger/domain/definitions/deterministic-company-id.definition"
-import { companyOperationId } from "@/contexts/company/ledger/domain/definitions/company-operation-id.definition"
+import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
+import { companyOperationId } from "@/contexts/company/kernel/domain/definitions/company-operation-id.definition"
 import { z } from "zod"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import type { ResourceRevisionInput } from "@/contexts/company/ledger/domain/values/resource-revision.value"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
 import {
   CompanyConflictError,
   CompanyValidationError,
-} from "@/contexts/company/ledger/domain/errors"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+} from "@/contexts/company/kernel/domain/errors"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import type { OrganizationResourceAdoptionSnapshotValue } from "@/contexts/company/organization/domain/values/organization-resource-adoption-snapshot.value"
 import {
   COMPANY_DEFAULT_ORGANIZATION_ID,
   COMPANY_ROOT_ORGANIZATION_UNIT_ID,
-} from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+} from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const schema = z
   .object({
@@ -66,7 +66,7 @@ export class OrganizationResourceAdoptionEntity {
   }
   toChanges(
     snapshot: OrganizationResourceAdoptionSnapshotValue,
-  ): ReadonlyArray<LedgerChangeValue> | CompanyConflictError | CompanyValidationError {
+  ): ReadonlyArray<CompanyChangeValue> | CompanyConflictError | CompanyValidationError {
     const source = snapshot.props.value
     if (
       source.organizationUnit.id !== this.props.organizationUnitId ||
@@ -85,7 +85,7 @@ export class OrganizationResourceAdoptionEntity {
         "invalid_organization_adoption",
       )
     const revisions = new Map<string, number>()
-    const changes: LedgerChangeValue[] = []
+    const changes: CompanyChangeValue[] = []
     for (const period of source.periods) {
       if (
         (period.recordedByActionId === companyOperationId("initialization:organization:default") ||
@@ -133,7 +133,7 @@ export class OrganizationResourceAdoptionEntity {
             parentOrganizationUnitId: period.parentOrganizationUnitId,
           },
         }
-        const change = LedgerChangeValue.createHistoryBatch({
+        const change = CompanyChangeValue.createHistoryBatch({
           commandId: `org-adoption:${this.props.commandId}:0`,
           expectedRevision: this.props.expectedRevision,
           actorAccountId: this.props.actorAccountId,
@@ -171,7 +171,7 @@ export class OrganizationResourceAdoptionEntity {
           "invalid_organization_adoption",
         )
       revisions.set(period.periodId, period.revision)
-      const change = LedgerChangeValue.create({
+      const change = CompanyChangeValue.create({
         commandId: `org-adoption:${this.props.commandId}:${changes.length}`,
         expectedRevision: this.props.expectedRevision + changes.length,
         actorAccountId: this.props.actorAccountId,

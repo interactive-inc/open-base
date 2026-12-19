@@ -1,12 +1,12 @@
 import { testDerivedId } from "@system/test/system-test-id.test-support"
-import type { LifecycleSchedule } from "@/contexts/company/ledger/domain/definitions/lifecycle-schedule.definition"
+import type { LifecycleSchedule } from "@/contexts/company/kernel/domain/definitions/lifecycle-schedule.definition"
 import type { OrganizationUnitPeriod } from "@/contexts/company/organization/domain/definitions/organization-unit.definition"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { validateLifecycleSchedules } from "@/contexts/company/organization/domain/policies/validate-lifecycle-schedule.policy"
 import { describe, expect, test } from "vitest"
 import { projectPersonnelAction } from "@/contexts/company/personnel/domain/policies/project-personnel-action.policy"
 import { personnelActionInputSchema } from "@/contexts/company/personnel/domain/definitions/lifecycle-types.definition"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
 
 function project(initialStatus: "active" | "retired", employmentType: "PART_TIME" | null) {
   const employeeId = restoreWorkforceId("employee", "employee:initial")

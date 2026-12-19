@@ -1,6 +1,6 @@
 /** /company/employee-lifecycle/:code/events */
 import { EmployeeLifecycleEventListAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/employee-lifecycle-event-list.adapter"
-import { CompanyOperationError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
 import { EmployeeRepository } from "@/contexts/company/workforce/infrastructure/repositories/employee/employee.repository"
 import {
   CompanyAuthenticationRequiredError,

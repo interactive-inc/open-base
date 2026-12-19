@@ -2,7 +2,7 @@ import type {
   CompanyAccountEligibility as AccountEligibilityPort,
   CompanyAccountEligibilityResult as AccountEligibilityPortResult,
 } from "@/lib/company/operations/resolve-company-account-employee-link"
-import type { SystemAccountId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { SystemAccountId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 import { readSystemAccountSnapshot } from "@/lib/system/operations/read-system-account-snapshot"
 

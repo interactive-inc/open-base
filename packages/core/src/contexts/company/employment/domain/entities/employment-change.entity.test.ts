@@ -1,8 +1,8 @@
 import { test, expect } from "vitest"
 import { EmploymentChangeEntity } from "@/contexts/company/employment/domain/entities/employment-change.entity"
 import { EmploymentChangeRepository } from "@/contexts/company/employment/infrastructure/repositories/employment-change.repository"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import type { LedgerChangeInput } from "@/contexts/company/ledger/domain/values/ledger-change.value"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import type { CompanyChangeInput } from "@/contexts/company/revision/domain/values/company-change.value"
 import type { EmploymentActor } from "@/contexts/company/employment/interface/ports/employment-actor"
 
 const actor: EmploymentActor = {
@@ -21,7 +21,7 @@ const employment = {
   effectiveTo: null,
   attributes: { employeeId: "employee-1", status: "ACTIVE", employmentType: "FULL_TIME" },
 } as const
-const change: Omit<LedgerChangeInput, "actorAccountId"> = {
+const change: Omit<CompanyChangeInput, "actorAccountId"> = {
   commandId: "change",
   reason: "Update contract",
   expectedRevision: 1,

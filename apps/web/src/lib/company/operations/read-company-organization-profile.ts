@@ -1,5 +1,5 @@
-import { openCompanyResources } from "@/contexts/company/ledger/interface/operations/open-company-resources"
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import type { OrganizationProfileVersion } from "@/contexts/company/organization/domain/definitions/organization-profile-version.definition"
 import { D1OrganizationProfileAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/d1-organization-profile.adapter"
 import { lifecycleSha256 } from "@/contexts/company/workforce/domain/definitions/lifecycle-sha256.definition"

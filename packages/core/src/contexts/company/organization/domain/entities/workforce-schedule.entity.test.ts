@@ -9,9 +9,9 @@ import {
   type WorkforceScheduleProps,
 } from "@/contexts/company/organization/domain/entities/workforce-schedule.entity"
 import { restoreOrgResponsibilityType } from "@/contexts/company/workforce/domain/definitions/restore-org-responsibility-type.definition"
-import type { OrgResponsibilityType } from "@/contexts/company/ledger/domain/definitions/org-responsibility-type.definition"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { OrgResponsibilityType } from "@/contexts/company/kernel/domain/definitions/org-responsibility-type.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 const employeeId = restoreWorkforceId("employee", testLiteralId("employee-member"))
 const unitId = restoreWorkforceId("organization_unit", testLiteralId("unit-root"))

@@ -12,7 +12,7 @@ import type { CompanyContext } from "@/contexts/company/workforce/configuration/
 import { dueAt } from "@/contexts/company/organization/domain/definitions/company-procedure-due-at.definition"
 import { ResolveCompanyProcedureApproverMatchesAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/resolve-company-procedure-approver-matches.adapter"
 import { UnresolvableWorkflowStepError } from "@/contexts/company/organization/domain/errors"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 async function resolveWorkflowStepSnapshot(props: {
   c: CompanyContext

@@ -12,7 +12,7 @@ import type {
 import type { WorkforceStateAt } from "@/contexts/company/workforce/domain/policies/resolve-workforce-state.policy"
 import { toOrganizationalAuthorityAssignmentEvidence } from "@/contexts/company/organization/domain/policies/to-organizational-authority-assignment-evidence.policy"
 import { toOrganizationalAuthorityResponsibilityEvidence } from "@/contexts/company/organization/domain/policies/to-organizational-authority-responsibility-evidence.policy"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 export function resolveOrganizationalAuthorityCriterion(props: {
   criterion: OrganizationalAuthorityCriterion

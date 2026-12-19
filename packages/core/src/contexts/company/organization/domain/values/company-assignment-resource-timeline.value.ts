@@ -1,8 +1,8 @@
-import type { ResourceRevisionInput } from "@/contexts/company/ledger/domain/values/resource-revision.value"
+import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
 import type { OrgAssignmentPeriod } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
-import { CompanyResourceEffectiveHistoryValue } from "@/contexts/company/ledger/domain/values/company-resource-effective-history.value"
-import { CompanyResourceValidationError } from "@/contexts/company/ledger/domain/errors"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { CompanyResourceEffectiveHistoryValue } from "@/contexts/company/revision/domain/values/company-resource-effective-history.value"
+import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
 
 /** 版の履歴の一件。訂正のために足した版は、訂正先の版の番号を持つ。 */
 type AssignmentRevision = ResourceRevisionInput & Readonly<{ correctsRevision?: number | null }>

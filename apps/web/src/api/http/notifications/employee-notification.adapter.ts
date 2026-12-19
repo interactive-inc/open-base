@@ -1,4 +1,4 @@
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import type { CompanyNotificationKind } from "@/api/http/notifications/notification-kind.definition"
 import type { Context } from "@/bindings"
 import { resolveCompanyAccountEmployeeLink } from "@/lib/company/operations/resolve-company-account-employee-link"

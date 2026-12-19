@@ -3,14 +3,14 @@ import { openRevalidateSystemExecutionAttestations } from "@/contexts/system/wor
 import { openEmployeeAccess } from "@/contexts/company/workforce/interface/operations/open-employee-access"
 import { openAccountEmployeeLinkRead } from "@/contexts/company/profile/interface/operations/open-account-employee-link-read"
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
 import { parseCompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/parse-company-procedure-decision.policy"
 import {
   CompanyForbiddenError,
   CompanyOperationError,
   CompanyUnexpectedError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import { CompanyAuthoritySnapshotGuardAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-authority-snapshot-guard.adapter"
 import { RevalidateCompanyProcedureAuthorityAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/revalidate-company-procedure-authority.adapter"
 import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"

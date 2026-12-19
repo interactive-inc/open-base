@@ -2,7 +2,7 @@ import type { EmploymentStatus } from "@/contexts/company/employment/domain/defi
 import type {
   EmployeeId,
   EmploymentId,
-} from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 /** Companyが所有するEmployeeと、現在の雇用・主務所属を合成した読取りモデル。 */
 export type CompanyEmployeeDirectoryEntry = Readonly<{

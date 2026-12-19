@@ -3,9 +3,9 @@ import { expect, test } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { drizzle } from "drizzle-orm/d1"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import { CompanyResourceJournalAdapter } from "@/contexts/company/ledger/infrastructure/adapters/core/company-resource-journal.adapter"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import { CompanyResourceJournalAdapter } from "@/contexts/company/revision/infrastructure/adapters/core/company-resource-journal.adapter"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { createCompanyReportingReferenceTestContext } from "@/lib/company/test/company-reporting-reference.test-support"
 import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-directory.test-support"
 import { splitSqlStatements } from "@/lib/database/split-sql-statements"
@@ -119,7 +119,7 @@ test("Applicationを迂回したDB保存でも、会社版・上長参照・履�
     kind: "applied",
   })
   const before = await f.saved()
-  const change = LedgerChangeValue.create({
+  const change = CompanyChangeValue.create({
     commandId: "direct-reporting-command",
     actorAccountId: "account:operator",
     reason: "Confirm reporting history",

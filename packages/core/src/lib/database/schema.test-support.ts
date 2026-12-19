@@ -5,9 +5,9 @@ import { resolve } from "node:path"
 // SQLの適用順は外部キー、トリガー、移行時の照合に必要。各ファイルは定義元の業務が所有する。
 const fixtures: Readonly<Record<string, readonly string[]>> = {
   "company.sql": [
-    "database/schema/company/ledger/organizations.sql",
+    "database/schema/company/revision/organizations.sql",
     "database/schema/company/profile/account-profiles.sql",
-    "database/schema/company/ledger/resource-heads.sql",
+    "database/schema/company/revision/resource-heads.sql",
     "database/schema/company/workforce/employees.sql",
     "database/schema/company/employment/employments.sql",
     "database/schema/company/profile/account-employee-links.sql",

@@ -3,12 +3,12 @@ import { expect, vi, test } from "vitest"
 import { Hono } from "hono"
 import { z } from "zod"
 import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 import { CompanyEmployeeDirectoryReadAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
 import { EmployeeLifecycleReadAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/employee-lifecycle-read.adapter"
 import { CurrentOrganizationReadModelAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/current-organization-read-model.adapter"
 import { CompanyReportingRelationsReadAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/company-reporting-relations-read.adapter"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
 import { CompanyHTTPException } from "@/lib/company/errors"
 import { GET } from "@/routes/company.employee-lifecycle.$code.state"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
@@ -432,7 +432,7 @@ test("複数上長は重複のない集合を返し、コード未設定の上�
 
 test("上長の従業員コードも関係と同じ基準日の公開値で返す", async () => {
   const f = await createContext()
-  const snapshot = await new LedgerFixture({ database: f.database }).findMany({
+  const snapshot = await new RevisionFixture({ database: f.database }).findMany({
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     types: ["employee"],
     ids: [f.people[1]!.employeeId],

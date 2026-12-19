@@ -1,5 +1,5 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { expect, test } from "vitest"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
 import { CompanyPersonnelEventRepository } from "@/contexts/company/personnel/infrastructure/repositories/employee-lifecycle/company-personnel-event.repository"

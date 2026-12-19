@@ -1,17 +1,17 @@
 import { ReadCompanySnapshotEmployeesAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/read-company-snapshot-employees.adapter"
 import { CompanyReportingRelationsReadAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/company-reporting-relations-read.adapter"
-import { periodContainsDate } from "@/contexts/company/ledger/domain/definitions/period-contains-date.definition"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { periodContainsDate } from "@/contexts/company/kernel/domain/definitions/period-contains-date.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import type { WorkforceStateAt } from "@/contexts/company/workforce/domain/policies/resolve-workforce-state.policy"
 import type {
   EmployeeId,
   OrganizationUnitId,
-} from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import { OrganizationUnitReadAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
 import { OrganizationWorkforceSnapshotAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-workforce-snapshot.adapter"
 import { ReadOrganizationWorkforceState } from "@/contexts/company/organization/lib/workforce/read-organization-workforce-state"
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import { CompanyUnavailableError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyUnavailableError } from "@/contexts/company/kernel/domain/errors"
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
 
 export type CurrentOrganizationAssignment = {

@@ -1,5 +1,5 @@
 import { EmployeeLifecycleReadAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/employee-lifecycle-read.adapter"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
 import { expect, vi, test } from "vitest"
 import { GET as events } from "@/routes/company.employee-lifecycle.$code.events"
 import { Hono } from "hono"
@@ -8,14 +8,14 @@ import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/co
 import { CompanyHTTPException } from "@/lib/company/errors"
 import { GET as state } from "@/routes/company.employee-lifecycle.$code.state"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
 import { EmployeeRepository } from "@/contexts/company/workforce/infrastructure/repositories/employee/employee.repository"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 test("将来コード・遡及訂正・予約の訂正で人事状態の対象と応答コードを同じ有効日に揃える", async () => {
   const f = await createGovernanceTaskTestContext()
-  const repository = new LedgerFixture({ database: f.database })
+  const repository = new RevisionFixture({ database: f.database })
   const head = await repository.findMany({
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     types: ["employee"],

@@ -3,14 +3,14 @@ import type { CompanyContext } from "@/contexts/company/workforce/configuration/
 import {
   CompanyOperationError,
   CompanyUnexpectedError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import type {
   EmployeeId,
   EmploymentId,
   OrganizationUnitId,
   WorkforcePeriodId,
-} from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
+} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
 import type { EmployeeLifecycleState } from "@/contexts/company/workforce/domain/definitions/employee-lifecycle-state.definition"
 
 type EmployeeRow = {

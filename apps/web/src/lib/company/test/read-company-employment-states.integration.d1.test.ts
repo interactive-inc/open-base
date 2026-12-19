@@ -1,10 +1,10 @@
 import { expect, test } from "vitest"
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { readCompanyEmploymentDirectory } from "@/lib/company/operations/read-company-employment-directory"
 import { readCompanyEmploymentStates } from "@/lib/company/operations/read-company-employment-states"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 test("雇用の在籍状態と雇用形態を雇用名簿と同じ Company 版で返す", async () => {
   const fixture = await createGovernanceTaskTestContext()

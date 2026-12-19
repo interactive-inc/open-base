@@ -1,4 +1,4 @@
-import { CompanyValidationError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
 import { z } from "zod"
 
 const cursorSchema = z.object({

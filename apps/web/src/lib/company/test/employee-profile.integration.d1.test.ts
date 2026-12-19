@@ -1,7 +1,7 @@
 import { OrganizationResourceAdoptionEntity } from "@/contexts/company/organization/domain/entities/organization-resource-adoption.entity"
 import { OrganizationResourceAdoptionSnapshotAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/organization-resource-adoption-snapshot.adapter"
 import { OrganizationResourceAdoptionRepository } from "@/contexts/company/organization/infrastructure/repositories/organization/organization-resource-adoption.repository"
-import * as employeeTextValidation from "@/contexts/company/ledger/domain/definitions/is-canonical-employee-text.definition"
+import * as employeeTextValidation from "@/contexts/company/kernel/domain/definitions/is-canonical-employee-text.definition"
 import { CurrentOrganizationReadModelAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/current-organization-read-model.adapter"
 import { POST as POST_PEOPLE } from "@/routes/company.people"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
@@ -13,11 +13,11 @@ import { Hono } from "hono"
 import { drizzle } from "drizzle-orm/d1"
 import { z } from "zod"
 import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
 import { employeeProfileVersionSchema } from "@/contexts/company/workforce/domain/definitions/employee-profile-version.definition"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
 import { ReadCompanyAccountDisplayNamesAdapter } from "@/contexts/company/profile/infrastructure/adapters/account-profile/read-company-account-display-names.adapter"
 import { CompanyEmployeeDirectoryReadAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
 import { EmployeeProfileSnapshotAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee/employee-profile-snapshot.adapter"
@@ -31,7 +31,7 @@ import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-direc
 import {
   COMPANY_DEFAULT_ORGANIZATION_ID,
   COMPANY_ROOT_ORGANIZATION_UNIT_ID,
-} from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+} from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const schemaSql = readdirSync(COMPANY_TEST_MIGRATIONS_DIR)
   .filter((file) => file.endsWith(".sql"))
@@ -85,7 +85,7 @@ async function fixture() {
     .get("/company/my-profile", ...GET_PHONE)
     .put("/company/my-profile", ...PUT_PHONE)
     .post("/company/people", ...POST_PEOPLE)
-  const initial = LedgerChangeValue.create({
+  const initial = CompanyChangeValue.create({
     commandId: "profile:initial",
     expectedRevision: 0,
     actorAccountId: actor.accountId,
@@ -139,7 +139,7 @@ async function fixture() {
     ],
   })
   if (initial instanceof Error) throw initial
-  expect(await new LedgerFixture({ database }).write(initial)).toMatchObject({
+  expect(await new RevisionFixture({ database }).write(initial)).toMatchObject({
     kind: "applied",
   })
   await execSql(
@@ -187,7 +187,7 @@ async function fixture() {
 
 test("Account表示名も会社営業日の人物履歴を使い、将来の改名を先に表示しない", async () => {
   const context = await fixture()
-  const change = LedgerChangeValue.create({
+  const change = CompanyChangeValue.create({
     commandId: "future-name",
     expectedRevision: 1,
     actorAccountId: context.actor.accountId,
@@ -211,7 +211,7 @@ test("Account表示名も会社営業日の人物履歴を使い、将来の改�
     ],
   })
   if (change instanceof Error) throw change
-  expect(await new LedgerFixture({ database: context.database }).write(change)).toMatchObject({
+  expect(await new RevisionFixture({ database: context.database }).write(change)).toMatchObject({
     kind: "applied",
   })
   for (const instant of ["2026-06-30T14:59:59Z", "2026-06-30T15:00:00Z"]) {
@@ -342,7 +342,7 @@ test("会社timezoneが不明なAccount名を推測して返さない", async ()
 
 test("Account対応の終了日には古いprofile名へ戻らず、会社上の表示を閉じる", async () => {
   const context = await fixture()
-  const link = LedgerChangeValue.create({
+  const link = CompanyChangeValue.create({
     commandId: "confirmed-account-period",
     expectedRevision: 1,
     actorAccountId: context.actor.accountId,
@@ -362,7 +362,7 @@ test("Account対応の終了日には古いprofile名へ戻らず、会社上の
     ],
   })
   if (link instanceof Error) throw link
-  expect(await new LedgerFixture({ database: context.database }).write(link)).toMatchObject({
+  expect(await new RevisionFixture({ database: context.database }).write(link)).toMatchObject({
     kind: "applied",
   })
   const names = await new ReadCompanyAccountDisplayNamesAdapter({
@@ -388,7 +388,7 @@ test("Account対応の空白期間と再接続を公開revisionだけで判定�
     [2, 1, "void", "2026-07-01"],
     [3, 2, "active", "2026-09-01"],
   ] as const) {
-    const change = LedgerChangeValue.create({
+    const change = CompanyChangeValue.create({
       commandId: `account-link:${revision}`,
       expectedRevision,
       actorAccountId: context.actor.accountId,
@@ -408,7 +408,7 @@ test("Account対応の空白期間と再接続を公開revisionだけで判定�
       ],
     })
     if (change instanceof Error) throw change
-    expect(await new LedgerFixture({ database: context.database }).write(change)).toMatchObject({
+    expect(await new RevisionFixture({ database: context.database }).write(change)).toMatchObject({
       kind: "applied",
     })
   }
@@ -468,7 +468,7 @@ describe("employee profile writes share the public Person history", () => {
       { account_id: "2ccf9e1e-fbf0-4aae-a773-d07276461938", display_name: "Unlinked Person" },
       { account_id: "e419466c-18a7-4fec-a665-7bf591769bf4", display_name: "Changed Person" },
     ])
-    const history = await new LedgerFixture({ database: context.database }).findMany({
+    const history = await new RevisionFixture({ database: context.database }).findMany({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: ["person"],
       effectiveOn: restoreCalendarDate("2026-06-01"),
@@ -669,7 +669,7 @@ describe("employee profile writes share the public Person history", () => {
   test("保存直前の公開Person更新と競合しても片方だけを確定する", async () => {
     const context = await fixture()
     const profile = await context.version()
-    const competing = LedgerChangeValue.create({
+    const competing = CompanyChangeValue.create({
       commandId: "competing-person",
       expectedRevision: profile.organizationRevision,
       actorAccountId: context.actor.accountId,
@@ -698,7 +698,7 @@ describe("employee profile writes share the public Person history", () => {
       .spyOn(context.database, "batch")
       .mockImplementationOnce(async (statements) => {
         expect(
-          await new LedgerFixture({ database: context.database }).write(competing),
+          await new RevisionFixture({ database: context.database }).write(competing),
         ).toMatchObject({ kind: "applied" })
         return batch(statements)
       })
@@ -721,7 +721,7 @@ describe("employee profile writes share the public Person history", () => {
 
   test("将来の人物変更があっても現在の値を編集し、予約された区間を保全する", async () => {
     const context = await fixture()
-    const future = LedgerChangeValue.create({
+    const future = CompanyChangeValue.create({
       commandId: "future-person",
       expectedRevision: 1,
       actorAccountId: context.actor.accountId,
@@ -745,7 +745,7 @@ describe("employee profile writes share the public Person history", () => {
       ],
     })
     if (future instanceof Error) throw future
-    expect(await new LedgerFixture({ database: context.database }).write(future)).toMatchObject({
+    expect(await new RevisionFixture({ database: context.database }).write(future)).toMatchObject({
       kind: "applied",
     })
     expect(await (await context.read()).json()).toMatchObject({
@@ -760,7 +760,7 @@ describe("employee profile writes share the public Person history", () => {
       email: "you@example.com",
       phone: null,
     })
-    const scheduled = await new LedgerFixture({
+    const scheduled = await new RevisionFixture({
       database: context.database,
     }).findMany({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
@@ -831,7 +831,7 @@ describe("人物の発効日を訂正した後の読み取りと保存", () => {
   ) {
     const counts = await context.counts()
     if (counts === null) throw new Error("missing company revision")
-    const change = LedgerChangeValue.create({
+    const change = CompanyChangeValue.create({
       commandId: `person:${props.revision}`,
       expectedRevision: counts.organization_revision,
       actorAccountId: context.actor.accountId,
@@ -870,7 +870,7 @@ describe("人物の発効日を訂正した後の読み取りと保存", () => {
       ],
     })
     if (change instanceof Error) throw change
-    expect(await new LedgerFixture({ database: context.database }).write(change)).toMatchObject({
+    expect(await new RevisionFixture({ database: context.database }).write(change)).toMatchObject({
       kind: "applied",
     })
   }
@@ -878,7 +878,7 @@ describe("人物の発効日を訂正した後の読み取りと保存", () => {
   /** 会社営業日の人物を、正本と、氏名を表示する各読み取りから読む。 */
   async function readPerson(context: Fixture) {
     const now = context.clock.now.toISOString()
-    const canonical = await new LedgerFixture({
+    const canonical = await new RevisionFixture({
       database: context.database,
     }).findMany({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
@@ -1158,7 +1158,7 @@ test("過去に保存された不正な電話番号は、有効な新しい人�
   }).adopt(adoption)
   if (adopted instanceof Error) throw adopted
   const otherEmployeeId = "a05c2a5c-f2b1-45e2-9f8e-1f567f660f24"
-  const other = LedgerChangeValue.create({
+  const other = CompanyChangeValue.create({
     commandId: "profile:other",
     expectedRevision: adopted.organizationRevision,
     actorAccountId: context.actor.accountId,
@@ -1230,7 +1230,7 @@ test("過去に保存された不正な電話番号は、有効な新しい人�
     ],
   })
   if (other instanceof Error) throw other
-  expect(await new LedgerFixture({ database: context.database }).write(other)).toMatchObject({
+  expect(await new RevisionFixture({ database: context.database }).write(other)).toMatchObject({
     kind: "applied",
   })
   const beforeOrganization = await readOrganization(context)

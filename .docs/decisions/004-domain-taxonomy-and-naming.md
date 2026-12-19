@@ -23,7 +23,7 @@
 
 - 分類を次の名前に改める。`people`を`talent`、`directory`を`party`、`sales`と`contracts`を`commerce`、`operations`を`work`、`goals`を`goal`、`assets`を`asset`、`apps`を`app`。
 - contextを単数形に改める。旧`work`は繰り返す業務を表す`routine`、`library`は`document`、`inventory`は`equipment`、`customers`は`counterparty`にする。
-- `company/ledger`は中身ごとに分ける。版、履歴、変更の記録は`company/revision`、業務の語を持たない日付などの定義は`lib`、従業員の識別子は`workforce`へ移す。
+- `company/ledger`は中身ごとに分ける。版、履歴、変更の記録は`company/revision`、会社の全contextで共有する識別子、日付、組織の識別、エラーは`company/kernel`へ移す。従業員の識別子は`workforce`へ移すと版の仕組みと循環し、日付の定義は会社のエラーを返すため`lib`に置けない。
 - コード、API、CLI、MCPの名前の変更は利用者から見える。変更ごとにCHANGELOGへ書く。権限のキーとデータベースの表は、付与済みの権限と保存済みの記録を移す手順を用意してから変える。
 - 会社の機関の決定と規則を扱う`governance`と、通報、事故、個人情報の請求を扱う`compliance`を予定の分類として加える。法令が記録を求めるのに、置き場所が無かった。
 - 分類の一覧と旧名の対応は[[contexts|業務の分類と境界]]に置く。

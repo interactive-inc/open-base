@@ -3,10 +3,10 @@ import { CompanyReportingRelationTimelineValue } from "@/contexts/company/organi
 import {
   ResourceRevisionValue,
   type ResourceRevisionInput,
-} from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import { CompanyResourceValidationError } from "@/contexts/company/ledger/domain/errors"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+} from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const january = restoreCalendarDate("2030-01-01")
 const february = restoreCalendarDate("2030-02-01")

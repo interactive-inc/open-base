@@ -1,13 +1,13 @@
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import type { WorkforceStateAt } from "@/contexts/company/workforce/domain/policies/resolve-workforce-state.policy"
 import type { AccountEmployeeLink } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
-import type { OrgResponsibilityType } from "@/contexts/company/ledger/domain/definitions/org-responsibility-type.definition"
+import type { OrgResponsibilityType } from "@/contexts/company/kernel/domain/definitions/org-responsibility-type.definition"
 import type {
   EmployeeId,
   OrganizationUnitId,
   SystemAccountId,
   WorkforcePeriodId,
-} from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 export type OrganizationalAuthorityCriterion =
   | Readonly<{ kind: "employee"; employeeId: EmployeeId }>

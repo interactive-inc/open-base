@@ -1,21 +1,21 @@
 import { readSchemaSql } from "@/lib/database/schema.test-support"
 import { expect, test } from "vitest"
 import { Hono } from "hono"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
 import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
 import { CompanyHTTPException } from "@/lib/company/errors"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { GET } from "@/routes/company.resource-history.$type.$resource"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const schema = readSchemaSql("system-core.sql") + "\n" + readSchemaSql("company.sql")
 
 test("資源履歴は取消と訂正元・原資料を含み、会社版を固定して続きから読める", async () => {
   const database = await createLocalD1Database({ schema })
-  const repository = new LedgerFixture({ database })
+  const repository = new RevisionFixture({ database })
   const person = {
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     type: "person" as const,
@@ -29,7 +29,7 @@ test("資源履歴は取消と訂正元・原資料を含み、会社版を固�
     revision: number,
     props: { state?: "active" | "void"; name?: string; correction?: boolean } = {},
   ) => {
-    const change = LedgerChangeValue.create({
+    const change = CompanyChangeValue.create({
       commandId: `history:${revision}`,
       expectedRevision: revision - 1,
       actorAccountId: "15e25dcc-26bd-46c1-a7c4-0ab16283c5c5",

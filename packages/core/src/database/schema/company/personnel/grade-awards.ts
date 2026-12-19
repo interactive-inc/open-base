@@ -2,8 +2,8 @@ import { sql } from "drizzle-orm"
 import { check, integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core"
 import { systemAccounts } from "@/database/schema/system/identity/system-core"
 import { employees } from "@/database/schema/company/workforce/employee"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
-import { companyOrganizations } from "@/database/schema/company/ledger/journal"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { companyOrganizations } from "@/database/schema/company/revision/journal"
 
 /** 旧等級付与の元記録と、保全時の確認者・会社版。付与当時の判断者とは区別する。 */
 export const companyGradeAwardArchives = sqliteTable(

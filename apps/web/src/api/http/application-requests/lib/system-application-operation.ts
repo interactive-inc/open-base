@@ -6,7 +6,7 @@ import { prepareCompanyAuthoritySnapshotGuard } from "@/contexts/company/organiz
 import { prepareSystemReadAuthorization } from "@/contexts/system/authorization/interface/operations/prepare-system-read-authorization"
 import { prepareSystemCaseReadGuard } from "@/contexts/system/workflow/interface/operations/prepare-system-case-read-guard"
 import { RecordPreservationProposalValue } from "@/contexts/system/record/domain/values/records/record-preservation-proposal.value"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import type { CompanyEmployeeDirectoryEntry } from "@/contexts/company/workforce/domain/definitions/employee-directory-entry.definition"
 import { resolveActiveSystemAccountId } from "@/api/http/accounts/resolve-active-system-account-id"
 import { resolveActiveCompanyAccountParticipant } from "@/api/http/accounts/resolve-active-company-account-participant"
@@ -22,7 +22,7 @@ import {
   CompanyForbiddenError,
   CompanyConflictError,
   CompanyNotFoundError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import type { Context, Variables } from "@/bindings"
 import { canRepairWorkflow } from "@/api/http/application-requests/lib/can-repair-workflow"
 import { parseJsonValue } from "@/api/http/application-requests/lib/parse-json-value"

@@ -1,7 +1,7 @@
-import type { ResourceRevisionValue } from "@/contexts/company/ledger/domain/values/resource-revision.value"
+import type { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
 import type { OrganizationRelation } from "@/contexts/company/organization/domain/definitions/organization-relation.definition"
 import { hasManagementCycle } from "@/contexts/company/organization/domain/definitions/has-management-cycle.definition"
-import { CompanyResourceValidationError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
 
 type Props = Readonly<{ relations: ReadonlyArray<OrganizationRelation> }>
 

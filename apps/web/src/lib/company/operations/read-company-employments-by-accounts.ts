@@ -1,7 +1,7 @@
-import { openCompanyResources } from "@/contexts/company/ledger/interface/operations/open-company-resources"
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import type { EmploymentStatus } from "@/contexts/company/employment/domain/definitions/employment-status.definition"
-import { ResourceRevisionValue } from "@/contexts/company/ledger/domain/values/resource-revision.value"
+import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
 import { readCompanyEmploymentsByEmployee } from "@/lib/company/operations/read-company-employments-by-employee"
 
 export type CompanyEmploymentsByAccounts = Readonly<{

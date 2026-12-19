@@ -5,11 +5,11 @@ import type { HonoEnv } from "@/bindings"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { definitionInput, definitionQuery } from "@/contexts/work/routine/domain/work-input"
 import { WorkExecutionConflict } from "@/contexts/work/routine/domain/errors"
-import { prepareWorkExecutionAccess } from "@/lib/work/http/prepare-work-access"
+import { prepareWorkExecutionAccess } from "@/lib/routine/http/prepare-work-access"
 import { WorkExecutionRepository } from "@/contexts/work/routine/infrastructure/repositories/work.repository"
 import { openCompanyEmployeeDirectory } from "@/contexts/company/workforce/interface/operations/open-company-employee-directory"
 import { prepareCompanyAuthoritySnapshotGuard } from "@/contexts/company/organization/interface/operations/prepare-company-authority-snapshot-guard"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
 
 const factory = createFactory<HonoEnv>()
 

@@ -2,7 +2,7 @@ import { ApplyAssignmentResourceAdoption } from "@/contexts/company/organization
 import {
   CompanyNotFoundError,
   CompanyOperationError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import { AssignmentResourceAdoptionSnapshotAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/assignment-resource-adoption-snapshot.adapter"
 import { AssignmentResourceAdoptionRepository } from "@/contexts/company/organization/infrastructure/repositories/organization/assignment-resource-adoption.repository"
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
@@ -20,7 +20,7 @@ import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/c
 import { createFactory } from "hono/factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const factory = createFactory<CompanyHttpEnvironment>()
 

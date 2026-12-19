@@ -12,7 +12,7 @@ import {
   reviewCommand,
   reviewResult,
   sheetParams,
-} from "@/lib/reviews/http/review-runtime"
+} from "@/lib/review/http/review-runtime"
 
 const factory = createFactory<HonoEnv>()
 // @authorization service - 本人の変更と会社上の判断資格をapplicationで合成する。判断はブラウザーのサインインに限る

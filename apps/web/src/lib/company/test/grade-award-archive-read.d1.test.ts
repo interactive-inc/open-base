@@ -3,7 +3,7 @@ import { expect, test } from "vitest"
 import { GradeAwardSourceSnapshotValue } from "@/contexts/company/workforce/domain/values/grade-award-source-snapshot.value"
 import { GradeAwardArchiveReadAdapter } from "@/contexts/company/workforce/infrastructure/adapters/definitions/grade-award-archive-read.adapter"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const portable = readSchemaSql("company.sql")
 const archiveSql = portable.slice(

@@ -1,4 +1,4 @@
-import { ResourceRevisionValue } from "@/contexts/company/ledger/domain/values/resource-revision.value"
+import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
 
 /**
  * D1のprepared statementで組む他contextのbatchに加え、読み取った会社版からの変更を原子的に拒否する。

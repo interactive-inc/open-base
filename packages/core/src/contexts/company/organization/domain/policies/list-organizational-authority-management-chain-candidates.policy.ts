@@ -4,7 +4,7 @@ import type {
   OrganizationalAuthorityManagementEdgeEvidence,
   OrganizationalAuthorityProjection,
 } from "@/contexts/company/organization/domain/definitions/organizational-authority.definition"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 export function listOrganizationalAuthorityManagementChainCandidates(props: {
   managementRelations: OrganizationalAuthorityProjection["managementRelations"]

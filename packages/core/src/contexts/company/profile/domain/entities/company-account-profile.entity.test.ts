@@ -1,6 +1,6 @@
 import { CompanyAccountProfileEntity } from "@/contexts/company/profile/domain/entities/company-account-profile.entity"
 import { describe, expect, test } from "vitest"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const ACCOUNT_ID = "11111111-1111-4111-8111-111111111111"
 

@@ -1,4 +1,4 @@
-import { journalChanges } from "@/database/statements/company/ledger/journal-changes"
+import { journalChanges } from "@/database/statements/company/revision/journal-changes"
 import { EMPLOYEE_RESOURCE_ADOPTION_BATCH_MAX_BYTES } from "@/contexts/company/workforce/domain/catalogs/employee-resource-adoption-batch-limit.catalog"
 import type { EmployeeResourceAdoptionBatchEntity } from "@/contexts/company/workforce/domain/entities/employee-resource-adoption-batch.entity"
 import type { EmployeeResourceAdoptionConfirmation } from "@/contexts/company/workforce/domain/values/employee-resource-adoption-correction.value"
@@ -11,13 +11,13 @@ import {
   CompanyUnavailableError,
   CompanyValidationError,
   type CompanyOperationError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
 import { EmployeeResourceAdoptionSnapshotAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee-resource-adoption/employee-resource-adoption-snapshot.adapter"
 import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
 import { ProposalDigestValue } from "@/contexts/system/workflow/domain/values/workflow/proposal-digest.value"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 type Context = Readonly<{ env: Readonly<{ DB: D1Database; COMPANY_TIME_ZONE?: string }> }>
 export type EmployeeResourceAdoptionBatchResult = Readonly<{

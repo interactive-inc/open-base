@@ -6,7 +6,7 @@ import { createCompanyProcedureDecisionPolicy } from "@/contexts/company/organiz
 import {
   CompanyForbiddenError,
   CompanyOperationError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import { SystemD1ProcedureDelegationAdapter } from "@/contexts/system/workflow/infrastructure/adapters/workflow/system-d1-procedure-delegation.adapter"
 import { PrepareCompanyRecordDecisionReplayAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/prepare-company-record-decision-replay.adapter"
 import { ProcedureDefinitionEntity } from "@/contexts/system/workflow/domain/entities/procedure-definition.entity"

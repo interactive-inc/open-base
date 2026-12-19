@@ -6,8 +6,8 @@ import { drizzle } from "drizzle-orm/d1"
 import { z } from "zod"
 import type { SystemRequestAudit } from "@/contexts/system/identity/configuration/system-context"
 import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import type { PersonnelActionInput } from "@/contexts/company/personnel/domain/definitions/lifecycle-types.definition"
 import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 import { prepareUnpublishedEmployment } from "@/lib/company/test/unpublished-employment.test-support"
@@ -17,7 +17,7 @@ import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/c
 import { CompanyHTTPException } from "@/lib/company/errors"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-directory.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const schemaSql = readdirSync(COMPANY_TEST_MIGRATIONS_DIR)
   .filter((file) => file.endsWith(".sql"))

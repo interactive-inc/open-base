@@ -1,7 +1,7 @@
 import {
   ResourceRevisionValue,
   type ResourceRevisionInput,
-} from "@/contexts/company/ledger/domain/values/resource-revision.value"
+} from "@/contexts/company/revision/domain/values/resource-revision.value"
 import {
   EmployeeResourceAdoptionEntity,
   type EmployeeResourceAdoptionInput,
@@ -10,9 +10,9 @@ import {
   EmployeeResourceAdoptionTerminationValue,
   type EmployeeResourceAdoptionTerminationInput,
 } from "@/contexts/company/workforce/domain/values/employee-resource-adoption-termination.value"
-import { CompanyValidationError } from "@/contexts/company/ledger/domain/errors"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { CompanyResourceEffectiveHistoryValue } from "@/contexts/company/ledger/domain/values/company-resource-effective-history.value"
+import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CompanyResourceEffectiveHistoryValue } from "@/contexts/company/revision/domain/values/company-resource-effective-history.value"
 import { CompanyEmploymentResourceTimelineValue } from "@/contexts/company/employment/domain/values/company-employment-resource-timeline.value"
 import type { EmployeeResourceAdoptionSnapshotValue } from "@/contexts/company/workforce/domain/values/employee-resource-adoption-snapshot.value"
 import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"

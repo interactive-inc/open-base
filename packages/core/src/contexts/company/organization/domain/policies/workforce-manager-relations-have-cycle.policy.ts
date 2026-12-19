@@ -1,6 +1,6 @@
 import { hasManagementCycle } from "@/contexts/company/organization/domain/definitions/has-management-cycle.definition"
 import type { WorkforceManagerRelation } from "@/contexts/company/organization/domain/definitions/workforce-manager-relation.definition"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 /** 上長関係を従業員ごとにまとめ、経路を列挙しない共通の検査で循環を判定する。 */
 export function workforceManagerRelationsHaveCycle(

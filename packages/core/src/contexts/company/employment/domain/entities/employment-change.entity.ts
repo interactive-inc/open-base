@@ -1,19 +1,19 @@
-import type { CompanyResourceType } from "@/contexts/company/ledger/domain/catalogs/company-resource-type.catalog"
+import type { CompanyResourceType } from "@/contexts/company/revision/domain/catalogs/company-resource-type.catalog"
 import {
-  LedgerChangeValue,
-  type LedgerChangeInput,
-} from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import { CompanyResourceValidationError } from "@/contexts/company/ledger/domain/errors"
+  CompanyChangeValue,
+  type CompanyChangeInput,
+} from "@/contexts/company/revision/domain/values/company-change.value"
+import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
 import type { EmploymentActor } from "@/contexts/company/employment/interface/ports/employment-actor"
 
 const resourceTypes: ReadonlyArray<CompanyResourceType> = ["employment"]
 
 export class EmploymentChangeEntity {
-  readonly #entry: LedgerChangeValue
+  readonly #entry: CompanyChangeValue
   readonly commandId: string
   readonly organizationId: string
 
-  private constructor(entry: LedgerChangeValue) {
+  private constructor(entry: CompanyChangeValue) {
     this.#entry = entry
     this.commandId = entry.commandId
     this.organizationId = entry.organizationId
@@ -31,7 +31,7 @@ export class EmploymentChangeEntity {
   static plan(
     action: "create" | "update" | "delete",
     actor: EmploymentActor,
-    change: Omit<LedgerChangeInput, "actorAccountId">,
+    change: Omit<CompanyChangeInput, "actorAccountId">,
   ) {
     const organizationId = change.resources[0]?.organizationId ?? ""
     if (
@@ -41,7 +41,7 @@ export class EmploymentChangeEntity {
       return "forbidden" as const
     }
 
-    const command = LedgerChangeValue.create({
+    const command = CompanyChangeValue.create({
       ...change,
       actorAccountId: actor.accountId,
     })

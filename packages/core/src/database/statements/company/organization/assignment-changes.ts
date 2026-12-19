@@ -1,4 +1,4 @@
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 /** 同一バッチに組み込む文を準備する。実行と監査は呼び出し元がまとめる。 */
 export const assignmentChanges = Object.freeze({

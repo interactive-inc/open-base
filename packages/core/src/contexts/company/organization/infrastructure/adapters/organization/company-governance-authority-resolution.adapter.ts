@@ -1,12 +1,12 @@
-import type { ResourceRevisionValue } from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import type { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import {
   type CompanyGovernanceAuthorityCriterion,
   type CompanyGovernanceAuthorityResolution,
   resolveCompanyGovernanceAuthority,
 } from "@/contexts/company/organization/domain/policies/company-governance-authority.policy"
 import { CompanyGovernanceAuthorityError } from "@/contexts/company/organization/domain/errors"
-import type { CompanyResourceReader } from "@/contexts/company/ledger/interface/ports/company-resources"
+import type { CompanyResourceReader } from "@/contexts/company/revision/interface/ports/company-resources"
 
 type Result =
   | Readonly<{ kind: "resolved"; resolution: CompanyGovernanceAuthorityResolution }>

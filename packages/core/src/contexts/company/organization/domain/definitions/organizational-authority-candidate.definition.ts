@@ -1,4 +1,4 @@
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 
 /**

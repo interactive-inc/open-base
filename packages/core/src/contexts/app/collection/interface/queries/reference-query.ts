@@ -4,7 +4,7 @@ import type {
   AppDefinition,
   CollectionDefinition,
 } from "@/contexts/app/collection/domain/definitions/collection.definition"
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import { activeEmployeeNames } from "@/contexts/company/workforce/interface/queries/active-employee-names"
 
 type Props = {

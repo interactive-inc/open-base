@@ -1,6 +1,6 @@
 import { CompanyEmployeeDirectoryReadAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import * as myDirectReports from "@/routes/company.my-direct-reports"
 import * as reportingLines from "@/routes/company.reporting-lines.$employeeCode"
 import { describe, expect, vi, test } from "vitest"
@@ -25,7 +25,7 @@ import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/c
 import * as organizationChanges from "@/routes/company.organization-changes"
 import * as organizationAdoptions from "@/routes/company.organization-resource-adoptions"
 import * as organizationSnapshots from "@/routes/company.organization-snapshots"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const relationSchema = z.object({
   organizationId: z.string(),
@@ -355,7 +355,7 @@ describe("Company reporting graph through organization changes", () => {
     expect(
       Number((await f.write([f.relation("report:profile", 0, 1)], "profile-read")).status),
     ).toBe(201)
-    const snapshot = await new LedgerFixture({ database: f.database }).findMany({
+    const snapshot = await new RevisionFixture({ database: f.database }).findMany({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: ["employee"],
       effectiveOn: restoreCalendarDate("2030-06-01"),

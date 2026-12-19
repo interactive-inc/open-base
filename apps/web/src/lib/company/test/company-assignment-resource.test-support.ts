@@ -16,11 +16,11 @@ import { DirectPersonnelActionAdapter } from "@/contexts/company/personnel/infra
 import { EmployeeLifecycleAdapter } from "@/contexts/company/organization/infrastructure/adapters/employee-lifecycle/employee-lifecycle.adapter"
 import type { PersonnelActionInput } from "@/contexts/company/personnel/domain/definitions/lifecycle-types.definition"
 import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
 import * as assignmentAdoptions from "@/routes/company.assignment-resource-adoptions"
 import { OrganizationWorkforceSnapshotAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-workforce-snapshot.adapter"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 export async function createCompanyAssignmentResourceTestContext(
   databaseOverride?: D1Database,
@@ -234,7 +234,7 @@ export async function createCompanyAssignmentResourceTestContext(
     return revision
   }
   const publicAssignments = async (date: string) => {
-    const snapshot = await new LedgerFixture({ database: base.database }).findMany({
+    const snapshot = await new RevisionFixture({ database: base.database }).findMany({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: ["assignment"],
       effectiveOn: restoreCalendarDate(date),
@@ -271,7 +271,7 @@ export async function createCompanyAssignmentResourceTestContext(
     }
   }
   const publicReporting = async (date: string) => {
-    const snapshot = await new LedgerFixture({ database: base.database }).findMany({
+    const snapshot = await new RevisionFixture({ database: base.database }).findMany({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: ["reporting-relation"],
       effectiveOn: restoreCalendarDate(date),
@@ -319,7 +319,7 @@ export async function createCompanyAssignmentResourceTestContext(
   }
   return {
     ...base,
-    writeLedger: base.write,
+    writeRevision: base.write,
     setActor: (next: CompanyActorValue | undefined) => {
       actor = next
     },

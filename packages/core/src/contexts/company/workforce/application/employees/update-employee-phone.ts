@@ -5,13 +5,13 @@ import {
 import {
   CompanyForbiddenError,
   type CompanyOperationError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import type { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
 import type {
   EmployeeProfileRepository,
   EmployeeProfileUpdateResult,
 } from "@/contexts/company/workforce/infrastructure/repositories/employee/employee-profile.repository"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 type Context = Readonly<{
   actor: CompanyActorValue

@@ -1,21 +1,21 @@
 import {
   ResourceRevisionValue,
   type ResourceRevisionInput,
-} from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
+} from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
 import {
   CompanyConflictError,
   CompanyValidationError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import type {
   EmployeeResourceAdoptionSnapshot,
   EmployeeResourceAdoptionSnapshotValue,
 } from "@/contexts/company/workforce/domain/values/employee-resource-adoption-snapshot.value"
 import { CompanyEmploymentResourceTimelineValue } from "@/contexts/company/employment/domain/values/company-employment-resource-timeline.value"
-import { isCalendarDate } from "@/contexts/company/ledger/domain/definitions/is-calendar-date.definition"
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 export type EmployeeResourceAdoptionInput = Readonly<{
   commandId: string
@@ -231,11 +231,11 @@ export class EmployeeResourceAdoptionEntity {
     return null
   }
 
-  toChanges(): ReadonlyArray<LedgerChangeValue> | Error {
+  toChanges(): ReadonlyArray<CompanyChangeValue> | Error {
     const maximum = Math.max(...this.props.resources.map((r) => r.revision))
-    const changes: LedgerChangeValue[] = []
+    const changes: CompanyChangeValue[] = []
     for (let index = 0; index < maximum; index += 1) {
-      const change = LedgerChangeValue.create({
+      const change = CompanyChangeValue.create({
         commandId: `employee-adoption:${this.props.commandId}:${index + 1}`,
         expectedRevision: this.props.expectedRevision + index,
         actorAccountId: this.props.actorAccountId,

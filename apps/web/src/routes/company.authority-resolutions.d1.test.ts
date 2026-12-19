@@ -1,11 +1,11 @@
 import { readSchemaSql } from "@/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { deterministicCompanyId } from "@/contexts/company/ledger/domain/definitions/deterministic-company-id.definition"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import type { ResourceRevisionInput } from "@/contexts/company/ledger/domain/values/resource-revision.value"
+import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
 import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
 import { CompanyHTTPException } from "@/lib/company/errors"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { POST } from "@/routes/company.authority-resolutions"
@@ -14,7 +14,7 @@ import type { SystemDatabase } from "@/lib/database/execution-context"
 import { describe, expect, test } from "vitest"
 import { Hono } from "hono"
 import { hc } from "hono/client"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const systemSql = readSchemaSql("system-core.sql")
 const companySql = readSchemaSql("company.sql")
@@ -46,7 +46,7 @@ describe("Company authority resolution HTTP", () => {
           return async (statements: D1PreparedStatement[]) => {
             const rows = await target.batch(statements)
             if (pending.delete("change")) {
-              const change = LedgerChangeValue.create({
+              const change = CompanyChangeValue.create({
                 commandId: "command:concurrent-authority",
                 expectedRevision: 1,
                 actorAccountId: "f916f832-e97a-448a-a4c4-399ca2b9d39d",
@@ -66,7 +66,7 @@ describe("Company authority resolution HTTP", () => {
                 ],
               })
               if (change instanceof Error) throw change
-              expect((await new LedgerFixture({ database }).write(change)).kind).toBe("applied")
+              expect((await new RevisionFixture({ database }).write(change)).kind).toBe("applied")
             }
             return rows
           }
@@ -327,7 +327,7 @@ async function seed(
       },
     )
   }
-  const change = LedgerChangeValue.create({
+  const change = CompanyChangeValue.create({
     commandId: "command:authority-seed",
     expectedRevision: 0,
     actorAccountId: "f916f832-e97a-448a-a4c4-399ca2b9d39d",
@@ -336,7 +336,7 @@ async function seed(
     resources,
   })
   if (change instanceof Error) throw change
-  const written = await new LedgerFixture({ database }).write(change)
+  const written = await new RevisionFixture({ database }).write(change)
   if (written.kind !== "applied") throw new Error(`failed to seed: ${written.kind}`)
 }
 

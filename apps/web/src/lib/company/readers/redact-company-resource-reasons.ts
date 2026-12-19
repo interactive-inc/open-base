@@ -1,4 +1,4 @@
-import type { CompanyChangeRecordEntity } from "@/contexts/company/ledger/domain/entities/company-change-record.entity"
+import type { CompanyChangeRecordEntity } from "@/contexts/company/revision/domain/entities/company-change-record.entity"
 import type { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
 
 const personnelTypes = [

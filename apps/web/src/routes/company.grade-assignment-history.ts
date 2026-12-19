@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
-import { CompanySnapshotRevisionError } from "@/contexts/company/ledger/domain/errors"
+import { CompanySnapshotRevisionError } from "@/contexts/company/kernel/domain/errors"
 import { GradeAssignmentHistoryRepository } from "@/contexts/company/organization/infrastructure/repositories/definitions/grade-assignment-history.repository"
 import {
   CompanyAccessDeniedError,

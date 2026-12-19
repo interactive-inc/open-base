@@ -278,7 +278,7 @@ export function registerCompanyRecordTools(server: McpServer) {
   })
   registerApiTool(server, {
     name: "legacy_personnel_action_records_list",
-    description: "List personnel action records migrated from the legacy ledger.",
+    description: "List personnel action records migrated from the legacy records.",
     annotations: readOnly,
     input: { organization_id: organizationId, ...companyListQuery },
     request: ({ organization_id, id, ...query }) => ({

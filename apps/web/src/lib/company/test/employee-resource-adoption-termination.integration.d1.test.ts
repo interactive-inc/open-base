@@ -1,8 +1,8 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { createEmployeeAdoptionBatchFixture } from "@/lib/company/test/employee-resource-adoption-batch.test-support"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 async function fixture(hasInitialAction = true, lifecycleRevision = 1) {
   const context = await createEmployeeAdoptionBatchFixture(1)

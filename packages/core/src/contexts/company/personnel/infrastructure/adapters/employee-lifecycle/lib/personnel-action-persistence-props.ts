@@ -1,6 +1,6 @@
 import type { DirectPersonnelActionCommand } from "@/contexts/company/personnel/domain/definitions/direct-personnel-action-command.definition"
-import type { LifecycleSchedule } from "@/contexts/company/ledger/domain/definitions/lifecycle-schedule.definition"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { LifecycleSchedule } from "@/contexts/company/kernel/domain/definitions/lifecycle-schedule.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import type { PersonnelActionProjection } from "@/contexts/company/personnel/domain/policies/project-personnel-action.policy"
 import type { PersonnelActionRecord } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action.adapter"
 

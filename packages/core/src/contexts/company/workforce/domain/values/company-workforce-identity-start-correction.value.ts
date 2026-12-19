@@ -1,8 +1,8 @@
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
-import type { CompanyResourceCorrection } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import type { ResourceRevisionInput } from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import { CompanyResourceValidationError } from "@/contexts/company/ledger/domain/errors"
-import { CompanyResourceEffectiveHistoryValue } from "@/contexts/company/ledger/domain/values/company-resource-effective-history.value"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
+import type { CompanyResourceCorrection } from "@/contexts/company/revision/domain/values/company-change.value"
+import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
+import { CompanyResourceEffectiveHistoryValue } from "@/contexts/company/revision/domain/values/company-resource-effective-history.value"
 
 type HistoricalIdentity = ResourceRevisionInput & Readonly<{ correctsRevision?: number | null }>
 

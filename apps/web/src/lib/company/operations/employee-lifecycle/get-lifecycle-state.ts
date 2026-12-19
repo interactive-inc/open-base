@@ -1,9 +1,9 @@
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
 import { ReadWorkforceState } from "@/contexts/company/organization/lib/workforce/read-workforce-state"
-import { isCalendarDate } from "@/contexts/company/ledger/domain/definitions/is-calendar-date.definition"
-import { periodContainsDate } from "@/contexts/company/ledger/domain/definitions/period-contains-date.definition"
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
+import { periodContainsDate } from "@/contexts/company/kernel/domain/definitions/period-contains-date.definition"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import { EmployeeLifecycleReadAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/employee-lifecycle-read.adapter"
 import type {
   EmployeeLifecycleState,
@@ -22,7 +22,7 @@ import {
   CompanyUnexpectedError,
   CompanyUnavailableError,
   CompanyValidationError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
 
 type LifecycleAssignmentWithManagers = LifecycleAssignmentState & {

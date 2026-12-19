@@ -14,7 +14,7 @@ import { CompanyHTTPException } from "@/lib/company/errors"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { Hono } from "hono"
 import { hc } from "hono/client"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const companySql = readSchemaSql("system-core.sql") + "\n" + readSchemaSql("company.sql")
 

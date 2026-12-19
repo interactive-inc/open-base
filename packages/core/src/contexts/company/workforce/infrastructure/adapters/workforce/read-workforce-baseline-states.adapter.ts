@@ -1,6 +1,6 @@
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import type { WorkforceBaselineState } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 type BaselineRow = Readonly<{
   employee_id: EmployeeId

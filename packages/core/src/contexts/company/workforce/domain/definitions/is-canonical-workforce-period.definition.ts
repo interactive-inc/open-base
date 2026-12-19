@@ -1,4 +1,4 @@
-import { isCalendarDate } from "@/contexts/company/ledger/domain/definitions/is-calendar-date.definition"
+import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
 import type { WorkforcePeriodVersion } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
 
 export function isCanonicalWorkforcePeriod(period: WorkforcePeriodVersion): boolean {

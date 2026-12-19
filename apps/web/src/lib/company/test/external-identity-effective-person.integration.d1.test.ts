@@ -1,18 +1,18 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { createExternalIdentityImportTestContext } from "@/lib/company/test/external-identity-import.test-support"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 test.each([false, true])(
   "将来の人物改訂と過去会社版を保持して現在情報を同期する: 監査失敗=%s",
   async (failAudit) => {
     const c = await createExternalIdentityImportTestContext()
     expect((await c.application.execute(c.input)).kind).toBe("applied")
-    const repository = new LedgerFixture({ database: c.database })
+    const repository = new RevisionFixture({ database: c.database })
     const people = await repository.findMany({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: ["person"],
@@ -28,7 +28,7 @@ test.each([false, true])(
       { revision: 1, date: "2100-01-01", name: "Future Name" },
       { revision: 2, date: "2101-01-01", name: "Later Name" },
     ]) {
-      const planned = LedgerChangeValue.create({
+      const planned = CompanyChangeValue.create({
         commandId: `future:name:${future.revision}`,
         expectedRevision: c.input.expectedRevision + future.revision,
         actorAccountId: c.actor.accountId,

@@ -23,7 +23,7 @@ import {
   systemWorkCommandResponseSchema,
   systemWorkListResponseSchema,
   systemWorkHistoryResponseSchema,
-} from "@/lib/tasks/http/work-item-response-schemas"
+} from "@/lib/task/http/work-item-response-schemas"
 import { SystemAttachmentTestBucket } from "@system/test/system-attachment-test-bucket.test-support"
 import { createSystemAttachmentTestKekEnvironment } from "@system/test/create-system-attachment-test-kek-environment.test-support"
 

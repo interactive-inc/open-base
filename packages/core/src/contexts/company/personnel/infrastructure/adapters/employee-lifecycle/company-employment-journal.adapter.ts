@@ -2,7 +2,7 @@ import { workforceChanges } from "@/database/statements/company/workforce/workfo
 import { openPublishedInitialWorkforce } from "@/contexts/company/workforce/interface/operations/open-published-initial-workforce"
 import { abortWhenPreviousStatementChangedNoRows } from "@/lib/database/abort-when-previous-statement-changed-no-rows"
 import { openCompanyEmploymentResourceHistory } from "@/contexts/company/employment/interface/operations/open-company-employment-resource-history"
-import type { ResourceRevisionValue } from "@/contexts/company/ledger/domain/values/resource-revision.value"
+import type { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
 import type { PersonnelActionPersistenceProps } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/lib/personnel-action-persistence-props"
 import { CompanyEmploymentJournalChangeValue } from "@/contexts/company/employment/domain/values/company-employment-journal-change.value"
 import {
@@ -10,10 +10,10 @@ import {
   CompanyOperationError,
   CompanyUnexpectedError,
   CompanyValidationError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import { z } from "zod"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const bindingRow = z.object({
   organization_id: z.string(),

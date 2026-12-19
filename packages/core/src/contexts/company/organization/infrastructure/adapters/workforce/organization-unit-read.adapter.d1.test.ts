@@ -1,6 +1,6 @@
 import { OrganizationUnitReadAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import {
   organizationChangeOperations,
   organizationLifecycleStates,

@@ -5,7 +5,7 @@ import {
   CompanyConflictError,
   CompanyForbiddenError,
   CompanyUnexpectedError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import { PrepareCompanyProcedureDecisionAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/prepare-company-procedure-decision.adapter"
 import { CompanyAuthoritySnapshotGuardAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-authority-snapshot-guard.adapter"
 

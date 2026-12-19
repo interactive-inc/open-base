@@ -1,17 +1,17 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import type { ResourceRevisionInput } from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import { CompanyResourceJournalAdapter } from "@/contexts/company/ledger/infrastructure/adapters/core/company-resource-journal.adapter"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { CompanyResourceJournalAdapter } from "@/contexts/company/revision/infrastructure/adapters/core/company-resource-journal.adapter"
 import { drizzle } from "drizzle-orm/d1"
 import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
 import { AssignmentResourceAdoptionSnapshotAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/assignment-resource-adoption-snapshot.adapter"
 import { describe, expect, vi, test } from "vitest"
 import { z } from "zod"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import type { PersonnelActionInput } from "@/contexts/company/personnel/domain/definitions/lifecycle-types.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
-import { deterministicCompanyId } from "@/contexts/company/ledger/domain/definitions/deterministic-company-id.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
 
 /** 期間と公開資源の ID は UUID の制約を満たす固定値にする。 */
 const fixtureIds = {
@@ -245,7 +245,7 @@ test("既存の公開所属IDへ複数期間を接続し、証跡失敗と再送
       effectiveTo: null,
     },
   ]) {
-    const command = LedgerChangeValue.create({
+    const command = CompanyChangeValue.create({
       commandId: `existing:assignment:${resource.revision}`,
       expectedRevision: await f.companyRevision(),
       actorAccountId: f.creator.accountId,

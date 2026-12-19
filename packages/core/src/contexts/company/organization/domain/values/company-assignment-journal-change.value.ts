@@ -1,8 +1,8 @@
-import { ResourceRevisionValue } from "@/contexts/company/ledger/domain/values/resource-revision.value"
+import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
 import type { OrgAssignmentPeriod } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
-import { CompanyResourceValidationError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
 import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 type Props = Readonly<{
   resourceId: string

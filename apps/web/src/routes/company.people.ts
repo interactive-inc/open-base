@@ -1,8 +1,8 @@
 /** /company/people */
 import { PersonChangeRepository } from "@/contexts/company/workforce/infrastructure/repositories/person-change.repository"
-import { openCompanyLedger } from "@/contexts/company/organization/interface/operations/open-company-ledger"
-import { openCompanyResources } from "@/contexts/company/ledger/interface/operations/open-company-resources"
-import { isCanonicalEmployeeText } from "@/contexts/company/ledger/domain/definitions/is-canonical-employee-text.definition"
+import { openCompanyRevisions } from "@/contexts/company/organization/interface/operations/open-company-revisions"
+import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
+import { isCanonicalEmployeeText } from "@/contexts/company/kernel/domain/definitions/is-canonical-employee-text.definition"
 import { canReadCompanyResource } from "@/lib/company/operations/company-resource-read-permission"
 import { resolveCompanyRecordedAt } from "@/lib/company/request-environment/resolve-company-recorded-at"
 import { CreatePeople } from "@/contexts/company/workforce/application/people/create-people"
@@ -11,11 +11,11 @@ import { UpdatePeople } from "@/contexts/company/workforce/application/people/up
 import {
   CompanyResourceValidationError,
   CompanySnapshotRevisionError,
-} from "@/contexts/company/ledger/domain/errors"
-import type { CompanyJsonObject } from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import { isCalendarDate } from "@/contexts/company/ledger/domain/definitions/is-calendar-date.definition"
-import { ResourceRevisionValue } from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+} from "@/contexts/company/kernel/domain/errors"
+import type { CompanyJsonObject } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
+import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import {
   CompanyAccessDeniedError,
   CompanyAuthenticationRequiredError,
@@ -243,7 +243,7 @@ export const POST = factory.createHandlers(
     const applicationContext = {
       actor,
       repository: new PersonChangeRepository({
-        append: openCompanyLedger({
+        append: openCompanyRevisions({
           database,
           writeGuard: context.var.companyResourceWriteGuard,
         }),

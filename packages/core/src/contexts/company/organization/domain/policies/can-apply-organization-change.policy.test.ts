@@ -3,8 +3,8 @@ import type { CompanyPermissionKey } from "@/contexts/company/workforce/domain/c
 import {
   companyResourceTypes,
   type CompanyResourceType,
-} from "@/contexts/company/ledger/domain/catalogs/company-resource-type.catalog"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+} from "@/contexts/company/revision/domain/catalogs/company-resource-type.catalog"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 import { canApplyOrganizationChange } from "@/contexts/company/organization/domain/policies/can-apply-organization-change.policy"
 import {
   CompanyActorValue,

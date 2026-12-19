@@ -5,7 +5,7 @@ import { validatePersonnelPositionReference } from "@/contexts/company/personnel
 import type {
   LifecycleSchedule,
   LifecycleVersionMutation,
-} from "@/contexts/company/ledger/domain/definitions/lifecycle-schedule.definition"
+} from "@/contexts/company/kernel/domain/definitions/lifecycle-schedule.definition"
 import type { CompanyPersonnelSession } from "@/contexts/company/personnel/domain/definitions/company-personnel-session.definition"
 import {
   projectPersonnelAction,
@@ -18,9 +18,9 @@ import type {
   WorkforceSnapshotReadPort,
 } from "@/contexts/company/organization/domain/definitions/organization-change.definition"
 import { toWorkforceLifecycleSchedules } from "@/contexts/company/workforce/domain/policies/to-workforce-lifecycle-schedules.policy"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { toWorkforceResponsibilityType } from "@/contexts/company/workforce/domain/definitions/to-workforce-responsibility-type.definition"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
 import { openEmployeeLifecycle } from "@/contexts/company/organization/interface/operations/open-employee-lifecycle"
 import {
@@ -32,10 +32,10 @@ import {
   CompanyConflictError,
   CompanyUnavailableError,
   CompanyValidationError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
 import { z } from "zod"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import type { DirectPersonnelActionCommand } from "@/contexts/company/personnel/domain/definitions/direct-personnel-action-command.definition"
 import type { PersonnelActionPersistenceProps } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/lib/personnel-action-persistence-props"
 

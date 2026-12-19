@@ -4,8 +4,8 @@ import type {
   OrganizationalAuthorityAssignmentManagementEvidence,
   OrganizationalAuthorityReportingRelationEvidence,
 } from "@/contexts/company/organization/domain/definitions/organizational-authority.definition"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import { CanonicalOrganizationAuthorityEvidenceAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/canonical-organization-authority-evidence.adapter"
 
 const assignment: OrganizationalAuthorityAssignmentManagementEvidence = {

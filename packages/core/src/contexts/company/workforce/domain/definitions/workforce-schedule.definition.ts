@@ -1,7 +1,7 @@
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import type { EmploymentStatus } from "@/contexts/company/employment/domain/definitions/employment-status.definition"
 import type { OrgAssignmentType } from "@/contexts/company/workforce/domain/definitions/org-assignment-type.definition"
-import type { OrgResponsibilityType } from "@/contexts/company/ledger/domain/definitions/org-responsibility-type.definition"
+import type { OrgResponsibilityType } from "@/contexts/company/kernel/domain/definitions/org-responsibility-type.definition"
 import type {
   EmployeeId,
   EmploymentId,
@@ -9,7 +9,7 @@ import type {
   PersonnelActionId,
   SystemAccountId,
   WorkforcePeriodId,
-} from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 /** revisionごとに追記される半開有効期間 [startsOn, endsOn)。 */
 export type WorkforcePeriodVersion = Readonly<{

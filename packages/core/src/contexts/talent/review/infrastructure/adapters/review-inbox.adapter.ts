@@ -6,7 +6,7 @@ import {
 import { ReviewSheetRepository } from "@/contexts/talent/review/infrastructure/repositories/review-sheet.repository"
 import { openSystemProposals } from "@/contexts/system/workflow/interface/operations/open-system-proposals"
 import { prepareCompanyProcedureDecision } from "@/contexts/company/organization/interface/operations/prepare-company-procedure-decision"
-import { CompanyOperationError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
 import { ReviewError } from "@/contexts/talent/review/domain/errors"
 import { prepareSystemCaseReadGuard } from "@/contexts/system/workflow/interface/operations/prepare-system-case-read-guard"
 

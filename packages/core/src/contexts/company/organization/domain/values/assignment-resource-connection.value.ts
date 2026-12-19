@@ -1,6 +1,6 @@
-import type { ResourceRevisionValue } from "@/contexts/company/ledger/domain/values/resource-revision.value"
+import type { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
 import type { OrgAssignmentPeriod } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
-import { CompanyValidationError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
 import { CompanyAssignmentResourceTimelineValue } from "@/contexts/company/organization/domain/values/company-assignment-resource-timeline.value"
 
 type Span = Pick<

@@ -1,6 +1,6 @@
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
 import type { EmployeeRelation } from "@/contexts/company/organization/domain/definitions/employee-relation.definition"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import { resolveWorkforceEmployeeRelation } from "@/contexts/company/organization/domain/policies/resolve-workforce-employee-relation.policy"
 import { ReadCanonicalOrganizationStateAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/read-canonical-organization-state.adapter"
 

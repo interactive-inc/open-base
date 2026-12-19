@@ -1,6 +1,6 @@
 import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core"
 import { sql } from "drizzle-orm"
-import { companyOrganizations } from "@/database/schema/company/ledger/journal"
+import { companyOrganizations } from "@/database/schema/company/revision/journal"
 
 export const companyWorkforceConnectionCompletions = sqliteTable(
   "company_workforce_connection_completions",

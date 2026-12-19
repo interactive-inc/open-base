@@ -1,6 +1,6 @@
-import { openCompanyResources } from "@/contexts/company/ledger/interface/operations/open-company-resources"
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
-import { ResourceRevisionValue } from "@/contexts/company/ledger/domain/values/resource-revision.value"
+import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
+import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
 
 export type CompanyEmploymentAccount = Readonly<{
   organizationRevision: number

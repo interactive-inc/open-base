@@ -1,7 +1,7 @@
 import { CompanyReportingRelationsReadAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/company-reporting-relations-read.adapter"
 import { ReadOrganizationWorkforceState } from "@/contexts/company/organization/lib/workforce/read-organization-workforce-state"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import { OrganizationUnitReadAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
 import { OrganizationWorkforceSnapshotAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-workforce-snapshot.adapter"
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
@@ -9,7 +9,7 @@ import {
   CompanyConflictError,
   CompanyUnavailableError,
   CompanyUnexpectedError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
 
 /** 既存App向けに、会社営業日時点の検証済みcanonical Company snapshotを一度だけ読む。 */

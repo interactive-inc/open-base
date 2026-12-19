@@ -1,4 +1,4 @@
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import { type OrganizationUnitReadPort } from "@/contexts/company/organization/domain/definitions/organization-change.definition"
 import { type OrganizationInvariantViolation } from "@/contexts/company/organization/domain/definitions/organization-invariant.definition"
 import { validateOrganizationUnitSnapshot } from "@/contexts/company/organization/domain/policies/validate-organization-unit-snapshot.policy"
@@ -12,7 +12,7 @@ import {
 } from "@/contexts/company/workforce/domain/errors"
 import { validateWorkforceLifecycleSchedule } from "@/contexts/company/organization/domain/policies/validate-workforce-lifecycle-schedule.policy"
 import type { WorkforceInvariantViolation } from "@/contexts/company/organization/domain/definitions/workforce-invariant.definition"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import type {
   WorkforceLifecycleReadPort,
   WorkforceLifecycleReadPortResult,

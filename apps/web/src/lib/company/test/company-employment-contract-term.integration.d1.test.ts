@@ -1,9 +1,9 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { z } from "zod"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
-import { CompanyChangeFeedRepository } from "@/contexts/company/ledger/infrastructure/repositories/core/company-change-feed.repository"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
+import { CompanyChangeFeedRepository } from "@/contexts/company/revision/infrastructure/repositories/core/company-change-feed.repository"
 import { createCompanyEmployerTestContext } from "@/lib/company/test/company-employer.test-support"
 
 test("個別雇用APIも契約を保存し、履歴保存の失敗を全取消しして再試行できる", async () => {
@@ -33,7 +33,7 @@ test("個別雇用APIも契約を保存し、履歴保存の失敗を全取消�
   expect(await f.persisted()).toEqual(before)
   await execSql(f.database, "DROP TRIGGER test_contract_history_failure")
   expect(Number((await f.client.employments.$post({ header, json })).status)).toBe(201)
-  const snapshot = await new LedgerFixture({ database: f.database }).findMany({
+  const snapshot = await new RevisionFixture({ database: f.database }).findMany({
     organizationId: f.employment.organizationId,
     organizationRevision: await f.companyRevision(),
     effectiveOn: restoreCalendarDate("2030-06-01"),
@@ -101,7 +101,7 @@ test("休職・復職と将来の契約更新を同じ雇用履歴に保持す�
     const applied = await f.personnel(input, `contract:${input.kind}`)
     if (applied instanceof Error) throw applied
   }
-  const repository = new LedgerFixture({ database: f.database })
+  const repository = new RevisionFixture({ database: f.database })
   for (const scenario of [
     { date: "2030-07-01", status: "ON_LEAVE", contractTerm: fixedTerm },
     { date: "2030-08-01", status: "ACTIVE", contractTerm: fixedTerm },
@@ -170,7 +170,7 @@ test("将来の契約更新を取消しても旧会社版から取消前の内�
       (await f.write([cancellation], renewalRevision, "contract:cancellation-confirmed")).status,
     ),
   ).toBe(201)
-  const repository = new LedgerFixture({ database: f.database })
+  const repository = new RevisionFixture({ database: f.database })
   for (const scenario of [
     { organizationRevision: renewalRevision, contractTerm: renewal.attributes.contractTerm },
     { organizationRevision: await f.companyRevision(), contractTerm: fixedTerm },
@@ -215,7 +215,7 @@ test("契約更新を会社版へ追記し、未記録・過去版・現在・�
     },
   }
   expect(Number((await f.write([renewal], confirmedRevision, "contract:renewal")).status)).toBe(201)
-  const repository = new LedgerFixture({ database: f.database })
+  const repository = new RevisionFixture({ database: f.database })
   const changePage = await new CompanyChangeFeedRepository(f.database).list({
     organizationId: initial.organizationId,
     afterRevision: confirmedRevision,
@@ -317,7 +317,7 @@ test("退職と遡及訂正は契約を保持し、再入社の契約は推測�
     "contract:correct-retirement",
   )
   if (corrected instanceof Error) throw corrected
-  const repository = new LedgerFixture({ database: f.database })
+  const repository = new RevisionFixture({ database: f.database })
   for (const scenario of [
     { revision: retiredRevision, status: "TERMINATED" },
     { revision: await f.companyRevision(), status: "ACTIVE" },

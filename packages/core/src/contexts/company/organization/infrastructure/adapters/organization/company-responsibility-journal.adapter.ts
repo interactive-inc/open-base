@@ -1,17 +1,17 @@
 import { z } from "zod"
-import { ResourceRevisionValue } from "@/contexts/company/ledger/domain/values/resource-revision.value"
+import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
 import type { OrgResponsibilityPeriod } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
 import type { CompanyResponsibilitySource } from "@/contexts/company/organization/domain/values/company-responsibility-resource-timeline.value"
 import { CompanyResponsibilityJournalChangeValue } from "@/contexts/company/organization/domain/values/company-responsibility-journal-change.value"
 import { CompanyResponsibilityResourceHistoryAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-responsibility-resource-history.adapter"
 import { restoreOrgResponsibilityType } from "@/contexts/company/workforce/domain/definitions/restore-org-responsibility-type.definition"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import {
   CompanyConflictError,
   CompanyValidationError,
-} from "@/contexts/company/ledger/domain/errors"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+} from "@/contexts/company/kernel/domain/errors"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const rowSchema = z.object({
   resource_id: z.string(),

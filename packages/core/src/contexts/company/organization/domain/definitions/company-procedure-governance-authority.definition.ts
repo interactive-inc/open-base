@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 export const zCompanyProcedureGovernanceAuthority = z.strictObject({
   organization_id: z.literal(COMPANY_DEFAULT_ORGANIZATION_ID),

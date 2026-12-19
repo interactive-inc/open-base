@@ -2,9 +2,9 @@ import type { AccountEmployeeLink } from "@/contexts/company/workforce/domain/de
 import type {
   EmployeeId,
   SystemAccountId,
-} from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import { AccountEmployeeLinkResolutionError } from "@/contexts/company/profile/domain/errors"
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 
 export type AccountEmployeeLinkQuery =
   | Readonly<{ kind: "by_account"; accountId: SystemAccountId; asOf?: CalendarDate }>

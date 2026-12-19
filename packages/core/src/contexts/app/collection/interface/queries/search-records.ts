@@ -1,6 +1,6 @@
 import type { z } from "zod"
 import { referenceQuery } from "@/contexts/app/collection/interface/queries/reference-query"
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import {
   appDefinition,
   recordValues,

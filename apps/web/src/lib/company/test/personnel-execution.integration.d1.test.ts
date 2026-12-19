@@ -6,14 +6,14 @@ import type { PersonnelActionRequestRecord } from "@/contexts/company/personnel/
 import type { CompanyPersonnelSession } from "@/contexts/company/personnel/domain/definitions/company-personnel-session.definition"
 import type { ApplicationWorkflowStep } from "@/contexts/company/organization/domain/definitions/company-procedure-workflow.definition"
 import { createCompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/company-procedure-decision.policy"
-import { CompanyForbiddenError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyForbiddenError } from "@/contexts/company/kernel/domain/errors"
 import { SystemProcedureRepository } from "@/contexts/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
 import { ProcedureDefinitionEntity } from "@/contexts/system/workflow/domain/entities/procedure-definition.entity"
 import { StartSystemProcedure } from "@/contexts/system/workflow/application/workflow/start-system-procedure"
 import { ApproveSystemTask } from "@/contexts/system/workflow/application/workflow/approve-system-task"
 import { SystemD1WorkflowAdapter } from "@/contexts/system/workflow/infrastructure/adapters/workflow/system-d1-workflow.adapter"
 import { createSystemDecisionTask } from "@/contexts/system/workflow/domain/policies/decision-task.policy"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 async function createFixture(delegated = false) {
   const c = await createGovernanceTaskTestContext()

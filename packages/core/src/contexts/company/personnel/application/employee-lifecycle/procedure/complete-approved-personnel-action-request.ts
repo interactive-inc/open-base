@@ -11,7 +11,7 @@ import {
   CompanyConflictError,
   CompanyNotFoundError,
   CompanyUnexpectedError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import { proposalDigestSchema } from "@/contexts/system/workflow/domain/schemas/workflow/system-case-reference.schema"
 import { systemCaseIdSchema } from "@/contexts/system/workflow/domain/schemas/workflow/system-case.schema"
 

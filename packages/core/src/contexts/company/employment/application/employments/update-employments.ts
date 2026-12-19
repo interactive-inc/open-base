@@ -1,9 +1,9 @@
 import { EmploymentChangeEntity } from "@/contexts/company/employment/domain/entities/employment-change.entity"
 import type { EmploymentChangeRepository } from "@/contexts/company/employment/infrastructure/repositories/employment-change.repository"
-import { type LedgerChangeInput } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import { CompanyResourceValidationError } from "@/contexts/company/ledger/domain/errors"
+import { type CompanyChangeInput } from "@/contexts/company/revision/domain/values/company-change.value"
+import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
 import type { EmploymentActor } from "@/contexts/company/employment/interface/ports/employment-actor"
-import type { CompanyResourceWriteResult } from "@/contexts/company/ledger/interface/ports/company-resources"
+import type { CompanyResourceWriteResult } from "@/contexts/company/revision/interface/ports/company-resources"
 
 type Result =
   | CompanyResourceWriteResult
@@ -21,7 +21,7 @@ export class UpdateEmployments {
     Object.freeze(this)
   }
 
-  async execute(change: Omit<LedgerChangeInput, "actorAccountId">): Promise<Result> {
+  async execute(change: Omit<CompanyChangeInput, "actorAccountId">): Promise<Result> {
     const aggregate = EmploymentChangeEntity.plan("update", this.c.actor, change)
     if (aggregate === "forbidden") return { kind: "forbidden" }
     if (aggregate instanceof Error) return { kind: "invalid", error: aggregate }

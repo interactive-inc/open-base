@@ -8,7 +8,7 @@ aliases:
   - 労働者名簿
   - 雇用
 layer: company
-context: company/workforce, company/employment, company/profile, company/ledger
+context: company/workforce, company/employment, company/profile, company/revision, company/kernel
 status: 実装済
 decision: 決定
 risk: 高

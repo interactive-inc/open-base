@@ -1,5 +1,5 @@
 import { personnelPositionReferenceSchema } from "@/contexts/company/personnel/domain/definitions/personnel-position-reference.definition"
-import { isCalendarDate } from "@/contexts/company/ledger/domain/definitions/is-calendar-date.definition"
+import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
 import { z } from "zod"
 
 export const personnelActionKindSchema = z.enum([

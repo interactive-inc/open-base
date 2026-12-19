@@ -3,7 +3,7 @@ import {
   type EmployeeProps,
 } from "@/contexts/company/workforce/domain/definitions/employee-snapshot.definition"
 import { InvalidEmployeeError } from "@/contexts/company/workforce/domain/errors"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 /** Companyで働く人の安定した識別子と正規プロフィールを所有するEntity。 */
 export class EmployeeEntity {

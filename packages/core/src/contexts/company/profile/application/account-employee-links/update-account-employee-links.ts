@@ -1,9 +1,9 @@
 import { AccountLinkChangeEntity } from "@/contexts/company/profile/domain/entities/account-link-change.entity"
 import type { AccountLinkChangeRepository } from "@/contexts/company/profile/infrastructure/repositories/account-link-change.repository"
-import { type LedgerChangeInput } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import { CompanyResourceValidationError } from "@/contexts/company/ledger/domain/errors"
+import { type CompanyChangeInput } from "@/contexts/company/revision/domain/values/company-change.value"
+import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
 import type { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import type { CompanyResourceWriteResult } from "@/contexts/company/ledger/interface/ports/company-resources"
+import type { CompanyResourceWriteResult } from "@/contexts/company/revision/interface/ports/company-resources"
 
 type Result =
   | CompanyResourceWriteResult
@@ -21,7 +21,7 @@ export class UpdateAccountEmployeeLinks {
     Object.freeze(this)
   }
 
-  async execute(change: Omit<LedgerChangeInput, "actorAccountId">): Promise<Result> {
+  async execute(change: Omit<CompanyChangeInput, "actorAccountId">): Promise<Result> {
     const aggregate = AccountLinkChangeEntity.plan("update", this.c.actor, change)
     if (aggregate === "forbidden") return { kind: "forbidden" }
     if (aggregate instanceof Error) return { kind: "invalid", error: aggregate }

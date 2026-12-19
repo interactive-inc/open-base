@@ -1,6 +1,6 @@
 import { openCompanyEmployeeDirectory } from "@/contexts/company/workforce/interface/operations/open-company-employee-directory"
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
 import { CompanyAuthoritySnapshotGuardAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-authority-snapshot-guard.adapter"
 import { ResolveCanonicalOrganizationAuthorityAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/resolve-canonical-organization-authority.adapter"

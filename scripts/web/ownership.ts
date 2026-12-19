@@ -27,19 +27,17 @@ export const composed = new Set(composition.groups.flatMap((group) => group.rout
 export const httpOwners: Readonly<Record<string, string>> = {
   system: "system",
   company: "company",
-  reviews: "talent/review",
-  customer: "party/counterparty",
-  offering: "catalog/offering",
-  "client-project": "work/project",
-  tasks: "work/task",
-  apps: "app/collection",
-  work: "work/routine",
+  review: "talent/review",
+  project: "work/project",
+  task: "work/task",
+  routine: "work/routine",
+  collection: "app/collection",
 }
 
 const routes: Readonly<Record<string, readonly string[]>> = {
   "company/employment": ["employment-start-corrections", "employments"],
   "company/audit": ["audit-event-exports", "audit-events"],
-  "company/ledger": ["changes", "resource-history"],
+  "company/revision": ["changes", "resource-history"],
   "company/organization": [
     "bootstrap",
     "organization-profile",

@@ -3,7 +3,7 @@ import type {
   LifecyclePeriodBase,
   LifecycleSchedule,
   LifecycleVersionMutation,
-} from "@/contexts/company/ledger/domain/definitions/lifecycle-schedule.definition"
+} from "@/contexts/company/kernel/domain/definitions/lifecycle-schedule.definition"
 import { normalizeLifecycleSchedule } from "@/contexts/company/workforce/domain/definitions/normalize-lifecycle-schedule.definition"
 
 function applyPeriodMutation<T extends LifecyclePeriodBase>(

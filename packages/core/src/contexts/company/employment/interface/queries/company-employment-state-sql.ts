@@ -1,4 +1,4 @@
-import { companyEffectiveResourceRevisionSql } from "@/contexts/company/ledger/interface/queries/company-effective-resource-revision-sql"
+import { companyEffectiveResourceRevisionSql } from "@/contexts/company/revision/interface/queries/company-effective-resource-revision-sql"
 
 /**
  * ?1の会社営業日に有効な雇用と状態を、各期間の最新訂正から組み合わせる。

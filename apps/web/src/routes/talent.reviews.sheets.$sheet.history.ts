@@ -9,7 +9,7 @@ import {
   reviewResult,
   sheetParams,
   reviewPaginationSchema,
-} from "@/lib/reviews/http/review-runtime"
+} from "@/lib/review/http/review-runtime"
 
 const factory = createFactory<HonoEnv>()
 // @authorization service - 評価を現在閲覧できる主体だけに変更不能な履歴を開示する

@@ -40,9 +40,10 @@ test("同じ分類の別業務と基盤からの逆依存を検出する", () =>
   expect(inspectDependencies("company/unknown/domain/example.ts", "")).toHaveLength(1)
 })
 
-test("台帳と雇用から上位業務への逆参照を拒否する", () => {
+test("共有の定義、版、雇用から上位業務への逆参照を拒否する", () => {
   for (const [from, to] of [
-    ["ledger", "employment"],
+    ["kernel", "revision"],
+    ["revision", "employment"],
     ["employment", "workforce"],
     ["workforce", "organization"],
     ["organization", "personnel"],
@@ -124,15 +125,19 @@ test("物理スキーマへの依存は永続化の境界に限る", () => {
   expect(
     inspectDependencies(
       "company/employment/infrastructure/adapters/test.ts",
-      'import "@/database/statements/company/ledger/journal-changes"',
+      'import "@/database/statements/company/revision/journal-changes"',
     ),
   ).toHaveLength(1)
 })
 
 test("組織の整合性検査を経由しない台帳書き込みを禁止する", () => {
-  const source = 'import "@/contexts/company/ledger/interface/operations/open-ledger-entries"'
+  const source =
+    'import "@/contexts/company/revision/interface/operations/open-company-revision-repository"'
   expect(
-    inspectDependencies("company/organization/interface/operations/open-company-ledger.ts", source),
+    inspectDependencies(
+      "company/organization/interface/operations/open-company-revisions.ts",
+      source,
+    ),
   ).toEqual([])
   expect(
     inspectDependencies("company/organization/infrastructure/adapters/example.ts", source),
@@ -144,7 +149,7 @@ test("新しいアダプタから直接台帳の更新文を準備できない",
     expect(
       inspectDependencies(
         "company/organization/infrastructure/adapters/example.ts",
-        'import "@/contexts/company/ledger/interface/operations/open-company-resource-journal' +
+        'import "@/contexts/company/revision/interface/operations/open-company-resource-journal' +
           suffix +
           '"',
       ),

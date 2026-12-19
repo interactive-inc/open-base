@@ -1,6 +1,6 @@
 # Company
 
-Company groups the contexts for the company ledger and workforce administration. It owns legal identity, people, employment,
+Company groups the contexts for the company's versioned records and workforce administration. It owns legal identity, people, employment,
 organization, definitions, account-to-employee links, and personnel actions. It does not own
 product-specific workflows or the System account implementation.
 

@@ -1,7 +1,7 @@
-import type { ResourceRevisionInput } from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import { CompanyResourceValidationError } from "@/contexts/company/ledger/domain/errors"
+import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
 import { CompanyEmploymentResourceTimelineValue } from "@/contexts/company/employment/domain/values/company-employment-resource-timeline.value"
-import { CompanyResourceEffectiveHistoryValue } from "@/contexts/company/ledger/domain/values/company-resource-effective-history.value"
+import { CompanyResourceEffectiveHistoryValue } from "@/contexts/company/revision/domain/values/company-resource-effective-history.value"
 
 type HistoricalEmployment = ResourceRevisionInput & Readonly<{ correctsRevision?: number | null }>
 

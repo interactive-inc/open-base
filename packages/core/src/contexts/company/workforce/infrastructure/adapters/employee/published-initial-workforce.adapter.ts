@@ -1,13 +1,13 @@
-import { openCompanyResourceJournal } from "@/contexts/company/ledger/interface/operations/open-company-resource-journal"
+import { openCompanyResourceJournal } from "@/contexts/company/revision/interface/operations/open-company-resource-journal"
 import { openCompanyEmploymentResourceProjection } from "@/contexts/company/employment/interface/operations/open-company-employment-resource-projection"
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import type { EmploymentType } from "@/contexts/company/employment/domain/definitions/employment-type.definition"
 import { initialWorkforceResources } from "@/contexts/company/workforce/domain/definitions/initial-workforce-resources.definition"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
 import { abortWhenPreviousStatementChangedNoRows } from "@/lib/database/abort-when-previous-statement-changed-no-rows"
 import { CompanyWorkforceResourceProjectionAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee/company-workforce-resource-projection.adapter"
 import { drizzle } from "drizzle-orm/d1"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 type Props = Readonly<{
   employeeId: string
@@ -56,7 +56,7 @@ export class PublishedInitialWorkforceAdapter {
   }
 
   async prepare(props: Props): Promise<PublishedInitialWorkforce | Error> {
-    const change = LedgerChangeValue.create({
+    const change = CompanyChangeValue.create({
       commandId: props.commandId,
       actorAccountId: props.actorAccountId,
       expectedRevision: props.expectedOrganizationRevision,

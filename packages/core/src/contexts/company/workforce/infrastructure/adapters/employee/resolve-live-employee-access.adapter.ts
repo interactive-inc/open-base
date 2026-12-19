@@ -1,11 +1,11 @@
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
 import {
   CompanyOperationError,
   CompanyUnavailableError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import { companyEmploymentStateSql } from "@/contexts/company/employment/interface/queries/company-employment-state-sql"
 
 export type LiveEmployeeAccess = {

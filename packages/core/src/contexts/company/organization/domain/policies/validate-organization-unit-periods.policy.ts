@@ -1,5 +1,5 @@
 import { OrganizationInvariantViolationValue } from "@/contexts/company/organization/domain/values/organization-invariant-violation.value"
-import { isCalendarDate } from "@/contexts/company/ledger/domain/definitions/is-calendar-date.definition"
+import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
 import { isValidOrganizationUnitText } from "@/contexts/company/organization/domain/definitions/is-valid-organization-unit-text.definition"
 import type { OrganizationInvariantViolation } from "@/contexts/company/organization/domain/definitions/organization-invariant.definition"
 import {

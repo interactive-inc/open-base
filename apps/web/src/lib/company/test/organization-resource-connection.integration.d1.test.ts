@@ -8,8 +8,8 @@ import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/co
 import { OrganizationResourceAdoptionSnapshotAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/organization-resource-adoption-snapshot.adapter"
 import { CompanyOrganizationResourceProjectionAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-organization-resource-projection.adapter"
 import { CompanyOrganizationResourceJournalAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-organization-resource-journal.adapter"
-import { deterministicCompanyId } from "@/contexts/company/ledger/domain/definitions/deterministic-company-id.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const resourceSchema = z.object({
   organizationId: z.string(),
@@ -233,7 +233,7 @@ async function dropPeriodVersionOperationReference(database: D1Database): Promis
   ])
 }
 
-describe("organization resources and the company period ledger", () => {
+describe("organization resources and the company period records", () => {
   const createEmployeeAdoptionFixture = createEmployeeAdoptionFixtureScope()
   const fixture = () => createOrganizationFixture(createEmployeeAdoptionFixture)
 

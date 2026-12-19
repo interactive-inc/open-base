@@ -3,9 +3,9 @@ import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-dat
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { describe, expect, test } from "vitest"
 import { splitSqlStatements } from "@/lib/database/split-sql-statements"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
-import type { CompanyResourceQuery } from "@/contexts/company/ledger/interface/ports/company-resources"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
+import type { CompanyResourceQuery } from "@/contexts/company/revision/interface/ports/company-resources"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 
 const ORGANIZATION_ID = "01900000-0000-7000-8000-0000000000aa"
 const AUTUMN = restoreCalendarDate("2026-09-01")
@@ -123,10 +123,13 @@ async function fixture(others: number) {
     for (const result of results) rowsRead.push(result.meta.rows_read)
     return results
   }
-  return { repository: new LedgerFixture({ database }), rowsRead }
+  return { repository: new RevisionFixture({ database }), rowsRead }
 }
 
-async function findIds(repository: LedgerFixture, query: CompanyResourceQuery): Promise<string[]> {
+async function findIds(
+  repository: RevisionFixture,
+  query: CompanyResourceQuery,
+): Promise<string[]> {
   const result = await repository.findMany(query)
   if (!result.ok) throw result.cause
   return result.resources.map((resource) => `${resource.id}@${resource.revision}`)

@@ -1,11 +1,11 @@
 import { readSchemaSql } from "@/lib/database/schema.test-support"
 import { expect, test } from "vitest"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
 import { readCompanyEmploymentResourceChain } from "@/lib/company/operations/read-company-employment-resource-chain"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const organizationId = COMPANY_DEFAULT_ORGANIZATION_ID
 
@@ -13,7 +13,7 @@ test("雇用・従業員・人物の資源版を同じ会社版で取得する",
   const database = await createLocalD1Database({
     schema: readSchemaSql("system-core.sql") + "\n" + readSchemaSql("company.sql"),
   })
-  const repository = new LedgerFixture({ database })
+  const repository = new RevisionFixture({ database })
   const common = {
     organizationId,
     revision: 1,
@@ -21,7 +21,7 @@ test("雇用・従業員・人物の資源版を同じ会社版で取得する",
     effectiveFrom: restoreCalendarDate("2030-01-01"),
     effectiveTo: null,
   } as const
-  const initial = LedgerChangeValue.create({
+  const initial = CompanyChangeValue.create({
     commandId: "resource-chain:initial",
     expectedRevision: 0,
     actorAccountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
@@ -72,7 +72,7 @@ test("雇用・従業員・人物の資源版を同じ会社版で取得する",
     }),
   ).toBeNull()
 
-  const renamed = LedgerChangeValue.create({
+  const renamed = CompanyChangeValue.create({
     commandId: "resource-chain:rename",
     expectedRevision: 1,
     actorAccountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",

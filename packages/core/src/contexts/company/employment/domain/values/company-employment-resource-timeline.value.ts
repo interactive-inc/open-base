@@ -1,8 +1,8 @@
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import type { EmploymentType } from "@/contexts/company/employment/domain/definitions/employment-type.definition"
-import type { ResourceRevisionInput } from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import { CompanyResourceEffectiveHistoryValue } from "@/contexts/company/ledger/domain/values/company-resource-effective-history.value"
-import { CompanyResourceValidationError } from "@/contexts/company/ledger/domain/errors"
+import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { CompanyResourceEffectiveHistoryValue } from "@/contexts/company/revision/domain/values/company-resource-effective-history.value"
+import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
 
 type StatusPeriod = Readonly<{
   startsOn: CalendarDate

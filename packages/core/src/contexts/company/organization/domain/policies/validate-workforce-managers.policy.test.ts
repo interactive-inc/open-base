@@ -1,9 +1,9 @@
 import { testLiteralId } from "@/lib/system/test/system-test-id.test-support"
 import { describe, expect, test } from "vitest"
 import { validateWorkforceManagers } from "@/contexts/company/organization/domain/policies/validate-workforce-managers.policy"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import type {
   OrgAssignmentPeriod,
   WorkforceLifecycleSchedule,

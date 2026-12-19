@@ -3,7 +3,7 @@ import {
   type OrganizationUnitReadPort,
   type OrganizationUnitSnapshotReadResult,
 } from "@/contexts/company/organization/domain/definitions/organization-change.definition"
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import { InvalidOrganizationLifecycleStateError } from "@/contexts/company/organization/domain/errors"
 import { WorkforceSnapshotChangedError } from "@/contexts/company/workforce/domain/errors"
 import { projectOrganizationUnitSnapshot } from "@/contexts/company/organization/lib/workforce/organization-unit-row.adapter"

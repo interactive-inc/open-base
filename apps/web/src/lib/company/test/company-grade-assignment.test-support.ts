@@ -1,8 +1,8 @@
 import { expect } from "vitest"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 export async function createCompanyGradeAssignmentTestContext() {
   const base = await createCompanyAssignmentResourceTestContext()
@@ -37,7 +37,7 @@ export async function createCompanyGradeAssignmentTestContext() {
     Number((await base.write([appointment, grade], expectedRevision, "grade:initial")).status),
   ).toBe(201)
   const read = async (date: string) => {
-    const snapshot = await new LedgerFixture({ database: base.database }).findMany({
+    const snapshot = await new RevisionFixture({ database: base.database }).findMany({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: ["grade-assignment"],
       effectiveOn: restoreCalendarDate(date),

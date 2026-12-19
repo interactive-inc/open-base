@@ -1,7 +1,7 @@
 /** /company/profile */
 import { CompanyProfileChangeRepository } from "@/contexts/company/workforce/infrastructure/repositories/company-profile-change.repository"
-import { openCompanyLedger } from "@/contexts/company/organization/interface/operations/open-company-ledger"
-import { openCompanyResources } from "@/contexts/company/ledger/interface/operations/open-company-resources"
+import { openCompanyRevisions } from "@/contexts/company/organization/interface/operations/open-company-revisions"
+import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
 import { resolveCompanyRecordedAt } from "@/lib/company/request-environment/resolve-company-recorded-at"
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
 import { CreateCompanyProfile } from "@/contexts/company/workforce/application/profile/create-company-profile"
@@ -10,11 +10,11 @@ import { UpdateCompanyProfile } from "@/contexts/company/workforce/application/p
 import {
   CompanyResourceValidationError,
   CompanySnapshotRevisionError,
-} from "@/contexts/company/ledger/domain/errors"
-import type { CompanyJsonObject } from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import { isCalendarDate } from "@/contexts/company/ledger/domain/definitions/is-calendar-date.definition"
-import { ResourceRevisionValue } from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+} from "@/contexts/company/kernel/domain/errors"
+import type { CompanyJsonObject } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
+import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import {
   CompanyAccessDeniedError,
   CompanyAuthenticationRequiredError,
@@ -285,7 +285,9 @@ export const POST = factory.createHandlers(
     }
     const applicationContext = {
       actor,
-      repository: new CompanyProfileChangeRepository({ append: openCompanyLedger({ database }) }),
+      repository: new CompanyProfileChangeRepository({
+        append: openCompanyRevisions({ database }),
+      }),
     }
     let operation: CreateCompanyProfile | UpdateCompanyProfile | DeleteCompanyProfile | null = null
     if (

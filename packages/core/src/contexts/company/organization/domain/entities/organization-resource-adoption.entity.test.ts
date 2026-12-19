@@ -2,11 +2,11 @@ import { expect, test } from "vitest"
 import { OrganizationResourceAdoptionEntity } from "@/contexts/company/organization/domain/entities/organization-resource-adoption.entity"
 import type { OrganizationResourceAdoptionInput } from "@/contexts/company/organization/domain/entities/organization-resource-adoption.entity"
 import { OrganizationResourceAdoptionSnapshotValue } from "@/contexts/company/organization/domain/values/organization-resource-adoption-snapshot.value"
-import { CompanyValidationError } from "@/contexts/company/ledger/domain/errors"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { deterministicCompanyId } from "@/contexts/company/ledger/domain/definitions/deterministic-company-id.definition"
-import { companyOperationId } from "@/contexts/company/ledger/domain/definitions/company-operation-id.definition"
-import { COMPANY_ROOT_ORGANIZATION_UNIT_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
+import { companyOperationId } from "@/contexts/company/kernel/domain/definitions/company-operation-id.definition"
+import { COMPANY_ROOT_ORGANIZATION_UNIT_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 async function adopt(
   isInitialization: boolean,

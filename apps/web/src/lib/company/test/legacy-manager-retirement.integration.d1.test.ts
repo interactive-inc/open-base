@@ -7,7 +7,7 @@ import { EmployeeLifecycleAdapter } from "@/contexts/company/organization/infras
 import { PersonnelActionPersistenceAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-persistence.adapter"
 import { PersonnelActionCompletionPreparationAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-completion-preparation.adapter"
 import { fingerprintPersonnelAction } from "@/contexts/company/personnel/domain/definitions/fingerprint-personnel-action.definition"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 
 async function fixture() {
   const base = await createCompanyAssignmentResourceTestContext()

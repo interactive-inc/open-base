@@ -2,7 +2,7 @@ import { findCompanyEmployeeProfileSnapshot } from "@/lib/company/operations/fin
 import { openCompanyEmployeeDirectory } from "@/contexts/company/workforce/interface/operations/open-company-employee-directory"
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
 import type { Context } from "@/bindings"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
 import { zAppAuthMe } from "@/api/http/company/response-schemas"
 import { InternalError, NotFoundError, UnauthorizedError } from "@/lib/http/errors"
 

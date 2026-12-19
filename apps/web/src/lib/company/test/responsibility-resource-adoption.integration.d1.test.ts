@@ -4,27 +4,27 @@ import { Hono } from "hono"
 import { hc } from "hono/client"
 import { z } from "zod"
 import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
 import {
   ResourceRevisionValue,
   type ResourceRevisionInput,
-} from "@/contexts/company/ledger/domain/values/resource-revision.value"
+} from "@/contexts/company/revision/domain/values/resource-revision.value"
 import { CompanyHTTPException } from "@/lib/company/errors"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import * as adoptions from "@/routes/company.responsibility-resource-adoptions"
 import { ResponsibilityResourceAdoptionSnapshotAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/responsibility-resource-adoption-snapshot.adapter"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
 import { CompanyGovernanceAuthorityResolutionAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-governance-authority-resolution.adapter"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-directory.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { prepareHistoricalCompanyResourceRevisionFixture } from "@/lib/company/test/historical-company-resource-revision.test-support"
 import { splitSqlStatements } from "@/lib/database/split-sql-statements"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
-import { deterministicCompanyId } from "@/contexts/company/ledger/domain/definitions/deterministic-company-id.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
 
 /** 期間と公開資源の ID は UUID の制約を満たす固定値にする。 */
 const fixtureIds = {
@@ -62,12 +62,12 @@ async function fixture(
     organizationHistory,
   )
   await base.initializeAssignment()
-  const repository = new LedgerFixture({ database: base.database })
+  const repository = new RevisionFixture({ database: base.database })
   const define = async (
     resources: ReadonlyArray<ResourceRevisionInput>,
     key: string = crypto.randomUUID(),
   ) => {
-    const change = LedgerChangeValue.create({
+    const change = CompanyChangeValue.create({
       commandId: key,
       expectedRevision: await base.companyRevision(),
       actorAccountId: base.creator.accountId,

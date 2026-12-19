@@ -12,7 +12,7 @@ import { iamRoleIdSchema } from "@/contexts/system/authorization/domain/schemas/
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { POST } from "@/routes/system.machine-sessions"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 import { alignHistoricalOrganizationIdentity } from "@/lib/company/test/align-historical-organization-identity.test-support"
 
 const schemaSql = readdirSync(COMPANY_TEST_MIGRATIONS_DIR)

@@ -9,9 +9,9 @@ import {
   CompanyUnexpectedError,
   CompanyConflictError,
   CompanyOperationError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import { z } from "zod"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 /** Company申請1件とSystem判断状態を、認可済みの表示recordへ合成する。 */
 async function findPersonnelActionRequest(

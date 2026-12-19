@@ -6,7 +6,7 @@ import {
   CompanyOperationError,
   CompanyUnavailableError,
   CompanyValidationError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
 import { OrganizationUnitReadAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
 

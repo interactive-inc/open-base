@@ -3,7 +3,7 @@ import type { WorkflowApproverMatch } from "@/contexts/company/organization/doma
 import type { WorkflowApproverSelector } from "@/contexts/company/organization/domain/definitions/company-procedure-workflow.definition"
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
 import { ResolveOrganizationalAuthorityCandidatesAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/resolve-organizational-authority-candidates.adapter"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 function toCompanyCriterion(selector: WorkflowApproverSelector): OrganizationalAuthorityCriterion {
   if (selector.type === "employee") {

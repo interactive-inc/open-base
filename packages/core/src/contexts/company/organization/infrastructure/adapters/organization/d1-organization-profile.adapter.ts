@@ -1,4 +1,4 @@
-import { isCompanyLocaleAndTimeZone } from "@/contexts/company/ledger/domain/definitions/is-company-locale-and-time-zone.definition"
+import { isCompanyLocaleAndTimeZone } from "@/contexts/company/kernel/domain/definitions/is-company-locale-and-time-zone.definition"
 import { z } from "zod"
 import { OrganizationProfileValue } from "@/contexts/company/organization/domain/values/organization-profile.value"
 import { lifecycleSha256 } from "@/contexts/company/workforce/domain/definitions/lifecycle-sha256.definition"

@@ -1,17 +1,17 @@
 import { captureMethod } from "@tests/capture-method"
-import { LedgerReaderAdapter } from "@/contexts/company/ledger/infrastructure/adapters/ledger-reader.adapter"
+import { CompanyRevisionReaderAdapter } from "@/contexts/company/revision/infrastructure/adapters/company-revision-reader.adapter"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { CompanyAssignmentResourceHistoryAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-assignment-resource-history.adapter"
 import { describe, expect, vi, test } from "vitest"
 import { z } from "zod"
 import { EmployeeLifecycleAdapter } from "@/contexts/company/organization/infrastructure/adapters/employee-lifecycle/employee-lifecycle.adapter"
 import type { PersonnelActionInput } from "@/contexts/company/personnel/domain/definitions/lifecycle-types.definition"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
 import { ResolveCanonicalOrganizationAuthorityAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/resolve-canonical-organization-authority.adapter"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const correctionEvidence = [
   { context: "company", kind: "confirmed-test-history", id: "assignment-correction", version: "1" },
@@ -327,10 +327,13 @@ describe("公開Assignmentと業務の所属期間", () => {
       employeeCode: "MANAGER-001",
       retirementOn: restoreCalendarDate("2030-06-30"),
     } satisfies PersonnelActionInput
-    const original = captureMethod(LedgerReaderAdapter.prototype, "findReportingRelationHistory")
+    const original = captureMethod(
+      CompanyRevisionReaderAdapter.prototype,
+      "findReportingRelationHistory",
+    )
     const intercepted = vi
-      .spyOn(LedgerReaderAdapter.prototype, "findReportingRelationHistory")
-      .mockImplementationOnce(async function (this: LedgerReaderAdapter, ...args) {
+      .spyOn(CompanyRevisionReaderAdapter.prototype, "findReportingRelationHistory")
+      .mockImplementationOnce(async function (this: CompanyRevisionReaderAdapter, ...args) {
         const history = await original(this, ...args)
         expect(
           Number(
@@ -404,7 +407,7 @@ describe("公開Assignmentと業務の所属期間", () => {
         (await f.write([relation], await f.companyRevision(), "reporting:employment-start")).status,
       ),
     ).toBe(201)
-    const snapshot = await new LedgerFixture({ database: f.database }).findMany({
+    const snapshot = await new RevisionFixture({ database: f.database }).findMany({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: ["employment", "collective-body-membership"],
     })
@@ -1082,7 +1085,7 @@ describe("公開Assignmentと業務の所属期間", () => {
     expect(await f.personnel(input, "reporting:cycle")).toBeInstanceOf(Error)
     expect(await f.persisted()).toEqual(before)
     const reader = vi
-      .spyOn(LedgerReaderAdapter.prototype, "findReportingRelationHistory")
+      .spyOn(CompanyRevisionReaderAdapter.prototype, "findReportingRelationHistory")
       .mockResolvedValue(new Error("injected reporting read failure"))
     try {
       expect(
@@ -1323,7 +1326,7 @@ describe("公開Assignmentと業務の所属期間", () => {
       .bind(source.attributes.employmentId)
       .first<{ revision: number; effective_from: string; attributes_json: string }>()
     if (employment === null) throw new Error("employment missing")
-    const change = LedgerChangeValue.create({
+    const change = CompanyChangeValue.create({
       commandId: "orphan-employment",
       expectedRevision: await f.companyRevision(),
       actorAccountId: f.creator.accountId,
@@ -1344,7 +1347,7 @@ describe("公開Assignmentと業務の所属期間", () => {
     })
     if (change instanceof Error) throw change
     const before = await f.persisted()
-    expect(await new LedgerFixture({ database: f.database }).write(change)).toMatchObject({
+    expect(await new RevisionFixture({ database: f.database }).write(change)).toMatchObject({
       kind: "invalid",
     })
     expect(await f.persisted()).toEqual(before)

@@ -1,4 +1,4 @@
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import { isExcludedDecisionParticipant } from "@/contexts/company/organization/domain/policies/is-excluded-decision-participant.policy"
 import { describe, expect, test } from "vitest"
 

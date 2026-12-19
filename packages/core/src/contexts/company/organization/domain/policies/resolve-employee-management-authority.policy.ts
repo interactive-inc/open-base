@@ -7,7 +7,7 @@ import { isEligibleWorkforceState } from "@/contexts/company/workforce/domain/po
 import { isInWorkforceManagementChain } from "@/contexts/company/organization/domain/policies/is-in-workforce-management-chain.policy"
 import { listWorkforceAssignments } from "@/contexts/company/workforce/domain/definitions/list-workforce-assignments.definition"
 import type { WorkforceStateAt } from "@/contexts/company/workforce/domain/policies/resolve-workforce-state.policy"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 /** 検証済みCompany snapshotだけから、actorの対象Employeeに対する管理範囲を解決する。 */
 export function resolveEmployeeManagementAuthority(props: {

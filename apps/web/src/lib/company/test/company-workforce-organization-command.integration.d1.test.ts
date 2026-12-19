@@ -1,18 +1,18 @@
 import { readSchemaSql } from "@/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, vi, test } from "vitest"
-import { deterministicCompanyId } from "@/contexts/company/ledger/domain/definitions/deterministic-company-id.definition"
+import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
 import { z } from "zod"
 import { createCompanyAuthorityEmploymentTestContext } from "@/lib/company/test/company-authority-employment.test-support"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
 import { CompanyOrganizationResourceProjectionAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-organization-resource-projection.adapter"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { splitSqlStatements } from "@/lib/database/split-sql-statements"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 async function fixture(type: "office-assignment" | "organizational-authority") {
   const f = await createCompanyAuthorityEmploymentTestContext(type)
-  const snapshot = await new LedgerFixture({ database: f.database }).findMany({
+  const snapshot = await new RevisionFixture({ database: f.database }).findMany({
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     types: ["employment"],
   })
@@ -107,7 +107,7 @@ test.each(["office-assignment", "organizational-authority"] as const)(
     ).toBe(201)
     expect(await f.publicAssignments("2030-07-31")).toHaveLength(1)
     expect(await f.publicAssignments("2030-08-01")).toEqual([])
-    const repository = new LedgerFixture({ database: f.database })
+    const repository = new RevisionFixture({ database: f.database })
     for (const [date, count] of [
       ["2030-07-31", 3],
       ["2030-08-01", 0],
@@ -251,7 +251,7 @@ test("公開commandを通らない雇用の直接短縮でも、所属を取り�
 
 test("人物・従業員・雇用を一つの会社版で確定し、後段の失敗では全体を取り消す", async () => {
   const f = await fixture("office-assignment")
-  const repository = new LedgerFixture({ database: f.database })
+  const repository = new RevisionFixture({ database: f.database })
   const snapshot = await repository.findMany({
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     types: ["person", "employee", "employment"],

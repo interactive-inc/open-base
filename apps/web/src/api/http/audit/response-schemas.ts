@@ -1,4 +1,4 @@
-import { zEmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id-validation.definition"
+import { zEmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id-validation.definition"
 import { z } from "zod"
 
 /** 監査イベント一覧の公開投影。 */

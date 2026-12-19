@@ -1,4 +1,4 @@
-import { CompanyValidationError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
 import { z } from "zod"
 
 const BASE64URL_PATTERN = /^[A-Za-z0-9_-]+$/u

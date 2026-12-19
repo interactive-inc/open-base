@@ -1,11 +1,11 @@
 /** /company/organization-changes */
 import { OrganizationChangeRepository } from "@/contexts/company/organization/infrastructure/repositories/organization-change.repository"
-import { openCompanyLedger } from "@/contexts/company/organization/interface/operations/open-company-ledger"
+import { openCompanyRevisions } from "@/contexts/company/organization/interface/operations/open-company-revisions"
 import { resolveCompanyRecordedAt } from "@/lib/company/request-environment/resolve-company-recorded-at"
 import { ApplyOrganizationChange } from "@/contexts/company/organization/application/organization/apply-organization-change"
-import type { CompanyJsonObject } from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import { companyResourceTypes } from "@/contexts/company/ledger/domain/catalogs/company-resource-type.catalog"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import type { CompanyJsonObject } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { companyResourceTypes } from "@/contexts/company/revision/domain/catalogs/company-resource-type.catalog"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import {
   CompanyAccessDeniedError,
   CompanyAuthenticationRequiredError,
@@ -412,7 +412,7 @@ export const POST = factory.createHandlers(
     const applyOrganizationChange = new ApplyOrganizationChange({
       actor,
       repository: new OrganizationChangeRepository({
-        append: openCompanyLedger({
+        append: openCompanyRevisions({
           database,
           writeGuard: context.var.companyResourceWriteGuard,
         }),

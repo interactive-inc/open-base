@@ -4,13 +4,13 @@ import { openCompanyAccountEmployeeLinksRead } from "@/contexts/company/profile/
 import { openEmployeeLifecycle } from "@/contexts/company/organization/interface/operations/open-employee-lifecycle"
 import { companyEmployeeProfileSql } from "@/contexts/company/workforce/interface/queries/company-employee-profile-sql"
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import type {
   WorkforceSnapshotReadPort,
   WorkforceSnapshotReadResult,
 } from "@/contexts/company/organization/domain/definitions/organization-change.definition"
 import { toWorkforceLifecycleSchedules } from "@/contexts/company/workforce/domain/policies/to-workforce-lifecycle-schedules.policy"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
 import type { WorkforceLifecycleSchedule } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
 import {
   attachOrganizationPeriods,
@@ -18,9 +18,9 @@ import {
   type OrgResponsibilityProjectionRow,
 } from "@/contexts/company/organization/interface/queries/attach-organization-periods"
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import { CompanyOperationError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
 import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 type EmployeeRow = Readonly<{
   id: EmployeeId

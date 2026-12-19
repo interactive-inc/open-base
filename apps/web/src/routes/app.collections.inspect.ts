@@ -1,10 +1,10 @@
-import { auditAppFailure } from "@/lib/apps/http/audit-app-failure"
+import { auditAppFailure } from "@/lib/collection/http/audit-app-failure"
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { prepareAppAccess } from "@/lib/apps/http/prepare-app-access"
+import { prepareAppAccess } from "@/lib/collection/http/prepare-app-access"
 import { inspectApp } from "@/contexts/app/collection/domain/definitions/inspect.definition"
 import { inspectApplication } from "@/contexts/app/collection/interface/queries/inspect-app"
 

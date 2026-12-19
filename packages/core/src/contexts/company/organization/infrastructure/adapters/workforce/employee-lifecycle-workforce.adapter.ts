@@ -5,7 +5,7 @@ import type {
 } from "@/contexts/company/workforce/domain/definitions/lifecycle-read.definition"
 import { toWorkforceLifecycleSchedules } from "@/contexts/company/workforce/domain/policies/to-workforce-lifecycle-schedules.policy"
 import type { WorkforceLifecycleSchedule } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import { EmployeeLifecycleAdapter } from "@/contexts/company/organization/infrastructure/adapters/employee-lifecycle/employee-lifecycle.adapter"
 import {
   attachOrganizationPeriods,
@@ -13,7 +13,7 @@ import {
   type OrgResponsibilityProjectionRow,
 } from "@/contexts/company/organization/interface/queries/attach-organization-periods"
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import { CompanyOperationError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
 
 type AssignmentRow = Omit<OrgAssignmentProjectionRow, "isVoid"> & Readonly<{ isVoid: number }>
 type ResponsibilityRow = Omit<OrgResponsibilityProjectionRow, "isVoid"> &

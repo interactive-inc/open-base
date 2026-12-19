@@ -10,7 +10,7 @@ import {
   CompanyConflictError,
   CompanyForbiddenError,
   CompanyOperationError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import { ProcedureDefinitionEntity } from "@/contexts/system/workflow/domain/entities/procedure-definition.entity"
 import { SystemProcedureRepository } from "@/contexts/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
 import { SystemD1ProposalAdapter } from "@/contexts/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"

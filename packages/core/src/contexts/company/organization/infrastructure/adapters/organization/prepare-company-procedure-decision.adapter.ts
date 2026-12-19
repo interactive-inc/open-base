@@ -2,13 +2,13 @@ import { openTaskApprovalGuard } from "@/contexts/system/workflow/interface/oper
 import { openSystemProposals } from "@/contexts/system/workflow/interface/operations/open-system-proposals"
 import { openCompanyEmployeeDirectory } from "@/contexts/company/workforce/interface/operations/open-company-employee-directory"
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import {
   CompanyConflictError,
   CompanyForbiddenError,
   CompanyUnexpectedError,
   CompanyOperationError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import { parseCompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/parse-company-procedure-decision.policy"
 import { CompanyAuthoritySnapshotGuardAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-authority-snapshot-guard.adapter"
 import { RevalidateCompanyProcedureAuthorityAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/revalidate-company-procedure-authority.adapter"

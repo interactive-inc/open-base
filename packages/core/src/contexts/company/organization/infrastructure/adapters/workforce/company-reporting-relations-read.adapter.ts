@@ -1,12 +1,12 @@
-import { openCompanyResources } from "@/contexts/company/ledger/interface/operations/open-company-resources"
+import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
 import type {
   CompanyReportingRelationsReadPort,
   CompanyReportingRelationsReadResult,
 } from "@/contexts/company/organization/domain/definitions/company-reporting-relations-read.definition"
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import type { OrganizationalAuthorityReportingRelationEvidence } from "@/contexts/company/organization/domain/definitions/organizational-authority.definition"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 type Context = D1Database
 

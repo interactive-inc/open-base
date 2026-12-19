@@ -4,9 +4,9 @@ import type {
   WorkforcePeriodVersion,
 } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
 import { InvalidWorkforceStateError } from "@/contexts/company/workforce/domain/errors"
-import { isOrgResponsibilityType } from "@/contexts/company/ledger/domain/definitions/org-responsibility-type.definition"
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
-import { isCalendarDate } from "@/contexts/company/ledger/domain/definitions/is-calendar-date.definition"
+import { isOrgResponsibilityType } from "@/contexts/company/kernel/domain/definitions/org-responsibility-type.definition"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
+import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
 import {
   employmentStatuses,
   type EmploymentStatus,
@@ -14,7 +14,7 @@ import {
 import type {
   EmployeeId,
   EmploymentId,
-} from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 export type WorkforceStateProps = Readonly<{
   employeeId: EmployeeId

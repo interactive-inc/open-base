@@ -1,5 +1,5 @@
 import type { ApplicationWorkflowStep } from "@/contexts/company/organization/domain/definitions/company-procedure-workflow.definition"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
 import { ResolveCompanyProcedureApproverMatchesAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/resolve-company-procedure-approver-matches.adapter"
 import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"

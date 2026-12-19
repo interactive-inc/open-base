@@ -2,7 +2,7 @@ import { CompanyPersonnelEventEntity } from "@/contexts/company/personnel/domain
 import {
   CompanyUnavailableError,
   CompanyValidationError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import { z } from "zod"
 
 const cursorSchema = z

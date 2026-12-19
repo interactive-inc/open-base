@@ -1,11 +1,11 @@
-import { ResourceRevisionValue } from "@/contexts/company/ledger/domain/values/resource-revision.value"
+import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
 import type { OrgResponsibilityPeriod } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
 import {
   type CompanyResponsibilitySource,
   CompanyResponsibilityResourceTimelineValue,
 } from "@/contexts/company/organization/domain/values/company-responsibility-resource-timeline.value"
-import { CompanyResourceValidationError } from "@/contexts/company/ledger/domain/errors"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 type Props = Readonly<{
   resourceId: string

@@ -1,14 +1,14 @@
-import { openCompanyResources } from "@/contexts/company/ledger/interface/operations/open-company-resources"
+import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
 import { readSchemaSql } from "@/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { z } from "zod"
 import { splitSqlStatements } from "@/lib/database/split-sql-statements"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
 import { CompanyGovernanceAuthorityResolutionAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-governance-authority-resolution.adapter"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 async function fixture(type: "responsibility-assignment" | "collective-body-membership") {
   const f = await createCompanyAssignmentResourceTestContext()
@@ -47,7 +47,7 @@ async function fixture(type: "responsibility-assignment" | "collective-body-memb
   expect(
     Number((await f.write([resource], await f.companyRevision(), "personal:create")).status),
   ).toBe(201)
-  const repository = new LedgerFixture({ database: f.database })
+  const repository = new RevisionFixture({ database: f.database })
   const resolve = async (date: string) => {
     const resolved = await new CompanyGovernanceAuthorityResolutionAdapter({
       repository,

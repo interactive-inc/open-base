@@ -1,9 +1,9 @@
 import { CompanyEmploymentMovementsValue } from "@/contexts/company/employment/domain/values/company-employment-movements.value"
-import type { ResourceRevisionInput } from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import { CompanySnapshotRevisionError } from "@/contexts/company/ledger/domain/errors"
+import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { CompanySnapshotRevisionError } from "@/contexts/company/kernel/domain/errors"
 import { z } from "zod"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const rowSchema = z.object({
   resource_id: z.string(),

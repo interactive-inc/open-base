@@ -1,11 +1,11 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
 import { expect, test } from "vitest"
 import { createCompanyEmployerTestContext } from "@/lib/company/test/company-employer.test-support"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 test("雇用主の未記録を保持し、同じ会社版の法人と雇用を原子的に接続する", async () => {
   const f = await createCompanyEmployerTestContext()
@@ -280,7 +280,7 @@ test("別会社の法人、閲覧だけの権限、古い会社版を雇用主�
       "INSERT INTO company_organizations(id, revision, created_at, updated_at) VALUES ('01900060-0000-7000-8000-12268fccf2cc', 0, 1, 1)",
     )
     .run()
-  const foreign = LedgerChangeValue.create({
+  const foreign = CompanyChangeValue.create({
     commandId: "employer:foreign",
     actorAccountId: f.creator.accountId,
     expectedRevision: 0,
@@ -296,7 +296,7 @@ test("別会社の法人、閲覧だけの権限、古い会社版を雇用主�
     ],
   })
   if (foreign instanceof Error) throw foreign
-  expect(await new LedgerFixture({ database: f.database }).write(foreign)).toMatchObject({
+  expect(await new RevisionFixture({ database: f.database }).write(foreign)).toMatchObject({
     kind: "applied",
   })
   const before = await f.persisted()

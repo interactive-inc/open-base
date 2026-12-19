@@ -1,15 +1,15 @@
-import { openCompanyResources } from "@/contexts/company/ledger/interface/operations/open-company-resources"
-import { openCompanyResourceJournal } from "@/contexts/company/ledger/interface/operations/open-company-resource-journal"
+import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
+import { openCompanyResourceJournal } from "@/contexts/company/revision/interface/operations/open-company-resource-journal"
 import type { OrganizationWorkforceChangeEntity } from "@/contexts/company/organization/domain/entities/organization-workforce-change.entity"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
 import {
   CompanyUnavailableError,
   CompanyValidationError,
   type CompanyOperationError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import { validateCompanyOrganizationChange } from "@/contexts/company/organization/domain/policies/company-organization.policy"
 import { drizzle } from "drizzle-orm/d1"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 type Context = D1Database
 
@@ -63,7 +63,7 @@ export class CompanyOrganizationResourceJournalAdapter {
           "organization_change_unavailable",
           { cause: current.cause },
         )
-      const command = LedgerChangeValue.create({
+      const command = CompanyChangeValue.create({
         commandId: `legacy-org:${change.operationId}`,
         expectedRevision: current.organizationRevision,
         actorAccountId: change.actorAccountId,

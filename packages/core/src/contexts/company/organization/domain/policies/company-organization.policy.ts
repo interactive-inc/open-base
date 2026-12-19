@@ -1,14 +1,14 @@
-import type { ReferencePeriod } from "@/contexts/company/ledger/domain/definitions/reference-period.definition"
+import type { ReferencePeriod } from "@/contexts/company/revision/domain/definitions/reference-period.definition"
 import { projectOrganizationUnit } from "@/contexts/company/organization/domain/policies/project-organization-unit.policy"
 import { periodsContainPeriod } from "@/contexts/company/workforce/domain/definitions/periods-contain-period.definition"
 import { CompanyReportingRelationTimelineValue } from "@/contexts/company/organization/domain/values/company-reporting-relation-timeline.value"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import { ResourceRevisionValue } from "@/contexts/company/ledger/domain/values/resource-revision.value"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
 import { OrganizationStructureValue } from "@/contexts/company/organization/domain/values/organization-structure.value"
-import { CompanyResourceValidationError } from "@/contexts/company/ledger/domain/errors"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { orgAssignmentTypes } from "@/contexts/company/workforce/domain/definitions/org-assignment-type.definition"
-import type { CompanyResourceType } from "@/contexts/company/ledger/domain/catalogs/company-resource-type.catalog"
+import type { CompanyResourceType } from "@/contexts/company/revision/domain/catalogs/company-resource-type.catalog"
 
 function hasContainingOrganizationUnit(
   resource: ResourceRevisionValue,
@@ -65,7 +65,7 @@ function activeResourcesOfType(
 /** Generic Company resourcesの変更後全体を、組織・配属・指揮命令・権限の横断規則で検証する。 */
 export function validateCompanyOrganizationChange(
   currentResources: ReadonlyArray<ResourceRevisionValue>,
-  change: LedgerChangeValue,
+  change: CompanyChangeValue,
   reportingHistory: ReadonlyArray<ResourceRevisionValue>,
   periods: readonly ReferencePeriod[] = [],
 ): CompanyResourceValidationError | null {

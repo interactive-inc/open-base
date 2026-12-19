@@ -4,7 +4,7 @@ import {
   type WorkforceSnapshotReadPort,
   type OrganizationUnitReadPort,
 } from "@/contexts/company/organization/domain/definitions/organization-change.definition"
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import type {
   OrganizationalAuthorityCriterion,
   OrganizationalAuthorityResolution,
@@ -14,7 +14,7 @@ import { resolveOrganizationalAuthority } from "@/contexts/company/organization/
 import type { WorkforceStateResolutionError } from "@/contexts/company/workforce/domain/errors"
 import { type OrganizationInvariantViolation } from "@/contexts/company/organization/domain/definitions/organization-invariant.definition"
 import type { WorkforceInvariantViolation } from "@/contexts/company/organization/domain/definitions/workforce-invariant.definition"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 export type ResolveOrganizationAuthorityResult =
   | Readonly<{ kind: "resolved"; resolution: OrganizationalAuthorityResolution }>

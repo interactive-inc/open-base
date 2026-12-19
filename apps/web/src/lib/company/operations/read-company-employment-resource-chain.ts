@@ -1,5 +1,5 @@
-import { openCompanyResources } from "@/contexts/company/ledger/interface/operations/open-company-resources"
-import { ResourceRevisionValue } from "@/contexts/company/ledger/domain/values/resource-revision.value"
+import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
+import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
 
 export type CompanyEmploymentResourceChain = Readonly<{
   organizationRevision: number

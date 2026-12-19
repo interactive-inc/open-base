@@ -1,19 +1,19 @@
 import { projectOrganizationUnit } from "@/contexts/company/organization/domain/policies/project-organization-unit.policy"
-import { companyOperationId } from "@/contexts/company/ledger/domain/definitions/company-operation-id.definition"
+import { companyOperationId } from "@/contexts/company/kernel/domain/definitions/company-operation-id.definition"
 import { CompanyResponsibilityResourceProjectionAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-responsibility-resource-projection.adapter"
 import { CompanyAssignmentResourceProjectionAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-assignment-resource-projection.adapter"
-import type { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
+import type { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
 import { OrganizationWorkforceChangeEntity } from "@/contexts/company/organization/domain/entities/organization-workforce-change.entity"
-import { CompanyResourceValidationError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
 import { OrganizationUnitReadAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
 import { OrganizationUnitChangeStatementAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/organization-unit-change-statement.adapter"
 import {
   OrganizationStructureValue,
   type OrganizationUnitPeriod,
 } from "@/contexts/company/organization/domain/values/organization-structure.value"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
 import { drizzle } from "drizzle-orm/d1"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 type Context = D1Database
 export type PreparedCompanyOrganizationProjection = Readonly<{
@@ -27,7 +27,7 @@ export class CompanyOrganizationResourceProjectionAdapter {
     Object.freeze(this)
   }
   async prepare(
-    change: LedgerChangeValue,
+    change: CompanyChangeValue,
     fingerprint: string,
   ): Promise<PreparedCompanyOrganizationProjection | Error> {
     const resources = change.resources.filter(

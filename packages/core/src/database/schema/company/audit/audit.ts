@@ -1,5 +1,5 @@
 import type { InferSelectModel } from "drizzle-orm"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 import { sql } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core"

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest"
 import { consolidateCompanyProcedureCandidates } from "@/contexts/company/organization/domain/policies/consolidate-company-procedure-candidates.policy"
 import type { WorkflowStepCandidateSnapshot } from "@/contexts/company/organization/domain/definitions/company-procedure-step-snapshot.definition"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
 import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 
 const primary: WorkflowStepCandidateSnapshot = {

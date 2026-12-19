@@ -3,8 +3,8 @@ import {
   COMPANY_PERMISSION_KEYS,
   type CompanyPermissionKey,
 } from "@/contexts/company/workforce/domain/catalogs/iam/company-permission-key.catalog"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 export const companyCapabilities = [
   "company:read",

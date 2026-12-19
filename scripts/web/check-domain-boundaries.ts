@@ -27,14 +27,22 @@ const dependencies: Record<string, readonly string[]> = {
     "system/workflow",
     "system/attachment",
   ],
-  "company/ledger": ["system/workflow"],
-  "company/audit": ["system/audit", "system/identity", "system/workflow", "company/ledger"],
-  "company/employment": ["system/workflow", "company/ledger"],
+  "company/kernel": [],
+  "company/revision": ["system/workflow", "company/kernel"],
+  "company/audit": [
+    "system/audit",
+    "system/identity",
+    "system/workflow",
+    "company/kernel",
+    "company/revision",
+  ],
+  "company/employment": ["system/workflow", "company/kernel", "company/revision"],
   "company/workforce": [
     "system/identity",
     "system/authorization",
     "system/workflow",
-    "company/ledger",
+    "company/kernel",
+    "company/revision",
     "company/employment",
   ],
   "company/profile": [
@@ -43,14 +51,16 @@ const dependencies: Record<string, readonly string[]> = {
     "system/authorization",
     "system/workflow",
     "system/attachment",
-    "company/ledger",
+    "company/kernel",
+    "company/revision",
     "company/workforce",
   ],
   "company/organization": [
     "system/identity",
     "system/workflow",
     "system/record",
-    "company/ledger",
+    "company/kernel",
+    "company/revision",
     "company/employment",
     "company/workforce",
     "company/profile",
@@ -60,7 +70,8 @@ const dependencies: Record<string, readonly string[]> = {
     "system/identity",
     "system/authorization",
     "system/workflow",
-    "company/ledger",
+    "company/kernel",
+    "company/revision",
     "company/employment",
     "company/workforce",
     "company/profile",
@@ -70,7 +81,8 @@ const dependencies: Record<string, readonly string[]> = {
     "system/identity",
     "system/authorization",
     "system/workflow",
-    "company/ledger",
+    "company/kernel",
+    "company/revision",
     "company/workforce",
     "company/organization",
   ],
@@ -94,7 +106,13 @@ const dependencies: Record<string, readonly string[]> = {
   "work/project": ["system/audit"],
   "work/task": ["system/audit", "system/identity", "system/workflow", "system/attachment"],
   "work/routine": [],
-  "app/collection": ["system/audit", "system/identity", "company/ledger", "company/workforce"],
+  "app/collection": [
+    "system/audit",
+    "system/identity",
+    "company/kernel",
+    "company/revision",
+    "company/workforce",
+  ],
 }
 // 文を準備するだけの公開操作。実行する側のインフラからのみ使う。
 const statements: Record<string, readonly string[]> = {
@@ -111,10 +129,10 @@ const statements: Record<string, readonly string[]> = {
     "database/statements/company/organization/assignment-changes",
     "database/statements/company/workforce/workforce-changes",
   ],
-  "company/profile": ["database/statements/company/ledger/journal-changes"],
+  "company/profile": ["database/statements/company/revision/journal-changes"],
   "company/workforce": [
     "database/statements/company/employment/employment-changes",
-    "database/statements/company/ledger/journal-changes",
+    "database/statements/company/revision/journal-changes",
     "database/statements/company/personnel/lifecycle-changes",
     "database/statements/company/profile/profile-changes",
   ],
@@ -134,7 +152,7 @@ function owner(path: string) {
 }
 // 業務の確定処理と履歴を同じバッチで保存する実装にだけ、文の準備を許す。
 const journalWriters = new Set([
-  "company/ledger/infrastructure/repositories/ledger-entry.repository.ts",
+  "company/revision/infrastructure/repositories/company-revision.repository.ts",
   "company/organization/infrastructure/adapters/organization/company-organization-resource-journal.adapter.ts",
   "company/organization/infrastructure/adapters/organization/initial-company-resource-journal.adapter.ts",
   "company/organization/infrastructure/repositories/organization/assignment-resource-adoption.repository.ts",
@@ -170,7 +188,7 @@ export function inspectDependencies(sourcePath: string, source: string) {
     const path = resolved.replace(/^contexts\//, "").replace(/\.[jt]sx?$/, "")
     if (
       builder &&
-      path !== "company/ledger/domain/definitions/company-organization-identity.definition"
+      path !== "company/kernel/domain/definitions/company-organization-identity.definition"
     ) {
       errors.push(file + " → " + fileName)
       continue
@@ -194,9 +212,9 @@ export function inspectDependencies(sourcePath: string, source: string) {
       continue
     }
     if (
-      (path === "company/ledger/interface/operations/open-ledger-entries" &&
-        file !== "company/organization/interface/operations/open-company-ledger.ts") ||
-      (path === "company/ledger/interface/operations/open-company-resource-journal" &&
+      (path === "company/revision/interface/operations/open-company-revision-repository" &&
+        file !== "company/organization/interface/operations/open-company-revisions.ts") ||
+      (path === "company/revision/interface/operations/open-company-resource-journal" &&
         !journalWriters.has(file))
     ) {
       errors.push(file + " → " + fileName)

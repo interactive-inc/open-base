@@ -8,8 +8,8 @@ import { SystemD1ProposalAdapter } from "@/contexts/system/workflow/infrastructu
 import { ApproveSystemTask } from "@/contexts/system/workflow/application/workflow/approve-system-task"
 import { SystemD1WorkflowAdapter } from "@/contexts/system/workflow/infrastructure/adapters/workflow/system-d1-workflow.adapter"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
 import { describe, expect, test } from "vitest"
 import { drizzle } from "drizzle-orm/d1"
@@ -18,7 +18,7 @@ import { RevalidateCompanyProcedureAuthorityAdapter } from "@/contexts/company/o
 import { CompanyAuthoritySnapshotGuardAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-authority-snapshot-guard.adapter"
 import type { ApplicationWorkflowStep } from "@/contexts/company/organization/domain/definitions/company-procedure-workflow.definition"
 import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 describe("Company Taskの判断時点の資格", () => {
   test("旧Account対応を撤去しても公開対応先の従業員変更を保存時に検知する", async () => {
@@ -69,7 +69,7 @@ describe("Company Taskの判断時点の資格", () => {
         timeZone: "Asia/Tokyo",
       })
       if (asOf instanceof Error) throw asOf
-      const repository = new LedgerFixture({ database })
+      const repository = new RevisionFixture({ database })
       const snapshot = await repository.findMany({
         organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
         types: ["employee"],
@@ -78,7 +78,7 @@ describe("Company Taskの判断時点の資格", () => {
       if (!snapshot.ok) throw new Error("employee snapshot unavailable")
       const employee = snapshot.resources[0]
       if (employee === undefined) throw new Error("employee missing")
-      const change = LedgerChangeValue.create({
+      const change = CompanyChangeValue.create({
         commandId: crypto.randomUUID(),
         expectedRevision: snapshot.organizationRevision,
         actorAccountId: fixture.actor.accountId,

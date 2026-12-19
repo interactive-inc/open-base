@@ -1,7 +1,7 @@
 import { employmentTypes } from "@/contexts/company/employment/domain/definitions/employment-type.definition"
 import { persistedEmploymentStatuses } from "@/contexts/company/employment/domain/definitions/employment-status.definition"
 import { employees } from "@/database/schema/company/workforce/employee"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import { sql } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 

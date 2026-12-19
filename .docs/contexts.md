@@ -29,7 +29,7 @@
 ### 基盤
 
 - system。identity、authorization、workflow、audit、attachment、notification、delivery、integration、record。誰がどの資格で操作し、何を判断し、どんな証跡を残したか。
-- company。organization、employment、workforce、personnel、profile、audit、revision。自社の人、雇用、所属、発令、判断資格。revisionは会社の資源の版、履歴、変更の記録を持つ。会社の監査は主体に従業員の情報を関連付ける。
+- company。organization、employment、workforce、personnel、profile、audit、revision、kernel。自社の人、雇用、所属、発令、判断資格。revisionは会社の資源の版、履歴、変更の記録を持ち、kernelは会社の全contextで共有する識別子、日付、組織の識別、エラーを持つ。会社の監査は主体に従業員の情報を関連付ける。
 
 ### 人と時間
 
@@ -70,16 +70,12 @@
 
 ### 旧名との対応
 
-コードは旧名のまま残っている箇所がある。改名は分類ごとに進め、終わったものから対応を消す。
+コードの置き場所、APIのパス、`apps/web/src/lib` の置き場所は新しい名前に移した。`apps/web/src/lib` は業務のcontextの名前（`review`、`project`、`task`、`routine`、`collection`）で置く。次の名前は、付与済みの設定や記録と結び付くため旧名のまま残っている。
 
-- `people` は `talent`。`reviews`、`meetings`、`surveys` は `review`、`meeting`、`survey`。
-- `directory` は `party`。`customers` は `counterparty`、`contacts` は `contact`。
-- `sales` は `commerce`。`opportunities`、`activities`、`quotations`、`orders` は `opportunity`、`activity`、`quotation`、`order`。予定の `contracts` も `commerce` に入る。
-- `operations` は `work`。`projects`、`tasks` は `project`、`task`。旧 `work` は `routine`。
-- `goals` は `goal`、`assets` は `asset`、`apps` は `app`。`inventory` は `equipment`、`bookings` は `booking`、`library` は `document`、`collections` は `collection`。
-- `attendance` の `shifts`、`schedules` は `shift`、`schedule`。`catalog` の `offerings` は `offering`。
-- `system` の `attachments`、`notifications`、`integrations`、`records` は `attachment`、`notification`、`integration`、`record`。
-- `company` の `profiles` は `profile`。`ledger` は中身ごとに分け、版、履歴、変更の記録は `revision`、業務の語を持たない日付などの定義は `lib`、従業員の識別子は `workforce` へ移す。
+- 機能のキー（`ENABLED_OPT_IN_APPS` の値）。`sales`、`assets`、`apps`、`customer`、`client-project`、`work-execution`、`performance-review`、`development`。
+- 権限のキー。`performance_review:`、`client_project:`、`work_execution:`、`apps:`、`article:`、`customer:`、`org:`、`iam:` など。初期の移行には、対応する機能の無い `year_end_adjustment:`、`thanks_redemption:`、`shift_swap:` も残っている。
+- CLIのコマンド名とMCPの道具の名前。`base tasks`、`base work`、`customer_records`、`article_records` など。
+- データベースの表の接頭辞。`performance_`、`client_`、`work_`、`customer_`、`article_`、`asset_` など。
 
 ## 取引先と提供物
 

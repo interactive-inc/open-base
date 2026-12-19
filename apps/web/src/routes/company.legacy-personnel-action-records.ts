@@ -1,12 +1,12 @@
-import { openCompanyResources } from "@/contexts/company/ledger/interface/operations/open-company-resources"
+import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
 import { canReadCompanyResource } from "@/lib/company/operations/company-resource-read-permission"
 import {
   CompanyResourceValidationError,
   CompanySnapshotRevisionError,
-} from "@/contexts/company/ledger/domain/errors"
-import { isCalendarDate } from "@/contexts/company/ledger/domain/definitions/is-calendar-date.definition"
-import { ResourceRevisionValue } from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+} from "@/contexts/company/kernel/domain/errors"
+import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
+import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import {
   CompanyAuthenticationRequiredError,
   CompanyDatabaseUnavailableError,

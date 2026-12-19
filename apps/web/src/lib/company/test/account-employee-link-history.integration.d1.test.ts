@@ -1,5 +1,5 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import type { ResourceRevisionInput } from "@/contexts/company/ledger/domain/values/resource-revision.value"
+import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
 import { describe, expect, test } from "vitest"
 import { Hono } from "hono"
 import { hc } from "hono/client"
@@ -7,15 +7,15 @@ import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-t
 import { AccountEmployeeLinkReadAdapter } from "@/contexts/company/profile/infrastructure/adapters/workforce/account-employee-link-read.adapter"
 import { CompanyEmployeeDirectoryReadAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
 import { OrganizationWorkforceSnapshotAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-workforce-snapshot.adapter"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
 import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { CompanyHTTPException } from "@/lib/company/errors"
 import * as links from "@/routes/company.account-employee-links"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 async function fixture() {
   const f = await createGovernanceTaskTestContext()
@@ -106,7 +106,7 @@ async function fixture() {
         ? { ...person, accountId: restoreWorkforceId("system_account", person.accountId) }
         : null,
     )
-    const published = await new LedgerFixture({ database: f.database }).findMany({
+    const published = await new RevisionFixture({ database: f.database }).findMany({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: ["account-employee-link"],
       ids: [resource.id],

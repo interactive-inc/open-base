@@ -1,3 +1,3 @@
-import type { CompanyLedgerStorage } from "@/contexts/company/organization/interface/operations/open-company-ledger"
+import type { CompanyRevisionStorage } from "@/contexts/company/organization/interface/operations/open-company-revisions"
 
-export type CompanyResourceWriteGuard = NonNullable<CompanyLedgerStorage["writeGuard"]>
+export type CompanyResourceWriteGuard = NonNullable<CompanyRevisionStorage["writeGuard"]>

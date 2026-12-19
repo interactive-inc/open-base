@@ -1,4 +1,4 @@
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 
 export function compareWorkforcePeriods(
   left: { startsOn: CalendarDate; periodId: string },

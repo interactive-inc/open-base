@@ -1,4 +1,4 @@
-import { CompanyNotFoundError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyNotFoundError } from "@/contexts/company/kernel/domain/errors"
 import { GradeAwardArchiveReadAdapter } from "@/contexts/company/workforce/infrastructure/adapters/definitions/grade-award-archive-read.adapter"
 import {
   CompanyAuthenticationRequiredError,
@@ -12,7 +12,7 @@ import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/c
 import { createFactory } from "hono/factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const factory = createFactory<CompanyHttpEnvironment>()
 

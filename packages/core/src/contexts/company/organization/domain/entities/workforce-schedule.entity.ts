@@ -4,8 +4,8 @@ import {
   type EmployeeProps,
 } from "@/contexts/company/workforce/domain/definitions/employee-snapshot.definition"
 import { WorkforceStateResolutionError } from "@/contexts/company/workforce/domain/errors"
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
-import { isCalendarDate } from "@/contexts/company/ledger/domain/definitions/is-calendar-date.definition"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
+import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
 import {
   employmentStatuses,
   type EmploymentStatus,
@@ -17,7 +17,7 @@ import {
 import {
   isOrgResponsibilityType,
   type OrgResponsibilityType,
-} from "@/contexts/company/ledger/domain/definitions/org-responsibility-type.definition"
+} from "@/contexts/company/kernel/domain/definitions/org-responsibility-type.definition"
 import type { WorkforceInvariantViolation } from "@/contexts/company/organization/domain/definitions/workforce-invariant.definition"
 import { WorkforceStateValue } from "@/contexts/company/workforce/domain/values/workforce-state.value"
 import type {
@@ -27,7 +27,7 @@ import type {
   PersonnelActionId,
   SystemAccountId,
   WorkforcePeriodId,
-} from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 /** revisionごとに追記される半開有効期間 [startsOn, endsOn)。 */
 export type WorkforcePeriodVersion = Readonly<{

@@ -5,7 +5,7 @@ import type {
 import { WorkforceInvariantViolationValue } from "@/contexts/company/organization/domain/values/workforce-invariant-violation.value"
 import { validateWorkforceLifecycleSchedule } from "@/contexts/company/organization/domain/policies/validate-workforce-lifecycle-schedule.policy"
 import { validateWorkforceManagers } from "@/contexts/company/organization/domain/policies/validate-workforce-managers.policy"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 export function validateWorkforceLifecycleSchedules(
   props: ValidateWorkforceLifecycleSchedulesProps,

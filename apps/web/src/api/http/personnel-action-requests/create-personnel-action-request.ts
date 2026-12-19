@@ -20,13 +20,13 @@ import {
   ValidationError,
 } from "@/lib/errors"
 import type { PersonnelActionInput } from "@/contexts/company/personnel/domain/definitions/lifecycle-types.definition"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import { fingerprintPersonnelAction } from "@/contexts/company/personnel/domain/definitions/fingerprint-personnel-action.definition"
 import { parseCompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/parse-company-procedure-decision.policy"
 import {
   CompanyOperationError,
   CompanyConflictError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import { GetLifecycleState } from "@/lib/company/operations/employee-lifecycle/get-lifecycle-state"
 import { createCompanySystemAuditEvent } from "@/lib/company/operations/create-company-system-audit-event"
 import { procedureKeySchema } from "@/contexts/system/workflow/domain/schemas/workflow/procedure-key.schema"
@@ -36,7 +36,7 @@ import type { SystemWorkflowWriter } from "@/contexts/system/workflow/domain/def
 import { openSystemWorkflow } from "@/contexts/system/workflow/interface/operations/open-system-workflow"
 import { openSystemProcedures } from "@/contexts/system/workflow/interface/operations/open-system-procedures"
 import { prepareSystemAuditEventAppend } from "@/contexts/system/audit/interface/operations/prepare-system-audit-event-append"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 export type CreatedPersonnelActionRequest = Readonly<{
   id: string

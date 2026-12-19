@@ -1,5 +1,5 @@
 import type { OrganizationWorkforceChangeEntity } from "@/contexts/company/organization/domain/entities/organization-workforce-change.entity"
-import { CompanyValidationError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
 import { CompanyOrganizationResourceJournalAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-organization-resource-journal.adapter"
 import { describe, expect, test } from "vitest"
 

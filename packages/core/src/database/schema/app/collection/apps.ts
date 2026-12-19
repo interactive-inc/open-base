@@ -13,7 +13,7 @@ import {
   index,
   uniqueIndex,
 } from "drizzle-orm/sqlite-core"
-import { companyOrganizations } from "@/database/schema/company/ledger/journal"
+import { companyOrganizations } from "@/database/schema/company/revision/journal"
 import { employees } from "@/database/schema/company/workforce/employee"
 import { systemAccounts } from "@/database/schema/system/identity/system-core"
 

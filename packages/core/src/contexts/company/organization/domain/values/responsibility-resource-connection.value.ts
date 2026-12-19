@@ -1,5 +1,5 @@
-import type { ResourceRevisionValue } from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import { CompanyValidationError } from "@/contexts/company/ledger/domain/errors"
+import type { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
 import type { OrgResponsibilityPeriod } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
 import {
   CompanyResponsibilityResourceTimelineValue,

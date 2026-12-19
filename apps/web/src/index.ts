@@ -77,13 +77,13 @@ export default {
 }
 async function scheduled(controller: ScheduledController, env: Environment) {
   if (controller.cron === "2-59/5 * * * *") {
-    const { monitorArchive } = await import("./lib/apps/flush-archive")
+    const { monitorArchive } = await import("./lib/collection/flush-archive")
     await monitorArchive(env, "verify")
     return
   }
   if (controller.cron === "*/5 * * * *") {
-    const { remindReviews } = await import("./lib/apps/notify-exception")
-    const { monitorArchive } = await import("./lib/apps/flush-archive")
+    const { remindReviews } = await import("./lib/collection/notify-exception")
+    const { monitorArchive } = await import("./lib/collection/flush-archive")
     await Promise.all([remindReviews(env), monitorArchive(env, "deliver")])
     return
   }

@@ -350,11 +350,14 @@ function inspectImports(file: string, text: string, owner: string | null, core: 
       const [, category, name, layer, part] = path.replace(/^@\/contexts\//, "@/").split("/")
       if (
         !core &&
-        (path === "@/contexts/company/ledger/interface/operations/open-ledger-entries" ||
-          path === "@/contexts/company/ledger/interface/operations/open-company-resource-journal" ||
+        (path ===
+          "@/contexts/company/revision/interface/operations/open-company-revision-repository" ||
           path ===
-            "@/contexts/company/ledger/infrastructure/adapters/core/company-resource-journal.adapter" ||
-          path === "@/contexts/company/ledger/infrastructure/repositories/ledger-entry.repository")
+            "@/contexts/company/revision/interface/operations/open-company-resource-journal" ||
+          path ===
+            "@/contexts/company/revision/infrastructure/adapters/core/company-resource-journal.adapter" ||
+          path ===
+            "@/contexts/company/revision/infrastructure/repositories/company-revision.repository")
       )
         deny("台帳への書き込みは業務の検証を通してください: " + ref)
       const target =

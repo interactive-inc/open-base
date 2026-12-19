@@ -1,6 +1,6 @@
 import { InitializeCompany } from "@/contexts/company/organization/application/organization/initialize-company"
 import { CompanyBootstrapRepository } from "@/contexts/company/organization/infrastructure/repositories/organization/company-bootstrap.repository"
-import { CompanyOperationError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
 import { toHttpException } from "@/lib/company/operations/to-http-exception"
 import {
   CompanyAuthenticationRequiredError,

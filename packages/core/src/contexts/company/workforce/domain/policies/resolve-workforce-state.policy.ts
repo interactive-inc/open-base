@@ -1,7 +1,7 @@
-import { periodContainsDate } from "@/contexts/company/ledger/domain/definitions/period-contains-date.definition"
+import { periodContainsDate } from "@/contexts/company/kernel/domain/definitions/period-contains-date.definition"
 import { compareWorkforcePeriods } from "@/contexts/company/workforce/domain/policies/compare-workforce-periods.policy"
 import { WorkforceStateResolutionError } from "@/contexts/company/workforce/domain/errors"
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import type {
   OrgAssignmentPeriod,
   OrgResponsibilityPeriod,
@@ -11,7 +11,7 @@ import type { EmploymentStatus } from "@/contexts/company/employment/domain/defi
 import type {
   EmployeeId,
   EmploymentId,
-} from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 export type WorkforceStateAt = Readonly<{
   employeeId: EmployeeId

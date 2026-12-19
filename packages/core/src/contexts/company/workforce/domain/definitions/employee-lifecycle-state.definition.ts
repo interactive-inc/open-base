@@ -4,7 +4,7 @@ import type {
   EmploymentId,
   OrganizationUnitId,
   WorkforcePeriodId,
-} from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 export type LifecycleAssignmentState = {
   periodId: WorkforcePeriodId

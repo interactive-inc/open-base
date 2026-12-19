@@ -2,16 +2,16 @@ import { readSchemaSql } from "@/lib/database/schema.test-support"
 import { expect, test } from "vitest"
 import { Hono } from "hono"
 import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import type { ResourceRevisionInput } from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
 import { GET as PEOPLE_GET } from "@/routes/company.people"
 import { GET as DEFINITIONS_GET } from "@/routes/company.definitions"
 import { CompanyHTTPException } from "@/lib/company/errors"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const schema = readSchemaSql("system-core.sql") + "\n" + readSchemaSql("company.sql")
 const organizationId: string = COMPANY_DEFAULT_ORGANIZATION_ID
@@ -20,7 +20,7 @@ const day = restoreCalendarDate("2026-01-01")
 /** HTTP の100件契約を実DBと同じパラメータ上限で検査する。 */
 async function fixture(type: "person" | "grade") {
   const database = await createLocalD1Database({ schema })
-  const repository = new LedgerFixture({ database })
+  const repository = new RevisionFixture({ database })
   const resources: ResourceRevisionInput[] = Array.from(
     { length: 100 },
     (_, index): ResourceRevisionInput => ({
@@ -41,7 +41,7 @@ async function fixture(type: "person" | "grade") {
     [0, resources],
     [1, [{ ...resources[0], id: `${type}:excluded` }]],
   ] as const) {
-    const command = LedgerChangeValue.create({
+    const command = CompanyChangeValue.create({
       resources: records,
       expectedRevision: revision,
       commandId: `read-limits:${revision}`,

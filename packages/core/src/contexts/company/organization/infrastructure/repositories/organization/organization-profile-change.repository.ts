@@ -1,5 +1,5 @@
 import { OrganizationReceiptsAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/organization-receipts.adapter"
-import { openCompanyResourceJournal } from "@/contexts/company/ledger/interface/operations/open-company-resource-journal"
+import { openCompanyResourceJournal } from "@/contexts/company/revision/interface/operations/open-company-resource-journal"
 import { z } from "zod"
 import type { OrganizationProfileChangeEntity } from "@/contexts/company/organization/domain/entities/organization-profile-change.entity"
 import {
@@ -7,7 +7,7 @@ import {
   CompanyUnavailableError,
   CompanyValidationError,
   type CompanyOperationError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import { D1OrganizationProfileAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/d1-organization-profile.adapter"
 import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
 import { lifecycleSha256 } from "@/contexts/company/workforce/domain/definitions/lifecycle-sha256.definition"

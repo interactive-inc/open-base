@@ -2,10 +2,10 @@ import { z } from "zod"
 import { zValidator } from "@hono/zod-validator"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { prepareSystemWorkContext } from "@/lib/tasks/work/prepare-system-work-context"
+import { prepareSystemWorkContext } from "@/lib/task/work/prepare-system-work-context"
 import { SystemWorkItemError } from "@/contexts/work/task/domain/errors"
-import { SystemWorkItemHttpError } from "@/lib/tasks/errors"
-import { systemWorkItemResponseSchema } from "@/lib/tasks/http/work-item-response-schemas"
+import { SystemWorkItemHttpError } from "@/lib/task/errors"
+import { systemWorkItemResponseSchema } from "@/lib/task/http/work-item-response-schemas"
 
 // @authorization service - 現在の参加者または管理者に作業の最新版を開示する
 export const GET = systemFactory.createHandlers(

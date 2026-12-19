@@ -21,7 +21,7 @@ import {
 } from "@/contexts/system/workflow/application/workflow/start-system-procedure"
 import { ApproveSystemTask } from "@/contexts/system/workflow/application/workflow/approve-system-task"
 import { SystemD1WorkflowAdapter } from "@/contexts/system/workflow/infrastructure/adapters/workflow/system-d1-workflow.adapter"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 test.each(["approver", "service"])(
   "record preservation revalidates Company approval independently of executor: %s",

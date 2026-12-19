@@ -6,8 +6,8 @@ import {
 import { OrganizationStructureValue } from "@/contexts/company/organization/domain/values/organization-structure.value"
 import { OrganizationChangeValidationError } from "@/contexts/company/organization/domain/errors"
 import { applyOrganizationWorkforceChange } from "@/contexts/company/organization/domain/policies/organization-workforce-change.policy"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import { describe, expect, test } from "vitest"
 
 const asOf = restoreCalendarDate("2026-01-01")

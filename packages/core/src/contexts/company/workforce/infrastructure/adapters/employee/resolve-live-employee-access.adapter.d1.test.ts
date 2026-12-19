@@ -1,9 +1,9 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { describe, expect, test } from "vitest"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
 import { ResolveLiveEmployeeAccessAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee/resolve-live-employee-access.adapter"
 import { createEmployeeEmploymentTestDatabase } from "@/contexts/company/employment/infrastructure/adapters/employee/lib/create-employee-employment-test-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const employeeId = restoreWorkforceId("employee", "employee:1")
 

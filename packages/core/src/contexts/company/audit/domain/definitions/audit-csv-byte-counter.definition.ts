@@ -1,5 +1,5 @@
 import type { AuditEventDetail } from "@/contexts/company/audit/domain/definitions/company-audit-event.definition"
-import { CompanyPayloadTooLargeError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyPayloadTooLargeError } from "@/contexts/company/kernel/domain/errors"
 import {
   AUDIT_CSV_HEADER,
   AUDIT_CSV_MAX_BYTES,

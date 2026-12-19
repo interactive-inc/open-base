@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest"
 import type { CompanyPermissionKey } from "@/contexts/company/workforce/domain/catalogs/iam/company-permission-key.catalog"
-import type { CompanyResourceType } from "@/contexts/company/ledger/domain/catalogs/company-resource-type.catalog"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import type { CompanyResourceType } from "@/contexts/company/revision/domain/catalogs/company-resource-type.catalog"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 import { canWriteCompanyDefinitions } from "@/contexts/company/workforce/domain/policies/can-write-company-definitions.policy"
 import {
   CompanyActorValue,

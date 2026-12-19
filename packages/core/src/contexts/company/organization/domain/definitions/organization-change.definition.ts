@@ -1,4 +1,4 @@
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import type {
   OrganizationUnitPeriod,
   OrganizationUnitSnapshot,
@@ -11,7 +11,7 @@ import type {
 import type {
   OrganizationUnitId,
   PersonnelActionId,
-} from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import type { OrganizationChangeValidationError } from "@/contexts/company/organization/domain/errors"
 
 export type OrganizationUnitIdentity = Readonly<{

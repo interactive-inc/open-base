@@ -1,6 +1,6 @@
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
 import type { WorkforcePeriodVersion } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
-import type { OrganizationUnitId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { OrganizationUnitId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 export const organizationUnitKinds = ["COMPANY", "DIVISION", "DEPARTMENT", "TEAM", "OTHER"] as const
 

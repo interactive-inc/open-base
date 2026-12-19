@@ -1,12 +1,12 @@
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 /** 従業員codeは投影tableではなく公開Company変更として準備する。 */
 export async function createProcedureCandidatesTestContext() {
   const fixture = await createGovernanceTaskTestContext()
-  const snapshot = await new LedgerFixture({ database: fixture.database }).findMany({
+  const snapshot = await new RevisionFixture({ database: fixture.database }).findMany({
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     types: ["employee"],
   })

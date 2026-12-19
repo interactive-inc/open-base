@@ -2,7 +2,7 @@ import {
   CompanyPersonnelEventEntity,
   type CompanyEmploymentEffect,
 } from "@/contexts/company/personnel/domain/entities/company-personnel-event.entity"
-import { CompanyUnavailableError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyUnavailableError } from "@/contexts/company/kernel/domain/errors"
 
 type Context = Readonly<{ env: Readonly<{ DB: D1Database }> }>
 type Row = Readonly<{

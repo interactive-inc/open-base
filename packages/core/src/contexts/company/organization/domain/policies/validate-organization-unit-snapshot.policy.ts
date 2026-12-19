@@ -1,5 +1,5 @@
 import { OrganizationInvariantViolationValue } from "@/contexts/company/organization/domain/values/organization-invariant-violation.value"
-import { isCalendarDate } from "@/contexts/company/ledger/domain/definitions/is-calendar-date.definition"
+import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
 import { listActiveOrganizationUnitPeriods } from "@/contexts/company/organization/domain/definitions/list-active-organization-unit-periods.definition"
 import { listOrganizationUnitBoundaryDates } from "@/contexts/company/organization/domain/definitions/list-organization-unit-boundary-dates.definition"
 import { organizationUnitHierarchyHasCycleAt } from "@/contexts/company/organization/domain/policies/organization-unit-hierarchy-has-cycle-at.policy"

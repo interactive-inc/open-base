@@ -2,12 +2,12 @@ import { organizationUnits } from "@/database/schema/company/organization/organi
 import { sql } from "drizzle-orm"
 import { check, foreignKey, integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core"
 import { systemAccounts } from "@/database/schema/system/identity/system-core"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 import {
   companyOrganizations,
   companyResourceHeads,
   companyCommandReceipts,
-} from "@/database/schema/company/ledger/journal"
+} from "@/database/schema/company/revision/journal"
 
 export const companyOrganizationResourceBindings = sqliteTable(
   "company_organization_resource_bindings",

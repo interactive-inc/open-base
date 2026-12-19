@@ -2,7 +2,7 @@ import { RegisterEmployee } from "@/api/http/employees/register-employee"
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/verify-bearer"
 import { ApplicationError } from "@/lib/errors"
-import { CompanyOperationError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
 import {
   resolvePersonnelActionInput,
   wirePersonnelActionInputSchema,

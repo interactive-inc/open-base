@@ -1,4 +1,4 @@
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 /** 会社の初期構築と基本情報更新の再送照合用に、同じバッチへ記録する。 */
 export class OrganizationReceiptsAdapter {

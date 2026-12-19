@@ -1,4 +1,4 @@
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 /** 移行の参照と保存直前の照合で、同じ行・列・順序を使用する。 */
 export function employeeResourceAdoptionSnapshotSql(

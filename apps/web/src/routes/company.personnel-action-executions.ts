@@ -1,5 +1,5 @@
 /** /company/personnel-action-executions */
-import { CompanyOperationError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
 import { EmployeeRepository } from "@/contexts/company/workforce/infrastructure/repositories/employee/employee.repository"
 import {
   CompanyAccessDeniedError,
@@ -22,7 +22,7 @@ import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/c
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 import { prepareSystemHumanOperationAuthorization } from "@/contexts/system/authorization/interface/operations/prepare-system-human-operation-authorization"
 import { SystemMachineOperationAuthorizationAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-machine-operation-authorization.adapter"
 

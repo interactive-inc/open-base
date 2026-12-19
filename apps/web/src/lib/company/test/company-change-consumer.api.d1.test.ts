@@ -3,10 +3,10 @@ import { expect, test } from "vitest"
 import { Hono } from "hono"
 import { z } from "zod"
 import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import type { ResourceRevisionInput } from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
 import { CompanyHTTPException } from "@/lib/company/errors"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
@@ -17,7 +17,7 @@ import { GET as employments } from "@/routes/company.employments"
 import { GET as profile } from "@/routes/company.profile"
 import { GET as organizationSnapshots } from "@/routes/company.organization-snapshots"
 import { GET as definitions } from "@/routes/company.definitions"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const resourceSchema = z.object({
   id: z.string(),
@@ -71,7 +71,7 @@ async function fixture() {
   const database = await createLocalD1Database({
     schema: readSchemaSql("system-core.sql") + "\n" + readSchemaSql("company.sql"),
   })
-  const repository = new LedgerFixture({ database })
+  const repository = new RevisionFixture({ database })
   const app = new Hono<CompanyHttpEnvironment>()
   app.use("*", async (context, next) => {
     context.set(
@@ -99,7 +99,7 @@ async function fixture() {
   app.get("/definitions", ...definitions)
   return {
     async write(revision: number, resources: ResourceRevisionInput[]) {
-      const command = LedgerChangeValue.create({
+      const command = CompanyChangeValue.create({
         commandId: `consumer:${revision}`,
         expectedRevision: revision - 1,
         actorAccountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",

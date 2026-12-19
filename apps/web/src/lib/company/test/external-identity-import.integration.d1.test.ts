@@ -1,12 +1,12 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { describe, expect, vi, test } from "vitest"
 import { createExternalIdentityImportTestContext } from "@/lib/company/test/external-identity-import.test-support"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import type { ExternalIdentityImportInput } from "@/contexts/company/profile/domain/entities/external-identity-import.entity"
 import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 import { CompanyAccountEmployeeLinksReadAdapter } from "@/contexts/company/profile/infrastructure/adapters/workforce/company-account-employee-links-read.adapter"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 import { ApplyExternalIdentities } from "@/contexts/company/profile/application/external-identities/apply-external-identities"
 import { ExternalIdentityImportRepository } from "@/contexts/company/profile/infrastructure/repositories/external-identities/external-identity-import.repository"
 import { SystemIdentityAttachmentAdapter } from "@/contexts/system/attachment/infrastructure/adapters/identity/system-identity-attachment.adapter"
@@ -584,7 +584,7 @@ describe("外部identityとCompany正本の同期", () => {
       organizationRevision: c.input.expectedRevision + 1,
       replayed: false,
     })
-    const resources = await new LedgerFixture({ database: c.database }).findMany({
+    const resources = await new RevisionFixture({ database: c.database }).findMany({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: ["person", "employee", "employment"],
       effectiveOn: restoreCalendarDate("2026-01-01"),
@@ -681,7 +681,7 @@ describe("外部identityとCompany正本の同期", () => {
         .prepare("SELECT email FROM system_identity_profiles")
         .first<Record<string, unknown>>(),
     ).toEqual({ email: "updated@example.com" })
-    const resources = await new LedgerFixture({ database: c.database }).findMany({
+    const resources = await new RevisionFixture({ database: c.database }).findMany({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: ["person"],
     })

@@ -4,19 +4,19 @@ import { type ExecutionAuthorizationSnapshot } from "@/contexts/system/workflow/
 import { openAuthorizedExecution } from "@/contexts/system/workflow/interface/operations/open-authorized-execution"
 import { isMachineAuthorizationRejected } from "@/contexts/system/authorization/interface/operations/is-machine-authorization-rejected"
 import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
-import { openCompanyResources } from "@/contexts/company/ledger/interface/operations/open-company-resources"
+import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
 import { abortWhenPreviousStatementChangedNoRows } from "@/lib/database/abort-when-previous-statement-changed-no-rows"
 import { isEmploymentEmployerReferenceInvalid } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/lib/is-employment-employer-reference-invalid"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { validatePersonnelPositionReference } from "@/contexts/company/personnel/domain/policies/validate-personnel-position-reference.policy"
 import { toWorkforceResponsibilityType } from "@/contexts/company/workforce/domain/definitions/to-workforce-responsibility-type.definition"
 import type { PersonnelActionPersistenceProps } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/lib/personnel-action-persistence-props"
 import { createCompanySystemAuditEvent } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/lib/create-company-system-audit-event"
-import { containsDate } from "@/contexts/company/ledger/domain/definitions/contains-date.definition"
+import { containsDate } from "@/contexts/company/kernel/domain/definitions/contains-date.definition"
 import type {
   LifecycleSchedule,
   LifecycleVersionMutation,
-} from "@/contexts/company/ledger/domain/definitions/lifecycle-schedule.definition"
+} from "@/contexts/company/kernel/domain/definitions/lifecycle-schedule.definition"
 import type { PersonnelActionProjection } from "@/contexts/company/personnel/domain/policies/project-personnel-action.policy"
 import { stableLifecycleJson } from "@/contexts/company/personnel/domain/definitions/stable-lifecycle-json.definition"
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
@@ -28,11 +28,11 @@ import {
   CompanyForbiddenError,
   CompanyOperationError,
   CompanyUnexpectedError,
-} from "@/contexts/company/ledger/domain/errors"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+} from "@/contexts/company/kernel/domain/errors"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import type { ProposalDigest } from "@/contexts/system/workflow/domain/schemas/workflow/system-case-reference.schema"
 import { CompanyPersonnelResourceJournalAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/company-personnel-resource-journal.adapter"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 import { isSystemHumanOperationAuthorizationRejected } from "@/contexts/system/authorization/interface/operations/is-system-human-operation-authorization-rejected"
 
 type CurrentLifecycleProjection = {

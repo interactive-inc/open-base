@@ -1,4 +1,4 @@
-import type { LifecyclePeriodBase } from "@/contexts/company/ledger/domain/definitions/lifecycle-schedule.definition"
+import type { LifecyclePeriodBase } from "@/contexts/company/kernel/domain/definitions/lifecycle-schedule.definition"
 
 /**
  * periodId ごとに最新リビジョンだけを残し、void を除いて開始日・periodId 順に並べる。

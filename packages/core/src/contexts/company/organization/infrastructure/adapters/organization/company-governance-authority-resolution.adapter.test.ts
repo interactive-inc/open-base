@@ -4,9 +4,9 @@ import { CompanyGovernanceAuthorityResolutionAdapter } from "@/contexts/company/
 import {
   ResourceRevisionValue,
   type CompanyJsonObject,
-} from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+} from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const asOf = restoreCalendarDate("2030-01-01")
 function resource(type: ResourceRevisionValue["type"], id: string, attributes: CompanyJsonObject) {

@@ -7,13 +7,13 @@ import { CreateReviewSheet } from "@/contexts/talent/review/application/create-r
 import { ReviewSheetRepository } from "@/contexts/talent/review/infrastructure/repositories/review-sheet.repository"
 import { ReviewCycleRepository } from "@/contexts/talent/review/infrastructure/repositories/review-cycle.repository"
 import { ReviewAccessAdapter } from "@/contexts/talent/review/infrastructure/adapters/review-access.adapter"
-import { createReviewSheetSchema } from "@/lib/reviews/http/review-input.schema"
+import { createReviewSheetSchema } from "@/lib/review/http/review-input.schema"
 import {
   reviewContext,
   reviewCommand,
   reviewResult,
   reviewPaginationSchema,
-} from "@/lib/reviews/http/review-runtime"
+} from "@/lib/review/http/review-runtime"
 
 const factory = createFactory<HonoEnv>()
 // @authorization owner - 通常は本人だけを一覧し、全社の閲覧には別の権限を要求する

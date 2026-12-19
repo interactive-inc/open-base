@@ -1,13 +1,13 @@
-import { openCompanyResources } from "@/contexts/company/ledger/interface/operations/open-company-resources"
+import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { createCompanyAuthorityEmploymentTestContext } from "@/lib/company/test/company-authority-employment.test-support"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
 import { z } from "zod"
 import type { PersonnelActionInput } from "@/contexts/company/personnel/domain/definitions/lifecycle-types.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 test.each(["office-assignment", "organizational-authority"] as const)(
   "退職は雇用に結び付く%sを終了し、過去の任用を保持する",
@@ -23,7 +23,7 @@ test.each(["office-assignment", "organizational-authority"] as const)(
     )
     expect(retired).toMatchObject({ replayed: false })
     if (retired instanceof Error) throw retired
-    const repository = new LedgerFixture({ database: f.database })
+    const repository = new RevisionFixture({ database: f.database })
     for (const [date, count] of [
       ["2030-06-30", 1],
       ["2030-07-01", 0],
@@ -101,7 +101,7 @@ test.each(["office-assignment", "organizational-authority"] as const)(
   "公開APIは%sを残す雇用・所属の短縮を拒否し、同時終了を受け付ける",
   async (type) => {
     const f = await createCompanyAuthorityEmploymentTestContext(type)
-    const repository = new LedgerFixture({ database: f.database })
+    const repository = new RevisionFixture({ database: f.database })
     const snapshot = await repository.findMany({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: ["employment"],
@@ -127,7 +127,7 @@ test.each(["office-assignment", "organizational-authority"] as const)(
         })
         .parse(employment.attributes),
     }
-    const futureEnd = LedgerChangeValue.create({
+    const futureEnd = CompanyChangeValue.create({
       commandId: "authority:future-end",
       expectedRevision: await f.companyRevision(),
       actorAccountId: f.creator.accountId,
@@ -240,7 +240,7 @@ test.each(["office-assignment", "organizational-authority"] as const)(
       ).toBe(201)
     }
     const saved = await f.persisted()
-    const invalid = LedgerChangeValue.create({
+    const invalid = CompanyChangeValue.create({
       commandId: "authority:reopen-after-end",
       expectedRevision: await f.companyRevision(),
       actorAccountId: f.creator.accountId,
@@ -281,7 +281,7 @@ test.each(["office-assignment", "organizational-authority"] as const)(
     await execSql(f.database, "DROP TRIGGER reject_authority_exit")
     const retired = await f.personnel(retirement, "authority:failed-exit")
     if (retired instanceof Error) throw retired
-    const repository = new LedgerFixture({ database: f.database })
+    const repository = new RevisionFixture({ database: f.database })
     const history = await openCompanyResources({
       database: f.database,
     }).findEmploymentDependentHistory(COMPANY_DEFAULT_ORGANIZATION_ID, await f.companyRevision())
@@ -291,7 +291,7 @@ test.each(["office-assignment", "organizational-authority"] as const)(
       .toSorted((left, right) => left.revision - right.revision)
       .at(-1)
     if (head === undefined) throw new Error("appointment history missing")
-    const edit = LedgerChangeValue.create({
+    const edit = CompanyChangeValue.create({
       commandId: "authority:manual-exit-edit",
       expectedRevision: await f.companyRevision(),
       actorAccountId: f.creator.accountId,

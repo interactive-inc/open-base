@@ -1,8 +1,8 @@
 import { z } from "zod"
 import { organizationProfileVersionSchema } from "@/contexts/company/organization/domain/definitions/organization-profile-version.definition"
-import { CompanyValidationError } from "@/contexts/company/ledger/domain/errors"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 
 const schema = z
   .object({
@@ -60,7 +60,7 @@ export class OrganizationProfileChangeEntity {
   }
   toResourceChange() {
     const input = this.props
-    return LedgerChangeValue.create({
+    return CompanyChangeValue.create({
       commandId: input.commandId,
       actorAccountId: input.actorAccountId,
       expectedRevision: input.version.organizationRevision,

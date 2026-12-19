@@ -1,8 +1,8 @@
 /** /company/my-profile */
-import { openCompanyLedger } from "@/contexts/company/organization/interface/operations/open-company-ledger"
-import { isCanonicalEmployeeText } from "@/contexts/company/ledger/domain/definitions/is-canonical-employee-text.definition"
+import { openCompanyRevisions } from "@/contexts/company/organization/interface/operations/open-company-revisions"
+import { isCanonicalEmployeeText } from "@/contexts/company/kernel/domain/definitions/is-canonical-employee-text.definition"
 import { UpdateEmployeePhone } from "@/contexts/company/workforce/application/employees/update-employee-phone"
-import { CompanyOperationError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
 import { EmployeeProfileRepository } from "@/contexts/company/workforce/infrastructure/repositories/employee/employee-profile.repository"
 import { EmployeeProfileSnapshotAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee/employee-profile-snapshot.adapter"
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
@@ -21,7 +21,7 @@ import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/c
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const factory = createFactory<CompanyHttpEnvironment>()
 
@@ -111,7 +111,7 @@ export const PUT = factory.createHandlers(
     const result = await new UpdateEmployeePhone({
       actor,
       repository: new EmployeeProfileRepository({
-        append: openCompanyLedger({ database: context.env.DB }),
+        append: openCompanyRevisions({ database: context.env.DB }),
         env: { DB: context.env.DB, COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE },
       }),
       now: context.var.companyClock?.() ?? new Date(),

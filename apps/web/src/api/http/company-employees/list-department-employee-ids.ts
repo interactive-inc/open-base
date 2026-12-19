@@ -1,5 +1,5 @@
 import { readCompanyCanonicalOrganizationState } from "@/lib/company/operations/read-company-canonical-organization-state"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import type { Context } from "@/bindings"
 
 export type Props = {

@@ -1,11 +1,11 @@
 import { profileChanges } from "@/database/statements/company/profile/profile-changes"
 import { openCompanyEmploymentResourceProjection } from "@/contexts/company/employment/interface/operations/open-company-employment-resource-projection"
-import { isCanonicalEmployeeText } from "@/contexts/company/ledger/domain/definitions/is-canonical-employee-text.definition"
-import type { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import type { ResourceRevisionValue } from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import { CompanyResourceValidationError } from "@/contexts/company/ledger/domain/errors"
+import { isCanonicalEmployeeText } from "@/contexts/company/kernel/domain/definitions/is-canonical-employee-text.definition"
+import type { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import type { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
 import { abortWhenPreviousStatementChangedNoRows } from "@/lib/database/abort-when-previous-statement-changed-no-rows"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 type Context = D1Database
 
@@ -16,7 +16,7 @@ export class CompanyWorkforceResourceProjectionAdapter {
   }
 
   async prepare(
-    change: LedgerChangeValue,
+    change: CompanyChangeValue,
     fingerprint: string,
     recordedBy?: Readonly<{
       actionId: string
@@ -84,7 +84,7 @@ export class CompanyWorkforceResourceProjectionAdapter {
    * 新しい従業員の binding は改訂番号 0 で作る。
    */
   async prepareIdentity(
-    change: LedgerChangeValue,
+    change: CompanyChangeValue,
   ): Promise<ReadonlyArray<D1PreparedStatement> | Error> {
     const statements: D1PreparedStatement[] = []
 
@@ -145,7 +145,7 @@ export class CompanyWorkforceResourceProjectionAdapter {
    * 別の相手と対応済みなら、推測で上書きせずbatch全体を中断する。終了と取消は対応表へ反映しない。
    */
   private accountEmployeeLinkStatements(
-    change: LedgerChangeValue,
+    change: CompanyChangeValue,
   ): ReadonlyArray<D1PreparedStatement> | Error {
     const statements: D1PreparedStatement[] = []
     const finalLinks = new Map<string, ResourceRevisionValue>()

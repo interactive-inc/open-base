@@ -1,19 +1,19 @@
-import { openCompanyResourceJournal } from "@/contexts/company/ledger/interface/operations/open-company-resource-journal"
+import { openCompanyResourceJournal } from "@/contexts/company/revision/interface/operations/open-company-resource-journal"
 import { CompanyResponsibilityJournalAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-responsibility-journal.adapter"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
 import { restoreOrgResponsibilityType } from "@/contexts/company/workforce/domain/definitions/restore-org-responsibility-type.definition"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import type { ResourceRevisionInput } from "@/contexts/company/ledger/domain/values/resource-revision.value"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
 import type { CompanyBootstrapEntity } from "@/contexts/company/organization/domain/entities/company-bootstrap.entity"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
 import type { OrganizationResourceAdoptionSnapshotValue } from "@/contexts/company/organization/domain/values/organization-resource-adoption-snapshot.value"
 import {
   CompanyConflictError,
   CompanyValidationError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import { drizzle } from "drizzle-orm/d1"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
-import { deterministicCompanyId } from "@/contexts/company/ledger/domain/definitions/deterministic-company-id.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
 
 type Context = D1Database
 
@@ -64,7 +64,7 @@ export class InitialCompanyResourceJournalAdapter {
         parentOrganizationUnitId: root.parentOrganizationUnitId,
       },
     }
-    const initial = LedgerChangeValue.create({
+    const initial = CompanyChangeValue.create({
       commandId: `bootstrap-root:${write.commandId}`,
       expectedRevision: 0,
       actorAccountId: write.accountId,
@@ -127,7 +127,7 @@ export class InitialCompanyResourceJournalAdapter {
       })),
     })
     if (responsibilities instanceof Error) return responsibilities
-    const final = LedgerChangeValue.create({
+    const final = CompanyChangeValue.create({
       commandId: `bootstrap-company:${write.commandId}`,
       expectedRevision: 2,
       actorAccountId: write.accountId,

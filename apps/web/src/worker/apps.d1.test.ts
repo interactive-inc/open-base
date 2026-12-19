@@ -3,11 +3,11 @@ import { readFile as readLocalFile } from "node:fs/promises"
 import { AgentGrantRepository } from "@/contexts/app/collection/infrastructure/repositories/agent-grant.repository"
 import { appCommand } from "@/contexts/app/collection/domain/definitions/command.definition"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
-import { remindReviews } from "@/lib/apps/notify-exception"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
+import { remindReviews } from "@/lib/collection/notify-exception"
 import { AuditArchiveAdapter } from "@/contexts/app/collection/infrastructure/adapters/audit-archive.adapter"
 import { receiveAudit } from "./audit-archive"
-import { archivePort, flushArchive, monitorArchive } from "@/lib/apps/flush-archive"
+import { archivePort, flushArchive, monitorArchive } from "@/lib/collection/flush-archive"
 import { SystemPrincipalSecretService } from "@/contexts/system/identity/lib/auth/system-principal-secret-service"
 import { z } from "zod"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
@@ -38,7 +38,7 @@ async function setup(withTeams = false) {
   const key = await createSystemIdentityTestKey()
   const teams = withTeams ? await createCompanyAssignmentResourceTestContext(DB) : null
   const { people, write, resources } = teams
-    ? { ...teams, write: teams.writeLedger }
+    ? { ...teams, write: teams.writeRevision }
     : await createGovernanceTaskTestContext(DB)
   const admin = people[0]!
   const member = people[1]!
@@ -852,7 +852,7 @@ test("緊急閲覧は通知・受領・再認証を要求し、一人一回に�
 test("同姓同名の借り手を改名・兼務・異動後も従業員IDで区別する", async () => {
   const { DB, admin, member, observer, change, invoke, write, resources, teams } = await setup(true)
   const organizationId = resources[0]!.organizationId
-  const found = await new LedgerFixture({ database: DB }).findMany({
+  const found = await new RevisionFixture({ database: DB }).findMany({
     organizationId,
     types: ["person"],
   })

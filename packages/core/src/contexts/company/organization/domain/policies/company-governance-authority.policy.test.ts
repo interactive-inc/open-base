@@ -1,6 +1,6 @@
 import { testDerivedId } from "@system/test/system-test-id.test-support"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { ResourceRevisionValue } from "@/contexts/company/ledger/domain/values/resource-revision.value"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
 import { CompanyGovernanceAuthorityError } from "@/contexts/company/organization/domain/errors"
 import { resolveCompanyGovernanceAuthority } from "@/contexts/company/organization/domain/policies/company-governance-authority.policy"
 import { describe, expect, test } from "vitest"

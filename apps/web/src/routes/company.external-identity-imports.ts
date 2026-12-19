@@ -1,6 +1,6 @@
 import { ApplyExternalIdentities } from "@/contexts/company/profile/application/external-identities/apply-external-identities"
 import { ExternalIdentityImportRepository } from "@/contexts/company/profile/infrastructure/repositories/external-identities/external-identity-import.repository"
-import { isCalendarDate } from "@/contexts/company/ledger/domain/definitions/is-calendar-date.definition"
+import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
 import { identitySubjectSchema } from "@/contexts/system/identity/domain/schemas/identity/identity-subject.schema"
 import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 import { iamRoleIdSchema } from "@/contexts/system/authorization/domain/schemas/iam/iam-role.schema"

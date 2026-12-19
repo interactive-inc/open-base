@@ -1,8 +1,8 @@
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { expect, test } from "vitest"
 import { ReadWorkforceBaselineStatesAdapter } from "@/contexts/company/workforce/infrastructure/adapters/workforce/read-workforce-baseline-states.adapter"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
 
 async function fixture(status: string) {
   const database = await createLocalD1Database({

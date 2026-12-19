@@ -3,7 +3,7 @@ import { companyAccountProfiles } from "@/database/schema/company/profile/profil
 import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 import { and, eq, sql } from "drizzle-orm"
 import type { DrizzleD1Database } from "drizzle-orm/d1"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 export type CompanyAccountProfile = Readonly<{
   /** 会社の正本から解決した表示名。projection を渡さないとき、または解決できなければ null。 */

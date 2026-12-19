@@ -1,4 +1,4 @@
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { InvalidOrganizationPeriodProjectionError } from "@/contexts/company/organization/domain/errors"
 import type {
   OrgAssignmentPeriod,
@@ -11,7 +11,7 @@ import {
   type OrgAssignmentType,
 } from "@/contexts/company/workforce/domain/definitions/org-assignment-type.definition"
 import { isOrgResponsibilityType } from "@/contexts/company/workforce/domain/definitions/is-org-responsibility-type.definition"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
 
 type PeriodProjectionRow = Readonly<{
   periodId: string

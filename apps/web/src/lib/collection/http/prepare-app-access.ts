@@ -1,0 +1,234 @@
+import { prepareExtensionAccess } from "@/api/http/prepare-extension-access"
+import { flushArchive } from "@/lib/collection/flush-archive"
+import { hex } from "@/contexts/app/collection/domain/values/audit-checkpoint.value"
+import { AgentGrantRepository } from "@/contexts/app/collection/infrastructure/repositories/agent-grant.repository"
+import { operationPermissions } from "@/contexts/app/collection/domain/definitions/agent-grant.definition"
+import { prepareSystemHumanOperationAuthorization } from "@/contexts/system/authorization/interface/operations/prepare-system-human-operation-authorization"
+import { requestChannel } from "@/lib/http/request-channel"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
+import type { Context } from "hono"
+import type { HonoEnv } from "@/bindings"
+import { HTTPException } from "hono/http-exception"
+import { prepareSystemReadAuthorization } from "@/contexts/system/authorization/interface/operations/prepare-system-read-authorization"
+import { AuditArchiveAdapter } from "@/contexts/app/collection/infrastructure/adapters/audit-archive.adapter"
+import { openCompanyEmployeeDirectory } from "@/contexts/company/workforce/interface/operations/open-company-employee-directory"
+import { prepareCompanyAuthoritySnapshotGuard } from "@/contexts/company/organization/interface/operations/prepare-company-authority-snapshot-guard"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import type { AppActor } from "@/contexts/app/collection/domain/definitions/command.definition"
+import type { AppChangeEntity } from "@/contexts/app/collection/domain/entities/app-change.entity"
+
+export async function prepareAppAccess(
+  c: Context<HonoEnv>,
+  permission: string,
+  target: { action: string; appId?: string; collectionId?: string },
+) {
+  c.header("Cache-Control", "no-store")
+  const authentication = c.var.bearerReadAuthentication
+  if (!authentication) throw new HTTPException(401)
+  const database = c.env.DB
+  const archived = c.env.APP_AUDIT_ARCHIVE !== undefined || c.env.APP_AUDIT_PUBLIC_KEY !== undefined
+  if (archived && (!c.env.APP_AUDIT_ARCHIVE || !c.env.APP_AUDIT_PUBLIC_KEY))
+    throw new HTTPException(503)
+  const now = c.var.now()
+  const proof = await prepareSystemReadAuthorization({ database, authentication, at: now })
+  if (proof instanceof Error) throw new HTTPException(503)
+  if (!proof?.permissionKeys.has(permission)) throw new HTTPException(403)
+  const keys = proof.permissionKeys
+  const { accountId, machineCredentialId } = authentication
+  const machine = machineCredentialId !== null
+
+  const extension = prepareExtensionAccess(c.env, keys, machine, permission, target)
+  const channel = requestChannel.getStore() ?? "api"
+  const grant =
+    machineCredentialId && proof.principalId
+      ? await new AgentGrantRepository(database).resolve({
+          ...target,
+          organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+          credentialId: machineCredentialId,
+          principalId: proof.principalId,
+          channel,
+          now: now.getTime(),
+        })
+      : null
+  if (machine && !grant) throw new HTTPException(403)
+  const humanId = grant?.sponsorId ?? accountId
+  const companyGuard = await prepareCompanyAuthoritySnapshotGuard(
+    { database },
+    { accountIds: [humanId], employeeCodes: [] },
+  )
+  if (companyGuard instanceof Error) throw new HTTPException(503)
+  const directory = openCompanyEmployeeDirectory(c)
+  const members = await directory.findForAccountIds([humanId])
+  if (members instanceof Error) throw new HTTPException(503)
+  const employee = members.length === 1 ? members[0]?.employee : null
+  if (employee?.employment?.status !== "ACTIVE" || (grant && employee.id !== grant.employeeId))
+    throw new HTTPException(403)
+  const extra: D1PreparedStatement[] = []
+  if (grant) {
+    const required = operationPermissions(target.action)
+    if (!required.every((key) => keys.has(key))) throw new HTTPException(403)
+    const sponsor = await prepareSystemHumanOperationAuthorization({
+      database,
+      accountId: humanId,
+      tokenVersion: grant.tokenVersion,
+      sessionFamilyId: null,
+      permissions: grant.mode === "delegated" ? required : ["apps:manage"],
+      now,
+      requireExplicitPermissions: true,
+    })
+    if (sponsor instanceof Error) throw new HTTPException(503)
+    if (sponsor === "forbidden") throw new HTTPException(403)
+    extra.push(grant.guard, ...sponsor.assertions)
+  }
+  const actor: AppActor = Object.freeze({
+    accountId,
+    channel,
+    ...(grant
+      ? {
+          grant: {
+            id: grant.id,
+            mode: grant.mode,
+            sponsorId: grant.sponsorId,
+            expiresAt: grant.expiresAt,
+            version: grant.version,
+          },
+        }
+      : {}),
+    employeeId: grant?.mode === "autonomous" ? null : employee.id,
+    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    principalId: proof.principalId,
+    credentialId: machineCredentialId,
+    canDesign: keys.has("apps:design"),
+    canPublish: !machine && keys.has("apps:publish"),
+    canWrite: keys.has("apps:write"),
+    canManage: grant?.mode !== "delegated" && keys.has("apps:manage"),
+  })
+  const businessDate = resolveCompanyBusinessDate({
+    now: now.toISOString(),
+    timeZone: c.env.COMPANY_TIME_ZONE,
+  })
+  if (businessDate instanceof Error) throw new HTTPException(503)
+  const assertions = proof.assertions(c.var.now())
+  if (assertions instanceof Error) throw new HTTPException(403)
+  const guards = [
+    ...assertions,
+    companyGuard,
+    ...extra,
+    ...(extension?.guard ? [extension.guard] : []),
+    ...(archived ? [new AuditArchiveAdapter(database).guard(900000)] : []),
+  ]
+  let intentId: string | undefined
+  return {
+    database,
+    extensionSource: extension?.source,
+    actor,
+    employeeDate: !machine && keys.has("employee:read") ? businessDate : null,
+    now: now.getTime(),
+    guards,
+    async requireIntent(details: Record<string, unknown>) {
+      if (!archived || machine || !target.appId) throw new HTTPException(503)
+      const event = createAuditEvent({
+        actorAccountId: accountId,
+        action: "apps.intent",
+        targetType: "app",
+        targetId: target.appId,
+        outcome: "succeeded",
+        reasonCode: null,
+        authorizationJson: JSON.stringify({ permission, actor }),
+        beforeJson: null,
+        afterJson: null,
+        metadataJson: JSON.stringify({
+          request_id: c.var.auditContext.requestId,
+          operation: target.action,
+          ...details,
+          command_digest: hex(
+            await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(target))),
+          ),
+        }),
+        occurredAt: now,
+      })
+      if (event instanceof Error) throw new HTTPException(503)
+      try {
+        await database.batch([...guards, ...new AuditArchiveAdapter(database).prepare(event)])
+        await flushArchive(c.env)
+        const receipt = await database
+          .prepare(
+            "SELECT sequence FROM app_audit_queue JOIN app_audit_receipts USING(sequence) WHERE event_id=? AND envelope=?",
+          )
+          .bind(event.eventId, JSON.stringify(event))
+          .first<number>("sequence")
+        if (!receipt) throw new Error("Unconfirmed intent")
+        guards.push(
+          database
+            .prepare(
+              "SELECT CASE WHEN EXISTS (SELECT 1 FROM app_audit_receipts r JOIN app_audit_queue q USING(sequence) WHERE q.event_id=? AND r.sequence=?) THEN 1 ELSE json_extract('{}','missing_receipt') END",
+            )
+            .bind(event.eventId, receipt),
+        )
+        intentId = event.eventId
+      } catch {
+        throw new HTTPException(503)
+      }
+    },
+    permissions: keys,
+    tokenVersion: authentication.tokenVersion,
+    async canReferenceEmployees(ids: readonly string[]) {
+      const others = ids.filter((id) => id !== actor.employeeId)
+      if (!others.length) return true
+      if (machine || !keys.has("employee:read") || !actor.canManage) return false
+      const entries = await directory.findForEmployeeIds(
+        others.map((id) => restoreWorkforceId("employee", id)),
+      )
+      if (entries instanceof Error) throw new HTTPException(503)
+      return (
+        entries.length === others.length &&
+        entries.every((entry) => entry.employment?.status === "ACTIVE")
+      )
+    },
+    auditRead(targetId: string, view: string, metadata: Record<string, unknown>) {
+      const event = createAuditEvent({
+        actorAccountId: accountId,
+        action: "apps." + view,
+        targetType: "app",
+        targetId,
+        outcome: "succeeded",
+        reasonCode: null,
+        authorizationJson: JSON.stringify({ permission, actor }),
+        beforeJson: null,
+        afterJson: null,
+        metadataJson: JSON.stringify({
+          ...metadata,
+          intent_id: intentId,
+          request_id: c.var.auditContext.requestId,
+        }),
+        occurredAt: now,
+      })
+      if (event instanceof Error) throw new HTTPException(503)
+      return new AuditArchiveAdapter(database).prepare(event)
+    },
+    audit(change: AppChangeEntity) {
+      const event = createAuditEvent({
+        actorAccountId: accountId,
+        action: "apps." + change.command.action,
+        targetType: "app",
+        targetId: change.definition.id,
+        outcome: "succeeded",
+        reasonCode: null,
+        authorizationJson: JSON.stringify({ permission, actor }),
+        beforeJson: null,
+        afterJson: null,
+        metadataJson: JSON.stringify({
+          sequence: change.sequence,
+          intent_id: intentId,
+          command_id: change.command.commandId,
+          request_id: c.var.auditContext.requestId,
+        }),
+        occurredAt: now,
+      })
+      if (event instanceof Error) throw new HTTPException(503)
+      return new AuditArchiveAdapter(database).prepare(event)
+    },
+  }
+}

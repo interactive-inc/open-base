@@ -4,7 +4,7 @@ import type { SystemJsonValue } from "@/contexts/system/audit/domain/definitions
 import {
   CompanyPayloadTooLargeError,
   CompanyValidationError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import {
   zAccountId,
   type AccountId,

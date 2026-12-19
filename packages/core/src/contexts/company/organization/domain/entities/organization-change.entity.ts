@@ -1,18 +1,18 @@
 import {
-  LedgerChangeValue,
-  type LedgerChangeInput,
-} from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import { CompanyResourceValidationError } from "@/contexts/company/ledger/domain/errors"
-import { basicWorkforceResourceTypes } from "@/contexts/company/ledger/domain/catalogs/company-resource-type.catalog"
+  CompanyChangeValue,
+  type CompanyChangeInput,
+} from "@/contexts/company/revision/domain/values/company-change.value"
+import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
+import { basicWorkforceResourceTypes } from "@/contexts/company/revision/domain/catalogs/company-resource-type.catalog"
 import { canApplyOrganizationChange } from "@/contexts/company/organization/domain/policies/can-apply-organization-change.policy"
 import type { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
 
 export class OrganizationChangeEntity {
-  readonly #entry: LedgerChangeValue
+  readonly #entry: CompanyChangeValue
   readonly commandId: string
   readonly organizationId: string
 
-  private constructor(entry: LedgerChangeValue) {
+  private constructor(entry: CompanyChangeValue) {
     this.#entry = entry
     this.commandId = entry.commandId
     this.organizationId = entry.organizationId
@@ -27,7 +27,7 @@ export class OrganizationChangeEntity {
     return typeof value === "object" && value !== null && #entry in value
   }
 
-  static apply(actor: CompanyActorValue, change: Omit<LedgerChangeInput, "actorAccountId">) {
+  static apply(actor: CompanyActorValue, change: Omit<CompanyChangeInput, "actorAccountId">) {
     const organizationId = change.resources[0]?.organizationId ?? ""
     const props = { ...change, actorAccountId: actor.accountId }
     const identities = new Set<string>()
@@ -38,8 +38,8 @@ export class OrganizationChangeEntity {
       return false
     })
     const command = historyBatch
-      ? LedgerChangeValue.createHistoryBatch(props)
-      : LedgerChangeValue.create(props)
+      ? CompanyChangeValue.createHistoryBatch(props)
+      : CompanyChangeValue.create(props)
     if (command instanceof CompanyResourceValidationError) {
       return command
     }

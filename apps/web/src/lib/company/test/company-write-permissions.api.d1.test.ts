@@ -11,7 +11,7 @@ import { POST as ACCOUNT_LINK_POST } from "@/routes/company.account-employee-lin
 import { CompanyHTTPException } from "@/lib/company/errors"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const linkedAccountId = "f3b9abc8-e975-4769-98eb-ffca70786ee5"
 const organizationManagerPermissions: CompanyPermissionKey[] = [

@@ -1,12 +1,12 @@
 import { z } from "zod"
 import { CreateSystemWorkItem } from "@/contexts/work/task/application/work/create-system-work-item"
 import { createSystemWorkItemSchema } from "@/contexts/work/task/domain/schemas/work/system-work-item.schema"
-import { prepareSystemWorkContext } from "@/lib/tasks/work/prepare-system-work-context"
+import { prepareSystemWorkContext } from "@/lib/task/work/prepare-system-work-context"
 import {
   systemWorkCommandResponseSchema,
   systemWorkListResponseSchema,
-} from "@/lib/tasks/http/work-item-response-schemas"
-import { SystemWorkItemHttpError } from "@/lib/tasks/errors"
+} from "@/lib/task/http/work-item-response-schemas"
+import { SystemWorkItemHttpError } from "@/lib/task/errors"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { zValidator } from "@hono/zod-validator"

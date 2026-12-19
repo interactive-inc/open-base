@@ -7,7 +7,7 @@ import {
   ReviewAccessAdapter,
   REVIEW_COMPLETION_KEYS,
 } from "@/contexts/talent/review/infrastructure/adapters/review-access.adapter"
-import { reviewContext, reviewResult, sheetParams } from "@/lib/reviews/http/review-runtime"
+import { reviewContext, reviewResult, sheetParams } from "@/lib/review/http/review-runtime"
 import { openSystemProposals } from "@/contexts/system/workflow/interface/operations/open-system-proposals"
 
 const factory = createFactory<HonoEnv>()

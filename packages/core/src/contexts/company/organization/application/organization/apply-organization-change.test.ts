@@ -1,9 +1,9 @@
 import { expect, test } from "vitest"
 import { ApplyOrganizationChange } from "@/contexts/company/organization/application/organization/apply-organization-change"
-import type { LedgerChangeInput } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import type { CompanyChangeInput } from "@/contexts/company/revision/domain/values/company-change.value"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const actor = CompanyActorValue.restore({
   accountId: "c0975461-26d2-43a1-86d2-124bd000d9c9",
@@ -209,7 +209,7 @@ test("company:writeだけでは組織・報告関係・等級割当を変更で�
     effectiveTo: null,
   }
   const cases: ReadonlyArray<{
-    resource: LedgerChangeInput["resources"][number]
+    resource: CompanyChangeInput["resources"][number]
     permission: "org:write" | "employee:write:attributes"
   }> = [
     {

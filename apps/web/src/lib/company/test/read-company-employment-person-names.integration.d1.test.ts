@@ -1,15 +1,15 @@
 import { readSchemaSql } from "@/lib/database/schema.test-support"
 import { expect, test } from "vitest"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import type { ResourceRevisionInput } from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
 import { readCompanyEmploymentPersonNames } from "@/lib/company/operations/read-company-employment-person-names"
 import { readCompanyEmploymentDirectory } from "@/lib/company/operations/read-company-employment-directory"
 import { readCompanyEmploymentStartDates } from "@/lib/company/operations/read-company-employment-start-dates"
 import { readCompanyEmploymentsByEmployee } from "@/lib/company/operations/read-company-employments-by-employee"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const organizationId = COMPANY_DEFAULT_ORGANIZATION_ID
 const effectiveOn = restoreCalendarDate("2030-06-01")
@@ -18,7 +18,7 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
   const database = await createLocalD1Database({
     schema: readSchemaSql("system-core.sql") + "\n" + readSchemaSql("company.sql"),
   })
-  const repository = new LedgerFixture({ database })
+  const repository = new RevisionFixture({ database })
   const base = {
     organizationId,
     revision: 1,
@@ -50,7 +50,7 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
       },
     },
   ]
-  const first = LedgerChangeValue.create({
+  const first = CompanyChangeValue.create({
     commandId: "names:initial",
     expectedRevision: 0,
     actorAccountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
@@ -95,7 +95,7 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
   if (beforeHireWithEnded instanceof Error) throw beforeHireWithEnded
   expect([...beforeHireWithEnded.names]).toEqual([])
 
-  const correction = LedgerChangeValue.create({
+  const correction = CompanyChangeValue.create({
     commandId: "names:change",
     expectedRevision: 1,
     actorAccountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
@@ -145,7 +145,7 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
   })
   expect(unknownRevision).toBeInstanceOf(Error)
 
-  const closure = LedgerChangeValue.create({
+  const closure = CompanyChangeValue.create({
     commandId: "names:employment-ended",
     expectedRevision: 2,
     actorAccountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
@@ -278,7 +278,7 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
     priorEmployment.employmentIdsByEmployee.get("9e174baf-3240-4253-9cba-16bc3e431cca"),
   ).toEqual(["e7173538-06d6-4031-9c04-9915e8eaebbc"])
 
-  const rehire = LedgerChangeValue.create({
+  const rehire = CompanyChangeValue.create({
     commandId: "names:rehire",
     expectedRevision: 3,
     actorAccountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
@@ -325,7 +325,7 @@ test("雇用状態が後日変わっても開始日は最初の確定期間か�
   const database = await createLocalD1Database({
     schema: readSchemaSql("system-core.sql") + "\n" + readSchemaSql("company.sql"),
   })
-  const repository = new LedgerFixture({ database })
+  const repository = new RevisionFixture({ database })
   const base = {
     organizationId,
     revision: 1,
@@ -343,7 +343,7 @@ test("雇用状態が後日変わっても開始日は最初の確定期間か�
       employmentType: "FULL_TIME",
     },
   }
-  const initial = LedgerChangeValue.create({
+  const initial = CompanyChangeValue.create({
     commandId: "start:initial",
     expectedRevision: 0,
     actorAccountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
@@ -366,7 +366,7 @@ test("雇用状態が後日変わっても開始日は最初の確定期間か�
     organizationRevision: 1,
   })
 
-  const leave = LedgerChangeValue.create({
+  const leave = CompanyChangeValue.create({
     commandId: "start:leave",
     expectedRevision: 1,
     actorAccountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",

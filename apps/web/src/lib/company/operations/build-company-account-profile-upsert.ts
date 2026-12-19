@@ -2,7 +2,7 @@ import { CompanyAccountProfileEntity } from "@/contexts/company/profile/domain/e
 import { companyAccountProfiles } from "@/database/schema/company/profile/profiles"
 import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 import type { DrizzleD1Database } from "drizzle-orm/d1"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 /**
  * Account の発行と同じ batch へ載せる、会社上の表示名を作る文を返す公開境界。

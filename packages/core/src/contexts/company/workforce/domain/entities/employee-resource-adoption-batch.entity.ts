@@ -1,17 +1,17 @@
 import {
   ResourceRevisionValue,
   type ResourceRevisionInput,
-} from "@/contexts/company/ledger/domain/values/resource-revision.value"
+} from "@/contexts/company/revision/domain/values/resource-revision.value"
 import {
   EmployeeResourceAdoptionCorrectionValue,
   type EmployeeResourceAdoptionConfirmation,
 } from "@/contexts/company/workforce/domain/values/employee-resource-adoption-correction.value"
 import { EmployeeResourceAdoptionEntity } from "@/contexts/company/workforce/domain/entities/employee-resource-adoption.entity"
 import type { EmployeeResourceAdoptionTerminationInput } from "@/contexts/company/workforce/domain/values/employee-resource-adoption-termination.value"
-import { CompanyValidationError } from "@/contexts/company/ledger/domain/errors"
-import type { CalendarDate } from "@/contexts/company/ledger/domain/definitions/calendar-date.definition"
-import { isCalendarDate } from "@/contexts/company/ledger/domain/definitions/is-calendar-date.definition"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
+import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
+import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import type { EmployeeResourceAdoptionSnapshotValue } from "@/contexts/company/workforce/domain/values/employee-resource-adoption-snapshot.value"
 
 export type EmployeeResourceAdoptionBatchInput = Readonly<{

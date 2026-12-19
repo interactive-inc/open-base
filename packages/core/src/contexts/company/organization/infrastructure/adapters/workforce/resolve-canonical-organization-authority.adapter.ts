@@ -7,13 +7,13 @@ import type {
   OrganizationalAuthorityCriterion as ProcedureCriterion,
 } from "@/contexts/company/organization/domain/definitions/organizational-authority-candidate.definition"
 import type { OrganizationalAuthorityCriterion } from "@/contexts/company/organization/domain/definitions/organizational-authority.definition"
-import { periodContainsDate } from "@/contexts/company/ledger/domain/definitions/period-contains-date.definition"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { periodContainsDate } from "@/contexts/company/kernel/domain/definitions/period-contains-date.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { restoreOrgResponsibilityType } from "@/contexts/company/workforce/domain/definitions/restore-org-responsibility-type.definition"
 import type {
   EmployeeId,
   OrganizationUnitId,
-} from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import { OrganizationUnitReadAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
 import { OrganizationWorkforceSnapshotAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-workforce-snapshot.adapter"
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
@@ -21,7 +21,7 @@ import {
   CompanyOperationError,
   CompanyConflictError,
   CompanyUnexpectedError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 
 type EmployeeRow = Readonly<{ id: EmployeeId; code: string | null }>

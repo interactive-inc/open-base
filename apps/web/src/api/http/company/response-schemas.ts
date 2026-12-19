@@ -1,4 +1,4 @@
-import { zEmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id-validation.definition"
+import { zEmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id-validation.definition"
 import { z } from "zod"
 
 /** 申請への承認/却下アクション 1 件。GET /application-requests/:applicationRequest の approvals[] に並ぶ。 */

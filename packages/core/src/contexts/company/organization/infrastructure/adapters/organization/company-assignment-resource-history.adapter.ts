@@ -1,8 +1,8 @@
 import {
   ResourceRevisionValue,
   type ResourceRevisionInput,
-} from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import { isCalendarDate } from "@/contexts/company/ledger/domain/definitions/is-calendar-date.definition"
+} from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
 import { z } from "zod"
 
 const date = z.string().refine(isCalendarDate)

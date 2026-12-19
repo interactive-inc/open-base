@@ -29,7 +29,7 @@ import { zApplicationWorkflow } from "@/contexts/company/organization/domain/def
 import { openCompanyEmployeeDirectory } from "@/contexts/company/workforce/interface/operations/open-company-employee-directory"
 import { resolveCompanyProcedureTask } from "@/contexts/company/organization/interface/operations/resolve-company-procedure-task"
 import { prepareCompanyProcedureDecision } from "@/contexts/company/organization/interface/operations/prepare-company-procedure-decision"
-import { CompanyOperationError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
 
 export type ReviewDecisionTarget = {
   proposal_version: number

@@ -1,4 +1,4 @@
-import { companyEffectiveResourceRevisionSql } from "@/contexts/company/ledger/interface/queries/company-effective-resource-revision-sql"
+import { companyEffectiveResourceRevisionSql } from "@/contexts/company/revision/interface/queries/company-effective-resource-revision-sql"
 
 /**
  * ?1 の会社営業日に、従業員ごとの正本から氏名、従業員 code、連絡先を読む CTE を返す。

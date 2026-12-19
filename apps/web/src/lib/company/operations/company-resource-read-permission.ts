@@ -1,4 +1,4 @@
-import type { CompanyResourceType } from "@/contexts/company/ledger/domain/catalogs/company-resource-type.catalog"
+import type { CompanyResourceType } from "@/contexts/company/revision/domain/catalogs/company-resource-type.catalog"
 import type { CompanyPermissionKey } from "@/contexts/company/workforce/domain/catalogs/iam/company-permission-key.catalog"
 import type { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
 

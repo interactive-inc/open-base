@@ -1,10 +1,10 @@
-import type { CompanyResourceWriteResult } from "@/contexts/company/ledger/interface/ports/company-resources"
-import type { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import { CompanyResourceValidationError } from "@/contexts/company/ledger/domain/errors"
+import type { CompanyResourceWriteResult } from "@/contexts/company/revision/interface/ports/company-resources"
+import type { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
 import { DefinitionChangeEntity } from "@/contexts/company/workforce/domain/entities/definition-change.entity"
 
 type Context = Readonly<{
-  append: (change: LedgerChangeValue) => Promise<CompanyResourceWriteResult>
+  append: (change: CompanyChangeValue) => Promise<CompanyResourceWriteResult>
 }>
 
 export class DefinitionChangeRepository {

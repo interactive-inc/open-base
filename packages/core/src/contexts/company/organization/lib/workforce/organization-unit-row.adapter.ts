@@ -1,11 +1,11 @@
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { InvalidOrganizationUnitProjectionError } from "@/contexts/company/organization/domain/errors"
 import {
   organizationUnitKinds,
   type OrganizationUnitPeriod,
   type OrganizationUnitSnapshot,
 } from "@/contexts/company/organization/domain/definitions/organization-unit.definition"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
 
 export type OrganizationUnitProjectionRow = Readonly<{
   periodId: string

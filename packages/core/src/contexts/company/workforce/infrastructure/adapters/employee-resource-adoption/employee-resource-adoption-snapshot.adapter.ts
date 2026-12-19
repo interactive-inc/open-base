@@ -1,5 +1,5 @@
 import { EmployeeResourceAdoptionSnapshotValue } from "@/contexts/company/workforce/domain/values/employee-resource-adoption-snapshot.value"
-import { CompanyValidationError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
 import { EMPLOYEE_RESOURCE_ADOPTION_BATCH_MAX_BYTES } from "@/contexts/company/workforce/domain/catalogs/employee-resource-adoption-batch-limit.catalog"
 import { employeeResourceAdoptionSnapshotSql } from "@/contexts/company/workforce/infrastructure/adapters/employee-resource-adoption/lib/employee-resource-adoption-snapshot-sql"
 

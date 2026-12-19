@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
 import { PersonnelAnnotationEntity } from "@/contexts/company/personnel/domain/entities/personnel-annotation.entity"
 
 test.each([null, "", "  当時の記録\n  "])("旧注記の文字列を整形・推測せず復元する: %j", (note) => {

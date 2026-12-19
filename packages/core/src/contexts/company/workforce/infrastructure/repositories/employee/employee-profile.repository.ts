@@ -6,16 +6,16 @@ import {
   CompanyOperationError,
   CompanyUnexpectedError,
   CompanyValidationError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
 import { EmployeeProfileSnapshotAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee/employee-profile-snapshot.adapter"
-import type { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import type { CompanyResourceWriteResult } from "@/contexts/company/ledger/interface/ports/company-resources"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import type { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import type { CompanyResourceWriteResult } from "@/contexts/company/revision/interface/ports/company-resources"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 type Context = Readonly<{
   env: CompanyContext["env"]
-  append: (change: LedgerChangeValue) => Promise<CompanyResourceWriteResult>
+  append: (change: CompanyChangeValue) => Promise<CompanyResourceWriteResult>
 }>
 export type EmployeeProfileUpdateResult = Readonly<{
   employeeId: string

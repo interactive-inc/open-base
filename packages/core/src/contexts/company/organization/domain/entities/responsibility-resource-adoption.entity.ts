@@ -1,21 +1,21 @@
-import { deterministicCompanyId } from "@/contexts/company/ledger/domain/definitions/deterministic-company-id.definition"
-import { companyOperationId } from "@/contexts/company/ledger/domain/definitions/company-operation-id.definition"
+import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
+import { companyOperationId } from "@/contexts/company/kernel/domain/definitions/company-operation-id.definition"
 import { restoreOrgResponsibilityType } from "@/contexts/company/workforce/domain/definitions/restore-org-responsibility-type.definition"
 import { z } from "zod"
-import { ResourceRevisionValue } from "@/contexts/company/ledger/domain/values/resource-revision.value"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
+import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
 import {
   CompanyConflictError,
   CompanyValidationError,
-} from "@/contexts/company/ledger/domain/errors"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
+} from "@/contexts/company/kernel/domain/errors"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
 import type { OrgResponsibilityPeriod } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
 import type { ResponsibilityResourceAdoptionSnapshotValue } from "@/contexts/company/organization/domain/values/responsibility-resource-adoption-snapshot.value"
 import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
 import { ProposalDigestValue } from "@/contexts/system/workflow/domain/values/workflow/proposal-digest.value"
 import { ResponsibilityResourceConnectionValue } from "@/contexts/company/organization/domain/values/responsibility-resource-connection.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const schema = z
   .object({
@@ -302,7 +302,7 @@ export class ResponsibilityResourceAdoptionEntity {
 
   toChanges(
     resources: ReadonlyArray<ResourceRevisionValue>,
-  ): ReadonlyArray<LedgerChangeValue> | Error {
+  ): ReadonlyArray<CompanyChangeValue> | Error {
     const groups = new Map<string, ResourceRevisionValue[]>()
     for (const resource of new Map(
       resources.map((resource) => [
@@ -315,7 +315,7 @@ export class ResponsibilityResourceAdoptionEntity {
       versions.push(resource)
       groups.set(key, versions)
     }
-    const changes: LedgerChangeValue[] = []
+    const changes: CompanyChangeValue[] = []
     while (groups.size > 0) {
       const batch: ResourceRevisionValue[] = []
       for (const [key, versions] of groups) {
@@ -324,7 +324,7 @@ export class ResponsibilityResourceAdoptionEntity {
         if (resource !== undefined) batch.push(resource)
         if (versions.length === 0) groups.delete(key)
       }
-      const change = LedgerChangeValue.create({
+      const change = CompanyChangeValue.create({
         commandId: `responsibility-adoption:${this.props.snapshotDigest}:${changes.length}`,
         expectedRevision: this.props.expectedRevision + changes.length,
         actorAccountId: this.props.actorAccountId,

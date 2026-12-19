@@ -5,10 +5,10 @@ import { isOrganizationalAuthorityStateEligible } from "@/contexts/company/organ
 import { listWorkforceStateAssignments } from "@/contexts/company/workforce/domain/definitions/list-workforce-state-assignments.definition"
 import type { OrganizationalAuthorityProjection } from "@/contexts/company/organization/domain/definitions/organizational-authority.definition"
 import { hasManagementCycle } from "@/contexts/company/organization/domain/definitions/has-management-cycle.definition"
-import { isCalendarDate } from "@/contexts/company/ledger/domain/definitions/is-calendar-date.definition"
-import { periodContainsDate } from "@/contexts/company/ledger/domain/definitions/period-contains-date.definition"
+import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
+import { periodContainsDate } from "@/contexts/company/kernel/domain/definitions/period-contains-date.definition"
 import type { WorkforceStateAt } from "@/contexts/company/workforce/domain/policies/resolve-workforce-state.policy"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 
 export function validateOrganizationalAuthorityProjection(
   projection: OrganizationalAuthorityProjection,

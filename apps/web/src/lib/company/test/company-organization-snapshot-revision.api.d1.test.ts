@@ -4,23 +4,23 @@ import { Hono } from "hono"
 import { hc } from "hono/client"
 import { z } from "zod"
 import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
 import { GET } from "@/routes/company.organization-snapshots"
 import { CompanyHTTPException } from "@/lib/company/errors"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { createCompanyGradeAssignmentTestContext } from "@/lib/company/test/company-grade-assignment.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 test("公開組織snapshotは指定会社版と有効日を維持し、未来版・不正値・権限不足を拒否する", async () => {
   const database = await createLocalD1Database({
     schema: readSchemaSql("system-core.sql") + "\n" + readSchemaSql("company.sql"),
   })
-  const repository = new LedgerFixture({ database })
+  const repository = new RevisionFixture({ database })
   for (const revision of [1, 2]) {
-    const command = LedgerChangeValue.create({
+    const command = CompanyChangeValue.create({
       commandId: `snapshot:${revision}`,
       expectedRevision: revision - 1,
       actorAccountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",

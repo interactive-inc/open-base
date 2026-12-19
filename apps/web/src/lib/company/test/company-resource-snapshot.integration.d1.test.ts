@@ -1,16 +1,16 @@
 import { readSchemaSql } from "@/lib/database/schema.test-support"
 import { expect, test } from "vitest"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const schema = readSchemaSql("system-core.sql") + "\n" + readSchemaSql("company.sql")
 const organizationId = COMPANY_DEFAULT_ORGANIZATION_ID
 
 async function fixture() {
-  const repository = new LedgerFixture({
+  const repository = new RevisionFixture({
     database: await createLocalD1Database({ schema }),
   })
   const revisions = [
@@ -20,7 +20,7 @@ async function fixture() {
     { date: "2026-09-01", name: "Withdrawn", state: "void" },
   ] as const
   for (const [index, revision] of revisions.entries()) {
-    const command = LedgerChangeValue.create({
+    const command = CompanyChangeValue.create({
       commandId: `snapshot:${index}`,
       expectedRevision: index,
       actorAccountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
@@ -157,7 +157,7 @@ test("コードは会社版・有効日の資源を選んだ後で照合し、�
 })
 
 test("訂正による旧開始日の取消は前倒しした期間へ戻り、通常の将来取消は期間を終了する", async () => {
-  const repository = new LedgerFixture({
+  const repository = new RevisionFixture({
     database: await createLocalD1Database({ schema }),
   })
   const resource = {
@@ -169,7 +169,7 @@ test("訂正による旧開始日の取消は前倒しした期間へ戻り、�
     effectiveTo: null,
     attributes: { code: "GRADE", officialName: "Confirmed grade" },
   }
-  const initial = LedgerChangeValue.create({
+  const initial = CompanyChangeValue.create({
     commandId: "grade:initial",
     expectedRevision: 0,
     actorAccountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
@@ -179,7 +179,7 @@ test("訂正による旧開始日の取消は前倒しした期間へ戻り、�
   })
   if (initial instanceof Error) throw initial
   expect(await repository.write(initial)).toMatchObject({ kind: "applied" })
-  const correction = LedgerChangeValue.createHistoryBatch({
+  const correction = CompanyChangeValue.createHistoryBatch({
     commandId: "grade:correct-start",
     expectedRevision: 1,
     actorAccountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
@@ -213,7 +213,7 @@ test("訂正による旧開始日の取消は前倒しした期間へ戻り、�
       restoreCalendarDate("2026-01-01"),
     ])
   }
-  const ordinaryCancellation = LedgerChangeValue.create({
+  const ordinaryCancellation = CompanyChangeValue.create({
     commandId: "grade:future-cancel",
     expectedRevision: 2,
     actorAccountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
@@ -240,7 +240,7 @@ test("訂正による旧開始日の取消は前倒しした期間へ戻り、�
 })
 
 test("単一revisionで開始日を前倒しする訂正も旧開始日の資源を復活させない", async () => {
-  const repository = new LedgerFixture({
+  const repository = new RevisionFixture({
     database: await createLocalD1Database({ schema }),
   })
   const original = {
@@ -253,7 +253,7 @@ test("単一revisionで開始日を前倒しする訂正も旧開始日の資源
     effectiveTo: null,
     attributes: { code: "GRADE", officialName: "Grade" },
   }
-  const first = LedgerChangeValue.create({
+  const first = CompanyChangeValue.create({
     commandId: "grade:single-initial",
     expectedRevision: 0,
     actorAccountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
@@ -263,7 +263,7 @@ test("単一revisionで開始日を前倒しする訂正も旧開始日の資源
   })
   if (first instanceof Error) throw first
   expect(await repository.write(first)).toMatchObject({ kind: "applied" })
-  const correction = LedgerChangeValue.create({
+  const correction = CompanyChangeValue.create({
     commandId: "grade:single-correct",
     expectedRevision: 1,
     actorAccountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",

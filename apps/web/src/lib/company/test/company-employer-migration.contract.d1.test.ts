@@ -3,9 +3,9 @@ import { expect, test } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { drizzle } from "drizzle-orm/d1"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import { CompanyResourceJournalAdapter } from "@/contexts/company/ledger/infrastructure/adapters/core/company-resource-journal.adapter"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import { CompanyResourceJournalAdapter } from "@/contexts/company/revision/infrastructure/adapters/core/company-resource-journal.adapter"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { createCompanyEmployerTestContext } from "@/lib/company/test/company-employer.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-directory.test-support"
@@ -84,7 +84,7 @@ test("Applicationを迂回した法人短縮もDBの最終確定で拒否し、�
     ),
   ).toBe(201)
   const before = await f.persisted()
-  const change = LedgerChangeValue.create({
+  const change = CompanyChangeValue.create({
     commandId: "employer:direct-invalid",
     actorAccountId: f.creator.accountId,
     expectedRevision: await f.companyRevision(),

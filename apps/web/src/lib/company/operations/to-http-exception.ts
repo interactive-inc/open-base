@@ -4,7 +4,7 @@ import {
   CompanyNotFoundError,
   CompanyOperationError,
   CompanyValidationError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import {
   CompanyApplicationConflictError,
   CompanyApplicationForbiddenError,

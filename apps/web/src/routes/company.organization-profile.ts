@@ -3,7 +3,7 @@ import { D1OrganizationProfileAdapter } from "@/contexts/company/organization/in
 import { OrganizationProfileChangeRepository } from "@/contexts/company/organization/infrastructure/repositories/organization/organization-profile-change.repository"
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
 import { organizationProfileVersionSchema } from "@/contexts/company/organization/domain/definitions/organization-profile-version.definition"
-import { CompanyOperationError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
 import { toHttpException } from "@/lib/company/operations/to-http-exception"
 import {
   CompanyAuthenticationRequiredError,

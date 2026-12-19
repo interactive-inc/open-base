@@ -6,7 +6,7 @@ import { openCompanyEmployeeDirectory } from "@/contexts/company/workforce/inter
 import { prepareCompanyAuthoritySnapshotGuard } from "@/contexts/company/organization/interface/operations/prepare-company-authority-snapshot-guard"
 import { parseCompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/parse-company-procedure-decision.policy"
 import { revalidateCompanyProcedureAuthority } from "@/contexts/company/organization/interface/operations/revalidate-company-procedure-authority"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
 
 /** 固定した判断候補と現在の会社資格を照合し、委任先も同じ範囲だけを読めるようにする。 */
 export class ReviewReadAuthorityAdapter {

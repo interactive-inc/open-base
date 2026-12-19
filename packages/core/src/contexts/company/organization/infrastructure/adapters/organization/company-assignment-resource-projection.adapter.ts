@@ -1,18 +1,18 @@
-import { deterministicCompanyId } from "@/contexts/company/ledger/domain/definitions/deterministic-company-id.definition"
-import type { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
+import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
+import type { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
 import type { OrgAssignmentPeriod } from "@/contexts/company/workforce/domain/definitions/workforce-schedule.definition"
 import type {
   PersonnelActionId,
   WorkforcePeriodId,
-} from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+} from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import { CompanyAssignmentResourceTimelineValue } from "@/contexts/company/organization/domain/values/company-assignment-resource-timeline.value"
 import { CompanyAssignmentResourceHistoryAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-assignment-resource-history.adapter"
-import { CompanyResourceValidationError } from "@/contexts/company/ledger/domain/errors"
-import { restoreWorkforceId } from "@/contexts/company/ledger/domain/definitions/restore-workforce-id.definition"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { isCalendarDate } from "@/contexts/company/ledger/domain/definitions/is-calendar-date.definition"
+import { CompanyResourceValidationError } from "@/contexts/company/kernel/domain/errors"
+import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const date = z.string().refine(isCalendarDate)
 const periodRow = z.object({
@@ -44,7 +44,7 @@ export class CompanyAssignmentResourceProjectionAdapter {
   }
 
   async prepare(
-    change: LedgerChangeValue,
+    change: CompanyChangeValue,
     operationId: PersonnelActionId,
   ): Promise<PreparedCompanyAssignments | Error> {
     const assignments: OrgAssignmentPeriod[] = []

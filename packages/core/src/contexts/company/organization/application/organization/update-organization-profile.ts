@@ -5,7 +5,7 @@ import {
 import {
   CompanyForbiddenError,
   CompanyUnavailableError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import type { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
 import type { OrganizationProfileChangeRepository } from "@/contexts/company/organization/infrastructure/repositories/organization/organization-profile-change.repository"
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"

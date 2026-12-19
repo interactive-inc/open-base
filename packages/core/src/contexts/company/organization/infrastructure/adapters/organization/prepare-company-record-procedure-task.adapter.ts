@@ -5,7 +5,7 @@ import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/ac
 import { CompanyAuthoritySnapshotGuardAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-authority-snapshot-guard.adapter"
 import type { ProcedureKey } from "@/contexts/system/workflow/domain/schemas/workflow/procedure-key.schema"
 import type { RecordPreservationProposalValue } from "@/contexts/system/record/domain/values/records/record-preservation-proposal.value"
-import { CompanyForbiddenError } from "@/contexts/company/ledger/domain/errors"
+import { CompanyForbiddenError } from "@/contexts/company/kernel/domain/errors"
 import { parseCompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/parse-company-procedure-decision.policy"
 import { ResolveCompanyProcedureTaskAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/resolve-company-procedure-task.adapter"
 import { RecordRetirementProposalValue } from "@/contexts/system/record/domain/values/records/record-retirement-proposal.value"

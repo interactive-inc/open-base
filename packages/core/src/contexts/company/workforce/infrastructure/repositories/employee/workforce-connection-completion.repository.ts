@@ -4,8 +4,8 @@ import {
   CompanyConflictError,
   CompanyUnavailableError,
   type CompanyOperationError,
-} from "@/contexts/company/ledger/domain/errors"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+} from "@/contexts/company/kernel/domain/errors"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 type Context = D1Database
 

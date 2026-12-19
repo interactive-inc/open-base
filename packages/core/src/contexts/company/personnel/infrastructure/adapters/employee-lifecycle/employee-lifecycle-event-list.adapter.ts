@@ -1,14 +1,14 @@
 import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
 import { decodeEmployeeLifecycleEventCursor } from "@/contexts/company/personnel/domain/definitions/decode-employee-lifecycle-event-cursor.definition"
 import { encodeEmployeeLifecycleEventCursor } from "@/contexts/company/personnel/domain/definitions/encode-employee-lifecycle-event-cursor.definition"
-import { isCalendarDate } from "@/contexts/company/ledger/domain/definitions/is-calendar-date.definition"
+import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
 import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import type { EmployeeId } from "@/contexts/company/ledger/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
 import {
   CompanyOperationError,
   CompanyUnavailableError,
   CompanyValidationError,
-} from "@/contexts/company/ledger/domain/errors"
+} from "@/contexts/company/kernel/domain/errors"
 import {
   PersonnelActionAdapter,
   type PersonnelActionListRecord,

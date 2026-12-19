@@ -1,9 +1,9 @@
 import { expect } from "vitest"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
-import { LedgerFixture } from "@/contexts/company/ledger/test/ledger-fixture.test-support"
-import { LedgerChangeValue } from "@/contexts/company/ledger/domain/values/ledger-change.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
+import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 export async function createCompanyAuthorityEmploymentTestContext(
   type: "office-assignment" | "organizational-authority",
@@ -21,7 +21,7 @@ export async function createCompanyAuthorityEmploymentTestContext(
     employeeId: assignment.attributes.employeeId,
     employmentId: assignment.attributes.employmentId,
   }
-  const change = LedgerChangeValue.create({
+  const change = CompanyChangeValue.create({
     commandId: `authority:${type}`,
     expectedRevision: await f.companyRevision(),
     actorAccountId: f.creator.accountId,
@@ -66,7 +66,7 @@ export async function createCompanyAuthorityEmploymentTestContext(
     ],
   })
   if (change instanceof Error) throw change
-  const written = await new LedgerFixture({ database: f.database }).write(change)
+  const written = await new RevisionFixture({ database: f.database }).write(change)
   expect(written).toMatchObject({ kind: "applied" })
   const appointment = change.resources.find((resource) => resource.type === type)
   if (appointment === undefined) throw new Error("appointment missing")

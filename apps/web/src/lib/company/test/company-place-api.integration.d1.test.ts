@@ -1,9 +1,9 @@
 import { expect, test } from "vitest"
 import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import { restoreCalendarDate } from "@/contexts/company/ledger/domain/definitions/restore-calendar-date.definition"
+import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { createCompanyPlaceTestContext } from "@/lib/company/test/company-place.test-support"
 import { createCompanyPlaceHttpTestClient } from "@/lib/company/test/company-place-http.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/ledger/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
 
 test.each(["legalEntity", "site", "unit"] as const)(
   "公開APIは %s の単独短縮を422とし、関連記録の同時短縮を確定する",
