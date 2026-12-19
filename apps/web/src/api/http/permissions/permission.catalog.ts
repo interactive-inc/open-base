@@ -19,6 +19,7 @@ import { RECRUITMENT_PERMISSION_ENTRIES } from "@open-base/core/talent/recruitme
 import { ORDER_PERMISSION_ENTRIES } from "@open-base/core/commerce/order/domain/catalogs/order-permission.catalog"
 import { CONTRACT_PERMISSION_ENTRIES } from "@open-base/core/commerce/contract/domain/catalogs/contract-permission.catalog"
 import { PURCHASE_PERMISSION_ENTRIES } from "@open-base/core/commerce/purchase/domain/catalogs/purchase-permission.catalog"
+import { TAX_PERMISSION_ENTRIES } from "@open-base/core/accounting/tax/domain/catalogs/tax-permission.catalog"
 import { QUOTATION_PERMISSION_ENTRIES } from "@open-base/core/commerce/quotation/domain/catalogs/quotation-permission.catalog"
 import { ACTIVITY_PERMISSION_ENTRIES } from "@open-base/core/commerce/activity/domain/catalogs/activity-permission.catalog"
 import { OPPORTUNITY_PERMISSION_ENTRIES } from "@open-base/core/commerce/opportunity/domain/catalogs/opportunity-permission.catalog"
@@ -69,6 +70,7 @@ export const PERMISSION_CATALOG = [
   ...ORDER_PERMISSION_ENTRIES,
   ...CONTRACT_PERMISSION_ENTRIES,
   ...PURCHASE_PERMISSION_ENTRIES,
+  ...TAX_PERMISSION_ENTRIES,
   ...QUOTATION_PERMISSION_ENTRIES,
   ...ACTIVITY_PERMISSION_ENTRIES,
   ...OPPORTUNITY_PERMISSION_ENTRIES,

@@ -182,6 +182,18 @@ webhook などで外部に事実を渡す接続点の定義。[[features/system/
 
 社内の依頼から、承認、取引先への発注、受領、検収、支払いの記録までを版で持つ記録。発注の明示事項と支払期日の上限は、発注日で選んだ規則の版で当てる。[[features/commerce/purchasing|購買と外注]]
 
+## 課税区分 - TaxCategory
+
+明細ごとに付ける消費税の区分。標準税率、軽減税率（飲食料品、定期購読の新聞）、非課税、不課税、免税。区分から税率を選ぶのは基盤、区分にあたるかを判断するのは導入先。[[features/accounting/consumption-tax|消費税]]
+
+## 規則の版 - TaxRateVersion
+
+施行日と最後に当てる日の付いた、税率、経過措置、控除の割合、仕入の上限の値。取引の日付で選び、公開した版の値は変えない。計算の結果に版を残し、後から根拠を辿れるようにする。[[features/accounting/consumption-tax|消費税]]
+
+## 消費税の登録情報 - TaxProfile
+
+自社か取引先の、課税事業者か、適格請求書発行事業者の登録番号と登録の期間、登録を確かめた日と方法を版で持つ記録。自社の版は請求書の端数処理も持つ。[[features/accounting/consumption-tax|消費税]]
+
 ## クライアント案件 - ClientProject
 
 受注を引き受けて進める案件と、その工数。[[features/work/client-project|クライアント案件]]

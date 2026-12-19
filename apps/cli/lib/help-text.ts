@@ -63,6 +63,7 @@ commands:
   recruitment                                 求人・候補者と応募・内定・引き渡し・候補者の消去
   routine                                     業務定義とAgentの実行履歴
   project                                     受託案件・工数の記録と予実
+  tax                                         消費税の登録情報・税額と控除の割合の計算・規則の版
   counterparty                                顧客台帳
   offering                                    商品・サービス台帳
   batch                                       バッチ状況

@@ -17,6 +17,7 @@ import { registerNotificationTools } from "@/mcp/tools/notifications"
 import { registerRecordTools } from "@/mcp/tools/records"
 import { registerTaskTools } from "@/mcp/tools/tasks"
 import { registerRecruitmentTools } from "@/mcp/tools/recruitment"
+import { registerTaxTools } from "@/mcp/tools/tax"
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { entityIdSegment } from "@/mcp/lib/entity-id.ts"
@@ -190,6 +191,7 @@ export function createToolServer(
   registerProjectTools(server)
   registerCatalogTools(server)
   registerRecruitmentTools(server)
+  registerTaxTools(server)
   registerDecisionTools(server)
   registerAccountTools(server)
   registerIamTools(server)

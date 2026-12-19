@@ -20,6 +20,7 @@
     "./app/*": "./src/contexts/app/*.ts",
     "./commerce/*": "./src/contexts/commerce/*.ts",
     "./work/*": "./src/contexts/work/*.ts",
+    "./accounting/*": "./src/contexts/accounting/*.ts",
     "./lib/*": "./src/lib/*.ts",
     "./database/*": "./src/database/*.ts",
     "./migrations/*": "./migrations/*",
@@ -70,6 +71,10 @@
       "./work/*": {
         "types": "./dist/contexts/work/*.d.ts",
         "import": "./dist/contexts/work/*.js"
+      },
+      "./accounting/*": {
+        "types": "./dist/contexts/accounting/*.d.ts",
+        "import": "./dist/contexts/accounting/*.js"
       },
       "./lib/*": {
         "types": "./dist/lib/*.d.ts",

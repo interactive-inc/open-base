@@ -218,6 +218,13 @@
       "when": 1700000030000,
       "tag": "0031_recruitments",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "6",
+      "when": 1700000031000,
+      "tag": "0032_taxes",
+      "breakpoints": true
     }
   ]
 }

@@ -14,6 +14,7 @@ export const domains = [
   "catalog",
   "commerce",
   "work",
+  "accounting",
   "asset",
   "knowledge",
   "app",
@@ -142,6 +143,7 @@ const routes: Readonly<Record<string, readonly string[]>> = {
   "app/collection": ["collections"],
   "work/routine": ["routines"],
   "work/task": ["tasks"],
+  "accounting/tax": ["taxes"],
 }
 const byPrefix = new Map<string, string>()
 for (const [owner, names] of Object.entries(routes)) {

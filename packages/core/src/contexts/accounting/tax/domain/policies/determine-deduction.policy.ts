@@ -1,0 +1,79 @@
+import {
+  TAX_DEDUCTION_VERSIONS,
+  TAX_UNREGISTERED_CAP_VERSIONS,
+  type TaxDeductionVersion,
+  type TaxUnregisteredCapVersion,
+} from "@open-base/core/accounting/tax/domain/catalogs/tax-deduction.catalog"
+import type { TaxDeductionInput } from "@open-base/core/accounting/tax/domain/schemas/tax-deduction-input.schema"
+import type { TaxRatio } from "@open-base/core/accounting/tax/domain/values/tax-ratio.value"
+
+/** 仕入の額（税込）のうち、同じ割合で控除する部分。 */
+export type TaxDeductionPortion = Readonly<{ inclusive_minor: number; ratio: TaxRatio }>
+
+export type TaxDeductionResult = Readonly<{
+  rule_version: string
+  cap_version: string | null
+  reason: "registered" | "unregistered" | "records_missing" | "not_taxable"
+  portions: readonly TaxDeductionPortion[]
+}>
+
+const FULL: TaxRatio = { numerator: 1, denominator: 1 }
+const NONE: TaxRatio = { numerator: 0, denominator: 1 }
+
+export function selectDeductionVersion(on: string): TaxDeductionVersion | null {
+  return (
+    TAX_DEDUCTION_VERSIONS.find(
+      (version) => version.starts_on <= on && (version.ends_on === null || on <= version.ends_on),
+    ) ?? null
+  )
+}
+
+/** 課税期間の初日で上限の版を選ぶ。最初の版より前に始まる課税期間はnullで、上限を当てない。 */
+export function selectCapVersion(periodStartsOn: string): TaxUnregisteredCapVersion | null {
+  return (
+    TAX_UNREGISTERED_CAP_VERSIONS.findLast((version) => version.periods_from <= periodStartsOn) ??
+    null
+  )
+}
+
+/** 上限の中と外に分ける。既に上限を超えていれば全額が外になる。 */
+function splitByCap(amount: number, prior: number, cap: number) {
+  const within = Math.min(amount, Math.max(0, cap - prior))
+  return { within, over: amount - within }
+}
+
+/**
+ * 仕入の控除できる割合を、取引の日付の版で示す。登録のある相手は全額、登録の無い相手は経過措置の割合を
+ * 課税期間の上限の中だけに当て、上限を超えた部分と、帳簿と請求書等を保存しない仕入は控除しない。
+ * どの特例を使うか、税額をどう積み上げるかは導入先が決める。
+ */
+export function determineDeduction(
+  input: TaxDeductionInput,
+): TaxDeductionResult | "tax_rule_unavailable" {
+  const version = selectDeductionVersion(input.taxed_on)
+  if (!version) return "tax_rule_unavailable"
+  const base = { rule_version: version.id, cap_version: null }
+  const all = (ratio: TaxRatio) => [{ inclusive_minor: input.inclusive_minor, ratio }]
+  if (
+    input.category !== "standard" &&
+    input.category !== "reduced_food" &&
+    input.category !== "reduced_newspaper"
+  )
+    return { ...base, reason: "not_taxable", portions: all(NONE) }
+  if (!input.records_kept) return { ...base, reason: "records_missing", portions: all(NONE) }
+  if (input.supplier === "registered") return { ...base, reason: "registered", portions: all(FULL) }
+  const ratio = version.unregistered_ratio
+  const cap = input.period ? selectCapVersion(input.period.starts_on) : null
+  if (!cap || !input.period) return { ...base, reason: "unregistered", portions: all(ratio) }
+  const { within, over } = splitByCap(
+    input.inclusive_minor,
+    input.period.prior_inclusive_minor,
+    cap.cap_inclusive_minor,
+  )
+  const portions = [
+    { inclusive_minor: within, ratio },
+    { inclusive_minor: over, ratio: NONE },
+  ].filter((portion) => portion.inclusive_minor > 0)
+  if (!portions.length) portions.push({ inclusive_minor: 0, ratio })
+  return { rule_version: version.id, cap_version: cap.id, reason: "unregistered", portions }
+}
