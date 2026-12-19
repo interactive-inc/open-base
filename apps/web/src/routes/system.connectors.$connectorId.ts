@@ -1,8 +1,8 @@
-import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { StableSystemAuditJsonValue } from "@/contexts/system/audit/domain/values/audit/stable-system-audit-json.value"
-import { SystemAuditEventRepository } from "@/contexts/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
-import { SystemConnectorRepository } from "@/contexts/system/integration/infrastructure/repositories/integration/system-connector.repository"
+import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
+import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemConnectorRepository } from "@open-base/core/system/integration/infrastructure/repositories/integration/system-connector.repository"
 import { authorizeSystemOperation } from "@/lib/system/authorization/authorize-system-operation"
 import {
   SystemForbiddenError,
@@ -14,7 +14,7 @@ import {
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/lib/system/middlewares/require-system-step-up"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
-import { uuidSchema } from "@/lib/validation/uuid.schema"
+import { uuidSchema } from "@open-base/core/lib/validation/uuid.schema"
 import { systemConnectorResponse } from "@/lib/system/responses/system-connector-response"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"

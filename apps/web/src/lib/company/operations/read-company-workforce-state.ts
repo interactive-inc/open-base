@@ -1,6 +1,6 @@
-import { EmployeeLifecycleWorkforceAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/employee-lifecycle-workforce.adapter"
-import { OrganizationUnitReadAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
-import { ReadWorkforceState } from "@/contexts/company/organization/lib/workforce/read-workforce-state"
+import { EmployeeLifecycleWorkforceAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/employee-lifecycle-workforce.adapter"
+import { OrganizationUnitReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
+import { ReadWorkforceState } from "@open-base/core/company/organization/lib/workforce/read-workforce-state"
 
 /** 従業員の在籍と所属を、指定日の会社の正本から読む公開境界。 */
 export function readCompanyWorkforceState(

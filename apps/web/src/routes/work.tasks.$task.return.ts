@@ -1,5 +1,5 @@
-import { ReturnSystemWorkResult } from "@/contexts/work/task/application/work/return-system-work-result"
-import { returnSystemWorkResultSchema } from "@/contexts/work/task/domain/schemas/work/system-work-item.schema"
+import { ReturnSystemWorkResult } from "@open-base/core/work/task/application/work/return-system-work-result"
+import { returnSystemWorkResultSchema } from "@open-base/core/work/task/domain/schemas/work/system-work-item.schema"
 import { prepareSystemWorkContext } from "@/lib/task/work/prepare-system-work-context"
 import { systemWorkCommandResponseSchema } from "@/lib/task/http/work-item-response-schemas"
 import { SystemWorkItemHttpError } from "@/lib/task/errors"

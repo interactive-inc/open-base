@@ -1,4 +1,4 @@
-import { SystemD1AuthorizedExecutionAdapter } from "@/contexts/system/workflow/infrastructure/adapters/workflow/system-d1-authorized-execution.adapter"
+import { SystemD1AuthorizedExecutionAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-authorized-execution.adapter"
 
 /** 承認済みCaseの一回限りの実行許可を消費し、呼び出し側の変更と同じD1 batchで確定する。 */
 export function executeSystemAuthorizedOperation(

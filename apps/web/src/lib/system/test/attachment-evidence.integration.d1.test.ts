@@ -1,8 +1,8 @@
 import { expect, test } from "vitest"
 import { drizzle } from "drizzle-orm/d1"
 import { createSystemAttachmentTestDatabase } from "@system/test/create-system-attachment-test-database.test-support"
-import { AttachmentAdapter } from "@/contexts/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
-import { PrepareAttachmentEvidenceAdapter } from "@/contexts/system/attachment/infrastructure/adapters/attachments/prepare-attachment-evidence.adapter"
+import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
+import { PrepareAttachmentEvidenceAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/prepare-attachment-evidence.adapter"
 
 async function fixture() {
   const database = await createSystemAttachmentTestDatabase()

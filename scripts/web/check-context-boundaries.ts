@@ -7,13 +7,15 @@ import {
   composed,
   httpOwners,
 } from "./ownership"
+import { isCorePackageSpecifier, toCoreSourceSpecifier } from "./core-specifier"
 import { globSync } from "node:fs"
-import { existsSync, readFileSync, readdirSync } from "node:fs"
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
 import { relative, resolve } from "node:path"
 import process from "node:process"
 import ts from "typescript"
 
 const PROJECT_ROOT = resolve(webRoot, "..")
+const GENERATED_DIRECTORIES = new Set(["node_modules", "dist", ".wrangler", "test-results"])
 const CONTEXT_LAYERS = ["domain", "application", "infrastructure", "interface"] as const
 const API_ROOT_DIRECTORIES = new Set(["error-response", "http", "routes", "scheduled"])
 const API_ROOT_FILES = new Set([
@@ -337,7 +339,7 @@ function canUse(source: string, target: string) {
   return false
 }
 
-function inspectImports(file: string, text: string, owner: string | null, core: boolean) {
+export function inspectImports(file: string, text: string, owner: string | null, core: boolean) {
   const errors: ContextBoundaryViolation[] = []
   function deny(reason: string) {
     errors.push({ file, reason })
@@ -346,7 +348,7 @@ function inspectImports(file: string, text: string, owner: string | null, core: 
     const ref = getModuleSpecifier(node)
     if (ref instanceof Error) deny(ref.message)
     if (typeof ref === "string") {
-      const path = ref.replace(/^@open-base\/core\//, "@/").replace(/\.[jt]sx?$/, "")
+      const path = toCoreSourceSpecifier(ref).replace(/\.[jt]sx?$/, "")
       const [, category, name, layer, part] = path.replace(/^@\/contexts\//, "@/").split("/")
       if (
         !core &&
@@ -368,7 +370,7 @@ function inspectImports(file: string, text: string, owner: string | null, core: 
             : owners.find((o) => o === category + "/" + name)
       if (owner !== "api" && path.startsWith(".")) deny("所有境界を迂回する相対import: " + ref)
       if (
-        !(owner === "api" && ref === "@open-base/core/schema") &&
+        !(owner === "api" && isCorePackageSpecifier(ref) && path === "@/database/schema") &&
         !(
           owner &&
           path.startsWith("@/database/schema/") &&
@@ -401,8 +403,81 @@ function inspectImports(file: string, text: string, owner: string | null, core: 
   return errors
 }
 
+/**
+ * webとscriptsの `@/` はwebのsrcだけを指す。tscは一つのpathsでcoreの内部の `@/` も解決するため、
+ * webのsrcに無い `@/` はcoreへ届いてしまう。coreはpackage名で参照させる。
+ */
+export function inspectWebSourceAlias(
+  file: string,
+  text: string,
+  existsInWeb: (path: string) => boolean,
+): ContextBoundaryViolation[] {
+  const errors: ContextBoundaryViolation[] = []
+  function visit(node: ts.Node) {
+    const ref = getModuleSpecifier(node) ?? getMockedModuleSpecifier(node)
+    if (typeof ref === "string" && ref.startsWith("@/") && !existsInWeb(ref.slice(2)))
+      errors.push({ file, reason: "coreはpackage名で参照してください: " + ref })
+    ts.forEachChild(node, visit)
+  }
+  visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true))
+  return errors
+}
+
+const VITEST_MODULE_METHODS = new Set([
+  "mock",
+  "doMock",
+  "unmock",
+  "doUnmock",
+  "importActual",
+  "importMock",
+])
+
+/** `vi.mock("...")` などテストが文字列で指すmoduleを返す。 */
+function getMockedModuleSpecifier(node: ts.Node): string | null {
+  if (
+    !ts.isCallExpression(node) ||
+    !ts.isPropertyAccessExpression(node.expression) ||
+    !ts.isIdentifier(node.expression.expression) ||
+    node.expression.expression.text !== "vi" ||
+    !VITEST_MODULE_METHODS.has(node.expression.name.text)
+  )
+    return null
+  const argument = node.arguments[0]
+  return argument !== undefined && ts.isStringLiteralLike(argument) ? argument.text : null
+}
+
+function existsInWebSource(path: string) {
+  return [path, path + ".ts", path + ".tsx", path + "/index.ts"].some((candidate) => {
+    const file = resolve(webRoot, candidate)
+    return existsSync(file) && statSync(file).isFile()
+  })
+}
+
+function collectWebSourceAliasViolations(): ContextBoundaryViolation[] {
+  const violations: ContextBoundaryViolation[] = []
+  for (const root of [PROJECT_ROOT, resolve(PROJECT_ROOT, "../../scripts")]) {
+    for (const path of globSync("**/*.{ts,tsx}", {
+      cwd: root,
+      exclude: (name) => GENERATED_DIRECTORIES.has(String(name).split("/").at(-1) ?? ""),
+    })) {
+      const file = relative(PROJECT_ROOT, resolve(root, path))
+      violations.push(
+        ...inspectWebSourceAlias(
+          file,
+          readFileSync(resolve(root, path), "utf8"),
+          existsInWebSource,
+        ),
+      )
+    }
+  }
+  return violations
+}
+
 export function checkContextBoundaries() {
-  const issues = collectContextLibraryContractViolations()
+  const issues = [
+    ...collectContextLibraryContractViolations(),
+    ...collectWebSourceAliasViolations(),
+  ]
 
   for (const root of [coreRoot, webRoot]) {
     const core = root === coreRoot

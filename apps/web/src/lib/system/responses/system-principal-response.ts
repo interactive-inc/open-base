@@ -1,4 +1,4 @@
-import type { SystemPrincipalEntity } from "@/contexts/system/identity/domain/entities/system-principal.entity"
+import type { SystemPrincipalEntity } from "@open-base/core/system/identity/domain/entities/system-principal.entity"
 
 export function systemPrincipalResponse(principal: SystemPrincipalEntity) {
   return {

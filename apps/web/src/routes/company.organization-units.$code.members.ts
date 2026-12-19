@@ -1,5 +1,5 @@
 /** /company/organization-units/:code/members */
-import { CurrentOrganizationReadModelAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/current-organization-read-model.adapter"
+import { CurrentOrganizationReadModelAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/current-organization-read-model.adapter"
 import {
   CompanyAuthenticationRequiredError,
   CompanyDatabaseUnavailableError,
@@ -12,7 +12,7 @@ import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/c
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const factory = createFactory<CompanyHttpEnvironment>()
 

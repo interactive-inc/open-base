@@ -1,4 +1,4 @@
-import { PersonnelActionRequestRecordAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-request-record.adapter"
+import { PersonnelActionRequestRecordAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-request-record.adapter"
 
 /** 人事発令の申請台帳を読む公開境界。 */
 export function listCompanyPersonnelActionRequests(

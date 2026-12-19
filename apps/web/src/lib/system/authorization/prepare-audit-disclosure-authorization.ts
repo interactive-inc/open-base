@@ -1,9 +1,9 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import type { SystemAuthorizationContext } from "@/contexts/system/identity/configuration/system-context"
-import { SystemHumanOperationAuthorizationAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-human-operation-authorization.adapter"
-import { SystemPrincipalSecretService } from "@/contexts/system/identity/lib/auth/system-principal-secret-service"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { SystemAuthorizationContext } from "@open-base/core/system/identity/configuration/system-context"
+import { SystemHumanOperationAuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-human-operation-authorization.adapter"
+import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
 
 /** 開示設定の管理は現在の人の管理権限を要求し、変更時は再認証も固定する。 */
 export async function prepareAuditDisclosureAuthorization(

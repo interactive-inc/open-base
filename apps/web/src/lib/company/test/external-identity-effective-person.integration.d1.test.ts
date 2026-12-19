@@ -1,11 +1,11 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { createExternalIdentityImportTestContext } from "@/lib/company/test/external-identity-import.test-support"
-import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
-import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
+import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 test.each([false, true])(
   "将来の人物改訂と過去会社版を保持して現在情報を同期する: 監査失敗=%s",

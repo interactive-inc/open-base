@@ -1,5 +1,5 @@
-import type { SystemDeliveryEntity } from "@/contexts/system/delivery/domain/entities/system-delivery.entity"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import type { SystemDeliveryEntity } from "@open-base/core/system/delivery/domain/entities/system-delivery.entity"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 
 type SystemDeliveryTransitionInput =
   | Readonly<{ action: "claim"; lease_seconds: number }>

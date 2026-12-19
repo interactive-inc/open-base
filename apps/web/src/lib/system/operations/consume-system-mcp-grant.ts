@@ -1,6 +1,6 @@
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { RecordSystemIdentityLoginTokenAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/record-system-identity-login-token.adapter"
-import type { McpGrantPayload } from "@/contexts/system/identity/lib/auth/verify-mcp-grant-token"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { RecordSystemIdentityLoginTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/record-system-identity-login-token.adapter"
+import type { McpGrantPayload } from "@open-base/core/system/identity/lib/auth/verify-mcp-grant-token"
 
 /** 外部Identity tokenのjtiと同じ表に記録するため、MCP grantのjtiを名前空間で分ける。 */
 const MCP_GRANT_JTI_NAMESPACE = "mcp-grant:"

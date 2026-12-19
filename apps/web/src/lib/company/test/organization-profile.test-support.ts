@@ -6,13 +6,13 @@ import { hc } from "hono/client"
 import { createFactory } from "hono/factory"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-directory.test-support"
-import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import { organizationProfileVersionSchema } from "@/contexts/company/organization/domain/definitions/organization-profile-version.definition"
+import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
+import { organizationProfileVersionSchema } from "@open-base/core/company/organization/domain/definitions/organization-profile-version.definition"
 import { GET as legacyGET, PUT as legacyPUT } from "@/routes/company.organization-profile"
 import { GET as publicGET, POST as publicPOST } from "@/routes/company.profile"
 import { CompanyHTTPException } from "@/lib/company/errors"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const sql = readdirSync(COMPANY_TEST_MIGRATIONS_DIR)
   .filter((file) => file.endsWith(".sql"))

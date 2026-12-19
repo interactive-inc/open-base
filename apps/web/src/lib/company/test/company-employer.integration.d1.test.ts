@@ -1,11 +1,11 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
-import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
+import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
+import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
+import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { expect, test } from "vitest"
 import { createCompanyEmployerTestContext } from "@/lib/company/test/company-employer.test-support"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 test("雇用主の未記録を保持し、同じ会社版の法人と雇用を原子的に接続する", async () => {
   const f = await createCompanyEmployerTestContext()

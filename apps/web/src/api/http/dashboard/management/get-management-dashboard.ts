@@ -5,13 +5,13 @@ import {
   type ManagementDashboardBusinessMetrics,
 } from "@/api/http/dashboard/management/management-dashboard-business-metrics"
 import type { Context } from "@/bindings"
-import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import { UnexpectedError } from "@/lib/errors"
-import type { ApplicationError } from "@/lib/errors"
+import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { UnexpectedError } from "@open-base/core/lib/errors"
+import type { ApplicationError } from "@open-base/core/lib/errors"
 import { toManagementDashboardRanges } from "@/api/http/dashboard/management/to-management-dashboard-ranges"
 import type { AppManagementDashboard } from "@/api/http/company/response-schemas"
 import { countPendingSystemCases } from "@/lib/system/operations/count-pending-system-cases"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 /**
  * 経営ダッシュボードの横断集計。予測・計算は持たず、在籍・入退社・申請の件数と、業務contextごとの

@@ -1,6 +1,6 @@
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import type { RoleBindingResource } from "@/contexts/system/authorization/domain/schemas/iam/role-binding.schema"
-import { SystemD1AuthorizationAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-authorization.adapter"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { RoleBindingResource } from "@open-base/core/system/authorization/domain/schemas/iam/role-binding.schema"
+import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-authorization.adapter"
 
 /** Accountの指定時点・資源に対する権限を解決する。 */
 export function resolveSystemAuthorization(

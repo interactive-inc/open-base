@@ -1,9 +1,9 @@
 import { expect, test } from "vitest"
 import { createCompanyGradeAssignmentTestContext } from "@/lib/company/test/company-grade-assignment.test-support"
-import { DirectPersonnelActionAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/direct-personnel-action.adapter"
-import { EmployeeLifecycleAdapter } from "@/contexts/company/organization/infrastructure/adapters/employee-lifecycle/employee-lifecycle.adapter"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { DirectPersonnelActionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/direct-personnel-action.adapter"
+import { EmployeeLifecycleAdapter } from "@open-base/core/company/organization/infrastructure/adapters/employee-lifecycle/employee-lifecycle.adapter"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 
 async function fixture() {
   const f = await createCompanyGradeAssignmentTestContext()

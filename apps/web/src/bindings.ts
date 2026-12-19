@@ -1,16 +1,19 @@
-import type { CompanySessionValue } from "@/contexts/company/workforce/domain/values/company-session.value"
-import type { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import type { schema } from "@open-base/core/schema"
-import type { SystemD1Context, SystemDatabaseContext } from "@/lib/database/execution-context"
+import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
+import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
+import type { schema } from "@open-base/core/database/schema"
+import type {
+  SystemD1Context,
+  SystemDatabaseContext,
+} from "@open-base/core/lib/database/execution-context"
 import type {
   SystemEmailSender,
   SystemRequestAudit,
   SystemRequestAuditContext,
-} from "@/contexts/system/identity/configuration/system-context"
+} from "@open-base/core/system/identity/configuration/system-context"
 import type { DrizzleD1Database } from "drizzle-orm/d1"
-import type { AccessTokenClaims } from "@/contexts/system/identity/domain/schemas/auth/access-token-claims.schema"
-import type { SystemReadAuthentication } from "@/contexts/system/identity/domain/definitions/system-read-authentication.definition"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import type { AccessTokenClaims } from "@open-base/core/system/identity/domain/schemas/auth/access-token-claims.schema"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/definitions/system-read-authentication.definition"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 
 /** Workers のバインディング（wrangler の vars / secrets / D1）。 */
 export type Bindings = {

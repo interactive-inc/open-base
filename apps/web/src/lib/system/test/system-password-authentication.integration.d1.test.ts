@@ -1,12 +1,12 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { zIdentityId } from "@/contexts/system/identity/domain/schemas/identity/identity-id.schema"
-import { identitySubjectSchema } from "@/contexts/system/identity/domain/schemas/identity/identity-subject.schema"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zIdentityId } from "@open-base/core/system/identity/domain/schemas/identity/identity-id.schema"
+import { identitySubjectSchema } from "@open-base/core/system/identity/domain/schemas/identity/identity-subject.schema"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import {
   SystemPasswordCredentialAdapter,
   type SystemPasswordMaterialService,
-} from "@/contexts/system/identity/infrastructure/adapters/auth/system-password-credential.adapter"
+} from "@open-base/core/system/identity/infrastructure/adapters/auth/system-password-credential.adapter"
 import { describe, expect, test } from "vitest"
 import { testLiteralId } from "@system/test/system-test-id.test-support"
 

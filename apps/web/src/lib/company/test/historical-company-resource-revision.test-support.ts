@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
-import { splitSqlStatements } from "@/lib/database/split-sql-statements"
+import { splitSqlStatements } from "@open-base/core/lib/database/split-sql-statements"
 import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-directory.test-support"
 
 const auditMigrationSuffixes = [

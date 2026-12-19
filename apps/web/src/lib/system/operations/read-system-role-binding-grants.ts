@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { roleBindingIdSchema } from "@/contexts/system/authorization/domain/schemas/iam/role-binding.schema"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { roleBindingIdSchema } from "@open-base/core/system/authorization/domain/schemas/iam/role-binding.schema"
 
 /** Role割当が保持するSystem permissionを読む。割当不在時は空集合を返す。 */
 export async function readSystemRoleBindingGrants(

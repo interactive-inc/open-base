@@ -1,9 +1,9 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { expect, test } from "vitest"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
-import { CompanyPersonnelEventRepository } from "@/contexts/company/personnel/infrastructure/repositories/employee-lifecycle/company-personnel-event.repository"
-import { CompanyPersonnelEventEntity } from "@/contexts/company/personnel/domain/entities/company-personnel-event.entity"
+import { CompanyPersonnelEventRepository } from "@open-base/core/company/personnel/infrastructure/repositories/employee-lifecycle/company-personnel-event.repository"
+import { CompanyPersonnelEventEntity } from "@open-base/core/company/personnel/domain/entities/company-personnel-event.entity"
 
 test("退職日までは在籍し、翌日から雇用終了の効果を解決する", async () => {
   const f = await createCompanyAssignmentResourceTestContext()

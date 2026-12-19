@@ -1,8 +1,8 @@
-import { SystemSignedInSessionChannel } from "@/contexts/system/identity/interface/request-environment/system-signed-in-session-channel"
-import { ResolveBearerAccountAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/resolve-bearer-account.adapter"
+import { SystemSignedInSessionChannel } from "@open-base/core/system/identity/interface/request-environment/system-signed-in-session-channel"
+import { ResolveBearerAccountAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/resolve-bearer-account.adapter"
 import { SystemInvalidSessionError, SystemSessionUnavailableError } from "@/lib/system/errors"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
-import { SystemD1AuthorizationAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-authorization.adapter"
+import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-authorization.adapter"
 import { readBearerAuthorization } from "@/lib/system/operations/bearer-authorization"
 import { SystemServiceBindingAccountChannel } from "@/lib/system/request-environment/system-service-binding-account-channel"
 

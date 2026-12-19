@@ -1,4 +1,4 @@
-import { InitialAccountProfileStatementAdapter } from "@/contexts/company/profile/infrastructure/adapters/account-profile/initial-account-profile-statement.adapter"
+import { InitialAccountProfileStatementAdapter } from "@open-base/core/company/profile/infrastructure/adapters/account-profile/initial-account-profile-statement.adapter"
 
 /** Account の最初の表示名を書く文を返す公開境界。 */
 export function prepareCompanyInitialAccountProfileStatement(

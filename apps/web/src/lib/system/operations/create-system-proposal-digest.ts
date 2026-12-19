@@ -1,4 +1,4 @@
-import { ProposalDigestValue } from "@/contexts/system/workflow/domain/values/workflow/proposal-digest.value"
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
 
 /** Systemが所有する値を検証・生成する。 */
 export function createSystemProposalDigest(

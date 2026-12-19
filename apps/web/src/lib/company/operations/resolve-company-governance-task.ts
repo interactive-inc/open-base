@@ -1,4 +1,4 @@
-import { ResolveCompanyGovernanceTaskAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/resolve-company-governance-task.adapter"
+import { ResolveCompanyGovernanceTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/resolve-company-governance-task.adapter"
 
 /** ガバナンス上の task と判断者を会社の資格から解決する公開境界。 */
 export function resolveCompanyGovernanceTask(

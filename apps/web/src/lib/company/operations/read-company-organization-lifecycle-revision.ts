@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /**
  * 組織と所属・責務の期間台帳の現在の版を返す。台帳が未作成の会社はnullを返す。

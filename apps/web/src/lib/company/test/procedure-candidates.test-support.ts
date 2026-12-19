@@ -1,7 +1,7 @@
-import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
-import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 /** 従業員codeは投影tableではなく公開Company変更として準備する。 */
 export async function createProcedureCandidatesTestContext() {

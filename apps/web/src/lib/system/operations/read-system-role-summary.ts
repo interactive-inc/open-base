@@ -1,5 +1,5 @@
-import { iamRoleIdSchema } from "@/contexts/system/authorization/domain/schemas/iam/iam-role.schema"
-import { SystemRoleCatalogRepository } from "@/contexts/system/authorization/infrastructure/repositories/iam/system-role-catalog.repository"
+import { iamRoleIdSchema } from "@open-base/core/system/authorization/domain/schemas/iam/iam-role.schema"
+import { SystemRoleCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-role-catalog.repository"
 
 export type SystemRoleSummary = Readonly<{
   id: string

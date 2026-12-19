@@ -1,7 +1,7 @@
 import { appOperation } from "@/lib/http/operation-log"
 import { CompanyHTTPException, type CompanyHTTPExceptionStatus } from "@/lib/company/errors"
 import { SystemHTTPException } from "@/lib/system/errors"
-import { ApplicationError } from "@/lib/errors"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import type { Context, Env } from "hono"
 import { HTTPException } from "hono/http-exception"
 

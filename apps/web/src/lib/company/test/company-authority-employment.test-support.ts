@@ -1,9 +1,9 @@
 import { expect } from "vitest"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
-import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
+import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 export async function createCompanyAuthorityEmploymentTestContext(
   type: "office-assignment" | "organizational-authority",

@@ -1,4 +1,4 @@
-import { PublishedInitialWorkforceAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee/published-initial-workforce.adapter"
+import { PublishedInitialWorkforceAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/published-initial-workforce.adapter"
 
 /** 初回の雇用を公開正本の人員として用意する公開境界。 */
 export function prepareCompanyPublishedInitialWorkforce(

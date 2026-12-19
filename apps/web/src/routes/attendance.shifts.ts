@@ -1,4 +1,4 @@
-import { saveShift } from "@/contexts/attendance/shift/application/save-shift"
+import { saveShift } from "@open-base/core/attendance/shift/application/save-shift"
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
 import { HTTPException } from "hono/http-exception"
@@ -6,8 +6,8 @@ import { z } from "zod"
 import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
 import { prepareAttendanceActor } from "@/api/http/prepare-attendance-actor"
-import { shiftCommandSchema } from "@/contexts/attendance/shift/domain/shift-command"
-import { ShiftRepository } from "@/contexts/attendance/shift/infrastructure/repositories/shift.repository"
+import { shiftCommandSchema } from "@open-base/core/attendance/shift/domain/shift-command"
+import { ShiftRepository } from "@open-base/core/attendance/shift/infrastructure/repositories/shift.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 
 const factory = createFactory<HonoEnv>()

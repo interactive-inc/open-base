@@ -1,8 +1,8 @@
 import type { Context } from "hono"
 import type { SystemHonoEnv } from "@/lib/system/request-environment/system-factory"
-import { SystemWorkItemError } from "@/contexts/work/task/domain/errors"
-import { SystemWorkAuthorizationAdapter } from "@/contexts/work/task/infrastructure/adapters/work/system-work-authorization.adapter"
-import { SystemWorkItemRepository } from "@/contexts/work/task/infrastructure/repositories/work/system-work-item.repository"
+import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
+import { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infrastructure/adapters/work/system-work-authorization.adapter"
+import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/work/system-work-item.repository"
 
 /** HTTPで検証したtokenから、操作と再認証を限定した作業contextを構成する。 */
 export async function prepareSystemWorkContext(

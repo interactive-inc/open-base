@@ -1,11 +1,11 @@
-import type { SystemSignedInSession } from "@/contexts/system/identity/interface/request-environment/system-signed-in-session-channel"
-import type { SystemReadAuthentication } from "@/contexts/system/identity/domain/definitions/system-read-authentication.definition"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import type { SystemSignedInSession } from "@open-base/core/system/identity/interface/request-environment/system-signed-in-session-channel"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/definitions/system-read-authentication.definition"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import {
   ResolveBearerAccountAdapter,
   type VerifiedExternalAccessTokenAccount,
-} from "@/contexts/system/identity/infrastructure/adapters/auth/resolve-bearer-account.adapter"
-import { SystemD1AuthorizationAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-authorization.adapter"
+} from "@open-base/core/system/identity/infrastructure/adapters/auth/resolve-bearer-account.adapter"
+import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-authorization.adapter"
 
 export type SystemBearerPrincipalResolution =
   | Readonly<{

@@ -1,4 +1,4 @@
-import { saveMeeting } from "@/contexts/talent/meeting/application/save-meeting"
+import { saveMeeting } from "@open-base/core/talent/meeting/application/save-meeting"
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
 import { HTTPException } from "hono/http-exception"
@@ -6,8 +6,8 @@ import { z } from "zod"
 import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
 import { prepareDevelopmentActor } from "@/api/http/prepare-development-actor"
-import { meetingCommandSchema } from "@/contexts/talent/meeting/domain/meeting-command"
-import { MeetingRepository } from "@/contexts/talent/meeting/infrastructure/repositories/meeting.repository"
+import { meetingCommandSchema } from "@open-base/core/talent/meeting/domain/meeting-command"
+import { MeetingRepository } from "@open-base/core/talent/meeting/infrastructure/repositories/meeting.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 
 const factory = createFactory<HonoEnv>()

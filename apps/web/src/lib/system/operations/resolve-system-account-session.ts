@@ -1,6 +1,6 @@
-import type { SystemDatabase } from "@/lib/database/execution-context"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { SystemAccountRepository } from "@/contexts/system/identity/infrastructure/repositories/auth/system-account.repository"
+import type { SystemDatabase } from "@open-base/core/lib/database/execution-context"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { SystemAccountRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-account.repository"
 
 /** Accountとtoken版の現在状態から、正規のsessionを解決する。 */
 export function resolveSystemAccountSession(

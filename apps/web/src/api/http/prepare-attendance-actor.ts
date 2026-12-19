@@ -1,11 +1,11 @@
-import { ApprovedSubmission } from "@/contexts/system/workflow/domain/values/approved-submission.value"
-import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
 import type { Context } from "hono"
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
 import { prepareEmployedActor } from "@/api/http/prepare-employed-actor"
-import { openSystemProposals } from "@/contexts/system/workflow/interface/operations/open-system-proposals"
-import { prepareSystemCaseReadGuard } from "@/contexts/system/workflow/interface/operations/prepare-system-case-read-guard"
+import { openSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { prepareSystemCaseReadGuard } from "@open-base/core/system/workflow/interface/operations/prepare-system-case-read-guard"
 
 export async function prepareAttendanceActor(
   c: Context<HonoEnv>,

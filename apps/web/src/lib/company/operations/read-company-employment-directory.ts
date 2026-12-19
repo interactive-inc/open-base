@@ -1,14 +1,14 @@
-import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
+import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
 import {
   employmentStatuses,
   type EmploymentStatus,
-} from "@/contexts/company/employment/domain/definitions/employment-status.definition"
+} from "@open-base/core/company/employment/domain/definitions/employment-status.definition"
 import {
   employmentTypes,
   type EmploymentType,
-} from "@/contexts/company/employment/domain/definitions/employment-type.definition"
-import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
+} from "@open-base/core/company/employment/domain/definitions/employment-type.definition"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { readCompanyEmploymentPersonNames } from "@/lib/company/operations/read-company-employment-person-names"
 import { readCompanyEmploymentStartDates } from "@/lib/company/operations/read-company-employment-start-dates"
 

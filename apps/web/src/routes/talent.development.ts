@@ -1,4 +1,4 @@
-import { saveDevelopment } from "@/contexts/talent/development/application/save-development"
+import { saveDevelopment } from "@open-base/core/talent/development/application/save-development"
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
 import { HTTPException } from "hono/http-exception"
@@ -6,8 +6,8 @@ import { z } from "zod"
 import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
 import { prepareDevelopmentActor } from "@/api/http/prepare-development-actor"
-import { developmentCommandSchema } from "@/contexts/talent/development/domain/development-command"
-import { DevelopmentRepository } from "@/contexts/talent/development/infrastructure/repositories/development.repository"
+import { developmentCommandSchema } from "@open-base/core/talent/development/domain/development-command"
+import { DevelopmentRepository } from "@open-base/core/talent/development/infrastructure/repositories/development.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 
 const factory = createFactory<HonoEnv>()

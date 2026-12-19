@@ -4,7 +4,7 @@ import {
   CompanyNotFoundError,
   CompanyOperationError,
   CompanyValidationError,
-} from "@/contexts/company/kernel/domain/errors"
+} from "@open-base/core/company/kernel/domain/errors"
 import {
   CompanyApplicationConflictError,
   CompanyApplicationForbiddenError,

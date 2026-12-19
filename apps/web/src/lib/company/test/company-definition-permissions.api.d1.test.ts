@@ -1,15 +1,15 @@
-import { readSchemaSql } from "@/lib/database/schema.test-support"
+import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { expect, test } from "vitest"
 import { Hono } from "hono"
-import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import type { CompanyPermissionKey } from "@/contexts/company/workforce/domain/catalogs/iam/company-permission-key.catalog"
+import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
+import type { CompanyPermissionKey } from "@open-base/core/company/workforce/domain/catalogs/iam/company-permission-key.catalog"
 import { GET as PEOPLE_GET } from "@/routes/company.people"
 import { POST as ORGANIZATION_POST } from "@/routes/company.organization-changes"
 import { GET, POST } from "@/routes/company.definitions"
 import { CompanyHTTPException } from "@/lib/company/errors"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 test("等級と役職の限定資格は他の定義を読まず変更せず、再送でも現在資格を検査する", async () => {
   const database = await createLocalD1Database({

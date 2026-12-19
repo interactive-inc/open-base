@@ -1,5 +1,5 @@
-import { SystemAttachmentError } from "@/contexts/system/attachment/domain/errors"
-import { SystemHumanOperationAuthorizationAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-human-operation-authorization.adapter"
+import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
+import { SystemHumanOperationAuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-human-operation-authorization.adapter"
 import type { SystemHTTPExceptionProps } from "@/lib/system/errors"
 
 /** 保全の入力・競合・現在の資格の失敗を公開APIの結果へ変換する。 */

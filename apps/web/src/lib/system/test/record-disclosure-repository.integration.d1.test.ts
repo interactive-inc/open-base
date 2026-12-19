@@ -1,9 +1,9 @@
-import { readSchemaSql } from "@/lib/database/schema.test-support"
+import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
-import { PreservedRecordDisclosurePolicyEntity } from "@/contexts/system/record/domain/entities/preserved-record-disclosure-policy.entity"
-import { SystemAuditEventEntity } from "@/contexts/system/audit/domain/entities/system-audit-event.entity"
-import { PreservedRecordDisclosurePolicyRepository } from "@/contexts/system/record/infrastructure/repositories/records/preserved-record-disclosure-policy.repository"
+import { PreservedRecordDisclosurePolicyEntity } from "@open-base/core/system/record/domain/entities/preserved-record-disclosure-policy.entity"
+import { SystemAuditEventEntity } from "@open-base/core/system/audit/domain/entities/system-audit-event.entity"
+import { PreservedRecordDisclosurePolicyRepository } from "@open-base/core/system/record/infrastructure/repositories/records/preserved-record-disclosure-policy.repository"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 
 async function fixture() {

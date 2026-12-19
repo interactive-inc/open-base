@@ -4,13 +4,13 @@ import {
   PayloadTooLargeError,
   UnavailableError,
   ValidationError,
-} from "@/lib/errors"
+} from "@open-base/core/lib/errors"
 import {
   CompanyOperationError,
   CompanyPayloadTooLargeError,
   CompanyUnavailableError,
   CompanyValidationError,
-} from "@/contexts/company/kernel/domain/errors"
+} from "@open-base/core/company/kernel/domain/errors"
 import { auditUnavailable } from "@/api/http/audit/audit-unavailable"
 
 /**

@@ -1,19 +1,19 @@
 import { describe, expect, vi, test } from "vitest"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
 import { drizzle } from "drizzle-orm/d1"
 import { z } from "zod"
-import { UpdateOrganizationUnit } from "@/contexts/company/organization/application/organization/update-organization-unit"
-import { DeleteOrganizationUnit } from "@/contexts/company/organization/application/organization/delete-organization-unit"
-import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
+import { UpdateOrganizationUnit } from "@open-base/core/company/organization/application/organization/update-organization-unit"
+import { DeleteOrganizationUnit } from "@open-base/core/company/organization/application/organization/delete-organization-unit"
+import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import {
   CompanyConflictError,
   CompanyForbiddenError,
   CompanyValidationError,
-} from "@/contexts/company/kernel/domain/errors"
-import { OrganizationWorkforceChangeRepository } from "@/contexts/company/organization/infrastructure/repositories/organization/organization-workforce-change.repository"
+} from "@open-base/core/company/kernel/domain/errors"
+import { OrganizationWorkforceChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization/organization-workforce-change.repository"
 import { createEmployeeAdoptionFixture } from "@/lib/company/test/employee-resource-adoption.test-support"
-import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const observedSchema = z.object({
   name: z.string(),

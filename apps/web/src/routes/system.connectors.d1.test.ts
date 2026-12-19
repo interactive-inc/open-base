@@ -1,5 +1,5 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { PATCH as connectorPATCH } from "@/routes/system.connectors.$connectorId"
 import { POST as connectorsPOST } from "@/routes/system.connectors"

@@ -4,12 +4,12 @@ import { hc } from "hono/client"
 import { z } from "zod"
 import { createEmployeeAdoptionFixtureScope } from "@/lib/company/test/employee-resource-adoption.test-support"
 import { companyAuthenticatedRoutes, companyAuditedRoutes } from "@/routes/company"
-import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import { OrganizationResourceAdoptionSnapshotAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/organization-resource-adoption-snapshot.adapter"
-import { CompanyOrganizationResourceProjectionAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-organization-resource-projection.adapter"
-import { CompanyOrganizationResourceJournalAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-organization-resource-journal.adapter"
-import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
+import { OrganizationResourceAdoptionSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/organization-resource-adoption-snapshot.adapter"
+import { CompanyOrganizationResourceProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-organization-resource-projection.adapter"
+import { CompanyOrganizationResourceJournalAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-organization-resource-journal.adapter"
+import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const resourceSchema = z.object({
   organizationId: z.string(),

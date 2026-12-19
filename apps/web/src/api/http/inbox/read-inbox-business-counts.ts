@@ -4,7 +4,7 @@ import {
   type InboxCountInput,
 } from "@/api/http/inbox/inbox-count-input"
 import type { Context } from "@/bindings"
-import { ApplicationError } from "@/lib/errors"
+import { ApplicationError } from "@open-base/core/lib/errors"
 
 /**
  * 各業務contextの未処理件数を権限に応じて製品inboxへ合成する。

@@ -1,6 +1,6 @@
 /** /company/employee-directory */
 import { canReadCompanyResource } from "@/lib/company/operations/company-resource-read-permission"
-import { CompanyEmployeeDirectoryReadAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
+import { CompanyEmployeeDirectoryReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
 import {
   CompanyAuthenticationRequiredError,
   CompanyDatabaseUnavailableError,

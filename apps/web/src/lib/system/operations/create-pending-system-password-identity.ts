@@ -1,5 +1,5 @@
-import type { PasswordResetTokenHash } from "@/contexts/system/identity/domain/schemas/auth/password-reset-token-hash.schema"
-import { CreatePendingSystemPasswordIdentityAdapter } from "@/contexts/system/identity/infrastructure/adapters/identity/create-pending-system-password-identity.adapter"
+import type { PasswordResetTokenHash } from "@open-base/core/system/identity/domain/schemas/auth/password-reset-token-hash.schema"
+import { CreatePendingSystemPasswordIdentityAdapter } from "@open-base/core/system/identity/infrastructure/adapters/identity/create-pending-system-password-identity.adapter"
 
 /** 未設定password Identityと設定challengeを監査とともに作成する。 */
 export function createPendingSystemPasswordIdentity(

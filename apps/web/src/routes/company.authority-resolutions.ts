@@ -1,9 +1,9 @@
-import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
-import { CompanyAuthoritySnapshotGuardAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-authority-snapshot-guard.adapter"
-import { CompanyDecisionParticipantsAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-decision-participants.adapter"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { CompanyGovernanceAuthorityResolutionAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-governance-authority-resolution.adapter"
-import { CompanyDecisionHumanAccountsAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-decision-human-accounts.adapter"
+import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
+import { CompanyAuthoritySnapshotGuardAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-authority-snapshot-guard.adapter"
+import { CompanyDecisionParticipantsAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-decision-participants.adapter"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CompanyGovernanceAuthorityResolutionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-governance-authority-resolution.adapter"
+import { CompanyDecisionHumanAccountsAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-decision-human-accounts.adapter"
 import {
   CompanyAccessDeniedError,
   CompanyApplicationConflictError,

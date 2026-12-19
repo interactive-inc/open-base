@@ -1,32 +1,32 @@
-import { resolveCompanyProcedureTask } from "@/contexts/company/organization/interface/operations/resolve-company-procedure-task"
+import { resolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/operations/resolve-company-procedure-task"
 import { findCompanyPersonnelActionRequest } from "@/lib/company/operations/find-company-personnel-action-request"
-import { revalidateCompanyProcedureAuthority } from "@/contexts/company/organization/interface/operations/revalidate-company-procedure-authority"
-import { openCompanyEmployeeDirectory } from "@/contexts/company/workforce/interface/operations/open-company-employee-directory"
-import { prepareCompanyAuthoritySnapshotGuard } from "@/contexts/company/organization/interface/operations/prepare-company-authority-snapshot-guard"
-import { prepareSystemReadAuthorization } from "@/contexts/system/authorization/interface/operations/prepare-system-read-authorization"
-import { prepareSystemCaseReadGuard } from "@/contexts/system/workflow/interface/operations/prepare-system-case-read-guard"
-import { RecordPreservationProposalValue } from "@/contexts/system/record/domain/values/records/record-preservation-proposal.value"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import type { CompanyEmployeeDirectoryEntry } from "@/contexts/company/workforce/domain/definitions/employee-directory-entry.definition"
+import { revalidateCompanyProcedureAuthority } from "@open-base/core/company/organization/interface/operations/revalidate-company-procedure-authority"
+import { openCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { prepareCompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/operations/prepare-company-authority-snapshot-guard"
+import { prepareSystemReadAuthorization } from "@open-base/core/system/authorization/interface/operations/prepare-system-read-authorization"
+import { prepareSystemCaseReadGuard } from "@open-base/core/system/workflow/interface/operations/prepare-system-case-read-guard"
+import { RecordPreservationProposalValue } from "@open-base/core/system/record/domain/values/records/record-preservation-proposal.value"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import type { CompanyEmployeeDirectoryEntry } from "@open-base/core/company/workforce/domain/definitions/employee-directory-entry.definition"
 import { resolveActiveSystemAccountId } from "@/api/http/accounts/resolve-active-system-account-id"
 import { resolveActiveCompanyAccountParticipant } from "@/api/http/accounts/resolve-active-company-account-participant"
 import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
 import { resolveSystemAccountIdsForEmployees } from "@/api/http/accounts/resolve-system-account-ids-for-employees"
-import { isAbortedByGuard } from "@/lib/database/is-aborted-by-guard"
-import { type CompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/company-procedure-decision.policy"
-import { parseCompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/parse-company-procedure-decision.policy"
-import { isExcludedDecisionParticipant } from "@/contexts/company/organization/domain/policies/is-excluded-decision-participant.policy"
+import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
+import { type CompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/company-procedure-decision.policy"
+import { parseCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/parse-company-procedure-decision.policy"
+import { isExcludedDecisionParticipant } from "@open-base/core/company/organization/domain/policies/is-excluded-decision-participant.policy"
 import { completeCompanyApprovedPersonnelActionRequest } from "@/lib/company/operations/complete-company-approved-personnel-action-request"
 import {
   CompanyOperationError,
   CompanyForbiddenError,
   CompanyConflictError,
   CompanyNotFoundError,
-} from "@/contexts/company/kernel/domain/errors"
+} from "@open-base/core/company/kernel/domain/errors"
 import type { Context, Variables } from "@/bindings"
 import { canRepairWorkflow } from "@/api/http/application-requests/lib/can-repair-workflow"
 import { parseJsonValue } from "@/api/http/application-requests/lib/parse-json-value"
-import { isUniqueConstraintError } from "@/lib/d1/is-unique-constraint-error"
+import { isUniqueConstraintError } from "@open-base/core/lib/d1/is-unique-constraint-error"
 import {
   ApplicationError,
   ConflictError,
@@ -34,31 +34,31 @@ import {
   NotFoundError,
   UnexpectedError,
   UnprocessableError,
-} from "@/lib/errors"
+} from "@open-base/core/lib/errors"
 import {
   loadSystemProcedure,
   parseSystemProcedureInputSchema,
   parseSystemProcedurePolicy,
 } from "@/api/http/application-templates/lib/system-procedure-route"
 import { validateAndNormalizeApplicationPayload } from "@/api/http/application-requests/lib/validate-system-procedure-payload"
-import { CancelSystemProcedure } from "@/contexts/system/workflow/application/workflow/cancel-system-procedure"
+import { CancelSystemProcedure } from "@open-base/core/system/workflow/application/workflow/cancel-system-procedure"
 import {
   createSystemDecisionTask,
   type StartSystemProcedureTask,
-} from "@/contexts/system/workflow/domain/policies/decision-task.policy"
-import { ApproveSystemTask } from "@/contexts/system/workflow/application/workflow/approve-system-task"
-import { RejectSystemTask } from "@/contexts/system/workflow/application/workflow/reject-system-task"
-import { ReturnSystemTask } from "@/contexts/system/workflow/application/workflow/return-system-task"
-import { StartSystemProcedure } from "@/contexts/system/workflow/application/workflow/start-system-procedure"
-import type { SystemProposalView } from "@/contexts/system/workflow/domain/definitions/workflow/system-proposal-view.definition"
-import { systemCaseIdSchema } from "@/contexts/system/workflow/domain/schemas/workflow/system-case.schema"
-import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
-import { ProposalDigestValue } from "@/contexts/system/workflow/domain/values/workflow/proposal-digest.value"
-import { openSystemProposals } from "@/contexts/system/workflow/interface/operations/open-system-proposals"
-import { openSystemWorkflow } from "@/contexts/system/workflow/interface/operations/open-system-workflow"
-import { SystemDecisionTargetValue } from "@/contexts/system/workflow/domain/values/workflow/system-decision-target.value"
-import { AttachmentErasureError } from "@/contexts/system/attachment/application/attachments/errors"
-import { ATTACHMENT_ERASURE_OPERATION_KEY } from "@/contexts/system/attachment/domain/values/attachments/attachment-erasure-request.value"
+} from "@open-base/core/system/workflow/domain/policies/decision-task.policy"
+import { ApproveSystemTask } from "@open-base/core/system/workflow/application/workflow/approve-system-task"
+import { RejectSystemTask } from "@open-base/core/system/workflow/application/workflow/reject-system-task"
+import { ReturnSystemTask } from "@open-base/core/system/workflow/application/workflow/return-system-task"
+import { StartSystemProcedure } from "@open-base/core/system/workflow/application/workflow/start-system-procedure"
+import type { SystemProposalView } from "@open-base/core/system/workflow/domain/definitions/workflow/system-proposal-view.definition"
+import { systemCaseIdSchema } from "@open-base/core/system/workflow/domain/schemas/workflow/system-case.schema"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
+import { openSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { openSystemWorkflow } from "@open-base/core/system/workflow/interface/operations/open-system-workflow"
+import { SystemDecisionTargetValue } from "@open-base/core/system/workflow/domain/values/workflow/system-decision-target.value"
+import { AttachmentErasureError } from "@open-base/core/system/attachment/application/attachments/errors"
+import { ATTACHMENT_ERASURE_OPERATION_KEY } from "@open-base/core/system/attachment/domain/values/attachments/attachment-erasure-request.value"
 import { executeSystemAttachmentErasure } from "@/lib/system/operations/execute-system-attachment-erasure"
 import { prepareSystemAttachmentErasureDecisionAudit } from "@/lib/system/operations/prepare-system-attachment-erasure-decision-audit"
 import { prepareSystemAttachmentErasureRequest } from "@/lib/system/operations/prepare-system-attachment-erasure-request"

@@ -6,7 +6,7 @@ import { SystemServiceBindingAccountChannel } from "@/lib/system/request-environ
 import {
   SystemSignedInSessionChannel,
   type SystemSignedInSession,
-} from "@/contexts/system/identity/interface/request-environment/system-signed-in-session-channel"
+} from "@open-base/core/system/identity/interface/request-environment/system-signed-in-session-channel"
 
 const app = new Hono<HonoEnv>()
   .post("/applications/:id", (c) => {

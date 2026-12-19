@@ -1,6 +1,6 @@
-import { hashPassword } from "@/contexts/system/identity/lib/auth/hash-password"
-import { passwordHashNeedsRehash } from "@/contexts/system/identity/lib/auth/password-hash-needs-rehash"
-import { verifyPassword } from "@/contexts/system/identity/lib/auth/verify-password"
+import { hashPassword } from "@open-base/core/system/identity/lib/auth/hash-password"
+import { passwordHashNeedsRehash } from "@open-base/core/system/identity/lib/auth/password-hash-needs-rehash"
+import { verifyPassword } from "@open-base/core/system/identity/lib/auth/verify-password"
 import { describe, expect, test } from "vitest"
 
 const TEST_PEPPER = "test-pepper-fixed-value"

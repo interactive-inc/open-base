@@ -1,4 +1,4 @@
-import { CompleteApprovedPersonnelActionRequest } from "@/contexts/company/personnel/application/employee-lifecycle/procedure/complete-approved-personnel-action-request"
+import { CompleteApprovedPersonnelActionRequest } from "@open-base/core/company/personnel/application/employee-lifecycle/procedure/complete-approved-personnel-action-request"
 
 /** 承認済みの人事発令申請を会社の雇用事実として確定する公開境界。 */
 export function completeCompanyApprovedPersonnelActionRequest(

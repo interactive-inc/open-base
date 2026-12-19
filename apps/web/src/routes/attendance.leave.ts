@@ -1,4 +1,4 @@
-import { saveLeave } from "@/contexts/attendance/leave/application/save-leave"
+import { saveLeave } from "@open-base/core/attendance/leave/application/save-leave"
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
 import { HTTPException } from "hono/http-exception"
@@ -6,8 +6,8 @@ import { z } from "zod"
 import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
 import { prepareAttendanceActor } from "@/api/http/prepare-attendance-actor"
-import { leaveCommandSchema } from "@/contexts/attendance/leave/domain/leave-command"
-import { LeaveRepository } from "@/contexts/attendance/leave/infrastructure/repositories/leave.repository"
+import { leaveCommandSchema } from "@open-base/core/attendance/leave/domain/leave-command"
+import { LeaveRepository } from "@open-base/core/attendance/leave/infrastructure/repositories/leave.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 
 const factory = createFactory<HonoEnv>()

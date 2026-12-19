@@ -1,5 +1,5 @@
-import { AcceptSystemWorkHandover } from "@/contexts/work/task/application/work/accept-system-work-handover"
-import { acceptSystemWorkHandoverSchema } from "@/contexts/work/task/domain/schemas/work/system-work-item.schema"
+import { AcceptSystemWorkHandover } from "@open-base/core/work/task/application/work/accept-system-work-handover"
+import { acceptSystemWorkHandoverSchema } from "@open-base/core/work/task/domain/schemas/work/system-work-item.schema"
 import { prepareSystemWorkContext } from "@/lib/task/work/prepare-system-work-context"
 import { systemWorkCommandResponseSchema } from "@/lib/task/http/work-item-response-schemas"
 import { SystemWorkItemHttpError } from "@/lib/task/errors"

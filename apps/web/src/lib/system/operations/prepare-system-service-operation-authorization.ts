@@ -1,4 +1,4 @@
-import { SystemServiceOperationAuthorizationAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-service-operation-authorization.adapter"
+import { SystemServiceOperationAuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-service-operation-authorization.adapter"
 
 /** 呼び出し側が選んだglobal権限をservice principalが現在持つか確認し、保存時に再照合する文を返す。 */
 export function prepareSystemServiceOperationAuthorization(

@@ -1,4 +1,4 @@
-import { ReviewRecordPreservationAdapter } from "@/contexts/system/record/infrastructure/adapters/records/review-record-preservation.adapter"
+import { ReviewRecordPreservationAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/review-record-preservation.adapter"
 
 /** 記録保全の判断対象と原文を現在の資格で開示し、返却前に開示監査を確定する。 */
 export function reviewSystemRecordPreservation(

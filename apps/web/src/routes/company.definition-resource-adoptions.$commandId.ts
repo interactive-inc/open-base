@@ -1,8 +1,8 @@
 import { z } from "zod"
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
-import { CompanyNotFoundError } from "@/contexts/company/kernel/domain/errors"
-import { DefinitionResourceAdoptionReadAdapter } from "@/contexts/company/workforce/infrastructure/adapters/definitions/definition-resource-adoption-read.adapter"
+import { CompanyNotFoundError } from "@open-base/core/company/kernel/domain/errors"
+import { DefinitionResourceAdoptionReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/definitions/definition-resource-adoption-read.adapter"
 import {
   CompanyAuthenticationRequiredError,
   CompanyAccessDeniedError,
@@ -12,7 +12,7 @@ import {
 } from "@/lib/company/errors"
 import { toHttpException } from "@/lib/company/operations/to-http-exception"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const factory = createFactory<CompanyHttpEnvironment>()
 

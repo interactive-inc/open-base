@@ -1,14 +1,14 @@
-import { DirectPersonnelActionAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/direct-personnel-action.adapter"
-import { EmployeeLifecycleAdapter } from "@/contexts/company/organization/infrastructure/adapters/employee-lifecycle/employee-lifecycle.adapter"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { fingerprintPersonnelAction } from "@/contexts/company/personnel/domain/definitions/fingerprint-personnel-action.definition"
+import { DirectPersonnelActionAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/direct-personnel-action.adapter"
+import { EmployeeLifecycleAdapter } from "@open-base/core/company/organization/infrastructure/adapters/employee-lifecycle/employee-lifecycle.adapter"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { fingerprintPersonnelAction } from "@open-base/core/company/personnel/domain/definitions/fingerprint-personnel-action.definition"
 import { expect, test } from "vitest"
 import { createCompanyGradeAssignmentTestContext } from "@/lib/company/test/company-grade-assignment.test-support"
-import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
-import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
+import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { resolvePersonnelActionInput } from "@/lib/company/operations/resolve-personnel-action-input"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 test("旧役職台帳の撤去後も確認した会社版と発効日の役職を解決し、改名後の再送で変えない", async () => {
   const f = await createCompanyGradeAssignmentTestContext()

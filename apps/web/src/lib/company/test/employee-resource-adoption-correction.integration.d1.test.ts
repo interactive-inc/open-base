@@ -6,9 +6,9 @@ import {
   createEmployeeAdoptionBatchFixture,
 } from "@/lib/company/test/employee-resource-adoption-batch.test-support"
 import type { AdoptionResource } from "@/lib/company/test/employee-resource-adoption.test-support"
-import { CompanyEmploymentResourceHistoryAdapter } from "@/contexts/company/employment/infrastructure/adapters/employee/company-employment-resource-history.adapter"
-import { CompanyEmploymentResourceTimelineValue } from "@/contexts/company/employment/domain/values/company-employment-resource-timeline.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CompanyEmploymentResourceHistoryAdapter } from "@open-base/core/company/employment/infrastructure/adapters/employee/company-employment-resource-history.adapter"
+import { CompanyEmploymentResourceTimelineValue } from "@open-base/core/company/employment/domain/values/company-employment-resource-timeline.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 async function fixture() {
   const imported: AdoptionResource[] = []

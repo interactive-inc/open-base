@@ -1,4 +1,4 @@
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"

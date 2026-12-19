@@ -1,12 +1,12 @@
 import { resolveActiveSystemAccountId } from "@/api/http/accounts/resolve-active-system-account-id"
-import type { CompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/company-procedure-decision.policy"
-import { parseCompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/parse-company-procedure-decision.policy"
+import type { CompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/company-procedure-decision.policy"
+import { parseCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/parse-company-procedure-decision.policy"
 import type { Context } from "@/bindings"
 import { parseJsonValue } from "@/api/http/application-requests/lib/parse-json-value"
-import { PublishSystemProcedure } from "@/contexts/system/workflow/application/workflow/publish-system-procedure"
-import type { ProcedureDefinitionEntity } from "@/contexts/system/workflow/domain/entities/procedure-definition.entity"
-import { procedureKeySchema } from "@/contexts/system/workflow/domain/schemas/workflow/procedure-key.schema"
-import { openSystemProcedures } from "@/contexts/system/workflow/interface/operations/open-system-procedures"
+import { PublishSystemProcedure } from "@open-base/core/system/workflow/application/workflow/publish-system-procedure"
+import type { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
+import { procedureKeySchema } from "@open-base/core/system/workflow/domain/schemas/workflow/procedure-key.schema"
+import { openSystemProcedures } from "@open-base/core/system/workflow/interface/operations/open-system-procedures"
 
 export function systemProcedureRepository(c: Context) {
   return openSystemProcedures({ env: { DB: c.env.DB } })

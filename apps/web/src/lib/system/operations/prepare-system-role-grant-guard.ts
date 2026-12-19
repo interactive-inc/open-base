@@ -1,6 +1,6 @@
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { iamRoleIdSchema } from "@/contexts/system/authorization/domain/schemas/iam/iam-role.schema"
-import { SystemRoleGrantGuardAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-role-grant-guard.adapter"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { iamRoleIdSchema } from "@open-base/core/system/authorization/domain/schemas/iam/iam-role.schema"
+import { SystemRoleGrantGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-role-grant-guard.adapter"
 import type { BatchItem } from "drizzle-orm/batch"
 
 /** 他 context の D1 batch で Account・role・禁止権限を保存直前に再検査する。 */

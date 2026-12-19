@@ -1,11 +1,11 @@
 /** /company/organization-changes */
-import { OrganizationChangeRepository } from "@/contexts/company/organization/infrastructure/repositories/organization-change.repository"
-import { openCompanyRevisions } from "@/contexts/company/organization/interface/operations/open-company-revisions"
+import { OrganizationChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-change.repository"
+import { openCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
 import { resolveCompanyRecordedAt } from "@/lib/company/request-environment/resolve-company-recorded-at"
-import { ApplyOrganizationChange } from "@/contexts/company/organization/application/organization/apply-organization-change"
-import type { CompanyJsonObject } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { companyResourceTypes } from "@/contexts/company/revision/domain/catalogs/company-resource-type.catalog"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { ApplyOrganizationChange } from "@open-base/core/company/organization/application/organization/apply-organization-change"
+import type { CompanyJsonObject } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { companyResourceTypes } from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
 import {
   CompanyAccessDeniedError,
   CompanyAuthenticationRequiredError,

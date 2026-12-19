@@ -1,9 +1,9 @@
-import type { SystemD1Context } from "@/lib/database/execution-context"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 import {
   SystemPasskeyEnrollmentAdapter,
   type SystemPasskeyEnrollmentTarget,
-} from "@/contexts/system/identity/infrastructure/adapters/auth/system-passkey-enrollment.adapter"
-import { hashSystemPasskeyEnrollmentToken } from "@/contexts/system/identity/lib/auth/hash-system-passkey-enrollment-token"
+} from "@open-base/core/system/identity/infrastructure/adapters/auth/system-passkey-enrollment.adapter"
+import { hashSystemPasskeyEnrollmentToken } from "@open-base/core/system/identity/lib/auth/hash-system-passkey-enrollment-token"
 
 /** 招待tokenが今使えるなら、その対象を返す。 */
 export async function findSystemPasskeyEnrollment(

@@ -1,6 +1,6 @@
 /** /company/personnel-action-executions */
-import { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
-import { EmployeeRepository } from "@/contexts/company/workforce/infrastructure/repositories/employee/employee.repository"
+import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
+import { EmployeeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee/employee.repository"
 import {
   CompanyAccessDeniedError,
   CompanyAuthenticationRequiredError,
@@ -22,9 +22,9 @@ import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/c
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
-import { prepareSystemHumanOperationAuthorization } from "@/contexts/system/authorization/interface/operations/prepare-system-human-operation-authorization"
-import { SystemMachineOperationAuthorizationAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-machine-operation-authorization.adapter"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { prepareSystemHumanOperationAuthorization } from "@open-base/core/system/authorization/interface/operations/prepare-system-human-operation-authorization"
+import { SystemMachineOperationAuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-machine-operation-authorization.adapter"
 
 const factory = createFactory<CompanyHttpEnvironment>()
 const requestSchema = z.object({

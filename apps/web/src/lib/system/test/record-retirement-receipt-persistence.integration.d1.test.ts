@@ -1,13 +1,13 @@
-import { PrepareRecordRetirementRetentionAdapter } from "@/contexts/system/record/infrastructure/adapters/records/prepare-record-retirement-retention.adapter"
-import { PrepareRecordRetirementCoverageAdapter } from "@/contexts/system/record/infrastructure/adapters/records/prepare-record-retirement-coverage.adapter"
+import { PrepareRecordRetirementRetentionAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/prepare-record-retirement-retention.adapter"
+import { PrepareRecordRetirementCoverageAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/prepare-record-retirement-coverage.adapter"
 import { expect, test } from "vitest"
 import { z } from "zod"
 import { createRecordRetirementTestFixture } from "@system/test/create-record-retirement-test-fixture.test-support"
-import { RecordRetirementVerificationReceiptEntity } from "@/contexts/system/record/domain/entities/record-retirement-verification-receipt.entity"
-import { RecordRetirementVerificationReceiptRepository } from "@/contexts/system/record/infrastructure/repositories/records/record-retirement-verification-receipt.repository"
-import { RecordSourceFreezeRepository } from "@/contexts/system/record/infrastructure/repositories/records/record-source-freeze.repository"
-import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
-import { ProposalDigestValue } from "@/contexts/system/workflow/domain/values/workflow/proposal-digest.value"
+import { RecordRetirementVerificationReceiptEntity } from "@open-base/core/system/record/domain/entities/record-retirement-verification-receipt.entity"
+import { RecordRetirementVerificationReceiptRepository } from "@open-base/core/system/record/infrastructure/repositories/records/record-retirement-verification-receipt.repository"
+import { RecordSourceFreezeRepository } from "@open-base/core/system/record/infrastructure/repositories/records/record-source-freeze.repository"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
 
 test("検査順序をDBで固定し、飛越し・別ページ・再送競合・途中失敗による監査だけの残存を拒否する", async () => {
   const f = await createRecordRetirementTestFixture()

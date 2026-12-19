@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 
 /**
  * D1のprepared statementで組む他contextのbatchに加え、読み取った会社版からの変更を原子的に拒否する。

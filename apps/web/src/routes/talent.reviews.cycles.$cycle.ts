@@ -2,12 +2,12 @@ import { createFactory } from "hono/factory"
 import { zValidator } from "@hono/zod-validator"
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
-import { ReviewCycleRepository } from "@/contexts/talent/review/infrastructure/repositories/review-cycle.repository"
-import { ReviewAccessAdapter } from "@/contexts/talent/review/infrastructure/adapters/review-access.adapter"
+import { ReviewCycleRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-cycle.repository"
+import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import { reviewContext, reviewResult, cycleParams } from "@/lib/review/http/review-runtime"
-import { openSystemProcedures } from "@/contexts/system/workflow/interface/operations/open-system-procedures"
-import { procedureKeySchema } from "@/contexts/system/workflow/domain/schemas/workflow/procedure-key.schema"
-import { parseCompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/parse-company-procedure-decision.policy"
+import { openSystemProcedures } from "@open-base/core/system/workflow/interface/operations/open-system-procedures"
+import { procedureKeySchema } from "@open-base/core/system/workflow/domain/schemas/workflow/procedure-key.schema"
+import { parseCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/parse-company-procedure-decision.policy"
 
 const factory = createFactory<HonoEnv>()
 // @authorization permission - 現在の閲覧権限と在籍を確認し、固定した承認規程を開示する

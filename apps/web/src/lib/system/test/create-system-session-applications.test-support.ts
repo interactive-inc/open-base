@@ -1,12 +1,12 @@
-import { IssueSystemSession } from "@/contexts/system/identity/application/auth/issue-system-session"
-import { RevokeSystemSession } from "@/contexts/system/identity/application/auth/revoke-system-session"
-import { RotateSystemSession } from "@/contexts/system/identity/application/auth/rotate-system-session"
-import { SystemAuditEventRepository } from "@/contexts/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
-import { SystemAccountRepository } from "@/contexts/system/identity/infrastructure/repositories/auth/system-account.repository"
-import { SystemAccessTokenIssuer } from "@/contexts/system/identity/lib/auth/system-access-token-issuer"
-import { SystemSessionMaterialService } from "@/contexts/system/identity/lib/auth/system-session-material-service"
-import { SystemSessionRepository } from "@/contexts/system/identity/infrastructure/repositories/auth/system-session.repository"
-import type { SystemD1Context } from "@/lib/database/execution-context"
+import { IssueSystemSession } from "@open-base/core/system/identity/application/auth/issue-system-session"
+import { RevokeSystemSession } from "@open-base/core/system/identity/application/auth/revoke-system-session"
+import { RotateSystemSession } from "@open-base/core/system/identity/application/auth/rotate-system-session"
+import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAccountRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-account.repository"
+import { SystemAccessTokenIssuer } from "@open-base/core/system/identity/lib/auth/system-access-token-issuer"
+import { SystemSessionMaterialService } from "@open-base/core/system/identity/lib/auth/system-session-material-service"
+import { SystemSessionRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-session.repository"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 
 type Props = Readonly<{
   context: SystemD1Context

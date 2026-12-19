@@ -1,8 +1,8 @@
-import { requireOutboundConnector } from "@/contexts/system/integration/interface/queries/require-outbound-connector"
+import { requireOutboundConnector } from "@open-base/core/system/integration/interface/queries/require-outbound-connector"
 import { z } from "zod"
 import type { Bindings } from "@/bindings"
-import { requireActiveCustomer } from "@/contexts/party/counterparty/interface/queries/require-active-customer"
-import { requireActiveOffering } from "@/contexts/catalog/offering/interface/queries/require-active-offering"
+import { requireActiveCustomer } from "@open-base/core/party/counterparty/interface/queries/require-active-customer"
+import { requireActiveOffering } from "@open-base/core/catalog/offering/interface/queries/require-active-offering"
 import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
 import { HTTPException } from "hono/http-exception"
 

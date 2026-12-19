@@ -10,8 +10,7 @@
     "paths": {
       "@/*": ["./src/*", "../../packages/core/src/*"],
       "@tests/*": ["./tests/*"],
-      "@system/test/*": ["./src/lib/system/test/*"],
-      "@open-base/core/schema": ["../../packages/core/src/database/schema"]
+      "@system/test/*": ["./src/lib/system/test/*"]
     },
     "noEmit": true,
     "allowImportingTsExtensions": true

@@ -1,4 +1,4 @@
-import { createCompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/company-procedure-decision.policy"
+import { createCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/company-procedure-decision.policy"
 import { findUnknownCompanyApproverRoles } from "@/api/http/application-templates/find-unknown-company-approver-roles"
 import {
   loadSystemProcedure,
@@ -12,13 +12,16 @@ import { jsonPayloadSchema } from "@/lib/http/json-payload-schema"
 import { verifyBearer } from "@/api/http/verify-bearer"
 import { ForbiddenError, InternalError, NotFoundError, UnauthorizedError } from "@/lib/http/errors"
 import { toHttpException } from "@/lib/http/to-http-exception"
-import { ConflictError as ApplicationConflictError, UnprocessableError } from "@/lib/errors"
+import {
+  ConflictError as ApplicationConflictError,
+  UnprocessableError,
+} from "@open-base/core/lib/errors"
 import {
   zAppApplicationTemplate,
   zAppApplicationTemplateDetail,
 } from "@/api/http/company/response-schemas"
 import { validateCodeParam } from "@/lib/http/validate-code-param"
-import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 

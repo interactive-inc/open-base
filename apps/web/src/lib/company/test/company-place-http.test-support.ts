@@ -1,12 +1,12 @@
 import { Hono } from "hono"
-import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
+import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { GET as GET_DEFINITIONS, POST as POST_DEFINITIONS } from "@/routes/company.definitions"
 import { POST as POST_PROFILE } from "@/routes/company.profile"
 import { POST as POST_ORGANIZATION_CHANGE } from "@/routes/company.organization-changes"
 import { CompanyHTTPException } from "@/lib/company/errors"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
-import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 /** Companyの公開routeへActorを合成し、両製品で同じHTTP契約を検証する。 */
 export function createCompanyPlaceHttpTestClient(

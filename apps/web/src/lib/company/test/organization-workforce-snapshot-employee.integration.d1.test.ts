@@ -1,4 +1,4 @@
-import { OrganizationWorkforceSnapshotAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-workforce-snapshot.adapter"
+import { OrganizationWorkforceSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-workforce-snapshot.adapter"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
 import { expect, test } from "vitest"
 

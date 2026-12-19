@@ -1,14 +1,14 @@
-import { readSchemaSql } from "@/lib/database/schema.test-support"
+import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, vi, test } from "vitest"
-import { deterministicCompanyId } from "@/contexts/company/kernel/domain/definitions/deterministic-company-id.definition"
+import { deterministicCompanyId } from "@open-base/core/company/kernel/domain/definitions/deterministic-company-id.definition"
 import { z } from "zod"
 import { createCompanyAuthorityEmploymentTestContext } from "@/lib/company/test/company-authority-employment.test-support"
-import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
-import { CompanyOrganizationResourceProjectionAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-organization-resource-projection.adapter"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { splitSqlStatements } from "@/lib/database/split-sql-statements"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
+import { CompanyOrganizationResourceProjectionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-organization-resource-projection.adapter"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { splitSqlStatements } from "@open-base/core/lib/database/split-sql-statements"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 async function fixture(type: "office-assignment" | "organizational-authority") {
   const f = await createCompanyAuthorityEmploymentTestContext(type)

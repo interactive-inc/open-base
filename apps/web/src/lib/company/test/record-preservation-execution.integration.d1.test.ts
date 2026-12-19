@@ -1,27 +1,27 @@
 import { createProcedureCandidatesTestContext } from "@/lib/company/test/procedure-candidates.test-support"
-import { UnresolvableWorkflowStepError } from "@/contexts/company/organization/domain/errors"
+import { UnresolvableWorkflowStepError } from "@open-base/core/company/organization/domain/errors"
 import type {
   ApplicationWorkflowStep,
   WorkflowApproverSelector,
-} from "@/contexts/company/organization/domain/definitions/company-procedure-workflow.definition"
-import { SystemD1ProposalAdapter } from "@/contexts/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+} from "@open-base/core/company/organization/domain/definitions/company-procedure-workflow.definition"
+import { SystemD1ProposalAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import { testAccountId, testLiteralId } from "@system/test/system-test-id.test-support"
 import { expect, test } from "vitest"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
-import { RevalidateRecordPreservationExecutionAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/revalidate-record-preservation-execution.adapter"
-import { PrepareCompanyRecordProcedureTaskAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/prepare-company-record-procedure-task.adapter"
-import { createCompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/company-procedure-decision.policy"
-import { RecordPreservationProposalValue } from "@/contexts/system/record/domain/values/records/record-preservation-proposal.value"
-import { ProcedureDefinitionEntity } from "@/contexts/system/workflow/domain/entities/procedure-definition.entity"
-import { SystemProcedureRepository } from "@/contexts/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
+import { RevalidateRecordPreservationExecutionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/revalidate-record-preservation-execution.adapter"
+import { PrepareCompanyRecordProcedureTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/prepare-company-record-procedure-task.adapter"
+import { createCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/company-procedure-decision.policy"
+import { RecordPreservationProposalValue } from "@open-base/core/system/record/domain/values/records/record-preservation-proposal.value"
+import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
+import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
 import {
   StartSystemProcedure,
   type StartSystemProcedureCommand,
-} from "@/contexts/system/workflow/application/workflow/start-system-procedure"
-import { ApproveSystemTask } from "@/contexts/system/workflow/application/workflow/approve-system-task"
-import { SystemD1WorkflowAdapter } from "@/contexts/system/workflow/infrastructure/adapters/workflow/system-d1-workflow.adapter"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+} from "@open-base/core/system/workflow/application/workflow/start-system-procedure"
+import { ApproveSystemTask } from "@open-base/core/system/workflow/application/workflow/approve-system-task"
+import { SystemD1WorkflowAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-workflow.adapter"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 test.each(["approver", "service"])(
   "record preservation revalidates Company approval independently of executor: %s",

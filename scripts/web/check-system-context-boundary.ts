@@ -1,4 +1,5 @@
 import { httpOwners, owners, contextsRoot, composed } from "./ownership"
+import { toCoreSourceSpecifier } from "./core-specifier"
 import { globSync } from "node:fs"
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import { relative, resolve } from "node:path"
@@ -64,7 +65,23 @@ function normalizeProductMarkerBoundaries(value: string): string {
   return value.replaceAll(/([a-z0-9])([A-Z])/g, "$1 $2").replaceAll(/[^A-Za-z0-9]+/g, " ")
 }
 
+function isModuleSpecifierLiteral(node: ts.Node): boolean {
+  const parent = node.parent
+  return (
+    ts.isStringLiteralLike(node) &&
+    parent !== undefined &&
+    (((ts.isImportDeclaration(parent) || ts.isExportDeclaration(parent)) &&
+      parent.moduleSpecifier === node) ||
+      ts.isExternalModuleReference(parent) ||
+      (ts.isLiteralTypeNode(parent) && ts.isImportTypeNode(parent.parent)) ||
+      (ts.isCallExpression(parent) && parent.expression.kind === ts.SyntaxKind.ImportKeyword))
+  )
+}
+
 function vocabularySourceOf(node: ts.Node): string | null {
+  // coreのpackage名は製品の識別子を含み得るため、core内と同じ `@/...` の形で語彙を調べる。
+  if (isModuleSpecifierLiteral(node) && ts.isStringLiteralLike(node))
+    return toCoreSourceSpecifier(node.text)
   return ts.isIdentifier(node) ||
     ts.isPrivateIdentifier(node) ||
     ts.isStringLiteralLike(node) ||
@@ -168,7 +185,10 @@ function getModuleSpecifier(node: ts.Node): string | null | Error {
     : new Error("System の動的依存先を静的に確認できません")
 }
 
-function inspectModuleSpecifier(file: string, moduleSpecifier: string): SystemBoundaryViolation[] {
+function inspectModuleSpecifier(file: string, specifier: string): SystemBoundaryViolation[] {
+  // webからのcoreのpackage名による参照も、core内の `@/...` と同じ規則で判定する。
+  const moduleSpecifier = toCoreSourceSpecifier(specifier)
+
   if (moduleSpecifier.startsWith("./") || moduleSpecifier.startsWith("../")) {
     return [{ file, reason: "System の依存境界を迂回する相対 import があります" }]
   }
@@ -177,7 +197,7 @@ function inspectModuleSpecifier(file: string, moduleSpecifier: string): SystemBo
     API_ROOT_MODULE.test(moduleSpecifier) &&
     !/^@\/database\/(schema|statements)\/system\//.test(moduleSpecifier)
   ) {
-    return [{ file, reason: `System から API root へ依存しています: ${moduleSpecifier}` }]
+    return [{ file, reason: `System から API root へ依存しています: ${specifier}` }]
   }
 
   if (moduleSpecifier === "@/bindings") {
@@ -185,11 +205,11 @@ function inspectModuleSpecifier(file: string, moduleSpecifier: string): SystemBo
   }
 
   if (COMPOSITION_MODULE.test(moduleSpecifier)) {
-    return [{ file, reason: `System から composition へ依存しています: ${moduleSpecifier}` }]
+    return [{ file, reason: `System から composition へ依存しています: ${specifier}` }]
   }
 
   if (GLOBAL_SCHEMA_MODULE.test(moduleSpecifier)) {
-    return [{ file, reason: `System から全体DB schema合成へ依存しています: ${moduleSpecifier}` }]
+    return [{ file, reason: `System から全体DB schema合成へ依存しています: ${specifier}` }]
   }
 
   const contextModule =
@@ -203,17 +223,15 @@ function inspectModuleSpecifier(file: string, moduleSpecifier: string): SystemBo
     if (moduleSpecifier.startsWith("@/lib/") && !httpOwners[contextName]) return []
     return contextName === "system"
       ? []
-      : [{ file, reason: `System から下位コンテキストへ依存しています: ${moduleSpecifier}` }]
+      : [{ file, reason: `System から下位コンテキストへ依存しています: ${specifier}` }]
   }
 
   if (RETIRED_SCHEMA_MODULE.test(moduleSpecifier)) {
-    return [{ file, reason: `System から廃止済みschema rootへ依存しています: ${moduleSpecifier}` }]
+    return [{ file, reason: `System から廃止済みschema rootへ依存しています: ${specifier}` }]
   }
 
   if (RETIRED_LAYER_MODULE.test(moduleSpecifier)) {
-    return [
-      { file, reason: `System から廃止済みlayer-first rootへ依存しています: ${moduleSpecifier}` },
-    ]
+    return [{ file, reason: `System から廃止済みlayer-first rootへ依存しています: ${specifier}` }]
   }
 
   return []

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { prepareSystemAccountInvitationCreation } from "@/contexts/system/authorization/interface/operations/system-account-invitations"
-import { revokeSystemAccountInvitation } from "@/contexts/system/authorization/interface/operations/revoke-system-account-invitation"
+import { prepareSystemAccountInvitationCreation } from "@open-base/core/system/authorization/interface/operations/system-account-invitations"
+import { revokeSystemAccountInvitation } from "@open-base/core/system/authorization/interface/operations/revoke-system-account-invitation"
 
 const schema = `
   CREATE TABLE system_account_invitations (

@@ -18,9 +18,9 @@ import { verifyBearer } from "@/api/http/verify-bearer"
 import {
   CompanyActorValue,
   type CompanyCapability,
-} from "@/contexts/company/workforce/domain/values/company-actor.value"
+} from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { toCompanyActorGrants } from "@/api/http/company/to-company-actor-grants"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 /** CORS_ORIGIN 未設定時に許可するローカル開発用 Origin。 */
 const defaultAllowedOrigins = [

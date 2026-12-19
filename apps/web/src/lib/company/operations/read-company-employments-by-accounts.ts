@@ -1,7 +1,7 @@
-import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
-import type { EmploymentStatus } from "@/contexts/company/employment/domain/definitions/employment-status.definition"
-import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import type { EmploymentStatus } from "@open-base/core/company/employment/domain/definitions/employment-status.definition"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { readCompanyEmploymentsByEmployee } from "@/lib/company/operations/read-company-employments-by-employee"
 
 export type CompanyEmploymentsByAccounts = Readonly<{

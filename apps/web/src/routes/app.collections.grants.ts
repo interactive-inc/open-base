@@ -6,9 +6,9 @@ import type { HonoEnv } from "@/bindings"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/lib/system/middlewares/require-system-step-up"
 import { prepareAppAccess } from "@/lib/collection/http/prepare-app-access"
-import { grantCommand } from "@/contexts/app/collection/domain/definitions/agent-grant.definition"
-import { AgentGrantEntity } from "@/contexts/app/collection/domain/entities/agent-grant.entity"
-import { AgentGrantRepository } from "@/contexts/app/collection/infrastructure/repositories/agent-grant.repository"
+import { grantCommand } from "@open-base/core/app/collection/domain/definitions/agent-grant.definition"
+import { AgentGrantEntity } from "@open-base/core/app/collection/domain/entities/agent-grant.entity"
+import { AgentGrantRepository } from "@open-base/core/app/collection/infrastructure/repositories/agent-grant.repository"
 
 const factory = createFactory<HonoEnv>()
 // @authorization permission - 再認証した本人の操作範囲を発行時と実行時に照合し機械による再委任を禁止する

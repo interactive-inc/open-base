@@ -1,4 +1,4 @@
-import { saveBooking } from "@/contexts/asset/booking/application/save-booking"
+import { saveBooking } from "@open-base/core/asset/booking/application/save-booking"
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
 import { HTTPException } from "hono/http-exception"
@@ -6,8 +6,8 @@ import { z } from "zod"
 import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
 import { prepareAssetActor } from "@/api/http/prepare-asset-actor"
-import { bookingCommandSchema } from "@/contexts/asset/booking/domain/booking-command"
-import { BookingRepository } from "@/contexts/asset/booking/infrastructure/repositories/booking.repository"
+import { bookingCommandSchema } from "@open-base/core/asset/booking/domain/booking-command"
+import { BookingRepository } from "@open-base/core/asset/booking/infrastructure/repositories/booking.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 
 const factory = createFactory<HonoEnv>()

@@ -1,4 +1,4 @@
-import { CurrentOrganizationReadModelAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/current-organization-read-model.adapter"
+import { CurrentOrganizationReadModelAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/current-organization-read-model.adapter"
 
 /** 現在の組織の読取モデルを読む公開境界。 */
 export function loadCompanyCurrentOrganization(

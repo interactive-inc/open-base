@@ -1,9 +1,9 @@
-import { auditOutcomeSchema } from "@/contexts/company/audit/domain/definitions/company-audit-record.definition"
+import { auditOutcomeSchema } from "@open-base/core/company/audit/domain/definitions/company-audit-record.definition"
 import type { CompanyAuditEventFilters as AuditEventFilters } from "@/lib/company/operations/open-company-audit-events"
 import { parseExactSecond } from "@/api/http/audit/parse-exact-second"
-import { AuditCursor } from "@/contexts/company/audit/domain/definitions/audit-cursor.definition"
-import { ValidationError } from "@/lib/errors"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { AuditCursor } from "@open-base/core/company/audit/domain/definitions/audit-cursor.definition"
+import { ValidationError } from "@open-base/core/lib/errors"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 
 type Props = {
   limit: number

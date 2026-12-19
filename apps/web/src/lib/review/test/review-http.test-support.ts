@@ -1,5 +1,5 @@
 import { app } from "@/api/app"
-import { SystemSignedInSessionChannel } from "@/contexts/system/identity/interface/request-environment/system-signed-in-session-channel"
+import { SystemSignedInSessionChannel } from "@open-base/core/system/identity/interface/request-environment/system-signed-in-session-channel"
 import { reviewFixture } from "@/lib/review/test/review-fixture.test-support"
 
 /**

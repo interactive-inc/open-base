@@ -2,11 +2,11 @@ import { expect } from "vitest"
 import { z } from "zod"
 import { Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
-import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
+import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { GET } from "@/routes/company.employments"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 /** 元の雇用を変えず、公開APIから雇用主を確認するための会社を作る。 */
 export async function createCompanyEmployerTestContext(databaseOverride?: D1Database) {

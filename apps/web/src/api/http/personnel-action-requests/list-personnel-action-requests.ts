@@ -1,13 +1,13 @@
 import { listCompanyPersonnelActionRequests } from "@/lib/company/operations/list-company-personnel-action-requests"
-import { openCompanyEmployeeDirectory } from "@/contexts/company/workforce/interface/operations/open-company-employee-directory"
+import { openCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
 import type {
   PersonnelActionRequestRecord,
   PersonnelActionRequestStatus,
-} from "@/contexts/company/personnel/domain/definitions/personnel-action-request-record.definition"
-import { personnelActionInputSchema } from "@/contexts/company/personnel/domain/definitions/lifecycle-types.definition"
+} from "@open-base/core/company/personnel/domain/definitions/personnel-action-request-record.definition"
+import { personnelActionInputSchema } from "@open-base/core/company/personnel/domain/definitions/lifecycle-types.definition"
 import type { Context } from "@/bindings"
-import type { CompanySessionValue } from "@/contexts/company/workforce/domain/values/company-session.value"
-import { UnexpectedError } from "@/lib/errors"
+import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
+import { UnexpectedError } from "@open-base/core/lib/errors"
 import { readSystemWorkflowReferences } from "@/lib/system/operations/read-system-workflow-references"
 
 type Filters = Readonly<{

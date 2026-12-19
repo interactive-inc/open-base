@@ -2,7 +2,7 @@ import {
   AuditEventAdapter,
   type AuditEventFilters,
   type AuditEventPage,
-} from "@/contexts/company/audit/infrastructure/adapters/audit/audit-event.adapter"
+} from "@open-base/core/company/audit/infrastructure/adapters/audit/audit-event.adapter"
 
 export type CompanyAuditEvents = Pick<
   AuditEventAdapter,

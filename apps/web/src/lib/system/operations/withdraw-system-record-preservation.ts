@@ -1,4 +1,4 @@
-import { WithdrawRecordPreservationAdapter } from "@/contexts/system/record/infrastructure/adapters/records/withdraw-record-preservation.adapter"
+import { WithdrawRecordPreservationAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/withdraw-record-preservation.adapter"
 
 /** 判断前の記録保全申請を申請者が取り下げる。 */
 export function withdrawSystemRecordPreservation(

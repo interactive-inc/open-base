@@ -1,4 +1,4 @@
-import type { SystemMachineCredentialEntity } from "@/contexts/system/identity/domain/entities/system-machine-credential.entity"
+import type { SystemMachineCredentialEntity } from "@open-base/core/system/identity/domain/entities/system-machine-credential.entity"
 
 export function systemMachineCredentialResponse(credential: SystemMachineCredentialEntity) {
   return {

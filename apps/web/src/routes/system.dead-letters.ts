@@ -1,5 +1,5 @@
-import { SystemDeliveryRepository } from "@/contexts/system/delivery/infrastructure/repositories/events/system-delivery.repository"
-import { SystemFeaturePermission } from "@/contexts/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
+import { SystemDeliveryRepository } from "@open-base/core/system/delivery/infrastructure/repositories/events/system-delivery.repository"
+import { SystemFeaturePermission } from "@open-base/core/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
 import { authorizeSystemOperation } from "@/lib/system/authorization/authorize-system-operation"
 import { SystemDeliveryUnavailableError, SystemForbiddenError } from "@/lib/system/errors"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"

@@ -1,4 +1,4 @@
-import type { SYSTEM_PERMISSION_KEYS } from "@/contexts/system/authorization/domain/catalogs/iam/system-permission-key.catalog"
+import type { SYSTEM_PERMISSION_KEYS } from "@open-base/core/system/authorization/domain/catalogs/iam/system-permission-key.catalog"
 
 type PermissionEntry = {
   key: (typeof SYSTEM_PERMISSION_KEYS)[number]

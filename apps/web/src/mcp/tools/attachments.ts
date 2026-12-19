@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { destructive, readOnly, registerApiTool, segment, write } from "@/mcp/lib/api-tool"
 import { intentNote, outputPath, stepUpNote, stepUpToken } from "@/mcp/lib/tool-inputs"
-import { attachmentPreservationCommandSchema } from "@/contexts/system/attachment/domain/schemas/attachments/attachment-preservation.schema"
+import { attachmentPreservationCommandSchema } from "@open-base/core/system/attachment/domain/schemas/attachments/attachment-preservation.schema"
 
 const attachmentId = z
   .string()

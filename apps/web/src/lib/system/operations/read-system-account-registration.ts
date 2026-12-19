@@ -1,6 +1,6 @@
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import type { IdentityProvider } from "@/contexts/system/identity/domain/schemas/identity/identity-provider.schema"
-import { SystemAccountProvisioningAdapter } from "@/contexts/system/authorization/infrastructure/adapters/identity/system-account-provisioning.adapter"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { IdentityProvider } from "@open-base/core/system/identity/domain/schemas/identity/identity-provider.schema"
+import { SystemAccountProvisioningAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/identity/system-account-provisioning.adapter"
 
 /** 登録の再送を照合する情報。サインインや操作の認可には使わない。 */
 export function readSystemAccountRegistration(

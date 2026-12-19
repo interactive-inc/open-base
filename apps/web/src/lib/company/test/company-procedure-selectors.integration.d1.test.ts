@@ -3,8 +3,8 @@ import { createProcedureCandidatesTestContext } from "@/lib/company/test/procedu
 import {
   zApplicationWorkflowStep,
   zWorkflowApproverSelector,
-} from "@/contexts/company/organization/domain/definitions/company-procedure-workflow.definition"
-import { ResolveCompanyProcedureApproverMatchesAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/resolve-company-procedure-approver-matches.adapter"
+} from "@open-base/core/company/organization/domain/definitions/company-procedure-workflow.definition"
+import { ResolveCompanyProcedureApproverMatchesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/resolve-company-procedure-approver-matches.adapter"
 
 test("every accepted selector resolves a canonical candidate with its original index", async () => {
   const fixture = await createProcedureCandidatesTestContext()

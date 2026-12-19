@@ -1,14 +1,14 @@
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 import type { CompanyNotificationKind } from "@/api/http/notifications/notification-kind.definition"
 import type { Context } from "@/bindings"
 import { resolveCompanyAccountEmployeeLink } from "@/lib/company/operations/resolve-company-account-employee-link"
-import { toWorkforceEmployeeId } from "@/contexts/company/workforce/domain/definitions/to-workforce-employee-id.definition"
+import { toWorkforceEmployeeId } from "@open-base/core/company/workforce/domain/definitions/to-workforce-employee-id.definition"
 import { SystemAccountEligibilityAdapter } from "@/api/http/accounts/system-account-eligibility.adapter"
 import { prepareSystemNotificationPublicationBatch } from "@/lib/system/operations/prepare-system-notification-publication-batch"
 import {
   zAccountId,
   type AccountId,
-} from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 
 export type EmployeeNotification = Readonly<{
   recipientEmployeeId: EmployeeId

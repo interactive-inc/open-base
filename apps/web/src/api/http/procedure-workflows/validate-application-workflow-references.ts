@@ -1,5 +1,5 @@
-import type { ApplicationWorkflow } from "@/contexts/company/organization/domain/definitions/company-procedure-workflow.definition"
-import { openCompanyEmployeeDirectory } from "@/contexts/company/workforce/interface/operations/open-company-employee-directory"
+import type { ApplicationWorkflow } from "@open-base/core/company/organization/domain/definitions/company-procedure-workflow.definition"
+import { openCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
 import { UnprocessableEntityError } from "@/lib/http/errors"
 import type { Context } from "@/bindings"
 

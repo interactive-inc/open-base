@@ -1,4 +1,4 @@
-import type { AuditEventDetail } from "@/contexts/company/audit/domain/definitions/company-audit-event.definition"
+import type { AuditEventDetail } from "@open-base/core/company/audit/domain/definitions/company-audit-event.definition"
 import { auditUnavailable } from "@/api/http/audit/audit-unavailable"
 import { toPublicAuditSummary } from "@/api/http/audit/to-public-audit-summary"
 import { zAppAuditEventDetail } from "@/api/http/audit/response-schemas"

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { createCompanyReportingReferenceTestContext } from "@/lib/company/test/company-reporting-reference.test-support"
 import { createCompanyPlaceHttpTestClient } from "@/lib/company/test/company-place-http.test-support"
 

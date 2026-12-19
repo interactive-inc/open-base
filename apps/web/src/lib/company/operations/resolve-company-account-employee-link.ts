@@ -1,11 +1,11 @@
-import { AccountEmployeeLinkReadAdapter } from "@/contexts/company/profile/infrastructure/adapters/workforce/account-employee-link-read.adapter"
+import { AccountEmployeeLinkReadAdapter } from "@open-base/core/company/profile/infrastructure/adapters/workforce/account-employee-link-read.adapter"
 import {
   ResolveAccountEmployeeLink,
   type AccountEligibilityPort,
   type AccountEligibilityPortResult,
   type AccountEmployeeLinkQuery,
   type ResolveAccountEmployeeLinkResult,
-} from "@/contexts/company/profile/lib/workforce/resolve-account-employee-link"
+} from "@open-base/core/company/profile/lib/workforce/resolve-account-employee-link"
 
 export type CompanyAccountEligibility = AccountEligibilityPort
 

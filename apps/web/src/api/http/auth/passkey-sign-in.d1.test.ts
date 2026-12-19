@@ -7,7 +7,7 @@ import defineAuth from "@/auth"
 import { schema } from "@/db/auth-schema"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { issueSystemPasskeyEnrollment } from "@/lib/system/operations/issue-system-passkey-enrollment"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import { SoftwareWebauthnAuthenticator } from "./software-webauthn-authenticator.test-support"
 
 const origin = "https://auth.example.test"

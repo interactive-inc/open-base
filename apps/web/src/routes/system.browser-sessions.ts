@@ -1,17 +1,17 @@
 /** /system/browser-sessions */
-import { readSystemSessionMaxLifetimeMilliseconds } from "@/contexts/system/identity/lib/auth/read-system-session-max-lifetime"
+import { readSystemSessionMaxLifetimeMilliseconds } from "@open-base/core/system/identity/lib/auth/read-system-session-max-lifetime"
 import {
   SystemBrowserLoginCodeUnavailableError,
   SystemLoginCodeInvalidError,
 } from "@/lib/system/errors"
-import { StableSystemAuditJsonValue } from "@/contexts/system/audit/domain/values/audit/stable-system-audit-json.value"
-import { IssueSystemSession } from "@/contexts/system/identity/application/auth/issue-system-session"
-import { ConsumeSystemBrowserLoginCodeAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/consume-system-browser-login-code.adapter"
-import { SystemAccessTokenIssuer } from "@/contexts/system/identity/lib/auth/system-access-token-issuer"
-import { systemLoginCodeHash } from "@/contexts/system/identity/lib/auth/system-login-code-hash"
-import { SystemAccountRepository } from "@/contexts/system/identity/infrastructure/repositories/auth/system-account.repository"
-import { SystemSessionMaterialService } from "@/contexts/system/identity/lib/auth/system-session-material-service"
-import { SystemSessionRepository } from "@/contexts/system/identity/infrastructure/repositories/auth/system-session.repository"
+import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
+import { IssueSystemSession } from "@open-base/core/system/identity/application/auth/issue-system-session"
+import { ConsumeSystemBrowserLoginCodeAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/consume-system-browser-login-code.adapter"
+import { SystemAccessTokenIssuer } from "@open-base/core/system/identity/lib/auth/system-access-token-issuer"
+import { systemLoginCodeHash } from "@open-base/core/system/identity/lib/auth/system-login-code-hash"
+import { SystemAccountRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-account.repository"
+import { SystemSessionMaterialService } from "@open-base/core/system/identity/lib/auth/system-session-material-service"
+import { SystemSessionRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-session.repository"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"

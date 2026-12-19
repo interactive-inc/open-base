@@ -1,4 +1,4 @@
-import type { SystemDeliveryEntity } from "@/contexts/system/delivery/domain/entities/system-delivery.entity"
+import type { SystemDeliveryEntity } from "@open-base/core/system/delivery/domain/entities/system-delivery.entity"
 
 export function systemDeliveryResponse(delivery: SystemDeliveryEntity) {
   return {

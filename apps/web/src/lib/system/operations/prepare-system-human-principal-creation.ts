@@ -1,5 +1,5 @@
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { systemPrincipals } from "@/database/schema/system/identity/system-principal"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { systemPrincipals } from "@open-base/core/database/schema/system/identity/system-principal"
 import { drizzle } from "drizzle-orm/d1"
 
 /**

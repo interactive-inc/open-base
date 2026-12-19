@@ -1,6 +1,6 @@
 import { PublishEmployeeNotification } from "@/api/http/notifications/publish-employee-notification"
 import { companyNotificationKindSchema } from "@/api/http/notifications/notification-kind.definition"
-import { ApplicationError } from "@/lib/errors"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { UnauthorizedError } from "@/lib/http/errors"
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { zAppNotification } from "@/api/http/company/response-schemas"
@@ -8,7 +8,7 @@ import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/verify-bearer"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
-import { codeSchema } from "@/lib/validation/code.schema"
+import { codeSchema } from "@open-base/core/lib/validation/code.schema"
 
 // @authorization service - session を application service に渡して判定する
 /** POST /notifications — 権限を持つ役割が通知を作成する */

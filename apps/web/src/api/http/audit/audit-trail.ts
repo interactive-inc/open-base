@@ -1,7 +1,7 @@
 import { openCompanyAuditEvents } from "@/lib/company/operations/open-company-audit-events"
-import type { CompanySessionValue } from "@/contexts/company/workforce/domain/values/company-session.value"
-import type { AuditEventInput } from "@/contexts/company/audit/domain/definitions/company-audit-event.definition"
-import { createAuditEvent } from "@/contexts/company/audit/domain/definitions/company-audit-event.definition"
+import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
+import type { AuditEventInput } from "@open-base/core/company/audit/domain/definitions/company-audit-event.definition"
+import { createAuditEvent } from "@open-base/core/company/audit/domain/definitions/company-audit-event.definition"
 import type { Context } from "@/bindings"
 import type { CompanyAuditEventFilters as AuditEventFilters } from "@/lib/company/operations/open-company-audit-events"
 import { toHttpException } from "@/lib/http/to-http-exception"
@@ -9,7 +9,7 @@ import { auditUnavailable } from "@/api/http/audit/audit-unavailable"
 import { hashAuditFilters } from "@/api/http/audit/hash-audit-filters"
 import { resolveAuditNow } from "@/api/http/audit/resolve-audit-now"
 import { throwAuditRouteError } from "@/api/http/audit/throw-audit-route-error"
-import { ForbiddenError } from "@/lib/errors"
+import { ForbiddenError } from "@open-base/core/lib/errors"
 
 type ManagedAuditInput = Omit<AuditEventInput, "actorAccountId" | "actorEmployeeId" | "now">
 

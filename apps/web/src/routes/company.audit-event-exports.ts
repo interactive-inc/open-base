@@ -8,8 +8,8 @@ import { auditExportPermission } from "@/api/http/middlewares/audit-export-permi
 import { auditExportValidation } from "@/api/http/middlewares/audit-export-validation"
 import { verifyBearer } from "@/api/http/verify-bearer"
 import { toAuditCsv } from "@/api/http/audit/to-audit-csv"
-import { PayloadTooLargeError } from "@/lib/errors"
-import { CompanyPayloadTooLargeError } from "@/contexts/company/kernel/domain/errors"
+import { PayloadTooLargeError } from "@open-base/core/lib/errors"
+import { CompanyPayloadTooLargeError } from "@open-base/core/company/kernel/domain/errors"
 import { factory } from "@/api/http/factory"
 
 // @authorization permission - 権限キーで判定する

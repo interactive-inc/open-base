@@ -2,12 +2,12 @@ import { expect, test } from "vitest"
 import { Hono } from "hono"
 import { HTTPException } from "hono/http-exception"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
-import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { GET } from "@/routes/company.personnel-action-events"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 test("人事イベントを記録順に再開でき、訂正元と訂正後の発効日を返す", async () => {
   const f = await createCompanyAssignmentResourceTestContext()

@@ -1,12 +1,12 @@
-import { openCompanyEmployeeDirectory } from "@/contexts/company/workforce/interface/operations/open-company-employee-directory"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import type { CompanySessionValue } from "@/contexts/company/workforce/domain/values/company-session.value"
+import { openCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
 import type { CompanyNotificationKind } from "@/api/http/notifications/notification-kind.definition"
 import type { PublishedEmployeeNotification } from "@/api/http/notifications/employee-notification.adapter"
 import type { Context } from "@/bindings"
 import { EmployeeNotificationAdapter } from "@/api/http/notifications/employee-notification.adapter"
-import { ForbiddenError, NotFoundError, UnexpectedError } from "@/lib/errors"
-import type { ApplicationError } from "@/lib/errors"
+import { ForbiddenError, NotFoundError, UnexpectedError } from "@open-base/core/lib/errors"
+import type { ApplicationError } from "@open-base/core/lib/errors"
 
 export type Command = {
   session: CompanySessionValue

@@ -1,15 +1,15 @@
 import { expect, test } from "vitest"
 import { Hono } from "hono"
-import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import { GradeAwardSourceSnapshotValue } from "@/contexts/company/workforce/domain/values/grade-award-source-snapshot.value"
-import { DefinitionResourceAdoptionSnapshotValue } from "@/contexts/company/workforce/domain/values/definition-resource-adoption-snapshot.value"
+import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
+import { GradeAwardSourceSnapshotValue } from "@open-base/core/company/workforce/domain/values/grade-award-source-snapshot.value"
+import { DefinitionResourceAdoptionSnapshotValue } from "@open-base/core/company/workforce/domain/values/definition-resource-adoption-snapshot.value"
 import { CompanyHTTPException } from "@/lib/company/errors"
 import * as awards from "@/routes/company.grade-award-archives.$commandId"
 import * as employeeAwards from "@/routes/company.grade-award-archives.by-employee.$employeeId"
 import * as definitions from "@/routes/company.definition-resource-adoptions.$commandId"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const administrator = CompanyActorValue.restore({
   accountId: "1227c813-1159-4405-9f5b-5e54df944b9a",

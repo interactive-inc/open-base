@@ -1,13 +1,13 @@
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { iamRoleIdSchema } from "@/contexts/system/authorization/domain/schemas/iam/iam-role.schema"
-import { roleBindingIdSchema } from "@/contexts/system/authorization/domain/schemas/iam/role-binding.schema"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { iamRoleIdSchema } from "@open-base/core/system/authorization/domain/schemas/iam/iam-role.schema"
+import { roleBindingIdSchema } from "@open-base/core/system/authorization/domain/schemas/iam/role-binding.schema"
 import {
   systemAccounts,
   systemIdentityBindings,
   systemIdentityProfiles,
   systemPasswordCredentials,
-} from "@/database/schema/system/identity/system-core"
-import { systemRoleBindings } from "@/database/schema/system/authorization/roles"
+} from "@open-base/core/database/schema/system/identity/system-core"
+import { systemRoleBindings } from "@open-base/core/database/schema/system/authorization/roles"
 import { prepareSystemHumanPrincipalCreation } from "@/lib/system/operations/prepare-system-human-principal-creation"
 import { drizzle } from "drizzle-orm/d1"
 

@@ -1,5 +1,5 @@
 import { bootstrapSystemRoot } from "@/lib/system/operations/bootstrap-system-root"
-import { hashPassword } from "@/contexts/system/identity/lib/auth/hash-password"
+import { hashPassword } from "@open-base/core/system/identity/lib/auth/hash-password"
 import { expect, test } from "vitest"
 import { createSystemExternalAccessToken } from "@system/test/create-system-external-access-token.test-support"
 import { createSystemIdentityTestKey } from "@system/test/create-system-identity-test-key.test-support"

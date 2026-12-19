@@ -1,9 +1,9 @@
-import { CompleteSystemTotpLogin } from "@/contexts/system/identity/application/auth/complete-system-totp-login"
+import { CompleteSystemTotpLogin } from "@open-base/core/system/identity/application/auth/complete-system-totp-login"
 import type {
   SystemClockContext,
   SystemD1Context,
   SystemDatabaseContext,
-} from "@/lib/database/execution-context"
+} from "@open-base/core/lib/database/execution-context"
 
 /** challenge とワンタイムコード（または復旧コード）を確かめ、ログインの 2 段目を終える。 */
 export function completeSystemTotpLogin(

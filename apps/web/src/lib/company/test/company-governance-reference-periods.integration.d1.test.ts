@@ -1,15 +1,15 @@
-import { openCompanyResourceJournal } from "@/contexts/company/revision/interface/operations/open-company-resource-journal"
+import { openCompanyResourceJournal } from "@open-base/core/company/revision/interface/operations/open-company-resource-journal"
 import { drizzle } from "drizzle-orm/d1"
-import { readSchemaSql } from "@/lib/database/schema.test-support"
+import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { testDerivedId } from "@system/test/system-test-id.test-support"
 import { expect, test } from "vitest"
-import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
-import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
+import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
+import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { splitSqlStatements } from "@/lib/database/split-sql-statements"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { splitSqlStatements } from "@open-base/core/lib/database/split-sql-statements"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const schema = readSchemaSql("system-core.sql") + "\n" + readSchemaSql("company.sql")
 const common = {

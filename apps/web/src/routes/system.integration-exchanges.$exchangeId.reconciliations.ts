@@ -1,12 +1,12 @@
 /** /system/integration-exchanges/:exchangeId/reconciliations */
-import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { ReconcileIntegrationExchange } from "@/contexts/system/integration/application/integration/reconcile-integration-exchange"
-import { ReconciliationRunEntity } from "@/contexts/system/integration/domain/entities/reconciliation-run.entity"
-import { StableSystemAuditJsonValue } from "@/contexts/system/audit/domain/values/audit/stable-system-audit-json.value"
-import { SystemAuditEventRepository } from "@/contexts/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
-import { SystemIntegrationExchangeRepository } from "@/contexts/system/integration/infrastructure/repositories/integration/system-integration-exchange.repository"
-import { SystemReconciliationRepository } from "@/contexts/system/integration/infrastructure/repositories/integration/system-reconciliation.repository"
+import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { ReconcileIntegrationExchange } from "@open-base/core/system/integration/application/integration/reconcile-integration-exchange"
+import { ReconciliationRunEntity } from "@open-base/core/system/integration/domain/entities/reconciliation-run.entity"
+import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
+import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemIntegrationExchangeRepository } from "@open-base/core/system/integration/infrastructure/repositories/integration/system-integration-exchange.repository"
+import { SystemReconciliationRepository } from "@open-base/core/system/integration/infrastructure/repositories/integration/system-reconciliation.repository"
 import { authorizeSystemOperation } from "@/lib/system/authorization/authorize-system-operation"
 import {
   SystemForbiddenError,
@@ -17,7 +17,7 @@ import {
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { systemReconciliationRunResponse } from "@/lib/system/responses/system-reconciliation-run-response"
-import { uuidSchema } from "@/lib/validation/uuid.schema"
+import { uuidSchema } from "@open-base/core/lib/validation/uuid.schema"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 

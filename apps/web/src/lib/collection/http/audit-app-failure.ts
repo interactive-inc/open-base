@@ -1,12 +1,12 @@
 import { createFactory } from "hono/factory"
 import type { HonoEnv } from "@/bindings"
 import { requestChannel } from "@/lib/http/request-channel"
-import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
-import { AuditArchiveAdapter } from "@/contexts/app/collection/infrastructure/adapters/audit-archive.adapter"
+import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
+import { AuditArchiveAdapter } from "@open-base/core/app/collection/infrastructure/adapters/audit-archive.adapter"
 import {
   appKey,
   applicationId,
-} from "@/contexts/app/collection/domain/definitions/collection.definition"
+} from "@open-base/core/app/collection/domain/definitions/collection.definition"
 import { z } from "zod"
 
 const target = z.object({

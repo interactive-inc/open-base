@@ -1,11 +1,11 @@
 import { readSignInMethod } from "@/api/http/auth/sign-in-method"
 import { hashSystemPassword } from "@/lib/system/operations/hash-system-password"
-import { SystemPasswordValue } from "@/contexts/system/identity/domain/values/auth/system-password.value"
+import { SystemPasswordValue } from "@open-base/core/system/identity/domain/values/auth/system-password.value"
 import { prepareCompanyPersonnelActionPersistence } from "@/lib/company/operations/prepare-company-personnel-action-persistence"
 import { prepareCompanyPersonnelActionCompletion } from "@/lib/company/operations/prepare-company-personnel-action-completion"
 import { prepareCompanyInitialAccountProfileStatement } from "@/lib/company/operations/prepare-company-initial-account-profile-statement"
 import { findCompanyRegisteredEmployeeByOperation } from "@/lib/company/operations/find-company-registered-employee-by-operation"
-import { openCompanyEmployeeDirectory } from "@/contexts/company/workforce/interface/operations/open-company-employee-directory"
+import { openCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
 import { readCompanyOrganizationLifecycleRevision } from "@/lib/company/operations/read-company-organization-lifecycle-revision"
 import type { Context } from "@/bindings"
 import {
@@ -14,17 +14,17 @@ import {
   ForbiddenError,
   UnexpectedError,
   ValidationError,
-} from "@/lib/errors"
-import { fingerprintPersonnelAction } from "@/contexts/company/personnel/domain/definitions/fingerprint-personnel-action.definition"
-import type { PersonnelActionInput } from "@/contexts/company/personnel/domain/definitions/lifecycle-types.definition"
-import { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
+} from "@open-base/core/lib/errors"
+import { fingerprintPersonnelAction } from "@open-base/core/company/personnel/domain/definitions/fingerprint-personnel-action.definition"
+import type { PersonnelActionInput } from "@open-base/core/company/personnel/domain/definitions/lifecycle-types.definition"
+import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import { prepareSystemAccountProvisioning } from "@/lib/system/operations/prepare-system-account-provisioning"
 import { hasSystemRegisteredEmail } from "@/lib/system/operations/has-system-registered-email"
 import { readSystemAccountRegistration } from "@/lib/system/operations/read-system-account-registration"
 import { openSystemRoleCatalog } from "@/lib/system/operations/open-system-role-catalog"
 import { prepareSystemPasskeyEnrollment } from "@/lib/system/operations/prepare-system-passkey-enrollment"
 import { isCompanyWriteAbortedByGuard as isAbortedByGuard } from "@/lib/company/operations/is-company-write-aborted-by-guard"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 /**
  * 登録時に既定で割り当てるrole key。このroleは全従業員が持つ基準の権限集合なので、

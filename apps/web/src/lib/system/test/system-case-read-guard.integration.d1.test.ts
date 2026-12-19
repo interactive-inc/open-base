@@ -1,8 +1,8 @@
-import { readSchemaSql } from "@/lib/database/schema.test-support"
+import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { PrepareSystemCaseReadGuardAdapter } from "@/contexts/system/workflow/infrastructure/adapters/workflow/prepare-system-case-read-guard.adapter"
+import { PrepareSystemCaseReadGuardAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/prepare-system-case-read-guard.adapter"
 
 const at = new Date("2035-01-01T00:00:00Z")
 

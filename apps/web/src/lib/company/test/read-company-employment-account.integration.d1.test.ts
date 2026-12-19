@@ -1,13 +1,13 @@
 import { expect, test } from "vitest"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
 import { readCompanyEmploymentAccount } from "@/lib/company/operations/read-company-employment-account"
 import { readCompanyEmploymentDirectory } from "@/lib/company/operations/read-company-employment-directory"
 import { readCompanyEmploymentsByAccount } from "@/lib/company/operations/read-company-employments-by-account"
 import { readCompanyEmploymentsByAccounts } from "@/lib/company/operations/read-company-employments-by-accounts"
 import { readCompanyEmploymentsByEmployee } from "@/lib/company/operations/read-company-employments-by-employee"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 test("雇用と Account 対応を同じ Company 版で読み、存在しない雇用を補完しない", async () => {
   const fixture = await createGovernanceTaskTestContext()

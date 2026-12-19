@@ -1,6 +1,6 @@
 /** /attachments */
-import { StoreAttachment } from "@/contexts/system/attachment/application/attachments/store-attachment"
-import { SystemAttachmentError } from "@/contexts/system/attachment/domain/errors"
+import { StoreAttachment } from "@open-base/core/system/attachment/application/attachments/store-attachment"
+import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import {
   SystemAttachmentFileRequiredError,
   SystemAttachmentInternalError,

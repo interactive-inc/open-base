@@ -1,8 +1,8 @@
 /** /company/employee-lifecycle/:code/state */
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { GetLifecycleState } from "@/lib/company/operations/employee-lifecycle/get-lifecycle-state"
-import { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
-import { EmployeeRepository } from "@/contexts/company/workforce/infrastructure/repositories/employee/employee.repository"
+import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
+import { EmployeeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee/employee.repository"
 import {
   CompanyAuthenticationRequiredError,
   CompanyDatabaseUnavailableError,

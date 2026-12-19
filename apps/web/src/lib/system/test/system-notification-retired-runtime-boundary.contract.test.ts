@@ -1,6 +1,6 @@
 import { productionSources, sourceText } from "@tests/sources"
 import { describe, expect, test } from "vitest"
-import * as notificationSchema from "@/database/schema/system/notification/notifications"
+import * as notificationSchema from "@open-base/core/database/schema/system/notification/notifications"
 
 describe("System notification boundary", () => {
   test("旧 Notification / NotificationRead schemaを公開しない", () => {

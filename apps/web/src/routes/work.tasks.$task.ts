@@ -3,7 +3,7 @@ import { zValidator } from "@hono/zod-validator"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { prepareSystemWorkContext } from "@/lib/task/work/prepare-system-work-context"
-import { SystemWorkItemError } from "@/contexts/work/task/domain/errors"
+import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 import { SystemWorkItemHttpError } from "@/lib/task/errors"
 import { systemWorkItemResponseSchema } from "@/lib/task/http/work-item-response-schemas"
 

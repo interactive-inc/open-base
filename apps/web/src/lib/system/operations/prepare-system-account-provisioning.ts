@@ -1,9 +1,9 @@
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import type { IamRoleId } from "@/contexts/system/authorization/domain/schemas/iam/iam-role.schema"
-import type { IdentityId } from "@/contexts/system/identity/domain/schemas/identity/identity-id.schema"
-import type { IdentityProvider } from "@/contexts/system/identity/domain/schemas/identity/identity-provider.schema"
-import { SystemAccountProvisioningAdapter } from "@/contexts/system/authorization/infrastructure/adapters/identity/system-account-provisioning.adapter"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { IamRoleId } from "@open-base/core/system/authorization/domain/schemas/iam/iam-role.schema"
+import type { IdentityId } from "@open-base/core/system/identity/domain/schemas/identity/identity-id.schema"
+import type { IdentityProvider } from "@open-base/core/system/identity/domain/schemas/identity/identity-provider.schema"
+import { SystemAccountProvisioningAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/identity/system-account-provisioning.adapter"
 
 export type SystemAccountProvisioningInput = Readonly<{
   actorAccountId: AccountId | null

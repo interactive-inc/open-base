@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { iamRoleIdSchema } from "@/contexts/system/authorization/domain/schemas/iam/iam-role.schema"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { iamRoleIdSchema } from "@open-base/core/system/authorization/domain/schemas/iam/iam-role.schema"
 
 export type SystemRoleRevision = Readonly<{
   id: string

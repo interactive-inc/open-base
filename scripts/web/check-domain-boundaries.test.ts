@@ -156,3 +156,42 @@ test("新しいアダプタから直接台帳の更新文を準備できない",
     ).toHaveLength(1)
   }
 })
+
+test("package名で書いた参照もcore内の別名と同じ所有境界で判定する", () => {
+  const file = "talent/review/application/example.ts"
+  expect(
+    inspectDependencies(
+      file,
+      'import type { Directory } from "@open-base/core/company/workforce/interface/queries/directory"',
+    ),
+  ).toEqual([])
+  expect(
+    inspectDependencies(
+      file,
+      'import type { Employee } from "@open-base/core/company/workforce/domain/entities/employee"',
+    ),
+  ).toHaveLength(1)
+  for (const layer of ["domain", "application"]) {
+    expect(
+      inspectDependencies(
+        "company/employment/" + layer + "/test.ts",
+        'import "@open-base/core/database/schema/company/employment/employment"',
+      ),
+    ).toHaveLength(1)
+  }
+  expect(
+    inspectDependencies(
+      "company/employment/infrastructure/adapters/test.ts",
+      'import "@open-base/core/database/schema/company/employment/employment"',
+    ),
+  ).toEqual([])
+  expect(
+    inspectDependencies(
+      "company/organization/infrastructure/adapters/example.ts",
+      'import "@open-base/core/company/revision/interface/operations/open-company-resource-journal"',
+    ),
+  ).toHaveLength(1)
+  expect(
+    inspectDependencies("work/task/domain/example.ts", 'import "@open-base/core/lib/errors"'),
+  ).toEqual([])
+})

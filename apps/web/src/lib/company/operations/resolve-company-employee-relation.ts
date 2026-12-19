@@ -1,4 +1,4 @@
-import { ResolveEmployeeRelationAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/resolve-employee-relation.adapter"
+import { ResolveEmployeeRelationAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/resolve-employee-relation.adapter"
 
 /** 2 人の従業員の組織上の関係を解決する公開境界。 */
 export function resolveCompanyEmployeeRelation(

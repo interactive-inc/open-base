@@ -1,4 +1,4 @@
-import { CompanyPersonnelEventRepository } from "@/contexts/company/personnel/infrastructure/repositories/employee-lifecycle/company-personnel-event.repository"
+import { CompanyPersonnelEventRepository } from "@open-base/core/company/personnel/infrastructure/repositories/employee-lifecycle/company-personnel-event.repository"
 
 export type CompanyPersonnelEvents = Pick<
   CompanyPersonnelEventRepository,

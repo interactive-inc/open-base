@@ -1,7 +1,7 @@
-import { createMcpGrantToken } from "@/contexts/system/identity/lib/auth/create-mcp-grant-token"
-import { verifyMcpGrantToken } from "@/contexts/system/identity/lib/auth/verify-mcp-grant-token"
+import { createMcpGrantToken } from "@open-base/core/system/identity/lib/auth/create-mcp-grant-token"
+import { verifyMcpGrantToken } from "@open-base/core/system/identity/lib/auth/verify-mcp-grant-token"
 import { describe, expect, test } from "vitest"
-import { signJwtToken } from "@/contexts/system/identity/lib/auth/sign-jwt-token"
+import { signJwtToken } from "@open-base/core/system/identity/lib/auth/sign-jwt-token"
 
 const SECRET = "test-jwt-secret-value"
 const GRANT_TOKEN_MAX_AGE_SECONDS = 120

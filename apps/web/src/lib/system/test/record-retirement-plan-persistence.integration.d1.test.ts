@@ -1,15 +1,15 @@
-import { readSchemaSql } from "@/lib/database/schema.test-support"
+import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { z } from "zod"
 import { createSystemAttachmentTestDatabase } from "@system/test/create-system-attachment-test-database.test-support"
-import { RecordSourceFreezeEntity } from "@/contexts/system/record/domain/entities/record-source-freeze.entity"
-import { RecordCoveragePageEntity } from "@/contexts/system/record/domain/entities/record-coverage-page.entity"
-import { RecordRetirementVerificationPlanEntity } from "@/contexts/system/record/domain/entities/record-retirement-verification-plan.entity"
-import { SystemAuditEventEntity } from "@/contexts/system/audit/domain/entities/system-audit-event.entity"
-import { RecordSourceFreezeRepository } from "@/contexts/system/record/infrastructure/repositories/records/record-source-freeze.repository"
-import { RecordCoveragePageRepository } from "@/contexts/system/record/infrastructure/repositories/records/record-coverage-page.repository"
-import { RecordRetirementVerificationPlanRepository } from "@/contexts/system/record/infrastructure/repositories/records/record-retirement-verification-plan.repository"
+import { RecordSourceFreezeEntity } from "@open-base/core/system/record/domain/entities/record-source-freeze.entity"
+import { RecordCoveragePageEntity } from "@open-base/core/system/record/domain/entities/record-coverage-page.entity"
+import { RecordRetirementVerificationPlanEntity } from "@open-base/core/system/record/domain/entities/record-retirement-verification-plan.entity"
+import { SystemAuditEventEntity } from "@open-base/core/system/audit/domain/entities/system-audit-event.entity"
+import { RecordSourceFreezeRepository } from "@open-base/core/system/record/infrastructure/repositories/records/record-source-freeze.repository"
+import { RecordCoveragePageRepository } from "@open-base/core/system/record/infrastructure/repositories/records/record-coverage-page.repository"
+import { RecordRetirementVerificationPlanRepository } from "@open-base/core/system/record/infrastructure/repositories/records/record-retirement-verification-plan.repository"
 
 test("検査計画は監査と原子的に保存され、再開・上書き拒否・停止解除を検査する", async () => {
   const db = await createSystemAttachmentTestDatabase()

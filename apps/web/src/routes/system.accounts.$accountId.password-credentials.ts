@@ -1,6 +1,6 @@
 /** /system/accounts/:accountId/password-credentials */
-import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
 import {
   SystemForbiddenError,
   SystemInvalidSessionError,
@@ -8,12 +8,12 @@ import {
   SystemPasswordInvalidError,
   SystemPasswordUnavailableError,
 } from "@/lib/system/errors"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { SystemPasswordValue } from "@/contexts/system/identity/domain/values/auth/system-password.value"
-import { StableSystemAuditJsonValue } from "@/contexts/system/audit/domain/values/audit/stable-system-audit-json.value"
-import { SystemAuditEventRepository } from "@/contexts/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
-import { hashPassword } from "@/contexts/system/identity/lib/auth/hash-password"
-import { SystemPasswordResetAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/system-password-reset.adapter"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { SystemPasswordValue } from "@open-base/core/system/identity/domain/values/auth/system-password.value"
+import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
+import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { hashPassword } from "@open-base/core/system/identity/lib/auth/hash-password"
+import { SystemPasswordResetAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-password-reset.adapter"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/lib/system/middlewares/require-system-step-up"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"

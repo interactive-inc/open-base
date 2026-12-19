@@ -3,9 +3,9 @@ import { preparePreservedRecordWriteAuthorization } from "@/lib/system/authoriza
 import { preparePreservedRecordReadAuthorization } from "@/lib/system/authorization/prepare-preserved-record-read-authorization"
 import { expect, test } from "vitest"
 import { createSystemAttachmentTestDatabase } from "@system/test/create-system-attachment-test-database.test-support"
-import { PrepareSystemReadAuthorizationAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/prepare-system-read-authorization.adapter"
-import type { SystemReadAuthentication } from "@/contexts/system/identity/domain/definitions/system-read-authentication.definition"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { PrepareSystemReadAuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/prepare-system-read-authorization.adapter"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/definitions/system-read-authentication.definition"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 
 const at = new Date("2035-01-01T00:00:00Z")
 

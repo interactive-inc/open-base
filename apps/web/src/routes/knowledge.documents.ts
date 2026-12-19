@@ -1,4 +1,4 @@
-import { saveArticle } from "@/contexts/knowledge/document/application/save-article"
+import { saveArticle } from "@open-base/core/knowledge/document/application/save-article"
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
 import { HTTPException } from "hono/http-exception"
@@ -6,8 +6,8 @@ import { z } from "zod"
 import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
 import { prepareArticleActor } from "@/api/http/prepare-article-actor"
-import { articleCommandSchema } from "@/contexts/knowledge/document/domain/article-command"
-import { ArticleRepository } from "@/contexts/knowledge/document/infrastructure/repositories/article.repository"
+import { articleCommandSchema } from "@open-base/core/knowledge/document/domain/article-command"
+import { ArticleRepository } from "@open-base/core/knowledge/document/infrastructure/repositories/article.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 
 const factory = createFactory<HonoEnv>()

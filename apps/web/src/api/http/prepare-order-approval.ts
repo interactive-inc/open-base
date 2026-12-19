@@ -1,10 +1,10 @@
-import { requireUnallocatedOrder } from "@/contexts/work/project/interface/queries/require-unallocated-order"
+import { requireUnallocatedOrder } from "@open-base/core/work/project/interface/queries/require-unallocated-order"
 import { HTTPException } from "hono/http-exception"
-import { openSystemProposals } from "@/contexts/system/workflow/interface/operations/open-system-proposals"
-import { prepareSystemCaseReadGuard } from "@/contexts/system/workflow/interface/operations/prepare-system-case-read-guard"
-import { readSubmittedQuotation } from "@/contexts/commerce/quotation/interface/queries/read-submitted-quotation"
-import type { OrderCommand } from "@/contexts/commerce/order/domain/order-command"
-import type { QuotationCommand } from "@/contexts/commerce/quotation/domain/quotation-command"
+import { openSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { prepareSystemCaseReadGuard } from "@open-base/core/system/workflow/interface/operations/prepare-system-case-read-guard"
+import { readSubmittedQuotation } from "@open-base/core/commerce/quotation/interface/queries/read-submitted-quotation"
+import type { OrderCommand } from "@open-base/core/commerce/order/domain/order-command"
+import type { QuotationCommand } from "@open-base/core/commerce/quotation/domain/quotation-command"
 import type { prepareEmployedActor } from "@/api/http/prepare-employed-actor"
 
 export async function prepareOrderApproval(

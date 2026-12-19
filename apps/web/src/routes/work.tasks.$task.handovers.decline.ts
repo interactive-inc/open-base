@@ -1,5 +1,5 @@
-import { DeclineSystemWorkHandover } from "@/contexts/work/task/application/work/decline-system-work-handover"
-import { declineSystemWorkHandoverSchema } from "@/contexts/work/task/domain/schemas/work/system-work-item.schema"
+import { DeclineSystemWorkHandover } from "@open-base/core/work/task/application/work/decline-system-work-handover"
+import { declineSystemWorkHandoverSchema } from "@open-base/core/work/task/domain/schemas/work/system-work-item.schema"
 import { prepareSystemWorkContext } from "@/lib/task/work/prepare-system-work-context"
 import { systemWorkCommandResponseSchema } from "@/lib/task/http/work-item-response-schemas"
 import { SystemWorkItemHttpError } from "@/lib/task/errors"

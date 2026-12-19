@@ -2,10 +2,10 @@ import { CreatePersonnelActionRequest } from "@/api/http/personnel-action-reques
 import { ListPersonnelActionRequests } from "@/api/http/personnel-action-requests/list-personnel-action-requests"
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { ApplicationError } from "@/lib/errors"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { BadRequestError, UnauthorizedError } from "@/lib/http/errors"
 import { toHttpException } from "@/lib/http/to-http-exception"
-import { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
+import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import {
   resolvePersonnelActionInput,
   wirePersonnelActionInputSchema,

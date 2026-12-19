@@ -1,7 +1,7 @@
-import { ApplyEmployeeResourceAdoptionBatch } from "@/contexts/company/workforce/application/employees/apply-employee-resource-adoption-batch"
-import { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { EmployeeResourceAdoptionBatchRepository } from "@/contexts/company/workforce/infrastructure/repositories/employee-resource-adoption/employee-resource-adoption-batch.repository"
+import { ApplyEmployeeResourceAdoptionBatch } from "@open-base/core/company/workforce/application/employees/apply-employee-resource-adoption-batch"
+import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { EmployeeResourceAdoptionBatchRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee-resource-adoption/employee-resource-adoption-batch.repository"
 import {
   CompanyAuthenticationRequiredError,
   CompanyDatabaseUnavailableError,
@@ -13,7 +13,7 @@ import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/c
 import { createFactory } from "hono/factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const factory = createFactory<CompanyHttpEnvironment>()
 

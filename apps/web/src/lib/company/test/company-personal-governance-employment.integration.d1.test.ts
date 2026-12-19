@@ -1,14 +1,14 @@
-import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
-import { readSchemaSql } from "@/lib/database/schema.test-support"
+import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
+import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { z } from "zod"
-import { splitSqlStatements } from "@/lib/database/split-sql-statements"
+import { splitSqlStatements } from "@open-base/core/lib/database/split-sql-statements"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
-import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
-import { CompanyGovernanceAuthorityResolutionAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/company-governance-authority-resolution.adapter"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
+import { CompanyGovernanceAuthorityResolutionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/company-governance-authority-resolution.adapter"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 async function fixture(type: "responsibility-assignment" | "collective-body-membership") {
   const f = await createCompanyAssignmentResourceTestContext()

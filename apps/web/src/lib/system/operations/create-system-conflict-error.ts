@@ -1,4 +1,4 @@
-import { ApplicationConflictError } from "@/contexts/system/identity/application/errors"
+import { ApplicationConflictError } from "@open-base/core/system/identity/application/errors"
 
 export function createSystemConflictError(
   ...input: ConstructorParameters<typeof ApplicationConflictError>

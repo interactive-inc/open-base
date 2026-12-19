@@ -1,4 +1,4 @@
-import { saveCustomer } from "@/contexts/party/counterparty/application/save-customer"
+import { saveCustomer } from "@open-base/core/party/counterparty/application/save-customer"
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
 import { HTTPException } from "hono/http-exception"
@@ -6,8 +6,8 @@ import { z } from "zod"
 import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
 import { prepareEmployedActor } from "@/api/http/prepare-employed-actor"
-import { customerCommandSchema } from "@/contexts/party/counterparty/domain/customer-command"
-import { CustomerRepository } from "@/contexts/party/counterparty/infrastructure/repositories/customer.repository"
+import { customerCommandSchema } from "@open-base/core/party/counterparty/domain/customer-command"
+import { CustomerRepository } from "@open-base/core/party/counterparty/infrastructure/repositories/customer.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 
 const factory = createFactory<HonoEnv>()

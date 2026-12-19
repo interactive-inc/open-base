@@ -1,5 +1,5 @@
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { accountStatusSchema } from "@/contexts/system/identity/domain/schemas/iam/account-status.schema"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { accountStatusSchema } from "@open-base/core/system/identity/domain/schemas/iam/account-status.schema"
 
 const contract = Object.freeze({ id: zAccountId, status: accountStatusSchema })
 

@@ -7,7 +7,7 @@ import {
   executionQuery,
   executionInput,
   workSlug,
-} from "@/contexts/work/routine/domain/work-input"
+} from "@open-base/core/work/routine/domain/work-input"
 
 export function registerWorkExecutionTools(server: McpServer) {
   server.tool(

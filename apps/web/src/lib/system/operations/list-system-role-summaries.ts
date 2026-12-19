@@ -1,4 +1,4 @@
-import { SystemRoleCatalogRepository } from "@/contexts/system/authorization/infrastructure/repositories/iam/system-role-catalog.repository"
+import { SystemRoleCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-role-catalog.repository"
 import type { SystemRoleSummary } from "@/lib/system/operations/read-system-role-summary"
 
 /** 他contextがresourceに割当可能なSystem roleを取得する読み取り契約。 */

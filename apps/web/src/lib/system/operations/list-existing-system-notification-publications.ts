@@ -1,4 +1,4 @@
-import { SystemNotificationRepository } from "@/contexts/system/notification/infrastructure/repositories/notifications/system-notification.repository"
+import { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/notifications/system-notification.repository"
 
 /** 公開済みの論理通知を、再送や保存経路の移行前に判定する。 */
 export async function listExistingSystemNotificationPublicationKeys(

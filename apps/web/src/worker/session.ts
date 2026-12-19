@@ -5,7 +5,7 @@ import { schema } from "@/db/auth-schema"
 import authOptions from "@/auth"
 import { readSignedInSession } from "@/api/http/auth/read-signed-in-session"
 import { readSignInMethod } from "@/api/http/auth/sign-in-method"
-import { SystemSignedInSessionChannel } from "@/contexts/system/identity/interface/request-environment/system-signed-in-session-channel"
+import { SystemSignedInSessionChannel } from "@open-base/core/system/identity/interface/request-environment/system-signed-in-session-channel"
 import type { Environment } from "./access"
 
 export function authentication(request: Request, env: Environment) {

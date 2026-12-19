@@ -1,5 +1,5 @@
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { SystemD1AuthorizationAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-authorization.adapter"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-authorization.adapter"
 
 /** Accountの現在のロールと付与を読む。 */
 export function readSystemAuthorizationGraph(database: D1Database, accountId: AccountId) {

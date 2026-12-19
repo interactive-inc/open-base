@@ -1,7 +1,7 @@
 import { resolveActiveCompanyAccountParticipant } from "@/api/http/accounts/resolve-active-company-account-participant"
 import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
 import { resolveActiveSystemAccountId } from "@/api/http/accounts/resolve-active-system-account-id"
-import { parseCompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/parse-company-procedure-decision.policy"
+import { parseCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/parse-company-procedure-decision.policy"
 import {
   reviseSystemApplication,
   systemProposalQuery,
@@ -19,7 +19,7 @@ import { ForbiddenError, InternalError, NotFoundError, UnauthorizedError } from 
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { validateIntParam } from "@/lib/http/validate-int-param"
 import { zAppApplication, zAppApplicationUpdated } from "@/api/http/company/response-schemas"
-import { ApplicationError } from "@/lib/errors"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 import { parseJsonValue } from "@/api/http/application-requests/lib/parse-json-value"

@@ -1,4 +1,4 @@
-import { NotFoundError } from "@/lib/errors"
+import { NotFoundError } from "@open-base/core/lib/errors"
 
 /** The canonical audit not-found error that never reflects the requested identifier. */
 export function auditEventNotFound(): NotFoundError {

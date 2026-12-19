@@ -1,4 +1,4 @@
-import { readSchemaSql } from "@/lib/database/schema.test-support"
+import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 
 /** System の添付機能だけを検証できる、製品 migration 非依存のローカルD1を作る。 */

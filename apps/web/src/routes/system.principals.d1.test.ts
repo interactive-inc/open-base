@@ -1,6 +1,6 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { SystemPrincipalSecretService } from "@/contexts/system/identity/lib/auth/system-principal-secret-service"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { POST as machineSessionPOST } from "@/routes/system.machine-sessions"
 import { DELETE as credentialDELETE } from "@/routes/system.principals.$principalId.machine-credentials.$credentialId"

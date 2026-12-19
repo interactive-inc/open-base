@@ -1,8 +1,8 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { systemResourceScopeKey } from "@/contexts/system/authorization/domain/definitions/system-resource-scope-key.definition"
-import { SystemD1AuthorizationAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-authorization.adapter"
+import { systemResourceScopeKey } from "@open-base/core/system/authorization/domain/definitions/system-resource-scope-key.definition"
+import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-authorization.adapter"
 import { describe, expect, test } from "vitest"
 
 const schema = `

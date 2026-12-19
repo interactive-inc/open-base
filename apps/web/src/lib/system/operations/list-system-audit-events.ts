@@ -1,5 +1,5 @@
-import type { PreparedSystemAuditDisclosure } from "@/contexts/system/audit/interface/ports/audit-disclosure"
-import { SystemAuditEventQueryAdapter } from "@/contexts/system/audit/infrastructure/adapters/audit/system-audit-event-query.adapter"
+import type { PreparedSystemAuditDisclosure } from "@open-base/core/system/audit/interface/ports/audit-disclosure"
+import { SystemAuditEventQueryAdapter } from "@open-base/core/system/audit/infrastructure/adapters/audit/system-audit-event-query.adapter"
 import type { SQL } from "drizzle-orm"
 
 /** 開示条件と追加の製品フィルターを適用して監査イベントを読む。 */

@@ -1,12 +1,12 @@
-import type { SystemDatabase } from "@/lib/database/execution-context"
-import { SystemPermission } from "@/contexts/system/authorization/domain/catalogs/iam/system-permission.catalog"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { systemAccounts } from "@/database/schema/system/identity/system-core"
-import { systemAccountInvitations } from "@/database/schema/system/authorization/access-setup"
+import type { SystemDatabase } from "@open-base/core/lib/database/execution-context"
+import { SystemPermission } from "@open-base/core/system/authorization/domain/catalogs/iam/system-permission.catalog"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { systemAccountInvitations } from "@open-base/core/database/schema/system/authorization/access-setup"
 import {
   systemIamRolePermissions,
   systemRoleBindings,
-} from "@/database/schema/system/authorization/roles"
+} from "@open-base/core/database/schema/system/authorization/roles"
 import { and, eq, inArray, isNull, ne } from "drizzle-orm"
 
 /** System Accountを閉鎖する前に、root不変条件とSystem所有証跡を収集する。 */

@@ -3,7 +3,7 @@ import {
   SystemBrowserLoginCodeUnavailableError,
   SystemInvalidSessionError,
 } from "@/lib/system/errors"
-import { CreateSystemBrowserLoginCode } from "@/contexts/system/identity/application/auth/create-system-browser-login-code"
+import { CreateSystemBrowserLoginCode } from "@open-base/core/system/identity/application/auth/create-system-browser-login-code"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 

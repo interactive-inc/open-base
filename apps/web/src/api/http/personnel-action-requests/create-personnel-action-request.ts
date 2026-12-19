@@ -1,16 +1,16 @@
 import { prepareCompanyPersonnelActionRequestInsert } from "@/lib/company/operations/prepare-company-personnel-action-request-insert"
-import { resolveCompanyProcedureTask } from "@/contexts/company/organization/interface/operations/resolve-company-procedure-task"
+import { resolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/operations/resolve-company-procedure-task"
 import { loadCompanyCurrentOrganization } from "@/lib/company/operations/load-company-current-organization"
 import { resolveCompanyOrganizationAuthority } from "@/lib/company/operations/resolve-company-organization-authority"
 import { findCompanyPersonnelActionRequest } from "@/lib/company/operations/find-company-personnel-action-request"
-import { openCompanyEmployeeDirectory } from "@/contexts/company/workforce/interface/operations/open-company-employee-directory"
+import { openCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
 import { prepareCompanyOrganizationRevisionStatement } from "@/lib/company/operations/prepare-company-organization-revision-statement"
 import { readCompanyOrganizationLifecycleRevision } from "@/lib/company/operations/read-company-organization-lifecycle-revision"
-import { validatePersonnelPositionReference } from "@/contexts/company/personnel/domain/policies/validate-personnel-position-reference.policy"
-import { isAbortedByGuard } from "@/lib/database/is-aborted-by-guard"
+import { validatePersonnelPositionReference } from "@open-base/core/company/personnel/domain/policies/validate-personnel-position-reference.policy"
+import { isAbortedByGuard } from "@open-base/core/lib/database/is-aborted-by-guard"
 import { resolveActiveSystemAccountId } from "@/api/http/accounts/resolve-active-system-account-id"
 import type { Context } from "@/bindings"
-import { abortWhenPreviousStatementChangedNoRows } from "@/lib/database/abort-when-previous-statement-changed-no-rows"
+import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import {
   ApplicationError,
   ConflictError,
@@ -18,25 +18,25 @@ import {
   UnexpectedError,
   UnprocessableError,
   ValidationError,
-} from "@/lib/errors"
-import type { PersonnelActionInput } from "@/contexts/company/personnel/domain/definitions/lifecycle-types.definition"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import { fingerprintPersonnelAction } from "@/contexts/company/personnel/domain/definitions/fingerprint-personnel-action.definition"
-import { parseCompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/parse-company-procedure-decision.policy"
+} from "@open-base/core/lib/errors"
+import type { PersonnelActionInput } from "@open-base/core/company/personnel/domain/definitions/lifecycle-types.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { fingerprintPersonnelAction } from "@open-base/core/company/personnel/domain/definitions/fingerprint-personnel-action.definition"
+import { parseCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/parse-company-procedure-decision.policy"
 import {
   CompanyOperationError,
   CompanyConflictError,
-} from "@/contexts/company/kernel/domain/errors"
+} from "@open-base/core/company/kernel/domain/errors"
 import { GetLifecycleState } from "@/lib/company/operations/employee-lifecycle/get-lifecycle-state"
 import { createCompanySystemAuditEvent } from "@/lib/company/operations/create-company-system-audit-event"
-import { procedureKeySchema } from "@/contexts/system/workflow/domain/schemas/workflow/procedure-key.schema"
-import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
-import { StartSystemProcedure } from "@/contexts/system/workflow/application/workflow/start-system-procedure"
-import type { SystemWorkflowWriter } from "@/contexts/system/workflow/domain/definitions/workflow/system-workflow-writer.definition"
-import { openSystemWorkflow } from "@/contexts/system/workflow/interface/operations/open-system-workflow"
-import { openSystemProcedures } from "@/contexts/system/workflow/interface/operations/open-system-procedures"
-import { prepareSystemAuditEventAppend } from "@/contexts/system/audit/interface/operations/prepare-system-audit-event-append"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { procedureKeySchema } from "@open-base/core/system/workflow/domain/schemas/workflow/procedure-key.schema"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
+import { StartSystemProcedure } from "@open-base/core/system/workflow/application/workflow/start-system-procedure"
+import type { SystemWorkflowWriter } from "@open-base/core/system/workflow/domain/definitions/workflow/system-workflow-writer.definition"
+import { openSystemWorkflow } from "@open-base/core/system/workflow/interface/operations/open-system-workflow"
+import { openSystemProcedures } from "@open-base/core/system/workflow/interface/operations/open-system-procedures"
+import { prepareSystemAuditEventAppend } from "@open-base/core/system/audit/interface/operations/prepare-system-audit-event-append"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 export type CreatedPersonnelActionRequest = Readonly<{
   id: string

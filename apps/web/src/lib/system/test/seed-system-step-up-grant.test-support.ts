@@ -1,5 +1,5 @@
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { SystemPrincipalSecretService } from "@/contexts/system/identity/lib/auth/system-principal-secret-service"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
 import type { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
 
 /** HTTP testで明示的なstep-up境界を通すための短命grantをseedする。 */

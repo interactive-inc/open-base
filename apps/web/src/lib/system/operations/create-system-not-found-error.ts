@@ -1,4 +1,4 @@
-import { ApplicationNotFoundError } from "@/contexts/system/identity/application/errors"
+import { ApplicationNotFoundError } from "@open-base/core/system/identity/application/errors"
 
 export function createSystemNotFoundError(
   ...input: ConstructorParameters<typeof ApplicationNotFoundError>

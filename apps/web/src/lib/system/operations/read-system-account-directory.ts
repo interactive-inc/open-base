@@ -1,6 +1,6 @@
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { ReadSystemAccountDirectoryAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/read-system-account-directory.adapter"
-import type { SystemAccountDirectoryEntry } from "@/contexts/system/authorization/domain/definitions/system-iam-read-models.definition"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { ReadSystemAccountDirectoryAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/read-system-account-directory.adapter"
+import type { SystemAccountDirectoryEntry } from "@open-base/core/system/authorization/domain/definitions/system-iam-read-models.definition"
 
 /** 他contextへAccount状態と有効なログインIdentityの連絡先だけを公開する。 */
 export async function readSystemAccountDirectory(

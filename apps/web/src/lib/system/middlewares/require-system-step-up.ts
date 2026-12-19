@@ -1,6 +1,6 @@
-import { SystemStepUpGrantRepository } from "@/contexts/system/identity/infrastructure/repositories/iam/system-step-up-grant.repository"
-import { SystemPrincipalSecretService } from "@/contexts/system/identity/lib/auth/system-principal-secret-service"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { SystemStepUpGrantRepository } from "@open-base/core/system/identity/infrastructure/repositories/iam/system-step-up-grant.repository"
+import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import { SystemPrincipalUnavailableError, SystemStepUpRequiredError } from "@/lib/system/errors"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 

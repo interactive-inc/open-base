@@ -7,9 +7,9 @@ import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenti
 import { requireSystemStepUp } from "@/lib/system/middlewares/require-system-step-up"
 import { prepareAppAccess } from "@/lib/collection/http/prepare-app-access"
 import { notifyException } from "@/lib/collection/notify-exception"
-import { historyException } from "@/contexts/app/collection/domain/definitions/history-exception.definition"
-import { handleHistoryException } from "@/contexts/app/collection/application/handle-history-exception"
-import { HistoryExceptionRepository } from "@/contexts/app/collection/infrastructure/repositories/history-exception.repository"
+import { historyException } from "@open-base/core/app/collection/domain/definitions/history-exception.definition"
+import { handleHistoryException } from "@open-base/core/app/collection/application/handle-history-exception"
+import { HistoryExceptionRepository } from "@open-base/core/app/collection/infrastructure/repositories/history-exception.repository"
 
 const factory = createFactory<HonoEnv>()
 // @authorization permission - 再認証した管理者の発行と指定本人による一度限りの履歴閲覧を分ける

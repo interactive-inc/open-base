@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest"
-import { SystemAuditEventEntity } from "@/contexts/system/audit/domain/entities/system-audit-event.entity"
+import { SystemAuditEventEntity } from "@open-base/core/system/audit/domain/entities/system-audit-event.entity"
 import { appendSystemAuditEvent } from "@/lib/system/operations/append-system-audit-event"
-import { prepareSystemAuditEventAppend } from "@/contexts/system/audit/interface/operations/prepare-system-audit-event-append"
+import { prepareSystemAuditEventAppend } from "@open-base/core/system/audit/interface/operations/prepare-system-audit-event-append"
 import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
 
 function auditEvent() {

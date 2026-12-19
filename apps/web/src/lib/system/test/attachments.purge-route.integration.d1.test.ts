@@ -1,17 +1,17 @@
 import { describe, expect, vi, test } from "vitest"
 import { drizzle } from "drizzle-orm/d1"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { StoreAttachment } from "@/contexts/system/attachment/application/attachments/store-attachment"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { StoreAttachment } from "@open-base/core/system/attachment/application/attachments/store-attachment"
 import { createSystemSessionApplications } from "@system/test/create-system-session-applications.test-support"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { POST } from "@/routes/system.attachments.purge-unlinked"
-import { systemAttachmentSchema } from "@/database/schema/system/attachment/system-attachment"
-import { systemCoreSchema } from "@/database/schema/system/identity/system-core"
+import { systemAttachmentSchema } from "@open-base/core/database/schema/system/attachment/system-attachment"
+import { systemCoreSchema } from "@open-base/core/database/schema/system/identity/system-core"
 import { createSystemAttachmentTestDatabase } from "@system/test/create-system-attachment-test-database.test-support"
 import { createSystemAttachmentTestKekEnvironment } from "@system/test/create-system-attachment-test-kek-environment.test-support"
 import { SystemAttachmentTestBucket } from "@system/test/system-attachment-test-bucket.test-support"
-import { AttachmentAdapter } from "@/contexts/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
-import { PrepareAttachmentEvidenceAdapter } from "@/contexts/system/attachment/infrastructure/adapters/attachments/prepare-attachment-evidence.adapter"
+import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
+import { PrepareAttachmentEvidenceAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/prepare-attachment-evidence.adapter"
 
 class PurgeTestBucket extends SystemAttachmentTestBucket {
   beforeDelete: (() => Promise<void>) | undefined

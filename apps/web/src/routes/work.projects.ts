@@ -1,4 +1,4 @@
-import { saveClientProject } from "@/contexts/work/project/application/save-client-project"
+import { saveClientProject } from "@open-base/core/work/project/application/save-client-project"
 import { prepareProjectAllocation } from "@/api/http/prepare-project-allocation"
 import { prepareProjectReferences } from "@/api/http/prepare-project-references"
 import { zValidator } from "@hono/zod-validator"
@@ -10,10 +10,10 @@ import { verifyBearer } from "@/api/http/verify-bearer"
 import {
   clientProjectCommandSchema,
   recordKinds,
-} from "@/contexts/work/project/domain/client-project-command"
-import { ClientProjectError } from "@/contexts/work/project/domain/errors"
+} from "@open-base/core/work/project/domain/client-project-command"
+import { ClientProjectError } from "@open-base/core/work/project/domain/errors"
 import { prepareEmployedActor } from "@/api/http/prepare-employed-actor"
-import { ClientProjectRepository } from "@/contexts/work/project/infrastructure/repositories/client-project.repository"
+import { ClientProjectRepository } from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
 
 const factory = createFactory<HonoEnv>()
 const querySchema = z

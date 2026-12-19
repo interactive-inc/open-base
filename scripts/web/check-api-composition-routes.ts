@@ -1,5 +1,6 @@
 import { readFile as readLocalFile } from "node:fs/promises"
 import { httpOwners } from "./ownership"
+import { toCoreSourceSpecifier } from "./core-specifier"
 import { globSync } from "node:fs"
 import { basename, dirname, resolve } from "node:path"
 import { z } from "zod"
@@ -91,11 +92,17 @@ export async function checkApiCompositionRoutes(
     }
 
     const source = await readLocalFile(resolve(projectRoot, path), "utf8")
+    // webはcoreをpackage名で参照する。core内と同じ `@/...` の形へそろえて判定する。
+    const imports = [...source.matchAll(/from\s+["']([^"']+)["']/g)].map((match) =>
+      toCoreSourceSpecifier(match[1] ?? ""),
+    )
     const importedContexts = new Set<string>()
-    for (const match of source.matchAll(
-      /from\s+["']@\/(?:contexts\/)?(system|company|operations|people|directory|knowledge|attendance|assets|sales|catalog|apps|lib)\/([^/"']+)/g,
-    )) {
-      const context = match[1] === "lib" ? httpOwners[match[2]] : match[1]
+    for (const specifier of imports) {
+      const match = specifier.match(
+        /^@\/(?:contexts\/)?(system|company|operations|people|directory|knowledge|attendance|assets|sales|catalog|apps|lib)\/([^/"']+)/,
+      )
+      if (match === null) continue
+      const context = match[1] === "lib" ? httpOwners[match[2] ?? ""] : match[1]
       if (context) importedContexts.add(context.split("/")[0])
     }
     const participants = new Set(owner.participants)
@@ -108,8 +115,10 @@ export async function checkApiCompositionRoutes(
       violations.push(`${path} がAPI routeからdatabaseへ直接アクセスしています`)
     }
     if (
-      /from\s+["'](?:@\/contexts\/(?:company|system|people|directory|knowledge|attendance|assets|sales|catalog|apps|operations)\/[^/]+\/infrastructure\/|@system\/infrastructure\/)/.test(
-        source,
+      imports.some((specifier) =>
+        /^(?:@\/contexts\/(?:company|system|people|directory|knowledge|attendance|assets|sales|catalog|apps|operations)\/[^/]+\/infrastructure\/|@system\/infrastructure\/)/.test(
+          specifier,
+        ),
       )
     ) {
       violations.push(`${path} がContext Infrastructureを直接importしています`)

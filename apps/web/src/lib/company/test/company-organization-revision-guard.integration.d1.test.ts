@@ -1,11 +1,11 @@
-import { readSchemaSql } from "@/lib/database/schema.test-support"
+import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { expect, test } from "vitest"
-import { companyOrganizations } from "@/database/schema/company/revision/journal"
+import { companyOrganizations } from "@open-base/core/database/schema/company/revision/journal"
 import { prepareCompanyOrganizationRevisionGuard } from "@/lib/company/operations/prepare-company-organization-revision-guard"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { eq } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/d1"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 test("Company 版の競合と組織不在で他 context の batch 書込を戻す", async () => {
   const database = await createLocalD1Database({

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /** 同一provider・subjectのIdentityが既に存在するかを確認する。失効済みも重複として扱う。 */
 export async function hasSystemIdentitySubject(

@@ -13,7 +13,9 @@
     "resolveJsonModule": true,
     "paths": {
       "@/*": ["./*"],
-      "@open-base/core/schema": ["../web/dist/packages/core/src/database/schema"]
+      "@open-base/core/database/*": ["../web/dist/packages/core/src/database/*"],
+      "@open-base/core/lib/*": ["../web/dist/packages/core/src/lib/*"],
+      "@open-base/core/*": ["../web/dist/packages/core/src/contexts/*"]
     }
   },
   "include": ["**/*.ts"],

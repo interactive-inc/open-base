@@ -1,7 +1,7 @@
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { EmailValue } from "@/contexts/system/identity/domain/values/identity/email.value"
-import { identitySubjectSchema } from "@/contexts/system/identity/domain/schemas/identity/identity-subject.schema"
-import { SystemPasswordCredentialAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/system-password-credential.adapter"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { EmailValue } from "@open-base/core/system/identity/domain/values/identity/email.value"
+import { identitySubjectSchema } from "@open-base/core/system/identity/domain/schemas/identity/identity-subject.schema"
+import { SystemPasswordCredentialAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-password-credential.adapter"
 
 /** 認証基盤へ同期する、有効なパスワード資格情報を読む。HTTP応答へは返さない。 */
 export async function findSystemPasswordSignInAccount(

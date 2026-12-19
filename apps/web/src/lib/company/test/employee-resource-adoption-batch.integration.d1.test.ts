@@ -7,8 +7,8 @@ import {
   batchEmployeeId,
   createEmployeeAdoptionBatchFixture,
 } from "@/lib/company/test/employee-resource-adoption-batch.test-support"
-import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 test("全Account対応が接続済みである制約を保ち、台帳と公開履歴を変えず全員を一度で接続する", async () => {
   const context = await createEmployeeAdoptionBatchFixture()

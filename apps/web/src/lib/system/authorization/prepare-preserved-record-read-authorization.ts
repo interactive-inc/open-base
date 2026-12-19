@@ -1,7 +1,7 @@
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import type { SystemReadAuthentication } from "@/contexts/system/identity/domain/definitions/system-read-authentication.definition"
-import { PrepareSystemReadAuthorizationAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/prepare-system-read-authorization.adapter"
-import { SystemFeaturePermission } from "@/contexts/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/domain/definitions/system-read-authentication.definition"
+import { PrepareSystemReadAuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/prepare-system-read-authorization.adapter"
+import { SystemFeaturePermission } from "@open-base/core/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
 
 /** 保全記録の個別開示設定とは別に、現在の発行元と参照・出力の操作権限を検査する。 */
 export async function preparePreservedRecordReadAuthorization(

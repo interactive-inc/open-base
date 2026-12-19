@@ -1,16 +1,16 @@
-import { readSchemaSql } from "@/lib/database/schema.test-support"
+import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { expect, test } from "vitest"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { drizzle } from "drizzle-orm/d1"
-import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
-import { CompanyResourceJournalAdapter } from "@/contexts/company/revision/infrastructure/adapters/core/company-resource-journal.adapter"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
+import { CompanyResourceJournalAdapter } from "@open-base/core/company/revision/infrastructure/adapters/core/company-resource-journal.adapter"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { createCompanyEmployerTestContext } from "@/lib/company/test/company-employer.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-directory.test-support"
 import { prepareHistoricalCompanyResourceRevisionFixture } from "@/lib/company/test/historical-company-resource-revision.test-support"
-import { splitSqlStatements } from "@/lib/database/split-sql-statements"
+import { splitSqlStatements } from "@open-base/core/lib/database/split-sql-statements"
 
 const files = readdirSync(COMPANY_TEST_MIGRATIONS_DIR)
   .filter((file) => file.endsWith(".sql"))

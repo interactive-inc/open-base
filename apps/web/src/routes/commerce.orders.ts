@@ -5,9 +5,9 @@ import { z } from "zod"
 import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
 import { prepareSalesActor } from "@/api/http/prepare-sales-actor"
-import { orderCommandSchema } from "@/contexts/commerce/order/domain/order-command"
-import { saveOrder } from "@/contexts/commerce/order/application/save-order"
-import { OrderRepository } from "@/contexts/commerce/order/infrastructure/repositories/order.repository"
+import { orderCommandSchema } from "@open-base/core/commerce/order/domain/order-command"
+import { saveOrder } from "@open-base/core/commerce/order/application/save-order"
+import { OrderRepository } from "@open-base/core/commerce/order/infrastructure/repositories/order.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 
 const factory = createFactory<HonoEnv>()

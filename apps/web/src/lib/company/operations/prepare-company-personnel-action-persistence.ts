@@ -1,4 +1,4 @@
-import { PersonnelActionPersistenceAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-persistence.adapter"
+import { PersonnelActionPersistenceAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-persistence.adapter"
 
 /** 人事発令の保存の文を準備する公開境界。 */
 export function prepareCompanyPersonnelActionPersistence(

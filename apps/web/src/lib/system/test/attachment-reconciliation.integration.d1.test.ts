@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest"
-import { ATTACHMENT_RECONCILIATION_LEASE_MILLISECONDS } from "@/contexts/system/attachment/domain/catalogs/attachments/attachment-reconciliation.catalog"
+import { ATTACHMENT_RECONCILIATION_LEASE_MILLISECONDS } from "@open-base/core/system/attachment/domain/catalogs/attachments/attachment-reconciliation.catalog"
 import { reconcileSystemAttachmentObjects } from "@/lib/system/operations/reconcile-system-attachment-objects"
 import { createSystemAttachmentTestDatabase } from "@system/test/create-system-attachment-test-database.test-support"
 import { SystemAttachmentTestBucket } from "@system/test/system-attachment-test-bucket.test-support"

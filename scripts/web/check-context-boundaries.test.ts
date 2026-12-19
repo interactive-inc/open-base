@@ -1,0 +1,142 @@
+import { inspectImports, inspectWebSourceAlias } from "./check-context-boundaries"
+import { checkApiCompositionRoutes } from "./check-api-composition-routes"
+import { toCoreSourceSpecifier } from "./core-specifier"
+import { inspectSystemSource } from "./check-system-context-boundary"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { resolve } from "node:path"
+import { expect, test } from "vitest"
+
+test("package名の参照をcoreのsrcを写した別名へそろえる", () => {
+  expect(toCoreSourceSpecifier("@open-base/core/system/audit/domain/x")).toBe(
+    "@/contexts/system/audit/domain/x",
+  )
+  expect(toCoreSourceSpecifier("@open-base/core/lib/d1/to-d1-statement")).toBe(
+    "@/lib/d1/to-d1-statement",
+  )
+  expect(toCoreSourceSpecifier("@open-base/core/database/schema")).toBe("@/database/schema")
+  expect(toCoreSourceSpecifier("@/lib/http/errors")).toBe("@/lib/http/errors")
+  expect(toCoreSourceSpecifier("hono")).toBe("hono")
+})
+
+test("webとscriptsはwebのsrcに無い別名でcoreを参照できない", () => {
+  const web = new Set(["lib/http/errors", "routes/system.accounts"])
+  const exists = (path: string) => web.has(path)
+  const source = [
+    'import { a } from "@/lib/http/errors"',
+    'import { b } from "@open-base/core/system/audit/domain/x"',
+    'import { c } from "@/contexts/system/audit/domain/x"',
+    'type D = import("@/database/schema").D',
+    'await import("@/lib/d1/to-d1-statement")',
+    'vi.mock("@/contexts/system/identity/application/y")',
+    'vi.mock("@/routes/system.accounts")',
+  ].join("\n")
+
+  expect(
+    inspectWebSourceAlias("src/example.ts", source, exists).map(({ reason }) => reason),
+  ).toEqual([
+    "coreはpackage名で参照してください: @/contexts/system/audit/domain/x",
+    "coreはpackage名で参照してください: @/database/schema",
+    "coreはpackage名で参照してください: @/lib/d1/to-d1-statement",
+    "coreはpackage名で参照してください: @/contexts/system/identity/application/y",
+  ])
+})
+
+test("package名で書いた参照にもcore内の別名と同じ境界を適用する", () => {
+  const journal = "company/revision/interface/operations/open-company-resource-journal"
+  for (const specifier of ["@/contexts/" + journal, "@open-base/core/" + journal]) {
+    expect(
+      inspectImports("x.ts", `import "${specifier}"`, "company/personnel", false),
+    ).toContainEqual({
+      file: "x.ts",
+      reason: "台帳への書き込みは業務の検証を通してください: " + specifier,
+    })
+  }
+
+  const internal = "company/workforce/infrastructure/repositories/employee.repository"
+  for (const specifier of ["@/contexts/" + internal, "@open-base/core/" + internal]) {
+    expect(
+      inspectImports("x.ts", `import "${specifier}"`, "talent/review", false).map(
+        ({ reason }) => reason,
+      ),
+    ).toEqual(["会社の内部実装への依存: " + specifier])
+  }
+
+  expect(inspectImports("x.ts", 'import "@open-base/core/database/schema"', "api", false)).toEqual(
+    [],
+  )
+  for (const specifier of ["@/database/schema", "@open-base/core/database/schema"]) {
+    expect(inspectImports("x.ts", `import "${specifier}"`, "work/task", false)).toEqual([
+      { file: "x.ts", reason: "所有元の公開操作を使ってください: " + specifier },
+    ])
+  }
+  expect(inspectImports("x.ts", 'import "@/database/schema"', "api", false)).toHaveLength(1)
+})
+
+test("Systemはpackage名で書いても下位コンテキストと全体schemaへ依存できない", () => {
+  const reasons = (specifier: string) =>
+    inspectSystemSource("src/lib/system/example.ts", `import "${specifier}"`).map(
+      ({ reason }) => reason,
+    )
+
+  expect(reasons("@open-base/core/system/identity/interface/operations/read")).toEqual([])
+  expect(reasons("@open-base/core/database/schema/system/identity/user")).toEqual([])
+  expect(reasons("@open-base/core/lib/errors")).toEqual([])
+  expect(reasons("@open-base/core/company/workforce/interface/queries/directory")).toContain(
+    "System から下位コンテキストへ依存しています: @open-base/core/company/workforce/interface/queries/directory",
+  )
+  expect(reasons("@open-base/core/database/schema")).toEqual([
+    "System から API root へ依存しています: @open-base/core/database/schema",
+  ])
+})
+
+test("API compositionはpackage名の参照も宣言済みparticipantとInfrastructure禁止で判定する", async () => {
+  const projectRoot = mkdtempSync(resolve(tmpdir(), "api-composition-"))
+  try {
+    mkdirSync(resolve(projectRoot, "src/routes"), { recursive: true })
+    writeFileSync(
+      resolve(projectRoot, "api-route-composition.manifest.json"),
+      JSON.stringify({
+        version: 2,
+        groups: [
+          {
+            routePrefix: "inbox",
+            participants: ["company", "system"],
+            routes: ["inbox"],
+            reason: "test",
+          },
+        ],
+      }),
+    )
+    writeFileSync(
+      resolve(projectRoot, "src/routes/inbox.ts"),
+      [
+        'import { a } from "@open-base/core/system/audit/interface/queries/a"',
+        'import { b } from "@open-base/core/knowledge/document/interface/queries/b"',
+        'import { c } from "@open-base/core/company/workforce/infrastructure/adapters/c.adapter"',
+        'import { d } from "@open-base/core/lib/errors"',
+      ].join("\n"),
+    )
+
+    expect(await checkApiCompositionRoutes(projectRoot)).toEqual([
+      "src/routes/inbox.ts の未宣言participant importです: knowledge",
+      "src/routes/inbox.ts がContext Infrastructureを直接importしています",
+    ])
+  } finally {
+    rmSync(projectRoot, { recursive: true, force: true })
+  }
+})
+
+test("Systemのpackage名による参照は製品の識別子として扱わず、ほかの文字列の識別子は検出する", () => {
+  const source = 'import { a } from "@open-base/core/system/audit/domain/x"'
+  expect(inspectSystemSource("src/lib/system/example.ts", source, new Set(["open-base"]))).toEqual(
+    [],
+  )
+  expect(
+    inspectSystemSource(
+      "src/lib/system/example.ts",
+      'const name = "open-base"',
+      new Set(["open-base"]),
+    ),
+  ).toHaveLength(1)
+})

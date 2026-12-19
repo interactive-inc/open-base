@@ -1,11 +1,11 @@
-import { historyException } from "@/contexts/app/collection/domain/definitions/history-exception.definition"
+import { historyException } from "@open-base/core/app/collection/domain/definitions/history-exception.definition"
 import { stepUpToken, stepUpNote, intentNote } from "@/mcp/lib/tool-inputs"
-import { grantCommand } from "@/contexts/app/collection/domain/definitions/agent-grant.definition"
-import { inspectApp } from "@/contexts/app/collection/domain/definitions/inspect.definition"
+import { grantCommand } from "@open-base/core/app/collection/domain/definitions/agent-grant.definition"
+import { inspectApp } from "@open-base/core/app/collection/domain/definitions/inspect.definition"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { registerApiTool, destructive, readOnly } from "@/mcp/lib/api-tool"
-import { appCommand } from "@/contexts/app/collection/domain/definitions/command.definition"
-import { appSearch } from "@/contexts/app/collection/domain/definitions/search.definition"
+import { appCommand } from "@open-base/core/app/collection/domain/definitions/command.definition"
+import { appSearch } from "@open-base/core/app/collection/domain/definitions/search.definition"
 
 export function registerAppTools(server: McpServer) {
   registerApiTool(server, {

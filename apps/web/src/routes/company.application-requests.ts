@@ -1,4 +1,4 @@
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 import {
   submitSystemApplication,
   systemProposalQuery,
@@ -29,9 +29,9 @@ import {
   toBoundedInt,
 } from "@/lib/http/to-bounded-int"
 import { zAppApplication, zAppApplicationAdminList } from "@/api/http/company/response-schemas"
-import { ApplicationError } from "@/lib/errors"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { toApplicationDecisionTarget } from "@/api/http/application-requests/lib/to-application-decision-target"
-import { codeSchema } from "@/lib/validation/code.schema"
+import { codeSchema } from "@open-base/core/lib/validation/code.schema"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 

@@ -1,9 +1,9 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { z } from "zod"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
-import { CompanyChangeFeedRepository } from "@/contexts/company/revision/infrastructure/repositories/core/company-change-feed.repository"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
+import { CompanyChangeFeedRepository } from "@open-base/core/company/revision/infrastructure/repositories/core/company-change-feed.repository"
 import { createCompanyEmployerTestContext } from "@/lib/company/test/company-employer.test-support"
 
 test("個別雇用APIも契約を保存し、履歴保存の失敗を全取消しして再試行できる", async () => {

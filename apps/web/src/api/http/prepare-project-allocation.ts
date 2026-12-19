@@ -1,6 +1,6 @@
 import { HTTPException } from "hono/http-exception"
 import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
-import { readConfirmedOrder } from "@/contexts/commerce/order/interface/queries/read-confirmed-order"
+import { readConfirmedOrder } from "@open-base/core/commerce/order/interface/queries/read-confirmed-order"
 
 export function prepareProjectAllocation(
   db: D1Database,

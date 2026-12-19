@@ -1,5 +1,5 @@
-import { ApplicationForbiddenError } from "@/contexts/system/identity/application/errors"
-import { PermissionValue } from "@/contexts/system/authorization/domain/values/iam/permission.value"
+import { ApplicationForbiddenError } from "@open-base/core/system/identity/application/errors"
+import { PermissionValue } from "@open-base/core/system/authorization/domain/values/iam/permission.value"
 import type { MiddlewareHandler } from "hono"
 
 type PermissionEnvironment = Readonly<{

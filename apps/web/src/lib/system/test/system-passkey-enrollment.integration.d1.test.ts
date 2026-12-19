@@ -4,7 +4,7 @@ import { issueSystemPasskeyEnrollment } from "@/lib/system/operations/issue-syst
 import { readSystemAccountTokenVersion } from "@/lib/system/operations/read-system-account-token-version"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { POST as RECOVER } from "@/routes/system.passkey-recoveries"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { describe, expect, test } from "vitest"
 

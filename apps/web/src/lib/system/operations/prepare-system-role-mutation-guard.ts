@@ -1,4 +1,4 @@
-import { SystemRoleMutationGuardAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-role-mutation-guard.adapter"
+import { SystemRoleMutationGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-role-mutation-guard.adapter"
 
 /** ロールの保存と同じbatchで、保存前後のいずれかでrootを含む変更を保護する文を公開する。 */
 export function prepareSystemRoleMutationGuard(

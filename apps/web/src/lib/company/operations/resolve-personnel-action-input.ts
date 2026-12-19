@@ -1,23 +1,23 @@
 import {
   openCompanyResources,
   type CompanyResourcesPort,
-} from "@/contexts/company/revision/interface/operations/open-company-resources"
-import type { PersonnelPositionReference } from "@/contexts/company/personnel/domain/definitions/personnel-position-reference.definition"
+} from "@open-base/core/company/revision/interface/operations/open-company-resources"
+import type { PersonnelPositionReference } from "@open-base/core/company/personnel/domain/definitions/personnel-position-reference.definition"
 import {
   nonCorrectionPersonnelActionInputSchema,
   personnelActionInputSchema,
   type PersonnelActionInput,
-} from "@/contexts/company/personnel/domain/definitions/lifecycle-types.definition"
+} from "@open-base/core/company/personnel/domain/definitions/lifecycle-types.definition"
 import {
   CompanyOperationError,
   CompanyUnexpectedError,
   CompanyValidationError,
-} from "@/contexts/company/kernel/domain/errors"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { CompanySnapshotRevisionError } from "@/contexts/company/kernel/domain/errors"
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
+} from "@open-base/core/company/kernel/domain/errors"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CompanySnapshotRevisionError } from "@open-base/core/company/kernel/domain/errors"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const code = z.string().trim().min(1).max(64)
 const date = z.string().date()

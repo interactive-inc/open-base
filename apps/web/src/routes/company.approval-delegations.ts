@@ -14,7 +14,7 @@ import { createSystemProcedureDelegationRepository } from "@/api/http/approval-d
 import { findEmployeeIdByCode } from "@/api/http/employees/find-employee-id-by-code"
 import { loadSystemProcedure } from "@/api/http/application-templates/lib/system-procedure-route"
 import { factory } from "@/api/http/factory"
-import { ApplicationError } from "@/lib/errors"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"

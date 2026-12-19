@@ -1,7 +1,7 @@
 import {
   SystemOperationReceiptRepository,
   type SystemOperationReceiptKey,
-} from "@/contexts/system/delivery/infrastructure/repositories/events/system-operation-receipt.repository"
+} from "@open-base/core/system/delivery/infrastructure/repositories/events/system-operation-receipt.repository"
 
 /** 再実行を判定するSystemの操作完了記録を読む。 */
 export function findSystemOperationReceipt(

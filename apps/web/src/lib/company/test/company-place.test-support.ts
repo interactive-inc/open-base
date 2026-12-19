@@ -1,10 +1,10 @@
-import { readSchemaSql } from "@/lib/database/schema.test-support"
-import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
-import type { ResourceRevisionInput } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
+import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
+import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
+import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 /** 法人・拠点・勤務場所と安定した組織IDを持つ、独立した会社台帳を作る。 */
 export async function createCompanyPlaceTestContext(schemaSql?: string) {

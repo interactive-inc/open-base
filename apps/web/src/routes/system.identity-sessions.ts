@@ -1,21 +1,21 @@
 /** /system/identity-sessions */
-import { readSystemSessionMaxLifetimeMilliseconds } from "@/contexts/system/identity/lib/auth/read-system-session-max-lifetime"
+import { readSystemSessionMaxLifetimeMilliseconds } from "@open-base/core/system/identity/lib/auth/read-system-session-max-lifetime"
 import {
   SystemIdentityLoginDeniedError,
   SystemIdentityLoginUnavailableError,
 } from "@/lib/system/errors"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
-import { IssueSystemIdentitySession } from "@/contexts/system/identity/application/auth/issue-system-identity-session"
-import { SystemIdentityLoginAuditAdapter } from "@/contexts/system/audit/infrastructure/adapters/audit/system-identity-login-audit.adapter"
-import { SystemAccountRepository } from "@/contexts/system/identity/infrastructure/repositories/auth/system-account.repository"
-import { RecordSystemIdentityLoginTokenAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/record-system-identity-login-token.adapter"
-import { SystemIdentityLoginAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/system-identity-login.adapter"
-import { SystemIdentityVerificationKeyAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/system-identity-verification-key.adapter"
-import { SystemSessionRepository } from "@/contexts/system/identity/infrastructure/repositories/auth/system-session.repository"
-import { SystemAccessTokenIssuer } from "@/contexts/system/identity/lib/auth/system-access-token-issuer"
-import { SystemIdentityTokenVerifier } from "@/contexts/system/identity/lib/auth/system-identity-token-verifier"
-import { SystemSessionMaterialService } from "@/contexts/system/identity/lib/auth/system-session-material-service"
-import { SystemSessionIssuanceAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/system-session-issuance.adapter"
+import { IssueSystemIdentitySession } from "@open-base/core/system/identity/application/auth/issue-system-identity-session"
+import { SystemIdentityLoginAuditAdapter } from "@open-base/core/system/audit/infrastructure/adapters/audit/system-identity-login-audit.adapter"
+import { SystemAccountRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-account.repository"
+import { RecordSystemIdentityLoginTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/record-system-identity-login-token.adapter"
+import { SystemIdentityLoginAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-identity-login.adapter"
+import { SystemIdentityVerificationKeyAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-identity-verification-key.adapter"
+import { SystemSessionRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-session.repository"
+import { SystemAccessTokenIssuer } from "@open-base/core/system/identity/lib/auth/system-access-token-issuer"
+import { SystemIdentityTokenVerifier } from "@open-base/core/system/identity/lib/auth/system-identity-token-verifier"
+import { SystemSessionMaterialService } from "@open-base/core/system/identity/lib/auth/system-session-material-service"
+import { SystemSessionIssuanceAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-session-issuance.adapter"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 

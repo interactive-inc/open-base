@@ -1,7 +1,7 @@
 import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
 import type { CompanyAccountParticipant } from "@/api/http/accounts/resolve-company-account-participants"
 import type { Context } from "@/bindings"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 
 export async function resolveActiveCompanyAccountParticipant(
   c: Context,

@@ -1,5 +1,5 @@
 import type { CompanyAuditEventFilters as AuditEventFilters } from "@/lib/company/operations/open-company-audit-events"
-import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 import { auditUnavailable } from "@/api/http/audit/audit-unavailable"
 
 const FILTER_HASH_PREFIX = "open-base:audit:filters:v1\0"

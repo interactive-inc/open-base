@@ -1,4 +1,4 @@
-import { generateOpaqueToken } from "@/contexts/system/identity/lib/auth/generate-opaque-token"
+import { generateOpaqueToken } from "@open-base/core/system/identity/lib/auth/generate-opaque-token"
 
 /** Systemが所有する検証・生成処理を公開操作として実行する。 */
 export function generateSystemOpaqueToken(...input: Parameters<typeof generateOpaqueToken>) {

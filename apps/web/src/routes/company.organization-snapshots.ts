@@ -1,12 +1,12 @@
 /** /company/organization-snapshots */
-import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
+import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
 import {
   CompanyResourceValidationError,
   CompanySnapshotRevisionError,
-} from "@/contexts/company/kernel/domain/errors"
-import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
-import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+} from "@open-base/core/company/kernel/domain/errors"
+import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
 import {
   CompanyAccessDeniedError,
   CompanyAuthenticationRequiredError,

@@ -1,4 +1,4 @@
-import { saveContact } from "@/contexts/party/contact/application/save-contact"
+import { saveContact } from "@open-base/core/party/contact/application/save-contact"
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
 import { HTTPException } from "hono/http-exception"
@@ -6,8 +6,8 @@ import { z } from "zod"
 import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
 import { prepareContactActor } from "@/api/http/prepare-contact-actor"
-import { contactCommandSchema } from "@/contexts/party/contact/domain/contact-command"
-import { ContactRepository } from "@/contexts/party/contact/infrastructure/repositories/contact.repository"
+import { contactCommandSchema } from "@open-base/core/party/contact/domain/contact-command"
+import { ContactRepository } from "@open-base/core/party/contact/infrastructure/repositories/contact.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 
 const factory = createFactory<HonoEnv>()

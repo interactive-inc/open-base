@@ -1,12 +1,12 @@
-import { OrganizationChangeRepository } from "@/contexts/company/organization/infrastructure/repositories/organization-change.repository"
-import { openCompanyRevisions } from "@/contexts/company/organization/interface/operations/open-company-revisions"
-import { ApplyOrganizationChange } from "@/contexts/company/organization/application/organization/apply-organization-change"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { CompanyEmploymentStartCorrectionTargetValue } from "@/contexts/company/employment/domain/values/company-employment-start-correction-target.value"
+import { OrganizationChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization-change.repository"
+import { openCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
+import { ApplyOrganizationChange } from "@open-base/core/company/organization/application/organization/apply-organization-change"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CompanyEmploymentStartCorrectionTargetValue } from "@open-base/core/company/employment/domain/values/company-employment-start-correction-target.value"
 import {
   CompanySnapshotRevisionError,
   CompanyResourceValidationError,
-} from "@/contexts/company/kernel/domain/errors"
+} from "@open-base/core/company/kernel/domain/errors"
 import { planEmploymentStartCorrection } from "@/lib/company/operations/plan-employment-start-correction"
 import { readEmploymentStartCorrectionHistory } from "@/lib/company/operations/read-employment-start-correction-history"
 import { canReadCompanyResource } from "@/lib/company/operations/company-resource-read-permission"
@@ -30,7 +30,7 @@ import { resolveCompanyRecordedAt } from "@/lib/company/request-environment/reso
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const factory = createFactory<CompanyHttpEnvironment>()
 

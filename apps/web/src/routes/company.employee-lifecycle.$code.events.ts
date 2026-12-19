@@ -1,7 +1,7 @@
 /** /company/employee-lifecycle/:code/events */
-import { EmployeeLifecycleEventListAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/employee-lifecycle-event-list.adapter"
-import { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
-import { EmployeeRepository } from "@/contexts/company/workforce/infrastructure/repositories/employee/employee.repository"
+import { EmployeeLifecycleEventListAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/employee-lifecycle-event-list.adapter"
+import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
+import { EmployeeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/employee/employee.repository"
 import {
   CompanyAuthenticationRequiredError,
   CompanyDatabaseUnavailableError,

@@ -1,9 +1,9 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, vi, test } from "vitest"
 import { z } from "zod"
-import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
+import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { createEmployeeAdoptionFixture } from "@/lib/company/test/employee-resource-adoption.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 async function fixture() {
   const context = await createEmployeeAdoptionFixture()

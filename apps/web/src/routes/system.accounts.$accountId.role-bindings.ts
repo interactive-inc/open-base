@@ -1,7 +1,7 @@
 /** /system/accounts/:accountId/role-bindings */
-import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
-import { isSelfRoleBindingAssignment } from "@/contexts/system/authorization/domain/policies/role-binding-assignment.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
+import { isSelfRoleBindingAssignment } from "@open-base/core/system/authorization/domain/policies/role-binding-assignment.policy"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
 import {
   SystemAccountNotFoundError,
   SystemForbiddenError,
@@ -12,14 +12,14 @@ import {
   SystemRoleNotFoundError,
   SystemSelfAssignmentForbiddenError,
 } from "@/lib/system/errors"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { StableSystemAuditJsonValue } from "@/contexts/system/audit/domain/values/audit/stable-system-audit-json.value"
-import { iamRoleIdSchema } from "@/contexts/system/authorization/domain/schemas/iam/iam-role.schema"
-import { RoleBindingEntity } from "@/contexts/system/authorization/domain/entities/role-binding.entity"
-import { SystemAuditEventRepository } from "@/contexts/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
-import { SystemAccountCatalogRepository } from "@/contexts/system/authorization/infrastructure/repositories/iam/system-account-catalog.repository"
-import { SystemRoleCatalogRepository } from "@/contexts/system/authorization/infrastructure/repositories/iam/system-role-catalog.repository"
-import { SystemRoleBindingRepository } from "@/contexts/system/authorization/infrastructure/repositories/iam/system-role-binding.repository"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
+import { iamRoleIdSchema } from "@open-base/core/system/authorization/domain/schemas/iam/iam-role.schema"
+import { RoleBindingEntity } from "@open-base/core/system/authorization/domain/entities/role-binding.entity"
+import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAccountCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-account-catalog.repository"
+import { SystemRoleCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-role-catalog.repository"
+import { SystemRoleBindingRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-role-binding.repository"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/lib/system/middlewares/require-system-step-up"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"

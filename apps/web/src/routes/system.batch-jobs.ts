@@ -1,6 +1,6 @@
 /** /system/batch-jobs */
-import { ReadSystemBatchJobsAdapter } from "@/contexts/system/delivery/infrastructure/adapters/batch/read-system-batch-jobs.adapter"
-import { SystemFeaturePermission } from "@/contexts/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
+import { ReadSystemBatchJobsAdapter } from "@open-base/core/system/delivery/infrastructure/adapters/batch/read-system-batch-jobs.adapter"
+import { SystemFeaturePermission } from "@open-base/core/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
 import { SystemBatchUnavailableError, SystemForbiddenError } from "@/lib/system/errors"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"

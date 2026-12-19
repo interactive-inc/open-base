@@ -1,6 +1,6 @@
-import { PublishSystemAuditDisclosurePolicy } from "@/contexts/system/audit/application/audit/publish-system-audit-disclosure-policy"
-import { auditDisclosureCommandSchema } from "@/contexts/system/audit/domain/schemas/audit/system-audit-disclosure-policy.schema"
-import { SystemAuditDisclosurePolicyRepository } from "@/contexts/system/audit/infrastructure/repositories/audit/system-audit-disclosure-policy.repository"
+import { PublishSystemAuditDisclosurePolicy } from "@open-base/core/system/audit/application/audit/publish-system-audit-disclosure-policy"
+import { auditDisclosureCommandSchema } from "@open-base/core/system/audit/domain/schemas/audit/system-audit-disclosure-policy.schema"
+import { SystemAuditDisclosurePolicyRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-disclosure-policy.repository"
 import { prepareAuditDisclosureAuthorization } from "@/lib/system/authorization/prepare-audit-disclosure-authorization"
 import { toAuditDisclosureHttpFailure } from "@/lib/system/audit/to-audit-disclosure-http-failure"
 import {

@@ -1,4 +1,4 @@
-import { SystemAuditPageBoundaryValue } from "@/contexts/system/audit/domain/values/audit/system-audit-page-boundary.value"
+import { SystemAuditPageBoundaryValue } from "@open-base/core/system/audit/domain/values/audit/system-audit-page-boundary.value"
 import { z } from "zod"
 
 const systemAuditPageBoundarySchema = z

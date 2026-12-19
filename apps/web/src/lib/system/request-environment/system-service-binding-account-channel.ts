@@ -1,4 +1,4 @@
-import type { VerifiedExternalAccessTokenAccount } from "@/contexts/system/identity/infrastructure/adapters/auth/resolve-bearer-account.adapter"
+import type { VerifiedExternalAccessTokenAccount } from "@open-base/core/system/identity/infrastructure/adapters/auth/resolve-bearer-account.adapter"
 
 /**
  * Service Binding RPCが検証済みの主体をHTTP appへ渡す表。

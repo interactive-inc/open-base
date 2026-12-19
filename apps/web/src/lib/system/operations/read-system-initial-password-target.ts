@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import { readSystemAccountSnapshot } from "@/lib/system/operations/read-system-account-snapshot"
 
 export type SystemInitialPasswordTarget = Readonly<{

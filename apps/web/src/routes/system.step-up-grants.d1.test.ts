@@ -1,11 +1,11 @@
 import {
   SystemSignedInSessionChannel,
   type SystemSignedInSession,
-} from "@/contexts/system/identity/interface/request-environment/system-signed-in-session-channel"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+} from "@open-base/core/system/identity/interface/request-environment/system-signed-in-session-channel"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import { SystemHTTPException } from "@/lib/system/errors"
-import { hashPassword } from "@/contexts/system/identity/lib/auth/hash-password"
-import * as verifySystemPasswordModule from "@/contexts/system/identity/lib/auth/verify-system-password"
+import { hashPassword } from "@open-base/core/system/identity/lib/auth/hash-password"
+import * as verifySystemPasswordModule from "@open-base/core/system/identity/lib/auth/verify-system-password"
 import type { SystemHonoEnv } from "@/lib/system/request-environment/system-factory"
 import { POST } from "@/routes/system.step-up-grants"
 import { createSystemIdentityTestKey } from "@system/test/create-system-identity-test-key.test-support"

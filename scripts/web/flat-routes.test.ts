@@ -63,7 +63,7 @@ test("会社の標準機能として公開する評価にも独立したモデ�
   expect(
     inspectDependencies(
       file,
-      'import { Employee } from "@/contexts/company/workforce/domain/entities/employee.entity"',
+      'import { Employee } from "@open-base/core/company/workforce/domain/entities/employee.entity"',
     ),
   ).toHaveLength(1)
 })

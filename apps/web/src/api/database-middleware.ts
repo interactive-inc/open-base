@@ -1,5 +1,5 @@
 import { factory } from "@/api/http/factory"
-import { schema } from "@open-base/core/schema"
+import { schema } from "@open-base/core/database/schema"
 import { drizzle } from "drizzle-orm/d1"
 
 /**

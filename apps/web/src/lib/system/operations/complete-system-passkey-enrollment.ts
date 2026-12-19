@@ -1,12 +1,12 @@
-import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { SystemAuditEventRepository } from "@/contexts/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
 import {
   SystemPasskeyEnrollmentAdapter,
   type SystemPasskeyEnrollmentTarget,
-} from "@/contexts/system/identity/infrastructure/adapters/auth/system-passkey-enrollment.adapter"
-import { hashSystemPasskeyEnrollmentToken } from "@/contexts/system/identity/lib/auth/hash-system-passkey-enrollment-token"
+} from "@open-base/core/system/identity/infrastructure/adapters/auth/system-passkey-enrollment.adapter"
+import { hashSystemPasskeyEnrollmentToken } from "@open-base/core/system/identity/lib/auth/hash-system-passkey-enrollment-token"
 
 /**
  * パスキーの登録を検証した後に招待を消費する。消費とIdentityの有効化と監査は同じbatchで行う。

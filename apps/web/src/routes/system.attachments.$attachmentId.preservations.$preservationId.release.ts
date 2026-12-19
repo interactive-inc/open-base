@@ -1,6 +1,6 @@
 import { SystemAttachmentPreservationHttpError } from "@/lib/system/errors"
-import { ReleaseAttachmentPreservation } from "@/contexts/system/attachment/application/attachments/release-attachment-preservation"
-import { AttachmentPreservationRepository } from "@/contexts/system/attachment/infrastructure/repositories/attachments/attachment-preservation.repository"
+import { ReleaseAttachmentPreservation } from "@open-base/core/system/attachment/application/attachments/release-attachment-preservation"
+import { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachments/attachment-preservation.repository"
 import { prepareAttachmentPreservationAuthorization } from "@/lib/system/authorization/prepare-attachment-preservation-authorization"
 import { toAttachmentPreservationHttpFailure } from "@/lib/system/attachments/to-attachment-preservation-http-failure"
 import { attachmentPreservationResponseSchema } from "@/lib/system/http/attachment-preservation-response-schemas"

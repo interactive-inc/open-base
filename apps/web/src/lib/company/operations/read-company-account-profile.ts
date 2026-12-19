@@ -1,9 +1,9 @@
-import { CompanyAccountDisplayNameProjectionAdapter } from "@/contexts/company/profile/infrastructure/adapters/account-profile/company-account-display-name-projection.adapter"
-import { companyAccountProfiles } from "@/database/schema/company/profile/profiles"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { CompanyAccountDisplayNameProjectionAdapter } from "@open-base/core/company/profile/infrastructure/adapters/account-profile/company-account-display-name-projection.adapter"
+import { companyAccountProfiles } from "@open-base/core/database/schema/company/profile/profiles"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import { and, eq, sql } from "drizzle-orm"
 import type { DrizzleD1Database } from "drizzle-orm/d1"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 export type CompanyAccountProfile = Readonly<{
   /** 会社の正本から解決した表示名。projection を渡さないとき、または解決できなければ null。 */

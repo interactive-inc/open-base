@@ -1,4 +1,4 @@
-import { EmployeeProfileSnapshotAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee/employee-profile-snapshot.adapter"
+import { EmployeeProfileSnapshotAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-profile-snapshot.adapter"
 
 /** 本人の人物表示と編集対象の版を読む公開境界。 */
 export function findCompanyEmployeeProfileSnapshot(

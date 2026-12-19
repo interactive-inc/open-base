@@ -1,4 +1,4 @@
-import { CountPendingSystemCasesAdapter } from "@/contexts/system/workflow/infrastructure/adapters/workflow/count-pending-system-cases.adapter"
+import { CountPendingSystemCasesAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/count-pending-system-cases.adapter"
 
 /** 未完了System Caseの件数を数える。 */
 export function countPendingSystemCases(

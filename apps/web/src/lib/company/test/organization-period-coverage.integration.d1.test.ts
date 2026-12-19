@@ -5,9 +5,9 @@ import {
   createEmployeeAdoptionFixture,
   adoptionEmployeeId,
 } from "@/lib/company/test/employee-resource-adoption.test-support"
-import { OrganizationUnitReadAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
-import { OrganizationStructureValue } from "@/contexts/company/organization/domain/values/organization-structure.value"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { OrganizationUnitReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
+import { OrganizationStructureValue } from "@open-base/core/company/organization/domain/values/organization-structure.value"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
 
 async function fixture() {
   const f = await createEmployeeAdoptionFixture()

@@ -1,9 +1,9 @@
-import { UpdateOrganizationProfile } from "@/contexts/company/organization/application/organization/update-organization-profile"
-import { D1OrganizationProfileAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/d1-organization-profile.adapter"
-import { OrganizationProfileChangeRepository } from "@/contexts/company/organization/infrastructure/repositories/organization/organization-profile-change.repository"
-import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import { organizationProfileVersionSchema } from "@/contexts/company/organization/domain/definitions/organization-profile-version.definition"
-import { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
+import { UpdateOrganizationProfile } from "@open-base/core/company/organization/application/organization/update-organization-profile"
+import { D1OrganizationProfileAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/d1-organization-profile.adapter"
+import { OrganizationProfileChangeRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization/organization-profile-change.repository"
+import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { organizationProfileVersionSchema } from "@open-base/core/company/organization/domain/definitions/organization-profile-version.definition"
+import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import { toHttpException } from "@/lib/company/operations/to-http-exception"
 import {
   CompanyAuthenticationRequiredError,

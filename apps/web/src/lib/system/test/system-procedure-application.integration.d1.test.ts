@@ -1,10 +1,10 @@
-import { readSchemaSql } from "@/lib/database/schema.test-support"
+import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { describe, expect, test } from "vitest"
-import { PublishSystemProcedure } from "@/contexts/system/workflow/application/workflow/publish-system-procedure"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { procedureKeySchema } from "@/contexts/system/workflow/domain/schemas/workflow/procedure-key.schema"
+import { PublishSystemProcedure } from "@open-base/core/system/workflow/application/workflow/publish-system-procedure"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { procedureKeySchema } from "@open-base/core/system/workflow/domain/schemas/workflow/procedure-key.schema"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { SystemProcedureRepository } from "@/contexts/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
+import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
 
 const schema = [
   readSchemaSql("system-core.sql"),

@@ -7,8 +7,8 @@ import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { prepareAppAccess } from "@/lib/collection/http/prepare-app-access"
-import { appSearch } from "@/contexts/app/collection/domain/definitions/search.definition"
-import { searchRecords } from "@/contexts/app/collection/interface/queries/search-records"
+import { appSearch } from "@open-base/core/app/collection/domain/definitions/search.definition"
+import { searchRecords } from "@open-base/core/app/collection/interface/queries/search-records"
 
 const factory = createFactory<HonoEnv>()
 // @authorization permission - 公開中の定義と閲覧者の行・項目の権限を照合する

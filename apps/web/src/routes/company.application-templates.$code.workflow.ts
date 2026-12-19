@@ -1,5 +1,5 @@
-import { zApplicationWorkflow } from "@/contexts/company/organization/domain/definitions/company-procedure-workflow.definition"
-import { createCompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/company-procedure-decision.policy"
+import { zApplicationWorkflow } from "@open-base/core/company/organization/domain/definitions/company-procedure-workflow.definition"
+import { createCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/company-procedure-decision.policy"
 import {
   loadSystemProcedure,
   parseSystemProcedureInputSchema,
@@ -19,7 +19,7 @@ import { factory } from "@/api/http/factory"
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
-import { ConflictError as ApplicationConflictError } from "@/lib/errors"
+import { ConflictError as ApplicationConflictError } from "@open-base/core/lib/errors"
 import { validateApplicationWorkflowReferences } from "@/api/http/procedure-workflows/validate-application-workflow-references"
 
 // @authorization permission - 権限キーで判定する

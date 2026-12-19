@@ -1,7 +1,7 @@
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import type { IdentityId } from "@/contexts/system/identity/domain/schemas/identity/identity-id.schema"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import { SystemPasskeyEnrollmentAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/system-passkey-enrollment.adapter"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { IdentityId } from "@open-base/core/system/identity/domain/schemas/identity/identity-id.schema"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { SystemPasskeyEnrollmentAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-passkey-enrollment.adapter"
 
 export type SystemPasskeyEnrollmentGrant = Readonly<{ token: string; expiresAt: Date }>
 

@@ -1,11 +1,11 @@
-import { readSchemaSql } from "@/lib/database/schema.test-support"
+import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import {
   BootstrapSystemRoot,
   type SystemPasswordHasher,
-} from "@/contexts/system/authorization/application/iam/bootstrap-system-root"
+} from "@open-base/core/system/authorization/application/iam/bootstrap-system-root"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { D1SystemRootBootstrapAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/d1-system-root-bootstrap.adapter"
+import { D1SystemRootBootstrapAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/d1-system-root-bootstrap.adapter"
 import { describe, expect, test } from "vitest"
 
 const schema = readSchemaSql("system-core.sql")

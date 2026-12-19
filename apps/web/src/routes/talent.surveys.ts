@@ -1,4 +1,4 @@
-import { saveSurvey } from "@/contexts/talent/survey/application/save-survey"
+import { saveSurvey } from "@open-base/core/talent/survey/application/save-survey"
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
 import { HTTPException } from "hono/http-exception"
@@ -6,8 +6,8 @@ import { z } from "zod"
 import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
 import { prepareDevelopmentActor } from "@/api/http/prepare-development-actor"
-import { surveyCommandSchema } from "@/contexts/talent/survey/domain/survey-command"
-import { SurveyRepository } from "@/contexts/talent/survey/infrastructure/repositories/survey.repository"
+import { surveyCommandSchema } from "@open-base/core/talent/survey/domain/survey-command"
+import { SurveyRepository } from "@open-base/core/talent/survey/infrastructure/repositories/survey.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 
 const factory = createFactory<HonoEnv>()

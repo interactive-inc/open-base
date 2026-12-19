@@ -1,7 +1,7 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { replaceSystemScopedRoleBinding } from "@/lib/system/iam/replace-system-scoped-role-binding"
 import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
-import { SystemAuditEventRepository } from "@/contexts/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
 import { expect, vi, test } from "vitest"
 import { testAccountId } from "@system/test/system-test-id.test-support"
 

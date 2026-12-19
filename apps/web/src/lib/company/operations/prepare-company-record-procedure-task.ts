@@ -1,4 +1,4 @@
-import { PrepareCompanyRecordProcedureTaskAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/prepare-company-record-procedure-task.adapter"
+import { PrepareCompanyRecordProcedureTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/prepare-company-record-procedure-task.adapter"
 
 /** 記録の手続きの task へ、会社上の判断資格を持つ候補を固定する公開境界。 */
 export function prepareCompanyRecordProcedureTask(

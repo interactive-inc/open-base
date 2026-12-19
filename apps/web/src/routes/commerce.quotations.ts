@@ -1,4 +1,4 @@
-import { saveQuotation } from "@/contexts/commerce/quotation/application/save-quotation"
+import { saveQuotation } from "@open-base/core/commerce/quotation/application/save-quotation"
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
 import { HTTPException } from "hono/http-exception"
@@ -6,8 +6,8 @@ import { z } from "zod"
 import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
 import { prepareSalesActor } from "@/api/http/prepare-sales-actor"
-import { quotationCommandSchema } from "@/contexts/commerce/quotation/domain/quotation-command"
-import { QuotationRepository } from "@/contexts/commerce/quotation/infrastructure/repositories/quotation.repository"
+import { quotationCommandSchema } from "@open-base/core/commerce/quotation/domain/quotation-command"
+import { QuotationRepository } from "@open-base/core/commerce/quotation/infrastructure/repositories/quotation.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 
 const factory = createFactory<HonoEnv>()

@@ -1,4 +1,4 @@
-import { CompanyEmploymentMovementsRepository } from "@/contexts/company/personnel/infrastructure/repositories/employee-lifecycle/company-employment-movements.repository"
+import { CompanyEmploymentMovementsRepository } from "@open-base/core/company/personnel/infrastructure/repositories/employee-lifecycle/company-employment-movements.repository"
 
 /** 期間内の入退社の動きを読む公開境界。 */
 export function readCompanyEmploymentMovements(

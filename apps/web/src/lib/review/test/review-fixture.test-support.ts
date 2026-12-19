@@ -1,23 +1,23 @@
-import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
-import type { ReviewContext } from "@/contexts/talent/review/configuration/review-context"
-import { REVIEW_PERMISSION_KEYS } from "@/contexts/talent/review/domain/catalogs/review-permission.catalog"
-import { CreateReviewCycle } from "@/contexts/talent/review/application/create-review-cycle"
-import { CreateReviewSheet } from "@/contexts/talent/review/application/create-review-sheet"
-import { ChangeReviewSheet } from "@/contexts/talent/review/application/change-review-sheet"
-import { ReviewCycleRepository } from "@/contexts/talent/review/infrastructure/repositories/review-cycle.repository"
-import { ReviewSheetRepository } from "@/contexts/talent/review/infrastructure/repositories/review-sheet.repository"
+import type { ReviewContext } from "@open-base/core/talent/review/configuration/review-context"
+import { REVIEW_PERMISSION_KEYS } from "@open-base/core/talent/review/domain/catalogs/review-permission.catalog"
+import { CreateReviewCycle } from "@open-base/core/talent/review/application/create-review-cycle"
+import { CreateReviewSheet } from "@open-base/core/talent/review/application/create-review-sheet"
+import { ChangeReviewSheet } from "@open-base/core/talent/review/application/change-review-sheet"
+import { ReviewCycleRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-cycle.repository"
+import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
 import {
   ReviewAccessAdapter,
   REVIEW_COMPLETION_KEYS,
-} from "@/contexts/talent/review/infrastructure/adapters/review-access.adapter"
-import { ReviewWorkflowAdapter } from "@/contexts/talent/review/infrastructure/adapters/review-workflow.adapter"
-import type { ReviewSheetCommandInput } from "@/contexts/talent/review/domain/values/review-command.value"
-import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
-import { ProposalDigestValue } from "@/contexts/system/workflow/domain/values/workflow/proposal-digest.value"
-import { openSystemProposals } from "@/contexts/system/workflow/interface/operations/open-system-proposals"
+} from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
+import { ReviewWorkflowAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-workflow.adapter"
+import type { ReviewSheetCommandInput } from "@open-base/core/talent/review/domain/values/review-command.value"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
+import { openSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
 
 export async function reviewFixture() {
   const fixture = await createGovernanceTaskTestContext(await createLocalD1Database())

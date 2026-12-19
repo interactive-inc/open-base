@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { uuidSchema } from "@/lib/validation/uuid.schema"
+import { uuidSchema } from "@open-base/core/lib/validation/uuid.schema"
 
 /**
  * テストの Account と関連する識別子を UUID にそろえる。

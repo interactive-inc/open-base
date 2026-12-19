@@ -3,11 +3,11 @@ import type { HonoEnv } from "@/bindings"
 import type {
   ReviewContext,
   ReviewCommand,
-} from "@/contexts/talent/review/configuration/review-context"
-import { ReviewError } from "@/contexts/talent/review/domain/errors"
+} from "@open-base/core/talent/review/configuration/review-context"
+import { ReviewError } from "@open-base/core/talent/review/domain/errors"
 import { HTTPException } from "hono/http-exception"
-import { CanonicalSystemJsonValue } from "@/contexts/system/workflow/domain/values/audit/canonical-system-json.value"
-import { ProposalDigestValue } from "@/contexts/system/workflow/domain/values/workflow/proposal-digest.value"
+import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
+import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
 import { z } from "zod"
 
 export function reviewContext(c: Context<HonoEnv>): ReviewContext {

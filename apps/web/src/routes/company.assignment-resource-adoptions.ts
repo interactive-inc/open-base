@@ -1,11 +1,11 @@
-import { ApplyAssignmentResourceAdoption } from "@/contexts/company/organization/application/organization/apply-assignment-resource-adoption"
+import { ApplyAssignmentResourceAdoption } from "@open-base/core/company/organization/application/organization/apply-assignment-resource-adoption"
 import {
   CompanyNotFoundError,
   CompanyOperationError,
-} from "@/contexts/company/kernel/domain/errors"
-import { AssignmentResourceAdoptionSnapshotAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/assignment-resource-adoption-snapshot.adapter"
-import { AssignmentResourceAdoptionRepository } from "@/contexts/company/organization/infrastructure/repositories/organization/assignment-resource-adoption.repository"
-import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
+} from "@open-base/core/company/kernel/domain/errors"
+import { AssignmentResourceAdoptionSnapshotAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/assignment-resource-adoption-snapshot.adapter"
+import { AssignmentResourceAdoptionRepository } from "@open-base/core/company/organization/infrastructure/repositories/organization/assignment-resource-adoption.repository"
+import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
 import {
   CompanyAuthenticationRequiredError,
   CompanyAccessDeniedError,
@@ -20,7 +20,7 @@ import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/c
 import { createFactory } from "hono/factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const factory = createFactory<CompanyHttpEnvironment>()
 

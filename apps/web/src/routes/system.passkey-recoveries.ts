@@ -1,4 +1,4 @@
-import { SystemBootstrapTokenValue } from "@/contexts/system/identity/domain/values/auth/system-bootstrap-token.value"
+import { SystemBootstrapTokenValue } from "@open-base/core/system/identity/domain/values/auth/system-bootstrap-token.value"
 import {
   SystemBootstrapCredentialInvalidError,
   SystemBootstrapUnavailableError,
@@ -7,7 +7,7 @@ import {
 import { findSystemPasskeyAccountByEmail } from "@/lib/system/operations/find-system-passkey-account-by-email"
 import { issueSystemPasskeyEnrollment } from "@/lib/system/operations/issue-system-passkey-enrollment"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
-import { timingSafeStringEqual } from "@/contexts/system/identity/lib/auth/timing-safe-string-equal"
+import { timingSafeStringEqual } from "@open-base/core/system/identity/lib/auth/timing-safe-string-equal"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 

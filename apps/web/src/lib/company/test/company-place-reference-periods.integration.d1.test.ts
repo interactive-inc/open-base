@@ -1,6 +1,6 @@
-import type { CompanyJsonObject } from "@/contexts/company/revision/domain/values/resource-revision.value"
+import type { CompanyJsonObject } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { expect, test } from "vitest"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { createCompanyPlaceTestContext } from "@/lib/company/test/company-place.test-support"
 
 test.each(["legalEntity", "site", "unit"] as const)(

@@ -1,5 +1,5 @@
 import { productionSources, sourceText } from "@tests/sources"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
 import { describe, expect, test } from "vitest"
 
 const catalogPath =
@@ -89,7 +89,9 @@ describe("System security table writes", () => {
     const writers = securitySources().filter(
       ({ source }) =>
         writtenSecurityTables(source).length > 0 ||
-        source.includes("@/database/statements/system/identity/account-changes"),
+        /(?:@|@open-base\/core)\/database\/statements\/system\/identity\/account-changes\b/u.test(
+          source,
+        ),
     )
     expect(writers.length).toBeGreaterThan(0)
 

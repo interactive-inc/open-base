@@ -1,5 +1,5 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { systemLoginCodeHash } from "@/contexts/system/identity/lib/auth/system-login-code-hash"
+import { systemLoginCodeHash } from "@open-base/core/system/identity/lib/auth/system-login-code-hash"
 import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
 import type { SystemHonoEnv } from "@/lib/system/request-environment/system-factory"
 import { POST } from "@/routes/system.cli-sessions"

@@ -1,6 +1,6 @@
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { SystemTotpCredentialRepository } from "@/contexts/system/identity/infrastructure/repositories/auth/system-totp-credential.repository"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { SystemTotpCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-totp-credential.repository"
 
 export type SystemTotpStatus = Readonly<{
   enabled: boolean

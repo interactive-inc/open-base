@@ -1,6 +1,6 @@
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { ListSystemScopedRoleBindingsAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/list-system-scoped-role-bindings.adapter"
-import type { SystemScopedRoleBinding } from "@/contexts/system/authorization/domain/definitions/system-iam-read-models.definition"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { ListSystemScopedRoleBindingsAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/list-system-scoped-role-bindings.adapter"
+import type { SystemScopedRoleBinding } from "@open-base/core/system/authorization/domain/definitions/system-iam-read-models.definition"
 
 /** 他contextにopaque resource上の有効なbindingと権限を公開する。 */
 export async function listSystemScopedRoleBindings(

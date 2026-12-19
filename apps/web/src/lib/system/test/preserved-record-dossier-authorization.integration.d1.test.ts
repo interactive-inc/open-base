@@ -1,11 +1,11 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { createSystemAttachmentTestDatabase } from "@system/test/create-system-attachment-test-database.test-support"
-import { PreparePreservedRecordDossierAuthorizationAdapter } from "@/contexts/system/record/infrastructure/adapters/records/prepare-preserved-record-dossier-authorization.adapter"
-import { SystemAuditDisclosurePolicyRepository } from "@/contexts/system/audit/infrastructure/repositories/audit/system-audit-disclosure-policy.repository"
-import { SystemAuditDisclosurePolicyEntity } from "@/contexts/system/audit/domain/entities/system-audit-disclosure-policy.entity"
-import { auditDisclosureFieldSchema } from "@/contexts/system/audit/domain/schemas/audit/system-audit-disclosure-policy.schema"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { PreparePreservedRecordDossierAuthorizationAdapter } from "@open-base/core/system/record/infrastructure/adapters/records/prepare-preserved-record-dossier-authorization.adapter"
+import { SystemAuditDisclosurePolicyRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-disclosure-policy.repository"
+import { SystemAuditDisclosurePolicyEntity } from "@open-base/core/system/audit/domain/entities/system-audit-disclosure-policy.entity"
+import { auditDisclosureFieldSchema } from "@open-base/core/system/audit/domain/schemas/audit/system-audit-disclosure-policy.schema"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 
 test("監査出力資格は期限の1ms前まで有効で、期限ちょうどの最終transactionを拒否する", async () => {
   const db = await createSystemAttachmentTestDatabase()

@@ -1,12 +1,12 @@
-import { ReviewInboxAdapter } from "@/contexts/talent/review/infrastructure/adapters/review-inbox.adapter"
+import { ReviewInboxAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-inbox.adapter"
 import { createFactory } from "hono/factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 import type { HonoEnv } from "@/bindings"
-import { CreateReviewSheet } from "@/contexts/talent/review/application/create-review-sheet"
-import { ReviewSheetRepository } from "@/contexts/talent/review/infrastructure/repositories/review-sheet.repository"
-import { ReviewCycleRepository } from "@/contexts/talent/review/infrastructure/repositories/review-cycle.repository"
-import { ReviewAccessAdapter } from "@/contexts/talent/review/infrastructure/adapters/review-access.adapter"
+import { CreateReviewSheet } from "@open-base/core/talent/review/application/create-review-sheet"
+import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
+import { ReviewCycleRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-cycle.repository"
+import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import { createReviewSheetSchema } from "@/lib/review/http/review-input.schema"
 import {
   reviewContext,

@@ -1,5 +1,5 @@
-import { inTransaction } from "@/lib/database/sqlite-transaction.test-support"
-import { readSchemaSql } from "@/lib/database/schema.test-support"
+import { inTransaction } from "@open-base/core/lib/database/sqlite-transaction.test-support"
+import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { DatabaseSync } from "node:sqlite"
 import { expect, test } from "vitest"
 

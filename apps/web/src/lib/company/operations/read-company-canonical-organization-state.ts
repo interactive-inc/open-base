@@ -1,4 +1,4 @@
-import { ReadCanonicalOrganizationStateAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/read-canonical-organization-state.adapter"
+import { ReadCanonicalOrganizationStateAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/read-canonical-organization-state.adapter"
 
 /** 会社営業日の正規の組織の状態を読む公開境界。 */
 export function readCompanyCanonicalOrganizationState(

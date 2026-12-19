@@ -1,4 +1,4 @@
-import { ResolveOrganizationAuthorityAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/resolve-organization-authority.adapter"
+import { ResolveOrganizationAuthorityAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/resolve-organization-authority.adapter"
 
 /** 組織上の権限を解決する公開境界。 */
 export function resolveCompanyOrganizationAuthority(

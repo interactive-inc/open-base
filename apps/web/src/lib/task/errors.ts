@@ -1,5 +1,5 @@
 import { SystemHTTPException } from "@/lib/system/errors"
-import type { SystemWorkItemError } from "@/contexts/work/task/domain/errors"
+import type { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 
 export class SystemWorkItemHttpError extends SystemHTTPException {
   constructor(error: SystemWorkItemError) {

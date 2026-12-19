@@ -1,4 +1,4 @@
-import { saveOffering } from "@/contexts/catalog/offering/application/save-offering"
+import { saveOffering } from "@open-base/core/catalog/offering/application/save-offering"
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
 import { HTTPException } from "hono/http-exception"
@@ -6,8 +6,8 @@ import { z } from "zod"
 import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
 import { prepareEmployedActor } from "@/api/http/prepare-employed-actor"
-import { offeringCommandSchema } from "@/contexts/catalog/offering/domain/offering-command"
-import { OfferingRepository } from "@/contexts/catalog/offering/infrastructure/repositories/offering.repository"
+import { offeringCommandSchema } from "@open-base/core/catalog/offering/domain/offering-command"
+import { OfferingRepository } from "@open-base/core/catalog/offering/infrastructure/repositories/offering.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 
 const factory = createFactory<HonoEnv>()

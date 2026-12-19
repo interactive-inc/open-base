@@ -4,7 +4,7 @@ import {
   systemProcedureRepository,
 } from "@/api/http/application-templates/lib/system-procedure-route"
 import { findUnknownCompanyApproverRoles } from "@/api/http/application-templates/find-unknown-company-approver-roles"
-import { createCompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/company-procedure-decision.policy"
+import { createCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/company-procedure-decision.policy"
 import { ForbiddenError, InternalError, UnauthorizedError } from "@/lib/http/errors"
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { verifyBearer } from "@/api/http/verify-bearer"
@@ -20,8 +20,11 @@ import {
   zAppApplicationTemplateDetail,
   zAppApplicationTemplateList,
 } from "@/api/http/company/response-schemas"
-import { ConflictError as ApplicationConflictError, UnprocessableError } from "@/lib/errors"
-import { codeSchema } from "@/lib/validation/code.schema"
+import {
+  ConflictError as ApplicationConflictError,
+  UnprocessableError,
+} from "@open-base/core/lib/errors"
+import { codeSchema } from "@open-base/core/lib/validation/code.schema"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 

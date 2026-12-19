@@ -1,4 +1,4 @@
-import { saveActivity } from "@/contexts/commerce/activity/application/save-activity"
+import { saveActivity } from "@open-base/core/commerce/activity/application/save-activity"
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
 import { HTTPException } from "hono/http-exception"
@@ -6,8 +6,8 @@ import { z } from "zod"
 import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
 import { prepareSalesActor } from "@/api/http/prepare-sales-actor"
-import { activityCommandSchema } from "@/contexts/commerce/activity/domain/activity-command"
-import { ActivityRepository } from "@/contexts/commerce/activity/infrastructure/repositories/activity.repository"
+import { activityCommandSchema } from "@open-base/core/commerce/activity/domain/activity-command"
+import { ActivityRepository } from "@open-base/core/commerce/activity/infrastructure/repositories/activity.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 
 const factory = createFactory<HonoEnv>()

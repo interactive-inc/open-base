@@ -1,13 +1,13 @@
-import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
+import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { createCompanyAuthorityEmploymentTestContext } from "@/lib/company/test/company-authority-employment.test-support"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
-import { CompanyChangeValue } from "@/contexts/company/revision/domain/values/company-change.value"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
+import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { z } from "zod"
-import type { PersonnelActionInput } from "@/contexts/company/personnel/domain/definitions/lifecycle-types.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import type { PersonnelActionInput } from "@open-base/core/company/personnel/domain/definitions/lifecycle-types.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 test.each(["office-assignment", "organizational-authority"] as const)(
   "退職は雇用に結び付く%sを終了し、過去の任用を保持する",

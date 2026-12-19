@@ -1,7 +1,7 @@
-import { CompanyEmployeeDirectoryReadAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
-import { CompanyPersonnelHistoryRepository } from "@/contexts/company/personnel/infrastructure/repositories/employee-lifecycle/company-personnel-history.repository"
-import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
+import { CompanyEmployeeDirectoryReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { CompanyPersonnelHistoryRepository } from "@open-base/core/company/personnel/infrastructure/repositories/employee-lifecycle/company-personnel-history.repository"
+import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import {
   CompanyAuthenticationRequiredError,
@@ -13,7 +13,7 @@ import {
 import { createFactory } from "hono/factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const factory = createFactory<CompanyHttpEnvironment>()
 

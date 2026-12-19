@@ -3,7 +3,6 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./schema": "./src/database/schema.ts",
     "./company/*": "./src/contexts/company/*.ts",
     "./system/*": "./src/contexts/system/*.ts",
     "./talent/*": "./src/contexts/talent/*.ts",
@@ -14,7 +13,9 @@
     "./catalog/*": "./src/contexts/catalog/*.ts",
     "./app/*": "./src/contexts/app/*.ts",
     "./commerce/*": "./src/contexts/commerce/*.ts",
-    "./work/*": "./src/contexts/work/*.ts"
+    "./work/*": "./src/contexts/work/*.ts",
+    "./lib/*": "./src/lib/*.ts",
+    "./database/*": "./src/database/*.ts"
   },
   "scripts": {
     "check": "tsc --noEmit -p tsconfig.build.json && tsc --noEmit"

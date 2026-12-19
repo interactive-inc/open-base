@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import type { CompanyChangeRecordEntity } from "@/contexts/company/revision/domain/entities/company-change-record.entity"
-import type { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { CompanyChangeRecordEntity } from "@open-base/core/company/revision/domain/entities/company-change-record.entity"
+import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 
 const personnelTypes = [
   "person",

@@ -1,13 +1,13 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
-import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { StableSystemAuditJsonValue } from "@/contexts/system/audit/domain/values/audit/stable-system-audit-json.value"
-import { RevokeSystemScopedRoleBindingAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/revoke-system-scoped-role-binding.adapter"
-import { RevokeSystemScopedRoleBindingsWithEffectsAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/revoke-system-scoped-role-bindings-with-effects.adapter"
-import { SystemAuditEventRepository } from "@/contexts/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
-import { SystemRoleBindingRepository } from "@/contexts/system/authorization/infrastructure/repositories/iam/system-role-binding.repository"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
+import { RevokeSystemScopedRoleBindingAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/revoke-system-scoped-role-binding.adapter"
+import { RevokeSystemScopedRoleBindingsWithEffectsAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/revoke-system-scoped-role-bindings-with-effects.adapter"
+import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemRoleBindingRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-role-binding.repository"
 
 /** 他contextの変更と同一transactionで、resource上のAccount roleをすべて失効する。 */
 export async function revokeSystemScopedRoleBindingsWithEffects(

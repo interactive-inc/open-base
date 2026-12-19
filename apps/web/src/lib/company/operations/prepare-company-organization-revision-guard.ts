@@ -1,5 +1,5 @@
-import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { CompanyRevisionGuardAdapter } from "@/contexts/company/revision/infrastructure/adapters/core/company-revision-guard.adapter"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { CompanyRevisionGuardAdapter } from "@open-base/core/company/revision/infrastructure/adapters/core/company-revision-guard.adapter"
 import type { BatchItem } from "drizzle-orm/batch"
 
 /**

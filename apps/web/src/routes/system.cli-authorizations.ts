@@ -1,9 +1,9 @@
 /** /system/cli-authorizations */
 import { SystemCLILoginUnavailableError } from "@/lib/system/errors"
-import { SystemIdentityIssuerValue } from "@/contexts/system/identity/domain/values/identity/system-identity-issuer.value"
-import { SystemCliIdentityRedirectUriValue } from "@/contexts/system/identity/domain/values/oauth/system-cli-identity-redirect-uri.value"
-import { CreateSystemCliLoginStateAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/create-system-cli-login-state.adapter"
-import { createSystemPkce } from "@/contexts/system/identity/lib/auth/create-system-pkce"
+import { SystemIdentityIssuerValue } from "@open-base/core/system/identity/domain/values/identity/system-identity-issuer.value"
+import { SystemCliIdentityRedirectUriValue } from "@open-base/core/system/identity/domain/values/oauth/system-cli-identity-redirect-uri.value"
+import { CreateSystemCliLoginStateAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/create-system-cli-login-state.adapter"
+import { createSystemPkce } from "@open-base/core/system/identity/lib/auth/create-system-pkce"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"

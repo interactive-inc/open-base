@@ -1,4 +1,4 @@
-import { CompanyEmployeeDirectoryReadAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
+import { CompanyEmployeeDirectoryReadAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/employee-directory-read.adapter"
 
 /**
  * 会社営業日の氏名、在籍状態、雇用区分を 1 文につき 1 回だけ計算する派生表を返す公開境界。

@@ -6,11 +6,11 @@ import {
   SystemBootstrapUnavailableError,
   SystemNotFoundError,
 } from "@/lib/system/errors"
-import { BootstrapSystemRoot } from "@/contexts/system/authorization/application/iam/bootstrap-system-root"
-import { SystemBootstrapTokenValue } from "@/contexts/system/identity/domain/values/auth/system-bootstrap-token.value"
-import { hashPassword } from "@/contexts/system/identity/lib/auth/hash-password"
-import { timingSafeStringEqual } from "@/contexts/system/identity/lib/auth/timing-safe-string-equal"
-import { D1SystemRootBootstrapAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/d1-system-root-bootstrap.adapter"
+import { BootstrapSystemRoot } from "@open-base/core/system/authorization/application/iam/bootstrap-system-root"
+import { SystemBootstrapTokenValue } from "@open-base/core/system/identity/domain/values/auth/system-bootstrap-token.value"
+import { hashPassword } from "@open-base/core/system/identity/lib/auth/hash-password"
+import { timingSafeStringEqual } from "@open-base/core/system/identity/lib/auth/timing-safe-string-equal"
+import { D1SystemRootBootstrapAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/d1-system-root-bootstrap.adapter"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"

@@ -1,5 +1,5 @@
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { SystemRoleBindingRepository } from "@/contexts/system/authorization/infrastructure/repositories/iam/system-role-binding.repository"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { SystemRoleBindingRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-role-binding.repository"
 
 /** Accountの有効なresource bindingを、他contextへ内部tableを渡さず返す。 */
 export async function listSystemAccountResourceIds(

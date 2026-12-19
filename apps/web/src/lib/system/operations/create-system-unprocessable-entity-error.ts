@@ -1,4 +1,4 @@
-import { ApplicationUnprocessableEntityError } from "@/contexts/system/identity/application/errors"
+import { ApplicationUnprocessableEntityError } from "@open-base/core/system/identity/application/errors"
 
 export function createSystemUnprocessableEntityError(
   ...input: ConstructorParameters<typeof ApplicationUnprocessableEntityError>

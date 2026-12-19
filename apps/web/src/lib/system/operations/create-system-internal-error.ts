@@ -1,4 +1,4 @@
-import { ApplicationInternalError } from "@/contexts/system/identity/application/errors"
+import { ApplicationInternalError } from "@open-base/core/system/identity/application/errors"
 
 export function createSystemInternalError(
   ...input: ConstructorParameters<typeof ApplicationInternalError>

@@ -1,5 +1,5 @@
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { ListSystemPermissionHolderAccountsAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/list-system-permission-holder-accounts.adapter"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { ListSystemPermissionHolderAccountsAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/list-system-permission-holder-accounts.adapter"
 
 const RESOURCE_TYPE_PATTERN = /^[a-z][a-z0-9_]*(?::[a-z][a-z0-9_]*)+$/
 

@@ -1,20 +1,20 @@
-import type { CompanyContext } from "@/contexts/company/workforce/configuration/company-context"
-import { ReadWorkforceState } from "@/contexts/company/organization/lib/workforce/read-workforce-state"
-import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
-import { periodContainsDate } from "@/contexts/company/kernel/domain/definitions/period-contains-date.definition"
-import type { CalendarDate } from "@/contexts/company/kernel/domain/definitions/calendar-date.definition"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
-import { EmployeeLifecycleReadAdapter } from "@/contexts/company/personnel/infrastructure/adapters/employee-lifecycle/employee-lifecycle-read.adapter"
+import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
+import { ReadWorkforceState } from "@open-base/core/company/organization/lib/workforce/read-workforce-state"
+import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
+import { periodContainsDate } from "@open-base/core/company/kernel/domain/definitions/period-contains-date.definition"
+import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import { EmployeeLifecycleReadAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/employee-lifecycle-read.adapter"
 import type {
   EmployeeLifecycleState,
   LifecycleAssignmentState,
-} from "@/contexts/company/workforce/domain/definitions/employee-lifecycle-state.definition"
-import { CompanyReportingRelationsReadAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/company-reporting-relations-read.adapter"
-import { ReadCompanySnapshotEmployeesAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/read-company-snapshot-employees.adapter"
-import { resolveWorkforceManagementRelations } from "@/contexts/company/organization/domain/policies/resolve-workforce-management-relations.policy"
-import { EmployeeLifecycleWorkforceAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/employee-lifecycle-workforce.adapter"
-import { OrganizationUnitReadAdapter } from "@/contexts/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
-import { toEmployeeLifecycleState } from "@/contexts/company/workforce/lib/workforce/to-employee-lifecycle-state"
+} from "@open-base/core/company/workforce/domain/definitions/employee-lifecycle-state.definition"
+import { CompanyReportingRelationsReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/company-reporting-relations-read.adapter"
+import { ReadCompanySnapshotEmployeesAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/read-company-snapshot-employees.adapter"
+import { resolveWorkforceManagementRelations } from "@open-base/core/company/organization/domain/policies/resolve-workforce-management-relations.policy"
+import { EmployeeLifecycleWorkforceAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/employee-lifecycle-workforce.adapter"
+import { OrganizationUnitReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/organization-unit-read.adapter"
+import { toEmployeeLifecycleState } from "@open-base/core/company/workforce/lib/workforce/to-employee-lifecycle-state"
 import {
   CompanyOperationError,
   CompanyConflictError,
@@ -22,8 +22,8 @@ import {
   CompanyUnexpectedError,
   CompanyUnavailableError,
   CompanyValidationError,
-} from "@/contexts/company/kernel/domain/errors"
-import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
+} from "@open-base/core/company/kernel/domain/errors"
+import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
 
 type LifecycleAssignmentWithManagers = LifecycleAssignmentState & {
   managerEmployeeIds: ReadonlyArray<EmployeeId>

@@ -1,4 +1,4 @@
-import { ResponsibilitySourceRecordAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/responsibility-source-record.adapter"
+import { ResponsibilitySourceRecordAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/responsibility-source-record.adapter"
 
 export type CompanyResponsibilitySourceRecords = Pick<
   ResponsibilitySourceRecordAdapter,

@@ -1,5 +1,5 @@
 import type { HonoEnv } from "@/bindings"
-import { isProductionEnvironment } from "@/lib/config/is-production-environment"
+import { isProductionEnvironment } from "@open-base/core/lib/config/is-production-environment"
 import { createMiddleware } from "hono/factory"
 import { HTTPException } from "hono/http-exception"
 

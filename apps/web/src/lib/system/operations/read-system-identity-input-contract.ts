@@ -1,7 +1,7 @@
-import { zIdentityId } from "@/contexts/system/identity/domain/schemas/identity/identity-id.schema"
-import { identitySubjectSchema } from "@/contexts/system/identity/domain/schemas/identity/identity-subject.schema"
-import { identityProviderSchema } from "@/contexts/system/identity/domain/schemas/identity/identity-provider.schema"
-import { EmailValue } from "@/contexts/system/identity/domain/values/identity/email.value"
+import { zIdentityId } from "@open-base/core/system/identity/domain/schemas/identity/identity-id.schema"
+import { identitySubjectSchema } from "@open-base/core/system/identity/domain/schemas/identity/identity-subject.schema"
+import { identityProviderSchema } from "@open-base/core/system/identity/domain/schemas/identity/identity-provider.schema"
+import { EmailValue } from "@open-base/core/system/identity/domain/values/identity/email.value"
 
 const contract = Object.freeze({
   id: zIdentityId,

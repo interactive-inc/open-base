@@ -1,5 +1,5 @@
-import type { PasswordResetTokenHash } from "@/contexts/system/identity/domain/schemas/auth/password-reset-token-hash.schema"
-import { CreateSystemPasswordResetChallengeAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/create-system-password-reset-challenge.adapter"
+import type { PasswordResetTokenHash } from "@open-base/core/system/identity/domain/schemas/auth/password-reset-token-hash.schema"
+import { CreateSystemPasswordResetChallengeAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/create-system-password-reset-challenge.adapter"
 
 /** password設定用challengeを監査とともに作成する。 */
 export function createSystemPasswordResetChallenge(

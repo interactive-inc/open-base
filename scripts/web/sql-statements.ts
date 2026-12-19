@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite"
-import { splitSqlStatements } from "@/lib/database/split-sql-statements"
+import { splitSqlStatements } from "@open-base/core/lib/database/split-sql-statements"
 
 export function executeSql(database: DatabaseSync, sql: string, source: string): void {
   for (const statement of splitSqlStatements(sql)) {

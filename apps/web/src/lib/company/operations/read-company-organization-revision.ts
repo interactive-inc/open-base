@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /**
  * 会社の現在の版を返す。初期化前の会社は0を返す。

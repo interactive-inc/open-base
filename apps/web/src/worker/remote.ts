@@ -5,7 +5,7 @@ import { decodeJwt } from "jose"
 import { createToolServer } from "@/mcp/server"
 import { buildRequest, clients } from "@/mcp/lib/api-client"
 import { resolveSystemBearerPrincipal } from "@/lib/system/operations/resolve-system-bearer-principal"
-import { SystemSignedInSessionChannel } from "@/contexts/system/identity/interface/request-environment/system-signed-in-session-channel"
+import { SystemSignedInSessionChannel } from "@open-base/core/system/identity/interface/request-environment/system-signed-in-session-channel"
 import type { Environment } from "./access"
 import { withSession } from "./session"
 

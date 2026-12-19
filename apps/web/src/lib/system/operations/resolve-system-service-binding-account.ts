@@ -1,9 +1,9 @@
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import {
   ResolveBearerAccountAdapter,
   type VerifiedExternalAccessTokenAccount,
-} from "@/contexts/system/identity/infrastructure/adapters/auth/resolve-bearer-account.adapter"
-import { ResolveExternalAccessTokenAccountAdapter } from "@/contexts/system/identity/infrastructure/adapters/auth/resolve-external-access-token-account.adapter"
+} from "@open-base/core/system/identity/infrastructure/adapters/auth/resolve-bearer-account.adapter"
+import { ResolveExternalAccessTokenAccountAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/resolve-external-access-token-account.adapter"
 
 export type SystemServiceBindingAccountResolution =
   | Readonly<{

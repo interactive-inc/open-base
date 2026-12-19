@@ -1,20 +1,20 @@
 import { expect, test } from "vitest"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
-import { ResolveCompanyGovernanceTaskAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/resolve-company-governance-task.adapter"
-import { PrepareCompanyProcedureDecisionAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/prepare-company-procedure-decision.adapter"
-import { createCompanyProcedureDecisionPolicy } from "@/contexts/company/organization/domain/policies/company-procedure-decision.policy"
+import { ResolveCompanyGovernanceTaskAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/resolve-company-governance-task.adapter"
+import { PrepareCompanyProcedureDecisionAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/prepare-company-procedure-decision.adapter"
+import { createCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/company-procedure-decision.policy"
 import {
   CompanyForbiddenError,
   CompanyOperationError,
-} from "@/contexts/company/kernel/domain/errors"
-import { SystemD1ProcedureDelegationAdapter } from "@/contexts/system/workflow/infrastructure/adapters/workflow/system-d1-procedure-delegation.adapter"
-import { PrepareCompanyRecordDecisionReplayAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/prepare-company-record-decision-replay.adapter"
-import { ProcedureDefinitionEntity } from "@/contexts/system/workflow/domain/entities/procedure-definition.entity"
-import { SystemProcedureRepository } from "@/contexts/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
-import { SystemD1ProposalAdapter } from "@/contexts/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
-import { SystemD1WorkflowAdapter } from "@/contexts/system/workflow/infrastructure/adapters/workflow/system-d1-workflow.adapter"
-import { StartSystemProcedure } from "@/contexts/system/workflow/application/workflow/start-system-procedure"
-import { ApproveSystemTask } from "@/contexts/system/workflow/application/workflow/approve-system-task"
+} from "@open-base/core/company/kernel/domain/errors"
+import { SystemD1ProcedureDelegationAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-procedure-delegation.adapter"
+import { PrepareCompanyRecordDecisionReplayAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/prepare-company-record-decision-replay.adapter"
+import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
+import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
+import { SystemD1ProposalAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
+import { SystemD1WorkflowAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-workflow.adapter"
+import { StartSystemProcedure } from "@open-base/core/system/workflow/application/workflow/start-system-procedure"
+import { ApproveSystemTask } from "@open-base/core/system/workflow/application/workflow/approve-system-task"
 
 async function fixture(firstStartsLater = true, singleDelegation = false) {
   const c = await createGovernanceTaskTestContext()

@@ -1,10 +1,10 @@
 import { readCompanyAccountEmployeeLinks } from "@/lib/company/operations/read-company-account-employee-links"
-import type { EmployeeId } from "@/contexts/company/kernel/domain/definitions/workforce-id.definition"
+import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 import type { Context } from "@/bindings"
 import {
   zAccountId,
   type AccountId,
-} from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 
 export async function resolveSystemAccountIdsForEmployees(
   c: Context,

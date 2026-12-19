@@ -1,7 +1,7 @@
 /** /system/accounts/:accountId/identities */
-import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
+import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
 import { prepareSystemPasskeyEnrollment } from "@/lib/system/operations/prepare-system-passkey-enrollment"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
 import {
   SystemAccountNotFoundError,
   SystemForbiddenError,
@@ -11,14 +11,14 @@ import {
   SystemInvalidSessionError,
   SystemPasswordInvalidError,
 } from "@/lib/system/errors"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
-import { SystemPasswordValue } from "@/contexts/system/identity/domain/values/auth/system-password.value"
-import { StableSystemAuditJsonValue } from "@/contexts/system/audit/domain/values/audit/stable-system-audit-json.value"
-import { IdentityBindingEntity } from "@/contexts/system/identity/domain/entities/identity-binding.entity"
-import { hashPassword } from "@/contexts/system/identity/lib/auth/hash-password"
-import { SystemAuditEventRepository } from "@/contexts/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
-import { SystemAccountCatalogRepository } from "@/contexts/system/authorization/infrastructure/repositories/iam/system-account-catalog.repository"
-import { SystemIdentityCatalogRepository } from "@/contexts/system/authorization/infrastructure/repositories/identity/system-identity-catalog.repository"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { SystemPasswordValue } from "@open-base/core/system/identity/domain/values/auth/system-password.value"
+import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
+import { IdentityBindingEntity } from "@open-base/core/system/identity/domain/entities/identity-binding.entity"
+import { hashPassword } from "@open-base/core/system/identity/lib/auth/hash-password"
+import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemAccountCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-account-catalog.repository"
+import { SystemIdentityCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/identity/system-identity-catalog.repository"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { requireSystemStepUp } from "@/lib/system/middlewares/require-system-step-up"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"

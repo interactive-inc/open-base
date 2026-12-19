@@ -1,4 +1,4 @@
-import { ApplicationBadRequestError } from "@/contexts/system/identity/application/errors"
+import { ApplicationBadRequestError } from "@open-base/core/system/identity/application/errors"
 
 export function createSystemBadRequestError(
   ...input: ConstructorParameters<typeof ApplicationBadRequestError>

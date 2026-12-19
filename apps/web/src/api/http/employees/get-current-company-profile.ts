@@ -1,8 +1,8 @@
 import { findCompanyEmployeeProfileSnapshot } from "@/lib/company/operations/find-company-employee-profile-snapshot"
-import { openCompanyEmployeeDirectory } from "@/contexts/company/workforce/interface/operations/open-company-employee-directory"
-import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { openCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
 import type { Context } from "@/bindings"
-import { restoreWorkforceId } from "@/contexts/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
 import { zAppAuthMe } from "@/api/http/company/response-schemas"
 import { InternalError, NotFoundError, UnauthorizedError } from "@/lib/http/errors"
 

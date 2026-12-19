@@ -1,10 +1,10 @@
-import type { AuditEventDetail } from "@/contexts/company/audit/domain/definitions/company-audit-event.definition"
-import { PayloadTooLargeError } from "@/lib/errors"
+import type { AuditEventDetail } from "@open-base/core/company/audit/domain/definitions/company-audit-event.definition"
+import { PayloadTooLargeError } from "@open-base/core/lib/errors"
 import {
   AUDIT_CSV_HEADER,
   AUDIT_CSV_MAX_BYTES,
   toAuditCsvRow,
-} from "@/contexts/company/audit/domain/definitions/to-audit-csv-row.definition"
+} from "@open-base/core/company/audit/domain/definitions/to-audit-csv-row.definition"
 
 const UTF8_ENCODER = new TextEncoder()
 

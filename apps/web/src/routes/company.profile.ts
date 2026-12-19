@@ -1,20 +1,20 @@
 /** /company/profile */
-import { CompanyProfileChangeRepository } from "@/contexts/company/workforce/infrastructure/repositories/company-profile-change.repository"
-import { openCompanyRevisions } from "@/contexts/company/organization/interface/operations/open-company-revisions"
-import { openCompanyResources } from "@/contexts/company/revision/interface/operations/open-company-resources"
+import { CompanyProfileChangeRepository } from "@open-base/core/company/workforce/infrastructure/repositories/company-profile-change.repository"
+import { openCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
+import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
 import { resolveCompanyRecordedAt } from "@/lib/company/request-environment/resolve-company-recorded-at"
-import { resolveCompanyBusinessDate } from "@/contexts/company/workforce/domain/definitions/resolve-company-business-date.definition"
-import { CreateCompanyProfile } from "@/contexts/company/workforce/application/profile/create-company-profile"
-import { DeleteCompanyProfile } from "@/contexts/company/workforce/application/profile/delete-company-profile"
-import { UpdateCompanyProfile } from "@/contexts/company/workforce/application/profile/update-company-profile"
+import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { CreateCompanyProfile } from "@open-base/core/company/workforce/application/profile/create-company-profile"
+import { DeleteCompanyProfile } from "@open-base/core/company/workforce/application/profile/delete-company-profile"
+import { UpdateCompanyProfile } from "@open-base/core/company/workforce/application/profile/update-company-profile"
 import {
   CompanyResourceValidationError,
   CompanySnapshotRevisionError,
-} from "@/contexts/company/kernel/domain/errors"
-import type { CompanyJsonObject } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { isCalendarDate } from "@/contexts/company/kernel/domain/definitions/is-calendar-date.definition"
-import { ResourceRevisionValue } from "@/contexts/company/revision/domain/values/resource-revision.value"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+} from "@open-base/core/company/kernel/domain/errors"
+import type { CompanyJsonObject } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
 import {
   CompanyAccessDeniedError,
   CompanyAuthenticationRequiredError,

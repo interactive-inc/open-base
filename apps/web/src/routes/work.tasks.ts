@@ -1,6 +1,6 @@
 import { z } from "zod"
-import { CreateSystemWorkItem } from "@/contexts/work/task/application/work/create-system-work-item"
-import { createSystemWorkItemSchema } from "@/contexts/work/task/domain/schemas/work/system-work-item.schema"
+import { CreateSystemWorkItem } from "@open-base/core/work/task/application/work/create-system-work-item"
+import { createSystemWorkItemSchema } from "@open-base/core/work/task/domain/schemas/work/system-work-item.schema"
 import { prepareSystemWorkContext } from "@/lib/task/work/prepare-system-work-context"
 import {
   systemWorkCommandResponseSchema,

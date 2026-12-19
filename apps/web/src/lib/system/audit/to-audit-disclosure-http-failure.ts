@@ -1,5 +1,5 @@
-import { SystemAuditDisclosureError } from "@/contexts/system/audit/domain/errors"
-import { SystemHumanOperationAuthorizationAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-human-operation-authorization.adapter"
+import { SystemAuditDisclosureError } from "@open-base/core/system/audit/domain/errors"
+import { SystemHumanOperationAuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-human-operation-authorization.adapter"
 import type { SystemHTTPExceptionProps } from "@/lib/system/errors"
 
 /** 開示設定の検証・版競合・資格失効をHTTPの失敗へ変換する。 */

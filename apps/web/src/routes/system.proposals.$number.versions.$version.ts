@@ -1,5 +1,5 @@
-import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
 import { z } from "zod"
 import { zValidator } from "@hono/zod-validator"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
@@ -9,13 +9,13 @@ import {
   SystemNotFoundError,
   SystemProposalHistoryUnavailableError,
 } from "@/lib/system/errors"
-import { PrepareSystemReadAuthorizationAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/prepare-system-read-authorization.adapter"
-import { SystemD1ProposalAdapter } from "@/contexts/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
-import { PrepareSystemCaseReadGuardAdapter } from "@/contexts/system/workflow/infrastructure/adapters/workflow/prepare-system-case-read-guard.adapter"
-import { canReadSystemProposalHistory } from "@/contexts/system/workflow/domain/policies/can-read-system-proposal-history.policy"
-import { ProposalEntity } from "@/contexts/system/workflow/domain/entities/proposal.entity"
-import { SystemAuditEventRepository } from "@/contexts/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
-import { SystemFeaturePermission } from "@/contexts/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
+import { PrepareSystemReadAuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/prepare-system-read-authorization.adapter"
+import { SystemD1ProposalAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
+import { PrepareSystemCaseReadGuardAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/prepare-system-case-read-guard.adapter"
+import { canReadSystemProposalHistory } from "@open-base/core/system/workflow/domain/policies/can-read-system-proposal-history.policy"
+import { ProposalEntity } from "@open-base/core/system/workflow/domain/entities/proposal.entity"
+import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemFeaturePermission } from "@open-base/core/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
 
 // @authorization service - System自身の案件だけを権限・参加関係・監査で開示し、他contextの案件は所有者の認可に委ねる
 export const GET = systemFactory.createHandlers(

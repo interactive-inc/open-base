@@ -5,10 +5,10 @@ import {
   createEmployeeAdoptionFixtureScope,
   adoptionEmployeeId,
 } from "@/lib/company/test/employee-resource-adoption.test-support"
-import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import { EmployeeResourceAdoptionSnapshotAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee-resource-adoption/employee-resource-adoption-snapshot.adapter"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
+import { EmployeeResourceAdoptionSnapshotAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee-resource-adoption/employee-resource-adoption-snapshot.adapter"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const counts = (database: D1Database) =>
   database

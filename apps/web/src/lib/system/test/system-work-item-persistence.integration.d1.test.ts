@@ -1,8 +1,8 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { createSystemWorkTestFixture } from "@system/test/create-system-work-test-fixture.test-support"
-import { SystemWorkItemEntity } from "@/contexts/work/task/domain/entities/system-work-item.entity"
-import { SystemWorkItemError } from "@/contexts/work/task/domain/errors"
+import { SystemWorkItemEntity } from "@open-base/core/work/task/domain/entities/system-work-item.entity"
+import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
 
 async function fixture() {
   const f = await createSystemWorkTestFixture()

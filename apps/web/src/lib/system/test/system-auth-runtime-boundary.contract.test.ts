@@ -1,5 +1,5 @@
 import { productionSources, sourceText } from "@tests/sources"
-import { systemCoreSchema } from "@/database/schema/system/identity/system-core"
+import { systemCoreSchema } from "@open-base/core/database/schema/system/identity/system-core"
 import { describe, expect, test } from "vitest"
 
 describe("System authentication runtime boundary", () => {

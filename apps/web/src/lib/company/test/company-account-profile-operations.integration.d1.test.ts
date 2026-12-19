@@ -1,10 +1,10 @@
 import { buildCompanyAccountProfileDisplayNameUpdate } from "@/lib/company/operations/build-company-account-profile-display-name-update"
 import { buildCompanyAccountProfileUpsert } from "@/lib/company/operations/build-company-account-profile-upsert"
 import { hasCompanyAccountEmployeeLink } from "@/lib/company/operations/has-company-account-employee-link"
-import { prepareCompanyAccountProfileRename } from "@/contexts/company/profile/interface/operations/prepare-company-account-profile-rename"
+import { prepareCompanyAccountProfileRename } from "@open-base/core/company/profile/interface/operations/prepare-company-account-profile-rename"
 import { readCompanyAccountProfile } from "@/lib/company/operations/read-company-account-profile"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
-import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import { expect, test } from "vitest"
 import { drizzle } from "drizzle-orm/d1"
 

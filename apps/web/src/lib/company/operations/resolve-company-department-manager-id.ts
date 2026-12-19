@@ -1,4 +1,4 @@
-import { ResolveDepartmentManagerIdAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/resolve-department-manager-id.adapter"
+import { ResolveDepartmentManagerIdAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/resolve-department-manager-id.adapter"
 
 /** 部署の責任者を解決する公開境界。 */
 export function resolveCompanyDepartmentManagerId(

@@ -5,9 +5,9 @@ import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { prepareAppAccess } from "@/lib/collection/http/prepare-app-access"
-import { appCommand } from "@/contexts/app/collection/domain/definitions/command.definition"
-import { AppRepository } from "@/contexts/app/collection/infrastructure/repositories/app.repository"
-import { ChangeApp } from "@/contexts/app/collection/application/change-app"
+import { appCommand } from "@open-base/core/app/collection/domain/definitions/command.definition"
+import { AppRepository } from "@open-base/core/app/collection/infrastructure/repositories/app.repository"
+import { ChangeApp } from "@open-base/core/app/collection/application/change-app"
 
 const factory = createFactory<HonoEnv>()
 // @authorization permission - 設計、公開、記録の資格と会社の在籍を検証し、本人の操作範囲を適用する

@@ -4,7 +4,7 @@ import { apiRequest } from "@/mcp/lib/api-client"
 import {
   clientProjectCommandSchema,
   recordKinds,
-} from "@/contexts/work/project/domain/client-project-command"
+} from "@open-base/core/work/project/domain/client-project-command"
 
 export function registerClientProjectTools(server: McpServer) {
   server.tool(

@@ -1,13 +1,13 @@
 import { describe, expect, test } from "vitest"
 import { toCompanyActorGrants } from "@/api/http/company/to-company-actor-grants"
-import { ApplyOrganizationChange } from "@/contexts/company/organization/application/organization/apply-organization-change"
-import { CreateAccountEmployeeLinks } from "@/contexts/company/profile/application/account-employee-links/create-account-employee-links"
-import { CreateEmployees } from "@/contexts/company/workforce/application/employees/create-employees"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
+import { ApplyOrganizationChange } from "@open-base/core/company/organization/application/organization/apply-organization-change"
+import { CreateAccountEmployeeLinks } from "@open-base/core/company/profile/application/account-employee-links/create-account-employee-links"
+import { CreateEmployees } from "@open-base/core/company/workforce/application/employees/create-employees"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { toCompanyPersonnelSession } from "@/lib/company/operations/to-company-personnel-session"
-import type { CompanyResourceWriteResult } from "@/contexts/company/revision/interface/ports/company-resources"
+import type { CompanyResourceWriteResult } from "@open-base/core/company/revision/interface/ports/company-resources"
 
 const managerPermissions = [
   "employee:read",

@@ -1,11 +1,11 @@
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { describe, expect, vi, test } from "vitest"
 import { createOrganizationProfileFixture } from "@/lib/company/test/organization-profile.test-support"
-import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import { D1OrganizationProfileAdapter } from "@/contexts/company/organization/infrastructure/adapters/organization/d1-organization-profile.adapter"
+import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
+import { D1OrganizationProfileAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/d1-organization-profile.adapter"
 import { readCompanyOrganizationProfile } from "@/lib/company/operations/read-company-organization-profile"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 describe("会社プロフィールの正本と表示の接続", () => {
   test("遡及訂正後の現在表示と指定会社版の表示が同じ確定事実を返す", async () => {

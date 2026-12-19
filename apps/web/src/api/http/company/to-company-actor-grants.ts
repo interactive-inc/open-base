@@ -1,5 +1,5 @@
-import type { CompanyCapability } from "@/contexts/company/workforce/domain/values/company-actor.value"
-import type { CompanyPermissionKey } from "@/contexts/company/workforce/domain/catalogs/iam/company-permission-key.catalog"
+import type { CompanyCapability } from "@open-base/core/company/workforce/domain/values/company-actor.value"
+import type { CompanyPermissionKey } from "@open-base/core/company/workforce/domain/catalogs/iam/company-permission-key.catalog"
 
 export type CompanyActorGrants = Readonly<{
   capabilities: ReadonlyArray<CompanyCapability>

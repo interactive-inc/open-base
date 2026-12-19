@@ -3,7 +3,7 @@ import { UnauthorizedError } from "@/lib/http/errors"
 import { resolveSystemBearerPrincipal } from "@/lib/system/operations/resolve-system-bearer-principal"
 import { readBearerAuthorization } from "@/lib/system/operations/bearer-authorization"
 import { SystemServiceBindingAccountChannel } from "@/lib/system/request-environment/system-service-binding-account-channel"
-import { SystemSignedInSessionChannel } from "@/contexts/system/identity/interface/request-environment/system-signed-in-session-channel"
+import { SystemSignedInSessionChannel } from "@open-base/core/system/identity/interface/request-environment/system-signed-in-session-channel"
 import type { Context } from "hono"
 
 const INVALID_TOKEN_MESSAGE = "invalid token"

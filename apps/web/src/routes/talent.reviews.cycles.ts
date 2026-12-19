@@ -1,10 +1,10 @@
 import { createFactory } from "hono/factory"
 import { zValidator } from "@hono/zod-validator"
 import type { HonoEnv } from "@/bindings"
-import { CreateReviewCycle } from "@/contexts/talent/review/application/create-review-cycle"
-import { ReviewCycleRepository } from "@/contexts/talent/review/infrastructure/repositories/review-cycle.repository"
-import { ReviewAccessAdapter } from "@/contexts/talent/review/infrastructure/adapters/review-access.adapter"
-import { ReviewWorkflowAdapter } from "@/contexts/talent/review/infrastructure/adapters/review-workflow.adapter"
+import { CreateReviewCycle } from "@open-base/core/talent/review/application/create-review-cycle"
+import { ReviewCycleRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-cycle.repository"
+import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
+import { ReviewWorkflowAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-workflow.adapter"
 import { createReviewCycleSchema } from "@/lib/review/http/review-input.schema"
 import {
   reviewContext,

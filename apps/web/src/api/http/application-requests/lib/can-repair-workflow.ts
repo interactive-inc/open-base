@@ -1,4 +1,4 @@
-import type { CompanySessionValue } from "@/contexts/company/workforce/domain/values/company-session.value"
+import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
 
 /**
  * 停止した workflow の修復（担当者の付け替え）を行えるかを判定する。

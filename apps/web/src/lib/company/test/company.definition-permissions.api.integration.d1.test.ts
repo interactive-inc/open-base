@@ -1,5 +1,5 @@
 import { handleApiError } from "@/api/error-response/handle-api-error"
-import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
+import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { companyRouteManifest } from "@/lib/company/route-manifest"
 import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
 import { companyAuthenticatedRoutes, companyAuditedRoutes } from "@/routes/company"
@@ -10,7 +10,7 @@ import { Hono } from "hono"
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-directory.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const schemaSql = readdirSync(COMPANY_TEST_MIGRATIONS_DIR)
   .filter((file) => file.endsWith(".sql"))

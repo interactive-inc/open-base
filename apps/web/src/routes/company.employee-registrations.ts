@@ -1,8 +1,8 @@
 import { RegisterEmployee } from "@/api/http/employees/register-employee"
 import { factory } from "@/api/http/factory"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { ApplicationError } from "@/lib/errors"
-import { CompanyOperationError } from "@/contexts/company/kernel/domain/errors"
+import { ApplicationError } from "@open-base/core/lib/errors"
+import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 import {
   resolvePersonnelActionInput,
   wirePersonnelActionInputSchema,

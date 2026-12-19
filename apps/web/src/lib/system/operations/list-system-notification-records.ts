@@ -1,8 +1,8 @@
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 import {
   SystemNotificationRepository,
   type SystemNotificationRecord,
-} from "@/contexts/system/notification/infrastructure/repositories/notifications/system-notification.repository"
+} from "@open-base/core/system/notification/infrastructure/repositories/notifications/system-notification.repository"
 
 /** 受信Accountの通知を、旧形式を含めて読み取る公開契約。 */
 export async function listSystemNotificationRecords(

@@ -1,11 +1,11 @@
-import { readSchemaSql } from "@/lib/database/schema.test-support"
+import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { testAccountId, testDerivedId } from "@system/test/system-test-id.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { zAccessTokenClaims } from "@/contexts/system/identity/domain/schemas/auth/access-token-claims.schema"
-import { SystemPrincipalSecretService } from "@/contexts/system/identity/lib/auth/system-principal-secret-service"
-import { SystemWorkAuthorizationAdapter } from "@/contexts/work/task/infrastructure/adapters/work/system-work-authorization.adapter"
-import { SystemWorkItemRepository } from "@/contexts/work/task/infrastructure/repositories/work/system-work-item.repository"
+import { zAccessTokenClaims } from "@open-base/core/system/identity/domain/schemas/auth/access-token-claims.schema"
+import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
+import { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infrastructure/adapters/work/system-work-authorization.adapter"
+import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/work/system-work-item.repository"
 
 /** 他のcontextと製品migrationを使わず、作業の権限・監査・証拠を検証する。 */
 export async function createSystemWorkTestFixture() {

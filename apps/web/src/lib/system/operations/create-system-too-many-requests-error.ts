@@ -1,4 +1,4 @@
-import { ApplicationTooManyRequestsError } from "@/contexts/system/identity/application/errors"
+import { ApplicationTooManyRequestsError } from "@open-base/core/system/identity/application/errors"
 
 export function createSystemTooManyRequestsError(
   ...input: ConstructorParameters<typeof ApplicationTooManyRequestsError>

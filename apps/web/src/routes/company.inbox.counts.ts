@@ -1,4 +1,4 @@
-import { ApplicationError } from "@/lib/errors"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { InternalError, UnauthorizedError } from "@/lib/http/errors"
 import { factory } from "@/api/http/factory"

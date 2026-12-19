@@ -2,11 +2,11 @@ import { requireBrowserDecision } from "@/api/http/decisions/require-browser-dec
 import { createFactory } from "hono/factory"
 import { zValidator } from "@hono/zod-validator"
 import type { HonoEnv } from "@/bindings"
-import { ChangeReviewSheet } from "@/contexts/talent/review/application/change-review-sheet"
-import { ReviewSheetRepository } from "@/contexts/talent/review/infrastructure/repositories/review-sheet.repository"
-import { ReviewAccessAdapter } from "@/contexts/talent/review/infrastructure/adapters/review-access.adapter"
-import { ReviewWorkflowAdapter } from "@/contexts/talent/review/infrastructure/adapters/review-workflow.adapter"
-import { reviewCommandSchema } from "@/contexts/talent/review/domain/values/review-command.value"
+import { ChangeReviewSheet } from "@open-base/core/talent/review/application/change-review-sheet"
+import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
+import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
+import { ReviewWorkflowAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-workflow.adapter"
+import { reviewCommandSchema } from "@open-base/core/talent/review/domain/values/review-command.value"
 import {
   reviewContext,
   reviewCommand,

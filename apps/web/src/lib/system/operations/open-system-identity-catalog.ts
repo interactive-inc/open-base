@@ -1,4 +1,4 @@
-import { SystemIdentityCatalogRepository } from "@/contexts/system/authorization/infrastructure/repositories/identity/system-identity-catalog.repository"
+import { SystemIdentityCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/identity/system-identity-catalog.repository"
 
 /** Accountのlogin Identityとcredential projectionをCompanyなしで扱う保存口を開く。 */
 export function openSystemIdentityCatalog(

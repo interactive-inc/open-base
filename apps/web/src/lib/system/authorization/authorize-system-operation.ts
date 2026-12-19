@@ -1,6 +1,6 @@
-import { evaluateSystemAccessPolicy } from "@/contexts/system/authorization/domain/policies/evaluate-system-access.policy"
-import { systemResourceScopeKey } from "@/contexts/system/authorization/domain/definitions/system-resource-scope-key.definition"
-import type { RoleBindingResource } from "@/contexts/system/authorization/domain/schemas/iam/role-binding.schema"
+import { evaluateSystemAccessPolicy } from "@open-base/core/system/authorization/domain/policies/evaluate-system-access.policy"
+import { systemResourceScopeKey } from "@open-base/core/system/authorization/domain/definitions/system-resource-scope-key.definition"
+import type { RoleBindingResource } from "@open-base/core/system/authorization/domain/schemas/iam/role-binding.schema"
 
 export type SystemOperationAuthorizationContext = Readonly<{
   scopedPermissionKeys?: ReadonlyMap<string, ReadonlySet<string>>

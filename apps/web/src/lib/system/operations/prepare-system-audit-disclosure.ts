@@ -1,8 +1,8 @@
-import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
-import type { SystemD1Context } from "@/lib/database/execution-context"
-import type { SystemAuthorizationContext } from "@/contexts/system/identity/configuration/system-context"
-import { SystemAuditDisclosureReadAdapter } from "@/contexts/system/audit/infrastructure/adapters/audit/system-audit-disclosure-read.adapter"
-import { SystemAuditEventRepository } from "@/contexts/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { SystemAuthorizationContext } from "@open-base/core/system/identity/configuration/system-context"
+import { SystemAuditDisclosureReadAdapter } from "@open-base/core/system/audit/infrastructure/adapters/audit/system-audit-disclosure-read.adapter"
+import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
 import { SystemAuditDisclosureHttpError } from "@/lib/system/errors"
 
 /** HTTPの読取目的と現在の資格を開示条件へ渡し、拒否も監査する。 */

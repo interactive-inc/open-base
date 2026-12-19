@@ -5,9 +5,9 @@ import {
   batchEmployeeId,
   createEmployeeAdoptionBatchFixture,
 } from "@/lib/company/test/employee-resource-adoption-batch.test-support"
-import { EmployeeResourceAdoptionSnapshotAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee-resource-adoption/employee-resource-adoption-snapshot.adapter"
-import { CompanyValidationError } from "@/contexts/company/kernel/domain/errors"
-import { EMPLOYEE_RESOURCE_ADOPTION_BATCH_MAX_BYTES } from "@/contexts/company/workforce/domain/catalogs/employee-resource-adoption-batch-limit.catalog"
+import { EmployeeResourceAdoptionSnapshotAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee-resource-adoption/employee-resource-adoption-snapshot.adapter"
+import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"
+import { EMPLOYEE_RESOURCE_ADOPTION_BATCH_MAX_BYTES } from "@open-base/core/company/workforce/domain/catalogs/employee-resource-adoption-batch-limit.catalog"
 
 test("大きい確認履歴を複数SQLへ分けても最後の証跡失敗で全件取り消し、DBの文字列・bind上限内で再試行する", async () => {
   const context = await createEmployeeAdoptionBatchFixture(10, 95)

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest"
-import { ApplicationError } from "@/contexts/system/identity/application/errors"
-import { PermissionValue } from "@/contexts/system/authorization/domain/values/iam/permission.value"
+import { ApplicationError } from "@open-base/core/system/identity/application/errors"
+import { PermissionValue } from "@open-base/core/system/authorization/domain/values/iam/permission.value"
 import { requireAnyPermission } from "@/lib/system/operations/require-any-permission"
 import { Hono } from "hono"
 

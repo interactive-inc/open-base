@@ -1,10 +1,10 @@
-import { DisableSystemTotp } from "@/contexts/system/identity/application/auth/disable-system-totp"
+import { DisableSystemTotp } from "@open-base/core/system/identity/application/auth/disable-system-totp"
 import type {
   SystemClockContext,
   SystemD1Context,
   SystemDatabaseContext,
-} from "@/lib/database/execution-context"
-import type { AccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
+} from "@open-base/core/lib/database/execution-context"
+import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
 
 /** ワンタイムコードか復旧コードで本人確認し、二段階認証を無効にする。 */
 export function disableSystemTotp(

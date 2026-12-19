@@ -1,5 +1,5 @@
-import { readSchemaSql } from "@/lib/database/schema.test-support"
-import type { SystemD1Context } from "@/lib/database/execution-context"
+import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
+import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 
 /**

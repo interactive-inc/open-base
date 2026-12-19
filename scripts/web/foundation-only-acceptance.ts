@@ -4,13 +4,13 @@ import { z } from "zod"
 import { app as productApp } from "@/api/app"
 import { Hono } from "hono"
 import type { HonoEnv } from "@/bindings"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 import { completeSystemPasskeyEnrollment } from "@/lib/system/operations/complete-system-passkey-enrollment"
 import { readSystemAccountTokenVersion } from "@/lib/system/operations/read-system-account-token-version"
 import {
   SystemSignedInSessionChannel,
   type SystemSignedInSession,
-} from "@/contexts/system/identity/interface/request-environment/system-signed-in-session-channel"
+} from "@open-base/core/system/identity/interface/request-environment/system-signed-in-session-channel"
 import { startLocalD1, stopLocalD1 } from "@system/test/local-d1/start-local-d1.test-support"
 
 // 業務routeを除いた実際の基盤だけのrouterでも同じ認証middlewareを通す。

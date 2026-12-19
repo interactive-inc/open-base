@@ -1,6 +1,6 @@
-import { readSchemaSql } from "@/lib/database/schema.test-support"
+import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { describe, expect, test } from "vitest"
-import { CompanyActorValue } from "@/contexts/company/workforce/domain/values/company-actor.value"
+import { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { POST as POST_ORGANIZATION_CHANGE } from "@/routes/company.organization-changes"
 import { GET, POST } from "@/routes/company.people"
 import { POST as POST_EMPLOYEES } from "@/routes/company.employees"
@@ -14,7 +14,7 @@ import { CompanyHTTPException } from "@/lib/company/errors"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { Hono } from "hono"
 import { hc } from "hono/client"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@/contexts/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 const companySql = readSchemaSql("system-core.sql") + "\n" + readSchemaSql("company.sql")
 

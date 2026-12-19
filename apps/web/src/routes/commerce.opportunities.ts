@@ -1,4 +1,4 @@
-import { saveOpportunity } from "@/contexts/commerce/opportunity/application/save-opportunity"
+import { saveOpportunity } from "@open-base/core/commerce/opportunity/application/save-opportunity"
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
 import { HTTPException } from "hono/http-exception"
@@ -6,8 +6,8 @@ import { z } from "zod"
 import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
 import { prepareSalesActor } from "@/api/http/prepare-sales-actor"
-import { opportunityCommandSchema } from "@/contexts/commerce/opportunity/domain/opportunity-command"
-import { OpportunityRepository } from "@/contexts/commerce/opportunity/infrastructure/repositories/opportunity.repository"
+import { opportunityCommandSchema } from "@open-base/core/commerce/opportunity/domain/opportunity-command"
+import { OpportunityRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 
 const factory = createFactory<HonoEnv>()

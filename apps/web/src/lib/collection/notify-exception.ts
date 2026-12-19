@@ -2,8 +2,8 @@ import type { Bindings } from "@/bindings"
 import {
   collectionExceptionActions,
   collectionHistoryExceptions,
-} from "@/database/schema/app/collection/collections"
-import { toD1Statement } from "@/lib/d1/to-d1-statement"
+} from "@open-base/core/database/schema/app/collection/collections"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 
 export async function notifyException(env: Bindings, message: Record<string, unknown>) {

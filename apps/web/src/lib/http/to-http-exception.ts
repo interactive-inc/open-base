@@ -7,8 +7,8 @@ import {
   UnavailableError,
   UnprocessableError,
   ValidationError,
-} from "@/lib/errors"
-import type { ApplicationError } from "@/lib/errors"
+} from "@open-base/core/lib/errors"
+import type { ApplicationError } from "@open-base/core/lib/errors"
 
 /**
  * application 層の失敗を HTTP セマンティクスへ翻訳する。JSON は API の onError だけが生成する。

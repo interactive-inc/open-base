@@ -1,4 +1,4 @@
-import { AdditionalEmploymentPersistenceAdapter } from "@/contexts/company/workforce/infrastructure/adapters/employee/additional-employment-persistence.adapter"
+import { AdditionalEmploymentPersistenceAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/additional-employment-persistence.adapter"
 
 /** 既存の従業員へ追加する雇用の保存文を用意する公開境界。 */
 export function prepareCompanyAdditionalEmployments(

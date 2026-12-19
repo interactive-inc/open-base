@@ -1,4 +1,4 @@
-import { SystemLastRootGuardAdapter } from "@/contexts/system/authorization/infrastructure/adapters/iam/system-last-root-guard.adapter"
+import { SystemLastRootGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-last-root-guard.adapter"
 
 /** IAM変更と同じbatchで、最後のログイン可能なrootを保護する文を公開する。 */
 export function prepareSystemLastRootGuard(

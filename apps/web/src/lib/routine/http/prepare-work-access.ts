@@ -1,9 +1,9 @@
-import { createAuditEvent } from "@/contexts/system/audit/domain/policies/create-audit-event.policy"
+import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
 import type { Context } from "hono"
 import type { HonoEnv } from "@/bindings"
 import { HTTPException } from "hono/http-exception"
-import { prepareSystemReadAuthorization } from "@/contexts/system/authorization/interface/operations/prepare-system-read-authorization"
-import { prepareSystemAuditEventAppend } from "@/contexts/system/audit/interface/operations/prepare-system-audit-event-append"
+import { prepareSystemReadAuthorization } from "@open-base/core/system/authorization/interface/operations/prepare-system-read-authorization"
+import { prepareSystemAuditEventAppend } from "@open-base/core/system/audit/interface/operations/prepare-system-audit-event-append"
 
 export async function prepareWorkExecutionAccess(c: Context<HonoEnv>, permission: string) {
   c.header("Cache-Control", "no-store")

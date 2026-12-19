@@ -1,4 +1,4 @@
-import { readSchemaSql } from "@/lib/database/schema.test-support"
+import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { expect, test } from "vitest"
 import { prepareSystemRoleGrantGuard } from "@/lib/system/operations/prepare-system-role-grant-guard"

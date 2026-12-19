@@ -1,4 +1,4 @@
-import type { CompanyPersonnelSession } from "@/contexts/company/personnel/domain/definitions/company-personnel-session.definition"
+import type { CompanyPersonnelSession } from "@open-base/core/company/personnel/domain/definitions/company-personnel-session.definition"
 
 /** 各業務の未処理件数の取得へ渡す、操作者と判断資格。 */
 export type InboxCountInput = Readonly<{

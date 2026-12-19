@@ -4,7 +4,7 @@ import { requireBrowserDecision } from "@/api/http/decisions/require-browser-dec
 import { verifyBearer } from "@/api/http/verify-bearer"
 import { validateIntParam } from "@/lib/http/validate-int-param"
 import { zValidator } from "@hono/zod-validator"
-import { ApplicationError } from "@/lib/errors"
+import { ApplicationError } from "@open-base/core/lib/errors"
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { UnauthorizedError } from "@/lib/http/errors"
 import { zAppApplicationDecision } from "@/api/http/company/response-schemas"

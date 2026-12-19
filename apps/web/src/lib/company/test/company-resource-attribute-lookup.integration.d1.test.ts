@@ -1,11 +1,11 @@
-import { readSchemaSql } from "@/lib/database/schema.test-support"
+import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { describe, expect, test } from "vitest"
-import { splitSqlStatements } from "@/lib/database/split-sql-statements"
-import { RevisionFixture } from "@/contexts/company/revision/test/revision-fixture.test-support"
-import type { CompanyResourceQuery } from "@/contexts/company/revision/interface/ports/company-resources"
-import { restoreCalendarDate } from "@/contexts/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { splitSqlStatements } from "@open-base/core/lib/database/split-sql-statements"
+import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
+import type { CompanyResourceQuery } from "@open-base/core/company/revision/interface/ports/company-resources"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
 
 const ORGANIZATION_ID = "01900000-0000-7000-8000-0000000000aa"
 const AUTUMN = restoreCalendarDate("2026-09-01")

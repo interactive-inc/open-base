@@ -5,8 +5,8 @@ import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { prepareAppAccess } from "@/lib/collection/http/prepare-app-access"
-import { inspectApp } from "@/contexts/app/collection/domain/definitions/inspect.definition"
-import { inspectApplication } from "@/contexts/app/collection/interface/queries/inspect-app"
+import { inspectApp } from "@open-base/core/app/collection/domain/definitions/inspect.definition"
+import { inspectApplication } from "@open-base/core/app/collection/interface/queries/inspect-app"
 
 const factory = createFactory<HonoEnv>()
 // @authorization permission - 履歴は管理者、定義は設計・公開担当に限定し閲覧の監査を残す

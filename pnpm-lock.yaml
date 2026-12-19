@@ -201,6 +201,9 @@ importers:
       '@hono/node-server':
         specifier: ^1.19.0
         version: 1.19.14(hono@4.13.13)
+      '@open-base/core':
+        specifier: workspace:*
+        version: link:packages/core
       '@types/node':
         specifier: 24.19.2
         version: 24.19.2

@@ -1,4 +1,4 @@
-import { SystemPasswordLoginAuditAdapter } from "@/contexts/system/audit/infrastructure/adapters/audit/system-password-login-audit.adapter"
+import { SystemPasswordLoginAuditAdapter } from "@open-base/core/system/audit/infrastructure/adapters/audit/system-password-login-audit.adapter"
 
 /** passwordログインの拒否をSystem監査へ記録する。 */
 export function recordDeniedSystemPasswordLogin(

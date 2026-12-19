@@ -2,13 +2,13 @@ import { createFactory } from "hono/factory"
 import { zValidator } from "@hono/zod-validator"
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
-import { ReviewSheetRepository } from "@/contexts/talent/review/infrastructure/repositories/review-sheet.repository"
+import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
 import {
   ReviewAccessAdapter,
   REVIEW_COMPLETION_KEYS,
-} from "@/contexts/talent/review/infrastructure/adapters/review-access.adapter"
+} from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import { reviewContext, reviewResult, sheetParams } from "@/lib/review/http/review-runtime"
-import { openSystemProposals } from "@/contexts/system/workflow/interface/operations/open-system-proposals"
+import { openSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
 
 const factory = createFactory<HonoEnv>()
 // @authorization service - 本人または現在の判断資格を持つ評価者にだけ開示する

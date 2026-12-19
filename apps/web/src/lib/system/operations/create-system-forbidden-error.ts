@@ -1,4 +1,4 @@
-import { ApplicationForbiddenError } from "@/contexts/system/identity/application/errors"
+import { ApplicationForbiddenError } from "@open-base/core/system/identity/application/errors"
 
 export function createSystemForbiddenError(
   ...input: ConstructorParameters<typeof ApplicationForbiddenError>
