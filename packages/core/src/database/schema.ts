@@ -52,6 +52,12 @@ import {
   journalPeriodRevisions,
   journalPostings,
 } from "@open-base/core/database/schema/accounting/journal/journals"
+import {
+  invoiceAllocations,
+  invoiceIssues,
+  invoicePaymentRevisions,
+  invoiceRevisions,
+} from "@open-base/core/database/schema/accounting/invoice/invoices"
 import { quotationCatalogRevisions } from "@open-base/core/database/schema/commerce/quotation/quotations"
 import { activityCatalogRevisions } from "@open-base/core/database/schema/commerce/activity/activities"
 import { opportunityCatalogRevisions } from "@open-base/core/database/schema/commerce/opportunity/opportunities"
@@ -256,6 +262,10 @@ export const schema = {
   journalPeriodRevisions,
   journalPostings,
   journalLines,
+  invoiceRevisions,
+  invoiceIssues,
+  invoicePaymentRevisions,
+  invoiceAllocations,
   quotationCatalogRevisions,
   activityCatalogRevisions,
   opportunityCatalogRevisions,

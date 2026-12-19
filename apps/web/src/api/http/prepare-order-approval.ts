@@ -1,7 +1,6 @@
 import { requireUnallocatedOrder } from "@open-base/core/work/project/interface/queries/require-unallocated-order"
 import { HTTPException } from "hono/http-exception"
-import { openSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
-import { prepareSystemCaseReadGuard } from "@open-base/core/system/workflow/interface/operations/prepare-system-case-read-guard"
+import { readSystemApprovalEvidence } from "@open-base/core/system/workflow/interface/operations/read-system-approval-evidence"
 import { readSubmittedQuotation } from "@open-base/core/commerce/quotation/interface/queries/read-submitted-quotation"
 import type { OrderCommand } from "@open-base/core/commerce/order/domain/order-command"
 import type { QuotationCommand } from "@open-base/core/commerce/quotation/domain/quotation-command"
@@ -21,21 +20,13 @@ export async function prepareOrderApproval(
   const { db, accountId, now } = actor
   const current = await readSubmittedQuotation(db, order.quotation_id, order.quotation_revision)
   if (!current) throw invalid()
-  const env = { DB: db }
-  const query = openSystemProposals({ env, visibleCompletionOperationKeys: [null] })
-  const initial = await query.findByNumber(order.application_number)
-  if (initial instanceof Error) throw unavailable()
-  if (!initial) throw invalid()
-  const guard = await prepareSystemCaseReadGuard(
-    { env },
-    { caseId: initial.caseId, accountId, at: now },
+  const read = await readSystemApprovalEvidence(
+    { env: { DB: db } },
+    { number: order.application_number, accountId, at: now },
   )
-  if (guard instanceof Error) throw unavailable()
-  const proposal = await query.findByNumber(order.application_number)
-  if (proposal instanceof Error) throw unavailable()
-  if (!proposal || proposal.caseId !== initial.caseId) throw invalid()
-  const decisions = await query.listAttestations(proposal.caseId)
-  if (decisions instanceof Error) throw unavailable()
+  if (read === "approval_unavailable") throw unavailable()
+  if (read === "approval_invalid") throw invalid()
+  const { proposal, decisions, guard } = read
   return {
     evidence: {
       procedure,
@@ -47,6 +38,6 @@ export async function prepareOrderApproval(
       proposal,
       decisions,
     },
-    references: [guard(now), current.guard, ...requireQuotation(current.quote)],
+    references: [guard, current.guard, ...requireQuotation(current.quote)],
   }
 }

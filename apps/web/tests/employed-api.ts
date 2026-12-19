@@ -11,7 +11,10 @@ export async function employedApiFixture(
   personIndex = 1,
   directory: Pick<
     Bindings,
-    "PROJECT_REFERENCE_DIRECTORY" | "PROJECT_CUSTOMER_CONNECTOR" | "PROJECT_OFFERING_CONNECTOR"
+    | "PROJECT_REFERENCE_DIRECTORY"
+    | "PROJECT_CUSTOMER_CONNECTOR"
+    | "PROJECT_OFFERING_CONNECTOR"
+    | "INVOICE_JOURNAL_ACCOUNTS"
   > = {},
 ) {
   const db = await createLocalD1Database()
@@ -52,6 +55,7 @@ export async function employedApiFixture(
         PURCHASE_REQUEST_PROCEDURE: procedure,
         RECRUITMENT_OFFER_PROCEDURE: procedure,
         JOURNAL_APPROVAL_PROCEDURE: procedure,
+        INVOICE_APPROVAL_PROCEDURE: procedure,
         SHIFT_APPROVAL_PROCEDURE: procedure,
         SCHEDULE_APPROVAL_PROCEDURE: procedure,
         ENABLED_OPT_IN_APPS: enabled,

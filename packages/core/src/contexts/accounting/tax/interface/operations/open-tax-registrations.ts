@@ -17,6 +17,21 @@ export function openTaxRegistrations(c: CatalogStorageContext) {
         : null
     },
     /**
+     * 自社がその日に適格請求書を交付できるか。発行者の名称、その日に効力のある登録番号、請求書の
+     * 端数処理を返す。登録情報が無ければnull、その日に効力のある登録が無ければ `registration` がnull。
+     */
+    async issuerOn(on: string) {
+      const found = await repository.findCurrent("self")
+      if (!found) return null
+      const registration = registrationOn(found.snapshot.registrations, on)
+      return {
+        profile: { id: found.id, revision: found.revision },
+        name: found.snapshot.name,
+        registration_number: registration?.number ?? null,
+        invoice_rounding: found.snapshot.invoice_rounding,
+      }
+    },
+    /**
      * 取引の日付に、取引先が適格請求書の発行者だったか。登録情報が無いか、その日に効力のある登録が
      * 無ければ、登録の無い相手として扱う。
      */

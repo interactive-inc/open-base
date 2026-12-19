@@ -1,0 +1,802 @@
+import { expect, test } from "vitest"
+import { employedApiFixture } from "@tests/employed-api"
+import { prepareReview } from "@tests/prepare-review"
+import { seedSystemStepUpGrant } from "@system/test/seed-system-step-up-grant.test-support"
+
+const root = "accounting/invoices"
+const procedure = "invoice_review@1"
+const everything = [
+  "counterparty:read",
+  "counterparty:write",
+  "tax:read",
+  "tax:write",
+  "contract:read",
+  "order:read",
+  "invoice:read",
+  "invoice:write",
+  "invoice:payment",
+]
+
+type Json = Record<string, unknown>
+type Listed = Json & {
+  id: string
+  revision: number
+  status: string
+  total_minor: number
+  approval_payload: Json | null
+  issue: { number: number; issued_at: string } | null
+  tax_result: { groups: Json[]; tax_minor: number; total_minor: number }
+}
+type Receivable = Json & { invoice_id: string; outstanding_minor: number }
+
+const customer = {
+  id: crypto.randomUUID(),
+  name: "Example Customer",
+  status: "active",
+  relationships: [{ role: "customer", starts_on: null, ends_on: null }],
+  expected_revision: 0,
+  reason: "Register",
+}
+const counterparty = { id: customer.id, revision: 1, name: customer.name }
+const selfProfile = {
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  name: "Example Company",
+  subject: { type: "self" },
+  taxable: "taxable",
+  registrations: [{ number: "T1234567890123", effective_on: "2023-10-01", expires_on: null }],
+  confirmation: null,
+  invoice_rounding: "floor",
+  status: "active",
+  change: { type: "registered" },
+  reason: "Register",
+}
+
+const line = (amount: number, category = "standard", extra: Json = {}) => ({
+  description: "Service",
+  quantity: 1,
+  unit_minor: amount,
+  discount_minor: 0,
+  amount_minor: amount,
+  tax: { category, taxed_on: "2027-04-10", date_basis: "delivery", transitional: null },
+  order_line: null as number | null,
+  ...extra,
+})
+const invoice = (lines: Json[] = [line(10000)], extra: Json = {}) => ({
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  kind: "invoice",
+  original: null as Json | null,
+  basis: null as Json | null,
+  counterparty,
+  issued_on: "2027-04-10",
+  due_on: "2027-05-31" as string | null,
+  price_basis: "exclusive",
+  lines,
+  note: null as string | null,
+  status: "draft",
+  change: { type: "drafted" } as Json,
+  reason: "Bill the customer",
+  ...extra,
+})
+const payment = (amount: number, allocations: Json[], extra: Json = {}) => ({
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  counterparty,
+  received_on: "2027-05-10",
+  amount_minor: amount,
+  method: "bank_transfer",
+  reference: null as string | null,
+  allocations,
+  status: "active",
+  change: { type: "recorded" } as Json,
+  reason: "Received",
+  ...extra,
+})
+
+async function setup(
+  options: {
+    features?: string
+    permissions?: string[]
+    accounts?: string
+    profile?: Json | null
+  } = {},
+) {
+  const api = await employedApiFixture(
+    "/",
+    options.features ?? "counterparty,tax,contract,opportunity,quotation,order,invoice",
+    options.permissions ?? everything,
+    0,
+    options.accounts === undefined ? {} : { INVOICE_JOURNAL_ACCOUNTS: options.accounts },
+  )
+  expect((await api.call("party/counterparties", customer)).status).toBe(200)
+  if (options.profile !== null)
+    expect(
+      (await api.call("accounting/taxes/profiles", options.profile ?? selfProfile)).status,
+    ).toBe(200)
+  const review = await prepareReview(api.fixture, api.call, "invoice_review")
+  type Options = { key?: string; procedure?: string }
+  const send = (resource: string, body: unknown, options: Options = {}) =>
+    api.call(
+      resource === "invoices" ? root : `${root}/${resource}`,
+      body,
+      options.key,
+      undefined,
+      "procedure" in options ? options.procedure : procedure,
+    )
+  const read = async <T = Json>(resource: string, query = "") => {
+    const response = await api.call(
+      `${resource === "invoices" ? root : `${root}/${resource}`}${query}`,
+    )
+    expect(response.status).toBe(200)
+    return (await response.json()) as T
+  }
+  const listed = async (id: string) =>
+    (await read<{ data: Listed[] }>("invoices", `?id=${id}`)).data[0]!
+  /** 最新の版を申請し、本人以外の二人が承認する。 */
+  const approved = async (id: string) => {
+    const current = await listed(id)
+    const application = await review.submit(current.approval_payload!)
+    await review.approve(application, 1)
+    await review.approve(application, 2)
+    return application.id
+  }
+  /** 承認を受けて、下書きの版を交付する。 */
+  const issuing = async (draft: Json & { id: string }) => {
+    const current = await listed(draft.id)
+    return {
+      ...draft,
+      expected_revision: current.revision,
+      status: "issued",
+      change: { type: "issued", application_number: await approved(draft.id) },
+      reason: "Approved",
+    }
+  }
+  /** 下書きを保存し、承認を受けて交付する。 */
+  const issue = async (draft: Json & { id: string }) => {
+    const drafted = await send("invoices", draft)
+    expect(drafted.status, await drafted.clone().text()).toBe(200)
+    const issued = await send("invoices", await issuing(draft))
+    expect(issued.status).toBe(200)
+    return listed(draft.id)
+  }
+  const receivables = (query = "") =>
+    read<{ data: Receivable[] }>("receivables", query).then((body) => body.data)
+  const insert = (table: string, id: string, revision: number, snapshot: Json) =>
+    api.db
+      .prepare(
+        `INSERT INTO ${table} (record_id, revision, actor_account_id, request_id, idempotency_key, recorded_at, snapshot_json) VALUES (?,?,?,?,?,?,?)`,
+      )
+      .bind(
+        id,
+        revision,
+        api.person.accountId,
+        "request",
+        crypto.randomUUID(),
+        new Date().toISOString(),
+        JSON.stringify(snapshot),
+      )
+      .run()
+  return { ...api, send, read, listed, approved, issuing, issue, receivables, insert, review }
+}
+
+test("請求は機能と権限を確かめ、取引先、消費税、受注、契約の参照には各所有者の権限を求める", async () => {
+  const reader = await employedApiFixture("/", "counterparty,tax,invoice", ["invoice:read"], 0)
+  expect((await reader.call(root, invoice())).status).toBe(403)
+  expect((await reader.call(`${root}/payments`, payment(1, []))).status).toBe(403)
+  expect((await reader.call(root, undefined, undefined, "counterparty,tax")).status).toBe(404)
+  expect((await reader.call(root)).status).toBe(200)
+  const withoutTax = await setup({
+    permissions: everything.filter((key) => key !== "tax:read"),
+    profile: null,
+  })
+  const tax = await withoutTax.send("invoices", invoice())
+  expect(tax.status).toBe(403)
+  expect(await tax.text()).toContain("tax_reference_forbidden")
+  const withoutParty = await setup({
+    permissions: everything.filter((key) => key !== "counterparty:read"),
+  })
+  const party = await withoutParty.send("invoices", invoice())
+  expect(party.status).toBe(403)
+  expect(await party.text()).toContain("counterparty_reference_forbidden")
+  const withoutOrder = await setup({
+    permissions: everything.filter((key) => key !== "order:read"),
+  })
+  const order = await withoutOrder.send(
+    "invoices",
+    invoice([line(1000, "standard", { order_line: 1 })], {
+      basis: { type: "order", order_id: crypto.randomUUID() },
+    }),
+  )
+  expect(order.status).toBe(403)
+  expect(await order.text()).toContain("order_reference_forbidden")
+})
+
+test("登録番号の無い発行者と端数処理を決めていない発行者の請求書は作らない", async () => {
+  const unregistered = await setup({ profile: { ...selfProfile, registrations: [] } })
+  const missing = await unregistered.send("invoices", invoice())
+  expect(missing.status).toBe(409)
+  expect(await missing.text()).toContain("invoice_issuer_unregistered")
+  const expired = await setup({
+    profile: {
+      ...selfProfile,
+      registrations: [
+        { number: "T1234567890123", effective_on: "2023-10-01", expires_on: "2027-03-31" },
+      ],
+    },
+  })
+  const lapsed = await expired.send("invoices", invoice())
+  expect(lapsed.status).toBe(409)
+  expect(await lapsed.text()).toContain("invoice_issuer_unregistered")
+  const unset = await setup({ profile: { ...selfProfile, invoice_rounding: null } })
+  const rounding = await unset.send("invoices", invoice())
+  expect(rounding.status).toBe(409)
+  expect(await rounding.text()).toContain("invoice_tax_rounding_unset")
+})
+
+test("税率の混在する請求書は税率ごとに一回だけ端数処理し、取引の日付で税率を選び、税額を固定する", async () => {
+  const { send, listed, issuing } = await setup()
+  const draft = invoice([
+    line(1005),
+    line(1005),
+    line(1050, "reduced_food"),
+    line(1050, "reduced_food"),
+    line(1001, "reduced_food", {
+      tax: {
+        category: "reduced_food",
+        taxed_on: "2027-03-31",
+        date_basis: "delivery",
+        transitional: null,
+      },
+    }),
+  ])
+  expect(await (await send("invoices", draft)).json()).toEqual({ id: draft.id, revision: 1 })
+  const saved = await listed(draft.id)
+  // 明細ごとに切り捨てれば10%は200円、1%は20円になる。請求書の税率ごとに一回だけ切り捨てる。
+  expect(saved.tax_result.groups).toMatchObject([
+    { rate_percent: 10, consideration_minor: 2010, tax_minor: 201, lines: [0, 1] },
+    { rate_percent: 8, reduced: true, consideration_minor: 1001, tax_minor: 80, lines: [4] },
+    { rate_percent: 1, reduced: true, consideration_minor: 2100, tax_minor: 21, lines: [2, 3] },
+  ])
+  expect(saved).toMatchObject({
+    total_minor: 5413,
+    issuer: { name: "Example Company", registration_number: "T1234567890123" },
+    issue: null,
+  })
+  const inclusive = invoice([line(1100), line(1010, "reduced_food")], { price_basis: "inclusive" })
+  expect((await send("invoices", inclusive)).status).toBe(200)
+  expect((await listed(inclusive.id)).tax_result).toMatchObject({
+    tax_minor: 110,
+    total_minor: 2110,
+  })
+  expect((await send("invoices", await issuing(draft))).status).toBe(200)
+  const issued = await listed(draft.id)
+  expect(issued).toMatchObject({ status: "issued", total_minor: 5413, issue: { number: 1 } })
+  expect(issued.tax_result).toEqual(saved.tax_result)
+  const mismatch = await send("invoices", invoice([{ ...line(1000), amount_minor: 999 }]))
+  expect(mismatch.status).toBe(400)
+})
+
+test("交付は本人以外の承認を受けた下書きの版だけで、同時の交付は一つだけ通り、番号を振り、内容を変えない", async () => {
+  const { send, listed, approved, db, insert } = await setup()
+  const draft = invoice()
+  expect((await send("invoices", draft)).status).toBe(200)
+  const number = await approved(draft.id)
+  const issuing = (application: number) => ({
+    ...draft,
+    expected_revision: 1,
+    status: "issued",
+    change: { type: "issued", application_number: application },
+    reason: "Approved",
+  })
+  const unavailable = await send("invoices", issuing(number), { procedure: undefined })
+  expect(unavailable.status).toBe(503)
+  expect(await unavailable.text()).toContain("invoice_approval_unavailable")
+  expect((await send("invoices", issuing(number), { procedure: "invoice_review@2" })).status).toBe(
+    409,
+  )
+  expect((await send("invoices", issuing(number + 1000))).status).toBe(409)
+  const changed = await send("invoices", { ...issuing(number), note: "Changed after approval" })
+  expect(changed.status).toBe(409)
+  const results = await Promise.all([
+    send("invoices", issuing(number)),
+    send("invoices", issuing(number)),
+  ])
+  expect(results.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 409])
+  expect(await listed(draft.id)).toMatchObject({
+    status: "issued",
+    issue: { number: 1 },
+    approval: { application_number: number, invoice_revision: 1 },
+  })
+  const revise = { ...draft, expected_revision: 2, change: { type: "revised" } }
+  const final = await send("invoices", revise)
+  expect(final.status).toBe(409)
+  expect(await final.text()).toContain("invoice_final")
+  const stored = await db
+    .prepare("SELECT snapshot_json FROM invoice_revisions WHERE record_id = ? AND revision = 2")
+    .bind(draft.id)
+    .first<{ snapshot_json: string }>()
+  const snapshot = JSON.parse(stored!.snapshot_json) as Json
+  await expect(
+    insert("invoice_revisions", draft.id, 3, {
+      ...snapshot,
+      expected_revision: 2,
+      note: "Rewritten",
+      status: "voided",
+      change: { type: "voided", application_number: 1 },
+    }),
+  ).rejects.toThrow(/invoice_content_changed/)
+  await expect(
+    db
+      .prepare("UPDATE invoice_revisions SET recorded_at = 'x' WHERE record_id = ?")
+      .bind(draft.id)
+      .run(),
+  ).rejects.toThrow()
+  await expect(
+    db.prepare("DELETE FROM invoice_issues WHERE invoice_id = ?").bind(draft.id).run(),
+  ).rejects.toThrow()
+  const key = crypto.randomUUID()
+  const second = invoice()
+  for (let i = 0; i < 2; i++)
+    expect(await (await send("invoices", second, { key })).json()).toEqual({
+      id: second.id,
+      revision: 1,
+    })
+  expect((await send("invoices", { ...second, note: "Other" }, { key })).status).toBe(409)
+})
+
+test("交付した請求書の誤りは承認を受けた取消と、取り消した請求書を指す修正した請求書の交付で直す", async () => {
+  const { send, listed, approved, issue, issuing, receivables } = await setup()
+  const wrong = await issue(invoice([line(10000)]))
+  const paid = payment(5000, [{ invoice_id: wrong.id, amount_minor: 5000 }])
+  expect((await send("payments", paid)).status).toBe(200)
+  const voiding = (application: number) => ({
+    ...invoice(),
+    id: wrong.id,
+    expected_revision: 2,
+    status: "voided",
+    change: { type: "voided", application_number: application },
+    reason: "Wrong amount",
+  })
+  const blocked = await send("invoices", voiding(await approved(wrong.id)))
+  expect(blocked.status).toBe(409)
+  expect(await blocked.text()).toContain("invoice_void_unsettled")
+  const released = {
+    ...paid,
+    expected_revision: 1,
+    allocations: [],
+    change: { type: "reallocated" },
+    reason: "Release before correction",
+  }
+  expect((await send("payments", released)).status).toBe(200)
+  const early = invoice([line(9000)], { original: { invoice_id: wrong.id } })
+  const notVoided = await send("invoices", early)
+  expect(notVoided.status).toBe(409)
+  expect(await notVoided.text()).toContain("invoice_original_invalid")
+  expect(
+    (await send("invoices", { ...voiding(await approved(wrong.id)), lines: [line(10000)] })).status,
+  ).toBe(200)
+  expect(await listed(wrong.id)).toMatchObject({
+    status: "voided",
+    approval: { invoice_revision: 2 },
+    approval_payload: null,
+  })
+  const corrected = await issue(early)
+  expect(corrected).toMatchObject({ status: "issued", total_minor: 9900, issue: { number: 2 } })
+  const another = invoice([line(1000)], { original: { invoice_id: wrong.id } })
+  expect((await send("invoices", another)).status).toBe(200)
+  const twice = await send("invoices", await issuing(another))
+  expect(twice.status).toBe(409)
+  expect(await twice.text()).toContain("invoice_replacement_invalid")
+  expect((await receivables()).map((row) => row.invoice_id)).toEqual([corrected.id])
+})
+
+test("返還の請求書は交付した元の請求書を指し、税率ごとに元の額を超えず、売掛金から引く", async () => {
+  const { send, issue, receivables, insert, db } = await setup()
+  const original = await issue(invoice([line(10000), line(5000, "reduced_food")]))
+  expect(original.total_minor).toBe(16050)
+  const returning = (lines: Json[], extra: Json = {}) =>
+    invoice(
+      lines.map((item) => ({
+        ...item,
+        tax: { ...(item.tax as Json), date_basis: "original_sale" },
+      })),
+      {
+        kind: "return",
+        original: { invoice_id: original.id },
+        due_on: null,
+        issued_on: "2027-04-20",
+        ...extra,
+      },
+    )
+  const first = await issue(returning([line(3000)]))
+  expect(first).toMatchObject({ kind: "return", total_minor: 3300, issue: { number: 2 } })
+  const exceeding = await send("invoices", returning([line(7001)]))
+  expect(exceeding.status).toBe(409)
+  expect(await exceeding.text()).toContain("invoice_return_exceeds")
+  const otherRate = await send("invoices", returning([line(5001, "reduced_food")]))
+  expect(otherRate.status).toBe(409)
+  expect(await otherRate.text()).toContain("invoice_return_exceeds")
+  expect((await send("invoices", returning([line(1000)], { due_on: "2027-05-31" }))).status).toBe(
+    400,
+  )
+  const unissued = invoice([line(1000)])
+  expect((await send("invoices", unissued)).status).toBe(200)
+  const draftOriginal = await send(
+    "invoices",
+    returning([line(100)], { original: { invoice_id: unissued.id } }),
+  )
+  expect(draftOriginal.status).toBe(409)
+  expect(await draftOriginal.text()).toContain("invoice_original_invalid")
+  expect(await receivables()).toMatchObject([
+    { invoice_id: original.id, total_minor: 16050, returned_minor: 3300, outstanding_minor: 12750 },
+  ])
+  const pay = payment(12751, [{ invoice_id: original.id, amount_minor: 12751 }])
+  const over = await send("payments", pay)
+  expect(over.status).toBe(409)
+  expect(await over.text()).toContain("invoice_overallocated")
+  const stored = await db
+    .prepare("SELECT snapshot_json FROM invoice_revisions WHERE record_id = ? AND revision = 2")
+    .bind(first.id)
+    .first<{ snapshot_json: string }>()
+  const snapshot = JSON.parse(stored!.snapshot_json) as Json & { tax_result: Json }
+  const id = crypto.randomUUID()
+  const raw = {
+    ...snapshot,
+    id,
+    expected_revision: 0,
+    total_minor: 12751,
+    tax_result: { ...snapshot.tax_result, total_minor: 12751 },
+  }
+  await expect(insert("invoice_revisions", id, 1, raw)).rejects.toThrow(/invoice_/)
+})
+
+test("入金は一部の入金、払い過ぎ、複数の請求書への消し込みを記録し、残りを超えて消し込まない", async () => {
+  const { send, read, issue, receivables } = await setup()
+  const first = await issue(invoice([line(10000)]))
+  const second = await issue(invoice([line(5000)], { due_on: "2027-06-30" }))
+  const partial = payment(5000, [{ invoice_id: first.id, amount_minor: 5000 }])
+  expect(await (await send("payments", partial)).json()).toEqual({ id: partial.id, revision: 1 })
+  expect(await receivables()).toMatchObject([
+    { invoice_id: first.id, allocated_minor: 5000, outstanding_minor: 6000 },
+    { invoice_id: second.id, outstanding_minor: 5500 },
+  ])
+  const overdue = await receivables("?overdue_on=2027-06-01")
+  expect(overdue.map((row) => row.invoice_id)).toEqual([first.id])
+  const both = payment(12000, [
+    { invoice_id: first.id, amount_minor: 6000 },
+    { invoice_id: second.id, amount_minor: 5500 },
+  ])
+  expect((await send("payments", both)).status).toBe(200)
+  const listed = await read<{ data: Json[] }>("payments", `?id=${both.id}`)
+  expect(listed.data).toMatchObject([{ allocated_minor: 11500, unapplied_minor: 500 }])
+  expect(await receivables()).toEqual([])
+  const byInvoice = await read<{ data: Json[] }>("payments", `?invoice_id=${first.id}`)
+  expect(byInvoice.data.map((row) => row.id)).toEqual(expect.arrayContaining([partial.id, both.id]))
+  expect(byInvoice.data).toHaveLength(2)
+  const extra = await send("payments", payment(1, [{ invoice_id: first.id, amount_minor: 1 }]))
+  expect(extra.status).toBe(409)
+  expect(await extra.text()).toContain("invoice_overallocated")
+  const draft = invoice()
+  expect((await send("invoices", draft)).status).toBe(200)
+  const toDraft = await send("payments", payment(1, [{ invoice_id: draft.id, amount_minor: 1 }]))
+  expect(toDraft.status).toBe(409)
+  expect(await toDraft.text()).toContain("invoice_allocation_invalid")
+  const unknown = { id: crypto.randomUUID(), revision: 1, name: "Unknown" }
+  expect((await send("payments", payment(1, [], { counterparty: unknown }))).status).toBe(409)
+  const voided = {
+    ...partial,
+    expected_revision: 1,
+    allocations: [],
+    status: "voided",
+    change: { type: "voided" },
+    reason: "Recorded twice",
+  }
+  expect((await send("payments", voided)).status).toBe(200)
+  expect(await receivables()).toMatchObject([{ invoice_id: first.id, outstanding_minor: 5000 }])
+  expect((await send("payments", { ...voided, expected_revision: 2 })).status).toBe(409)
+  const changed = {
+    ...both,
+    expected_revision: 1,
+    amount_minor: 13000,
+    change: { type: "reallocated" },
+  }
+  expect((await send("payments", changed)).status).toBe(409)
+})
+
+test("同じ請求書への同時の消し込みは、残りを超える方をデータベースが拒否する", async () => {
+  const { send, issue, receivables, insert } = await setup()
+  const target = await issue(invoice([line(1000)]))
+  const results = await Promise.all(
+    [0, 1, 2].map(() =>
+      send("payments", payment(1100, [{ invoice_id: target.id, amount_minor: 1100 }])),
+    ),
+  )
+  expect(results.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 409, 409])
+  for (const response of results.filter((item) => item.status === 409))
+    expect(await response.text()).toContain("invoice_overallocated")
+  expect(await receivables()).toEqual([])
+  const raw = payment(1, [{ invoice_id: target.id, amount_minor: 1 }])
+  await expect(
+    insert("invoice_payment_revisions", raw.id, 1, {
+      ...raw,
+      allocated_minor: 1,
+      unapplied_minor: 0,
+    }),
+  ).rejects.toThrow(/invoice_overallocated/)
+  await expect(
+    insert("invoice_payment_revisions", raw.id, 1, {
+      ...raw,
+      allocations: [{ invoice_id: crypto.randomUUID(), amount_minor: 1 }],
+      allocated_minor: 1,
+      unapplied_minor: 0,
+    }),
+  ).rejects.toThrow(/invoice_allocation_invalid/)
+})
+
+test("受注から作る請求書は確定した受注の明細を写し、同じ明細を二度交付しない", async () => {
+  const { send, issue, issuing, insert } = await setup()
+  const orderId = crypto.randomUUID()
+  const offering = crypto.randomUUID()
+  const agreement = {
+    name: "Offer",
+    opportunity_id: crypto.randomUUID(),
+    customer_id: customer.id,
+    customer_revision: 1,
+    customer_name: customer.name,
+    currency: "JPY",
+    valid_through: "2099-01-01",
+    lines: [
+      {
+        offering_id: offering,
+        offering_revision: 1,
+        offering_name: "Plan",
+        quantity: 2,
+        unit_minor: 5000,
+        discount_minor: 1000,
+      },
+      {
+        offering_id: offering,
+        offering_revision: 1,
+        offering_name: "Setup",
+        quantity: 1,
+        unit_minor: 3000,
+        discount_minor: 0,
+      },
+    ],
+    total_minor: 12000,
+    terms: "Monthly",
+  }
+  const order = {
+    id: orderId,
+    expected_revision: 0,
+    quotation_id: crypto.randomUUID(),
+    quotation_revision: 2,
+    application_number: 1,
+    confirmation_reference: "CONF-1",
+    status: "confirmed",
+    reason: "Confirmed",
+    agreement,
+  }
+  await insert("order_catalog_revisions", orderId, 1, order)
+  const ordered = (lines: Json[]) => invoice(lines, { basis: { type: "order", order_id: orderId } })
+  const plan = line(9000, "standard", {
+    description: "Plan",
+    quantity: 2,
+    unit_minor: 5000,
+    discount_minor: 1000,
+    order_line: 1,
+  })
+  const mismatch = await send("invoices", ordered([{ ...plan, description: "Other" }]))
+  expect(mismatch.status).toBe(409)
+  expect(await mismatch.text()).toContain("invoice_order_mismatch")
+  const first = await issue(ordered([plan, line(500, "standard", { description: "Shipping" })]))
+  expect(first).toMatchObject({ status: "issued", total_minor: 10450 })
+  const again = ordered([plan])
+  expect((await send("invoices", again)).status).toBe(200)
+  const twice = await send("invoices", await issuing(again))
+  expect(twice.status).toBe(409)
+  expect(await twice.text()).toContain("invoice_order_line_billed")
+  await insert("order_catalog_revisions", orderId, 2, {
+    ...order,
+    expected_revision: 1,
+    status: "cancelled",
+  })
+  const cancelled = await send(
+    "invoices",
+    ordered([line(3000, "standard", { description: "Setup", order_line: 2 })]),
+  )
+  expect(cancelled.status).toBe(409)
+  expect(await cancelled.text()).toContain("invoice_order_mismatch")
+})
+
+test("契約から作る請求書は請求する期間に有効な契約を指し、重なる期間を二度交付しない", async () => {
+  const { send, issue, issuing, insert } = await setup()
+  const contractId = crypto.randomUUID()
+  const contract = (revision: number, extra: Json = {}) => ({
+    id: contractId,
+    expected_revision: revision - 1,
+    counterparty_id: customer.id,
+    status: "active",
+    starts_on: "2027-04-01",
+    ends_on: "2028-03-31",
+    change: { type: revision === 1 ? "concluded" : "amended" },
+    ...extra,
+  })
+  await insert("contract_catalog_revisions", contractId, 1, contract(1))
+  const billed = (starts_on: string, ends_on: string) =>
+    invoice([line(50000)], {
+      basis: {
+        type: "contract",
+        contract_id: contractId,
+        contract_revision: 1,
+        period: { starts_on, ends_on },
+      },
+    })
+  const april = await issue(billed("2027-04-01", "2027-04-30"))
+  expect(april.status).toBe("issued")
+  const outside = await send("invoices", billed("2028-03-01", "2028-04-30"))
+  expect(outside.status).toBe(409)
+  const overlap = billed("2027-04-15", "2027-05-14")
+  expect((await send("invoices", overlap)).status).toBe(200)
+  const twice = await send("invoices", await issuing(overlap))
+  expect(twice.status).toBe(409)
+  expect(await twice.text()).toContain("invoice_contract_period_billed")
+  expect((await issue(billed("2027-05-01", "2027-05-31"))).status).toBe("issued")
+  await insert("contract_catalog_revisions", contractId, 2, contract(2, { status: "terminated" }))
+  const terminated = await send("invoices", billed("2027-06-01", "2027-06-30"))
+  expect(terminated.status).toBe(409)
+})
+
+test("交付と入金は仕訳の下書きを同じバッチで作り、締めた期間の日付でも下書きは作り、計上は拒否する", async () => {
+  const journal = ["journal:read", "journal:write", "journal:chart", "journal:close"]
+  const api = await setup({
+    features: "counterparty,tax,invoice,journal",
+    permissions: [...everything, ...journal],
+    accounts: "receivable=130,revenue=400,tax=240,cash=100",
+  })
+  const { send, issue, issuing, db, call, fixture, person } = api
+  const books = await prepareReview(fixture, call, "journal_review")
+  const token = await seedSystemStepUpGrant(
+    { database: db },
+    person.accountId,
+    new Date(fixture.context.env.NOW ?? Date.now()),
+  )
+  const ledger = (resource: string, body: unknown) =>
+    call(
+      `accounting/journals/${resource}`,
+      body,
+      undefined,
+      undefined,
+      "journal_review@1",
+      person,
+      undefined,
+      {
+        "x-system-step-up": token,
+      },
+    )
+  const approvedEntry = async (resource: "entries" | "periods", id: string) => {
+    const response = await call(`accounting/journals/${resource}?id=${id}`)
+    const body = (await response.json()) as { data: Listed[] }
+    const application = await books.submit(body.data[0]!.approval_payload!)
+    await books.approve(application, 1)
+    await books.approve(application, 2)
+    return application.id
+  }
+  const missing = await send(
+    "invoices",
+    await (async () => {
+      const draft = invoice()
+      expect((await send("invoices", draft)).status).toBe(200)
+      return issuing(draft)
+    })(),
+  )
+  expect(missing.status).toBe(409)
+  expect(await missing.text()).toContain("journal_account_invalid")
+  for (const [code, name, category] of [
+    ["100", "Cash", "asset"],
+    ["130", "Accounts receivable", "asset"],
+    ["240", "Consumption tax received", "liability"],
+    ["400", "Sales", "revenue"],
+  ] as const)
+    expect(
+      (
+        await ledger("accounts", {
+          id: crypto.randomUUID(),
+          expected_revision: 0,
+          code,
+          name,
+          category,
+          valid_from: "2020-01-01",
+          valid_until: null,
+          sub_accounts: [],
+          status: "active",
+          change: { type: "registered" },
+          reason: "Register",
+        })
+      ).status,
+    ).toBe(200)
+  const april = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    period: { type: "month", month: "2027-04" },
+    status: "open",
+    pending: "close",
+    change: { type: "close_requested" },
+    reason: "Close April",
+  }
+  expect((await ledger("periods", april)).status).toBe(200)
+  const closing = {
+    ...april,
+    expected_revision: 1,
+    status: "closed",
+    pending: null,
+    change: { type: "closed", application_number: await approvedEntry("periods", april.id) },
+    reason: "Approved",
+  }
+  expect((await ledger("periods", closing)).status).toBe(200)
+  const issued = await issue(invoice([line(1005), line(1005), line(1050, "reduced_food")]))
+  const drafts = async (record: string) =>
+    (
+      await db
+        .prepare(
+          "SELECT snapshot_json FROM journal_entry_revisions WHERE json_extract(snapshot_json, '$.source.record_id') = ?",
+        )
+        .bind(record)
+        .all<{ snapshot_json: string }>()
+    ).results.map((row) => JSON.parse(row.snapshot_json) as Json & { id: string })
+  const [entry] = await drafts(issued.id)
+  expect(entry).toMatchObject({
+    status: "draft",
+    entry_date: "2027-04-10",
+    source: { context: "invoice", record_id: issued.id, revision: 2 },
+    lines: [
+      { side: "debit", account_code: "130", amount_minor: 3271 },
+      { side: "credit", account_code: "400", amount_minor: 2010 },
+      { side: "credit", account_code: "400", amount_minor: 1050 },
+      { side: "credit", account_code: "240", amount_minor: 211, role: "tax" },
+    ],
+  })
+  const posting: Json = {
+    ...entry,
+    expected_revision: 1,
+    status: "posted",
+    change: { type: "posted", application_number: await approvedEntry("entries", entry!.id) },
+    reason: "Approved",
+  }
+  for (const key of ["total_minor", "prepared_by", "approval", "tax_result"]) delete posting[key]
+  const closed = await ledger("entries", posting)
+  expect(closed.status).toBe(409)
+  expect(await closed.text()).toContain("journal_period_closed")
+  const paid = payment(3271, [{ invoice_id: issued.id, amount_minor: 3271 }])
+  expect((await send("payments", paid)).status).toBe(200)
+  expect(await drafts(paid.id)).toMatchObject([
+    {
+      status: "draft",
+      entry_date: "2027-05-10",
+      source: { context: "invoice_payment", record_id: paid.id, revision: 1 },
+      lines: [
+        { side: "debit", account_code: "100", amount_minor: 3271 },
+        { side: "credit", account_code: "130", amount_minor: 3271 },
+      ],
+    },
+  ])
+  const released = {
+    ...paid,
+    expected_revision: 1,
+    allocations: [],
+    change: { type: "reallocated" },
+  }
+  expect((await send("payments", released)).status).toBe(200)
+  expect(await drafts(paid.id)).toHaveLength(1)
+  const broken = await setup({
+    features: "counterparty,tax,invoice,journal",
+    accounts: "receivable=130",
+  })
+  const draft = invoice()
+  expect((await broken.send("invoices", draft)).status).toBe(200)
+  const unavailable = await broken.send("invoices", await broken.issuing(draft))
+  expect(unavailable.status).toBe(503)
+  expect(await unavailable.text()).toContain("invoice_journal_unavailable")
+  expect((await broken.call(root)).status).toBe(200)
+})

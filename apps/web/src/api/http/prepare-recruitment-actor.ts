@@ -2,9 +2,7 @@ import type { Context } from "hono"
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
 import { prepareEmployedActor } from "@/api/http/prepare-employed-actor"
-import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
-import { openSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
-import { prepareSystemCaseReadGuard } from "@open-base/core/system/workflow/interface/operations/prepare-system-case-read-guard"
+import { verifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import { openCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
 import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
@@ -41,36 +39,15 @@ export async function prepareRecruitmentActor(
   const employeeExists = async (id: string) => (await directory([id])).length === 1
   const procedure = c.env.RECRUITMENT_OFFER_PROCEDURE
   const authorize = async (number: number, author: string, submittedAt: string) => {
-    const unavailable = () =>
-      new HTTPException(503, { message: "recruitment_approval_unavailable" })
-    const invalid = () => new HTTPException(409, { message: "recruitment_offer_approval_invalid" })
-    if (!procedure) throw unavailable()
-    const { db, accountId, now } = actor
-    const env = { DB: db }
-    const query = openSystemProposals({ env, visibleCompletionOperationKeys: [null] })
-    const initial = await query.findByNumber(number)
-    if (initial instanceof Error) throw unavailable()
-    if (!initial) throw invalid()
-    const guard = await prepareSystemCaseReadGuard(
-      { env },
-      { caseId: initial.caseId, accountId, at: now },
+    const result = await verifyApprovedSubmission(
+      { env: { DB: actor.db } },
+      { procedure, number, author, submittedAt, accountId: actor.accountId, at: actor.now },
     )
-    if (guard instanceof Error) throw unavailable()
-    const proposal = await query.findByNumber(number)
-    if (proposal instanceof Error) throw unavailable()
-    if (!proposal || proposal.caseId !== initial.caseId || proposal.number !== number)
-      throw invalid()
-    const decisions = await query.listAttestations(proposal.caseId)
-    if (decisions instanceof Error) throw unavailable()
-    const approval = ApprovedSubmission.verify({
-      proposal,
-      decisions,
-      author,
-      submittedAt,
-      procedure,
-    })
-    if (!approval) throw invalid()
-    return { approval, guard: guard(now) }
+    if (result === "approval_unavailable")
+      throw new HTTPException(503, { message: "recruitment_approval_unavailable" })
+    if (result === "approval_invalid")
+      throw new HTTPException(409, { message: "recruitment_offer_approval_invalid" })
+    return result
   }
   return { ...actor, today, active, employeeExists, authorize }
 }

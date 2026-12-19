@@ -44,6 +44,7 @@ apps/web/src/lib/<context>/
 - `party` は取引先と社外担当者、`catalog` は商品・サービス、`commerce` は商談・活動・見積・受注・契約・購買を管理する。横断検索や一覧は各所有者の公開情報を合成する。
 - `accounting/journal` は勘定科目、仕訳、締めの版を所有する。他のcontextからの仕訳の下書きは `interface/operations/open-journal-drafts` で受け、計上はしない。
 - `accounting/tax` は消費税の規則の版と、自社と取引先の消費税の登録情報を所有する。税額と控除の割合の計算は `interface/operations/open-tax-calculator` で、他のcontextが保存する記録に結果と規則の版を固定させる。
+- `accounting/invoice` は請求書、返還の請求書、入金と消し込みの版を所有する。発行者と税額、受注、契約、取引先、仕訳の下書きは各所有者の公開操作を合成側が呼び、同じバッチで照合する。
 - 人材、勤怠、資産、知識、現場アプリ、会計を含む[分類と所有者の一覧](../../../.docs/contexts.md)で、変更する事実の正本を確認する。
 
 申請内容と業務上の実行規則は各 App が所有する。System は申請内容の変更不能な参照と digest、状態遷移、判断、承認、実行許可を所有し、Company は判断者の会社上の資格を解決する。System に Employee、Department、Company 固有のpermissionを追加しない。

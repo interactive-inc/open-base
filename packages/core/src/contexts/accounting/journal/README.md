@@ -16,7 +16,7 @@
 
 ## 他のcontextから使う
 
-業務context同士は直接依存しないため、請求、経費、固定資産は合成側から `interface/operations/open-journal-drafts` を呼ぶ。
+業務context同士は直接依存しないため、請求、経費、固定資産は合成側から `interface/operations/open-journal-drafts` を呼ぶ。請求は `apps/web/src/api/http/prepare-invoice-journal.ts` から、交付と入金の記録の版と同じバッチに下書きを並べる。
 
 - `prepare` は元の記録を付けた下書きを検証し、呼び出し側のバッチに並べる文を返す。元の記録の版の追記と同じバッチで実行すれば、どちらか一方だけが残らない。
 - `save` は下書きだけを保存する。どちらも計上しない。

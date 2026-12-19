@@ -1,0 +1,85 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
+import { z } from "zod"
+import { jsonResult, readOnly, write } from "@/mcp/lib/api-tool"
+import { apiRequest } from "@/mcp/lib/api-client"
+import { invoiceCommandSchema } from "@open-base/core/accounting/invoice/domain/invoice-command"
+import { invoicePaymentCommandSchema } from "@open-base/core/accounting/invoice/domain/payment-command"
+
+const catalogQuery = {
+  id: z.uuid().optional(),
+  search: z.string().trim().min(1).max(200).optional(),
+  history: z.boolean().optional(),
+  offset: z.number().int().min(0).optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+}
+
+/** 請求書、返還の請求書、入金と消し込み、売掛金。交付と取消は承認を受けてから確定し、このツールは承認しない。 */
+export function registerInvoiceTools(server: McpServer) {
+  server.tool(
+    "invoice_records",
+    "Search invoices and return (credit) invoices by issue date range, counterparty ID, status or kind, or by note, line description and original invoice ID. Drafts include the approval_payload to submit for issuing, issued invoices the payload to submit for voiding, and their issue number.",
+    {
+      ...catalogQuery,
+      from: z.iso.date().optional(),
+      to: z.iso.date().optional(),
+      counterparty_id: z.uuid().optional(),
+      status: z.enum(["draft", "issued", "voided", "discarded"]).optional(),
+      kind: z.enum(["invoice", "return"]).optional(),
+    },
+    readOnly,
+    async (query) => jsonResult(await apiRequest("/accounting/invoices", { query })),
+  )
+  server.tool(
+    "invoice_save",
+    "Draft, revise, issue, void or discard a qualified invoice or a return invoice only with explicit user intent. Amounts are integer yen; each line has a tax category and the transaction date that picks its rate, and tax is rounded once per rate per invoice by the consumption tax rules with the company's registration number. Lines from an order copy its agreed lines; lines from a contract name its revision and billing period. Issue or void only with the application number another person approved; this tool cannot approve. Fix an issued invoice by voiding it and issuing a corrected one that names it as original, or issue a return invoice against it for returns and discounts. Retry with the same body and key.",
+    { idempotency_key: z.uuid(), record: invoiceCommandSchema },
+    { ...write, idempotentHint: true },
+    async ({ idempotency_key, record }) =>
+      jsonResult(
+        await apiRequest("/accounting/invoices", {
+          method: "POST",
+          json: record,
+          idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+  server.tool(
+    "invoice_payment_records",
+    "Search recorded payments by received date range, counterparty ID, an invoice they are applied to, or the transfer reference, with allocated and unapplied amounts.",
+    {
+      ...catalogQuery,
+      from: z.iso.date().optional(),
+      to: z.iso.date().optional(),
+      counterparty_id: z.uuid().optional(),
+      invoice_id: z.uuid().optional(),
+    },
+    readOnly,
+    async (query) => jsonResult(await apiRequest("/accounting/invoices/payments", { query })),
+  )
+  server.tool(
+    "invoice_payment_save",
+    "Record a received payment, reapply it, or void a wrong record only with explicit user intent. Apply it to one or more issued invoices of the same counterparty, never more than each invoice's outstanding amount; a partial payment leaves the rest outstanding and an overpayment stays unapplied. This records money received and never sends or collects money. Retry with the same body and key.",
+    { idempotency_key: z.uuid(), record: invoicePaymentCommandSchema },
+    { ...write, idempotentHint: true },
+    async ({ idempotency_key, record }) =>
+      jsonResult(
+        await apiRequest("/accounting/invoices/payments", {
+          method: "POST",
+          json: record,
+          idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+  server.tool(
+    "invoice_receivables",
+    "List accounts receivable: issued invoices that are not voided with an outstanding amount after return invoices and applied payments, ordered by due date. Set overdue_on to list only invoices due before that date that still have an amount outstanding.",
+    {
+      counterparty_id: z.uuid().optional(),
+      overdue_on: z.iso.date().optional(),
+      offset: z.number().int().min(0).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+    },
+    readOnly,
+    async (query) => jsonResult(await apiRequest("/accounting/invoices/receivables", { query })),
+  )
+}

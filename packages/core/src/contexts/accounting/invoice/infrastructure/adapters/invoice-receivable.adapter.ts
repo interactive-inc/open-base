@@ -1,0 +1,126 @@
+import { sql, type SQL } from "drizzle-orm"
+import {
+  invoiceAllocations as allocations,
+  invoiceIssues as issues,
+  invoicePaymentRevisions as payments,
+  invoiceRevisions as invoices,
+} from "@open-base/core/database/schema/accounting/invoice/invoices"
+import type { InvoiceReceivableTarget } from "@open-base/core/accounting/invoice/domain/entities/invoice-payment.entity"
+import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+
+/** 売掛金の一覧。`overdue_on` を指定すると、その日より前が支払期日で残りのある請求書だけを返す。 */
+export type InvoiceReceivableQuery = Readonly<{
+  counterparty_id?: string
+  overdue_on?: string
+  offset: number
+  limit: number
+}>
+
+type ReceivableRow = {
+  invoice_id: string
+  revision: number
+  number: number
+  counterparty_id: string
+  counterparty_name: string
+  issued_on: string
+  due_on: string
+  total_minor: number
+  returned_minor: number
+  allocated_minor: number
+  outstanding_minor: number
+}
+
+/** 各請求書の最新の版。 */
+const latestOf = (record: SQL) =>
+  sql`(SELECT max(latest.revision) FROM ${invoices} latest WHERE latest.record_id = ${record})`
+
+/** 請求書ごとの、今の消し込みの合計。入金ごとに最新の版の消し込みだけを数える。 */
+const allocatedOf = (invoice: SQL, excluding: string | null) =>
+  sql`(SELECT coalesce(sum(a.amount_minor), 0) FROM ${allocations} a
+    WHERE a.invoice_id = ${invoice}
+      ${excluding === null ? sql`` : sql`AND a.payment_id != ${excluding}`}
+      AND a.revision = (SELECT max(p.revision) FROM ${payments} p WHERE p.record_id = a.payment_id))`
+
+/** 請求書ごとの、交付して取り消していない返還の請求書の税込の額の合計。 */
+const returnedOf = (invoice: SQL) =>
+  sql`(SELECT coalesce(sum(r.total_minor), 0) FROM ${issues} r
+    WHERE r.original_invoice_id = ${invoice} AND r.kind = 'return'
+      AND (SELECT json_extract(v.snapshot_json, '$.status') FROM ${invoices} v
+        WHERE v.record_id = r.invoice_id ORDER BY v.revision DESC LIMIT 1) = 'issued')`
+
+/**
+ * 交付した請求書の残り。税込の額から、交付した返還の請求書と、入金の今の消し込みを引く。返品が
+ * 入金の後なら残りは負になり、払い過ぎとして返す。送金はしない。
+ */
+export class InvoiceReceivableAdapter {
+  constructor(private readonly c: CatalogStorageContext) {}
+
+  /**
+   * 取り消していない請求書のうち、残りが0でないものを支払期日の順に返す。返した請求書の識別子と版を
+   * 監査に残してから返す。
+   */
+  async list(query: InvoiceReceivableQuery) {
+    const statement = toD1Statement(
+      this.c.db,
+      sql`SELECT * FROM (
+        SELECT i.invoice_id AS invoice_id, current.revision AS revision, i.number AS number,
+          i.counterparty_id AS counterparty_id,
+          json_extract(current.snapshot_json, '$.counterparty.name') AS counterparty_name,
+          i.issued_on AS issued_on, i.due_on AS due_on, i.total_minor AS total_minor,
+          ${returnedOf(sql`i.invoice_id`)} AS returned_minor,
+          ${allocatedOf(sql`i.invoice_id`, null)} AS allocated_minor
+        FROM ${issues} i
+        JOIN ${invoices} current ON current.record_id = i.invoice_id
+          AND current.revision = ${latestOf(sql`i.invoice_id`)}
+        WHERE i.kind = 'invoice' AND json_extract(current.snapshot_json, '$.status') = 'issued'
+          ${query.counterparty_id === undefined ? sql`` : sql`AND i.counterparty_id = ${query.counterparty_id}`}
+      ) receivable
+      WHERE total_minor - returned_minor - allocated_minor != 0
+        ${query.overdue_on === undefined ? sql`` : sql`AND due_on < ${query.overdue_on} AND total_minor - returned_minor - allocated_minor > 0`}
+      ORDER BY due_on, number LIMIT ${query.limit} OFFSET ${query.offset}`,
+    )
+    const [result] = await this.c.db.batch<Omit<ReceivableRow, "outstanding_minor">>([
+      statement,
+      ...this.c.guards,
+    ])
+    if (!result) throw new Error("invoice_receivable_read_unavailable")
+    await this.c.disclose(
+      "invoice",
+      result.results.map((row) => ({ id: row.invoice_id, revision: row.revision })),
+    )
+    return result.results.map(
+      (row): ReceivableRow => ({
+        ...row,
+        outstanding_minor: row.total_minor - row.returned_minor - row.allocated_minor,
+      }),
+    )
+  }
+
+  /**
+   * 消し込む先の請求書の今の状態。残りは指定した入金の消し込みを除いて求める。照合だけに使い、
+   * 利用者には返さない。
+   */
+  async findTargets(
+    ids: readonly string[],
+    excludingPaymentId: string,
+  ): Promise<InvoiceReceivableTarget[]> {
+    if (ids.length === 0) return []
+    const statement = toD1Statement(
+      this.c.db,
+      sql`SELECT current.record_id AS id,
+          json_extract(current.snapshot_json, '$.kind') AS kind,
+          json_extract(current.snapshot_json, '$.status') AS status,
+          json_extract(current.snapshot_json, '$.counterparty.id') AS counterparty_id,
+          coalesce(i.total_minor, 0) - ${returnedOf(sql`current.record_id`)}
+            - ${allocatedOf(sql`current.record_id`, excludingPaymentId)} AS outstanding_minor
+        FROM ${invoices} current
+        LEFT JOIN ${issues} i ON i.invoice_id = current.record_id
+        WHERE current.record_id IN (SELECT value FROM json_each(${JSON.stringify([...new Set(ids)])}))
+          AND current.revision = ${latestOf(sql`current.record_id`)}`,
+    )
+    const [result] = await this.c.db.batch<InvoiceReceivableTarget>([statement, ...this.c.guards])
+    if (!result) throw new Error("invoice_receivable_read_unavailable")
+    return result.results
+  }
+}
