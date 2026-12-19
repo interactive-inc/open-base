@@ -1,3 +1,5 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 import { restoreSystemCaseSnapshot } from "@/contexts/system/workflow/domain/policies/restore-system-case-snapshot.policy"
 import { restoreProposalSnapshot } from "@/contexts/system/workflow/domain/policies/restore-proposal-snapshot.policy"
 import { restoreExecutionAuthorizationSnapshot } from "@/contexts/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
@@ -60,7 +62,9 @@ export class FindPreservedRecordExecutionProofAdapter {
     try {
       const statements = [
         ...this.c.assertions,
-        this.c.env.DB.prepare(`SELECT r.snapshot_json AS record_json,
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT r.snapshot_json AS record_json,
           d.snapshot_json AS disclosure_json, audit.after_json AS preservation_json,
           json_object('id', p.id, 'seriesId', p.series_id, 'version', p.version,
             'procedureKey', p.procedure_key, 'procedureRevision', p.procedure_revision,
@@ -85,7 +89,8 @@ export class FindPreservedRecordExecutionProofAdapter {
           LEFT JOIN system_proposals p ON p.id = link.proposal_id
           LEFT JOIN system_execution_authorizations a
             ON a.case_id = c.id AND a.operation_key = 'system.record.preserve'
-          WHERE r.id = ?1 LIMIT 2`).bind(recordId),
+          WHERE r.id = ${recordId} LIMIT 2`,
+        ),
       ]
       const batches = await this.c.env.DB.batch<Row>(statements)
       if (batches.length !== statements.length || batches.some((batch) => !batch.success))

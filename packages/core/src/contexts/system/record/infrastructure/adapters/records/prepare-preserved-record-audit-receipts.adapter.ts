@@ -1,4 +1,5 @@
 import { openSystemAuditEventQuery } from "@/contexts/system/audit/interface/operations/open-system-audit-event-query"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import type { PreparedSystemAuditDisclosure } from "@/contexts/system/audit/interface/ports/audit-disclosure"
 import { auditDisclosureFieldSchema } from "@/contexts/system/audit/domain/schemas/audit/system-audit-disclosure-policy.schema"
@@ -57,11 +58,11 @@ export class PreparePreservedRecordAuditReceiptsAdapter {
         events.push(event)
       }
       guards.push(
-        this.c.env.DB.prepare(`SELECT CASE WHEN COUNT(*) = ?2 THEN 1
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN COUNT(*) = ${chunk.length} THEN 1
         ELSE json_extract('{}', 'record_audit_receipts_changed') END
-        FROM system_audit_events WHERE event_id IN (SELECT value FROM json_each(?1))`).bind(
-          encoded,
-          chunk.length,
+        FROM system_audit_events WHERE event_id IN (SELECT value FROM json_each(${encoded}))`,
         ),
       )
     }

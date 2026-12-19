@@ -1,14 +1,24 @@
 import { z } from "zod"
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import { RecordSourceFreezeRepository } from "@/contexts/system/record/infrastructure/repositories/records/record-source-freeze.repository"
 import { RecordCoveragePageEntity } from "@/contexts/system/record/domain/entities/record-coverage-page.entity"
 
 type Context = SystemD1Context & Readonly<{ assertions: ReadonlyArray<D1PreparedStatement> }>
-const chainSql = `WITH pages AS (
-  SELECT * FROM system_record_coverage_pages WHERE freeze_id=?1 AND record_kind=?2
+type Scope = Readonly<{
+  freezeId: string
+  recordKind: string
+  sourceNamespace: string
+  ownerContext: string
+  purpose: string
+}>
+function chainSql(p: Scope) {
+  return sql`WITH pages AS (
+  SELECT * FROM system_record_coverage_pages WHERE freeze_id=${p.freezeId} AND record_kind=${p.recordKind}
 ), entry_counts AS (
   SELECT page_id,count(*) AS record_count FROM system_record_coverage_entries
-  WHERE freeze_id=?1 AND record_kind=?2 GROUP BY page_id
+  WHERE freeze_id=${p.freezeId} AND record_kind=${p.recordKind} GROUP BY page_id
 ), terminal AS (
   SELECT * FROM pages ORDER BY sequence DESC LIMIT 1
 ), totals AS (
@@ -20,14 +30,15 @@ AND terminal.sequence=totals.page_count
 AND NOT EXISTS (
   SELECT 1 FROM pages current LEFT JOIN pages previous ON previous.sequence=current.sequence-1
   LEFT JOIN entry_counts counts ON counts.page_id=current.id
-  WHERE json_extract(current.snapshot_json,'$.sourceNamespace') IS NOT ?3
-    OR json_extract(current.snapshot_json,'$.ownerContext') IS NOT ?4
-    OR json_extract(current.snapshot_json,'$.purpose') IS NOT ?5
+  WHERE json_extract(current.snapshot_json,'$.sourceNamespace') IS NOT ${p.sourceNamespace}
+    OR json_extract(current.snapshot_json,'$.ownerContext') IS NOT ${p.ownerContext}
+    OR json_extract(current.snapshot_json,'$.purpose') IS NOT ${p.purpose}
     OR (current.sequence=1 AND (current.after_cursor IS NOT NULL OR current.previous_digest IS NOT NULL))
     OR (current.sequence>1 AND (previous.id IS NULL OR previous.next_cursor IS NULL
       OR current.previous_digest IS NOT previous.digest OR current.after_cursor IS NOT previous.next_cursor))
     OR coalesce(counts.record_count,0) != json_array_length(current.snapshot_json,'$.records')
 )`
+}
 
 /** 一つの記録種別の照合が先頭から終端まで連続することを検査する。本文・添付の再検証や撤去許可は行わない。 */
 export class PrepareRecordKindCoverageAdapter {
@@ -54,17 +65,10 @@ export class PrepareRecordKindCoverageAdapter {
       ownerContext: scope.ownerContext,
     })
     if (generation instanceof Error) return generation
-    const parameters = [
-      scope.freezeId,
-      scope.recordKind,
-      scope.sourceNamespace,
-      scope.ownerContext,
-      scope.purpose,
-    ]
     try {
       const statements = [
         ...generation.assertions,
-        this.c.env.DB.prepare(chainSql).bind(...parameters),
+        toD1Statement(this.c.env.DB, chainSql(scope)),
         ...generation.assertions,
       ]
       const results = await this.c.env.DB.batch<{
@@ -86,15 +90,12 @@ export class PrepareRecordKindCoverageAdapter {
         return new Error("coverage count exceeds supported range")
       const assertions = [
         ...generation.assertions,
-        this.c.env.DB.prepare(`SELECT CASE WHEN EXISTS (
-          SELECT 1 FROM (${chainSql}) verified WHERE snapshot_json IS ?6 AND digest IS ?7
-          AND page_count=?8 AND record_count=?9
-        ) THEN 1 ELSE json_extract('{}','record_kind_coverage_changed') END`).bind(
-          ...parameters,
-          row.snapshot_json,
-          row.digest,
-          row.page_count,
-          row.record_count,
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN EXISTS (
+          SELECT 1 FROM (${chainSql(scope)}) verified WHERE snapshot_json IS ${row.snapshot_json} AND digest IS ${row.digest}
+          AND page_count=${row.page_count} AND record_count=${row.record_count}
+        ) THEN 1 ELSE json_extract('{}','record_kind_coverage_changed') END`,
         ),
       ]
       return Object.freeze({

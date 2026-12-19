@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import type { PreservedRecordEntity } from "@/contexts/system/record/domain/entities/preserved-record.entity"
 import type { PreparedSystemAuditDisclosure } from "@/contexts/system/audit/interface/ports/audit-disclosure"
@@ -67,24 +69,19 @@ export class PreparePreservedRecordDossierAdapter {
     )
     if (audits instanceof Error) return audits
     const proof = execution.props
-    const executionGuard = this.c.env.DB.prepare(`SELECT CASE WHEN
+    const executionGuard = toD1Statement(
+      this.c.env.DB,
+      sql`SELECT CASE WHEN
       (SELECT COUNT(*) FROM system_cases WHERE subject_context = 'system'
-        AND subject_kind = 'record-preservation' AND subject_id = ?1 AND subject_version = '1'
+        AND subject_kind = 'record-preservation' AND subject_id = ${input.record.snapshot.id} AND subject_version = '1'
         AND status = 'executed') = 1
       AND EXISTS (SELECT 1 FROM system_cases c
         JOIN system_proposal_cases link ON link.case_id = c.id
         JOIN system_execution_authorizations a ON a.case_id = c.id
-        WHERE c.id = ?2 AND link.proposal_id = ?3 AND a.id = ?4
-          AND a.operation_key = 'system.record.preserve' AND a.used_at = ?5
-          AND a.proposal_digest = ?6 AND a.granted_to_account_id = ?7)
-      THEN 1 ELSE json_extract('{}', 'record_execution_proof_changed') END`).bind(
-      input.record.snapshot.id,
-      proof.caseId,
-      proof.proposalId,
-      proof.authorizationId,
-      Date.parse(proof.executedAt),
-      proof.proposalDigest,
-      proof.executedByAccountId,
+        WHERE c.id = ${proof.caseId} AND link.proposal_id = ${proof.proposalId} AND a.id = ${proof.authorizationId}
+          AND a.operation_key = 'system.record.preserve' AND a.used_at = ${Date.parse(proof.executedAt)}
+          AND a.proposal_digest = ${proof.proposalDigest} AND a.granted_to_account_id = ${proof.executedByAccountId})
+      THEN 1 ELSE json_extract('{}', 'record_execution_proof_changed') END`,
     )
     return Object.freeze({
       history: Object.freeze({

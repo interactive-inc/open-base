@@ -1,3 +1,5 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
 import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
 import type { SystemD1Context } from "@/lib/database/execution-context"
@@ -13,10 +15,10 @@ export class RecordCoveragePageRepository {
 
   findLatest(input: Readonly<{ freezeId: string; recordKind: string }>) {
     return this.read(
-      this.c.env.DB.prepare(`SELECT snapshot_json,digest FROM system_record_coverage_pages
-      WHERE freeze_id=?1 AND record_kind=?2 ORDER BY sequence DESC LIMIT 1`).bind(
-        input.freezeId,
-        input.recordKind,
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT snapshot_json,digest FROM system_record_coverage_pages
+      WHERE freeze_id=${input.freezeId} AND record_kind=${input.recordKind} ORDER BY sequence DESC LIMIT 1`,
       ),
     )
   }
@@ -24,17 +26,17 @@ export class RecordCoveragePageRepository {
   find(id: string | Readonly<{ freezeId: string; recordKind: string; sequence: number }>) {
     if (typeof id !== "string")
       return this.read(
-        this.c.env.DB.prepare(`SELECT snapshot_json,digest FROM system_record_coverage_pages
-          WHERE freeze_id=?1 AND record_kind=?2 AND sequence=?3`).bind(
-          id.freezeId,
-          id.recordKind,
-          id.sequence,
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT snapshot_json,digest FROM system_record_coverage_pages
+          WHERE freeze_id=${id.freezeId} AND record_kind=${id.recordKind} AND sequence=${id.sequence}`,
         ),
       )
     return this.read(
-      this.c.env.DB.prepare(
-        "SELECT snapshot_json,digest FROM system_record_coverage_pages WHERE id=?1",
-      ).bind(id),
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT snapshot_json,digest FROM system_record_coverage_pages WHERE id=${id}`,
+      ),
     )
   }
 
@@ -48,19 +50,11 @@ export class RecordCoveragePageRepository {
       const statements = [
         ...this.c.assertions,
         ...openAuditWriter(this.c).prepareAppend(audit),
-        this.c.env.DB.prepare(`INSERT INTO system_record_coverage_pages
+        toD1Statement(
+          this.c.env.DB,
+          sql`INSERT INTO system_record_coverage_pages
           (id,freeze_id,record_kind,sequence,digest,previous_digest,after_cursor,next_cursor,audit_event_id,snapshot_json)
-          VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)`).bind(
-          value.id,
-          value.freezeId,
-          value.recordKind,
-          value.sequence,
-          page.digest,
-          value.previousDigest,
-          value.afterCursor,
-          value.nextCursor,
-          audit.eventId,
-          JSON.stringify(value),
+          VALUES (${value.id},${value.freezeId},${value.recordKind},${value.sequence},${page.digest},${value.previousDigest},${value.afterCursor},${value.nextCursor},${audit.eventId},${JSON.stringify(value)})`,
         ),
         ...this.c.assertions,
       ]

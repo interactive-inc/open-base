@@ -2,6 +2,8 @@ import {
   restoreDelegationSnapshot,
   type DelegationSnapshot,
 } from "@/contexts/system/workflow/domain/policies/restore-delegation-snapshot.policy"
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import type { SystemAttestationView } from "@/contexts/system/workflow/interface/ports/task-views"
 import { systemCaseReferenceSchema } from "@/contexts/system/workflow/domain/schemas/workflow/system-case-reference.schema"
@@ -26,7 +28,8 @@ const delegationSchema = z
     procedureKey: z.string().min(1).nullable(),
   })
   .strict()
-const snapshotSql = `SELECT json_group_array(json_object(
+function snapshotSql(caseId: string) {
+  return sql`SELECT json_group_array(json_object(
   'id',id,'delegatorAccountId',delegator_account_id,'delegateAccountId',delegate_account_id,
   'scope',CASE WHEN scope_context IS NULL AND scope_kind IS NULL AND scope_id IS NULL AND scope_version IS NULL
     THEN NULL ELSE json_object('context',scope_context,'kind',scope_kind,'id',scope_id,'version',scope_version) END,
@@ -34,9 +37,10 @@ const snapshotSql = `SELECT json_group_array(json_object(
   'procedureKey',procedure_key)) AS snapshot FROM (
     SELECT delegation.*,scope.procedure_key FROM system_delegations delegation
     LEFT JOIN system_delegation_procedure_scopes scope ON scope.delegation_id=delegation.id
-    WHERE delegation.id IN (SELECT delegation_id FROM system_human_attestations WHERE case_id=?1)
+    WHERE delegation.id IN (SELECT delegation_id FROM system_human_attestations WHERE case_id=${caseId})
     ORDER BY delegation.id
   )`
+}
 
 /** 過去の代理承認が参照する委任条件を復元し、当時の範囲と資格を検証する。 */
 export class PreparePreservedRecordDelegationsAdapter {
@@ -53,9 +57,9 @@ export class PreparePreservedRecordDelegationsAdapter {
     }>,
   ) {
     try {
-      const snapshot = await this.c.env.DB.prepare(snapshotSql)
-        .bind(input.caseId)
-        .first<string>("snapshot")
+      const snapshot = await toD1Statement(this.c.env.DB, snapshotSql(input.caseId)).first<string>(
+        "snapshot",
+      )
       if (snapshot === null) return new Error("record delegation history is unavailable")
       const parsed = z.array(delegationSchema).safeParse(JSON.parse(snapshot))
       if (!parsed.success) return new Error("record delegation history is invalid")
@@ -92,11 +96,11 @@ export class PreparePreservedRecordDelegationsAdapter {
       }
       return Object.freeze({
         delegations: Object.freeze(parsed.data),
-        guard: this.c.env.DB.prepare(`SELECT CASE WHEN EXISTS (
-          SELECT 1 FROM (${snapshotSql}) current WHERE current.snapshot=?2
-        ) THEN 1 ELSE json_extract('{}','record_delegation_history_changed') END`).bind(
-          input.caseId,
-          snapshot,
+        guard: toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN EXISTS (
+          SELECT 1 FROM (${snapshotSql(input.caseId)}) current WHERE current.snapshot=${snapshot}
+        ) THEN 1 ELSE json_extract('{}','record_delegation_history_changed') END`,
         ),
       })
     } catch (cause) {

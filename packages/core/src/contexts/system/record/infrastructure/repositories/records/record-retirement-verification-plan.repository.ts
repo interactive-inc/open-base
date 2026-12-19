@@ -1,3 +1,5 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import { RecordRetirementVerificationPlanEntity } from "@/contexts/system/record/domain/entities/record-retirement-verification-plan.entity"
@@ -20,13 +22,10 @@ export class RecordRetirementVerificationPlanRepository {
       const statements = [
         ...this.c.assertions,
         ...openAuditWriter(this.c).prepareAppend(audit),
-        this.c.env.DB.prepare(`INSERT INTO system_record_retirement_plans
-          (id,freeze_id,digest,audit_event_id,snapshot_json) VALUES (?1,?2,?3,?4,?5)`).bind(
-          plan.snapshot.id,
-          plan.snapshot.freezeId,
-          plan.digest,
-          plan.snapshot.auditEventId,
-          JSON.stringify(plan.snapshot),
+        toD1Statement(
+          this.c.env.DB,
+          sql`INSERT INTO system_record_retirement_plans
+          (id,freeze_id,digest,audit_event_id,snapshot_json) VALUES (${plan.snapshot.id},${plan.snapshot.freezeId},${plan.digest},${plan.snapshot.auditEventId},${JSON.stringify(plan.snapshot)})`,
         ),
         ...this.c.assertions,
       ]
@@ -46,9 +45,10 @@ export class RecordRetirementVerificationPlanRepository {
     try {
       const statements = [
         ...this.c.assertions,
-        this.c.env.DB.prepare(
-          "SELECT snapshot_json,digest FROM system_record_retirement_plans WHERE id=?1",
-        ).bind(id),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT snapshot_json,digest FROM system_record_retirement_plans WHERE id=${id}`,
+        ),
         ...this.c.assertions,
       ]
       const results = await this.c.env.DB.batch<{ snapshot_json: string; digest: string }>(

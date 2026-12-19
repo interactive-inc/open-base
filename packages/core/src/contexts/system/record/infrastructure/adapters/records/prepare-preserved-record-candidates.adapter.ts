@@ -2,6 +2,8 @@ import {
   restoreDecisionTaskCandidateSnapshot,
   type DecisionTaskCandidateSnapshot,
 } from "@/contexts/system/workflow/domain/policies/restore-decision-task-candidate-snapshot.policy"
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import { zAccountId } from "@/contexts/system/identity/domain/schemas/iam/account-id.schema"
 import { z } from "zod"
@@ -29,17 +31,19 @@ const snapshotSchema = z
     ),
   })
   .strict()
-const snapshotSql = `SELECT json_object(
+function snapshotSql(caseId: string) {
+  return sql`SELECT json_object(
   'candidates', (SELECT json_group_array(json_object(
     'taskKey',task_key,'round',round,'candidate',json_object(
       'accountId',candidate_account_id,'source',source,'evidenceContext',evidence_context,
       'evidenceKind',evidence_kind,'evidenceId',evidence_id,'evidenceVersion',evidence_version,
       'eligibilityDigest',eligibility_digest,'eligibleFrom',eligible_from,'resolvedAt',resolved_at)))
-    FROM (SELECT * FROM system_decision_task_candidates WHERE case_id=?1 ORDER BY task_key,round,candidate_account_id,source)),
+    FROM (SELECT * FROM system_decision_task_candidates WHERE case_id=${caseId} ORDER BY task_key,round,candidate_account_id,source)),
   'exclusions', (SELECT json_group_array(json_object(
     'taskKey',task_key,'round',round,'accountId',excluded_account_id,'reason',reason))
-    FROM (SELECT * FROM system_decision_task_exclusions WHERE case_id=?1 ORDER BY task_key,round,excluded_account_id))
+    FROM (SELECT * FROM system_decision_task_exclusions WHERE case_id=${caseId} ORDER BY task_key,round,excluded_account_id))
 ) AS snapshot`
+}
 
 /** 全判断回の候補資格と除外理由を、資格所有元の意味を解釈せず復元する。 */
 export class PreparePreservedRecordCandidatesAdapter {
@@ -49,9 +53,9 @@ export class PreparePreservedRecordCandidatesAdapter {
 
   async prepare(caseId: string) {
     try {
-      const snapshot = await this.c.env.DB.prepare(snapshotSql)
-        .bind(caseId)
-        .first<string>("snapshot")
+      const snapshot = await toD1Statement(this.c.env.DB, snapshotSql(caseId)).first<string>(
+        "snapshot",
+      )
       if (snapshot === null) return new Error("record candidate evidence is unavailable")
       const parsed = snapshotSchema.safeParse(JSON.parse(snapshot))
       if (!parsed.success) return new Error("record candidate evidence is invalid")
@@ -85,11 +89,11 @@ export class PreparePreservedRecordCandidatesAdapter {
           })),
         ),
         exclusions: Object.freeze(parsed.data.exclusions),
-        guard: this.c.env.DB.prepare(`SELECT CASE WHEN EXISTS (
-          SELECT 1 FROM (${snapshotSql}) current WHERE current.snapshot=?2
-        ) THEN 1 ELSE json_extract('{}','record_candidate_evidence_changed') END`).bind(
-          caseId,
-          snapshot,
+        guard: toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN EXISTS (
+          SELECT 1 FROM (${snapshotSql(caseId)}) current WHERE current.snapshot=${snapshot}
+        ) THEN 1 ELSE json_extract('{}','record_candidate_evidence_changed') END`,
         ),
       })
     } catch (cause) {

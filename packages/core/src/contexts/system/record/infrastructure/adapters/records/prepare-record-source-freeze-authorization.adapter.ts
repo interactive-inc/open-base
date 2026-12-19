@@ -1,17 +1,22 @@
 import { openPrincipalSecrets } from "@/contexts/system/identity/interface/operations/open-principal-secrets"
 import { openSystemHumanOperationAuthorization } from "@/contexts/system/authorization/interface/operations/open-system-human-operation-authorization"
 import { prepareSystemReadAuthorization } from "@/contexts/system/authorization/interface/operations/prepare-system-read-authorization"
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import type { SystemReadAuthentication } from "@/contexts/system/identity/domain/definitions/system-read-authentication.definition"
 
 type Context = SystemD1Context
-const stepUpSql = `WITH evaluation AS (
-  SELECT max(?3, CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)) AS at
+type StepUp = Readonly<{ accountId: string; tokenHash: string; now: number }>
+function stepUpSql(p: StepUp) {
+  return sql`WITH evaluation AS (
+  SELECT max(${p.now}, CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)) AS at
 ) SELECT EXISTS (
-  SELECT 1 FROM system_step_up_grants WHERE account_id=?1 AND token_hash=?2
+  SELECT 1 FROM system_step_up_grants WHERE account_id=${p.accountId} AND token_hash=${p.tokenHash}
     AND issued_at <= (SELECT at FROM evaluation) AND expires_at > (SELECT at FROM evaluation)
     AND revoked_at IS NULL AND last_used_at IS NOT NULL AND last_used_at <= (SELECT at FROM evaluation)
 ) AS accepted`
+}
 
 /** 書込み停止の技術権限を人の現在の認証へ束縛し、再認証もDB確定時に再検査する。 */
 export class PrepareRecordSourceFreezeAuthorizationAdapter {
@@ -55,15 +60,20 @@ export class PrepareRecordSourceFreezeAuthorizationAdapter {
       const hash = await openPrincipalSecrets().hashRawSecret(input.stepUpToken)
       if (hash instanceof Error) return hash
       try {
-        const parameters = [authentication.accountId, hash, input.now.getTime()]
-        const accepted = await this.c.env.DB.prepare(stepUpSql)
-          .bind(...parameters)
-          .first<number>("accepted")
+        const parameters = {
+          accountId: authentication.accountId,
+          tokenHash: hash,
+          now: input.now.getTime(),
+        }
+        const accepted = await toD1Statement(this.c.env.DB, stepUpSql(parameters)).first<number>(
+          "accepted",
+        )
         if (accepted !== 1) return "forbidden"
         assertions.push(
-          this.c.env.DB.prepare(`SELECT CASE WHEN (${stepUpSql})=1 THEN 1
-          ELSE json_extract('{}','record_source_freeze_authorization_changed') END`).bind(
-            ...parameters,
+          toD1Statement(
+            this.c.env.DB,
+            sql`SELECT CASE WHEN (${stepUpSql(parameters)})=1 THEN 1
+          ELSE json_extract('{}','record_source_freeze_authorization_changed') END`,
           ),
         )
       } catch (cause) {

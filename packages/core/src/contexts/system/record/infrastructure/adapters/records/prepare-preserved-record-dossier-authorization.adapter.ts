@@ -1,6 +1,8 @@
 import { openSystemHumanOperationAuthorization } from "@/contexts/system/authorization/interface/operations/open-system-human-operation-authorization"
 import { prepareSystemReadAuthorization } from "@/contexts/system/authorization/interface/operations/prepare-system-read-authorization"
 import { openSystemAuditDisclosureRead } from "@/contexts/system/audit/interface/operations/open-system-audit-disclosure-read"
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import type { SystemReadAuthentication } from "@/contexts/system/identity/domain/definitions/system-read-authentication.definition"
 import { PreservedRecordDisclosureDeniedError } from "@/contexts/system/record/domain/errors"
@@ -63,19 +65,19 @@ export class PreparePreservedRecordDossierAuthorizationAdapter {
           ...assertions,
           ...human.assertions,
           ...audit.assertions,
-          this.c.env.DB.prepare(`WITH evaluation AS (
-            SELECT max(?2, CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER)) AS at
+          toD1Statement(
+            this.c.env.DB,
+            sql`WITH evaluation AS (
+            SELECT max(${now.getTime()}, CAST(round((julianday('now') - 2440587.5) * 86400000) AS INTEGER)) AS at
           ) SELECT CASE WHEN NOT EXISTS (
             SELECT 1 FROM system_audit_disclosure_policy_revisions p
             JOIN system_audit_events a ON a.event_id = p.audit_event_id
-            WHERE p.scope IN ('*', ?1) AND p.revision = (
+            WHERE p.scope IN ('*', ${authentication.accountId}) AND p.revision = (
               SELECT MAX(revision) FROM system_audit_disclosure_policy_revisions latest WHERE latest.scope = p.scope
             ) AND json_extract(a.after_json, '$.enabled') = 1
               AND json_extract(a.after_json, '$.expiresAt') IS NOT NULL
               AND round((julianday(json_extract(a.after_json, '$.expiresAt')) - 2440587.5) * 86400000) <= (SELECT at FROM evaluation)
-          ) THEN 1 ELSE json_extract('{}', 'record_dossier_audit_disclosure_expired') END`).bind(
-            authentication.accountId,
-            now.getTime(),
+          ) THEN 1 ELSE json_extract('{}', 'record_dossier_audit_disclosure_expired') END`,
           ),
         ]
       },

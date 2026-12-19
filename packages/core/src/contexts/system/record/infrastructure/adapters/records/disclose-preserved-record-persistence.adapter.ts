@@ -1,3 +1,5 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
 import { prepareAttachmentContentReadGuard } from "@/contexts/system/attachment/interface/operations/prepare-attachment-content-read-guard"
 import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
@@ -46,24 +48,20 @@ export class DisclosePreservedRecordPersistenceAdapter {
       input.request,
     )
     if (guards instanceof Error) return guards
-    const timed = this.c.env.DB.prepare(`WITH evaluation AS (
-      SELECT max(?1,CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)) AS at
+    const timed = toD1Statement(
+      this.c.env.DB,
+      sql`WITH evaluation AS (
+      SELECT max(${input.at.getTime()},CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)) AS at
     ) SELECT CASE WHEN EXISTS (
       SELECT 1 FROM system_record_disclosure_policies p, json_each(p.snapshot_json,'$.grants') g
-      WHERE p.id=?2 AND p.revision=?3 AND json_extract(p.snapshot_json,'$.status')='active'
+      WHERE p.id=${input.policy.snapshot.id} AND p.revision=${input.policy.snapshot.revision} AND json_extract(p.snapshot_json,'$.status')='active'
         AND round((julianday(json_extract(p.snapshot_json,'$.publishedAt'))-2440587.5)*86400000) <= (SELECT at FROM evaluation)
-        AND json_extract(g.value,'$.accountId')=?4
-        AND EXISTS(SELECT 1 FROM json_each(g.value,'$.actions') a WHERE a.value=?5)
-        AND EXISTS(SELECT 1 FROM json_each(g.value,'$.purposes') u WHERE u.value=?6)
+        AND json_extract(g.value,'$.accountId')=${request.data.accountId}
+        AND EXISTS(SELECT 1 FROM json_each(g.value,'$.actions') a WHERE a.value=${request.data.action})
+        AND EXISTS(SELECT 1 FROM json_each(g.value,'$.purposes') u WHERE u.value=${request.data.purpose})
         AND round((julianday(json_extract(g.value,'$.validFrom'))-2440587.5)*86400000) <= (SELECT at FROM evaluation)
         AND (json_type(g.value,'$.validUntil')='null' OR round((julianday(json_extract(g.value,'$.validUntil'))-2440587.5)*86400000) > (SELECT at FROM evaluation))
-    ) THEN 1 ELSE json_extract('{}','record_disclosure_period_changed') END`).bind(
-      input.at.getTime(),
-      input.policy.snapshot.id,
-      input.policy.snapshot.revision,
-      request.data.accountId,
-      request.data.action,
-      request.data.purpose,
+    ) THEN 1 ELSE json_extract('{}','record_disclosure_period_changed') END`,
     )
     return Object.freeze([
       ...guards,

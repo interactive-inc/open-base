@@ -1,3 +1,5 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 import { type ExecutionAuthorizationSnapshot } from "@/contexts/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
 import { type AttachmentPreservationSnapshot } from "@/contexts/system/attachment/domain/policies/restore-attachment-preservation-snapshot.policy"
 import { openAuthorizedExecution } from "@/contexts/system/workflow/interface/operations/open-authorized-execution"
@@ -57,20 +59,16 @@ export class FinalizePreservedRecordPersistenceAdapter {
     try {
       const batches = await this.c.env.DB.batch([
         ...this.c.assertions,
-        this.c.env.DB.prepare(`SELECT CASE WHEN EXISTS (
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN EXISTS (
           SELECT 1 FROM system_execution_authorizations a JOIN system_cases c ON c.id = a.case_id
-          WHERE a.id = ?1 AND a.case_id = ?2 AND a.proposal_digest = ?3
-            AND a.granted_to_account_id = ?4 AND a.operation_key = 'system.record.preserve'
-            AND a.used_at = ?5 AND c.status = 'executed' AND c.proposal_digest = a.proposal_digest
+          WHERE a.id = ${this.c.authorization.id} AND a.case_id = ${this.c.authorization.caseId} AND a.proposal_digest = ${proposal.props.digest.toString()}
+            AND a.granted_to_account_id = ${proposal.props.actorAccountId} AND a.operation_key = 'system.record.preserve'
+            AND a.used_at = ${Date.parse(existing.snapshot.finalizedAt)} AND c.status = 'executed' AND c.proposal_digest = a.proposal_digest
             AND c.subject_context = 'system' AND c.subject_kind = 'record-preservation'
-            AND c.subject_id = ?6 AND c.subject_version = '1'
-        ) THEN 1 ELSE json_extract('', '$') END`).bind(
-          this.c.authorization.id,
-          this.c.authorization.caseId,
-          proposal.props.digest.toString(),
-          proposal.props.actorAccountId,
-          Date.parse(existing.snapshot.finalizedAt),
-          existing.snapshot.id,
+            AND c.subject_id = ${existing.snapshot.id} AND c.subject_version = '1'
+        ) THEN 1 ELSE json_extract('', '$') END`,
         ),
       ])
       if (
@@ -132,25 +130,27 @@ export class FinalizePreservedRecordPersistenceAdapter {
       operationStatements: [
         this.currentExecutionGuard(record.finalizedAt),
         ...this.c.executionGuards,
-        this.c.env.DB.prepare(`SELECT CASE WHEN EXISTS (
-          SELECT 1 FROM system_cases WHERE id = ?1
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN EXISTS (
+          SELECT 1 FROM system_cases WHERE id = ${this.c.authorization.caseId}
             AND subject_context = 'system' AND subject_kind = 'record-preservation'
-            AND subject_id = ?2 AND subject_version = '1'
-        ) THEN 1 ELSE json_extract('', '$') END`).bind(this.c.authorization.caseId, record.id),
+            AND subject_id = ${record.id} AND subject_version = '1'
+        ) THEN 1 ELSE json_extract('', '$') END`,
+        ),
         ...this.prepareWrite(input),
         this.currentExecutionGuard(record.finalizedAt),
       ],
     })
   }
   private currentExecutionGuard(finalizedAt: string): D1PreparedStatement {
-    return this.c.env.DB.prepare(`WITH evaluation AS (
+    return toD1Statement(
+      this.c.env.DB,
+      sql`WITH evaluation AS (
       SELECT CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER) AS at
     ) SELECT CASE WHEN EXISTS (
-      SELECT 1 FROM evaluation WHERE at >= ?1 AND at < ?2 AND at >= ?3
-    ) THEN 1 ELSE json_extract('', '$') END`).bind(
-      this.c.authorization.grantedAt.getTime(),
-      this.c.authorization.expiresAt.getTime(),
-      Date.parse(finalizedAt),
+      SELECT 1 FROM evaluation WHERE at >= ${this.c.authorization.grantedAt.getTime()} AND at < ${this.c.authorization.expiresAt.getTime()} AND at >= ${Date.parse(finalizedAt)}
+    ) THEN 1 ELSE json_extract('', '$') END`,
     )
   }
 }

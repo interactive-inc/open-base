@@ -1,3 +1,5 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 import { type ExecutionAuthorizationSnapshot } from "@/contexts/system/workflow/domain/policies/restore-execution-authorization-snapshot.policy"
 import { openAuthorizedExecution } from "@/contexts/system/workflow/interface/operations/open-authorized-execution"
 import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
@@ -36,11 +38,11 @@ export class RecordSourceRetirementRepository {
       return new Error("record retirement execution authority differs")
     const audit = input.retirement.audit()
     if (audit instanceof Error) return audit
-    const executionWindow = this.c.env.DB.prepare(`SELECT CASE WHEN
-          max(?1, CAST(round((julianday('now')-2440587.5)*86400000) AS INTEGER)) < ?2
-          THEN 1 ELSE json_extract('{}','record_retirement_authorization_expired') END`).bind(
-      authorization.grantedAt.getTime(),
-      authorization.expiresAt.getTime(),
+    const executionWindow = toD1Statement(
+      this.c.env.DB,
+      sql`SELECT CASE WHEN
+          max(${authorization.grantedAt.getTime()}, CAST(round((julianday('now')-2440587.5)*86400000) AS INTEGER)) < ${authorization.expiresAt.getTime()}
+          THEN 1 ELSE json_extract('{}','record_retirement_authorization_expired') END`,
     )
     return openAuthorizedExecution(this.c).execute({
       authorization,
@@ -49,18 +51,11 @@ export class RecordSourceRetirementRepository {
       operationStatements: [...this.c.assertions, ...input.executionGuards, executionWindow],
       completionStatements: [
         ...openAuditWriter(this.c).prepareAppend(audit),
-        this.c.env.DB.prepare(`INSERT INTO system_record_source_retirements
+        toD1Statement(
+          this.c.env.DB,
+          sql`INSERT INTO system_record_source_retirements
           (id,freeze_id,plan_id,terminal_receipt_id,proposal_id,case_id,execution_authorization_id,audit_event_id,snapshot_json)
-          VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)`).bind(
-          snapshot.id,
-          snapshot.freezeId,
-          snapshot.planId,
-          snapshot.terminalReceiptId,
-          snapshot.proposalId,
-          snapshot.caseId,
-          snapshot.executionAuthorizationId,
-          snapshot.auditEventId,
-          JSON.stringify(snapshot),
+          VALUES (${snapshot.id},${snapshot.freezeId},${snapshot.planId},${snapshot.terminalReceiptId},${snapshot.proposalId},${snapshot.caseId},${snapshot.executionAuthorizationId},${snapshot.auditEventId},${JSON.stringify(snapshot)})`,
         ),
         ...this.c.assertions,
         executionWindow,
@@ -74,9 +69,10 @@ export class RecordSourceRetirementRepository {
     try {
       const statements = [
         ...this.c.assertions,
-        this.c.env.DB.prepare(
-          "SELECT snapshot_json FROM system_record_source_retirements WHERE freeze_id=?1",
-        ).bind(freezeId),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT snapshot_json FROM system_record_source_retirements WHERE freeze_id=${freezeId}`,
+        ),
         ...this.c.assertions,
       ]
       const results = await this.c.env.DB.batch<{ snapshot_json: string }>(statements)

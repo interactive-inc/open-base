@@ -1,4 +1,6 @@
 import { openAttachmentPreservation } from "@/contexts/system/attachment/interface/operations/open-attachment-preservation"
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import type { PreservedRecordEntity } from "@/contexts/system/record/domain/entities/preserved-record.entity"
 
@@ -22,24 +24,18 @@ export class PreparePreservedRecordRetentionGuardAdapter {
     const value = preservation.snapshot
     if (value.retainUntil !== null && Date.parse(value.retainUntil) <= at.getTime())
       return new Error("approved record retention expired")
-    const guard = this.c.env.DB.prepare(`WITH evaluation AS (
-      SELECT max(?1,CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)) AS at
+    const retainUntil = value.retainUntil === null ? null : Date.parse(value.retainUntil)
+    const guard = toD1Statement(
+      this.c.env.DB,
+      sql`WITH evaluation AS (
+      SELECT max(${at.getTime()},CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)) AS at
     ) SELECT CASE WHEN EXISTS (
-      SELECT 1 FROM system_attachment_preservations WHERE id=?2 AND attachment_id=?3
-        AND plaintext_sha256=?4 AND created_audit_event_id=?5 AND created_by_account_id=?6 AND created_at=?7
-        AND kind=?8 AND retain_until IS ?9 AND revision=1 AND released_at IS NULL
+      SELECT 1 FROM system_attachment_preservations WHERE id=${value.id} AND attachment_id=${value.attachmentId}
+        AND plaintext_sha256=${value.sha256} AND created_audit_event_id=${value.auditEventId} AND created_by_account_id=${value.actorAccountId} AND created_at=${Date.parse(value.createdAt)}
+        AND kind=${value.kind} AND retain_until IS ${retainUntil} AND revision=1 AND released_at IS NULL
         AND created_at <= (SELECT at FROM evaluation)
         AND (kind='hold' OR retain_until > (SELECT at FROM evaluation))
-    ) THEN 1 ELSE json_extract('{}','record_retention_changed') END`).bind(
-      at.getTime(),
-      value.id,
-      value.attachmentId,
-      value.sha256,
-      value.auditEventId,
-      value.actorAccountId,
-      Date.parse(value.createdAt),
-      value.kind,
-      value.retainUntil === null ? null : Date.parse(value.retainUntil),
+    ) THEN 1 ELSE json_extract('{}','record_retention_changed') END`,
     )
     try {
       const statements = [...this.c.assertions, guard]

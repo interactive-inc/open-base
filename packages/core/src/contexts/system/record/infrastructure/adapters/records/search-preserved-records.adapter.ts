@@ -1,4 +1,6 @@
 import type { z } from "zod"
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import type { preservedRecordSearchSchema } from "@/contexts/system/record/domain/schemas/records/preserved-record-search.schema"
 import { PreservedRecordEntity } from "@/contexts/system/record/domain/entities/preserved-record.entity"
@@ -15,7 +17,9 @@ export class SearchPreservedRecordsAdapter {
 
   async findCandidates(search: Search, after: string | null) {
     if (this.c.assertions.length === 0) return new Error("record authorization is required")
-    const query = this.c.env.DB.prepare(`
+    const query = toD1Statement(
+      this.c.env.DB,
+      sql`
       SELECT r.id, r.snapshot_json AS record_json, p.snapshot_json AS policy_json
       FROM system_preserved_records r
       JOIN system_record_disclosure_policies p ON p.id = r.disclosure_policy_id AND p.record_id = r.id
@@ -23,28 +27,20 @@ export class SearchPreservedRecordsAdapter {
         SELECT 1 FROM system_record_disclosure_policies newer
         WHERE newer.id = p.id AND newer.revision > p.revision
       )
-      AND (?1 IS NULL OR r.id > ?1)
-      AND (?2 IS NULL OR json_extract(r.snapshot_json, '$.source.sourceNamespace') = ?2)
-      AND (?3 IS NULL OR json_extract(r.snapshot_json, '$.source.ownerContext') = ?3)
-      AND (?4 IS NULL OR json_extract(r.snapshot_json, '$.source.recordKind') = ?4)
-      AND (?5 IS NULL OR json_extract(r.snapshot_json, '$.source.recordId') = ?5)
+      AND (${after} IS NULL OR r.id > ${after})
+      AND (${search.sourceNamespace} IS NULL OR json_extract(r.snapshot_json, '$.source.sourceNamespace') = ${search.sourceNamespace})
+      AND (${search.ownerContext} IS NULL OR json_extract(r.snapshot_json, '$.source.ownerContext') = ${search.ownerContext})
+      AND (${search.recordKind} IS NULL OR json_extract(r.snapshot_json, '$.source.recordKind') = ${search.recordKind})
+      AND (${search.sourceRecordId} IS NULL OR json_extract(r.snapshot_json, '$.source.recordId') = ${search.sourceRecordId})
       AND json_extract(p.snapshot_json, '$.status') = 'active'
       AND EXISTS (
         SELECT 1 FROM json_each(p.snapshot_json, '$.grants') grant_entry
-        WHERE json_extract(grant_entry.value, '$.accountId') = ?6
-        AND EXISTS (SELECT 1 FROM json_each(grant_entry.value, '$.actions') a WHERE a.value = ?7)
-        AND EXISTS (SELECT 1 FROM json_each(grant_entry.value, '$.purposes') purpose WHERE purpose.value = ?8)
+        WHERE json_extract(grant_entry.value, '$.accountId') = ${search.accountId}
+        AND EXISTS (SELECT 1 FROM json_each(grant_entry.value, '$.actions') a WHERE a.value = ${search.action})
+        AND EXISTS (SELECT 1 FROM json_each(grant_entry.value, '$.purposes') purpose WHERE purpose.value = ${search.purpose})
       )
       ORDER BY r.id ASC LIMIT 51
-    `).bind(
-      after,
-      search.sourceNamespace,
-      search.ownerContext,
-      search.recordKind,
-      search.sourceRecordId,
-      search.accountId,
-      search.action,
-      search.purpose,
+    `,
     )
     try {
       const statements = [...this.c.assertions, query]

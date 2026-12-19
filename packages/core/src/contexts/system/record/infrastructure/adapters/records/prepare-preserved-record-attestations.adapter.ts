@@ -2,17 +2,21 @@ import {
   restoreHumanAttestationSnapshot,
   type HumanAttestationSnapshot,
 } from "@/contexts/system/workflow/domain/policies/restore-human-attestation-snapshot.policy"
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import { z } from "zod"
 
 type Context = SystemD1Context
-const snapshotSql = `SELECT json_group_array(json_object(
+function snapshotSql(caseId: string) {
+  return sql`SELECT json_group_array(json_object(
   'id',id,'caseId',case_id,'taskKey',task_key,'round',round,
   'actorAccountId',actor_account_id,'representedAccountId',represented_account_id,
   'delegationId',delegation_id,'action',action,'proposalDigest',proposal_digest,
   'comment',comment,'decidedAt',decided_at)) AS snapshot FROM (
-  SELECT * FROM system_human_attestations WHERE case_id=?1 ORDER BY decided_at,id
+  SELECT * FROM system_human_attestations WHERE case_id=${caseId} ORDER BY decided_at,id
 )`
+}
 const rowsSchema = z.array(z.object({ decidedAt: z.number().int() }).passthrough())
 
 /** 判断対象のdigestを含む承認証明を復元し、出力までの全項目の変更を検出する。 */
@@ -23,9 +27,9 @@ export class PreparePreservedRecordAttestationsAdapter {
 
   async prepare(input: Readonly<{ caseId: string; proposalDigest: string }>) {
     try {
-      const snapshot = await this.c.env.DB.prepare(snapshotSql)
-        .bind(input.caseId)
-        .first<string>("snapshot")
+      const snapshot = await toD1Statement(this.c.env.DB, snapshotSql(input.caseId)).first<string>(
+        "snapshot",
+      )
       if (snapshot === null) return new Error("record attestations are unavailable")
       const rows = rowsSchema.safeParse(JSON.parse(snapshot))
       if (!rows.success) return new Error("record attestations are invalid")
@@ -56,11 +60,11 @@ export class PreparePreservedRecordAttestationsAdapter {
             decidedAt: attestation.decidedAt,
           })),
         ),
-        guard: this.c.env.DB.prepare(`SELECT CASE WHEN EXISTS (
-          SELECT 1 FROM (${snapshotSql}) current WHERE current.snapshot=?2
-        ) THEN 1 ELSE json_extract('{}','record_attestations_changed') END`).bind(
-          input.caseId,
-          snapshot,
+        guard: toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN EXISTS (
+          SELECT 1 FROM (${snapshotSql(input.caseId)}) current WHERE current.snapshot=${snapshot}
+        ) THEN 1 ELSE json_extract('{}','record_attestations_changed') END`,
         ),
       })
     } catch (cause) {

@@ -1,3 +1,5 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import { RecordRetirementVerificationReceiptEntity } from "@/contexts/system/record/domain/entities/record-retirement-verification-receipt.entity"
@@ -21,15 +23,10 @@ export class RecordRetirementVerificationReceiptRepository {
       const statements = [
         ...this.c.assertions,
         ...openAuditWriter(this.c).prepareAppend(audit),
-        this.c.env.DB.prepare(`INSERT INTO system_record_retirement_receipts
-          (id,plan_id,ordinal,digest,coverage_page_id,audit_event_id,snapshot_json) VALUES (?1,?2,?3,?4,?5,?6,?7)`).bind(
-          receipt.snapshot.id,
-          receipt.snapshot.planId,
-          receipt.snapshot.ordinal,
-          receipt.digest,
-          receipt.snapshot.coveragePageId,
-          receipt.snapshot.auditEventId,
-          JSON.stringify(receipt.snapshot),
+        toD1Statement(
+          this.c.env.DB,
+          sql`INSERT INTO system_record_retirement_receipts
+          (id,plan_id,ordinal,digest,coverage_page_id,audit_event_id,snapshot_json) VALUES (${receipt.snapshot.id},${receipt.snapshot.planId},${receipt.snapshot.ordinal},${receipt.digest},${receipt.snapshot.coveragePageId},${receipt.snapshot.auditEventId},${JSON.stringify(receipt.snapshot)})`,
         ),
         ...this.c.assertions,
       ]
@@ -46,17 +43,19 @@ export class RecordRetirementVerificationReceiptRepository {
 
   find(id: string) {
     return this.read(
-      this.c.env.DB.prepare(
-        "SELECT snapshot_json,digest FROM system_record_retirement_receipts WHERE id=?1",
-      ).bind(id),
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT snapshot_json,digest FROM system_record_retirement_receipts WHERE id=${id}`,
+      ),
     )
   }
 
   findLatest(planId: string) {
     return this.read(
-      this.c.env.DB.prepare(
-        "SELECT snapshot_json,digest FROM system_record_retirement_receipts WHERE plan_id=?1 ORDER BY ordinal DESC LIMIT 1",
-      ).bind(planId),
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT snapshot_json,digest FROM system_record_retirement_receipts WHERE plan_id=${planId} ORDER BY ordinal DESC LIMIT 1`,
+      ),
     )
   }
 

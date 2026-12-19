@@ -1,3 +1,5 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 import { prepareLinkRecordAttachment } from "@/database/statements/system/attachment/record-attachment"
 import {
   restoreAttachmentPreservationSnapshot,
@@ -29,40 +31,38 @@ export class PreservedRecordRepository {
     const db = this.c.env.DB
     return [
       ...this.c.assertions,
-      prepareLinkRecordAttachment(db).bind(
-        Date.parse(value.finalizedAt),
-        value.attachmentId,
-        value.actorAccountId,
-        value.attachmentDigest,
-        verifiedAttachment.id,
-        verifiedAttachment.ownerAccountId,
-        verifiedAttachment.objectKey,
-        verifiedAttachment.fileName,
-        verifiedAttachment.contentType,
-        verifiedAttachment.byteSize,
-        verifiedAttachment.plaintextSha256,
-        verifiedAttachment.wrappedDek,
-        verifiedAttachment.wrappedDekIv,
-        verifiedAttachment.contentIv,
-        verifiedAttachment.kekVersion,
-        verifiedAttachment.createdAt.getTime(),
-        verifiedAttachment.status,
+      toD1Statement(
+        db,
+        prepareLinkRecordAttachment({
+          linkedAt: Date.parse(value.finalizedAt),
+          attachmentId: value.attachmentId,
+          ownerAccountId: value.actorAccountId,
+          plaintextSha256: value.attachmentDigest,
+          verified: {
+            id: verifiedAttachment.id,
+            ownerAccountId: verifiedAttachment.ownerAccountId,
+            objectKey: verifiedAttachment.objectKey,
+            fileName: verifiedAttachment.fileName,
+            contentType: verifiedAttachment.contentType,
+            byteSize: verifiedAttachment.byteSize,
+            plaintextSha256: verifiedAttachment.plaintextSha256,
+            wrappedDek: verifiedAttachment.wrappedDek,
+            wrappedDekIv: verifiedAttachment.wrappedDekIv,
+            contentIv: verifiedAttachment.contentIv,
+            kekVersion: verifiedAttachment.kekVersion,
+            createdAt: verifiedAttachment.createdAt.getTime(),
+            status: verifiedAttachment.status,
+          },
+        }),
       ),
       abortWhenPreviousStatementChangedNoRows(db),
       ...openAuditWriter(this.c).prepareAppend(audit),
-      db
-        .prepare(`INSERT INTO system_preserved_records
+      toD1Statement(
+        db,
+        sql`INSERT INTO system_preserved_records
         (id, attachment_id, preservation_id, disclosure_policy_id, disclosure_policy_revision, audit_event_id, snapshot_json)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`)
-        .bind(
-          value.id,
-          value.attachmentId,
-          value.preservationId,
-          value.disclosurePolicyId,
-          value.disclosurePolicyRevision,
-          value.auditEventId,
-          JSON.stringify(value),
-        ),
+        VALUES (${value.id}, ${value.attachmentId}, ${value.preservationId}, ${value.disclosurePolicyId}, ${value.disclosurePolicyRevision}, ${value.auditEventId}, ${JSON.stringify(value)})`,
+      ),
       abortWhenPreviousStatementChangedNoRows(db),
     ]
   }
@@ -88,13 +88,16 @@ export class PreservedRecordRepository {
     try {
       const statements = [
         ...this.c.assertions,
-        this.c.env.DB.prepare(`SELECT r.snapshot_json,
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT r.snapshot_json,
         p.snapshot_json AS disclosure_json, a.after_json AS preservation_json
         FROM system_preserved_records r
         LEFT JOIN system_record_disclosure_policies p ON p.id = r.disclosure_policy_id AND p.revision = r.disclosure_policy_revision
         LEFT JOIN system_attachment_preservations h ON h.id = r.preservation_id
         LEFT JOIN system_audit_events a ON a.event_id = h.created_audit_event_id
-        WHERE r.id = ?1`).bind(requestedProposal.props.recordId),
+        WHERE r.id = ${requestedProposal.props.recordId}`,
+        ),
       ]
       const batch = await this.c.env.DB.batch<{
         snapshot_json: string
@@ -138,9 +141,10 @@ export class PreservedRecordRepository {
     try {
       const statements = [
         ...this.c.assertions,
-        this.c.env.DB.prepare(
-          "SELECT snapshot_json FROM system_preserved_records WHERE id = ?1",
-        ).bind(id),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT snapshot_json FROM system_preserved_records WHERE id = ${id}`,
+        ),
       ]
       const batch = await this.c.env.DB.batch<{ snapshot_json: string }>(statements)
       if (batch.length !== statements.length || batch.some((result) => !result.success))

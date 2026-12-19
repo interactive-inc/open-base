@@ -2,6 +2,8 @@ import { openTaskApprovalGuard } from "@/contexts/system/workflow/interface/oper
 import { openAttachmentKekFingerprint } from "@/contexts/system/attachment/interface/operations/open-attachment-kek-fingerprint"
 import { type SystemTaskApprovalTarget } from "@/contexts/system/workflow/interface/ports/task-approval"
 import { z } from "zod"
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import { PrepareRecordRetirementCoverageAdapter } from "@/contexts/system/record/infrastructure/adapters/records/prepare-record-retirement-coverage.adapter"
 
@@ -24,9 +26,12 @@ export class PrepareRecordRetirementStorageKeysAdapter {
     try {
       const statements = [
         ...coverage.assertions,
-        this.c.env.DB.prepare(`SELECT DISTINCT json_extract(key.value,'$.version') AS version
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT DISTINCT json_extract(key.value,'$.version') AS version
         FROM system_record_retirement_receipts receipt, json_each(receipt.snapshot_json,'$.storageKeys') key
-        WHERE receipt.plan_id=?1 ORDER BY version`).bind(coverage.planId),
+        WHERE receipt.plan_id=${coverage.planId} ORDER BY version`,
+        ),
         ...coverage.assertions,
       ]
       const results = await this.c.env.DB.batch(statements)

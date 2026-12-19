@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import { proposalDigestSchema } from "@/contexts/system/workflow/domain/schemas/workflow/system-case-reference.schema"
 import { z } from "zod"
@@ -23,12 +25,14 @@ const taskSchema = z
     closedAt: dateSchema,
   })
   .strict()
-const snapshotSql = `SELECT json_group_array(json_object(
+function snapshotSql(caseId: string) {
+  return sql`SELECT json_group_array(json_object(
   'key',task_key,'round',round,'proposalDigest',proposal_digest,
   'requiredApprovals',required_approvals,'requiredParticipants',required_participants,
   'negativeDecisionRule',negative_decision_rule,'delegationPolicy',delegation_policy,
   'returnPolicy',return_policy,'openedAt',opened_at,'dueAt',due_at,'outcome',outcome,'closedAt',closed_at
-)) AS snapshot FROM (SELECT * FROM system_decision_tasks WHERE case_id=?1 ORDER BY opened_at,round,task_key)`
+)) AS snapshot FROM (SELECT * FROM system_decision_tasks WHERE case_id=${caseId} ORDER BY opened_at,round,task_key)`
+}
 
 /** 確定案件の全判断回と判断条件を復元し、人数や規則だけの変更も検出する。 */
 export class PreparePreservedRecordTasksAdapter {
@@ -38,9 +42,9 @@ export class PreparePreservedRecordTasksAdapter {
 
   async prepare(input: Readonly<{ caseId: string; proposalDigest: string; executedAt: string }>) {
     try {
-      const snapshot = await this.c.env.DB.prepare(snapshotSql)
-        .bind(input.caseId)
-        .first<string>("snapshot")
+      const snapshot = await toD1Statement(this.c.env.DB, snapshotSql(input.caseId)).first<string>(
+        "snapshot",
+      )
       if (snapshot === null) return new Error("record task history is unavailable")
       const parsed = z.array(taskSchema).min(1).safeParse(JSON.parse(snapshot))
       if (!parsed.success) return new Error("record task history is invalid")
@@ -55,11 +59,11 @@ export class PreparePreservedRecordTasksAdapter {
       }
       return Object.freeze({
         tasks: Object.freeze(parsed.data),
-        guard: this.c.env.DB.prepare(`SELECT CASE WHEN EXISTS (
-          SELECT 1 FROM (${snapshotSql}) current WHERE current.snapshot=?2
-        ) THEN 1 ELSE json_extract('{}','record_task_history_changed') END`).bind(
-          input.caseId,
-          snapshot,
+        guard: toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN EXISTS (
+          SELECT 1 FROM (${snapshotSql(input.caseId)}) current WHERE current.snapshot=${snapshot}
+        ) THEN 1 ELSE json_extract('{}','record_task_history_changed') END`,
         ),
       })
     } catch (cause) {

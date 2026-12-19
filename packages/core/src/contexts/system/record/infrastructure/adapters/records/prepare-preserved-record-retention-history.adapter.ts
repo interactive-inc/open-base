@@ -1,13 +1,17 @@
 import { type AttachmentPreservationSnapshot } from "@/contexts/system/attachment/domain/policies/restore-attachment-preservation-snapshot.policy"
 import { openAttachmentPreservation } from "@/contexts/system/attachment/interface/operations/open-attachment-preservation"
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import type { PreservedRecordEntity } from "@/contexts/system/record/domain/entities/preserved-record.entity"
 
 type Context = SystemD1Context & Readonly<{ assertions: ReadonlyArray<D1PreparedStatement> }>
-const snapshotSql = `SELECT json_group_array(json_array(id, attachment_id, plaintext_sha256,
+function snapshotSql(attachmentId: string) {
+  return sql`SELECT json_group_array(json_array(id, attachment_id, plaintext_sha256,
   kind, retain_until, reason, created_by_account_id, created_at, created_audit_event_id, revision,
   release_operation_id, released_by_account_id, released_at, release_reason, release_audit_event_id)) AS snapshot
-  FROM (SELECT * FROM system_attachment_preservations WHERE attachment_id = ?1 ORDER BY id)`
+  FROM (SELECT * FROM system_attachment_preservations WHERE attachment_id = ${attachmentId} ORDER BY id)`
+}
 
 /** 同じ原文への全保全・解除を取得し、取得中の追加や解除を最終transactionで検知する。 */
 export class PreparePreservedRecordRetentionHistoryAdapter {
@@ -22,7 +26,7 @@ export class PreparePreservedRecordRetentionHistoryAdapter {
       const attachmentId = record.snapshot.attachmentId
       const batches = await this.c.env.DB.batch<{ snapshot: string }>([
         ...this.c.assertions,
-        this.c.env.DB.prepare(snapshotSql).bind(attachmentId),
+        toD1Statement(this.c.env.DB, snapshotSql(attachmentId)),
       ])
       if (
         batches.length !== this.c.assertions.length + 1 ||
@@ -62,11 +66,11 @@ export class PreparePreservedRecordRetentionHistoryAdapter {
       // 人の現在の保全参照資格を再検査し、開示監査と同じtransactionでguardを実行してから返す。
       return Object.freeze({
         preservations: Object.freeze(preservations.map((preservation) => preservation.snapshot)),
-        guard: this.c.env.DB.prepare(`SELECT CASE WHEN EXISTS (
-          SELECT 1 FROM (${snapshotSql}) current WHERE current.snapshot = ?2
-        ) THEN 1 ELSE json_extract('{}', 'record_retention_history_changed') END`).bind(
-          attachmentId,
-          snapshot,
+        guard: toD1Statement(
+          this.c.env.DB,
+          sql`SELECT CASE WHEN EXISTS (
+          SELECT 1 FROM (${snapshotSql(attachmentId)}) current WHERE current.snapshot = ${snapshot}
+        ) THEN 1 ELSE json_extract('{}', 'record_retention_history_changed') END`,
         ),
       })
     } catch (cause) {

@@ -1,3 +1,5 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 import { openTaskApprovalGuard } from "@/contexts/system/workflow/interface/operations/open-task-approval-guard"
 import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
 import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
@@ -21,9 +23,10 @@ export class RecordSourceFreezeRepository {
     try {
       const statements = [
         ...this.c.assertions,
-        this.c.env.DB.prepare(
-          "SELECT snapshot_json FROM system_record_source_freezes WHERE id=?1",
-        ).bind(id),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT snapshot_json FROM system_record_source_freezes WHERE id=${id}`,
+        ),
         ...this.c.assertions,
       ]
       const results = await this.c.env.DB.batch<{ snapshot_json: string }>(statements)
@@ -71,36 +74,25 @@ export class RecordSourceFreezeRepository {
     const db = this.c.env.DB
     const mutation =
       previous === null
-        ? db
-            .prepare(`INSERT INTO system_record_source_freezes
+        ? toD1Statement(
+            db,
+            sql`INSERT INTO system_record_source_freezes
           (id,source_namespace,owner_context,revision,created_audit_event_id,release_audit_event_id,snapshot_json)
-          VALUES (?1,?2,?3,?4,?5,?6,?7)`)
-            .bind(
-              value.id,
-              value.sourceNamespace,
-              value.ownerContext,
-              value.revision,
-              value.auditEventId,
-              value.release?.auditEventId ?? null,
-              JSON.stringify(value),
-            )
-        : db
-            .prepare(`UPDATE system_record_source_freezes SET revision=?1,release_audit_event_id=?2,snapshot_json=?3
-          WHERE id=?4 AND snapshot_json IS ?5`)
-            .bind(
-              value.revision,
-              value.release?.auditEventId ?? null,
-              JSON.stringify(value),
-              value.id,
-              JSON.stringify(previous.snapshot),
-            )
+          VALUES (${value.id},${value.sourceNamespace},${value.ownerContext},${value.revision},${value.auditEventId},${value.release?.auditEventId ?? null},${JSON.stringify(value)})`,
+          )
+        : toD1Statement(
+            db,
+            sql`UPDATE system_record_source_freezes SET revision=${value.revision},release_audit_event_id=${value.release?.auditEventId ?? null},snapshot_json=${JSON.stringify(value)}
+          WHERE id=${value.id} AND snapshot_json IS ${JSON.stringify(previous.snapshot)}`,
+          )
     try {
       const statements = [
         ...this.c.assertions,
         ...openAuditWriter(this.c).prepareAppend(audit),
         mutation,
-        db.prepare(
-          "SELECT CASE WHEN changes()=1 THEN 1 ELSE json_extract('{}','record_source_freeze_conflict') END",
+        toD1Statement(
+          db,
+          sql`SELECT CASE WHEN changes()=1 THEN 1 ELSE json_extract('{}','record_source_freeze_conflict') END`,
         ),
         ...this.c.assertions,
       ]

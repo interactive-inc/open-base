@@ -1,3 +1,5 @@
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
+import { sql } from "drizzle-orm"
 import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
 import type { SystemAuditEventProps } from "@/contexts/system/audit/domain/definitions/audit-event.definition"
 import type { SystemD1Context } from "@/lib/database/execution-context"
@@ -20,14 +22,10 @@ export class PreservedRecordDisclosurePolicyRepository {
     return [
       ...this.c.assertions,
       ...openAuditWriter(this.c).prepareAppend(audit),
-      this.c.env.DB.prepare(`INSERT INTO system_record_disclosure_policies
-        (revision_id, id, revision, record_id, audit_event_id, snapshot_json) VALUES (?1, ?2, ?3, ?4, ?5, ?6)`).bind(
-        crypto.randomUUID(),
-        value.id,
-        value.revision,
-        value.recordId,
-        value.auditEventId,
-        JSON.stringify(value),
+      toD1Statement(
+        this.c.env.DB,
+        sql`INSERT INTO system_record_disclosure_policies
+        (revision_id, id, revision, record_id, audit_event_id, snapshot_json) VALUES (${crypto.randomUUID()}, ${value.id}, ${value.revision}, ${value.recordId}, ${value.auditEventId}, ${JSON.stringify(value)})`,
       ),
       abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
     ]
@@ -40,14 +38,13 @@ export class PreservedRecordDisclosurePolicyRepository {
     if (!entity.permits(request)) return new Error("record disclosure is not permitted")
     return [
       ...this.c.assertions,
-      this.c.env.DB.prepare(`SELECT CASE WHEN EXISTS (
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT CASE WHEN EXISTS (
         SELECT 1 FROM system_record_disclosure_policies p
-        WHERE p.id = ?1 AND p.revision = ?2 AND p.snapshot_json = ?3
+        WHERE p.id = ${entity.snapshot.id} AND p.revision = ${entity.snapshot.revision} AND p.snapshot_json = ${JSON.stringify(entity.snapshot)}
           AND NOT EXISTS (SELECT 1 FROM system_record_disclosure_policies newer WHERE newer.id = p.id AND newer.revision > p.revision)
-      ) THEN 1 ELSE json_extract('', '$') END`).bind(
-        entity.snapshot.id,
-        entity.snapshot.revision,
-        JSON.stringify(entity.snapshot),
+      ) THEN 1 ELSE json_extract('', '$') END`,
       ),
     ]
   }
@@ -56,9 +53,10 @@ export class PreservedRecordDisclosurePolicyRepository {
     try {
       const statements = [
         ...this.c.assertions,
-        this.c.env.DB.prepare(
-          "SELECT snapshot_json FROM system_record_disclosure_policies WHERE id = ?1 ORDER BY revision DESC LIMIT 1",
-        ).bind(id),
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT snapshot_json FROM system_record_disclosure_policies WHERE id = ${id} ORDER BY revision DESC LIMIT 1`,
+        ),
       ]
       const batch = await this.c.env.DB.batch<{ snapshot_json: string }>(statements)
       if (batch.length !== statements.length || batch.some((result) => !result.success))
