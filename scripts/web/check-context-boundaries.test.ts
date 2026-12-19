@@ -93,9 +93,9 @@ test("Systemはpackage名で書いても下位コンテキストと全体schema�
 })
 
 test("境界の検査が使う分類の一覧はcoreのexportsと一致する", () => {
-  const areas = Object.keys(corePackage.exports)
-    .map((path) => path.replace(/^\.\//, "").replace(/\/\*$/, ""))
-    .filter((area) => area !== "lib" && area !== "database")
+  const areas = Object.entries(corePackage.exports)
+    .filter(([, target]) => target.startsWith("./src/contexts/"))
+    .map(([path]) => path.replace(/^\.\//, "").replace(/\/\*$/, ""))
   expect([...domains].toSorted()).toEqual(areas.toSorted())
 })
 

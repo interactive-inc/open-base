@@ -4,6 +4,8 @@
 
 ## 未リリース
 
+- migrationの正本を `apps/web/src/db/migrations` から `packages/core/migrations` へ移した。ファイルの名前と内容は変えていない。配備の `apps/web/wrangler.jsonc` は、DBの `migrations_dir` を `../../packages/core/migrations` に書き換えること。`@open-base/core` は `pnpm pack` でdistとmigrationを含む配布物を作れるようになった。
+
 - 機能のキー、権限のキー、CLIのコマンド名、MCPの道具の名前を、業務のcontextの名前へそろえた。旧名は受け付けない。付与済みのロールの権限は `0028_context_permission_keys.sql` が書き換える。配備の `ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` は新しいキーへ書き換えること。
   - 機能のキーは一つのcontextごとに切り替える。`development` は `development`、`meeting`、`survey`、`attendance` は `shift`、`schedule`、`leave`、`customer` は `counterparty`、`contact`、`sales` は `opportunity`、`activity`、`quotation`、`order`、`assets` は `equipment`、`booking`、`knowledge` は `document`、`apps` は `collection`、`client-project` は `project`、`work-execution` は `routine`、`performance-review` は `review` になる。`contact`、`activity`、`quotation`、`order`、`booking` は、前提の `counterparty`、`opportunity`、`quotation`、`equipment` が無効なら無効になる。
   - 権限のキーは `apps:` を `collection:`、`asset:` を `equipment:`、`article:` を `document:`、`customer:` を `counterparty:`、`performance_review:` を `review:`、`response:` を `survey_response:`、`client_project:` を `project:`、`work_execution:` を `routine:` に改めた。`:` の後ろの操作は変えていない。判定する箇所の無い `asset:manage`、`document:manage`、`document:read:all`、`review:administer` は付与済みのロールから取り除いた。

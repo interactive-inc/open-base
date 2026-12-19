@@ -6,7 +6,7 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 
 ## 構成
 
-- `packages/core` に各contextの業務ルール、操作、Drizzleのスキーマと永続化処理をまとめています。
+- `packages/core` に各contextの業務ルール、操作、Drizzleのスキーマと永続化処理、D1のmigrationをまとめています。npmで配布でき、別のWorkersのアプリからも使えます。使い方は `packages/core/README.md` にあります。
 - `apps/web` はHonoでHTTP API、リモートMCP、認証と人の判断に限ったページを提供します。
 - `system`、`company`、`talent`、`attendance`、`party`、`catalog`、`commerce`、`work`、`asset`、`knowledge`、`app` は分類です。例えば従業員台帳のルールは `packages/core/src/contexts/company/workforce/domain`、評価のルールは `packages/core/src/contexts/talent/review/domain` にあります。HTTPの入口は `apps/web/src/routes` に置きます。
 - `apps/cli` はAPIに接続するコマンドです。Webのルート型を利用します。
@@ -212,7 +212,7 @@ vp run test
 
 新規DBにはSystem・Companyと評価contextのテーブル、view、制約、初期カタログを作成します。実データや社員の初期データは投入しません。ローカルD1の受入テストで初期化、認証、雇用、組織、判断資格、承認、通知、監査を検証します。
 
-`apps/web/tests/fixtures/released-migrations` は共有contextの過去のschema変換を検証するための固定fixtureです。業務テーブルの旧DDLも含みますが、実行時のmigrationや配備には使いません。実行時の正本は `apps/web/src/db/migrations` だけです。
+`apps/web/tests/fixtures/released-migrations` は共有contextの過去のschema変換を検証するための固定fixtureです。業務テーブルの旧DDLも含みますが、実行時のmigrationや配備には使いません。実行時の正本は `packages/core/migrations` だけです。
 
 新規インストール用の基盤であり、他の製品の稼働DBへこのmigrationを適用しないでください。
 
@@ -220,7 +220,7 @@ vp run test
 
 ## 配備
 
-配備先は管理対象外の `apps/web/wrangler.jsonc` に定義します。開発用設定は配備しません。`main`、互換設定、定期起動はローカル設定を参照し、配備先専用のDB、添付用バケット、`API_RATE_LIMITER`、保護対象ホストを設定します。既定の公開ホストとプレビューURLは無効にします。
+配備先は管理対象外の `apps/web/wrangler.jsonc` に定義します。開発用設定は配備しません。`main`、互換設定、定期起動はローカル設定を参照し、配備先専用のDB、添付用バケット、`API_RATE_LIMITER`、保護対象ホストを設定します。DBの `migrations_dir` にはローカル設定と同じ `../../packages/core/migrations` を指定します。既定の公開ホストとプレビューURLは無効にします。
 
 `API_ORIGIN`、`CORS_ORIGIN`、`COMPANY_TIME_ZONE`、`ACCESS_ISSUER`、`ACCESS_AUDIENCE` と認証方式を指定します。`ACCESS_MODE=local` は配備先で使用しません。`BETTER_AUTH_SECRET` は32文字以上のランダム値とし、`JWT_SECRET`、`AUDIT_HMAC_SECRET`、認証方式や添付に応じた鍵とともに配備先の秘密値に保存します。
 

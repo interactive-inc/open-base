@@ -1,6 +1,12 @@
 {
   "name": "@open-base/core",
-  "private": true,
+  "version": "0.0.0",
+  "description": "Business logic, Drizzle schema and D1 migrations for Open Base",
+  "files": [
+    "dist",
+    "migrations",
+    "README.md"
+  ],
   "type": "module",
   "exports": {
     "./company/*": "./src/contexts/company/*.ts",
@@ -15,19 +21,93 @@
     "./commerce/*": "./src/contexts/commerce/*.ts",
     "./work/*": "./src/contexts/work/*.ts",
     "./lib/*": "./src/lib/*.ts",
-    "./database/*": "./src/database/*.ts"
+    "./database/*": "./src/database/*.ts",
+    "./migrations/*": "./migrations/*",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "exports": {
+      "./company/*": {
+        "types": "./dist/contexts/company/*.d.ts",
+        "import": "./dist/contexts/company/*.js"
+      },
+      "./system/*": {
+        "types": "./dist/contexts/system/*.d.ts",
+        "import": "./dist/contexts/system/*.js"
+      },
+      "./talent/*": {
+        "types": "./dist/contexts/talent/*.d.ts",
+        "import": "./dist/contexts/talent/*.js"
+      },
+      "./party/*": {
+        "types": "./dist/contexts/party/*.d.ts",
+        "import": "./dist/contexts/party/*.js"
+      },
+      "./knowledge/*": {
+        "types": "./dist/contexts/knowledge/*.d.ts",
+        "import": "./dist/contexts/knowledge/*.js"
+      },
+      "./attendance/*": {
+        "types": "./dist/contexts/attendance/*.d.ts",
+        "import": "./dist/contexts/attendance/*.js"
+      },
+      "./asset/*": {
+        "types": "./dist/contexts/asset/*.d.ts",
+        "import": "./dist/contexts/asset/*.js"
+      },
+      "./catalog/*": {
+        "types": "./dist/contexts/catalog/*.d.ts",
+        "import": "./dist/contexts/catalog/*.js"
+      },
+      "./app/*": {
+        "types": "./dist/contexts/app/*.d.ts",
+        "import": "./dist/contexts/app/*.js"
+      },
+      "./commerce/*": {
+        "types": "./dist/contexts/commerce/*.d.ts",
+        "import": "./dist/contexts/commerce/*.js"
+      },
+      "./work/*": {
+        "types": "./dist/contexts/work/*.d.ts",
+        "import": "./dist/contexts/work/*.js"
+      },
+      "./lib/*": {
+        "types": "./dist/lib/*.d.ts",
+        "import": "./dist/lib/*.js"
+      },
+      "./database/*": {
+        "types": "./dist/database/*.d.ts",
+        "import": "./dist/database/*.js"
+      },
+      "./migrations/*": "./migrations/*",
+      "./package.json": "./package.json"
+    },
+    "access": "public"
   },
   "scripts": {
-    "check": "tsc --noEmit -p tsconfig.build.json && tsc --noEmit"
+    "check": "tsc --noEmit -p tsconfig.build.json && tsc --noEmit && pnpm run check:package",
+    "check:package": "tsx ../../scripts/web/check-core-package.ts",
+    "build": "vp pack",
+    "prepack": "vp pack"
   },
   "dependencies": {
-    "drizzle-orm": "^0.45.2",
-    "jose": "^6.2.4",
-    "zod": "^4.3.6"
+    "jose": "^6.2.4"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261019.1",
     "@types/node": "24.19.2",
-    "typescript": "^5.9.3"
+    "drizzle-orm": "^0.45.2",
+    "typescript": "^5.9.3",
+    "zod": "^4.3.6"
+  },
+  "peerDependencies": {
+    "@cloudflare/workers-types": ">=4",
+    "drizzle-orm": "^0.45.2",
+    "zod": "^4.3.6"
+  },
+  "peerDependenciesMeta": {
+    "@cloudflare/workers-types": {
+      "optional": true
+    }
   }
 }

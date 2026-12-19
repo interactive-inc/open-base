@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto"
+import { CORE_MIGRATIONS_DIRECTORY } from "@system/test/core-migrations-directory.test-support"
 import { splitSqlStatements } from "@system/test/local-d1/split-sql-statements.test-support"
 import { Miniflare } from "miniflare"
 import {
@@ -58,10 +59,6 @@ type Template = Readonly<{
   /** 複製先の database id ごとの、Miniflareが割り当てるSQLiteファイル名。 */
   slotFiles: ReadonlyArray<string>
 }>
-
-/** 各製品repositoryの配置差を吸収し、全migrationの正本を返す。 */
-const projectRoot = findProjectRoot(import.meta.dirname)
-const migrationsDirectory = join(projectRoot, "src/db/migrations")
 
 installWorkerdStdioGuard()
 
@@ -476,11 +473,11 @@ function templateCacheDirectory(schema: string | undefined): string {
   hash.update(`slots:${RUNTIME_MIGRATED_SLOT_COUNT}\n`)
   hash.update(`miniflare:${miniflareVersion()}\n`)
   if (schema === undefined) {
-    for (const file of readdirSync(migrationsDirectory)
+    for (const file of readdirSync(CORE_MIGRATIONS_DIRECTORY)
       .filter((name) => name.endsWith(".sql"))
       .sort()) {
       hash.update(`migration:${file}\n`)
-      hash.update(readFileSync(join(migrationsDirectory, file)))
+      hash.update(readFileSync(join(CORE_MIGRATIONS_DIRECTORY, file)))
     }
   } else {
     hash.update("schema\n")
@@ -685,21 +682,10 @@ function isProcessAlive(pid: number): boolean {
 function loadMigrationStatements(): ReadonlyArray<ReadonlyArray<string>> {
   if (migrationStatements !== null) return migrationStatements
 
-  migrationStatements = readdirSync(migrationsDirectory)
+  migrationStatements = readdirSync(CORE_MIGRATIONS_DIRECTORY)
     .filter((file) => file.endsWith(".sql"))
     .sort()
-    .map((file) => splitSqlStatements(readFileSync(join(migrationsDirectory, file), "utf8")))
+    .map((file) => splitSqlStatements(readFileSync(join(CORE_MIGRATIONS_DIRECTORY, file), "utf8")))
 
   return migrationStatements
-}
-
-/** `package.json` を持つ最も近い祖先を製品の root として返す。製品ごとに context の深さが違っても同じ root を指す。 */
-function findProjectRoot(directory: string): string {
-  let current = directory
-  while (!existsSync(join(current, "package.json"))) {
-    const parent = dirname(current)
-    if (parent === current) throw new Error(`package.json が見つかりません: ${directory}`)
-    current = parent
-  }
-  return current
 }

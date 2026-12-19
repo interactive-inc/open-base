@@ -20,6 +20,7 @@
     "@open-base/core": "workspace:*",
     "@types/node": "24.19.2",
     "hono": "^4.12.27",
+    "publint": "^0.3.25",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3",
     "vite": "^8.0.16",

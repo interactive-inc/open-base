@@ -2,6 +2,7 @@ import { URL } from "node:url"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { pathToFileURL } from "node:url"
+import { CORE_MIGRATIONS_DIRECTORY } from "@system/test/core-migrations-directory.test-support"
 
 /**
  * Canonical System tests are shared across products, while each product owns its
@@ -13,26 +14,25 @@ export function readReleasedSystemMigration(stableName: string): string {
     throw new Error(`Invalid System migration name: ${stableName}`)
   }
 
-  const matches = ["tests/fixtures/released-migrations", "src/db/migrations"].flatMap(
-    (directory) => {
-      const migrationsUrl = pathToFileURL(
-        `${join(findProjectRoot(import.meta.dirname), directory)}/`,
-      )
+  const matches = [
+    join(findProjectRoot(import.meta.dirname), "tests/fixtures/released-migrations"),
+    CORE_MIGRATIONS_DIRECTORY,
+  ].flatMap((directory) => {
+    const migrationsUrl = pathToFileURL(`${directory}/`)
 
-      try {
-        const releasedFilename = new RegExp(`^\\d+_${stableName}\\.sql$`)
-        return readdirSync(migrationsUrl)
-          .filter((filename) => releasedFilename.test(filename))
-          .map((filename) => new URL(filename, migrationsUrl))
-      } catch (error) {
-        const code = error instanceof Error && "code" in error ? error.code : undefined
-        if (code === "ENOENT") {
-          return []
-        }
-        throw error
+    try {
+      const releasedFilename = new RegExp(`^\\d+_${stableName}\\.sql$`)
+      return readdirSync(migrationsUrl)
+        .filter((filename) => releasedFilename.test(filename))
+        .map((filename) => new URL(filename, migrationsUrl))
+    } catch (error) {
+      const code = error instanceof Error && "code" in error ? error.code : undefined
+      if (code === "ENOENT") {
+        return []
       }
-    },
-  )
+      throw error
+    }
+  })
 
   if (matches.length !== 1) {
     throw new Error(

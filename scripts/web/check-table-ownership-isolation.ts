@@ -16,7 +16,9 @@ function foreignTables(database: DatabaseSync, table: string) {
 
 const PROJECT_ROOT = resolve(import.meta.dirname, "../../apps/web")
 
-const MIGRATIONS_ROOT = resolve(PROJECT_ROOT, "src/db/migrations")
+const MIGRATIONS_ROOT = resolve(import.meta.dirname, "../../packages/core/migrations")
+
+const MIGRATIONS_FILE = relative(PROJECT_ROOT, MIGRATIONS_ROOT)
 
 const TABLE_DECLARATION_PATTERN = /sqliteTable\(\s*["'`]([a-z][a-z0-9_]*)["'`]/gu
 const TABLE_WRITE_PATTERN =
@@ -93,7 +95,7 @@ export function inspectSoftReferences(
     )
     if (referenced === undefined) continue
     violations.push({
-      file: "src/db/migrations",
+      file: MIGRATIONS_FILE,
       reason: `${owner} の ${table}.${column} が ${referenced[1]} の ${referenced[0]} を列名で参照しています`,
     })
   }
@@ -237,7 +239,7 @@ function collectTableOwnershipViolations(): TableOwnershipViolation[] {
       for (const foreignTable of foreignTables(database, table)) {
         if (AUTH_TABLES.has(foreignTable)) continue
         violations.push({
-          file: "src/db/migrations",
+          file: MIGRATIONS_FILE,
           reason: `Better Authのtableがcontextのtableを参照しています: ${table} -> ${foreignTable}`,
         })
       }
@@ -247,7 +249,7 @@ function collectTableOwnershipViolations(): TableOwnershipViolation[] {
     const owner = declaredOwners.get(table) ?? null
     if (owner === null) {
       violations.push({
-        file: "src/db/migrations",
+        file: MIGRATIONS_FILE,
         reason: `所有contextを決定できない table です: ${table}`,
       })
       continue
@@ -260,7 +262,7 @@ function collectTableOwnershipViolations(): TableOwnershipViolation[] {
       const target = owners.get(foreignTable)
       if (target === undefined || canOwnerReference(owner, target)) continue
       violations.push({
-        file: "src/db/migrations",
+        file: MIGRATIONS_FILE,
         reason: `${owner} の ${table} が ${target} の ${foreignTable} へ外部キーで依存しています`,
       })
     }

@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { expect, test } from "vitest"
 
-const MIGRATIONS_ROOT = resolve(import.meta.dirname, "../../apps/web/src/db/migrations")
+const MIGRATIONS_ROOT = resolve(import.meta.dirname, "../../packages/core/migrations")
 
 test("migration の trigger と view は存在する表だけを参照する", () => {
   const database = new DatabaseSync(":memory:")

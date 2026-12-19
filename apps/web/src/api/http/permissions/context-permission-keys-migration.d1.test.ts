@@ -3,8 +3,9 @@ import { join } from "node:path"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
+import { CORE_MIGRATIONS_DIRECTORY } from "@system/test/core-migrations-directory.test-support"
 
-const directory = new URL("../../../db/migrations/", import.meta.url).pathname
+const directory = CORE_MIGRATIONS_DIRECTORY
 const migrationName = "0028_context_permission_keys.sql"
 const prior = readdirSync(directory)
   .filter((name) => name.endsWith(".sql") && name < migrationName)

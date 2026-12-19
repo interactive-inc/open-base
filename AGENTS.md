@@ -34,7 +34,7 @@
 ## 構成と実装規約
 
 - `apps/web` はHonoでAPI、リモートMCP、サインインと判断ページを提供する。`apps/cli` はHTTPクライアント。業務用GUIは置かない。
-- `packages/core` は業務処理とDB定義を所有する。HTTPの入口は `apps/web/src/routes`、補助処理は `apps/web/src/lib`、MCPツールは `apps/web/src/mcp`、接続方式と認証の合成は `apps/web/src/worker` に置く。CoreとHTTPは各パッケージの実ファイルで検査する。所有者の依存は `scripts/web/check-domain-boundaries.ts`、ルートの担当は `scripts/web/ownership.ts` で管理する。
+- `packages/core` は業務処理とDB定義を所有する。migrationの正本は `packages/core/migrations` に置き、npmの配布物にも含める。配布の形は `packages/core/README.md` に従う。HTTPの入口は `apps/web/src/routes`、補助処理は `apps/web/src/lib`、MCPツールは `apps/web/src/mcp`、接続方式と認証の合成は `apps/web/src/worker` に置く。CoreとHTTPは各パッケージの実ファイルで検査する。所有者の依存は `scripts/web/check-domain-boundaries.ts`、ルートの担当は `scripts/web/ownership.ts` で管理する。
 
 - contextの層はdomain / application / infrastructure / interface。編集前にルートから対象ディレクトリまでの各階層にある README.md を読み、該当する規約に従う。
 - HTTPルートは `apps/web/src/routes` に置く。`work.tasks.$task.ts` は `/api/work/tasks/:task` に対応する。動的部分は対象名を単数形で表す。HTTP methodをexportする。
