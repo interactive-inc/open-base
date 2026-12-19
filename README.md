@@ -15,7 +15,7 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 
 [分類と業務の境界](.docs/contexts.md)に各機能の担当と開発計画があります。`packages/core/src/contexts` に業務モデル、`database` に物理スキーマと共有するSQL、`lib` に共通技術部品を置きます。
 
-新規環境では `0028_context_permission_keys.sql` までのマイグレーションを順に適用します。Webの `ENABLED_OPT_IN_APPS` に利用する機能キーをカンマ区切りで指定します。機能キーは業務のcontextの名前です。記録の作成に別のcontextが欠かせない機能は、前提の機能も有効にしないと無効のままです。`contact` は `counterparty`、`activity` と `quotation` は `opportunity`、`order` は `quotation`、`booking` は `equipment` が前提です。機能の有効化と利用者への権限付与は別々です。
+新規環境では `0029_contracts.sql` までのマイグレーションを順に適用します。Webの `ENABLED_OPT_IN_APPS` に利用する機能キーをカンマ区切りで指定します。機能キーは業務のcontextの名前です。記録の作成に別のcontextが欠かせない機能は、前提の機能も有効にしないと無効のままです。`contact` は `counterparty`、`activity` と `quotation` は `opportunity`、`order` は `quotation`、`contract` は `counterparty`、`booking` は `equipment` が前提です。機能の有効化と利用者への権限付与は別々です。
 
 | 業務                                                         | 機能キー                                        | 主な操作                                           |
 | ------------------------------------------------------------ | ----------------------------------------------- | -------------------------------------------------- |
@@ -25,6 +25,7 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 | [勤怠と休暇](.docs/features/attendance/attendance-shifts.md) | `shift`、`schedule`、`leave`                    | 出退勤と休憩、訂正と締め、勤務予定、残業申請、休暇 |
 | [取引先と商品](.docs/features/party/customers.md)            | `counterparty`、`contact`、`offering`           | 取引先と担当者、商品・サービス、提供期間と価格     |
 | [営業](.docs/features/commerce/sales-pipeline.md)            | `opportunity`、`activity`、`quotation`、`order` | 商談、活動、見積、受注と取消                       |
+| [契約](.docs/features/commerce/contracts.md)                 | `contract`                                      | 契約の版、変更・更新・解約、期限の近い契約、原本   |
 | [案件と工数](.docs/features/work/client-project.md)          | `project`                                       | 案件の引き受け、受注明細の分割、時間予実           |
 | [タスク管理](.docs/features/work/tasks.md)                   | 標準有効                                        | 依頼、受領、引き継ぎ、成果の提出と差し戻し         |
 | [業務実行](.docs/features/work/work-execution.md)            | `routine`                                       | 手順の版管理と実行記録                             |

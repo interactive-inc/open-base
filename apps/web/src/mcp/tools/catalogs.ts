@@ -15,6 +15,7 @@ import { assetCommandSchema } from "@open-base/core/asset/equipment/domain/asset
 import { bookingCommandSchema } from "@open-base/core/asset/booking/domain/booking-command"
 import { recognitionCommandSchema } from "@open-base/core/talent/recognition/domain/recognition-command"
 import { orderCommandSchema } from "@open-base/core/commerce/order/domain/order-command"
+import { contractCommandSchema } from "@open-base/core/commerce/contract/domain/contract-command"
 import { quotationCommandSchema } from "@open-base/core/commerce/quotation/domain/quotation-command"
 import { activityCommandSchema } from "@open-base/core/commerce/activity/domain/activity-command"
 import { opportunityCommandSchema } from "@open-base/core/commerce/opportunity/domain/opportunity-command"
@@ -47,6 +48,11 @@ export function registerCatalogTools(server: McpServer) {
       "order",
       orderCommandSchema,
       "sales orders backed by an approved quotation and a customer confirmation reference. Confirm or cancel an order without modifying its accepted terms.",
+    ],
+    [
+      "contract",
+      contractCommandSchema,
+      "contracts with counterparties. Each change is a new version: conclude once, then amend, renew, correct, terminate or void. Renewals are never created automatically. Attach originals you uploaded as unused attachments.",
     ],
     [
       "recognition",
@@ -121,6 +127,7 @@ export function registerCatalogTools(server: McpServer) {
       booking: "/asset/bookings",
       recognition: "/talent/recognition",
       order: "/commerce/orders",
+      contract: "/commerce/contracts",
       quotation: "/commerce/quotations",
       activity: "/commerce/activities",
       opportunity: "/commerce/opportunities",
@@ -137,6 +144,16 @@ export function registerCatalogTools(server: McpServer) {
           ? {
               subject: z.string().trim().min(1).max(200).optional(),
               as_of: z.iso.date().optional(),
+            }
+          : {}),
+        ...(catalog === "contract"
+          ? {
+              due_by: z.iso
+                .date()
+                .optional()
+                .describe(
+                  "Only active contracts whose renewal or end deadline is on or before this date",
+                ),
             }
           : {}),
         offset: z.number().int().min(0).optional(),

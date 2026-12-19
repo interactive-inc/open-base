@@ -19,6 +19,7 @@
 - 承認。指定された判断者が、その回の申請を審査する。判断の結果と証跡を渡す。
 - 受注。受注の担当者が、承認済みの提示条件と顧客の回答を照合して記録する。引き渡せる明細と数量を渡す。
 - 案件。案件の担当者が、どの明細の何個を担当するかを登録する。割り当ての残りと取消を渡す。
+- 契約。契約の担当者が、締結した条件と期間を版で記録し、変更、更新、解約を新しい版として足す。取引先の識別子と版、原本の添付は参照として持ち、取引先の台帳と添付を書き換えない。
 
 受注と案件では一件の数え方が変わる。案件を作った後も営業が合意した数量は変わらず、案件の取消で変わるのは残りの割り当てられる数だけ。
 
@@ -43,7 +44,7 @@
 
 ### 売る・買う
 
-- commerce。opportunity、activity、quotation、order。見込み客の商談化と失注・再開、営業活動の記録と取消、見積の版と提示条件、受注と取消。target、contract、purchaseを加える予定。
+- commerce。opportunity、activity、quotation、order、contract。見込み客の商談化と失注・再開、営業活動の記録と取消、見積の版と提示条件、受注と取消、取引先との契約の版と更新・解約の期限。target、purchaseを加える予定。
 
 ### 届ける
 
@@ -74,7 +75,7 @@
 
 利用者から見える名前もcontextの名前にそろえた。旧名は受け付けない。
 
-- 機能のキー（`ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` の値）はcontextの名前。`development`、`meeting`、`survey`、`recognition`、`review`、`shift`、`schedule`、`leave`、`counterparty`、`contact`、`offering`、`opportunity`、`activity`、`quotation`、`order`、`project`、`routine`、`equipment`、`booking`、`document`、`collection`。記録の作成に別のcontextが欠かせない機能は、前提の機能が無効なら無効になる。対応は `apps/web/src/api/http/features/feature-route-registry.ts` が持つ。
+- 機能のキー（`ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` の値）はcontextの名前。`development`、`meeting`、`survey`、`recognition`、`review`、`shift`、`schedule`、`leave`、`counterparty`、`contact`、`offering`、`opportunity`、`activity`、`quotation`、`order`、`contract`、`project`、`routine`、`equipment`、`booking`、`document`、`collection`。記録の作成に別のcontextが欠かせない機能は、前提の機能が無効なら無効になる。対応は `apps/web/src/api/http/features/feature-route-registry.ts` が持つ。
 - 権限のキーの接頭辞はcontextの名前。`review:`、`project:`、`routine:`、`collection:`、`document:`、`counterparty:`、`equipment:`。調査の回答は `survey_response:`。付与済みのロールは `0028_context_permission_keys.sql` が書き換えた。
 - CLIのコマンド名とMCPの道具の名前もcontextの名前。`base collection`、`base project`、`base routine`、`base counterparty`、`base document`、`base equipment`、`base survey-response`、`collection_search`、`project_records`、`routine_runs`、`counterparty_records`、`document_records`、`equipment_records`、`survey_response_records` など。
 

@@ -13,6 +13,7 @@ const flagsSchema = z.strictObject({
   search: z.string().min(1).max(200).optional(),
   subject: z.string().trim().min(1).max(200).optional(),
   as_of: z.iso.date().optional(),
+  due_by: z.iso.date().optional(),
   history: z.enum(["true", "false"]).optional(),
   offset: z.coerce.number().int().min(0).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
@@ -34,6 +35,7 @@ export function catalogRoute(
     | "booking"
     | "recognition"
     | "order"
+    | "contract"
     | "quotation"
     | "activity"
     | "opportunity"
@@ -54,12 +56,13 @@ export function catalogRoute(
     booking: "/asset/bookings",
     recognition: "/talent/recognition",
     order: "/commerce/orders",
+    contract: "/commerce/contracts",
     quotation: "/commerce/quotations",
     activity: "/commerce/activities",
     opportunity: "/commerce/opportunities",
     offering: "/catalog/offerings",
   }[catalog]
-  const help = `base ${catalog} list [--id <uuid> ${catalog === "document" ? "--subject <text> --as_of <date> " : ""}--search <text> --history true --offset <n> --limit <n>]
+  const help = `base ${catalog} list [--id <uuid> ${catalog === "document" ? "--subject <text> --as_of <date> " : ""}${catalog === "contract" ? "--due_by <date> " : ""}--search <text> --history true --offset <n> --limit <n>]
 base ${catalog} save --data <record.json> --idempotency-key <uuid>`
   return factory.createHandlers(zValidator("json", flagsSchema), async (c) => {
     const operation = c.req.param("operation")

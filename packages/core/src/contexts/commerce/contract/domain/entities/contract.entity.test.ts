@@ -1,0 +1,212 @@
+import { expect, test } from "vitest"
+import {
+  ContractEntity,
+  type ContractSnapshot,
+} from "@open-base/core/commerce/contract/domain/entities/contract.entity"
+import {
+  contractCommandSchema,
+  type ContractCommand,
+} from "@open-base/core/commerce/contract/domain/contract-command"
+
+const document = {
+  attachment_id: crypto.randomUUID(),
+  sha256: "a".repeat(64),
+  file_name: "contract.pdf",
+  content_type: "application/pdf",
+  byte_size: 100,
+}
+const concluded: ContractCommand = {
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  name: "Maintenance",
+  reference: "C-001",
+  counterparty_id: crypto.randomUUID(),
+  counterparty_revision: 1,
+  counterparty_name: "Example Customer",
+  counterparty_role: "customer",
+  kind: "quasi_mandate",
+  consumer: false,
+  formation: "electronic",
+  concluded_on: "2026-03-20",
+  starts_on: "2026-04-01",
+  ends_on: "2027-03-31",
+  renewal: { type: "automatic", term_months: 12, notice_days: 30 },
+  termination_notice_days: 60,
+  pricing: { method: "recurring", currency: "JPY", amount_minor: 50000, interval: "monthly" },
+  pricing_note: null,
+  obligations: [{ party: "self", description: "Monthly report", due_on: null }],
+  terms: "Monthly maintenance",
+  documents: [document],
+  status: "active",
+  termination: null,
+  change: { type: "concluded" },
+  reason: "Signed",
+}
+
+function apply(previous: ContractSnapshot | null, command: ContractCommand) {
+  const result = ContractEntity.change(previous, command)
+  if (typeof result === "string") throw new Error(result)
+  return result
+}
+
+test("締結は最初の版だけで、更新の申し出の期限を判断の日にする", () => {
+  const contract = apply(null, concluded)
+  expect(contract.snapshot.deadline_on).toBe("2027-03-01")
+  expect(contract.addedDocuments).toEqual([document])
+  expect(contract.counterpartyCheck).toBe("active")
+  expect(ContractEntity.change(null, { ...concluded, expected_revision: 1 })).toBe(
+    "contract_revision_conflict",
+  )
+  expect(
+    ContractEntity.change(contract.snapshot, {
+      ...concluded,
+      expected_revision: 1,
+      reason: "Again",
+    }),
+  ).toBe("invalid_contract_transition")
+  expect(
+    apply(null, { ...concluded, renewal: { type: "none" }, ends_on: "2026-09-30" }).snapshot
+      .deadline_on,
+  ).toBe("2026-09-30")
+  expect(
+    apply(null, { ...concluded, renewal: { type: "none" }, ends_on: null }).snapshot.deadline_on,
+  ).toBeNull()
+})
+
+test("一つの版の中の矛盾を拒否する", () => {
+  for (const invalid of [
+    { ends_on: "2026-03-31" },
+    { ends_on: null },
+    { status: "terminated" },
+    { documents: [document, document] },
+    {
+      termination: { notified_on: "2026-05-01", terminated_on: "2026-06-30", initiated_by: "self" },
+    },
+  ])
+    expect(contractCommandSchema.safeParse({ ...concluded, ...invalid }).success).toBe(false)
+})
+
+test("変更は効力の日と内容の差を求め、開始日と相手を変えない", () => {
+  const first = apply(null, concluded).snapshot
+  const amended = {
+    ...concluded,
+    expected_revision: 1,
+    pricing: { ...concluded.pricing, amount_minor: 60000 },
+    change: { type: "amended", agreed_on: "2026-08-01", effective_on: "2026-09-01" },
+    reason: "Price revision",
+  } as const
+  const next = apply(first, amended)
+  expect(next.addedDocuments).toEqual([])
+  expect(next.counterpartyCheck).toBe("active")
+  for (const invalid of [
+    { starts_on: "2026-05-01" },
+    { pricing: concluded.pricing },
+    { change: { ...amended.change, effective_on: "2026-01-01" } },
+    { counterparty_id: crypto.randomUUID() },
+    { documents: [] },
+    { expected_revision: 2 },
+  ])
+    expect(typeof ContractEntity.change(first, { ...amended, ...invalid })).toBe("string")
+})
+
+test("更新は前の期間の翌日から始め、期間のほかは変えない", () => {
+  const first = apply(null, concluded).snapshot
+  const renewed = {
+    ...concluded,
+    expected_revision: 1,
+    starts_on: "2027-04-01",
+    ends_on: "2028-03-31",
+    change: { type: "renewed", decided_on: "2027-02-20" },
+    reason: "Not objected",
+  } as const
+  expect(apply(first, renewed).snapshot.deadline_on).toBe("2028-03-01")
+  expect(typeof ContractEntity.change(first, { ...renewed, starts_on: "2027-04-02" })).toBe(
+    "string",
+  )
+  expect(typeof ContractEntity.change(first, { ...renewed, terms: "Other" })).toBe("string")
+  const fixed = apply(null, { ...concluded, renewal: { type: "none" } }).snapshot
+  expect(typeof ContractEntity.change(fixed, { ...renewed, renewal: { type: "none" } })).toBe(
+    "string",
+  )
+})
+
+test("解約は期間の中の日で記録し、取消の後は版を足せない", () => {
+  const first = apply(null, concluded).snapshot
+  const termination = {
+    notified_on: "2026-08-01",
+    terminated_on: "2026-09-30",
+    initiated_by: "counterparty",
+  } as const
+  const terminated = {
+    ...concluded,
+    expected_revision: 1,
+    status: "terminated",
+    termination,
+    change: { type: "terminated" },
+    reason: "Notice received",
+  } as const
+  const ended = apply(first, terminated)
+  expect(ended.snapshot.deadline_on).toBeNull()
+  expect(ended.counterpartyCheck).toBe("none")
+  for (const on of ["2026-03-31", "2027-04-01"])
+    expect(
+      typeof ContractEntity.change(first, {
+        ...terminated,
+        termination: { ...termination, terminated_on: on, notified_on: "2026-01-01" },
+      }),
+    ).toBe("string")
+  expect(
+    typeof ContractEntity.change(ended.snapshot, {
+      ...concluded,
+      expected_revision: 2,
+      change: { type: "amended", agreed_on: "2026-10-01", effective_on: "2026-10-01" },
+    }),
+  ).toBe("string")
+  const corrected = apply(ended.snapshot, {
+    ...terminated,
+    expected_revision: 2,
+    termination: { ...termination, notified_on: "2026-07-31" },
+    change: { type: "corrected" },
+    reason: "Notice date",
+  })
+  expect(corrected.counterpartyCheck).toBe("none")
+  const { deadline_on: _deadline, ...stored } = corrected.snapshot
+  const voided = apply(corrected.snapshot, {
+    ...stored,
+    expected_revision: 3,
+    status: "voided",
+    change: { type: "voided" },
+    reason: "Registered by mistake",
+  })
+  expect(
+    ContractEntity.change(voided.snapshot, {
+      ...concluded,
+      expected_revision: 4,
+      change: { type: "corrected" },
+      reason: "Retry",
+    }),
+  ).toBe("contract_voided")
+})
+
+test("訂正は内容の差を求め、取引先の版を直すときだけ版を照合する", () => {
+  const first = apply(null, concluded).snapshot
+  const corrected = {
+    ...concluded,
+    expected_revision: 1,
+    change: { type: "corrected" },
+    reason: "Typo",
+  } as const
+  expect(ContractEntity.change(first, corrected)).toBe("invalid_contract_transition")
+  expect(apply(first, { ...corrected, reference: "C-002" }).counterpartyCheck).toBe("none")
+  expect(
+    apply(first, { ...corrected, counterparty_revision: 2, counterparty_name: "Renamed" })
+      .counterpartyCheck,
+  ).toBe("version")
+  const annex = { ...document, attachment_id: crypto.randomUUID() }
+  const attached = apply(first, {
+    ...corrected,
+    reference: "C-002",
+    documents: [document, annex],
+  })
+  expect(attached.addedDocuments).toEqual([annex])
+})

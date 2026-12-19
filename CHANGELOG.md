@@ -4,6 +4,8 @@
 
 ## 未リリース
 
+- 取引先との契約の台帳（`commerce/contract`）を加えた。締結、変更、更新、訂正、解約、誤登録の取消を版として追記し、期限を過ぎても自動で更新の版を作らない。更新か終了の判断が要る日までの契約を `due_by` で一覧できる。原本は本人が預けた添付を内容を固定して紐付ける。APIは `/api/commerce/contracts`、CLIは `base contract`、MCPは `contract_records` と `contract_save`、権限は `contract:read` と `contract:write`、機能のキーは `contract` で、前提の `counterparty` が無効なら無効になる。表は `0029_contracts.sql` が作り、`company:root` に権限を付ける。受注と購買からの参照はまだ無い。
+
 - `@open-base/core` の版を、リリースの暦日をsemverとして有効にした `YYYY.MMDD.N` で付ける。手順はREADMEの「リリース」にある。coreは `noUncheckedIndexedAccess` でも型検査を通し、別のworkspaceへ丸ごと写して使える。
 
 - migrationの正本を `apps/web/src/db/migrations` から `packages/core/migrations` へ移した。ファイルの名前と内容は変えていない。配備の `apps/web/wrangler.jsonc` は、DBの `migrations_dir` を `../../packages/core/migrations` に書き換えること。`@open-base/core` は `pnpm pack` でdistとmigrationを含む配布物を作れるようになった。

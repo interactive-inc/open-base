@@ -16,6 +16,7 @@ import { EQUIPMENT_PERMISSION_KEYS } from "@open-base/core/asset/equipment/domai
 import { BOOKING_PERMISSION_KEYS } from "@open-base/core/asset/booking/domain/catalogs/booking-permission.catalog"
 import { RECOGNITION_PERMISSION_KEYS } from "@open-base/core/talent/recognition/domain/catalogs/recognition-permission.catalog"
 import { ORDER_PERMISSION_KEYS } from "@open-base/core/commerce/order/domain/catalogs/order-permission.catalog"
+import { CONTRACT_PERMISSION_KEYS } from "@open-base/core/commerce/contract/domain/catalogs/contract-permission.catalog"
 import { QUOTATION_PERMISSION_KEYS } from "@open-base/core/commerce/quotation/domain/catalogs/quotation-permission.catalog"
 import { ACTIVITY_PERMISSION_KEYS } from "@open-base/core/commerce/activity/domain/catalogs/activity-permission.catalog"
 import { OPPORTUNITY_PERMISSION_KEYS } from "@open-base/core/commerce/opportunity/domain/catalogs/opportunity-permission.catalog"
@@ -48,6 +49,7 @@ export const PERMISSION_KEYS = [
   ...BOOKING_PERMISSION_KEYS,
   ...RECOGNITION_PERMISSION_KEYS,
   ...ORDER_PERMISSION_KEYS,
+  ...CONTRACT_PERMISSION_KEYS,
   ...QUOTATION_PERMISSION_KEYS,
   ...ACTIVITY_PERMISSION_KEYS,
   ...OPPORTUNITY_PERMISSION_KEYS,
@@ -78,6 +80,7 @@ export const PERMISSION_KEYS_BY_CONTEXT = {
   booking: BOOKING_PERMISSION_KEYS,
   recognition: RECOGNITION_PERMISSION_KEYS,
   order: ORDER_PERMISSION_KEYS,
+  contract: CONTRACT_PERMISSION_KEYS,
   quotation: QUOTATION_PERMISSION_KEYS,
   activity: ACTIVITY_PERMISSION_KEYS,
   opportunity: OPPORTUNITY_PERMISSION_KEYS,

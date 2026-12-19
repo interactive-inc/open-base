@@ -46,7 +46,7 @@ flowchart BT
 - `talent` の `review` は評価期間と評価票の版を管理する。`recognition` は同僚への称賛と取消を扱い、評価者に当事者のメッセージを自動開示しない。`development` は本人の技能・資格と研修記録、`meeting` は二者の共有記録を管理する。`survey` の調査と回答は独立した集約で、調査の公開版と回答者の組み合わせを保存時に検査する。
 - `party/counterparty` は取引先と役割、`party/contact` は社外担当者と所属期間、`catalog/offering` は提供する商品やサービスを管理する。
 - `app/collection` は現場アプリの定義とレコードを扱う。
-- `commerce/opportunity` は見込みから商談化、失注、再開、取消までを管理する。`commerce/activity` は営業活動の版を管理し、新規登録時に商談の現在状態を検査する。`commerce/quotation` は見積の提示条件と明細の版を固定する。`commerce/order` は受注と取消を記録する。Webは提出済み見積と申請・判断の証跡を取得する。受注のドメインが承認の適合性を判定し、合意条件を受注に固定する。案件への割り当てでは受注側が指定行の取引先ID、提供物ID、数量を返す。保存時に受注の取消と残数量を再検査する。
+- `commerce/opportunity` は見込みから商談化、失注、再開、取消までを管理する。`commerce/activity` は営業活動の版を管理し、新規登録時に商談の現在状態を検査する。`commerce/quotation` は見積の提示条件と明細の版を固定する。`commerce/order` は受注と取消を記録する。Webは提出済み見積と申請・判断の証跡を取得する。受注のドメインが承認の適合性を判定し、合意条件を受注に固定する。案件への割り当てでは受注側が指定行の取引先ID、提供物ID、数量を返す。保存時に受注の取消と残数量を再検査する。`commerce/contract` は契約の締結、変更、更新、訂正、解約、取消を版として追記し、更新か終了の判断が要る日を版ごとに持つ。Webは取引先の公開操作で相手の有効な役割と版を、Systemの添付の公開操作で原本の内容を、版の追記と同じバッチで確かめる。
 - `work` では `project` が案件台帳、`task` が個別の依頼と引き渡し、`routine` が繰り返す業務の定義と実行記録を扱う。一件の依頼が終わっても案件全体は完了しない。
 - `system` は `identity`、`authorization`、`workflow`、`audit`、`notification`、`delivery`、`attachment`、`integration`、`record` に分ける。通知の内容と宛先は `notification` が扱い、非同期の配信やジョブの実行記録は `delivery` が扱う。本人確認、操作の許可、業務上の判断、監査記録の開示をそれぞれの規則で扱う。
 

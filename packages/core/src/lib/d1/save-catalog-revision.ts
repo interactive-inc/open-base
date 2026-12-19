@@ -58,7 +58,11 @@ export async function saveCatalogRevision(
       return prior.snapshot_json === snapshot
         ? { id: prior.record_id, revision: prior.revision }
         : "idempotency_key_reused"
-    if (input.references?.length && error instanceof Error && /malformed JSON/i.test(error.message))
+    if (
+      input.references?.length &&
+      error instanceof Error &&
+      /malformed JSON|integer overflow/i.test(error.message)
+    )
       return "reference_unavailable"
     if (error instanceof Error && /constraint|catalog_revision_conflict/i.test(error.message))
       return "catalog_write_conflict"

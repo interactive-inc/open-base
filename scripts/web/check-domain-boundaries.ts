@@ -99,6 +99,7 @@ const dependencies: Record<string, readonly string[]> = {
   "asset/booking": [],
   "talent/recognition": [],
   "commerce/order": [],
+  "commerce/contract": [],
   "commerce/quotation": [],
   "commerce/activity": [],
   "commerce/opportunity": [],

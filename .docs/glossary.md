@@ -174,6 +174,10 @@ webhook などで外部に事実を渡す接続点の定義。[[features/system/
 
 合意した条件を固定した記録。後から提供物を訂正しても変わらない。[[features/commerce/orders|受注]]
 
+## 契約 - Contract
+
+取引先と締結した条件、期間、更新、解約を版で持つ記録。変更と更新は新しい版にし、締結した版は変えない。[[features/commerce/contracts|契約]]
+
 ## クライアント案件 - ClientProject
 
 受注を引き受けて進める案件と、その工数。[[features/work/client-project|クライアント案件]]
