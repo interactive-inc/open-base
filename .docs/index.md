@@ -53,10 +53,11 @@
 - [[decisions/001-record-not-judge|法令に関わる機能は記録を持ち、判定と計算を持たない]]
 - [[decisions/002-accounting-in-scope|会計と消費税を対象に加える]]
 - [[decisions/003-feature-risk-levels|機能と操作に危険度を宣言し、統制を強制する]]
+- [[decisions/004-domain-taxonomy-and-naming|分類とcontextを単数の名詞で名付け、会社の価値の流れで並べる]]
 
 ## 機能の候補
 
-決定前の候補。必要になれば[[features/apps/connected-apps|現場アプリ]]で始め、汎用の規則で守れない判断が要るときに専用の機能にする。
+決定前の候補。必要になれば[[features/app/connected-apps|現場アプリ]]で始め、汎用の規則で守れない判断が要るときに専用の機能にする。
 
 - 販売用の在庫の数量と入出庫。
 - 社外向けの受付フォームと公開ページ。

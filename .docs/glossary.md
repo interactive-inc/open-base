@@ -148,11 +148,11 @@ webhook などで外部に事実を渡す接続点の定義。[[features/system/
 
 ## 取引先 - Customer
 
-取引する相手方の法人や個人。[[features/directory/customers|取引先]]
+取引する相手方の法人や個人。[[features/party/customers|取引先]]
 
 ## 社外担当者 - Contact
 
-取引先に所属する人と、その所属期間。[[features/directory/contacts|社外担当者]]
+取引先に所属する人と、その所属期間。[[features/party/contacts|社外担当者]]
 
 ## 提供物 - Offering
 
@@ -160,7 +160,7 @@ webhook などで外部に事実を渡す接続点の定義。[[features/system/
 
 ## 商談 - Opportunity
 
-見込みから受注または失注までの一件の営業。[[features/sales/sales-pipeline|商談と営業活動]]
+見込みから受注または失注までの一件の営業。[[features/commerce/sales-pipeline|商談と営業活動]]
 
 ## 営業活動 - Activity
 
@@ -168,31 +168,31 @@ webhook などで外部に事実を渡す接続点の定義。[[features/system/
 
 ## 見積 - Quotation
 
-提示した条件と明細を版ごとに固定した記録。[[features/sales/quotations|見積]]
+提示した条件と明細を版ごとに固定した記録。[[features/commerce/quotations|見積]]
 
 ## 受注 - Order
 
-合意した条件を固定した記録。後から提供物を訂正しても変わらない。[[features/sales/orders|受注]]
+合意した条件を固定した記録。後から提供物を訂正しても変わらない。[[features/commerce/orders|受注]]
 
 ## クライアント案件 - ClientProject
 
-受注を引き受けて進める案件と、その工数。[[features/operations/client-project|クライアント案件]]
+受注を引き受けて進める案件と、その工数。[[features/work/client-project|クライアント案件]]
 
 ## 作業依頼 - SystemWorkItem
 
-一件の依頼と、引き受け、結果の提出、承認、引き継ぎ。[[features/operations/tasks|作業依頼]]
+一件の依頼と、引き受け、結果の提出、承認、引き継ぎ。[[features/work/tasks|作業依頼]]
 
 ## 現場アプリ - AppDefinition
 
-現場が定義する台帳の項目と規則。[[features/apps/connected-apps|現場アプリ]]
+現場が定義する台帳の項目と規則。[[features/app/connected-apps|現場アプリ]]
 
 ## ピアボーナス - Recognition
 
-同僚への称賛の記録。[[features/people/recognition|ピアボーナス]]
+同僚への称賛の記録。[[features/talent/recognition|ピアボーナス]]
 
 ## 評価期間 - ReviewCycle
 
-目標設定から評価までを行う期間。[[features/people/performance-review|目標管理と評価]]
+目標設定から評価までを行う期間。[[features/talent/performance-review|目標管理と評価]]
 
 ## 評価票 - ReviewSheet
 
@@ -200,11 +200,11 @@ webhook などで外部に事実を渡す接続点の定義。[[features/system/
 
 ## 記名アンケート - Survey
 
-公開した版ごとに設問を固定した調査。[[features/people/surveys|記名アンケート]]
+公開した版ごとに設問を固定した調査。[[features/talent/surveys|記名アンケート]]
 
 ## 面談 - Meeting
 
-二者が共有する面談の記録。[[features/people/meetings|1対1の面談]]
+二者が共有する面談の記録。[[features/talent/meetings|1対1の面談]]
 
 ## 出退勤 - Shift
 
@@ -220,11 +220,11 @@ webhook などで外部に事実を渡す接続点の定義。[[features/system/
 
 ## 備品 - Asset
 
-会社の備品の台帳と貸出。[[features/assets/assets|備品と施設]]
+会社の備品の台帳と貸出。[[features/asset/assets|備品と施設]]
 
 ## 施設予約 - Booking
 
-会議室などの予約。[[features/assets/facility-bookings|施設予約]]
+会議室などの予約。[[features/asset/facility-bookings|施設予約]]
 
 ## 記事 - Article
 
@@ -232,4 +232,4 @@ webhook などで外部に事実を渡す接続点の定義。[[features/system/
 
 ## スキルと研修 - Development
 
-本人の技能、資格、研修の記録。[[features/people/skills-and-training|スキル・資格・研修]]
+本人の技能、資格、研修の記録。[[features/talent/skills-and-training|スキル・資格・研修]]

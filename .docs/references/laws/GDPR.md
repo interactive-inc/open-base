@@ -22,6 +22,8 @@ features:
   - audit
   - connection-profiles
   - ai-authority
+  - incidents
+  - privacy-requests
 next_change: 2027-12-02
 reviewed: 2026-12-19
 ---

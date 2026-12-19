@@ -2,4 +2,4 @@
 
 受託案件と案件工数を所有する。顧客と商品は不透明な参照IDとして保持する。Companyの従業員IDを参照し、Systemの操作権限を使う。工数は案件への時間配分を表す。勤怠、給与、請求、会計は対象外。
 
-案件の版には顧客・商品の参照元と受注明細の割当を残す。参照先の選択と検査は Web が組み立てる。案件の変更規則は `ClientProjectEntity`、再送と参照検査の順序は `saveClientProject`、保存時の競合検出と監査はリポジトリが担当する。[配備設定と操作](../../../../../../.docs/features/client-project.md)
+案件の版には顧客・商品の参照元と受注明細の割当を残す。参照先の選択と検査は Web が組み立てる。案件の変更規則は `ClientProjectEntity`、再送と参照検査の順序は `saveClientProject`、保存時の競合検出と監査はリポジトリが担当する。[配備設定と操作](../../../../../../.docs/features/work/client-project.md)

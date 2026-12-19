@@ -24,23 +24,62 @@
 
 ## 分類と所有者
 
-- system。identity、authorization、workflow、audit、attachments、notifications、delivery、integrations、records。誰がどの資格で操作し、何を判断し、どんな証跡を残したか。
-- company。ledger、audit、profiles、workforce、employment、organization、personnel。自社の人、雇用、所属、発令、判断資格。会社の監査は主体に従業員の情報を関連付ける。
-- people。reviews、development、meetings、surveys、recognition。評価、本人の育成記録、面談、調査と回答、称賛と月の上限。採用を加える予定。
-- attendance。shifts、schedules、leave。本人の実績、勤務予定と残業申請、休暇の届出と取得を独立して記録する。
-- directory。customers、contacts。取引先の役割と期間、社外担当者と所属の期間を別々の権限で管理する。
-- catalog。offerings。自社が提供する物品とサービス。
-- sales。opportunities、activities、quotations、orders。見込み客の商談化と失注・再開、営業活動の記録と取消、見積の版と提示条件、受注と取消。営業目標と予測を加える予定。
-- operations。projects、tasks、work。何を引き受け、誰がどう実行し、何を記録したか。工程と依存を加える予定。
-- support。予定。社外からの問い合わせと対応の履歴。取引先の台帳と分け、顧客対応の記録として持つ。
-- goals。予定。会社の目標と指標。Companyの人と組織の正本とは分け、業務の分類として持つ。
-- assets。inventory、bookings。個体の状態と貸与先、施設ごとの時間枠と予約者。
-- knowledge。library。文書の版と閲覧者、引用した原資料、照合の結果。
-- apps。collections。現場で定義するアプリ、項目と参照、レコード、公開版、アクセスの範囲。
-- contracts。予定。契約、購買と外注。
-- accounting。予定。仕訳と帳簿、請求と入金、経費精算、消費税。
+分類とcontextの名前は[[decisions/004-domain-taxonomy-and-naming|分類と名前の規則]]に従う。分類は業務の領域、contextは一緒に確定する単位で、どちらも単数の名詞にする。複数形はデータベースの表とAPIのパスだけで使う。分類は会社の価値の流れの順に並べる。
+
+### 基盤
+
+- system。identity、authorization、workflow、audit、attachment、notification、delivery、integration、record。誰がどの資格で操作し、何を判断し、どんな証跡を残したか。
+- company。organization、employment、workforce、personnel、profile、audit、revision。自社の人、雇用、所属、発令、判断資格。revisionは会社の資源の版、履歴、変更の記録を持つ。会社の監査は主体に従業員の情報を関連付ける。
+
+### 人と時間
+
+- talent。review、development、meeting、survey、recognition。評価、本人の育成記録、面談、調査と回答、称賛と月の上限。recruitmentを加える予定。
+- attendance。shift、schedule、leave。本人の実績、勤務予定と残業申請、休暇の届出と取得を独立して記録する。
+
+### 取引の相手と商品
+
+- party。counterparty、contact。取引先の役割と期間、社外担当者と所属の期間を別々の権限で管理する。一社が顧客にも仕入先にもなるため、役割に中立な取引先として持つ。
+- catalog。offering。自社が提供する物品とサービス。
+
+### 売る・買う
+
+- commerce。opportunity、activity、quotation、order。見込み客の商談化と失注・再開、営業活動の記録と取消、見積の版と提示条件、受注と取消。target、contract、purchaseを加える予定。
+
+### 届ける
+
+- work。project、task、routine。何を引き受け、誰がどう実行し、何を記録したか。routineは繰り返す業務の定義と実行の記録。planを加える予定。
+- support。予定。inquiry。社外からの問い合わせと対応の履歴。取引先の台帳と分け、顧客対応の記録として持つ。
+
+### お金
+
+- accounting。予定。journal、invoice、expense、tax、budget、fixed-asset。仕訳と帳簿、請求と入金、経費精算、消費税、予算と実績、固定資産と償却。
+
+### 統べる・守る
+
+- governance。予定。resolution、shareholder、regulation。株主総会と取締役会の決議と議事録、株主名簿、規程と労使協定の版と周知。
+- compliance。予定。report、incident、privacy-request。通報と相談、事故と漏えい、個人情報の請求と提供の記録。通報の記録は管理者や監査の閲覧からも分ける。
+
+### 支える
+
+- goal。予定。objective。会社の目標と指標。Companyの人と組織の正本とは分け、業務の分類として持つ。
+- asset。equipment、booking。個体の状態と貸与先、施設ごとの時間枠と予約者。licenseを加える予定。
+- knowledge。document。文書の版と閲覧者、引用した原資料、照合の結果。announcementを加える予定。
+- app。collection。現場で定義するアプリ、項目と参照、レコード、公開版、アクセスの範囲。
 
 記録の公開範囲は知識管理が持つ。人事発令や承認の効力は各業務の正本で判定する。業界固有のモデルは外部で開発する。
+
+### 旧名との対応
+
+コードは旧名のまま残っている箇所がある。改名は分類ごとに進め、終わったものから対応を消す。
+
+- `people` は `talent`。`reviews`、`meetings`、`surveys` は `review`、`meeting`、`survey`。
+- `directory` は `party`。`customers` は `counterparty`、`contacts` は `contact`。
+- `sales` は `commerce`。`opportunities`、`activities`、`quotations`、`orders` は `opportunity`、`activity`、`quotation`、`order`。予定の `contracts` も `commerce` に入る。
+- `operations` は `work`。`projects`、`tasks` は `project`、`task`。旧 `work` は `routine`。
+- `goals` は `goal`、`assets` は `asset`、`apps` は `app`。`inventory` は `equipment`、`bookings` は `booking`、`library` は `document`、`collections` は `collection`。
+- `attendance` の `shifts`、`schedules` は `shift`、`schedule`。`catalog` の `offerings` は `offering`。
+- `system` の `attachments`、`notifications`、`integrations`、`records` は `attachment`、`notification`、`integration`、`record`。
+- `company` の `profiles` は `profile`。`ledger` は中身ごとに分け、版、履歴、変更の記録は `revision`、業務の語を持たない日付などの定義は `lib`、従業員の識別子は `workforce` へ移す。
 
 ## 取引先と提供物
 
