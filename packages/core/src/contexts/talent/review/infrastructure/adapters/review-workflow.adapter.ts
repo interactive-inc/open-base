@@ -1,3 +1,5 @@
+import { sql } from "drizzle-orm"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { decideWorkflowTask } from "@/contexts/system/workflow/interface/operations/decide-workflow-task"
 import { openProcedureStart } from "@/contexts/system/workflow/interface/operations/open-procedure-start"
 import { openCancelSystemProcedure } from "@/contexts/system/workflow/interface/operations/open-cancel-system-procedure"
@@ -137,9 +139,10 @@ export class ReviewWorkflowAdapter {
                 kind: "submission",
                 seriesId: packet.proposal.seriesId,
               }),
-              this.c.env.DB.prepare(
-                "SELECT number FROM system_proposal_numbers WHERE series_id = ?",
-              ).bind(packet.proposal.seriesId),
+              toD1Statement(
+                this.c.env.DB,
+                sql`SELECT number FROM system_proposal_numbers WHERE series_id = ${packet.proposal.seriesId}`,
+              ),
             ])
             return results.at(-1)?.results[0]?.number ?? new Error("proposal missing")
           } catch (cause) {

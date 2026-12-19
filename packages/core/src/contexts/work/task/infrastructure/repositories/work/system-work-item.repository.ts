@@ -1,3 +1,6 @@
+import { sql } from "drizzle-orm"
+import { taskRevisions, tasks } from "@/database/schema/work/task/tasks"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import { openAuditWriter } from "@/contexts/system/audit/interface/operations/open-audit-writer"
 import type { SystemD1Context } from "@/lib/database/execution-context"
 import { SystemWorkItemEntity } from "@/contexts/work/task/domain/entities/system-work-item.entity"
@@ -7,10 +10,7 @@ import { abortWhenPreviousStatementChangedNoRows } from "@/lib/database/abort-wh
 
 type Context = SystemD1Context & Readonly<{ authorization: SystemWorkAuthorization }>
 type Row = Readonly<{ snapshot_json: string; access_command: string }>
-const visible = `(?1=1 OR (current.accountable_account_id=?2 AND current.accountable_principal_id=?3)
-  OR (current.assignee_account_id=?2 AND current.assignee_principal_id=?3)
-  OR (json_extract(current.snapshot_json,'$.handover.to.accountId')=?2 AND json_extract(current.snapshot_json,'$.handover.to.principalId')=?3))`
-const latest = `current.revision=(SELECT max(revision) FROM task_revisions WHERE work_item_id=current.work_item_id)`
+const latest = sql`current.revision=(SELECT max(revision) FROM ${taskRevisions} WHERE work_item_id=current.work_item_id)`
 
 /** 依頼・成果・証拠・監査を同じtransactionで追記し、現在の参加者だけに履歴を開示する。 */
 export class SystemWorkItemRepository {
@@ -18,29 +18,30 @@ export class SystemWorkItemRepository {
     Object.freeze(this)
   }
 
-  private parameters() {
-    return [
-      this.c.authorization.isAdmin ? 1 : 0,
-      this.c.authorization.actor.accountId,
-      this.c.authorization.actor.principalId,
-    ]
+  /** 管理者、責任者、担当者、引継ぎ先だけが現在の依頼を読める。 */
+  private visible() {
+    const admin = this.c.authorization.isAdmin ? 1 : 0
+    const { accountId, principalId } = this.c.authorization.actor
+    return sql`(${admin}=1 OR (current.accountable_account_id=${accountId} AND current.accountable_principal_id=${principalId})
+  OR (current.assignee_account_id=${accountId} AND current.assignee_principal_id=${principalId})
+  OR (json_extract(current.snapshot_json,'$.handover.to.accountId')=${accountId} AND json_extract(current.snapshot_json,'$.handover.to.principalId')=${principalId}))`
   }
 
   prepareReadAssertion(commandId: string): D1PreparedStatement {
-    return this.c.env.DB.prepare(`SELECT CASE WHEN EXISTS (
-      SELECT 1 FROM task_revisions current WHERE ${latest} AND ${visible} AND current.command_id=?4)
-      THEN 1 ELSE json_extract('{}','work_item_read_changed') END AS ok`).bind(
-      ...this.parameters(),
-      commandId,
+    return toD1Statement(
+      this.c.env.DB,
+      sql`SELECT CASE WHEN EXISTS (
+      SELECT 1 FROM ${taskRevisions} current WHERE ${latest} AND ${this.visible()} AND current.command_id=${commandId})
+      THEN 1 ELSE json_extract('{}','work_item_read_changed') END AS ok`,
     )
   }
 
   async findCurrent(id: string) {
     const records = await this.read(
-      this.c.env.DB.prepare(`SELECT current.snapshot_json,current.command_id AS access_command
-      FROM task_revisions current WHERE ${latest} AND ${visible} AND current.work_item_id=?4`).bind(
-        ...this.parameters(),
-        id,
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT current.snapshot_json,current.command_id AS access_command
+      FROM ${taskRevisions} current WHERE ${latest} AND ${this.visible()} AND current.work_item_id=${id}`,
       ),
     )
     return records instanceof Error ? records : (records.at(0) ?? null)
@@ -48,11 +49,11 @@ export class SystemWorkItemRepository {
 
   async findCommand(commandId: string) {
     const records = await this.read(
-      this.c.env.DB.prepare(`SELECT previous.snapshot_json,current.command_id AS access_command
-      FROM task_revisions current JOIN task_revisions previous ON previous.work_item_id=current.work_item_id
-      WHERE ${latest} AND ${visible} AND previous.command_id=?4`).bind(
-        ...this.parameters(),
-        commandId,
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT previous.snapshot_json,current.command_id AS access_command
+      FROM ${taskRevisions} current JOIN ${taskRevisions} previous ON previous.work_item_id=current.work_item_id
+      WHERE ${latest} AND ${this.visible()} AND previous.command_id=${commandId}`,
       ),
     )
     return records instanceof Error ? records : (records.at(0) ?? null)
@@ -60,22 +61,24 @@ export class SystemWorkItemRepository {
 
   async list(input: Readonly<{ after: string | null; limit: number }>) {
     return this.read(
-      this.c.env.DB.prepare(`SELECT current.snapshot_json,current.command_id AS access_command
-      FROM task_revisions current WHERE ${latest} AND ${visible} AND (?4 IS NULL OR current.work_item_id>?4)
-      ORDER BY current.work_item_id LIMIT ?5`).bind(...this.parameters(), input.after, input.limit),
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT current.snapshot_json,current.command_id AS access_command
+      FROM ${taskRevisions} current WHERE ${latest} AND ${this.visible()}
+      ${input.after === null ? sql`` : sql`AND current.work_item_id>${input.after}`}
+      ORDER BY current.work_item_id LIMIT ${input.limit}`,
+      ),
     )
   }
 
   async history(input: Readonly<{ id: string; after: number; limit: number }>) {
     return this.read(
-      this.c.env.DB.prepare(`SELECT previous.snapshot_json,current.command_id AS access_command
-      FROM task_revisions current JOIN task_revisions previous ON previous.work_item_id=current.work_item_id
-      WHERE ${latest} AND ${visible} AND current.work_item_id=?4 AND previous.revision>?5
-      ORDER BY previous.revision LIMIT ?6`).bind(
-        ...this.parameters(),
-        input.id,
-        input.after,
-        input.limit,
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT previous.snapshot_json,current.command_id AS access_command
+      FROM ${taskRevisions} current JOIN ${taskRevisions} previous ON previous.work_item_id=current.work_item_id
+      WHERE ${latest} AND ${this.visible()} AND current.work_item_id=${input.id} AND previous.revision>${input.after}
+      ORDER BY previous.revision LIMIT ${input.limit}`,
       ),
     )
   }
@@ -136,41 +139,21 @@ export class SystemWorkItemRepository {
       ]
       if (before === null)
         statements.push(
-          this.c.env.DB.prepare(`INSERT INTO tasks
+          toD1Statement(
+            this.c.env.DB,
+            sql`INSERT INTO ${tasks}
         (id,title,instructions,acceptance_criteria,created_by_account_id,created_by_principal_id,created_at,due_at,previous_revision_id)
-        VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)`).bind(
-            value.id,
-            value.title,
-            value.instructions,
-            value.acceptanceCriteria,
-            value.createdBy.accountId,
-            value.createdBy.principalId,
-            Date.parse(value.createdAt),
-            value.dueAt === null ? null : Date.parse(value.dueAt),
-            value.previousRevisionId,
+        VALUES (${value.id},${value.title},${value.instructions},${value.acceptanceCriteria},${value.createdBy.accountId},${value.createdBy.principalId},${Date.parse(value.createdAt)},${value.dueAt === null ? null : Date.parse(value.dueAt)},${value.previousRevisionId})`,
           ),
           abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
         )
       statements.push(
-        this.c.env.DB.prepare(`INSERT INTO task_revisions
+        toD1Statement(
+          this.c.env.DB,
+          sql`INSERT INTO ${taskRevisions}
         (id,work_item_id,revision,command_id,action,state,actor_account_id,actor_principal_id,accountable_account_id,accountable_principal_id,
           assignee_account_id,assignee_principal_id,recorded_at,snapshot_json,audit_event_id)
-        VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)`).bind(
-          crypto.randomUUID(),
-          value.id,
-          value.revision,
-          value.commandId,
-          value.action,
-          value.state,
-          value.actor.accountId,
-          value.actor.principalId,
-          value.accountable.accountId,
-          value.accountable.principalId,
-          value.assignee.accountId,
-          value.assignee.principalId,
-          Date.parse(value.recordedAt),
-          JSON.stringify(value),
-          value.auditEventId,
+        VALUES (${crypto.randomUUID()},${value.id},${value.revision},${value.commandId},${value.action},${value.state},${value.actor.accountId},${value.actor.principalId},${value.accountable.accountId},${value.accountable.principalId},${value.assignee.accountId},${value.assignee.principalId},${Date.parse(value.recordedAt)},${JSON.stringify(value)},${value.auditEventId})`,
         ),
         abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
         ...assertions,

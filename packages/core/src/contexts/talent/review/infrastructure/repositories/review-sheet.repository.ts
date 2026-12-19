@@ -1,3 +1,7 @@
+import { and, asc, desc, eq, sql } from "drizzle-orm"
+import { drizzle } from "drizzle-orm/d1"
+import { reviewSheetRevisions, reviewSheets } from "@/database/schema/talent/review/review"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type {
   ReviewContext,
   ReviewCommand,
@@ -9,28 +13,45 @@ import { abortWhenPreviousStatementChangedNoRows } from "@/lib/database/abort-wh
 export class ReviewSheetRepository {
   constructor(private readonly c: ReviewContext) {}
   async find(id: string) {
-    const row = await this.c.env.DB.prepare("SELECT snapshot_json FROM review_sheets WHERE id = ?")
-      .bind(id)
-      .first<{ snapshot_json: string }>()
-    return row === null ? null : ReviewSheetEntity.restore(JSON.parse(row.snapshot_json))
+    const [row] = await drizzle(this.c.env.DB)
+      .select({ snapshotJson: reviewSheets.snapshotJson })
+      .from(reviewSheets)
+      .where(eq(reviewSheets.id, id))
+      .limit(1)
+    return row === undefined ? null : ReviewSheetEntity.restore(JSON.parse(row.snapshotJson))
   }
   async list(cycleId: string | undefined, all: boolean, limit = 50, offset = 0) {
-    const rows = await this.c.env.DB.prepare(
-      `SELECT snapshot_json FROM review_sheets WHERE (?1 IS NULL OR cycle_id = ?1) AND (?2 = 1 OR owner_account_id = ?3) ORDER BY updated_at DESC, id LIMIT ?4 OFFSET ?5`,
-    )
-      .bind(cycleId ?? null, all ? 1 : 0, this.c.actor.accountId, limit, offset)
-      .all<{ snapshot_json: string }>()
-    return rows.results.map((row) => ReviewSheetEntity.restore(JSON.parse(row.snapshot_json)).data)
+    const rows = await drizzle(this.c.env.DB)
+      .select({ snapshotJson: reviewSheets.snapshotJson })
+      .from(reviewSheets)
+      .where(
+        and(
+          cycleId === undefined ? undefined : eq(reviewSheets.cycleId, cycleId),
+          all ? undefined : eq(reviewSheets.ownerAccountId, this.c.actor.accountId),
+        ),
+      )
+      .orderBy(desc(reviewSheets.updatedAt), asc(reviewSheets.id))
+      .limit(limit)
+      .offset(offset)
+    return rows.map((row) => ReviewSheetEntity.restore(JSON.parse(row.snapshotJson)).data)
   }
   async replay(command: ReviewCommand) {
-    const row = await this.c.env.DB.prepare(
-      "SELECT command_digest, snapshot_json FROM review_sheet_revisions WHERE actor_account_id = ? AND idempotency_key = ?",
-    )
-      .bind(this.c.actor.accountId, command.idempotencyKey)
-      .first<{ command_digest: string; snapshot_json: string }>()
-    if (row === null) return null
-    if (row.command_digest !== command.digest) throw new ReviewError(409, "idempotency_key_reused")
-    return ReviewSheetEntity.restore(JSON.parse(row.snapshot_json)).data
+    const [row] = await drizzle(this.c.env.DB)
+      .select({
+        commandDigest: reviewSheetRevisions.commandDigest,
+        snapshotJson: reviewSheetRevisions.snapshotJson,
+      })
+      .from(reviewSheetRevisions)
+      .where(
+        and(
+          eq(reviewSheetRevisions.actorAccountId, this.c.actor.accountId),
+          eq(reviewSheetRevisions.idempotencyKey, command.idempotencyKey),
+        ),
+      )
+      .limit(1)
+    if (row === undefined) return null
+    if (row.commandDigest !== command.digest) throw new ReviewError(409, "idempotency_key_reused")
+    return ReviewSheetEntity.restore(JSON.parse(row.snapshotJson)).data
   }
   async verify(guards: ReadonlyArray<D1PreparedStatement>) {
     try {
@@ -40,9 +61,10 @@ export class ReviewSheetRepository {
     }
   }
   guard(id: string, revision: number) {
-    return this.c.env.DB.prepare(
-      `SELECT CASE WHEN EXISTS (SELECT 1 FROM review_sheets WHERE id = ?1 AND revision = ?2) THEN 1 ELSE json_extract('{}', 'review_revision_conflict') END`,
-    ).bind(id, revision)
+    return toD1Statement(
+      this.c.env.DB,
+      sql`SELECT CASE WHEN EXISTS (SELECT 1 FROM ${reviewSheets} WHERE ${reviewSheets.id} = ${id} AND ${reviewSheets.revision} = ${revision}) THEN 1 ELSE json_extract('{}', 'review_revision_conflict') END`,
+    )
   }
   statements(
     sheet: ReviewSheetEntity,
@@ -54,50 +76,34 @@ export class ReviewSheetRepository {
   ) {
     const db = this.c.env.DB,
       data = sheet.data
-    const parameters: (string | number)[] = [JSON.stringify(data)]
-    let expression = "?1"
+    const snapshot = JSON.stringify(data)
+    let expression = sql`${snapshot}`
     if (reflection?.kind === "submission") {
-      parameters.push(reflection.seriesId)
-      expression =
-        "json_set(?1, '$.approval.number', (SELECT number FROM system_proposal_numbers WHERE series_id = ?2))"
+      // 申請の番号は System が採番する。同じバッチで採番された番号を記録へ写す。
+      expression = sql`json_set(${snapshot}, '$.approval.number', (SELECT number FROM system_proposal_numbers WHERE series_id = ${reflection.seriesId}))`
     } else if (reflection?.kind === "decision") {
-      parameters.push(reflection.caseId)
       const phase = reflection.phase
-      expression = `json_set(?1, '$.status', (SELECT CASE status WHEN 'approved' THEN '${phase === "goals" ? "goals_approved" : "finalized"}' WHEN 'returned' THEN '${phase}_returned' WHEN 'rejected' THEN '${phase}_rejected' ELSE '${phase}_pending' END FROM system_cases WHERE id = ?2))`
+      const approved = phase === "goals" ? "goals_approved" : "finalized"
+      expression = sql`json_set(${snapshot}, '$.status', (SELECT CASE status WHEN 'approved' THEN ${approved} WHEN 'returned' THEN ${`${phase}_returned`} WHEN 'rejected' THEN ${`${phase}_rejected`} ELSE ${`${phase}_pending`} END FROM system_cases WHERE id = ${reflection.caseId}))`
     }
-    const idIndex = parameters.length + 1
-    parameters.push(data.id, expectedRevision)
     const write =
       expectedRevision === 0
-        ? db
-            .prepare(`WITH snapshot(value) AS (SELECT ${expression})
-          INSERT INTO review_sheets (id, cycle_id, owner_account_id, employee_id, revision, status, snapshot_json, created_at, updated_at)
-          SELECT json_extract(value, '$.id'), json_extract(value, '$.cycle_id'), json_extract(value, '$.owner_account_id'), json_extract(value, '$.employee_id'), json_extract(value, '$.revision'), json_extract(value, '$.status'), value, json_extract(value, '$.created_at'), json_extract(value, '$.updated_at') FROM snapshot`)
-            .bind(...parameters.slice(0, idIndex - 1))
-        : db
-            .prepare(`WITH snapshot(value) AS (SELECT ${expression})
-          UPDATE review_sheets SET (revision, status, snapshot_json, updated_at) =
+        ? sql`WITH snapshot(value) AS (SELECT ${expression})
+          INSERT INTO ${reviewSheets} (id, cycle_id, owner_account_id, employee_id, revision, status, snapshot_json, created_at, updated_at)
+          SELECT json_extract(value, '$.id'), json_extract(value, '$.cycle_id'), json_extract(value, '$.owner_account_id'), json_extract(value, '$.employee_id'), json_extract(value, '$.revision'), json_extract(value, '$.status'), value, json_extract(value, '$.created_at'), json_extract(value, '$.updated_at') FROM snapshot`
+        : sql`WITH snapshot(value) AS (SELECT ${expression})
+          UPDATE ${reviewSheets} SET (revision, status, snapshot_json, updated_at) =
           (SELECT json_extract(value, '$.revision'), json_extract(value, '$.status'), value, json_extract(value, '$.updated_at') FROM snapshot)
-          WHERE id = ?${idIndex} AND revision = ?${idIndex + 1}`)
-            .bind(...parameters)
+          WHERE id = ${data.id} AND revision = ${expectedRevision}`
     return [
-      write,
+      toD1Statement(db, write),
       abortWhenPreviousStatementChangedNoRows(db),
-      db
-        .prepare(`INSERT INTO review_sheet_revisions
+      toD1Statement(
+        db,
+        sql`INSERT INTO ${reviewSheetRevisions}
       (sheet_id, revision, actor_account_id, operation, reason, detail_json, snapshot_json, command_digest, idempotency_key, request_id, created_at)
-      SELECT id, revision, ?, ?, ?, ?, snapshot_json, ?, ?, ?, updated_at FROM review_sheets WHERE id = ? AND revision = ?`)
-        .bind(
-          this.c.actor.accountId,
-          command.operation,
-          command.reason,
-          JSON.stringify(command.detail),
-          command.digest,
-          command.idempotencyKey,
-          this.c.var.auditContext.requestId,
-          data.id,
-          data.revision,
-        ),
+      SELECT id, revision, ${this.c.actor.accountId}, ${command.operation}, ${command.reason}, ${JSON.stringify(command.detail)}, snapshot_json, ${command.digest}, ${command.idempotencyKey}, ${this.c.var.auditContext.requestId}, updated_at FROM ${reviewSheets} WHERE id = ${data.id} AND revision = ${data.revision}`,
+      ),
     ]
   }
   async save(
@@ -124,12 +130,24 @@ export class ReviewSheetRepository {
     return sheet.data
   }
   async history(id: string, limit = 50, offset = 0) {
-    const rows = await this.c.env.DB.prepare(
-      `SELECT revision, actor_account_id, operation, reason, detail_json, snapshot_json, request_id, created_at FROM review_sheet_revisions WHERE sheet_id = ? ORDER BY revision LIMIT ? OFFSET ?`,
-    )
-      .bind(id, limit, offset)
-      .all<{ detail_json: string; snapshot_json: string; [key: string]: unknown }>()
-    return rows.results.map(({ detail_json, snapshot_json, ...row }) => ({
+    const t = reviewSheetRevisions
+    const rows = await drizzle(this.c.env.DB)
+      .select({
+        revision: t.revision,
+        actor_account_id: t.actorAccountId,
+        operation: t.operation,
+        reason: t.reason,
+        detail_json: t.detailJson,
+        snapshot_json: t.snapshotJson,
+        request_id: t.requestId,
+        created_at: t.createdAt,
+      })
+      .from(t)
+      .where(eq(t.sheetId, id))
+      .orderBy(asc(t.revision))
+      .limit(limit)
+      .offset(offset)
+    return rows.map(({ detail_json, snapshot_json, ...row }) => ({
       ...row,
       detail: JSON.parse(detail_json),
       snapshot: JSON.parse(snapshot_json),

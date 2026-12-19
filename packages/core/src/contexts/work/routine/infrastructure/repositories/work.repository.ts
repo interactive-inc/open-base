@@ -1,3 +1,6 @@
+import { sql } from "drizzle-orm"
+import { routineDefinitions, routineRuns } from "@/database/schema/work/routine/routines"
+import { toD1Statement } from "@/lib/d1/to-d1-statement"
 import type { z } from "zod"
 import type {
   definitionInput,
@@ -25,47 +28,41 @@ export class WorkExecutionRepository {
   constructor(private readonly c: StorageContext) {}
 
   async definitions(query: z.infer<typeof definitionQuery>) {
-    const statement = this.c.database
-      .prepare(`
-      SELECT id, revision, snapshot_json, recorded_at FROM routine_definitions definition
-      WHERE (?1 IS NULL OR slug = ?1)
-        AND (?2 IS NULL OR EXISTS (SELECT 1 FROM json_each(snapshot_json, '$.tags') WHERE value = ?2))
-        AND revision = coalesce(?5, (SELECT max(latest.revision) FROM routine_definitions latest WHERE latest.slug = definition.slug))
-      ORDER BY slug LIMIT ?3 OFFSET ?4
-    `)
-      .bind(
-        query.slug ?? null,
-        query.tag ?? null,
-        query.limit,
-        query.offset,
-        query.revision ?? null,
-      )
+    const statement = toD1Statement(
+      this.c.database,
+      sql`
+      SELECT id, revision, snapshot_json, recorded_at FROM ${routineDefinitions} definition
+      WHERE 1
+        ${query.slug === undefined ? sql`` : sql`AND slug = ${query.slug}`}
+        ${query.tag === undefined ? sql`` : sql`AND EXISTS (SELECT 1 FROM json_each(snapshot_json, '$.tags') WHERE value = ${query.tag})`}
+        AND revision = coalesce(${query.revision ?? null}, (SELECT max(latest.revision) FROM ${routineDefinitions} latest WHERE latest.slug = definition.slug))
+      ORDER BY slug LIMIT ${query.limit} OFFSET ${query.offset}
+    `,
+    )
     return this.read(statement)
   }
 
   async executions(query: z.infer<typeof executionQuery>) {
-    const statement = this.c.database
-      .prepare(`
+    const statement = toD1Statement(
+      this.c.database,
+      sql`
       SELECT run.agent_id, run.reporter_account_id, run.definition_id, run.received_at, run.snapshot_json, definition.owner_employee_id
-      FROM routine_runs run JOIN routine_definitions definition
+      FROM ${routineRuns} run JOIN ${routineDefinitions} definition
         ON definition.id = run.definition_id AND definition.revision = run.definition_revision
-      WHERE (?1 IS NULL OR definition.slug = ?1) AND (?2 IS NULL OR run.agent_id = ?2)
-        AND (?3 IS NULL OR EXISTS (SELECT 1 FROM json_each(definition.snapshot_json, '$.tags') WHERE value = ?3))
-        AND (?4 IS NULL OR EXISTS (SELECT 1 FROM json_each(run.snapshot_json, '$.references') reference
-          WHERE json_extract(reference.value, '$.kind') = ?4 AND json_extract(reference.value, '$.id') = ?5))
-        AND (?6 IS NULL OR json_extract(run.snapshot_json, '$.started_at') >= ?6)
-      ORDER BY run.received_at DESC, run.reporter_account_id, run.id LIMIT ?7 OFFSET ?8
-    `)
-      .bind(
-        query.slug ?? null,
-        query.agent_id ?? null,
-        query.tag ?? null,
-        query.reference_kind ?? null,
-        query.reference_id ?? null,
-        query.since ?? null,
-        query.limit,
-        query.offset,
-      )
+      WHERE 1
+        ${query.slug === undefined ? sql`` : sql`AND definition.slug = ${query.slug}`}
+        ${query.agent_id === undefined ? sql`` : sql`AND run.agent_id = ${query.agent_id}`}
+        ${query.tag === undefined ? sql`` : sql`AND EXISTS (SELECT 1 FROM json_each(definition.snapshot_json, '$.tags') WHERE value = ${query.tag})`}
+        ${
+          query.reference_kind === undefined
+            ? sql``
+            : sql`AND EXISTS (SELECT 1 FROM json_each(run.snapshot_json, '$.references') reference
+          WHERE json_extract(reference.value, '$.kind') = ${query.reference_kind} AND json_extract(reference.value, '$.id') = ${query.reference_id ?? null})`
+        }
+        ${query.since === undefined ? sql`` : sql`AND json_extract(run.snapshot_json, '$.started_at') >= ${query.since}`}
+      ORDER BY run.received_at DESC, run.reporter_account_id, run.id LIMIT ${query.limit} OFFSET ${query.offset}
+    `,
+    )
     return this.read(statement)
   }
 
@@ -74,29 +71,22 @@ export class WorkExecutionRepository {
     const revision = input.expected_revision + 1
     const snapshot = JSON.stringify(input)
     const id = crypto.randomUUID()
-    const write = db
-      .prepare(`
-      INSERT INTO routine_definitions (id, slug, revision, agent_id, owner_employee_id, status, snapshot_json, actor_account_id, recorded_at)
-      VALUES (coalesce((SELECT id FROM routine_definitions WHERE slug = ?1 AND revision = 1), ?2),
-        ?1, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
-    `)
-      .bind(
-        input.slug,
-        id,
-        revision,
-        input.agent_id,
-        input.owner_employee_id,
-        input.status,
-        snapshot,
-        this.c.accountId,
-        this.c.now.toISOString(),
-      )
-    const replay = db
-      .prepare(`
-      SELECT id, revision, snapshot_json FROM routine_definitions
-      WHERE slug = ? AND revision = ? AND actor_account_id = ?
-    `)
-      .bind(input.slug, revision, this.c.accountId)
+    // 定義の識別子は最初の版で決まり、以後の版はそれを引き継ぐ。
+    const write = toD1Statement(
+      db,
+      sql`
+      INSERT INTO ${routineDefinitions} (id, slug, revision, agent_id, owner_employee_id, status, snapshot_json, actor_account_id, recorded_at)
+      VALUES (coalesce((SELECT id FROM ${routineDefinitions} WHERE slug = ${input.slug} AND revision = 1), ${id}),
+        ${input.slug}, ${revision}, ${input.agent_id}, ${input.owner_employee_id}, ${input.status}, ${snapshot}, ${this.c.accountId}, ${this.c.now.toISOString()})
+    `,
+    )
+    const replay = toD1Statement(
+      db,
+      sql`
+      SELECT id, revision, snapshot_json FROM ${routineDefinitions}
+      WHERE slug = ${input.slug} AND revision = ${revision} AND actor_account_id = ${this.c.accountId}
+    `,
+    )
     return this.write({
       write,
       replay,
@@ -108,39 +98,36 @@ export class WorkExecutionRepository {
   async record(input: z.infer<typeof executionInput>) {
     const db = this.c.database
     const snapshot = JSON.stringify(input)
-    const write = db
-      .prepare(`
-      INSERT INTO routine_runs (reporter_account_id, agent_id, id, definition_id, definition_revision, snapshot_json, received_at)
+    const account = this.c.accountId
+    const machine = Number(this.c.machine)
+    const corrects = input.corrects_id ?? null
+    // 定義が有効な最新版で、機械は自分の担当の定義だけに記録できる。条件に合わないと definition_id が NULL になり、追記は失敗する。
+    const write = toD1Statement(
+      db,
+      sql`
+      INSERT INTO ${routineRuns} (reporter_account_id, agent_id, id, definition_id, definition_revision, snapshot_json, received_at)
       VALUES (
-        ?1,
-        CASE WHEN ?8 = 1 THEN (SELECT principal.id FROM system_principals principal
-          WHERE principal.account_id = ?1 AND principal.kind = 'agent') END,
-        ?2,
-        (SELECT definition.id FROM routine_definitions definition
-         WHERE definition.slug = ?3 AND definition.revision = ?4 AND definition.status = 'active'
-           AND (?8 = 0 OR EXISTS (SELECT 1 FROM system_principals principal
-             WHERE principal.id = definition.agent_id AND principal.account_id = ?1 AND principal.kind = 'agent'))
-           AND NOT EXISTS (SELECT 1 FROM routine_definitions later WHERE later.slug = ?3 AND later.revision > ?4)
-           AND (?7 IS NULL OR EXISTS (SELECT 1 FROM routine_runs prior
-             WHERE prior.id = ?7 AND prior.reporter_account_id = ?1 AND prior.definition_id = definition.id))),
-        ?4, ?5, ?6)
-    `)
-      .bind(
-        this.c.accountId,
-        input.id,
-        input.slug,
-        input.definition_revision,
-        snapshot,
-        this.c.now.toISOString(),
-        input.corrects_id,
-        Number(this.c.machine),
-      )
-    const replay = db
-      .prepare(`
-      SELECT run.id, run.definition_revision AS revision, run.snapshot_json FROM routine_runs run
-      WHERE run.reporter_account_id = ? AND run.id = ?
-    `)
-      .bind(this.c.accountId, input.id)
+        ${account},
+        CASE WHEN ${machine} = 1 THEN (SELECT principal.id FROM system_principals principal
+          WHERE principal.account_id = ${account} AND principal.kind = 'agent') END,
+        ${input.id},
+        (SELECT definition.id FROM ${routineDefinitions} definition
+         WHERE definition.slug = ${input.slug} AND definition.revision = ${input.definition_revision} AND definition.status = 'active'
+           AND (${machine} = 0 OR EXISTS (SELECT 1 FROM system_principals principal
+             WHERE principal.id = definition.agent_id AND principal.account_id = ${account} AND principal.kind = 'agent'))
+           AND NOT EXISTS (SELECT 1 FROM ${routineDefinitions} later WHERE later.slug = ${input.slug} AND later.revision > ${input.definition_revision})
+           AND (${corrects} IS NULL OR EXISTS (SELECT 1 FROM ${routineRuns} prior
+             WHERE prior.id = ${corrects} AND prior.reporter_account_id = ${account} AND prior.definition_id = definition.id))),
+        ${input.definition_revision}, ${snapshot}, ${this.c.now.toISOString()})
+    `,
+    )
+    const replay = toD1Statement(
+      db,
+      sql`
+      SELECT run.id, run.definition_revision AS revision, run.snapshot_json FROM ${routineRuns} run
+      WHERE run.reporter_account_id = ${account} AND run.id = ${input.id}
+    `,
+    )
     return this.write({
       write,
       replay,
@@ -155,15 +142,16 @@ export class WorkExecutionRepository {
    */
   async deleteDefinition(slug: string, expectedRevision: number) {
     const db = this.c.database
-    const remove = db
-      .prepare(`
-      DELETE FROM routine_definitions
-      WHERE slug = ?1
-        AND (SELECT max(latest.revision) FROM routine_definitions latest WHERE latest.slug = ?1) = ?2
-        AND NOT EXISTS (SELECT 1 FROM routine_runs run
-          WHERE run.definition_id = routine_definitions.id)
-    `)
-      .bind(slug, expectedRevision)
+    const remove = toD1Statement(
+      db,
+      sql`
+      DELETE FROM ${routineDefinitions}
+      WHERE slug = ${slug}
+        AND (SELECT max(latest.revision) FROM ${routineDefinitions} latest WHERE latest.slug = ${slug}) = ${expectedRevision}
+        AND NOT EXISTS (SELECT 1 FROM ${routineRuns} run
+          WHERE run.definition_id = ${routineDefinitions}.id)
+    `,
+    )
     const results = await db.batch([
       ...this.c.guards,
       remove,
@@ -177,13 +165,14 @@ export class WorkExecutionRepository {
     const deleted = results[this.c.guards.length]?.meta.changes ?? 0
     if (deleted > 0) return { slug, deleted_revisions: deleted }
     const [state] = await db.batch<{ revision: number | null; runs: number }>([
-      db
-        .prepare(`
-        SELECT (SELECT max(revision) FROM routine_definitions WHERE slug = ?1) AS revision,
-          (SELECT count(*) FROM routine_runs run WHERE run.definition_id IN
-            (SELECT id FROM routine_definitions WHERE slug = ?1)) AS runs
-      `)
-        .bind(slug),
+      toD1Statement(
+        db,
+        sql`
+        SELECT (SELECT max(revision) FROM ${routineDefinitions} WHERE slug = ${slug}) AS revision,
+          (SELECT count(*) FROM ${routineRuns} run WHERE run.definition_id IN
+            (SELECT id FROM ${routineDefinitions} WHERE slug = ${slug})) AS runs
+      `,
+      ),
       ...this.c.guards,
     ])
     const current = state?.results[0]
