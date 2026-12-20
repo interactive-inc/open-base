@@ -142,6 +142,7 @@ import {
   systemAuditEvents,
   systemAuditDisclosurePolicyRevisions,
 } from "@open-base/core/database/schema/system/audit/audit"
+import { systemOperationControls } from "@open-base/core/database/schema/system/audit/operation-controls"
 import {
   systemIamRoles,
   systemIamRolePermissions,
@@ -326,6 +327,7 @@ export const schema = {
   systemAttachmentPreservations,
   systemAuditEvents,
   systemAuditDisclosurePolicyRevisions,
+  systemOperationControls,
   systemIamRoles,
   systemIamRolePermissions,
   systemRoleBindings,

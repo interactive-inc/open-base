@@ -4,6 +4,7 @@ import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
 import { prepareEmployedActor } from "@/api/http/prepare-employed-actor"
 import { verifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
+import { requestControls } from "@/lib/http/request-controls"
 
 export async function prepareAttendanceActor(
   c: Context<HonoEnv>,
@@ -34,6 +35,7 @@ export async function prepareAttendanceActor(
       throw new HTTPException(503, { message: "attendance_approval_unavailable" })
     if (result === "approval_invalid")
       throw new HTTPException(409, { message: "attendance_approval_invalid" })
+    requestControls.mark(c, "approval")
     return result
   }
   const zone = c.env.COMPANY_TIME_ZONE

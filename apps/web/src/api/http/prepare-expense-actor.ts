@@ -7,6 +7,7 @@ import { prepareExpenseTax } from "@/api/http/prepare-expense-tax"
 import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
 import { prepareSystemAttachmentEvidence } from "@/lib/system/operations/prepare-system-attachment-evidence"
 import { verifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
+import { requestControls } from "@/lib/http/request-controls"
 import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
 import type { ExpenseEntity } from "@open-base/core/accounting/expense/domain/entities/expense.entity"
 import { requireActiveParty } from "@open-base/core/party/counterparty/interface/queries/require-active-party"
@@ -52,6 +53,7 @@ export async function prepareExpenseActor(c: Context<HonoEnv>, permission: Expen
       throw new HTTPException(503, { message: "expense_approval_unavailable" })
     if (result === "approval_invalid")
       throw new HTTPException(409, { message: "expense_approval_invalid" })
+    requestControls.mark(c, "approval")
     return result
   }
 

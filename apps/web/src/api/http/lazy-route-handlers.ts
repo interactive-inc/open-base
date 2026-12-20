@@ -1,6 +1,7 @@
 import { handleApiError } from "@/api/error-response/handle-api-error"
 import type { HonoEnv } from "@/bindings"
 import type { Context, MiddlewareHandler, Next } from "hono"
+import { controlHandlers } from "@/api/http/risk/control-operation"
 
 export type RouteMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
 
@@ -19,10 +20,12 @@ export type RouteModuleLoader = () => Promise<RouteModule>
  * 各handlerの例外はHonoのcomposeと同じく、その位置でapp共通のエラーハンドラへ渡す。
  * 外側のmiddlewareは静的登録のときと同じく、完了した next() と確定した応答を観測する。
  * `c.req.routeIndex` は外側の経路のものを保つ（handler列はすべて同じ経路のparamを読む）。
+ * handler列の最後は、静的登録と同じく `<METHOD> <path>` の危険度の宣言で包む。
  */
 export function lazyRouteHandlers(
   load: RouteModuleLoader,
   method: RouteMethod,
+  path: string,
 ): MiddlewareHandler<HonoEnv> {
   let loading: Promise<readonly RouteHandler[]> | undefined
 
@@ -34,7 +37,7 @@ export function lazyRouteHandlers(
         if (handlers.length === 0 || handlers.some((handler) => typeof handler !== "function")) {
           throw new Error(`route module does not export ${method} handlers`)
         }
-        return handlers as RouteHandler[]
+        return controlHandlers(`${method} ${path}`, handlers as RouteHandler[])
       },
       (error: unknown) => {
         // 読み込み失敗を固定しない。次の要求で読み直す。

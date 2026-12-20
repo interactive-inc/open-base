@@ -6,6 +6,7 @@ import { prepareJournalTax } from "@/api/http/prepare-journal-tax"
 import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
 import { prepareSystemAttachmentEvidence } from "@/lib/system/operations/prepare-system-attachment-evidence"
 import { verifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
+import { requestControls } from "@/lib/http/request-controls"
 import type { JournalEntryEntity } from "@open-base/core/accounting/journal/domain/entities/journal-entry.entity"
 import { requireCustomerVersion } from "@open-base/core/party/counterparty/interface/queries/require-customer-version"
 
@@ -36,6 +37,7 @@ export async function prepareJournalActor(c: Context<HonoEnv>, permission: Journ
       throw new HTTPException(503, { message: "journal_approval_unavailable" })
     if (result === "approval_invalid")
       throw new HTTPException(409, { message: "journal_approval_invalid" })
+    requestControls.mark(c, "approval")
     return result
   }
 

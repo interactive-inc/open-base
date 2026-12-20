@@ -620,7 +620,7 @@ test("消費税は公開操作で計算して仕訳に固定し、消費税の�
 })
 
 test("計上した仕訳は反対仕訳で一度だけ取り消し、新しい仕訳は取消の後に計上し、元の仕訳に結ぶ", async () => {
-  const { send, register, post, read } = await setup()
+  const { db, send, register, post, read } = await setup()
   await register()
   const original = sale(1000)
   expect((await send("entries", original)).status).toBe(200)
@@ -676,6 +676,56 @@ test("計上した仕訳は反対仕訳で一度だけ取り消し、新しい�
       { code: "400", opening_minor: 2200, debit_minor: 1000, closing_minor: 1200 },
     ],
   })
+  // 計上は高、取消の計上は重大として、共通の入口が再認証と業務の承認の照合を記録する。
+  const controls = await db
+    .prepare(
+      `SELECT phase, level, step_up, approval, status, reason_code FROM system_operation_controls
+       WHERE operation = 'POST /accounting/journals/entries' AND phase <> 'authorized'
+       ORDER BY rowid`,
+    )
+    .all()
+  expect(controls.results).toEqual([
+    {
+      phase: "completed",
+      level: "high",
+      step_up: "not_required",
+      approval: "verified",
+      status: 200,
+      reason_code: null,
+    },
+    {
+      phase: "failed",
+      level: "high",
+      step_up: "not_required",
+      approval: "verified",
+      status: 409,
+      reason_code: null,
+    },
+    {
+      phase: "denied",
+      level: "critical",
+      step_up: "missing",
+      approval: "not_required",
+      status: null,
+      reason_code: "step_up_required",
+    },
+    {
+      phase: "completed",
+      level: "critical",
+      step_up: "verified",
+      approval: "verified",
+      status: 200,
+      reason_code: null,
+    },
+    {
+      phase: "completed",
+      level: "high",
+      step_up: "not_required",
+      approval: "verified",
+      status: 200,
+      reason_code: null,
+    },
+  ])
 })
 
 test("100を超える明細の仕訳を一つの束縛で保存して計上し、元帳でページを分けて残高を辿れる", async () => {

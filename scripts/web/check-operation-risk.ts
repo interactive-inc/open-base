@@ -1,0 +1,199 @@
+/**
+ * 操作の危険度の宣言が、公開する操作、機能文書、route が実際に当てている統制と一致することを確かめる。
+ *
+ *   pnpm run lint:operation-risk
+ *
+ * 宣言の欠けと余りは `operation-risk.catalog.ts` の `satisfies Record<RouteOperation, ...>` が
+ * 型検査で落とす。ここでは型で表せない一致を見る。
+ *
+ * - 機能の `slug` の一覧が `.docs/features` と一致し、宣言した操作の最も高い段階が機能文書の
+ *   Front Matter の `risk` と一致する。
+ * - 書き込みは機能に属する。認証の前に到達する重大の書き込みは資格を検証する操作に限る。
+ * - route が `requireSystemStepUp` を使う handler は、宣言でも常に再認証を求める。route の中で
+ *   `verifySystemStepUp` を呼ばない（本文で決まる再認証は宣言の `variants` が共通の入口で強制する）。
+ * - 申請番号でSystemの承認を確かめる業務の処理（application で `application_number` を
+ *   `authorize` へ渡すもの）を呼ぶ handler だけが承認を宣言する。`requireBrowserDecision` を使う
+ *   handler だけが人の判断を宣言する。
+ *
+ * 宣言と実際の統制の一致は静的な検査で、実行時の強制の代わりではない。強制は
+ * `apps/web/src/api/http/risk/control-operation.ts` が担い、その試験が確かめる。
+ */
+import { globSync, readFileSync } from "node:fs"
+import { basename, resolve } from "node:path"
+import { routeFiles, routeUrls } from "./flat-routes"
+import { parseMethodDeclarations } from "./check-route-authorization"
+import {
+  FEATURE_SLUGS,
+  operationRiskCatalog,
+  type OperationRiskEntry,
+} from "@/api/http/risk/operation-risk.catalog"
+import { routeOperations } from "@/api/route-operations"
+import {
+  RISK_LEVELS,
+  RISK_LEVEL_LABELS,
+  type RiskLevel,
+} from "@open-base/core/system/authorization/domain/definitions/operation-risk.definition"
+
+const ROOT = resolve(import.meta.dirname, "../..")
+const ROUTES = resolve(ROOT, "apps/web/src/routes")
+const CONTEXTS = resolve(ROOT, "packages/core/src/contexts")
+const FEATURES = resolve(ROOT, ".docs/features")
+
+/** 検査で扱う宣言。機能の名前は文書の一覧と照合するので、カタログの型より広く受け取る。 */
+export type CheckedOperationRiskEntry = Omit<OperationRiskEntry, "feature"> &
+  Readonly<{ feature: string | null }>
+
+export type OperationRiskViolation = Readonly<{ operation: string; reason: string }>
+
+export type OperationRiskInput = Readonly<{
+  catalog: Readonly<Record<string, CheckedOperationRiskEntry>>
+  operations: Readonly<Record<string, string>>
+  featureSlugs: ReadonlyArray<string>
+  /** 機能文書の `slug` と `risk`。 */
+  features: ReadonlyMap<string, RiskLevel>
+  /** 公開する操作の handler 本体。 */
+  handlers: ReadonlyMap<string, string>
+  /** 申請番号でSystemの承認を確かめる業務の処理の名前。 */
+  approvalApplications: ReadonlyArray<string>
+}>
+
+const rank = (level: RiskLevel) => RISK_LEVELS.indexOf(level)
+const levelsOf = (entry: CheckedOperationRiskEntry) => [
+  entry.level,
+  ...(entry.variants ?? []).map((variant) => variant.level),
+]
+const declaresApproval = (entry: CheckedOperationRiskEntry) =>
+  entry.approval === true || (entry.variants ?? []).some((variant) => variant.approval === true)
+const declaresDecision = (entry: CheckedOperationRiskEntry) =>
+  entry.decision === true || (entry.variants ?? []).some((variant) => variant.decision === true)
+const requiresStepUp = (entry: CheckedOperationRiskEntry) =>
+  entry.stepUp === true || (entry.level === "critical" && entry.selfAuthenticating !== true)
+
+/** 入力どうしの一致を確かめる。実際のファイルを読む部分と分け、欠けた宣言の拒否を試験できるようにする。 */
+export function inspectOperationRisk(input: OperationRiskInput): OperationRiskViolation[] {
+  const violations: OperationRiskViolation[] = []
+  const report = (operation: string, reason: string) => violations.push({ operation, reason })
+
+  for (const operation of Object.keys(input.operations))
+    if (!(operation in input.catalog)) report(operation, "危険度の宣言がありません")
+  for (const operation of Object.keys(input.catalog))
+    if (!(operation in input.operations)) report(operation, "公開していない操作を宣言しています")
+
+  const documented = [...input.features.keys()].sort()
+  const declared = [...input.featureSlugs].sort()
+  if (JSON.stringify(documented) !== JSON.stringify(declared))
+    report("FEATURE_SLUGS", "機能の一覧が .docs/features の slug と一致しません")
+
+  const highest = new Map<string, RiskLevel>()
+  for (const [operation, entry] of Object.entries(input.catalog)) {
+    const authorization = input.operations[operation]
+    const method = operation.slice(0, operation.indexOf(" "))
+    const write = method !== "GET" && entry.read !== true
+    if (authorization === "undeclared") report(operation, "@authorization の宣言がありません")
+    if (method === "GET" && entry.read === true)
+      report(operation, "GET は常に読み取りで、read を書きません")
+    if (write && entry.feature === null) report(operation, "書き込みは機能に属します")
+    if (entry.selfAuthenticating === true && entry.feature !== "identity")
+      report(operation, "資格を検証する操作は認証とアカウントの機能に限ります")
+    if (write && authorization === "public" && requiresStepUp(entry))
+      report(operation, "認証の前に到達する重大の書き込みは資格を検証する操作に限ります")
+    for (const variant of entry.variants ?? []) {
+      if (rank(variant.level) < rank(entry.level))
+        report(operation, "variants は宣言した段階より低くできません")
+      if (Object.keys(variant.match).length === 0) report(operation, "variants の条件が空です")
+    }
+    if (entry.feature !== null)
+      for (const level of levelsOf(entry)) {
+        const current = highest.get(entry.feature)
+        if (current === undefined || rank(level) > rank(current)) highest.set(entry.feature, level)
+      }
+
+    const body = input.handlers.get(operation)
+    if (body === undefined) continue
+    if (/\bverifySystemStepUp\b/.test(body))
+      report(operation, "route の中で再認証を確かめず、宣言の variants で共通の入口に任せます")
+    if (/\brequireSystemStepUp\b/.test(body) && !requiresStepUp(entry))
+      report(operation, "route は再認証を求めますが、宣言が再認証を求めていません")
+    const approves = input.approvalApplications.some((name) =>
+      new RegExp(`\\b${name}\\b`).test(body),
+    )
+    if (write && approves && !declaresApproval(entry))
+      report(operation, "Systemの承認を確かめる処理を呼びますが、宣言が承認を求めていません")
+    if (declaresApproval(entry) && !approves)
+      report(operation, "承認を宣言していますが、route は承認を確かめる処理を呼びません")
+    if (/\brequireBrowserDecision\b/.test(body) !== declaresDecision(entry))
+      report(operation, "人の判断の宣言と route の requireBrowserDecision が一致しません")
+  }
+
+  for (const [feature, level] of highest) {
+    const documentedLevel = input.features.get(feature)
+    if (documentedLevel !== undefined && documentedLevel !== level)
+      report(
+        feature,
+        `宣言した操作の最も高い段階（${RISK_LEVEL_LABELS[level]}）が機能文書の危険度（${RISK_LEVEL_LABELS[documentedLevel]}）と一致しません`,
+      )
+  }
+  return violations
+}
+
+function readFeatures(): Map<string, RiskLevel> {
+  const byLabel = new Map(
+    Object.entries(RISK_LEVEL_LABELS).map(([level, label]) => [
+      label as string,
+      level as RiskLevel,
+    ]),
+  )
+  const features = new Map<string, RiskLevel>()
+  for (const file of globSync("*/*.md", { cwd: FEATURES })) {
+    if (basename(file) === "index.md") continue
+    const source = readFileSync(resolve(FEATURES, file), "utf8")
+    const slug = source.match(/^slug:\s*(\S+)$/m)?.[1]
+    const risk = byLabel.get(source.match(/^risk:\s*(\S+)$/m)?.[1] ?? "")
+    if (slug === undefined || risk === undefined)
+      throw new Error(`${file} の Front Matter に slug と risk がありません`)
+    features.set(slug, risk)
+  }
+  return features
+}
+
+function readHandlers(): Map<string, string> {
+  const handlers = new Map<string, string>()
+  for (const file of routeFiles(ROUTES)) {
+    const source = readFileSync(resolve(ROUTES, file), "utf8")
+    for (const declaration of parseMethodDeclarations(source))
+      for (const url of routeUrls(file))
+        handlers.set(`${declaration.method} ${url}`, declaration.body)
+  }
+  return handlers
+}
+
+function readApprovalApplications(): string[] {
+  return globSync("*/*/application/**/*.ts", { cwd: CONTEXTS }).flatMap((file) => {
+    if (file.endsWith(".test.ts")) return []
+    const source = readFileSync(resolve(CONTEXTS, file), "utf8")
+    if (!/\bauthorize\(/.test(source) || !/\bapplication_number\b/.test(source)) return []
+    return [...source.matchAll(/^export async function (\w+)/gm)].map((match) => match[1] ?? "")
+  })
+}
+
+export function collectOperationRiskViolations(): OperationRiskViolation[] {
+  return inspectOperationRisk({
+    catalog: operationRiskCatalog,
+    operations: routeOperations,
+    featureSlugs: FEATURE_SLUGS,
+    features: readFeatures(),
+    handlers: readHandlers(),
+    approvalApplications: readApprovalApplications(),
+  })
+}
+
+if (import.meta.main) {
+  const violations = collectOperationRiskViolations()
+  if (violations.length > 0) {
+    console.error(`危険度の宣言に問題があります（${violations.length} 件）\n`)
+    for (const violation of violations)
+      console.error(`  ${violation.operation}: ${violation.reason}`)
+    process.exit(1)
+  }
+  console.log(`危険度の宣言を確認しました（${Object.keys(operationRiskCatalog).length} 操作）`)
+}

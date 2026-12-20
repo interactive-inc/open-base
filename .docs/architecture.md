@@ -85,6 +85,7 @@ flowchart BT
 - `scripts/web/check-domain-boundaries.ts` は実ディレクトリと登録を照合し、業務判断の依存を循環しない順序に限定する。別の所有者のエンティティ、ユースケース、リポジトリを直接取り込まない。ドメインで共有する値や規則と、外部の処理を呼ぶ公開操作を区別する。
 - `packages/core/src/database/statements/<分類>/<所有者>` は複数の所有者が同じバッチに参加するための文を準備する。利用できる組み合わせを限定し、ここで業務処理や文の実行を行わない。
 - `scripts/web/check-table-ownership-isolation.ts` は新しいローカルDBに全移行を適用し、各テーブルを `database/schema/<分類>/<所有者>` の定義と照合する。書き込みは所有側に集める。静的検査で識別できない動的なSQLや競合、途中失敗は実DBでも試験する。
+- `scripts/web/check-operation-risk.ts` は生成した操作の一覧と危険度のカタログを照合し、宣言の欠け、機能の Front Matter の `risk` との不一致、routeの再認証、承認、人の判断と宣言の不一致を失敗にする。段階に応じた統制は生成したappのroute登録が共通の判定で強制し、高以上の書き込みと拒否を `system_operation_controls` に追記する。
 - `packages/core/src/database/schema.ts` が物理定義を合成する。テーブル間の関連は `database/relations` に置く。外部キーを追加するためにコンテキスト間の依存を増やさない。現在は一つのDBで制約を保証する。個別の配備や削除にはデータ移行と復旧の設計が別途必要になる。
 
 HTTPの先頭は分類を表す。`scripts/web/ownership.ts` が分類とリソース名からルートの担当を決める。複数の業務を合成するルートは別に登録する。従業員一覧は `/api/company/employees`、評価は `/api/talent/reviews` を使う。`asset/equipment` は備品と施設の利用状態、`asset/booking` は施設の時間枠を所有する。予約の重複は予約側、施設の利用可否は備品側が検査する。Webで保存時の検査を組み合わせる。

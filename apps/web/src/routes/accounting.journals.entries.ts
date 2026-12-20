@@ -6,7 +6,6 @@ import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
 import { prepareJournalActor } from "@/api/http/prepare-journal-actor"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { verifySystemStepUp } from "@/lib/system/middlewares/require-system-step-up"
 import { journalEntryCommandSchema } from "@open-base/core/accounting/journal/domain/entry-command"
 import { saveJournalEntry } from "@open-base/core/accounting/journal/application/save-journal-entry"
 import { JournalAccountRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-account.repository"
@@ -57,8 +56,6 @@ export const POST = factory.createHandlers(
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     const actor = await prepareJournalActor(c, "journal:write")
-    if (command.change.type === "posted" && command.corrects?.kind === "reversal")
-      await verifySystemStepUp(c)
     const store = {
       entries: new JournalEntryRepository(actor),
       accounts: new JournalAccountRepository(actor),

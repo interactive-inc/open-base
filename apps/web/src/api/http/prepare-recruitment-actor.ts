@@ -3,6 +3,7 @@ import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
 import { prepareEmployedActor } from "@/api/http/prepare-employed-actor"
 import { verifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
+import { requestControls } from "@/lib/http/request-controls"
 import { openCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
 import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
@@ -47,6 +48,7 @@ export async function prepareRecruitmentActor(
       throw new HTTPException(503, { message: "recruitment_approval_unavailable" })
     if (result === "approval_invalid")
       throw new HTTPException(409, { message: "recruitment_offer_approval_invalid" })
+    requestControls.mark(c, "approval")
     return result
   }
   return { ...actor, today, active, employeeExists, authorize }

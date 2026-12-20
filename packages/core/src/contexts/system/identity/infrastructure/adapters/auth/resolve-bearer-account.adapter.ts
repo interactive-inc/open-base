@@ -72,6 +72,7 @@ async function resolveSystemSession(props: {
         machineCredentialId: claims.machineCredentialId ?? null,
         identityBindingId: null,
         sessionFamilyId: claims.sid ?? null,
+        machinePrincipalKind: authentication.machine?.kind ?? null,
       },
     }
   }

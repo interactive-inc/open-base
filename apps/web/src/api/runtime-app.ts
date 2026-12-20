@@ -495,7 +495,7 @@ const ROUTES: ReadonlyArray<readonly [RouteMethod, string, RouteModuleLoader]> =
 export function createRuntimeApp() {
   const app = createAppBase()
   for (const [method, path, load] of ROUTES) {
-    app.on(method, path, lazyRouteHandlers(load, method))
+    app.on(method, path, lazyRouteHandlers(load, method, path))
   }
   return app
 }

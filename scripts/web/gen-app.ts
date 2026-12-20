@@ -1,5 +1,5 @@
 /**
- * src/api/app.ts と src/api/runtime-app.ts をsrc/routes のファイル名から生成する。
+ * src/api/app.ts、src/api/runtime-app.ts、src/api/route-operations.ts をsrc/routes のファイル名から生成する。
  *
  *   pnpm run gen:app         # 生成して書き込む
  *   pnpm run gen:app --check # 生成結果と現在の生成物を比較する（差分があれば非ゼロ終了）
@@ -8,6 +8,8 @@
  * runtime-app.ts は Worker の入口が使う。同じ経路を同じ順序で登録するが、route module は
  * 要求された経路の分だけ動的 import で評価する。全moduleを評価すると isolate のメモリ上限を
  * 超え、isolate が要求ごとに作り直されて毎回全評価の CPU を払うため。
+ * route-operations.ts は「METHOD /path」の一覧と各methodの `@authorization` を持つ。
+ * 危険度の型付きカタログはこの一覧を鍵にし、宣言漏れを型と検査で止める。
  *
  * 手動登録をやめる理由は、登録漏れ＝ルート消失が運用規約でしか防げていなかったこと。
  * route.ts を足したのに app.ts へ書き忘れると、実装は存在するのに API から到達できず、
@@ -30,6 +32,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { domains } from "./ownership"
 import { routeUrls, routeFiles as listRoutes } from "./flat-routes"
+import { parseMethodDeclarations } from "./check-route-authorization"
 
 const excludedRoutes = new Set<string>([
   "system.sessions.ts",
@@ -44,6 +47,7 @@ const excludedRoutes = new Set<string>([
 const SOURCE_ROOT = resolve(import.meta.dirname, "../../apps/web/src")
 const APP_PATH = resolve(SOURCE_ROOT, "api/app.ts")
 const RUNTIME_APP_PATH = resolve(SOURCE_ROOT, "api/runtime-app.ts")
+const ROUTE_OPERATIONS_PATH = resolve(SOURCE_ROOT, "api/route-operations.ts")
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const
 const ROUTES_PER_TYPE_PART = 48
@@ -63,6 +67,8 @@ export type RouteRegistration = {
   method: Method
   /** app.ts 内でこのモジュールに与える import 別名 */
   alias: string
+  /** handler の直前の `@authorization` の宣言。無ければ null（宣言の検査が別に落とす）。 */
+  authorization: string | null
 }
 
 /** ルートファイルが export している HTTP メソッドを読む。 */
@@ -93,12 +99,23 @@ export async function collectRegistrations(): Promise<RouteRegistration[]> {
     if (!files.includes(file)) throw new Error("Missing excluded route: " + file)
   for (const [index, file] of files.entries()) {
     if (excludedRoutes.has(file)) continue
-    const methods = exportedMethods(readFileSync(resolve(root, file), "utf8"))
+    const source = readFileSync(resolve(root, file), "utf8")
+    const methods = exportedMethods(source)
     if (!methods.length) continue
+    const declared = new Map(
+      parseMethodDeclarations(source).map((entry) => [entry.method, entry.declared]),
+    )
     const module = "@/routes/" + file.replace(/\.tsx?$/, "")
     const alias = "route" + index
     for (const url of contextUrls(file, contexts)) {
-      for (const method of methods) registrations.push({ module, url, method, alias })
+      for (const method of methods)
+        registrations.push({
+          module,
+          url,
+          method,
+          alias,
+          authorization: declared.get(method) ?? null,
+        })
     }
   }
   assertNoDuplicateRoutes(registrations)
@@ -366,10 +383,35 @@ ${sorted.map(renderRuntimeRoute).join("\n")}
 export function createRuntimeApp() {
   const app = createAppBase()
   for (const [method, path, load] of ROUTES) {
-    app.on(method, path, lazyRouteHandlers(load, method))
+    app.on(method, path, lazyRouteHandlers(load, method, path))
   }
   return app
 }
+`
+}
+
+const ROUTE_OPERATIONS_HEADER = `// このファイルは \`pnpm run gen:app\` が生成する。手で編集しない。
+// 公開する操作と、各 handler の直前の \`@authorization\` の宣言。
+// 操作ごとの危険度は api/http/risk/operation-risk.catalog.ts が宣言し、この一覧と型で一致させる。
+`
+
+function renderRouteOperation(registration: RouteRegistration): string {
+  const key = `"${registration.method} ${registration.url}"`
+  const value = `"${registration.authorization ?? "undeclared"}"`
+  const line = `  ${key}: ${value},`
+  if (line.length <= LINE_WIDTH) return line
+  return `  ${key}:\n    ${value},`
+}
+
+/** 公開する操作の一覧。危険度の宣言の欠けと余りを型検査で失敗にするために使う。 */
+export function renderRouteOperations(registrations: readonly RouteRegistration[]): string {
+  const sorted = sortRegistrations(registrations)
+  return `${ROUTE_OPERATIONS_HEADER}
+export const routeOperations = {
+${sorted.map(renderRouteOperation).join("\n")}
+} as const
+
+export type RouteOperation = keyof typeof routeOperations
 `
 }
 
@@ -379,6 +421,11 @@ if (import.meta.main) {
   const outputs = [
     { path: APP_PATH, name: "app.ts", rendered: renderApp(registrations) },
     { path: RUNTIME_APP_PATH, name: "runtime-app.ts", rendered: renderRuntimeApp(registrations) },
+    {
+      path: ROUTE_OPERATIONS_PATH,
+      name: "route-operations.ts",
+      rendered: renderRouteOperations(registrations),
+    },
   ]
   const checkOnly = process.argv.includes("--check")
 
@@ -394,12 +441,16 @@ if (import.meta.main) {
       )
       process.exit(1)
     }
-    console.log(`app.ts、runtime-app.ts は最新です (${registrations.length} routes)`)
+    console.log(
+      `app.ts、runtime-app.ts、route-operations.ts は最新です (${registrations.length} routes)`,
+    )
   } else {
     for (const output of outputs) {
       mkdirSync(dirname(output.path), { recursive: true })
       writeFileSync(output.path, output.rendered)
     }
-    console.log(`app.ts、runtime-app.ts を生成しました (${registrations.length} routes)`)
+    console.log(
+      `app.ts、runtime-app.ts、route-operations.ts を生成しました (${registrations.length} routes)`,
+    )
   }
 }

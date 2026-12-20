@@ -1,6 +1,6 @@
 # 機能一覧
 
-全54機能。実装済28、一部11、未着手15。[[risk-levels|危険度]]は機能の中で最も高い操作の段階を示す。
+全54機能。実装済28、一部12、未着手14。[[risk-levels|危険度]]は機能の中で最も高い操作の段階を示す。
 
 分類は[[decisions/004-domain-taxonomy-and-naming|分類と名前の規則]]に従い、会社の価値の流れの順に並べる。括弧の中は分類の名前。コードの改名は[[contexts|業務の分類と境界]]の対応に沿って進めている。
 
@@ -18,7 +18,7 @@
 - [[notifications-and-integrations|通知と外部連携]] (notifications-and-integrations) — 実装済、危険度中。社内への通知、外部への配信、外部システムとの受け渡しと照合を扱う。
 - [[connection-profiles|接続方式]] (connection-profiles) — 実装済、危険度重大。配備ごとに、APIとMCPへの入口と、それを守る認証の組み立てを選ぶ。
 - [[observability|運用監視]] (observability) — 実装済、危険度中。認証、MCP、内部API、検索の負荷を運用ログと集計で調べ、業務監査と照合する。
-- [[risk-levels|危険度]] (risk-levels) — 未着手、危険度重大。機能と操作ごとに、誤ったときの影響の大きさを四段階で宣言し、段階に応じた統制をサーバーが強制する。
+- [[risk-levels|危険度]] (risk-levels) — 一部、危険度重大。機能と操作ごとに、誤ったときの影響の大きさを四段階で宣言し、段階に応じた統制をサーバーが強制する。
 
 ### Company（company）
 

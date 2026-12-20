@@ -20,7 +20,13 @@ test("ファイル名の階層、任意部分、エスケープをURLに変換�
 test("固定パス、単一の変数、残りのパスの順に一致する", async () => {
   const app = new Hono()
   const routes = ["users.$.ts", "users.$user.ts", "users.me.ts"].flatMap((file) =>
-    routeUrls(file).map((url) => ({ method: "GET" as const, url, module: file, alias: file })),
+    routeUrls(file).map((url) => ({
+      method: "GET" as const,
+      url,
+      module: file,
+      alias: file,
+      authorization: null,
+    })),
   )
   for (const { url, module } of sortRegistrations(routes))
     app.get(url, (c) => c.json([module, c.req.param()]))

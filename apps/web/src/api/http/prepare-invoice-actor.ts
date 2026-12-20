@@ -5,6 +5,7 @@ import { prepareEmployedActor } from "@/api/http/prepare-employed-actor"
 import { prepareInvoiceJournal } from "@/api/http/prepare-invoice-journal"
 import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
 import { verifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
+import { requestControls } from "@/lib/http/request-controls"
 import type { InvoiceCommand } from "@open-base/core/accounting/invoice/domain/invoice-command"
 import type { InvoiceEntity } from "@open-base/core/accounting/invoice/domain/entities/invoice.entity"
 import type { InvoicePaymentEntity } from "@open-base/core/accounting/invoice/domain/entities/invoice-payment.entity"
@@ -48,6 +49,7 @@ export async function prepareInvoiceActor(c: Context<HonoEnv>, permission: Invoi
       throw new HTTPException(503, { message: "invoice_approval_unavailable" })
     if (result === "approval_invalid")
       throw new HTTPException(409, { message: "invoice_approval_invalid" })
+    requestControls.mark(c, "approval")
     return result
   }
 

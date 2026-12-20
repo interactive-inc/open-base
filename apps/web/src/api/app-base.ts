@@ -20,6 +20,7 @@ import {
   type CompanyCapability,
 } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { toCompanyActorGrants } from "@/api/http/company/to-company-actor-grants"
+import { controlHandlers } from "@/api/http/risk/control-operation"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
 
 /** CORS_ORIGIN 未設定時に許可するローカル開発用 Origin。 */
@@ -171,7 +172,21 @@ export function createAppBase() {
   )
 }
 
-/** 生成routeを型計算可能な単位へ分割して合成するための空のHono appを作る。 */
+const ROUTE_METHODS = ["get", "post", "put", "patch", "delete"] as const
+
+/**
+ * 生成routeを型計算可能な単位へ分割して合成するための空のHono appを作る。
+ * 登録する各 handler 列の最後を、`<METHOD> <path>` の危険度の宣言で包む（`api/http/risk`）。
+ * 型は登録の関数のまま保ち、hc の型計算を変えない。
+ */
 export function createRouteApp() {
-  return factory.createApp()
+  const app = factory.createApp()
+  for (const method of ROUTE_METHODS) {
+    const register = app[method].bind(app) as (path: string, ...handlers: unknown[]) => unknown
+    Object.assign(app, {
+      [method]: (path: string, ...handlers: unknown[]) =>
+        register(path, ...controlHandlers(`${method.toUpperCase()} ${path}`, handlers)),
+    })
+  }
+  return app
 }

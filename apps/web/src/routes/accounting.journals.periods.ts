@@ -6,7 +6,6 @@ import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
 import { prepareJournalActor } from "@/api/http/prepare-journal-actor"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { verifySystemStepUp } from "@/lib/system/middlewares/require-system-step-up"
 import { journalPeriodCommandSchema } from "@open-base/core/accounting/journal/domain/period-command"
 import { saveJournalPeriod } from "@open-base/core/accounting/journal/application/save-journal-period"
 import { JournalPeriodRepository } from "@open-base/core/accounting/journal/infrastructure/repositories/journal-period.repository"
@@ -37,8 +36,6 @@ export const POST = factory.createHandlers(
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     const actor = await prepareJournalActor(c, "journal:close")
-    if (command.change.type === "closed" || command.change.type === "reopened")
-      await verifySystemStepUp(c)
     const result = await saveJournalPeriod(
       new JournalPeriodRepository(actor),
       command,

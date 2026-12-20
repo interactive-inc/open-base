@@ -22,6 +22,7 @@ const API_ROOT_FILES = new Set([
   "app-base.ts",
   "app.ts",
   "database-middleware.ts",
+  "route-operations.ts",
   "runtime-app.ts",
 ])
 /**

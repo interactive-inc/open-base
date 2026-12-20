@@ -4,6 +4,7 @@ import type { HonoEnv } from "@/bindings"
 import { prepareEmployedActor } from "@/api/http/prepare-employed-actor"
 import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
 import { verifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
+import { requestControls } from "@/lib/http/request-controls"
 import type { PurchaseEntity } from "@open-base/core/commerce/purchase/domain/entities/purchase.entity"
 import { requireActiveContract } from "@open-base/core/commerce/contract/interface/queries/require-active-contract"
 import { requireActiveParty } from "@open-base/core/party/counterparty/interface/queries/require-active-party"
@@ -35,6 +36,7 @@ export async function preparePurchaseActor(
       throw new HTTPException(503, { message: "purchase_approval_unavailable" })
     if (result === "approval_invalid")
       throw new HTTPException(409, { message: "purchase_approval_invalid" })
+    requestControls.mark(c, "approval")
     return result
   }
   const references = (purchase: PurchaseEntity) => {
