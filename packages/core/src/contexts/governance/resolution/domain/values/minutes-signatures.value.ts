@@ -15,7 +15,10 @@ export function signatureMethodFits(form: MinutesForm, method: StoredMinutesSign
     : method !== "electronic_signature"
 }
 
-/** 署名を求める出席者。会議に出席した取締役と監査役（会社法369条3項）。会計参与は出席しても署名しない。 */
+/**
+ * 署名を求める出席者。会議に出席した取締役と監査役（会社法369条3項）。監査役会では出席者に取締役の任期はいないので、
+ * 出席した監査役になる（393条2項）。会計参与は出席しても署名しない。
+ */
 export function signerIds(meeting: Pick<StoredMeetingCommand, "attendees">) {
   return meeting.attendees
     .filter((attendee) => (SIGNER_KINDS as readonly string[]).includes(attendee.kind))

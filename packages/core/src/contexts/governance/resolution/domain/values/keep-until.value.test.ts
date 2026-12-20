@@ -27,3 +27,9 @@ test("株主総会は本店に10年と支店の写しに5年、取締役会は�
     { document: "written_consents", place: "head_office", years: 10, keep_until: "2037-07-01" },
   ])
 })
+
+test("監査役会の議事録は会日から10年本店に備え置く", () => {
+  expect(meetingRetention("audit_board", "2027-06-25")).toEqual([
+    { document: "minutes", place: "head_office", years: 10, keep_until: "2037-06-25" },
+  ])
+})

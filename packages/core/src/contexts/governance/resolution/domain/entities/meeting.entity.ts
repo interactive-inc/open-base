@@ -26,7 +26,7 @@ export type MeetingVersion = Readonly<{ revision: number; snapshot: StoredMeetin
 export type MeetingContext = Readonly<{ today: string; frozen: FrozenReferences }>
 
 /**
- * 株主総会か取締役会の版。会議体は最初の版から変えない。取りやめた会議には版を足さず、開催した会議を予定や取りやめに
+ * 株主総会、取締役会か監査役会の版。会議体は最初の版から変えない。取りやめた会議には版を足さず、開催した会議を予定や取りやめに
  * 戻さない。開催した会議は今日より後の日にしない。出席する取締役、監査役、会計参与、株主は、合成側が会議の日の版を
  * 読んで固定したものを持つ。再任の日に前の任期と後の任期の両方で同じ人を出席させると二度数えるので拒む。会議を開く
  * 手続きの適否と定足数は判定しない。

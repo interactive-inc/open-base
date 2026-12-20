@@ -2,6 +2,7 @@ import { expect, test } from "vitest"
 import { MinutesEntity } from "@open-base/core/governance/resolution/domain/entities/minutes.entity"
 import { MinutesSignatureEntity } from "@open-base/core/governance/resolution/domain/entities/minutes-signature.entity"
 import {
+  auditBoardMeetingOf,
   meetingOf,
   meetingVersionOf,
   minutesOf,
@@ -69,4 +70,29 @@ test("署名は議事録の最新の下書きの版に、出席した取締役�
   expect(
     MinutesSignatureEntity.record(signatureOf(meeting, signer, 1), { ...context, minutes: null }),
   ).toBe("resolution_minutes_not_found")
+})
+
+test("監査役会の議事録には出席した監査役だけが署名し、報告のために出席した人は署名しない", () => {
+  const audit = auditBoardMeetingOf()
+  const auditVersion = meetingVersionOf(audit)
+  const draft = MinutesEntity.change(null, minutesOf(audit, { author_attendee_id: null }), {
+    meeting: auditVersion,
+    resolutions: [],
+    signatures: [],
+    decidedByHuman: true,
+  })
+  if (typeof draft === "string") throw new Error(draft)
+  const context = {
+    minutes: { revision: 1, snapshot: draft.snapshot },
+    meeting: auditVersion,
+    now,
+  }
+  const auditor = audit.attendees.find((attendee) => attendee.kind === "auditor")!
+  const reporter = audit.attendees.find((attendee) => attendee.kind === "other")!
+  expect(MinutesSignatureEntity.record(signatureOf(audit, auditor.id, 1), context)).toBeInstanceOf(
+    MinutesSignatureEntity,
+  )
+  expect(MinutesSignatureEntity.record(signatureOf(audit, reporter.id, 1), context)).toBe(
+    "resolution_signer_not_attendee",
+  )
 })

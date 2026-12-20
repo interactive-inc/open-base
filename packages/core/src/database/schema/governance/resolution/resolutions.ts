@@ -14,7 +14,7 @@ const revisionColumns = () => ({
   snapshotJson: text("snapshot_json").notNull(),
 })
 
-/** 株主総会と取締役会の版。出席者は会議の日の版を固定して持つ。 */
+/** 株主総会、取締役会、監査役会の版。出席者は会議の日の版を固定して持つ。 */
 export const resolutionMeetingRevisions = sqliteTable(
   "resolution_meeting_revisions",
   revisionColumns(),

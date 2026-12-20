@@ -1,5 +1,6 @@
 import {
   minutesCommandSchema,
+  minutesRequireSignatures,
   storedMinutesSchema,
   type MinutesCommand,
   type StoredMinutesCommand,
@@ -49,8 +50,9 @@ const content = (value: MinutesCommand | StoredMinutesCommand) =>
 
 /**
  * 議事録の版。開催した会議の最新の版に対して下書きを重ね、最後の下書きと同じ内容の版で確定する。確定には議題のすべてに
- * 決議の記録を求め、下書きのときと会議の版と決議の版が変わっていないことを確かめる。取締役会では、確定する下書きの版に
- * 出席した取締役と監査役の全員の検証の済んだ署名を求める。確定した版の後は、理由を付けた訂正の下書きだけを足し、訂正の
+ * 決議の記録を求め、下書きのときと会議の版と決議の版が変わっていないことを確かめる。取締役会では出席した取締役と監査役、
+ * 監査役会では出席した監査役の全員について、確定する下書きの版に検証の済んだ署名を求める。監査役会の議事録は作成した
+ * 取締役を持たない。確定した版の後は、理由を付けた訂正の下書きだけを足し、訂正の
  * 理由は確定まで同じにする。確定は人の本人に限る。
  */
 export class MinutesEntity {
@@ -71,9 +73,10 @@ export class MinutesEntity {
     if (meeting.snapshot.status !== "held") return "resolution_meeting_not_held"
     if (
       command.author_attendee_id !== null &&
-      !meeting.snapshot.attendees.some(
-        (attendee) => attendee.id === command.author_attendee_id && attendee.kind === "director",
-      )
+      (meeting.snapshot.body === "audit_board" ||
+        !meeting.snapshot.attendees.some(
+          (attendee) => attendee.id === command.author_attendee_id && attendee.kind === "director",
+        ))
     )
       return "resolution_minutes_author_invalid"
 
@@ -110,7 +113,7 @@ export class MinutesEntity {
       if (JSON.stringify(previous.snapshot.resolution_revisions) !== JSON.stringify(resolutions))
         return "resolution_minutes_results_changed"
       if (
-        meeting.snapshot.body === "board" &&
+        minutesRequireSignatures(meeting.snapshot.body) &&
         unsignedSigners(meeting.snapshot, previous.revision, context.signatures).length > 0
       )
         return "resolution_minutes_signatures_missing"

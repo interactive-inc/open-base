@@ -37,9 +37,33 @@ const unique = <T>(values: readonly T[], key: (value: T) => string) =>
 /** Systemの添付の識別子と、受け取った内容のハッシュ。添付の実在と内容は確かめずに受け取ったまま残す。 */
 export const resolutionAttachmentSchema = z.strictObject({ attachment_id: id, sha256 })
 
-/** 会議体。株主総会（shareholders）と取締役会（board）。 */
-export const MEETING_BODIES = ["shareholders", "board"] as const
+/** 会議体。株主総会（shareholders）、取締役会（board）、監査役会（audit_board）。 */
+export const MEETING_BODIES = ["shareholders", "board", "audit_board"] as const
 export type MeetingBody = (typeof MEETING_BODIES)[number]
+
+/** 決議を省略できる会議体（会社法319条、370条）。監査役会の決議は省略できないので含めない。 */
+export const WRITTEN_RESOLUTION_BODIES = ["shareholders", "board"] as const
+
+/**
+ * 議事録の確定の前に、出席した役員等の全員の署名を求める会議体。取締役会は出席した取締役と監査役（会社法369条3項）、
+ * 監査役会は出席した監査役（393条2項）。株主総会の議事録には署名を求めない。
+ */
+export const SIGNED_MINUTES_BODIES = [
+  "board",
+  "audit_board",
+] as const satisfies readonly MeetingBody[]
+
+/** 議事録の確定の前に署名を求める会議体か。 */
+export function minutesRequireSignatures(body: MeetingBody) {
+  return (SIGNED_MINUTES_BODIES as readonly string[]).includes(body)
+}
+
+/**
+ * 監査役会に出席者として加えられる区分。監査役会は監査役の全員で組織する（会社法390条1項）ので、任期を指すのは監査役
+ * だけにする。報告のために出席した取締役、会計参与、会計監査人は、台帳の外の出席者として名前と立場を残す（施行規則109条
+ * 3項4号）。
+ */
+export const AUDIT_BOARD_ATTENDEE_KINDS = ["auditor", "other"] as const
 
 /** 会議の状態。予定、開催した、取りやめた。取りやめた会議には版を足さない。 */
 export const MEETING_STATUSES = ["scheduled", "held", "cancelled"] as const
@@ -58,7 +82,10 @@ export const ATTENDANCE_METHODS = ["in_person", "online", "phone", "proxy", "oth
 export const OFFICER_KINDS = ["director", "auditor", "accounting_advisor"] as const
 export type OfficerKind = (typeof OFFICER_KINDS)[number]
 
-/** 取締役会の議事録に署名する区分（会社法369条3項）。出席した取締役と監査役。会計参与は署名しない。 */
+/**
+ * 議事録に署名する区分。取締役会では出席した取締役と監査役（会社法369条3項）、監査役会では出席した監査役（393条2項）。
+ * 監査役会の出席者に取締役の任期はいないので、同じ区分で監査役だけになる。会計参与は署名しない。
+ */
 export const SIGNER_KINDS = ["director", "auditor"] as const satisfies readonly OfficerKind[]
 
 /** 出席者か対象者が役員等の任期を指すか。 */
@@ -178,11 +205,19 @@ function checkMeeting(value: MeetingFields, context: z.RefinementCtx) {
     issue("the chair is an attendee")
   if (value.status === "held" && value.closed_at === null)
     issue("a held meeting has a closing time")
+  if (
+    value.body === "audit_board" &&
+    value.attendees.some(
+      (attendee) => !(AUDIT_BOARD_ATTENDEE_KINDS as readonly string[]).includes(attendee.kind),
+    )
+  )
+    issue("an audit board takes auditors and attendees outside the registry")
 }
 
 /**
- * 株主総会か取締役会の版。会議体、日時、場所か方法、議長、出席者、議題を持つ。会議体は最初の版から変えない。出席する
- * 取締役、監査役、会計参与はCompanyの役員等の任期、株主は株主名簿の記載を指し、会議の日の版を保存するときに固定する。
+ * 株主総会、取締役会か監査役会の版。会議体、日時、場所か方法、議長、出席者、議題を持つ。会議体は最初の版から変えない。
+ * 出席する取締役、監査役、会計参与はCompanyの役員等の任期、株主は株主名簿の記載を指し、会議の日の版を保存するときに
+ * 固定する。監査役会では任期を指す出席者を監査役に限る。
  * 議長は出席者の一人で、代表取締役かどうかは問わない。会議を開く手続きが適法か、定足数を満たすか、会計参与の出席が
  * 必要な会議かは判定しない。
  */
@@ -330,7 +365,10 @@ const minutesFields = {
   proceedings: text(20000),
   /** 法令の規定により述べられた意見か発言の概要。 */
   statements: text(20000).nullable(),
-  /** 議事録の作成に係る職務を行った取締役の出席者の識別子。 */
+  /**
+   * 議事録の作成に係る職務を行った取締役の出席者の識別子（株主総会は施行規則72条3項6号）。監査役会の議事録の記載事項
+   * （109条3項）には無いので、監査役会では持たない。
+   */
   author_attendee_id: id.nullable(),
   /** 招集の経緯など、その他に議事録に残す事項。 */
   notes: text(5000).nullable(),
@@ -422,7 +460,7 @@ export type WrittenTarget = z.infer<typeof writtenTargetSchema>
 const writtenFields = {
   id,
   expected_revision: revision,
-  body: z.enum(MEETING_BODIES),
+  body: z.enum(WRITTEN_RESOLUTION_BODIES),
   proposed_on: date,
   /** 提案した人。取締役はCompanyの取締役の任期、株主は株主名簿の記載を指す。 */
   proposer: z.discriminatedUnion("kind", [
@@ -552,7 +590,7 @@ export const resolutionInspectionCommandSchema = z
     kinds: distinct(z.enum(RESOLUTION_INSPECTION_KINDS), 1, 2),
     stated_reason: text(3000),
     received_on: date,
-    /** 裁判所の許可を得た請求では、その許可の参照（会社法318条5項、371条3項から5項）。 */
+    /** 裁判所の許可を得た請求では、その許可の参照（会社法318条5項、371条3項から5項、394条2項と3項）。 */
     court_permission: text(500).nullable(),
     status: z.enum(RESOLUTION_INSPECTION_STATUSES),
     responded_on: date.nullable(),

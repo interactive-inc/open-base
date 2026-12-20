@@ -39,6 +39,32 @@ export function boardAttendees() {
   ] satisfies MeetingCommand["attendees"]
 }
 
+/** 監査役会の出席者。監査役三人と、報告のために出席した台帳の外の取締役一人。 */
+export function auditBoardAttendees() {
+  return [
+    { id: nextId(), kind: "auditor", officer_id: "officer-11", method: "in_person" },
+    { id: nextId(), kind: "auditor", officer_id: "officer-12", method: "online" },
+    { id: nextId(), kind: "auditor", officer_id: "officer-13", method: "in_person" },
+    {
+      id: nextId(),
+      kind: "other",
+      name: "Reporting director",
+      capacity: "Director reporting to the audit board",
+      method: "in_person",
+    },
+  ] satisfies MeetingCommand["attendees"]
+}
+
+/** 開催した監査役会の最初の版。議題は監査の方針の決定と報告の二つ。 */
+export function auditBoardMeetingOf(extra: Partial<MeetingCommand> = {}): MeetingCommand {
+  return meetingOf({
+    body: "audit_board",
+    title: "Regular audit board meeting",
+    attendees: auditBoardAttendees(),
+    ...extra,
+  })
+}
+
 /** 任期の識別子ごとの人物。指定が無ければ任期ごとに別の人物とし、従業員を兼ねない。 */
 export type FrozenHolders = Readonly<Record<string, string>>
 
@@ -146,7 +172,7 @@ export function resolutionOf(
   }
 }
 
-/** 議事録の下書きの最初の版。作成者は最初の取締役。 */
+/** 議事録の下書きの最初の版。作成者は最初の取締役で、取締役がいなければ持たない。 */
 export function minutesOf(
   meeting: MeetingCommand,
   extra: Partial<MinutesCommand> = {},
@@ -158,7 +184,8 @@ export function minutesOf(
     form: "electronic",
     proceedings: "The chair opened the meeting and the budget was approved.",
     statements: null,
-    author_attendee_id: meeting.attendees.find((attendee) => attendee.kind === "director")!.id,
+    author_attendee_id:
+      meeting.attendees.find((attendee) => attendee.kind === "director")?.id ?? null,
     notes: null,
     original: { attachment_id: nextId(), sha256: sha },
     correction_reason: null,

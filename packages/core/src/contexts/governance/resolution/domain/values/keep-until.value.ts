@@ -31,7 +31,8 @@ export type RetentionEntry = Readonly<{
 
 /**
  * 会議の議事録を備え置く期間。株主総会は会日から10年本店に、写しを5年支店に（会社法318条2項、3項）、取締役会は10年本店に
- * （371条1項）。支店の写しが要らない場合（318条3項ただし書）かは判定せず、期間だけを示す。
+ * （371条1項）、監査役会は10年本店に（394条1項）。支店の写しが要らない場合（318条3項ただし書）かは判定せず、期間だけを
+ * 示す。
  */
 export function meetingRetention(body: MeetingBody, heldOn: string): RetentionEntry[] {
   const minutes: RetentionEntry = {
@@ -40,7 +41,7 @@ export function meetingRetention(body: MeetingBody, heldOn: string): RetentionEn
     years: 10,
     keep_until: keepUntil(heldOn, 10),
   }
-  if (body === "board") return [minutes]
+  if (body !== "shareholders") return [minutes]
   return [
     minutes,
     { document: "minutes_copy", place: "branch", years: 5, keep_until: keepUntil(heldOn, 5) },

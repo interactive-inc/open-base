@@ -400,6 +400,13 @@
       "when": 1700000056000,
       "tag": "0057_inventory",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "6",
+      "when": 1700000057000,
+      "tag": "0058_resolution_audit_boards",
+      "breakpoints": true
     }
   ]
 }

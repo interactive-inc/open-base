@@ -1,6 +1,7 @@
 import { expect, test } from "vitest"
 import { MeetingEntity } from "@open-base/core/governance/resolution/domain/entities/meeting.entity"
 import {
+  auditBoardMeetingOf,
   frozenOf,
   frozenOfficerOf,
   meetingOf,
@@ -139,4 +140,46 @@ test("任期の区分が出席者の区分と違う固定は合成側の誤り�
     officers: frozen.officers.map((officer) => ({ ...officer, kind: "auditor" as const })),
   }
   expect(() => MeetingEntity.change(null, meeting, { today, frozen: wrong })).toThrow()
+})
+
+test("監査役会の出席者として任期を指すのは監査役だけで、報告に出席した人は台帳の外の出席者として残す", () => {
+  const meeting = auditBoardMeetingOf()
+  const created = MeetingEntity.change(null, meeting, { today, frozen: frozenOf(meeting) })
+  expect(created).toBeInstanceOf(MeetingEntity)
+  if (typeof created === "string") return
+  expect(created.snapshot.frozen.officers.map((officer) => officer.kind)).toEqual([
+    "auditor",
+    "auditor",
+    "auditor",
+  ])
+  for (const attendee of [
+    { id: nextId(), kind: "director", officer_id: "officer-21", method: "in_person" },
+    {
+      id: nextId(),
+      kind: "accounting_advisor",
+      officer_id: "officer-22",
+      member_name: null,
+      method: "in_person",
+    },
+    {
+      id: nextId(),
+      kind: "shareholder",
+      shareholder_id: nextId(),
+      method: "in_person",
+      proxy_name: null,
+    },
+  ] as const) {
+    const invalid = auditBoardMeetingOf({ attendees: [...meeting.attendees, attendee] })
+    expect(() =>
+      MeetingEntity.change(null, invalid, { today, frozen: frozenOf(invalid) }),
+    ).toThrow()
+  }
+  const previous = meetingVersionOf(meeting)
+  expect(
+    MeetingEntity.change(
+      previous,
+      { ...meeting, expected_revision: 1, body: "board" },
+      { today, frozen: frozenOf(meeting) },
+    ),
+  ).toBe("resolution_meeting_body_fixed")
 })

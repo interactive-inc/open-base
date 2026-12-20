@@ -1,3 +1,4 @@
+import { minutesRequireSignatures } from "@open-base/core/governance/resolution/domain/resolution-command"
 import { meetingRetention } from "@open-base/core/governance/resolution/domain/values/keep-until.value"
 import { unsignedSigners } from "@open-base/core/governance/resolution/domain/values/minutes-signatures.value"
 import type { MeetingRepository } from "@open-base/core/governance/resolution/infrastructure/repositories/meeting.repository"
@@ -14,7 +15,7 @@ type Context = Readonly<{
 
 /**
  * 一つの会議のすべての版、議題ごとの決議の版、議事録の版、署名の記録を読む。開催した会議には議事録を備え置く最後の日を
- * 示し、取締役会の議事録の最新の版が下書きなら、検証の済んだ署名がまだ無い取締役と監査役を示す。記録が無ければ null。
+ * 示し、取締役会か監査役会の議事録の最新の版が下書きなら、検証の済んだ署名がまだ無い取締役と監査役を示す。記録が無ければ null。
  * 読んだ識別子と版を監査に残す。
  */
 export async function readMeeting(c: Context, id: string) {
@@ -38,7 +39,7 @@ export async function readMeeting(c: Context, id: string) {
     signatures,
     retention: meeting.status === "held" ? meetingRetention(meeting.body, meeting.held_on) : [],
     unsigned_signers:
-      current?.status === "draft" && signed?.body === "board"
+      current?.status === "draft" && signed && minutesRequireSignatures(signed.body)
         ? unsignedSigners(signed, current.revision, signatures)
         : [],
   }

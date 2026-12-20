@@ -6,6 +6,7 @@ import {
 } from "@open-base/core/governance/resolution/domain/entities/minutes.entity"
 import type { MinutesCommand } from "@open-base/core/governance/resolution/domain/resolution-command"
 import {
+  auditBoardMeetingOf,
   meetingOf,
   meetingVersionOf,
   minutesOf,
@@ -168,5 +169,36 @@ test("議事録の作成者は出席した取締役に限り、開催した会�
   )
   expect(MinutesEntity.change(null, minutesOf(meeting, { expected_revision: 1 }), base)).toBe(
     "resolution_minutes_revision_conflict",
+  )
+})
+
+test("監査役会の議事録は、確定する下書きの版に出席した監査役の全員の検証できた署名がそろうまで確定せず、作成した取締役を持たない", () => {
+  const audit = auditBoardMeetingOf()
+  const context: MinutesContext = {
+    ...base,
+    meeting: meetingVersionOf(audit),
+    resolutions: audit.agenda.map((item) => ({ agenda_item_id: item.id, revision: 1 })),
+  }
+  const auditors = audit.attendees.filter((attendee) => attendee.kind === "auditor")
+  const reporter = audit.attendees.find((attendee) => attendee.kind === "other")!
+  expect(
+    MinutesEntity.change(null, minutesOf(audit, { author_attendee_id: auditors[0]!.id }), context),
+  ).toBe("resolution_minutes_author_invalid")
+  expect(
+    MinutesEntity.change(null, minutesOf(audit, { author_attendee_id: reporter.id }), context),
+  ).toBe("resolution_minutes_author_invalid")
+  const command = minutesOf(audit, { author_attendee_id: null })
+  const draft = save(null, command, context)
+  const confirm = { ...command, expected_revision: 1, status: "confirmed" as const }
+  const signatures = auditors.map((auditor) => signatureOf(audit, auditor.id, 1))
+  expect(MinutesEntity.change(draft, confirm, context)).toBe(
+    "resolution_minutes_signatures_missing",
+  )
+  expect(
+    MinutesEntity.change(draft, confirm, { ...context, signatures: signatures.slice(0, 2) }),
+  ).toBe("resolution_minutes_signatures_missing")
+  // 報告のために出席した台帳の外の人は署名を求めない。
+  expect(MinutesEntity.change(draft, confirm, { ...context, signatures })).toBeInstanceOf(
+    MinutesEntity,
   )
 })

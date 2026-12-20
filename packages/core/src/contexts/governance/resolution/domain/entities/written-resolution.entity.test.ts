@@ -151,3 +151,17 @@ test("提案した人は対象者を兼ね、対象者と監査役は再任の�
     }),
   ).toBe("resolution_officer_holder_duplicate")
 })
+
+test("監査役会の決議は省略できないので、監査役会の提案を受け付けない", () => {
+  const proposal = { ...writtenOf(), body: "audit_board" } as unknown as ReturnType<
+    typeof writtenOf
+  >
+  expect(() =>
+    WrittenResolutionEntity.change(null, proposal, {
+      today,
+      frozen: writtenFrozenOf(writtenOf()),
+      articles,
+      consents: [],
+    }),
+  ).toThrow()
+})
