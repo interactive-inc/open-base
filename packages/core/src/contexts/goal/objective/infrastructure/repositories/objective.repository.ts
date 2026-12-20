@@ -16,6 +16,8 @@ import {
   visibleObjectiveSql,
 } from "@open-base/core/goal/objective/infrastructure/repositories/lib/objective-scope-sql"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
+import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
+import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
 import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
@@ -137,5 +139,22 @@ export class ObjectiveRepository {
 
   save(objective: ObjectiveEntity, key: string, references: readonly D1PreparedStatement[]) {
     return saveCatalogRevision(this.c, storage, { command: objective.snapshot, key, references })
+  }
+
+  /**
+   * 目標を全ての版ごと消し、消したことを同じバッチで監査に残す。最新の版の登録した人か今の責任者だけが消せる。最新の版で
+   * 上位に置く目標、指標、実績値が残る目標は trigger が拒否する。他の業務からの参照は `references` で確かめる。
+   */
+  delete(
+    command: CatalogDeletionCommand,
+    employeeId: string,
+    references: readonly D1PreparedStatement[],
+  ) {
+    return deleteCatalogRecord(this.c, storage, {
+      ...command,
+      owner: sql`(json_extract(${objectives.snapshotJson}, '$.created_by') = ${employeeId}
+        OR json_extract(${objectives.snapshotJson}, '$.owner_id') = ${employeeId})`,
+      references,
+    })
   }
 }

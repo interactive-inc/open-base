@@ -5,7 +5,8 @@ export const developmentCommandSchema = z
   .strictObject({
     id: z.uuid().lowercase(),
     expected_revision: z.number().int().nonnegative().max(2147483646),
-    reason: z.string().trim().min(1).max(500),
+    /** 理由。省ける。書いたときは版に残す。 */
+    reason: z.string().trim().min(1).max(500).optional(),
     name: label,
     kind: z.enum(["skill", "qualification", "training"]),
     action: z.enum(["record", "enroll", "complete", "amend", "withdraw"]),

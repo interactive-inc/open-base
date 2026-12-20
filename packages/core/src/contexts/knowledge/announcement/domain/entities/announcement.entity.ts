@@ -85,10 +85,12 @@ export class AnnouncementEntity {
         ? new AnnouncementEntity(AnnouncementEntity.draft(next), null)
         : "invalid_announcement_transition"
     const before = commandOf(previous)
+    // 理由は版ごとに書くので、取り下げの版に前の版の理由を引き継がない。
+    const { reason: _reason, ...kept } = previous
     if (type === "withdrawn")
       return sameContent(before, next)
         ? new AnnouncementEntity(
-            announcementSnapshotSchema.parse({ ...previous, ...next, status: "withdrawn" }),
+            announcementSnapshotSchema.parse({ ...kept, ...next, status: "withdrawn" }),
             null,
           )
         : "invalid_announcement_transition"

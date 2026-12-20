@@ -1,4 +1,5 @@
 import { expect, test } from "vitest"
+import { countAuditEvents } from "@tests/count-audit-events"
 import { employedApiFixture } from "@tests/employed-api"
 import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
 
@@ -219,7 +220,7 @@ test("全員を対象にした告知は在籍者の全員に届き、確認の�
   ).toBe(409)
 })
 
-test("権限と機能の有効化を確かめ、版と確認の記録はデータベースでも書き換えない", async () => {
+test("権限と機能の有効化を確かめ、版と確認の記録はデータベースでも上書きしない", async () => {
   const { call, db, readers, today, as } = await setup()
   const draft = announcement(today, {
     audience: { type: "employees", employee_ids: [readers[0]!.employeeId] },
@@ -235,9 +236,7 @@ test("権限と機能の有効化を確かめ、版と確認の記録はデー�
   ).toBe(200)
   for (const statement of [
     "UPDATE announcement_revisions SET recorded_at = 'x'",
-    "DELETE FROM announcement_revisions",
     "UPDATE announcement_acknowledgments SET acknowledged_at = 'x'",
-    "DELETE FROM announcement_acknowledgments",
   ])
     await expect(db.prepare(statement).run()).rejects.toThrow()
   // 対象者でない人の確認と、古い本文の版の確認はtriggerでも拒否する。
@@ -280,4 +279,66 @@ test("権限と機能の有効化を確かめ、版と確認の記録はデー�
       )
       .run(),
   ).rejects.toThrow(/announcement_published_fixed/)
+})
+
+test("告知は確認と通知の記録ごと読んだ版で消せ、理由は省け、消したことを監査に残す", async () => {
+  const { call, db, readers, today, as } = await setup()
+  const reader = readers[0]!
+  const { reason: _reason, ...draft } = announcement(today, {
+    audience: { type: "employees", employee_ids: [reader.employeeId, readers[1]!.employeeId] },
+  })
+  expect((await call(root, draft)).status).toBe(200)
+  const publish = { ...draft, expected_revision: 1, change: { type: "published" } }
+  expect((await call(root, publish)).status).toBe(200)
+  expect((await as(reader, `${root}/${draft.id}/acknowledgments`, { revision: 2 })).status).toBe(
+    200,
+  )
+  // 理由を省いた通知も記録する。
+  const reminded = await call(`${root}/${draft.id}/reminders`, { revision: 2 })
+  expect(reminded.status).toBe(200)
+  expect(await reminded.json()).toMatchObject({ reason: null })
+  const remove = (revision: number, who?: Readonly<{ employeeId: string; accountId: string }>) =>
+    call(
+      `${root}/${draft.id}?expected_revision=${revision}`,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      who as never,
+      undefined,
+      {},
+      "DELETE",
+    )
+  expect((await remove(2, reader)).status).toBe(403)
+  expect((await remove(1)).status).toBe(409)
+  const removed = await remove(2)
+  expect(removed.status).toBe(200)
+  expect(await removed.json()).toEqual({ id: draft.id, deleted_revisions: 2 })
+  expect((await remove(2)).status).toBe(404)
+  for (const table of [
+    "announcement_revisions",
+    "announcement_acknowledgments",
+    "announcement_reminders",
+  ])
+    expect(await db.prepare(`SELECT count(*) AS n FROM ${table}`).first("n")).toBe(0)
+  expect(await countAuditEvents(db, "announcement.record.deleted", draft.id)).toBe(1)
+  // 断った削除は記録を残さない。
+  const kept = announcement(today, { id: crypto.randomUUID() })
+  expect((await call(root, kept)).status).toBe(200)
+  expect(
+    (
+      await call(
+        `${root}/${kept.id}?expected_revision=2`,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        {},
+        "DELETE",
+      )
+    ).status,
+  ).toBe(409)
+  expect(await countAuditEvents(db, "announcement.record.deleted", kept.id)).toBe(0)
 })

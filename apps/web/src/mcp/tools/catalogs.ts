@@ -1,4 +1,4 @@
-import { readOnly, destructive } from "@/mcp/lib/api-tool"
+import { readOnly, destructive, segment } from "@/mcp/lib/api-tool"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { apiRequest } from "@/mcp/lib/api-client"
@@ -21,6 +21,14 @@ import { activityCommandSchema } from "@open-base/core/commerce/activity/domain/
 import { opportunityCommandSchema } from "@open-base/core/commerce/opportunity/domain/opportunity-command"
 import { customerCommandSchema } from "@open-base/core/external/counterparty/domain/customer-command"
 import { offeringCommandSchema } from "@open-base/core/catalog/offering/domain/offering-command"
+
+/** 危険度が低く、全ての版ごと消せる台帳と、消せる人。 */
+const deletable: Partial<Record<string, string>> = {
+  recognition:
+    "Delete a peer recognition you sent, including a cancelled one, with all its versions. Its points return to the month's allowance.",
+  development:
+    "Delete one of your own skill, qualification or training records with all its versions, including a withdrawn one.",
+}
 
 export function registerCatalogTools(server: McpServer) {
   for (const [catalog, schema, description] of [
@@ -203,5 +211,26 @@ export function registerCatalogTools(server: McpServer) {
         ],
       }),
     )
+    const deletion = deletable[catalog]
+    if (deletion)
+      server.tool(
+        `${catalog}_delete`,
+        `${deletion} Use only with explicit user intent. Records of other people are not found. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.`,
+        { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
+        destructive,
+        async ({ id, expected_revision }) => ({
+          content: [
+            {
+              type: "text" as const,
+              text: JSON.stringify(
+                await apiRequest(`${path}/${segment(id)}`, {
+                  method: "DELETE",
+                  query: { expected_revision },
+                }),
+              ),
+            },
+          ],
+        }),
+      )
   }
 }

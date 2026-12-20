@@ -4,7 +4,8 @@ const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of 
 const id = z.uuid().lowercase()
 const revision = z.number().int().min(1).max(2147483647)
 const expectedRevision = z.number().int().min(0).max(2147483646)
-const reason = z.string().trim().min(1).max(1000)
+/** 変えた理由。目標と指標は危険度が低いので省ける。書いたときは版に残す。 */
+const reason = z.string().trim().min(1).max(1000).optional()
 const unique = (values: readonly string[]) => new Set(values).size === values.length
 
 /** 一つの目標に指定できる閲覧者の上限。 */

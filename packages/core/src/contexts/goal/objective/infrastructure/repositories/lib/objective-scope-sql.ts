@@ -36,6 +36,11 @@ export function manageableObjectiveSql(objectiveId: SQL, employeeId: string) {
   )
 }
 
+/** 記録する人が目標の最新の版の登録した人か今の責任者か。閉じた目標と取り消した目標も含む。削除の検査に使う。 */
+export function managedObjectiveSql(objectiveId: SQL, employeeId: string) {
+  return latest(objectiveId, manages(employeeId))
+}
+
 /** 目標の最新の版が有効か。 */
 export function activeObjectiveSql(objectiveId: SQL) {
   return latest(objectiveId, sql`json_extract(scope.snapshot_json, '$.status') = 'active'`)

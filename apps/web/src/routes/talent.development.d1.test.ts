@@ -1,4 +1,5 @@
 import { expect, test } from "vitest"
+import { countAuditEvents } from "@tests/count-audit-events"
 import { employedApiFixture } from "@tests/employed-api"
 
 async function team() {
@@ -25,7 +26,21 @@ async function team() {
     const data: { data: unknown[] } = await res.json()
     return data.data
   }
-  return { read, save, people: fixture.people }
+  const remove = async (path: string, revision: number, index = 0) =>
+    (
+      await call(
+        `${path}?expected_revision=${revision}`,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        fixture.people[index]!,
+        undefined,
+        {},
+        "DELETE",
+      )
+    ).status
+  return { read, save, remove, db, people: fixture.people }
 }
 
 const first = { id: crypto.randomUUID(), expected_revision: 0, reason: "Initial" }
@@ -140,4 +155,47 @@ test("公開後の設問、招待者と回答の閲覧範囲を固定し、締�
   ).toBe(200)
   expect(await read(history)).toEqual([])
   expect(await read(history, 1)).toHaveLength(3)
+})
+
+test("本人だけが読んだ版で育成の記録を消せ、理由は省け、消したことを監査に残す", async () => {
+  const { read, save, remove, db } = await team()
+  const { reason: _reason, ...withoutReason } = first
+  const skill = {
+    ...withoutReason,
+    id: crypto.randomUUID(),
+    name: "Writing",
+    kind: "skill",
+    level: 2,
+    action: "record",
+    evidence: null,
+    on: "2025-01-01",
+    expires_on: null,
+  }
+  expect(await save("development", skill)).toBe(200)
+  expect(
+    await save("development", { ...skill, expected_revision: 1, action: "amend", level: 3 }),
+  ).toBe(200)
+  const path = `development/${skill.id}`
+  expect(await remove(path, 2, 1)).toBe(404)
+  expect(await remove(path, 1)).toBe(409)
+  expect(await remove(path, 2)).toBe(200)
+  expect(await read(`development?id=${skill.id}&history=true`)).toEqual([])
+  expect(await remove(path, 2)).toBe(404)
+  expect(await countAuditEvents(db, "development.record.deleted", skill.id)).toBe(1)
+})
+
+test("育成台帳の変更権限が無い人は消せない", async () => {
+  const { call } = await employedApiFixture("/talent/", "development", ["development:read"], 0)
+  const response = await call(
+    `development/${crypto.randomUUID()}?expected_revision=1`,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    {},
+    "DELETE",
+  )
+  expect(response.status).toBe(403)
 })

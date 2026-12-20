@@ -7,6 +7,8 @@ import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/do
 import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 import { openCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
 import { openOrganizationUnits } from "@open-base/core/company/organization/interface/operations/open-organization-units"
+import { requireObjectiveUnreferenced as requireUnreferencedByProjects } from "@open-base/core/work/project/interface/queries/require-objective-unreferenced"
+import { requireObjectiveUnreferenced as requireUnreferencedByTargets } from "@open-base/core/commerce/target/interface/queries/require-objective-unreferenced"
 
 export type ObjectivePermission = "objective:read" | "objective:write" | "objective:record"
 
@@ -14,6 +16,7 @@ export type ObjectivePermission = "objective:read" | "objective:write" | "object
  * 会社目標と指標の主体。在籍と権限をSystemとCompanyで確かめ、閲覧の範囲を決める今日の主務の組織をCompanyの名簿で読む。
  * 担当の組織はCompanyの組織の公開操作で、責任者と閲覧者の在籍はCompanyの名簿で今日の状態を確かめる。
  * 読んだ後にCompanyのアカウントの対応が変われば、主体の準備で作った検査が保存のバッチを取り消す。
+ * 目標を消すときは、案件と営業目標の公開の文で、どの版もその目標を指していないことを削除と同じバッチで確かめる。
  */
 export async function prepareObjectiveActor(c: Context<HonoEnv>, permission: ObjectivePermission) {
   const actor = await prepareEmployedActor(c, permission)
@@ -60,5 +63,12 @@ export async function prepareObjectiveActor(c: Context<HonoEnv>, permission: Obj
     objective: { viewer, isActiveOrganization, areActiveEmployees },
     indicator: { viewer },
     measurement: { today, viewer },
+    deletion: {
+      viewer,
+      unreferenced: (objectiveId: string) => [
+        requireUnreferencedByProjects(actor.db, objectiveId),
+        requireUnreferencedByTargets(actor.db, objectiveId),
+      ],
+    },
   }
 }

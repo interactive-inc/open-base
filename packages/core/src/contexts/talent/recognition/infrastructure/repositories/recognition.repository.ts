@@ -6,6 +6,8 @@ import {
   type RecognitionSnapshot,
   type RecognitionEntity,
 } from "@open-base/core/talent/recognition/domain/entities/recognition.entity"
+import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
+import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
 import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
 import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
@@ -49,5 +51,12 @@ export class RecognitionRepository {
   save(entity: RecognitionEntity, key: string) {
     if (entity.snapshot.sender_id !== this.employeeId) throw new Error("invalid_sender")
     return saveCatalogRevision(this.context, storage, { command: entity.snapshot, key })
+  }
+  /** 送った人の称賛を全ての版ごと消し、消したことを同じバッチで監査に残す。他の人の称賛は無いものとして扱う。 */
+  delete(command: CatalogDeletionCommand) {
+    return deleteCatalogRecord(this.context, storage, {
+      ...command,
+      owner: sql`json_extract(${recognitionCatalogRevisions.snapshotJson},'$.sender_id')=${this.employeeId}`,
+    })
   }
 }

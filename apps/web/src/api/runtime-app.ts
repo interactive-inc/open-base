@@ -191,146 +191,153 @@ const route150: RouteModuleLoader = () => import("@/routes/external.organization
 const route154: RouteModuleLoader = () => import("@/routes/external.people")
 const route152: RouteModuleLoader = () => import("@/routes/external.people.$person.notes")
 const route153: RouteModuleLoader = () => import("@/routes/external.people.registrations")
-const route157: RouteModuleLoader = () => import("@/routes/goal.objectives")
-const route155: RouteModuleLoader = () => import("@/routes/goal.objectives.indicators")
-const route156: RouteModuleLoader = () => import("@/routes/goal.objectives.measurements")
-const route162: RouteModuleLoader = () => import("@/routes/governance.meetings")
-const route161: RouteModuleLoader = () => import("@/routes/governance.meetings.$meeting")
-const route158: RouteModuleLoader = () => import("@/routes/governance.meetings.$meeting.minutes")
-const route159: RouteModuleLoader = () =>
+const route160: RouteModuleLoader = () => import("@/routes/goal.objectives")
+const route155: RouteModuleLoader = () => import("@/routes/goal.objectives.$objective")
+const route157: RouteModuleLoader = () => import("@/routes/goal.objectives.indicators")
+const route156: RouteModuleLoader = () => import("@/routes/goal.objectives.indicators.$indicator")
+const route159: RouteModuleLoader = () => import("@/routes/goal.objectives.measurements")
+const route158: RouteModuleLoader = () =>
+  import("@/routes/goal.objectives.measurements.$measurement")
+const route165: RouteModuleLoader = () => import("@/routes/governance.meetings")
+const route164: RouteModuleLoader = () => import("@/routes/governance.meetings.$meeting")
+const route161: RouteModuleLoader = () => import("@/routes/governance.meetings.$meeting.minutes")
+const route162: RouteModuleLoader = () =>
   import("@/routes/governance.meetings.$meeting.resolutions")
-const route160: RouteModuleLoader = () => import("@/routes/governance.meetings.$meeting.signatures")
-const route166: RouteModuleLoader = () => import("@/routes/governance.regulations")
-const route163: RouteModuleLoader = () =>
+const route163: RouteModuleLoader = () => import("@/routes/governance.meetings.$meeting.signatures")
+const route169: RouteModuleLoader = () => import("@/routes/governance.regulations")
+const route166: RouteModuleLoader = () =>
   import("@/routes/governance.regulations.$regulation.acknowledgments")
-const route164: RouteModuleLoader = () =>
+const route167: RouteModuleLoader = () =>
   import("@/routes/governance.regulations.$regulation.events")
-const route165: RouteModuleLoader = () => import("@/routes/governance.regulations.effective")
-const route167: RouteModuleLoader = () => import("@/routes/governance.resolution-articles")
-const route168: RouteModuleLoader = () => import("@/routes/governance.resolution-inspections")
-const route169: RouteModuleLoader = () => import("@/routes/governance.shareholder-classes")
-const route170: RouteModuleLoader = () => import("@/routes/governance.shareholder-inspections")
-const route171: RouteModuleLoader = () => import("@/routes/governance.shareholder-movements")
-const route172: RouteModuleLoader = () => import("@/routes/governance.shareholder-register")
-const route175: RouteModuleLoader = () => import("@/routes/governance.shareholders")
-const route174: RouteModuleLoader = () => import("@/routes/governance.shareholders.$shareholder")
-const route173: RouteModuleLoader = () =>
-  import("@/routes/governance.shareholders.$shareholder.links")
-const route178: RouteModuleLoader = () => import("@/routes/governance.written-resolutions")
-const route177: RouteModuleLoader = () =>
-  import("@/routes/governance.written-resolutions.$writtenResolution")
+const route168: RouteModuleLoader = () => import("@/routes/governance.regulations.effective")
+const route170: RouteModuleLoader = () => import("@/routes/governance.resolution-articles")
+const route171: RouteModuleLoader = () => import("@/routes/governance.resolution-inspections")
+const route172: RouteModuleLoader = () => import("@/routes/governance.shareholder-classes")
+const route173: RouteModuleLoader = () => import("@/routes/governance.shareholder-inspections")
+const route174: RouteModuleLoader = () => import("@/routes/governance.shareholder-movements")
+const route175: RouteModuleLoader = () => import("@/routes/governance.shareholder-register")
+const route178: RouteModuleLoader = () => import("@/routes/governance.shareholders")
+const route177: RouteModuleLoader = () => import("@/routes/governance.shareholders.$shareholder")
 const route176: RouteModuleLoader = () =>
-  import("@/routes/governance.written-resolutions.$writtenResolution.consents")
-const route181: RouteModuleLoader = () => import("@/routes/knowledge.announcements")
-const route179: RouteModuleLoader = () =>
-  import("@/routes/knowledge.announcements.$announcement.acknowledgments")
+  import("@/routes/governance.shareholders.$shareholder.links")
+const route181: RouteModuleLoader = () => import("@/routes/governance.written-resolutions")
 const route180: RouteModuleLoader = () =>
+  import("@/routes/governance.written-resolutions.$writtenResolution")
+const route179: RouteModuleLoader = () =>
+  import("@/routes/governance.written-resolutions.$writtenResolution.consents")
+const route185: RouteModuleLoader = () => import("@/routes/knowledge.announcements")
+const route184: RouteModuleLoader = () => import("@/routes/knowledge.announcements.$announcement")
+const route182: RouteModuleLoader = () =>
+  import("@/routes/knowledge.announcements.$announcement.acknowledgments")
+const route183: RouteModuleLoader = () =>
   import("@/routes/knowledge.announcements.$announcement.reminders")
-const route182: RouteModuleLoader = () => import("@/routes/knowledge.documents")
-const route188: RouteModuleLoader = () => import("@/routes/support.inquiries")
-const route183: RouteModuleLoader = () => import("@/routes/support.inquiries.$inquiry.entries")
-const route184: RouteModuleLoader = () => import("@/routes/support.inquiries.$inquiry.erasure")
-const route185: RouteModuleLoader = () => import("@/routes/support.inquiries.$inquiry.harassment")
-const route186: RouteModuleLoader = () => import("@/routes/support.inquiries.$inquiry.links")
-const route187: RouteModuleLoader = () => import("@/routes/support.inquiries.disclosure")
-const route196: RouteModuleLoader = () => import("@/routes/system.accounts")
-const route195: RouteModuleLoader = () => import("@/routes/system.accounts.$accountId")
-const route190: RouteModuleLoader = () => import("@/routes/system.accounts.$accountId.identities")
-const route189: RouteModuleLoader = () =>
-  import("@/routes/system.accounts.$accountId.identities.$identityId")
-const route191: RouteModuleLoader = () =>
-  import("@/routes/system.accounts.$accountId.passkey-enrollments")
-const route192: RouteModuleLoader = () =>
-  import("@/routes/system.accounts.$accountId.password-credentials")
-const route194: RouteModuleLoader = () =>
-  import("@/routes/system.accounts.$accountId.role-bindings")
+const route186: RouteModuleLoader = () => import("@/routes/knowledge.documents")
+const route192: RouteModuleLoader = () => import("@/routes/support.inquiries")
+const route187: RouteModuleLoader = () => import("@/routes/support.inquiries.$inquiry.entries")
+const route188: RouteModuleLoader = () => import("@/routes/support.inquiries.$inquiry.erasure")
+const route189: RouteModuleLoader = () => import("@/routes/support.inquiries.$inquiry.harassment")
+const route190: RouteModuleLoader = () => import("@/routes/support.inquiries.$inquiry.links")
+const route191: RouteModuleLoader = () => import("@/routes/support.inquiries.disclosure")
+const route200: RouteModuleLoader = () => import("@/routes/system.accounts")
+const route199: RouteModuleLoader = () => import("@/routes/system.accounts.$accountId")
+const route194: RouteModuleLoader = () => import("@/routes/system.accounts.$accountId.identities")
 const route193: RouteModuleLoader = () =>
-  import("@/routes/system.accounts.$accountId.role-bindings.$bindingId")
-const route201: RouteModuleLoader = () => import("@/routes/system.attachments")
-const route199: RouteModuleLoader = () => import("@/routes/system.attachments.$attachmentId")
+  import("@/routes/system.accounts.$accountId.identities.$identityId")
+const route195: RouteModuleLoader = () =>
+  import("@/routes/system.accounts.$accountId.passkey-enrollments")
+const route196: RouteModuleLoader = () =>
+  import("@/routes/system.accounts.$accountId.password-credentials")
 const route198: RouteModuleLoader = () =>
-  import("@/routes/system.attachments.$attachmentId.preservations")
+  import("@/routes/system.accounts.$accountId.role-bindings")
 const route197: RouteModuleLoader = () =>
+  import("@/routes/system.accounts.$accountId.role-bindings.$bindingId")
+const route205: RouteModuleLoader = () => import("@/routes/system.attachments")
+const route203: RouteModuleLoader = () => import("@/routes/system.attachments.$attachmentId")
+const route202: RouteModuleLoader = () =>
+  import("@/routes/system.attachments.$attachmentId.preservations")
+const route201: RouteModuleLoader = () =>
   import("@/routes/system.attachments.$attachmentId.preservations.$preservationId.release")
-const route200: RouteModuleLoader = () => import("@/routes/system.attachments.purge-unlinked")
-const route202: RouteModuleLoader = () => import("@/routes/system.audit-disclosure-policies")
-const route204: RouteModuleLoader = () => import("@/routes/system.audit-events")
-const route203: RouteModuleLoader = () => import("@/routes/system.audit-events.$eventId")
-const route205: RouteModuleLoader = () => import("@/routes/system.auth.password.reset")
-const route206: RouteModuleLoader = () => import("@/routes/system.batch-jobs")
-const route207: RouteModuleLoader = () => import("@/routes/system.bootstrap")
-const route214: RouteModuleLoader = () => import("@/routes/system.connectors")
-const route213: RouteModuleLoader = () => import("@/routes/system.connectors.$connectorId")
-const route216: RouteModuleLoader = () => import("@/routes/system.dead-letters")
-const route215: RouteModuleLoader = () =>
+const route204: RouteModuleLoader = () => import("@/routes/system.attachments.purge-unlinked")
+const route206: RouteModuleLoader = () => import("@/routes/system.audit-disclosure-policies")
+const route208: RouteModuleLoader = () => import("@/routes/system.audit-events")
+const route207: RouteModuleLoader = () => import("@/routes/system.audit-events.$eventId")
+const route209: RouteModuleLoader = () => import("@/routes/system.auth.password.reset")
+const route210: RouteModuleLoader = () => import("@/routes/system.batch-jobs")
+const route211: RouteModuleLoader = () => import("@/routes/system.bootstrap")
+const route218: RouteModuleLoader = () => import("@/routes/system.connectors")
+const route217: RouteModuleLoader = () => import("@/routes/system.connectors.$connectorId")
+const route220: RouteModuleLoader = () => import("@/routes/system.dead-letters")
+const route219: RouteModuleLoader = () =>
   import("@/routes/system.dead-letters.$deadLetterId.requeue")
-const route218: RouteModuleLoader = () => import("@/routes/system.deliveries")
-const route217: RouteModuleLoader = () => import("@/routes/system.deliveries.$deliveryId")
-const route219: RouteModuleLoader = () => import("@/routes/system.health")
-const route221: RouteModuleLoader = () => import("@/routes/system.inbox-messages.$messageId")
-const route224: RouteModuleLoader = () => import("@/routes/system.integration-exchanges")
-const route223: RouteModuleLoader = () =>
+const route222: RouteModuleLoader = () => import("@/routes/system.deliveries")
+const route221: RouteModuleLoader = () => import("@/routes/system.deliveries.$deliveryId")
+const route223: RouteModuleLoader = () => import("@/routes/system.health")
+const route225: RouteModuleLoader = () => import("@/routes/system.inbox-messages.$messageId")
+const route228: RouteModuleLoader = () => import("@/routes/system.integration-exchanges")
+const route227: RouteModuleLoader = () =>
   import("@/routes/system.integration-exchanges.$exchangeId")
-const route222: RouteModuleLoader = () =>
+const route226: RouteModuleLoader = () =>
   import("@/routes/system.integration-exchanges.$exchangeId.reconciliations")
-const route225: RouteModuleLoader = () => import("@/routes/system.machine-sessions")
-const route227: RouteModuleLoader = () => import("@/routes/system.notifications")
-const route226: RouteModuleLoader = () => import("@/routes/system.notifications.$notification")
-const route228: RouteModuleLoader = () => import("@/routes/system.notifications.unread-count")
-const route230: RouteModuleLoader = () => import("@/routes/system.passkey-recoveries")
-const route231: RouteModuleLoader = () => import("@/routes/system.permission-definitions")
-const route234: RouteModuleLoader = () => import("@/routes/system.preserved-records")
-const route232: RouteModuleLoader = () =>
-  import("@/routes/system.preserved-records.$recordId.content")
-const route233: RouteModuleLoader = () =>
-  import("@/routes/system.preserved-records.$recordId.dossier")
-const route238: RouteModuleLoader = () => import("@/routes/system.principals")
-const route237: RouteModuleLoader = () => import("@/routes/system.principals.$principalId")
+const route229: RouteModuleLoader = () => import("@/routes/system.machine-sessions")
+const route231: RouteModuleLoader = () => import("@/routes/system.notifications")
+const route230: RouteModuleLoader = () => import("@/routes/system.notifications.$notification")
+const route232: RouteModuleLoader = () => import("@/routes/system.notifications.unread-count")
+const route234: RouteModuleLoader = () => import("@/routes/system.passkey-recoveries")
+const route235: RouteModuleLoader = () => import("@/routes/system.permission-definitions")
+const route238: RouteModuleLoader = () => import("@/routes/system.preserved-records")
 const route236: RouteModuleLoader = () =>
+  import("@/routes/system.preserved-records.$recordId.content")
+const route237: RouteModuleLoader = () =>
+  import("@/routes/system.preserved-records.$recordId.dossier")
+const route242: RouteModuleLoader = () => import("@/routes/system.principals")
+const route241: RouteModuleLoader = () => import("@/routes/system.principals.$principalId")
+const route240: RouteModuleLoader = () =>
   import("@/routes/system.principals.$principalId.machine-credentials")
-const route235: RouteModuleLoader = () =>
-  import("@/routes/system.principals.$principalId.machine-credentials.$credentialId")
 const route239: RouteModuleLoader = () =>
+  import("@/routes/system.principals.$principalId.machine-credentials.$credentialId")
+const route243: RouteModuleLoader = () =>
   import("@/routes/system.proposals.$number.versions.$version")
-const route241: RouteModuleLoader = () => import("@/routes/system.roles")
-const route240: RouteModuleLoader = () => import("@/routes/system.roles.$roleId")
-const route243: RouteModuleLoader = () => import("@/routes/system.step-up-grants")
-const route245: RouteModuleLoader = () => import("@/routes/talent.development")
-const route246: RouteModuleLoader = () => import("@/routes/talent.meetings")
-const route247: RouteModuleLoader = () => import("@/routes/talent.recognition")
-const route248: RouteModuleLoader = () => import("@/routes/talent.recruitments.applications")
-const route249: RouteModuleLoader = () => import("@/routes/talent.recruitments.erasures")
-const route250: RouteModuleLoader = () => import("@/routes/talent.recruitments.postings")
-const route251: RouteModuleLoader = () => import("@/routes/talent.responses")
-const route253: RouteModuleLoader = () => import("@/routes/talent.reviews.cycles")
-const route252: RouteModuleLoader = () => import("@/routes/talent.reviews.cycles.$cycle")
-const route257: RouteModuleLoader = () => import("@/routes/talent.reviews.sheets")
-const route256: RouteModuleLoader = () => import("@/routes/talent.reviews.sheets.$sheet")
-const route254: RouteModuleLoader = () => import("@/routes/talent.reviews.sheets.$sheet.commands")
-const route255: RouteModuleLoader = () => import("@/routes/talent.reviews.sheets.$sheet.history")
-const route258: RouteModuleLoader = () => import("@/routes/talent.surveys")
-const route261: RouteModuleLoader = () => import("@/routes/work.plans.phases")
-const route260: RouteModuleLoader = () => import("@/routes/work.plans.phases.$phase")
-const route259: RouteModuleLoader = () => import("@/routes/work.plans.phases.$phase.impact")
-const route263: RouteModuleLoader = () => import("@/routes/work.plans.reports")
-const route262: RouteModuleLoader = () => import("@/routes/work.plans.reports.$report")
-const route264: RouteModuleLoader = () => import("@/routes/work.projects")
-const route266: RouteModuleLoader = () => import("@/routes/work.routines.definitions")
-const route265: RouteModuleLoader = () => import("@/routes/work.routines.definitions.$slug")
-const route268: RouteModuleLoader = () => import("@/routes/work.routines.runs")
-const route267: RouteModuleLoader = () => import("@/routes/work.routines.runs.$run")
-const route280: RouteModuleLoader = () => import("@/routes/work.tasks")
-const route279: RouteModuleLoader = () => import("@/routes/work.tasks.$task")
-const route269: RouteModuleLoader = () => import("@/routes/work.tasks.$task.accept")
-const route270: RouteModuleLoader = () => import("@/routes/work.tasks.$task.approve")
-const route271: RouteModuleLoader = () => import("@/routes/work.tasks.$task.cancel")
-const route272: RouteModuleLoader = () => import("@/routes/work.tasks.$task.evidence.$attachmentId")
-const route275: RouteModuleLoader = () => import("@/routes/work.tasks.$task.handovers")
-const route273: RouteModuleLoader = () => import("@/routes/work.tasks.$task.handovers.accept")
-const route274: RouteModuleLoader = () => import("@/routes/work.tasks.$task.handovers.decline")
-const route276: RouteModuleLoader = () => import("@/routes/work.tasks.$task.history")
-const route277: RouteModuleLoader = () => import("@/routes/work.tasks.$task.results")
-const route278: RouteModuleLoader = () => import("@/routes/work.tasks.$task.return")
+const route245: RouteModuleLoader = () => import("@/routes/system.roles")
+const route244: RouteModuleLoader = () => import("@/routes/system.roles.$roleId")
+const route247: RouteModuleLoader = () => import("@/routes/system.step-up-grants")
+const route250: RouteModuleLoader = () => import("@/routes/talent.development")
+const route249: RouteModuleLoader = () => import("@/routes/talent.development.$development")
+const route251: RouteModuleLoader = () => import("@/routes/talent.meetings")
+const route253: RouteModuleLoader = () => import("@/routes/talent.recognition")
+const route252: RouteModuleLoader = () => import("@/routes/talent.recognition.$recognition")
+const route254: RouteModuleLoader = () => import("@/routes/talent.recruitments.applications")
+const route255: RouteModuleLoader = () => import("@/routes/talent.recruitments.erasures")
+const route256: RouteModuleLoader = () => import("@/routes/talent.recruitments.postings")
+const route257: RouteModuleLoader = () => import("@/routes/talent.responses")
+const route259: RouteModuleLoader = () => import("@/routes/talent.reviews.cycles")
+const route258: RouteModuleLoader = () => import("@/routes/talent.reviews.cycles.$cycle")
+const route263: RouteModuleLoader = () => import("@/routes/talent.reviews.sheets")
+const route262: RouteModuleLoader = () => import("@/routes/talent.reviews.sheets.$sheet")
+const route260: RouteModuleLoader = () => import("@/routes/talent.reviews.sheets.$sheet.commands")
+const route261: RouteModuleLoader = () => import("@/routes/talent.reviews.sheets.$sheet.history")
+const route264: RouteModuleLoader = () => import("@/routes/talent.surveys")
+const route267: RouteModuleLoader = () => import("@/routes/work.plans.phases")
+const route266: RouteModuleLoader = () => import("@/routes/work.plans.phases.$phase")
+const route265: RouteModuleLoader = () => import("@/routes/work.plans.phases.$phase.impact")
+const route269: RouteModuleLoader = () => import("@/routes/work.plans.reports")
+const route268: RouteModuleLoader = () => import("@/routes/work.plans.reports.$report")
+const route270: RouteModuleLoader = () => import("@/routes/work.projects")
+const route272: RouteModuleLoader = () => import("@/routes/work.routines.definitions")
+const route271: RouteModuleLoader = () => import("@/routes/work.routines.definitions.$slug")
+const route274: RouteModuleLoader = () => import("@/routes/work.routines.runs")
+const route273: RouteModuleLoader = () => import("@/routes/work.routines.runs.$run")
+const route286: RouteModuleLoader = () => import("@/routes/work.tasks")
+const route285: RouteModuleLoader = () => import("@/routes/work.tasks.$task")
+const route275: RouteModuleLoader = () => import("@/routes/work.tasks.$task.accept")
+const route276: RouteModuleLoader = () => import("@/routes/work.tasks.$task.approve")
+const route277: RouteModuleLoader = () => import("@/routes/work.tasks.$task.cancel")
+const route278: RouteModuleLoader = () => import("@/routes/work.tasks.$task.evidence.$attachmentId")
+const route281: RouteModuleLoader = () => import("@/routes/work.tasks.$task.handovers")
+const route279: RouteModuleLoader = () => import("@/routes/work.tasks.$task.handovers.accept")
+const route280: RouteModuleLoader = () => import("@/routes/work.tasks.$task.handovers.decline")
+const route282: RouteModuleLoader = () => import("@/routes/work.tasks.$task.history")
+const route283: RouteModuleLoader = () => import("@/routes/work.tasks.$task.results")
+const route284: RouteModuleLoader = () => import("@/routes/work.tasks.$task.return")
 
 const ROUTES: ReadonlyArray<readonly [RouteMethod, string, RouteModuleLoader]> = [
   ["GET", "/accounting/budgets", route1],
@@ -562,183 +569,189 @@ const ROUTES: ReadonlyArray<readonly [RouteMethod, string, RouteModuleLoader]> =
   ["POST", "/external/people/registrations", route153],
   ["GET", "/external/people/:person/notes", route152],
   ["POST", "/external/people/:person/notes", route152],
-  ["GET", "/goal/objectives", route157],
-  ["POST", "/goal/objectives", route157],
-  ["GET", "/goal/objectives/indicators", route155],
-  ["POST", "/goal/objectives/indicators", route155],
-  ["GET", "/goal/objectives/measurements", route156],
-  ["POST", "/goal/objectives/measurements", route156],
-  ["GET", "/governance/meetings", route162],
-  ["POST", "/governance/meetings", route162],
-  ["GET", "/governance/meetings/:meeting", route161],
-  ["POST", "/governance/meetings/:meeting/minutes", route158],
-  ["POST", "/governance/meetings/:meeting/resolutions", route159],
-  ["POST", "/governance/meetings/:meeting/signatures", route160],
-  ["GET", "/governance/regulations", route166],
-  ["POST", "/governance/regulations", route166],
-  ["GET", "/governance/regulations/effective", route165],
-  ["GET", "/governance/regulations/:regulation/acknowledgments", route163],
-  ["POST", "/governance/regulations/:regulation/acknowledgments", route163],
-  ["GET", "/governance/regulations/:regulation/events", route164],
-  ["POST", "/governance/regulations/:regulation/events", route164],
-  ["GET", "/governance/resolution-articles", route167],
-  ["POST", "/governance/resolution-articles", route167],
-  ["GET", "/governance/resolution-inspections", route168],
-  ["POST", "/governance/resolution-inspections", route168],
-  ["GET", "/governance/shareholder-classes", route169],
-  ["POST", "/governance/shareholder-classes", route169],
-  ["GET", "/governance/shareholder-inspections", route170],
-  ["POST", "/governance/shareholder-inspections", route170],
-  ["GET", "/governance/shareholder-movements", route171],
-  ["POST", "/governance/shareholder-movements", route171],
-  ["GET", "/governance/shareholder-register", route172],
-  ["GET", "/governance/shareholders", route175],
-  ["POST", "/governance/shareholders", route175],
-  ["GET", "/governance/shareholders/:shareholder", route174],
-  ["POST", "/governance/shareholders/:shareholder/links", route173],
-  ["GET", "/governance/written-resolutions", route178],
-  ["POST", "/governance/written-resolutions", route178],
-  ["GET", "/governance/written-resolutions/:writtenResolution", route177],
-  ["POST", "/governance/written-resolutions/:writtenResolution/consents", route176],
-  ["GET", "/knowledge/announcements", route181],
-  ["POST", "/knowledge/announcements", route181],
-  ["GET", "/knowledge/announcements/:announcement/acknowledgments", route179],
-  ["POST", "/knowledge/announcements/:announcement/acknowledgments", route179],
-  ["POST", "/knowledge/announcements/:announcement/reminders", route180],
-  ["GET", "/knowledge/documents", route182],
-  ["POST", "/knowledge/documents", route182],
-  ["GET", "/support/inquiries", route188],
-  ["POST", "/support/inquiries", route188],
-  ["GET", "/support/inquiries/disclosure", route187],
-  ["GET", "/support/inquiries/:inquiry/entries", route183],
-  ["POST", "/support/inquiries/:inquiry/entries", route183],
-  ["POST", "/support/inquiries/:inquiry/erasure", route184],
-  ["GET", "/support/inquiries/:inquiry/harassment", route185],
-  ["POST", "/support/inquiries/:inquiry/harassment", route185],
-  ["GET", "/support/inquiries/:inquiry/links", route186],
-  ["POST", "/support/inquiries/:inquiry/links", route186],
-  ["GET", "/system/accounts", route196],
-  ["POST", "/system/accounts", route196],
-  ["GET", "/system/accounts/:accountId", route195],
-  ["PATCH", "/system/accounts/:accountId", route195],
-  ["GET", "/system/accounts/:accountId/identities", route190],
-  ["POST", "/system/accounts/:accountId/identities", route190],
-  ["GET", "/system/accounts/:accountId/identities/:identityId", route189],
-  ["DELETE", "/system/accounts/:accountId/identities/:identityId", route189],
-  ["POST", "/system/accounts/:accountId/passkey-enrollments", route191],
-  ["PATCH", "/system/accounts/:accountId/password-credentials", route192],
-  ["GET", "/system/accounts/:accountId/role-bindings", route194],
-  ["POST", "/system/accounts/:accountId/role-bindings", route194],
-  ["DELETE", "/system/accounts/:accountId/role-bindings/:bindingId", route193],
-  ["POST", "/system/attachments", route201],
-  ["POST", "/system/attachments/purge-unlinked", route200],
-  ["GET", "/system/attachments/:attachmentId", route199],
-  ["GET", "/system/attachments/:attachmentId/preservations", route198],
-  ["POST", "/system/attachments/:attachmentId/preservations", route198],
-  ["POST", "/system/attachments/:attachmentId/preservations/:preservationId/release", route197],
-  ["GET", "/system/audit-disclosure-policies", route202],
-  ["POST", "/system/audit-disclosure-policies", route202],
-  ["GET", "/system/audit-events", route204],
-  ["GET", "/system/audit-events/:eventId", route203],
-  ["POST", "/system/auth/password/reset", route205],
-  ["PATCH", "/system/auth/password/reset", route205],
-  ["GET", "/system/batch-jobs", route206],
-  ["POST", "/system/bootstrap", route207],
-  ["GET", "/system/connectors", route214],
-  ["POST", "/system/connectors", route214],
-  ["PATCH", "/system/connectors/:connectorId", route213],
-  ["GET", "/system/dead-letters", route216],
-  ["POST", "/system/dead-letters/:deadLetterId/requeue", route215],
-  ["GET", "/system/deliveries", route218],
-  ["POST", "/system/deliveries", route218],
-  ["PATCH", "/system/deliveries/:deliveryId", route217],
-  ["GET", "/system/health", route219],
-  ["PATCH", "/system/inbox-messages/:messageId", route221],
-  ["GET", "/system/integration-exchanges", route224],
-  ["POST", "/system/integration-exchanges", route224],
-  ["GET", "/system/integration-exchanges/:exchangeId", route223],
-  ["PATCH", "/system/integration-exchanges/:exchangeId", route223],
-  ["GET", "/system/integration-exchanges/:exchangeId/reconciliations", route222],
-  ["POST", "/system/integration-exchanges/:exchangeId/reconciliations", route222],
-  ["POST", "/system/machine-sessions", route225],
-  ["GET", "/system/notifications", route227],
-  ["POST", "/system/notifications", route227],
-  ["PATCH", "/system/notifications", route227],
-  ["GET", "/system/notifications/unread-count", route228],
-  ["GET", "/system/notifications/:notification", route226],
-  ["PATCH", "/system/notifications/:notification", route226],
-  ["DELETE", "/system/notifications/:notification", route226],
-  ["POST", "/system/passkey-recoveries", route230],
-  ["GET", "/system/permission-definitions", route231],
-  ["GET", "/system/preserved-records", route234],
-  ["GET", "/system/preserved-records/:recordId/content", route232],
-  ["GET", "/system/preserved-records/:recordId/dossier", route233],
-  ["GET", "/system/principals", route238],
-  ["POST", "/system/principals", route238],
-  ["GET", "/system/principals/:principalId", route237],
-  ["PATCH", "/system/principals/:principalId", route237],
-  ["GET", "/system/principals/:principalId/machine-credentials", route236],
-  ["POST", "/system/principals/:principalId/machine-credentials", route236],
-  ["DELETE", "/system/principals/:principalId/machine-credentials/:credentialId", route235],
-  ["GET", "/system/proposals/:number/versions/:version", route239],
-  ["GET", "/system/roles", route241],
-  ["POST", "/system/roles", route241],
-  ["GET", "/system/roles/:roleId", route240],
-  ["PATCH", "/system/roles/:roleId", route240],
-  ["DELETE", "/system/roles/:roleId", route240],
-  ["POST", "/system/step-up-grants", route243],
-  ["GET", "/talent/development", route245],
-  ["POST", "/talent/development", route245],
-  ["GET", "/talent/meetings", route246],
-  ["POST", "/talent/meetings", route246],
-  ["GET", "/talent/recognition", route247],
-  ["POST", "/talent/recognition", route247],
-  ["GET", "/talent/recruitments/applications", route248],
-  ["POST", "/talent/recruitments/applications", route248],
-  ["GET", "/talent/recruitments/erasures", route249],
-  ["POST", "/talent/recruitments/erasures", route249],
-  ["GET", "/talent/recruitments/postings", route250],
-  ["POST", "/talent/recruitments/postings", route250],
-  ["GET", "/talent/responses", route251],
-  ["POST", "/talent/responses", route251],
-  ["GET", "/talent/reviews/cycles", route253],
-  ["POST", "/talent/reviews/cycles", route253],
-  ["GET", "/talent/reviews/cycles/:cycle", route252],
-  ["GET", "/talent/reviews/sheets", route257],
-  ["POST", "/talent/reviews/sheets", route257],
-  ["GET", "/talent/reviews/sheets/:sheet", route256],
-  ["POST", "/talent/reviews/sheets/:sheet/commands", route254],
-  ["GET", "/talent/reviews/sheets/:sheet/history", route255],
-  ["GET", "/talent/surveys", route258],
-  ["POST", "/talent/surveys", route258],
-  ["GET", "/work/plans/phases", route261],
-  ["POST", "/work/plans/phases", route261],
-  ["DELETE", "/work/plans/phases/:phase", route260],
-  ["GET", "/work/plans/phases/:phase/impact", route259],
-  ["GET", "/work/plans/reports", route263],
-  ["POST", "/work/plans/reports", route263],
-  ["DELETE", "/work/plans/reports/:report", route262],
-  ["GET", "/work/projects", route264],
-  ["POST", "/work/projects", route264],
-  ["GET", "/work/routines/definitions", route266],
-  ["POST", "/work/routines/definitions", route266],
-  ["DELETE", "/work/routines/definitions/:slug", route265],
-  ["GET", "/work/routines/runs", route268],
-  ["POST", "/work/routines/runs", route268],
-  ["DELETE", "/work/routines/runs/:run", route267],
-  ["GET", "/work/tasks", route280],
-  ["POST", "/work/tasks", route280],
-  ["GET", "/work/tasks/:task", route279],
-  ["POST", "/work/tasks/:task/accept", route269],
-  ["POST", "/work/tasks/:task/approve", route270],
-  ["POST", "/work/tasks/:task/cancel", route271],
-  ["GET", "/work/tasks/:task/evidence/:attachmentId", route272],
-  ["POST", "/work/tasks/:task/handovers", route275],
-  ["POST", "/work/tasks/:task/handovers/accept", route273],
-  ["POST", "/work/tasks/:task/handovers/decline", route274],
-  ["GET", "/work/tasks/:task/history", route276],
-  ["POST", "/work/tasks/:task/results", route277],
-  ["POST", "/work/tasks/:task/return", route278],
+  ["GET", "/goal/objectives", route160],
+  ["POST", "/goal/objectives", route160],
+  ["GET", "/goal/objectives/indicators", route157],
+  ["POST", "/goal/objectives/indicators", route157],
+  ["DELETE", "/goal/objectives/indicators/:indicator", route156],
+  ["GET", "/goal/objectives/measurements", route159],
+  ["POST", "/goal/objectives/measurements", route159],
+  ["DELETE", "/goal/objectives/measurements/:measurement", route158],
+  ["DELETE", "/goal/objectives/:objective", route155],
+  ["GET", "/governance/meetings", route165],
+  ["POST", "/governance/meetings", route165],
+  ["GET", "/governance/meetings/:meeting", route164],
+  ["POST", "/governance/meetings/:meeting/minutes", route161],
+  ["POST", "/governance/meetings/:meeting/resolutions", route162],
+  ["POST", "/governance/meetings/:meeting/signatures", route163],
+  ["GET", "/governance/regulations", route169],
+  ["POST", "/governance/regulations", route169],
+  ["GET", "/governance/regulations/effective", route168],
+  ["GET", "/governance/regulations/:regulation/acknowledgments", route166],
+  ["POST", "/governance/regulations/:regulation/acknowledgments", route166],
+  ["GET", "/governance/regulations/:regulation/events", route167],
+  ["POST", "/governance/regulations/:regulation/events", route167],
+  ["GET", "/governance/resolution-articles", route170],
+  ["POST", "/governance/resolution-articles", route170],
+  ["GET", "/governance/resolution-inspections", route171],
+  ["POST", "/governance/resolution-inspections", route171],
+  ["GET", "/governance/shareholder-classes", route172],
+  ["POST", "/governance/shareholder-classes", route172],
+  ["GET", "/governance/shareholder-inspections", route173],
+  ["POST", "/governance/shareholder-inspections", route173],
+  ["GET", "/governance/shareholder-movements", route174],
+  ["POST", "/governance/shareholder-movements", route174],
+  ["GET", "/governance/shareholder-register", route175],
+  ["GET", "/governance/shareholders", route178],
+  ["POST", "/governance/shareholders", route178],
+  ["GET", "/governance/shareholders/:shareholder", route177],
+  ["POST", "/governance/shareholders/:shareholder/links", route176],
+  ["GET", "/governance/written-resolutions", route181],
+  ["POST", "/governance/written-resolutions", route181],
+  ["GET", "/governance/written-resolutions/:writtenResolution", route180],
+  ["POST", "/governance/written-resolutions/:writtenResolution/consents", route179],
+  ["GET", "/knowledge/announcements", route185],
+  ["POST", "/knowledge/announcements", route185],
+  ["DELETE", "/knowledge/announcements/:announcement", route184],
+  ["GET", "/knowledge/announcements/:announcement/acknowledgments", route182],
+  ["POST", "/knowledge/announcements/:announcement/acknowledgments", route182],
+  ["POST", "/knowledge/announcements/:announcement/reminders", route183],
+  ["GET", "/knowledge/documents", route186],
+  ["POST", "/knowledge/documents", route186],
+  ["GET", "/support/inquiries", route192],
+  ["POST", "/support/inquiries", route192],
+  ["GET", "/support/inquiries/disclosure", route191],
+  ["GET", "/support/inquiries/:inquiry/entries", route187],
+  ["POST", "/support/inquiries/:inquiry/entries", route187],
+  ["POST", "/support/inquiries/:inquiry/erasure", route188],
+  ["GET", "/support/inquiries/:inquiry/harassment", route189],
+  ["POST", "/support/inquiries/:inquiry/harassment", route189],
+  ["GET", "/support/inquiries/:inquiry/links", route190],
+  ["POST", "/support/inquiries/:inquiry/links", route190],
+  ["GET", "/system/accounts", route200],
+  ["POST", "/system/accounts", route200],
+  ["GET", "/system/accounts/:accountId", route199],
+  ["PATCH", "/system/accounts/:accountId", route199],
+  ["GET", "/system/accounts/:accountId/identities", route194],
+  ["POST", "/system/accounts/:accountId/identities", route194],
+  ["GET", "/system/accounts/:accountId/identities/:identityId", route193],
+  ["DELETE", "/system/accounts/:accountId/identities/:identityId", route193],
+  ["POST", "/system/accounts/:accountId/passkey-enrollments", route195],
+  ["PATCH", "/system/accounts/:accountId/password-credentials", route196],
+  ["GET", "/system/accounts/:accountId/role-bindings", route198],
+  ["POST", "/system/accounts/:accountId/role-bindings", route198],
+  ["DELETE", "/system/accounts/:accountId/role-bindings/:bindingId", route197],
+  ["POST", "/system/attachments", route205],
+  ["POST", "/system/attachments/purge-unlinked", route204],
+  ["GET", "/system/attachments/:attachmentId", route203],
+  ["GET", "/system/attachments/:attachmentId/preservations", route202],
+  ["POST", "/system/attachments/:attachmentId/preservations", route202],
+  ["POST", "/system/attachments/:attachmentId/preservations/:preservationId/release", route201],
+  ["GET", "/system/audit-disclosure-policies", route206],
+  ["POST", "/system/audit-disclosure-policies", route206],
+  ["GET", "/system/audit-events", route208],
+  ["GET", "/system/audit-events/:eventId", route207],
+  ["POST", "/system/auth/password/reset", route209],
+  ["PATCH", "/system/auth/password/reset", route209],
+  ["GET", "/system/batch-jobs", route210],
+  ["POST", "/system/bootstrap", route211],
+  ["GET", "/system/connectors", route218],
+  ["POST", "/system/connectors", route218],
+  ["PATCH", "/system/connectors/:connectorId", route217],
+  ["GET", "/system/dead-letters", route220],
+  ["POST", "/system/dead-letters/:deadLetterId/requeue", route219],
+  ["GET", "/system/deliveries", route222],
+  ["POST", "/system/deliveries", route222],
+  ["PATCH", "/system/deliveries/:deliveryId", route221],
+  ["GET", "/system/health", route223],
+  ["PATCH", "/system/inbox-messages/:messageId", route225],
+  ["GET", "/system/integration-exchanges", route228],
+  ["POST", "/system/integration-exchanges", route228],
+  ["GET", "/system/integration-exchanges/:exchangeId", route227],
+  ["PATCH", "/system/integration-exchanges/:exchangeId", route227],
+  ["GET", "/system/integration-exchanges/:exchangeId/reconciliations", route226],
+  ["POST", "/system/integration-exchanges/:exchangeId/reconciliations", route226],
+  ["POST", "/system/machine-sessions", route229],
+  ["GET", "/system/notifications", route231],
+  ["POST", "/system/notifications", route231],
+  ["PATCH", "/system/notifications", route231],
+  ["GET", "/system/notifications/unread-count", route232],
+  ["GET", "/system/notifications/:notification", route230],
+  ["PATCH", "/system/notifications/:notification", route230],
+  ["DELETE", "/system/notifications/:notification", route230],
+  ["POST", "/system/passkey-recoveries", route234],
+  ["GET", "/system/permission-definitions", route235],
+  ["GET", "/system/preserved-records", route238],
+  ["GET", "/system/preserved-records/:recordId/content", route236],
+  ["GET", "/system/preserved-records/:recordId/dossier", route237],
+  ["GET", "/system/principals", route242],
+  ["POST", "/system/principals", route242],
+  ["GET", "/system/principals/:principalId", route241],
+  ["PATCH", "/system/principals/:principalId", route241],
+  ["GET", "/system/principals/:principalId/machine-credentials", route240],
+  ["POST", "/system/principals/:principalId/machine-credentials", route240],
+  ["DELETE", "/system/principals/:principalId/machine-credentials/:credentialId", route239],
+  ["GET", "/system/proposals/:number/versions/:version", route243],
+  ["GET", "/system/roles", route245],
+  ["POST", "/system/roles", route245],
+  ["GET", "/system/roles/:roleId", route244],
+  ["PATCH", "/system/roles/:roleId", route244],
+  ["DELETE", "/system/roles/:roleId", route244],
+  ["POST", "/system/step-up-grants", route247],
+  ["GET", "/talent/development", route250],
+  ["POST", "/talent/development", route250],
+  ["DELETE", "/talent/development/:development", route249],
+  ["GET", "/talent/meetings", route251],
+  ["POST", "/talent/meetings", route251],
+  ["GET", "/talent/recognition", route253],
+  ["POST", "/talent/recognition", route253],
+  ["DELETE", "/talent/recognition/:recognition", route252],
+  ["GET", "/talent/recruitments/applications", route254],
+  ["POST", "/talent/recruitments/applications", route254],
+  ["GET", "/talent/recruitments/erasures", route255],
+  ["POST", "/talent/recruitments/erasures", route255],
+  ["GET", "/talent/recruitments/postings", route256],
+  ["POST", "/talent/recruitments/postings", route256],
+  ["GET", "/talent/responses", route257],
+  ["POST", "/talent/responses", route257],
+  ["GET", "/talent/reviews/cycles", route259],
+  ["POST", "/talent/reviews/cycles", route259],
+  ["GET", "/talent/reviews/cycles/:cycle", route258],
+  ["GET", "/talent/reviews/sheets", route263],
+  ["POST", "/talent/reviews/sheets", route263],
+  ["GET", "/talent/reviews/sheets/:sheet", route262],
+  ["POST", "/talent/reviews/sheets/:sheet/commands", route260],
+  ["GET", "/talent/reviews/sheets/:sheet/history", route261],
+  ["GET", "/talent/surveys", route264],
+  ["POST", "/talent/surveys", route264],
+  ["GET", "/work/plans/phases", route267],
+  ["POST", "/work/plans/phases", route267],
+  ["DELETE", "/work/plans/phases/:phase", route266],
+  ["GET", "/work/plans/phases/:phase/impact", route265],
+  ["GET", "/work/plans/reports", route269],
+  ["POST", "/work/plans/reports", route269],
+  ["DELETE", "/work/plans/reports/:report", route268],
+  ["GET", "/work/projects", route270],
+  ["POST", "/work/projects", route270],
+  ["GET", "/work/routines/definitions", route272],
+  ["POST", "/work/routines/definitions", route272],
+  ["DELETE", "/work/routines/definitions/:slug", route271],
+  ["GET", "/work/routines/runs", route274],
+  ["POST", "/work/routines/runs", route274],
+  ["DELETE", "/work/routines/runs/:run", route273],
+  ["GET", "/work/tasks", route286],
+  ["POST", "/work/tasks", route286],
+  ["GET", "/work/tasks/:task", route285],
+  ["POST", "/work/tasks/:task/accept", route275],
+  ["POST", "/work/tasks/:task/approve", route276],
+  ["POST", "/work/tasks/:task/cancel", route277],
+  ["GET", "/work/tasks/:task/evidence/:attachmentId", route278],
+  ["POST", "/work/tasks/:task/handovers", route281],
+  ["POST", "/work/tasks/:task/handovers/accept", route279],
+  ["POST", "/work/tasks/:task/handovers/decline", route280],
+  ["GET", "/work/tasks/:task/history", route282],
+  ["POST", "/work/tasks/:task/results", route283],
+  ["POST", "/work/tasks/:task/return", route284],
 ]
 
 export function createRuntimeApp() {

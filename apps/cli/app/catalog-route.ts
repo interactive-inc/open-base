@@ -9,6 +9,7 @@ const flagsSchema = z.strictObject({
   help: z.string().optional(),
   data: z.string().min(1).optional(),
   "idempotency-key": z.uuid().optional(),
+  "expected-revision": z.coerce.number().int().positive().max(2147483647).optional(),
   id: z.uuid().optional(),
   search: z.string().min(1).max(200).optional(),
   subject: z.string().trim().min(1).max(200).optional(),
@@ -18,6 +19,9 @@ const flagsSchema = z.strictObject({
   offset: z.coerce.number().int().min(0).optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
 })
+
+/** 危険度が低く、全ての版ごと消せる台帳。 */
+const deletable = new Set(["recognition", "development"])
 
 export function catalogRoute(
   catalog:
@@ -63,12 +67,35 @@ export function catalogRoute(
     offering: "/catalog/offerings",
   }[catalog]
   const help = `base ${catalog} list [--id <uuid> ${catalog === "document" ? "--subject <text> --as_of <date> " : ""}${catalog === "contract" || catalog === "purchase" ? "--due_by <date> " : ""}--search <text> --history true --offset <n> --limit <n>]
-base ${catalog} save --data <record.json> --idempotency-key <uuid>`
+base ${catalog} save --data <record.json> --idempotency-key <uuid>${deletable.has(catalog) ? `\nbase ${catalog} delete --id <uuid> --expected-revision <n>   自分の記録を全ての版ごと削除` : ""}`
   return factory.createHandlers(zValidator("json", flagsSchema), async (c) => {
     const operation = c.req.param("operation")
     const flags = c.req.valid("json")
-    const { data, "idempotency-key": key, help: showHelp, ...query } = flags
+    const {
+      data,
+      "idempotency-key": key,
+      "expected-revision": expected,
+      help: showHelp,
+      ...query
+    } = flags
     if (showHelp || operation === undefined) return c.text(help)
+    if (operation === "delete" && deletable.has(catalog)) {
+      // 見ていた版を渡し、その間に変わっていればAPIが断る。
+      const { id, ...rest } = query
+      if (data || key || id === undefined || expected === undefined || Object.keys(rest).length > 0)
+        throw new UsageError(help)
+      return c.text(
+        JSON.stringify(
+          await api(`${path}/${encodeURIComponent(id)}`, {
+            method: "DELETE",
+            query: { expected_revision: expected },
+          }),
+          null,
+          2,
+        ),
+      )
+    }
+    if (expected !== undefined) throw new UsageError(help)
     if (operation === "list" && data === undefined && key === undefined)
       return c.text(JSON.stringify(await api(path, { query }), null, 2))
     if (operation === "save" && data && key && Object.keys(query).length === 0) {

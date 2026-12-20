@@ -10,7 +10,12 @@ import {
   type ObjectiveMeasurementSnapshot,
 } from "@open-base/core/goal/objective/domain/entities/objective-measurement.entity"
 import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/policies/objective-visibility.policy"
-import { visibleObjectiveSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/objective-scope-sql"
+import {
+  managedObjectiveSql,
+  visibleObjectiveSql,
+} from "@open-base/core/goal/objective/infrastructure/repositories/lib/objective-scope-sql"
+import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
+import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
 import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
@@ -131,5 +136,32 @@ export class ObjectiveMeasurementRepository {
     references: readonly D1PreparedStatement[],
   ) {
     return saveCatalogRevision(this.c, storage, { command: measurement.snapshot, key, references })
+  }
+
+  /** 実績値の最新の版。 */
+  async latest(id: string) {
+    const { db, guards } = this.c
+    const [result] = await db.batch<{ revision: number; snapshot_json: string }>([
+      toD1Statement(
+        db,
+        sql`SELECT revision, snapshot_json FROM ${measurements} WHERE record_id = ${id}
+          ORDER BY revision DESC LIMIT 1`,
+      ),
+      ...guards,
+    ])
+    const row = result?.results[0]
+    return row ? { revision: row.revision, snapshot: parse(row) } : null
+  }
+
+  /**
+   * 実績値を全ての版ごと消し、消したことを同じバッチで監査に残す。最新の版を記録した人か、測る目標の登録した人か今の
+   * 責任者だけが消せる。
+   */
+  delete(command: CatalogDeletionCommand, employeeId: string) {
+    return deleteCatalogRecord(this.c, storage, {
+      ...command,
+      owner: sql`(json_extract(${measurements.snapshotJson}, '$.recorded_by') = ${employeeId}
+        OR ${managedObjectiveSql(sql`json_extract(${measurements.snapshotJson}, '$.objective_id')`, employeeId)})`,
+    })
   }
 }

@@ -9,11 +9,13 @@ import {
   type AnnouncementEntity,
   type AnnouncementSnapshot,
 } from "@open-base/core/knowledge/announcement/domain/entities/announcement.entity"
+import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
 import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
 import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 
 const storage = { table: announcementRevisions, target: "announcement" }
 const parse = (row: { snapshot_json: string }) =>
@@ -154,5 +156,13 @@ export class AnnouncementRepository {
       key,
       references,
     })
+  }
+
+  /**
+   * 告知を全ての版ごと消し、消したことを同じバッチで監査に残す。読んだ版が今も最新であることを同じバッチで確かめる。
+   * `dependents` は版より先に消す確認と通知の記録の文。
+   */
+  delete(command: CatalogDeletionCommand, dependents: readonly D1PreparedStatement[]) {
+    return deleteCatalogRecord(this.c, storage, { ...command, dependents })
   }
 }

@@ -22,7 +22,7 @@ settings:
 laws:
   - 労働基準法
 retention: 未定
-reviewed: 2026-12-20
+reviewed: 2026-12-21
 ---
 
 # 社内告知
@@ -35,8 +35,9 @@ reviewed: 2026-12-20
 - 下書きを掲載すると、掲載した日を開始日にし、その日の対象者を版に固定して、対象者のアカウントに題名だけを通知する。
 - 掲載した後は題名、本文、終了日を訂正でき、取り下げられる。題名か本文を変えたときは、どれかの版を確認した人に変更を通知し、新しい本文の確認を求める。
 - 確認が必要な告知では、対象者が自分の画面の版を確認したことを記録し、未確認の告知だけを一覧できる。
-- 告知を管理する人は、対象者ごとの確認の日時と版、知らせた記録を読み、未確認でアカウントのある人に理由とともに知らせる。
-- APIは `/api/knowledge/announcements`、`/api/knowledge/announcements/:announcement/acknowledgments`、`/api/knowledge/announcements/:announcement/reminders`。CLIは `base announcement`、MCPは `announcement_records`、`announcement_save`、`announcement_acknowledgments`、`announcement_acknowledge`、`announcement_remind`。
+- 告知を管理する人は、対象者ごとの確認の日時と版、知らせた記録を読み、未確認でアカウントのある人に知らせる。理由は省け、書いたときは記録に残す。
+- 告知を管理する人は、要らなくなった告知を、確認と知らせた記録ごと全ての版で消す。下書きも掲載中も取り下げた告知も消せる（[[decisions/013-low-value-records-are-loose|判断の記録]]）。
+- APIは `/api/knowledge/announcements`、`/api/knowledge/announcements/:announcement`（削除）、`/api/knowledge/announcements/:announcement/acknowledgments`、`/api/knowledge/announcements/:announcement/reminders`。CLIは `base announcement`、MCPは `announcement_records`、`announcement_save`、`announcement_delete`、`announcement_acknowledgments`、`announcement_acknowledge`、`announcement_remind`。
 
 ## 業務の規則
 
@@ -44,7 +45,8 @@ reviewed: 2026-12-20
 - 対象者を選べないとき、Companyから読めないとき、1000人を超えるときは掲載しない。読んだ後に会社の情報が変わったら保存を取り消す。
 - 掲載した後の版で、対象、対象者、確認の要否、開始日を変えない。本文の変更は新しい版にし、確認済みの人に変更を知らせる。終了日だけの変更では確認をやり直させない。
 - 取り下げた告知と終了日を過ぎた告知は変更しない。掲載中でない告知、最新でない版、対象者でない人の確認は受け付けない。
-- 告知の版、確認、知らせた記録は追記だけで、データベースのtriggerも上書きと削除を拒否する。同じ再送の鍵の書き込みは一度だけ記録し、同じ人の同じ本文の版の確認は一つにする。
+- 告知の版、確認、知らせた記録は追記で足し、データベースのtriggerも上書きを拒否する。版の理由は省ける。
+- 告知の削除は読んだ最新の版を前提にし、確認と知らせた記録を同じバッチで消して、消したことを監査に残す。届いた通知は受け取った人に残る。同じ再送の鍵の書き込みは一度だけ記録し、同じ人の同じ本文の版の確認は一つにする。
 - 告知を管理する権限（`announcement:write`）が無い人は、自分が対象者の掲載中の告知だけを読む。対象の指定、対象者の一覧、作成者を返さない。
 
 ## 法令と保守
@@ -59,6 +61,7 @@ reviewed: 2026-12-20
 - 通知の本文。通知は題名だけにし、本文は対象者がAPIで読む。
 - 休職中の人を対象者に含めること。在籍の状態が有効な人だけを選ぶ。
 - 未確認の人に知らせる回数と間隔の上限。
+- 取り下げた告知を掲載に戻すこと。取り下げた告知は消して作り直す。
 
 ## 決めていないこと
 

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { createCliTestClient } from "@/tests/support/cli-test-client"
 
-test("CLI lists, saves, acknowledges and reminds announcements with an idempotency key", async () => {
+test("CLI lists, saves, acknowledges, reminds and deletes announcements", async () => {
   const directory = await mkdtemp(join(tmpdir(), "base-announcement-"))
   const requests: Array<{
     method: string
@@ -74,6 +74,26 @@ test("CLI lists, saves, acknowledges and reminds announcements with an idempoten
         ])
       ).code,
     ).toBe(0)
+    // 理由は省ける。
+    expect(
+      (
+        await run([
+          "announcement",
+          "remind",
+          "--id",
+          id,
+          "--revision",
+          "2",
+          "--idempotency-key",
+          key,
+        ])
+      ).code,
+    ).toBe(0)
+    expect(
+      (await run(["announcement", "delete", "--id", id, "--expected-revision", "3"])).code,
+    ).toBe(0)
+    // 削除には見ていた版が要る。
+    expect((await run(["announcement", "delete", "--id", id])).code).not.toBe(0)
     // 書き込みには冪等キーが要り、確認には版が要り、一覧は告知の絞り込みだけを受ける。
     expect((await run(["announcement", "save", "--data", file])).code).not.toBe(0)
     expect(
@@ -111,6 +131,20 @@ test("CLI lists, saves, acknowledges and reminds announcements with an idempoten
         query: "",
         key,
         body: { revision: 2, reason: "Due this week" },
+      },
+      {
+        method: "POST",
+        path: `/api/knowledge/announcements/${id}/reminders`,
+        query: "",
+        key,
+        body: { revision: 2 },
+      },
+      {
+        method: "DELETE",
+        path: `/api/knowledge/announcements/${id}`,
+        query: "?expected_revision=3",
+        key: null,
+        body: null,
       },
     ])
   } finally {
