@@ -15,6 +15,11 @@ export class CustomerEntity {
       return null
     if (previous?.party_type && previous.party_type !== command.party_type) return null
     if (previous?.relationships && !command.relationships) return null
+    if (
+      previous &&
+      (previous.subject.type !== command.subject.type || previous.subject.id !== command.subject.id)
+    )
+      return null
     return new CustomerEntity(command)
   }
 }

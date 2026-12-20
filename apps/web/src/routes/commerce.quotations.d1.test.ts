@@ -2,13 +2,14 @@ import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 
 test("見積は提示条件と参照版を固定し、提出時の差替えと失注後の提出を拒否する", async () => {
-  const { call, grant } = await employedApiFixture(
+  const { subjectOf, call, grant } = await employedApiFixture(
     "/",
-    "opportunity,activity,quotation,order,counterparty,offering",
+    "opportunity,activity,quotation,order,counterparty,organization,offering",
     [
       "opportunity:read",
       "opportunity:write",
       "counterparty:write",
+      "organization:read",
       "counterparty:read",
       "offering:write",
       "quotation:read",
@@ -39,7 +40,7 @@ test("見積は提示条件と参照版を固定し、提出時の差替えと�
     reason: "Register",
   }
   const path = "commerce/quotations"
-  expect((await call("external/counterparties", party)).status).toBe(200)
+  expect((await call("external/counterparties", await subjectOf(party))).status).toBe(200)
   expect((await call("catalog/offerings", product)).status).toBe(200)
   expect((await call("commerce/opportunities", lead)).status).toBe(200)
   const line = {

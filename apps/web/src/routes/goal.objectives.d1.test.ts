@@ -367,12 +367,18 @@ test("参照、変更、記録の権限を分け、版の更新と削除と古�
 })
 
 test("案件から上位の目標を参照するときは、目標の参照権限と閲覧の範囲を保存と同じバッチで確かめる", async () => {
-  const { as, grant, db, unit, owner } = await setup(
+  const { subjectOf, as, grant, db, unit, owner } = await setup(
     ["objective:read"],
-    "objective,project,counterparty",
+    "objective,project,counterparty,organization",
   )
   await db.batch(
-    ["project:read", "project:write", "counterparty:read", "counterparty:write"].map(grant),
+    [
+      "project:read",
+      "project:write",
+      "counterparty:read",
+      "counterparty:write",
+      "organization:read",
+    ].map(grant),
   )
   const customer = {
     id: crypto.randomUUID(),
@@ -382,7 +388,7 @@ test("案件から上位の目標を参照するときは、目標の参照権�
     expected_revision: 0,
     reason: "Register",
   }
-  expect((await as(owner, "external/counterparties", customer)).status).toBe(200)
+  expect((await as(owner, "external/counterparties", await subjectOf(customer))).status).toBe(200)
   const goal = objective(unit, owner.employeeId)
   expect((await as(owner, objectives, goal)).status).toBe(200)
   const project = {
@@ -405,7 +411,8 @@ test("案件から上位の目標を参照するときは、目標の参照権�
   const missing = { ...project, objective: { id: crypto.randomUUID(), revision: 1 } }
   expect((await as(owner, "work/projects", missing)).status).toBe(409)
   expect(
-    (await as(owner, "work/projects", project, undefined, "project,counterparty")).status,
+    (await as(owner, "work/projects", project, undefined, "project,counterparty,organization"))
+      .status,
   ).toBe(403)
   expect((await as(owner, "work/projects", project)).status).toBe(200)
   const closed = { ...goal, expected_revision: 1, action: "close", reason: "Done" }
@@ -413,7 +420,8 @@ test("案件から上位の目標を参照するときは、目標の参照権�
   // 参照を変えない案件の変更は、目標を閉じた後もできる。
   const renamed = { ...project, expected_revision: 1, name: "Mentoring" }
   expect(
-    (await as(owner, "work/projects", renamed, undefined, "project,counterparty")).status,
+    (await as(owner, "work/projects", renamed, undefined, "project,counterparty,organization"))
+      .status,
   ).toBe(200)
   const other = { ...project, id: crypto.randomUUID() }
   expect((await as(owner, "work/projects", other)).status).toBe(409)

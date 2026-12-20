@@ -3,13 +3,14 @@ import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
 
 test("承認済み見積の受注を一度だけ記録し、発注根拠の差替えを拒否する", async () => {
-  const { call, fixture } = await employedApiFixture(
+  const { subjectOf, call, fixture } = await employedApiFixture(
     "/",
-    "opportunity,activity,quotation,order,counterparty,offering,project",
+    "opportunity,activity,quotation,order,counterparty,organization,offering,project",
     [
       "opportunity:read",
       "opportunity:write",
       "counterparty:write",
+      "organization:read",
       "counterparty:read",
       "offering:write",
       "quotation:read",
@@ -45,7 +46,7 @@ test("承認済み見積の受注を一度だけ記録し、発注根拠の差�
     reason: "Register",
   }
   const path = "commerce/quotations"
-  expect((await call("external/counterparties", party)).status).toBe(200)
+  expect((await call("external/counterparties", await subjectOf(party))).status).toBe(200)
   expect((await call("catalog/offerings", product)).status).toBe(200)
   expect((await call("commerce/opportunities", lead)).status).toBe(200)
   const line = {

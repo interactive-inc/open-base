@@ -24,7 +24,15 @@ import {
 } from "@open-base/core/database/schema/company/audit/audit-appends"
 import { offeringCatalogRevisions } from "@open-base/core/database/schema/catalog/offering/offerings"
 import { counterpartyCatalogRevisions } from "@open-base/core/database/schema/external/counterparty/counterparties"
-import { contactCatalogRevisions } from "@open-base/core/database/schema/external/contact/contacts"
+import {
+  contactCatalogRevisions,
+  contactRevisions,
+} from "@open-base/core/database/schema/external/contact/contacts"
+import {
+  affiliationNoteRevisions,
+  affiliationRevisions,
+  affiliationRoleRevisions,
+} from "@open-base/core/database/schema/external/affiliation/affiliations"
 import {
   organizationDepartmentRevisions,
   organizationNoteRevisions,
@@ -287,6 +295,10 @@ export const schema = {
   offeringCatalogRevisions,
   counterpartyCatalogRevisions,
   contactCatalogRevisions,
+  contactRevisions,
+  affiliationRevisions,
+  affiliationRoleRevisions,
+  affiliationNoteRevisions,
   organizationRevisions,
   organizationDepartmentRevisions,
   organizationNoteRevisions,

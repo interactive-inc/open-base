@@ -148,11 +148,19 @@ webhook などで外部に事実を渡す接続点の定義。[[features/system/
 
 ## 取引先 - Customer
 
-取引する相手方の法人や個人。[[features/external/customers|取引先]]
+取引する相手方の法人や個人。社外の組織か社外の人物を主体として指し、自社との取引の役割と期間を持つ。[[features/external/customers|取引先]]
 
-## 社外担当者 - Contact
+## 取引先の主体 - CounterpartySubject
 
-取引先に所属する人と、その所属期間。[[features/external/contacts|社外担当者]]
+取引先が指す社外の組織か社外の人物。最初の版から変えず、一つの組織か人物を二つの取引先から指さない。
+
+## 社外の連絡先 - ContactEntity
+
+社外の人物、所属、組織、部署が持つメールアドレス、電話番号、住所の一件。用途と有効期間を持つ。旧い社外担当者を人物、所属、連絡先に分けたもの。`external/contact`。[[features/external/contacts|社外の連絡先]]
+
+## 宣伝のメールの同意と拒否 - MarketingEmail
+
+メールアドレスの連絡先に、日付と根拠とともに残す、宣伝のメールを受け取ることの同意と拒否。一度記録したら消さず、日を前に戻さない。
 
 ## 社外の組織 - OrganizationEntity
 
@@ -173,6 +181,14 @@ webhook などで外部に事実を渡す接続点の定義。[[features/system/
 ## 社外の人物 - PersonEntity
 
 自社の外の人。氏名と読みと状態を持ち、同名でも統合しない。社内の人（Person）とは別の記録。`external/person`。[[features/external/external-people|社外の人物]]
+
+## 社外の所属 - AffiliationEntity
+
+社外の人物が社外の組織に、任意で部署を添えて、どの役職でいつからいつまでいたか。兼任はできるが、同じ人物、組織、部署の期間は重ねない。社内の所属（Assignment）とは別の記録。`external/affiliation`。[[features/external/external-affiliations|社外の所属]]
+
+## 決裁の流れでの役割 - AffiliationRole
+
+社外の所属に付ける、相手側での起案、決裁、影響、利用者の役割。事実ではなく自社が把握した情報として、記録した人、根拠、確かめた日とともに残す。
 
 ## 社外のメモ - OrganizationNoteEntity、PersonNoteEntity
 

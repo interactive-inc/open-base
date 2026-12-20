@@ -1,0 +1,308 @@
+import { expect, test } from "vitest"
+import { employedApiFixture } from "@tests/employed-api"
+
+const root = "affiliations"
+const features = "person,organization,affiliation"
+const everything = [
+  "person:read",
+  "person:write",
+  "organization:read",
+  "organization:write",
+  "affiliation:read",
+  "affiliation:write",
+  "affiliation:note:read",
+  "affiliation:note:write",
+]
+
+type Json = Record<string, unknown>
+
+async function setup(permissions = everything) {
+  const api = await employedApiFixture("/external/", features, permissions)
+  const status = async (path: string, body?: unknown, key?: string) =>
+    (await api.call(path, body, key)).status
+  const failure = async (path: string, body: unknown) => {
+    const response = await api.call(path, body)
+    const { error } = (await response.json()) as { error?: string }
+    return { status: response.status, message: error }
+  }
+  const read = async <T = Json>(path: string) => {
+    const response = await api.call(path)
+    expect(response.status).toBe(200)
+    return (await response.json()) as T
+  }
+  return { ...api, status, failure, read }
+}
+
+const personOf = () => ({
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  name: "Alex Example",
+  kana: null,
+  status: "active",
+  reason: "Exchanged cards",
+})
+
+const organizationOf = (name = "Example Holdings") => ({
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  name,
+  aliases: [],
+  corporate_number: null,
+  status: "active",
+  reason: "Register",
+})
+
+const departmentOf = (organization_id: string, starts_on: string, ends_on: string | null) => ({
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  organization_id,
+  periods: [{ starts_on, ends_on, name: "Sales", parent_id: null }],
+  ending: ends_on === null ? null : { type: "closed" },
+  reason: "Register",
+})
+
+const affiliationOf = (
+  person_id: string,
+  organization_id: string,
+  extra: Json = {},
+): Json & { id: string } => ({
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  person_id,
+  organization_id,
+  department_id: null,
+  title: "Manager",
+  starts_on: "2026-04-01",
+  ends_on: null,
+  ending: null,
+  status: "active",
+  reason: "Exchanged cards",
+  ...extra,
+})
+
+/** 人物と組織を一つずつ記録する。 */
+async function seed(status: (path: string, body?: unknown) => Promise<number>) {
+  const person = personOf()
+  const organization = organizationOf()
+  expect(await status("people", person)).toBe(200)
+  expect(await status("organizations", organization)).toBe(200)
+  return { person, organization }
+}
+
+test("所属は機能と、所属、人物、組織の参照の権限を求め、メモを書くにはメモを読む権限も求める", async () => {
+  const { call, status, grant } = await setup(["affiliation:read"])
+  expect((await call(root, undefined, undefined, "person,organization")).status).toBe(404)
+  // 人物と組織の機能が無ければ、前提の機能の検査で所属の機能も無効になる。
+  expect((await call(root, undefined, undefined, "affiliation")).status).toBe(404)
+  expect(await status(root)).toBe(403)
+  await grant("person:read").run()
+  expect(await status(root)).toBe(403)
+  await grant("organization:read").run()
+  expect(await status(root)).toBe(200)
+  await grant("person:write").run()
+  await grant("organization:write").run()
+  const { person, organization } = await seed(status)
+  const affiliation = affiliationOf(person.id, organization.id)
+  expect(await status(root, affiliation)).toBe(403)
+  await grant("affiliation:write").run()
+  expect(await status(root, affiliation)).toBe(200)
+  const note = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    affiliation_id: affiliation.id,
+    body: "Prefers email",
+    status: "active",
+    reason: "Meeting",
+  }
+  const notes = `${root}/${affiliation.id}/notes`
+  await grant("affiliation:note:write").run()
+  expect(await status(notes, note)).toBe(403)
+  await grant("affiliation:note:read").run()
+  expect(await status(notes, note)).toBe(200)
+})
+
+test("同じ人物、組織、部署の期間は重ねず、兼任は認め、再送は同じ版を返す", async () => {
+  const { status, failure, read, call, db, person: actor } = await setup()
+  const { person, organization } = await seed(status)
+  const other = organizationOf("Example Partners")
+  expect(await status("organizations", other)).toBe(200)
+  expect(await failure(root, affiliationOf(crypto.randomUUID(), organization.id))).toMatchObject({
+    status: 404,
+    message: "person_not_found",
+  })
+  expect(await failure(root, affiliationOf(person.id, crypto.randomUUID()))).toMatchObject({
+    status: 404,
+    message: "organization_not_found",
+  })
+  const first = affiliationOf(person.id, organization.id)
+  const key = crypto.randomUUID()
+  for (let i = 0; i < 2; i++)
+    expect(await (await call(root, first, key)).json()).toEqual({ id: first.id, revision: 1 })
+  expect(await status(root, { ...first, title: "Director" }, key)).toBe(409)
+  const overlapping = affiliationOf(person.id, organization.id, { starts_on: "2026-06-01" })
+  expect(await failure(root, overlapping)).toMatchObject({
+    status: 409,
+    message: "affiliation_overlap",
+  })
+  // 別の組織の所属は兼任として並べられる。
+  expect(await status(root, affiliationOf(person.id, other.id))).toBe(200)
+  // 組織と人物は最初の版から変えない。
+  expect(
+    await failure(root, { ...first, expected_revision: 1, organization_id: other.id }),
+  ).toMatchObject({ status: 409, message: "affiliation_subject_fixed" })
+  // 終了日と終わり方は一緒に記録する。
+  expect(await status(root, { ...first, expected_revision: 1, ends_on: "2026-06-01" })).toBe(400)
+  const left = {
+    ...first,
+    expected_revision: 1,
+    ends_on: "2026-06-01",
+    ending: { type: "left" },
+    reason: "Left the company",
+  }
+  expect(await status(root, left)).toBe(200)
+  expect(await status(root, left)).toBe(409)
+  // 半開区間なので、終了日に始まる所属は重ならない。
+  expect(await status(root, overlapping)).toBe(200)
+  const listed = await read<{ data: Json[] }>(`${root}?person_id=${person.id}`)
+  expect(listed.data).toHaveLength(3)
+  const history = await read<{ data: Json[] }>(`${root}?id=${first.id}&history=true`)
+  expect(history.data.map((row) => [row.revision, row.ends_on])).toEqual([
+    [2, "2026-06-01"],
+    [1, null],
+  ])
+  // 同時の保存で読みの検査をすり抜けても、データベースが重なりを拒否する。
+  const racing = affiliationOf(person.id, organization.id, { starts_on: "2026-07-01" })
+  await expect(
+    db
+      .prepare(
+        "INSERT INTO affiliation_revisions(record_id,revision,actor_account_id,request_id,idempotency_key,recorded_at,snapshot_json) VALUES(?,1,?,?,?,?,?)",
+      )
+      .bind(
+        racing.id,
+        actor.accountId,
+        crypto.randomUUID(),
+        crypto.randomUUID(),
+        new Date().toISOString(),
+        JSON.stringify(racing),
+      )
+      .run(),
+  ).rejects.toThrow(/affiliation_overlap/)
+})
+
+test("部署を指す所属は、その組織の部署が存在した期間に含まれ、異動先は同じ組織の終了日に始まる所属に限る", async () => {
+  const { status, failure, read } = await setup()
+  const { person, organization } = await seed(status)
+  const other = organizationOf("Example Partners")
+  expect(await status("organizations", other)).toBe(200)
+  const departments = (id: string) => `organizations/${id}/departments`
+  const sales = departmentOf(organization.id, "2026-04-01", "2027-04-01")
+  const support = departmentOf(organization.id, "2026-04-01", null)
+  const elsewhere = departmentOf(other.id, "2026-04-01", null)
+  expect(await status(departments(organization.id), sales)).toBe(200)
+  expect(await status(departments(organization.id), support)).toBe(200)
+  expect(await status(departments(other.id), elsewhere)).toBe(200)
+  expect(
+    await failure(root, affiliationOf(person.id, organization.id, { department_id: elsewhere.id })),
+  ).toMatchObject({ status: 404, message: "department_not_found" })
+  expect(
+    await failure(
+      root,
+      affiliationOf(person.id, organization.id, {
+        department_id: sales.id,
+        starts_on: "2026-05-01",
+      }),
+    ),
+  ).toMatchObject({ status: 409, message: "affiliation_department_period_uncovered" })
+  const next = affiliationOf(person.id, organization.id, {
+    department_id: support.id,
+    starts_on: "2026-10-01",
+  })
+  expect(await status(root, next)).toBe(200)
+  const moved = affiliationOf(person.id, organization.id, {
+    department_id: sales.id,
+    starts_on: "2026-05-01",
+    ends_on: "2026-09-01",
+    ending: { type: "transferred", next_id: next.id },
+  })
+  expect(await failure(root, moved)).toMatchObject({
+    status: 409,
+    message: "affiliation_transfer_target_invalid",
+  })
+  const transferred = { ...moved, ends_on: "2026-10-01" }
+  expect(await status(root, transferred)).toBe(200)
+  // 部署の無い所属と部署の所属は別のものとして並べられる。
+  expect(await status(root, affiliationOf(person.id, organization.id))).toBe(200)
+  const listed = await read<{ data: Json[] }>(`${root}?department_id=${support.id}`)
+  expect(listed.data.map((row) => row.id)).toEqual([next.id])
+  // 人物の版は所属を足しても増えない。
+  const people = await read<{ data: Json[] }>(`people?id=${person.id}&history=true`)
+  expect(people.data).toHaveLength(1)
+})
+
+test("決裁の流れでの役割は、記録した人、根拠、確かめた日とともに残し、取り消した所属には足さない", async () => {
+  const { status, failure, read, db, person: actor, call } = await setup()
+  const { person, organization } = await seed(status)
+  const affiliation = affiliationOf(person.id, organization.id)
+  expect(await status(root, affiliation)).toBe(200)
+  const roles = `${root}/${affiliation.id}/roles`
+  const roleOf = (extra: Json = {}) => ({
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    affiliation_id: affiliation.id,
+    role: "approver",
+    evidence: "business_card",
+    checked_on: "2026-04-10",
+    status: "active",
+    reason: "Exchanged cards",
+    ...extra,
+  })
+  const approver = roleOf()
+  expect(await status(roles, approver)).toBe(200)
+  expect(await status(roles, { ...roleOf(), affiliation_id: crypto.randomUUID() })).toBe(400)
+  expect(await failure(roles, roleOf())).toMatchObject({
+    status: 409,
+    message: "affiliation_role_taken",
+  })
+  expect(await failure(roles, roleOf({ role: "user", checked_on: "2999-01-01" }))).toMatchObject({
+    status: 409,
+    message: "affiliation_role_checked_in_future",
+  })
+  expect(await status(roles, roleOf({ role: "influencer", evidence: "inferred" }))).toBe(200)
+  const listed = await read<{ data: Json[] }>(roles)
+  expect(listed.data).toHaveLength(2)
+  expect(listed.data.find((row) => row.id === approver.id)).toMatchObject({
+    actor_account_id: actor.accountId,
+    evidence: "business_card",
+    checked_on: "2026-04-10",
+  })
+  const notes = `${root}/${affiliation.id}/notes`
+  const note = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    affiliation_id: affiliation.id,
+    body: "Prefers a morning call",
+    status: "active",
+    reason: "Meeting",
+  }
+  expect(await status(notes, note)).toBe(200)
+  expect(await read<{ data: Json[] }>(notes)).toMatchObject({ data: [{ body: note.body }] })
+  const log = await db
+    .prepare(
+      "SELECT metadata_json FROM system_audit_events WHERE action='affiliation_note.records.read' AND actor_account_id=?",
+    )
+    .bind(actor.accountId)
+    .first<string>("metadata_json")
+  expect(JSON.parse(log ?? "null")).toMatchObject({ records: [{ id: note.id, revision: 1 }] })
+  expect(log).not.toContain(note.body)
+  const voided = { ...affiliation, expected_revision: 1, status: "voided", reason: "Mistake" }
+  expect(await status(root, voided)).toBe(200)
+  expect(await failure(root, { ...voided, expected_revision: 2 })).toMatchObject({
+    status: 409,
+    message: "affiliation_voided",
+  })
+  expect(await failure(roles, roleOf({ role: "user" }))).toMatchObject({
+    status: 409,
+    message: "affiliation_voided",
+  })
+  expect((await call(roles, { ...approver, expected_revision: 1, role: "user" })).status).toBe(409)
+})

@@ -78,6 +78,8 @@ commands:
   counterparty                                顧客台帳
   organization                                社外の組織・部署の木と期間・ある日の組織図・メモ
   person                                      社外の人物・人物へのメモ
+  affiliation                                 社外の人物の所属・異動と退任・決裁の流れでの役割・メモ
+  contact                                     社外の連絡先・宣伝のメールの同意と拒否
   offering                                    商品・サービス台帳
   batch                                       バッチ状況
   roles                                       Roleと権限の定義（引数なしで一覧）

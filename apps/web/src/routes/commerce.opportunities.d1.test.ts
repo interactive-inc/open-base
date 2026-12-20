@@ -2,10 +2,10 @@ import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 
 test("見込み、商談化、活動、失注と再開を版と権限で保護する", async () => {
-  const { call, grant } = await employedApiFixture(
+  const { subjectOf, call, grant } = await employedApiFixture(
     "/",
-    "opportunity,activity,quotation,order,counterparty",
-    ["opportunity:read", "opportunity:write", "counterparty:write"],
+    "opportunity,activity,quotation,order,counterparty,organization",
+    ["opportunity:read", "opportunity:write", "counterparty:write", "organization:read"],
   )
   const path = "commerce/opportunities",
     log = "commerce/activities"
@@ -32,7 +32,7 @@ test("見込み、商談化、活動、失注と再開を版と権限で保護�
   expect((await call(path, qualified)).status).toBe(403)
   await grant("counterparty:read").run()
   expect((await call(path, qualified)).status).toBe(409)
-  expect((await call("external/counterparties", party)).status).toBe(200)
+  expect((await call("external/counterparties", await subjectOf(party))).status).toBe(200)
   expect((await call(path, { ...qualified, stage: "negotiating" })).status).toBe(409)
   const key = crypto.randomUUID()
   for (let i = 0; i < 2; i++)

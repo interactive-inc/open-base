@@ -4,8 +4,9 @@ import { employedApiFixture } from "@tests/employed-api"
 import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
 
 async function setup() {
-  const api = await employedApiFixture("/", "counterparty,contract", [
+  const api = await employedApiFixture("/", "counterparty,organization,contract", [
     "counterparty:write",
+    "organization:read",
     "contract:read",
     "contract:write",
   ])
@@ -78,10 +79,10 @@ const contract = {
 const path = "commerce/contracts"
 
 test("契約は機能、契約台帳と取引先の権限、取引先の役割と版を確かめてから締結する", async () => {
-  const { call, grant } = await setup()
+  const { subjectOf, call, grant } = await setup()
   expect((await call(path, undefined, undefined, "counterparty")).status).toBe(404)
   expect((await call(path, undefined, undefined, "contract")).status).toBe(404)
-  expect((await call("external/counterparties", party)).status).toBe(200)
+  expect((await call("external/counterparties", await subjectOf(party))).status).toBe(200)
   expect((await call(path, contract)).status).toBe(403)
   await grant("counterparty:read").run()
   for (const invalid of [
@@ -106,9 +107,9 @@ test("契約は機能、契約台帳と取引先の権限、取引先の役割�
 })
 
 test("原本は本人が預けた未使用の添付だけを内容を固定して紐付ける", async () => {
-  const { call, grant, upload, attachments, db, fixture } = await setup()
+  const { subjectOf, call, grant, upload, attachments, db, fixture } = await setup()
   await grant("counterparty:read").run()
-  expect((await call("external/counterparties", party)).status).toBe(200)
+  expect((await call("external/counterparties", await subjectOf(party))).status).toBe(200)
   const original = await upload("original")
   const foreign = await upload("foreign", fixture.people[0]!.accountId)
   expect((await call(path, { ...contract, documents: [foreign] })).status).toBe(409)
@@ -142,9 +143,9 @@ test("原本は本人が預けた未使用の添付だけを内容を固定し�
 })
 
 test("変更、更新、解約を版として足し、期限の近い契約と履歴を返す", async () => {
-  const { call, grant } = await setup()
+  const { subjectOf, call, grant } = await setup()
   await grant("counterparty:read").run()
-  expect((await call("external/counterparties", party)).status).toBe(200)
+  expect((await call("external/counterparties", await subjectOf(party))).status).toBe(200)
   const fixed = {
     ...contract,
     id: crypto.randomUUID(),
@@ -175,12 +176,15 @@ test("変更、更新、解約を版として足し、期限の近い契約と�
   expect(await due("2027-03-01")).toEqual([fixed.id])
   expect(
     (
-      await call("external/counterparties", {
-        ...party,
-        status: "inactive",
-        expected_revision: 1,
-        reason: "Closed",
-      })
+      await call(
+        "external/counterparties",
+        await subjectOf({
+          ...party,
+          status: "inactive",
+          expected_revision: 1,
+          reason: "Closed",
+        }),
+      )
     ).status,
   ).toBe(200)
   const amended = {

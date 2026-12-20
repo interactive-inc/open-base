@@ -18,6 +18,8 @@ import { fixedAssetCases } from "@/mcp/tests/cases/fixed-asset"
 import { regulationCases } from "@/mcp/tests/cases/regulation"
 import { organizationCases } from "@/mcp/tests/cases/organization"
 import { personCases } from "@/mcp/tests/cases/person"
+import { affiliationCases } from "@/mcp/tests/cases/affiliation"
+import { contactCases } from "@/mcp/tests/cases/contact"
 import { planCases } from "@/mcp/tests/cases/plan"
 import { expect, test } from "vitest"
 import { mkdtemp, rm } from "node:fs/promises"
@@ -60,8 +62,6 @@ const coveredElsewhere = new Set([
   "routine_runs",
   "project_records",
   "project_save",
-  "contact_records",
-  "contact_save",
   "counterparty_records",
   "counterparty_save",
   "offering_records",
@@ -107,6 +107,8 @@ test("every MCP tool has a request case and states intent and step-up", async ()
       regulationCases,
       organizationCases,
       personCases,
+      affiliationCases,
+      contactCases,
       planCases,
       documentCases,
       equipmentCases,

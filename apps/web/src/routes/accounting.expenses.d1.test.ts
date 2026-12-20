@@ -11,6 +11,7 @@ const procedure = "expense_review@1"
 const everything = [
   "counterparty:read",
   "counterparty:write",
+  "organization:read",
   "tax:read",
   "tax:write",
   "expense:read",
@@ -82,7 +83,7 @@ async function setup(
 ) {
   const api = await employedApiFixture(
     "/",
-    options.features ?? "counterparty,tax,expense",
+    options.features ?? "counterparty,organization,tax,expense",
     options.permissions ?? everything,
     0,
     {
@@ -90,7 +91,7 @@ async function setup(
       ...(options.period === null ? {} : { EXPENSE_TAX_PERIOD_START: options.period ?? "04-01" }),
     },
   )
-  const { fixture, db, call, person } = api
+  const { subjectOf, fixture, db, call, person } = api
   const today = resolveCompanyBusinessDate({
     now: fixture.context.env.NOW!,
     timeZone: "Asia/Tokyo",
@@ -128,7 +129,7 @@ async function setup(
       ...extra,
     }
   }
-  expect((await call("external/counterparties", supplierParty)).status).toBe(200)
+  expect((await call("external/counterparties", await subjectOf(supplierParty))).status).toBe(200)
   const review = await prepareReview(fixture, call, "expense_review")
   /** 精算の担当者。立て替えた本人とも承認する二人とも別の、在籍する従業員。 */
   const settler = fixture.people[3]!
@@ -452,7 +453,7 @@ test("同じ証憑は二つの経費で申請せず、取り下げた経費の�
 
 test("承認した経費は締めた期間の日付でも仕訳の下書きを作り、計上は拒否し、払い戻しの記録からも下書きを作る", async () => {
   const api = await setup({
-    features: "counterparty,tax,expense,journal",
+    features: "counterparty,organization,tax,expense,journal",
     permissions: [...everything, ...journal],
     accounts: "expense=600,payable=210,cash=100",
   })

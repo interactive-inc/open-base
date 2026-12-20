@@ -6,6 +6,7 @@ import { PLAN_PERMISSION_KEYS } from "@open-base/core/work/plan/domain/catalogs/
 import { COUNTERPARTY_PERMISSION_KEYS } from "@open-base/core/external/counterparty/domain/catalogs/counterparty-permission.catalog"
 import { CONTACT_PERMISSION_KEYS } from "@open-base/core/external/contact/domain/catalogs/contact-permission.catalog"
 import { ORGANIZATION_PERMISSION_KEYS } from "@open-base/core/external/organization/domain/catalogs/organization-permission.catalog"
+import { AFFILIATION_PERMISSION_KEYS } from "@open-base/core/external/affiliation/domain/catalogs/affiliation-permission.catalog"
 import { PERSON_PERMISSION_KEYS } from "@open-base/core/external/person/domain/catalogs/person-permission.catalog"
 import { SURVEY_RESPONSE_PERMISSION_KEYS } from "@open-base/core/talent/survey/domain/catalogs/survey-response-permission.catalog"
 import { SURVEY_PERMISSION_KEYS } from "@open-base/core/talent/survey/domain/catalogs/survey-permission.catalog"
@@ -56,6 +57,7 @@ export const PERMISSION_KEYS = [
   ...CONTACT_PERMISSION_KEYS,
   ...ORGANIZATION_PERMISSION_KEYS,
   ...PERSON_PERMISSION_KEYS,
+  ...AFFILIATION_PERMISSION_KEYS,
   ...SURVEY_RESPONSE_PERMISSION_KEYS,
   ...SURVEY_PERMISSION_KEYS,
   ...MEETING_PERMISSION_KEYS,
@@ -104,6 +106,7 @@ export const PERMISSION_KEYS_BY_CONTEXT = {
   contact: CONTACT_PERMISSION_KEYS,
   organization: ORGANIZATION_PERMISSION_KEYS,
   person: PERSON_PERMISSION_KEYS,
+  affiliation: AFFILIATION_PERMISSION_KEYS,
   survey: [...SURVEY_PERMISSION_KEYS, ...SURVEY_RESPONSE_PERMISSION_KEYS],
   meeting: MEETING_PERMISSION_KEYS,
   development: DEVELOPMENT_PERMISSION_KEYS,

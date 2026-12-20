@@ -1,16 +1,23 @@
 import { readCatalogSnapshot } from "@open-base/core/lib/d1/read-catalog-snapshot"
 import { sql } from "drizzle-orm"
-import { counterpartyCatalogRevisions } from "@open-base/core/database/schema/external/counterparty/counterparties"
+import { counterpartyCatalogRevisions as counterparties } from "@open-base/core/database/schema/external/counterparty/counterparties"
 import {
   customerCommandSchema,
   type CustomerCommand,
 } from "@open-base/core/external/counterparty/domain/customer-command"
 import type { CustomerEntity } from "@open-base/core/external/counterparty/domain/entities/customer.entity"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
 import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
 import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
-const storage = { table: counterpartyCatalogRevisions, target: "customer" }
+const storage = { table: counterparties, target: "customer" }
+
+/** 別の取引先が同じ組織か人物を指しているか。主体は最初の版から変えないので、どの版でも照合できる。 */
+const subjectTaken = (id: string, subjectId: string) =>
+  sql`EXISTS (SELECT 1 FROM ${counterparties} WHERE record_id != ${id} AND json_extract(snapshot_json, '$.subject.id') = ${subjectId})`
+
 export class CustomerRepository {
   constructor(private readonly c: CatalogStorageContext) {}
 
@@ -26,11 +33,31 @@ export class CustomerRepository {
     )
   }
 
+  /**
+   * 指定した版を読む。主体を指す前の版（`0046_external_affiliations_contacts.sql` より前の版）は今の命令の形に
+   * 合わないので、無いものとして扱う。最新の版は移行で主体を持つので、版の競合として断る。
+   */
   load(id: string, revision: number) {
-    return readCatalogSnapshot(this.c, counterpartyCatalogRevisions, { id, revision }, (value) =>
-      customerCommandSchema.parse(value),
-    )
+    return readCatalogSnapshot(this.c, counterparties, { id, revision }, (value) => {
+      const parsed = customerCommandSchema.safeParse(value)
+      return parsed.success ? parsed.data : null
+    })
   }
+
+  /** 別の取引先が同じ組織か人物を指しているか。 */
+  async isSubjectTaken(id: string, subjectId: string) {
+    const [result] = await this.c.db.batch<{ taken: number }>([
+      toD1Statement(this.c.db, sql`SELECT ${subjectTaken(id, subjectId)} AS taken`),
+      ...this.c.guards,
+    ])
+    return result?.results[0]?.taken === 1
+  }
+
+  /** 別の取引先が同じ組織か人物を指していないことを、保存と同じバッチで確かめる文。 */
+  requireSubjectFree(id: string, subjectId: string) {
+    return batchGuard(this.c.db, sql`NOT ${subjectTaken(id, subjectId)}`)
+  }
+
   save(entity: CustomerEntity, key: string, references: readonly D1PreparedStatement[]) {
     return saveCatalogRevision(this.c, storage, { command: entity.command, key, references })
   }

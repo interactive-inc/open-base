@@ -6,6 +6,7 @@ import { PLAN_PERMISSION_ENTRIES } from "@open-base/core/work/plan/domain/catalo
 import { COUNTERPARTY_PERMISSION_ENTRIES } from "@open-base/core/external/counterparty/domain/catalogs/counterparty-permission.catalog"
 import { CONTACT_PERMISSION_ENTRIES } from "@open-base/core/external/contact/domain/catalogs/contact-permission.catalog"
 import { ORGANIZATION_PERMISSION_ENTRIES } from "@open-base/core/external/organization/domain/catalogs/organization-permission.catalog"
+import { AFFILIATION_PERMISSION_ENTRIES } from "@open-base/core/external/affiliation/domain/catalogs/affiliation-permission.catalog"
 import { PERSON_PERMISSION_ENTRIES } from "@open-base/core/external/person/domain/catalogs/person-permission.catalog"
 import { SURVEY_RESPONSE_PERMISSION_ENTRIES } from "@open-base/core/talent/survey/domain/catalogs/survey-response-permission.catalog"
 import { SURVEY_PERMISSION_ENTRIES } from "@open-base/core/talent/survey/domain/catalogs/survey-permission.catalog"
@@ -71,6 +72,7 @@ export const PERMISSION_CATALOG = [
   ...CONTACT_PERMISSION_ENTRIES,
   ...ORGANIZATION_PERMISSION_ENTRIES,
   ...PERSON_PERMISSION_ENTRIES,
+  ...AFFILIATION_PERMISSION_ENTRIES,
   ...SURVEY_RESPONSE_PERMISSION_ENTRIES,
   ...SURVEY_PERMISSION_ENTRIES,
   ...MEETING_PERMISSION_ENTRIES,

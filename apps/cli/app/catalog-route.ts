@@ -22,7 +22,6 @@ const flagsSchema = z.strictObject({
 export function catalogRoute(
   catalog:
     | "counterparty"
-    | "contact"
     | "survey-response"
     | "survey"
     | "meeting"
@@ -44,7 +43,6 @@ export function catalogRoute(
 ) {
   const path = {
     counterparty: "/external/counterparties",
-    contact: "/external/contacts",
     "survey-response": "/talent/responses",
     survey: "/talent/surveys",
     meeting: "/talent/meetings",

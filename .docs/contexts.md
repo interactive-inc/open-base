@@ -50,7 +50,7 @@
 
 ### 取引の相手と商品
 
-- external。organization、person、counterparty、contact。社内の`company`と対にした社外の分類。organizationは社外の法人と団体、その中の部署の木と期間、組織と部署へのメモ。personは社外の人物と人物へのメモ。counterpartyは取引先の役割と期間、contactは社外担当者と所属の期間を、それぞれ別々の権限で管理する。一社が顧客にも仕入先にもなるため、役割に中立な取引先として持つ。社外の組織図は社内の組織と判断資格とは別に持ち、期間と循環の検査は`lib/period`の部品を使う。所属と連絡先は次の段階で加え、取引先と担当者はまだ組織と人物を指さない（[[decisions/006-party-identity-and-relationship|判断]]）。
+- external。organization、person、affiliation、contact、counterparty。社内の`company`と対にした社外の分類。organizationは社外の法人と団体、その中の部署の木と期間、組織と部署へのメモ。personは社外の人物と人物へのメモ。affiliationは人物の組織と部署への所属の期間、相手側の決裁の流れでの役割、所属へのメモ。contactは人物、所属、組織、部署が持つメールアドレス、電話番号、住所と、宣伝のメールの同意と拒否。counterpartyは取引先の役割と期間で、主体として組織か人物を指す。一社が顧客にも仕入先にもなるため、役割に中立な取引先として持つ。それぞれ別々の権限で管理し、互いを直接読まず、`apps/web/src/api/http` が公開操作を合成する。社外の組織図は社内の組織と判断資格とは別に持ち、期間と循環の検査は`lib/period`の部品を使う（[[decisions/006-party-identity-and-relationship|判断]]）。
 - catalog。offering。自社が提供する物品とサービス。
 
 ### 売る・買う
@@ -86,7 +86,7 @@
 
 利用者から見える名前もcontextの名前にそろえた。旧名は受け付けない。
 
-- 機能のキー（`ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` の値）はcontextの名前。`development`、`meeting`、`survey`、`recognition`、`recruitment`、`review`、`shift`、`schedule`、`leave`、`organization`、`person`、`counterparty`、`contact`、`offering`、`opportunity`、`activity`、`quotation`、`order`、`contract`、`purchase`、`target`、`project`、`plan`、`routine`、`journal`、`budget`、`fixed-asset`、`tax`、`invoice`、`expense`、`regulation`、`equipment`、`booking`、`license`、`objective`、`document`、`announcement`、`collection`。記録の作成に別のcontextが欠かせない機能は、前提の機能が無効なら無効になる。対応は `apps/web/src/api/http/features/feature-route-registry.ts` が持つ。
+- 機能のキー（`ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` の値）はcontextの名前。`development`、`meeting`、`survey`、`recognition`、`recruitment`、`review`、`shift`、`schedule`、`leave`、`organization`、`person`、`affiliation`、`counterparty`、`contact`、`offering`、`opportunity`、`activity`、`quotation`、`order`、`contract`、`purchase`、`target`、`project`、`plan`、`routine`、`journal`、`budget`、`fixed-asset`、`tax`、`invoice`、`expense`、`regulation`、`equipment`、`booking`、`license`、`objective`、`document`、`announcement`、`collection`。記録の作成に別のcontextが欠かせない機能は、前提の機能が無効なら無効になる。対応は `apps/web/src/api/http/features/feature-route-registry.ts` が持つ。
 - 権限のキーの接頭辞はcontextの名前。`review:`、`project:`、`plan:`、`routine:`、`collection:`、`document:`、`announcement:`、`organization:`、`person:`、`counterparty:`、`equipment:`、`license:`、`objective:`、`target:`、`budget:`、`regulation:`。固定資産は `fixed_asset:` で、権限のキーに `-` を使えないため `_` で区切る。調査の回答は `survey_response:`。付与済みのロールは `0028_context_permission_keys.sql` が書き換えた。
 - CLIのコマンド名とMCPの道具の名前もcontextの名前。`base collection`、`base project`、`base plan`、`base budget`、`base fixed-asset`、`base regulation`、`base organization`、`base person`、`base routine`、`base counterparty`、`base document`、`base equipment`、`base survey-response`、`collection_search`、`project_records`、`plan_phase_records`、`budget_records`、`fixed_asset_records`、`regulation_records`、`routine_runs`、`counterparty_records`、`document_records`、`equipment_records`、`survey_response_records` など。
 

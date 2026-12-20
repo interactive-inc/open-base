@@ -2,7 +2,6 @@ import { readOnly, destructive } from "@/mcp/lib/api-tool"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { apiRequest } from "@/mcp/lib/api-client"
-import { contactCommandSchema } from "@open-base/core/external/contact/domain/contact-command"
 import { responseCommandSchema } from "@open-base/core/talent/survey/domain/response-command"
 import { surveyCommandSchema } from "@open-base/core/talent/survey/domain/survey-command"
 import { meetingCommandSchema } from "@open-base/core/talent/meeting/domain/meeting-command"
@@ -25,11 +24,6 @@ import { offeringCommandSchema } from "@open-base/core/catalog/offering/domain/o
 
 export function registerCatalogTools(server: McpServer) {
   for (const [catalog, schema, description] of [
-    [
-      "contact",
-      contactCommandSchema,
-      "external contacts and their dated affiliations (search by name or email)",
-    ],
     [
       "opportunity",
       opportunityCommandSchema,
@@ -115,12 +109,15 @@ export function registerCatalogTools(server: McpServer) {
       responseCommandSchema,
       "named survey responses. The survey author can read submitted answers.",
     ],
-    ["counterparty", customerCommandSchema, "trading parties (search by name or alias)"],
+    [
+      "counterparty",
+      customerCommandSchema,
+      "trading parties (search by name or alias). Each points at its subject, an external organization or person registered first, which never changes and belongs to one counterparty only",
+    ],
     ["offering", offeringCommandSchema, "products and services (search by name or code)"],
   ] as const) {
     const path = {
       counterparty: "/external/counterparties",
-      contact: "/external/contacts",
       survey_response: "/talent/responses",
       survey: "/talent/surveys",
       meeting: "/talent/meetings",

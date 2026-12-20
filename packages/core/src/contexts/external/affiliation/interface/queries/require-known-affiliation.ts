@@ -1,0 +1,18 @@
+import { eq, sql } from "drizzle-orm"
+import { QueryBuilder } from "drizzle-orm/sqlite-core"
+import { affiliationRevisions as affiliations } from "@open-base/core/database/schema/external/affiliation/affiliations"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
+
+/**
+ * 他の業務が所属を指すときに、保存と同じバッチで所属が記録されていることを確かめる。終わった所属も過去の記録を
+ * 残すために指せる。人物、組織、期間は読まない。
+ */
+export function requireKnownAffiliation(db: D1Database, id: string) {
+  return batchGuard(
+    db,
+    sql`EXISTS ${new QueryBuilder()
+      .select({ one: sql`1` })
+      .from(affiliations)
+      .where(eq(affiliations.recordId, id))}`,
+  )
+}

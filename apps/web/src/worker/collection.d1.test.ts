@@ -16,6 +16,7 @@ import { createSystemExternalAccessToken } from "@system/test/create-system-exte
 import { createSystemIdentityTestKey } from "@system/test/create-system-identity-test-key.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { gateway } from "./gateway"
+import { withOrganizationSubject } from "@tests/external-subject"
 import type { Environment } from "./access"
 
 const origin = "https://base.localhost"
@@ -1337,8 +1338,8 @@ test("全体の運用ログは同時に呼ぶ二つのMCPの成否と内部API�
 }, 30000)
 
 test("取引先と商品の拡張を標準項目で絞り、未登録行を含めて追加項目順に取得する", async () => {
-  const { env, admin, member, invoke, change } = await setup()
-  env.ENABLED_OPT_IN_APPS = "collection,counterparty,offering"
+  const { DB, env, admin, member, invoke, change } = await setup()
+  env.ENABLED_OPT_IN_APPS = "collection,counterparty,organization,offering"
   for (const [key, ledger] of [
     ["customer", "counterparty"],
     ["offering", "offering"],
@@ -1372,15 +1373,17 @@ test("取引先と商品の拡張を標準項目で絞り、未登録行を含�
     const create = { ...query, version: 1, recordId, action: "create", values: { rank: 2 } }
     await expectRejected(change("missing", create))
     for (const id of [recordId, crypto.randomUUID()]) {
+      const record = {
+        id,
+        name: "Sample",
+        expected_revision: 0,
+        reason: "test",
+        status: "active",
+        ...(key === "offering" ? { type: "product", code: id } : {}),
+      }
       await invoke(admin.accountId, ledger + "_save", {
-        record: {
-          id,
-          name: "Sample",
-          expected_revision: 0,
-          reason: "test",
-          status: "active",
-          ...(key === "offering" ? { type: "product", code: id } : {}),
-        },
+        record:
+          key === "offering" ? record : await withOrganizationSubject(DB, admin.accountId, record),
         idempotency_key: crypto.randomUUID(),
       })
     }
@@ -1392,7 +1395,7 @@ test("取引先と商品の拡張を標準項目で絞り、未登録行を含�
     )
     env.ENABLED_OPT_IN_APPS = "collection"
     await expectRejected(search())
-    env.ENABLED_OPT_IN_APPS = "collection,counterparty,offering"
+    env.ENABLED_OPT_IN_APPS = "collection,counterparty,organization,offering"
     await expectRejected(search({}, member.accountId))
     expect(
       await search({

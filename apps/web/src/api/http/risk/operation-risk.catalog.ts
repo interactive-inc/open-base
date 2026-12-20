@@ -21,6 +21,7 @@ export const FEATURE_SLUGS = [
   "corporate-meetings",
   "customers",
   "expenses",
+  "external-affiliations",
   "external-organizations",
   "external-people",
   "facility-bookings",
@@ -352,6 +353,24 @@ export const operationRiskCatalog = {
   "POST /company/responsibility-resource-adoptions": { feature: "organization", level: "medium" },
   "GET /company/workforce-connection-completions": { feature: "workforce", level: "medium" },
   "POST /company/workforce-connection-completions": { feature: "workforce", level: "medium" },
+  "GET /external/affiliations": { feature: "external-affiliations", level: "medium" },
+  "POST /external/affiliations": { feature: "external-affiliations", level: "medium" },
+  "GET /external/affiliations/:affiliation/notes": {
+    feature: "external-affiliations",
+    level: "medium",
+  },
+  "POST /external/affiliations/:affiliation/notes": {
+    feature: "external-affiliations",
+    level: "medium",
+  },
+  "GET /external/affiliations/:affiliation/roles": {
+    feature: "external-affiliations",
+    level: "medium",
+  },
+  "POST /external/affiliations/:affiliation/roles": {
+    feature: "external-affiliations",
+    level: "medium",
+  },
   "GET /external/contacts": { feature: "contacts", level: "medium" },
   "POST /external/contacts": { feature: "contacts", level: "medium" },
   "GET /external/counterparties": { feature: "customers", level: "medium" },

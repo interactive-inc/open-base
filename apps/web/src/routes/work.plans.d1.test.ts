@@ -8,7 +8,7 @@ import { requireOpenProject } from "@open-base/core/work/project/interface/queri
 const phases = "work/plans/phases"
 const reports = "work/plans/reports"
 const projects = "work/projects"
-const features = "plan,project,counterparty"
+const features = "plan,project,counterparty,organization"
 const all = ["plan:read", "plan:write", "plan:report"]
 
 type Json = Record<string, unknown>
@@ -19,10 +19,17 @@ async function setup(others: string[] = all) {
   const api = await employedApiFixture(
     "/",
     features,
-    [...all, "project:read", "project:write", "counterparty:read", "counterparty:write"],
+    [
+      ...all,
+      "project:read",
+      "project:write",
+      "counterparty:read",
+      "counterparty:write",
+      "organization:read",
+    ],
     0,
   )
-  const { db, fixture, call } = api
+  const { subjectOf, db, fixture, call } = api
   const role = crypto.randomUUID()
   await db.batch([
     db
@@ -65,7 +72,7 @@ async function setup(others: string[] = all) {
     expected_revision: 0,
     reason: "Register",
   }
-  expect((await as(owner, "external/counterparties", customer)).status).toBe(200)
+  expect((await as(owner, "external/counterparties", await subjectOf(customer))).status).toBe(200)
   const project = {
     id: crypto.randomUUID(),
     expected_revision: 0,
@@ -427,8 +434,12 @@ test("参照、管理、記録の権限と前提の機能を分け、版の更�
   expect((await as(member, `${phases}?project_id=${project.id}`)).status).toBe(200)
   expect((await as(member, reports, report(work.id))).status).toBe(403)
   // 案件の機能が無効なら、工程の機能も無効になる。
-  expect((await as(owner, phases, undefined, undefined, "plan,counterparty")).status).toBe(404)
-  expect((await as(owner, phases, undefined, undefined, "project,counterparty")).status).toBe(404)
+  expect(
+    (await as(owner, phases, undefined, undefined, "plan,counterparty,organization")).status,
+  ).toBe(404)
+  expect(
+    (await as(owner, phases, undefined, undefined, "project,counterparty,organization")).status,
+  ).toBe(404)
 
   const parent = phase(project.id, { name: "Parent" })
   expect((await as(owner, phases, parent)).status).toBe(200)

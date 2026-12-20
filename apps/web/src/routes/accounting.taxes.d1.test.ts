@@ -1,8 +1,9 @@
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 
-const setup = (permissions = ["counterparty:write", "tax:read", "tax:write"]) =>
-  employedApiFixture("/", "counterparty,tax", permissions)
+const setup = (
+  permissions = ["counterparty:write", "organization:read", "tax:read", "tax:write"],
+) => employedApiFixture("/", "counterparty,organization,tax", permissions)
 
 const party = {
   id: crypto.randomUUID(),
@@ -88,8 +89,8 @@ test("読む権限だけでは登録情報を変えられず、参照の権限�
 })
 
 test("取引先の登録情報は取引先の機能と権限、版と名称を同じバッチで確かめる", async () => {
-  const { call, grant, db } = await setup()
-  expect((await call("external/counterparties", party)).status).toBe(200)
+  const { subjectOf, call, grant, db } = await setup()
+  expect((await call("external/counterparties", await subjectOf(party))).status).toBe(200)
   expect((await call(profiles, supplier)).status).toBe(403)
   await grant("counterparty:read").run()
   expect((await call(profiles, supplier, undefined, "tax")).status).toBe(403)
@@ -116,9 +117,9 @@ test("取引先の登録情報は取引先の機能と権限、版と名称を�
 })
 
 test("変更、訂正、取消を版として足し、取り消した取引先は登録をやり直せる", async () => {
-  const { call, grant, db } = await setup()
+  const { subjectOf, call, grant, db } = await setup()
   await grant("counterparty:read").run()
-  expect((await call("external/counterparties", party)).status).toBe(200)
+  expect((await call("external/counterparties", await subjectOf(party))).status).toBe(200)
   expect((await call(profiles, supplier)).status).toBe(200)
   const renewed = {
     ...supplier,
@@ -151,12 +152,15 @@ test("変更、訂正、取消を版として足し、取り消した取引先�
   }
   expect(
     (
-      await call("external/counterparties", {
-        ...party,
-        status: "inactive",
-        expected_revision: 1,
-        reason: "Closed",
-      })
+      await call(
+        "external/counterparties",
+        await subjectOf({
+          ...party,
+          status: "inactive",
+          expected_revision: 1,
+          reason: "Closed",
+        }),
+      )
     ).status,
   ).toBe(200)
   expect((await call(profiles, voided)).status).toBe(200)
@@ -234,9 +238,9 @@ test("税額は自社の端数処理を使い、端数処理が無ければ計�
 })
 
 test("仕入の控除の割合は、取引先の登録の期間で取引の日付ごとに判定する", async () => {
-  const { call, grant } = await setup()
+  const { subjectOf, call, grant } = await setup()
   await grant("counterparty:read").run()
-  expect((await call("external/counterparties", party)).status).toBe(200)
+  expect((await call("external/counterparties", await subjectOf(party))).status).toBe(200)
   expect((await call(profiles, supplier)).status).toBe(200)
   const path = "accounting/taxes/deductions"
   const purchase = {

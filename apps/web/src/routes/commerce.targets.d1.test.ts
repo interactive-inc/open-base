@@ -12,6 +12,7 @@ const sales = [
   "opportunity:write",
   "counterparty:read",
   "counterparty:write",
+  "organization:read",
   "offering:read",
   "offering:write",
   "quotation:read",
@@ -20,7 +21,7 @@ const sales = [
   "order:write",
 ]
 const all = ["target:read", "target:write", ...sales]
-const features = "target,opportunity,activity,quotation,order,counterparty,offering"
+const features = "target,opportunity,activity,quotation,order,counterparty,organization,offering"
 
 type Json = Record<string, unknown>
 type Person = Readonly<{ employeeId: string; accountId: string }>
@@ -212,11 +213,8 @@ test("期間の確度は一つの期間に一つで、期間を変えずに改�
 })
 
 test("見通しは商談の金額に確度を掛けた見込みと、期間に確定した受注の実績を、元の版と時点とともに返す", async () => {
-  const { as, call, read, fixture, period, today, owner, member, other, db } = await setup([
-    "target:read",
-    "target:write",
-    "opportunity:read",
-  ])
+  const { subjectOf, as, call, read, fixture, period, today, owner, member, other, db } =
+    await setup(["target:read", "target:write", "opportunity:read"])
   const party = {
     id: crypto.randomUUID(),
     name: "Buyer",
@@ -231,7 +229,7 @@ test("見通しは商談の金額に確度を掛けた見込みと、期間に�
     name: "Example service",
     code: "SVC",
   }
-  expect((await call("external/counterparties", party)).status).toBe(200)
+  expect((await call("external/counterparties", await subjectOf(party))).status).toBe(200)
   expect((await call("catalog/offerings", product)).status).toBe(200)
   const opportunity = (extra: Json) => ({
     id: crypto.randomUUID(),
@@ -464,7 +462,7 @@ test("見通しは商談の金額に確度を掛けた見込みと、期間に�
 })
 
 test("商談と受注の公開操作の文は、読んだ後に版が足されたらバッチを取り消す", async () => {
-  const { call, db, period, today } = await setup()
+  const { subjectOf, call, db, period, today } = await setup()
   const party = {
     id: crypto.randomUUID(),
     name: "Buyer",
@@ -472,7 +470,7 @@ test("商談と受注の公開操作の文は、読んだ後に版が足され�
     expected_revision: 0,
     reason: "Register",
   }
-  expect((await call("external/counterparties", party)).status).toBe(200)
+  expect((await call("external/counterparties", await subjectOf(party))).status).toBe(200)
   const deal = {
     id: crypto.randomUUID(),
     name: "Deal",

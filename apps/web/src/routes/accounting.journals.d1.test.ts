@@ -9,6 +9,7 @@ const procedure = "journal_review@1"
 const everything = [
   "counterparty:read",
   "counterparty:write",
+  "organization:read",
   "tax:read",
   "tax:write",
   "journal:read",
@@ -73,7 +74,7 @@ const entry = (lines: Json[], extra: Json = {}) => ({
 const sale = (amount = 1000, extra: Json = {}) =>
   entry([line("debit", "100", amount), line("credit", "400", amount)], extra)
 
-async function setup(features = "counterparty,tax,journal", permissions = everything) {
+async function setup(features = "counterparty,organization,tax,journal", permissions = everything) {
   const api = await employedApiFixture("/", features, permissions, 0)
   const now = new Date(api.fixture.context.env.NOW ?? Date.now())
   const token = await seedSystemStepUpGrant({ database: api.db }, api.person.accountId, now)
@@ -582,7 +583,7 @@ test("消費税は公開操作で計算して仕訳に固定し、消費税の�
     `${root}/entries`,
     { ...inclusive, id: crypto.randomUUID() },
     undefined,
-    "counterparty,journal",
+    "counterparty,organization,journal",
   )
   expect(disabled.status).toBe(403)
   expect(await disabled.text()).toContain("tax_reference_forbidden")
@@ -783,7 +784,7 @@ test("100を超える明細の仕訳を一つの束縛で保存して計上し�
 })
 
 test("仕訳は日付、金額、取引先を範囲で組み合わせて検索し、取引先の版と元の記録の重複を確かめる", async () => {
-  const { send, register, read, call } = await setup()
+  const { subjectOf, send, register, read, call } = await setup()
   await register()
   const party = {
     id: crypto.randomUUID(),
@@ -793,7 +794,7 @@ test("仕訳は日付、金額、取引先を範囲で組み合わせて検索�
     expected_revision: 0,
     reason: "Register",
   }
-  expect((await call("external/counterparties", party)).status).toBe(200)
+  expect((await call("external/counterparties", await subjectOf(party))).status).toBe(200)
   const counterparty = { id: party.id, revision: 1, name: party.name }
   const early = sale(1000, { counterparty, entry_date: "2027-06-01" })
   const large = sale(5000, { counterparty, entry_date: "2027-06-15" })

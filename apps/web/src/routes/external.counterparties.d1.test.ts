@@ -1,0 +1,78 @@
+import { expect, test } from "vitest"
+import { employedApiFixture } from "@tests/employed-api"
+
+test("取引先は組織か人物の主体を必ず指し、主体の機能と参照の権限を確かめ、主体を変えず、同じ主体を二つの取引先に使わない", async () => {
+  const { call, grant, subjectOf } = await employedApiFixture(
+    "/external/",
+    "counterparty,organization,person",
+    ["counterparty:read", "counterparty:write"],
+  )
+  const failure = async (body: unknown, enabled?: string) => {
+    const response = await call("counterparties", body, undefined, enabled)
+    const { error } = (await response.json()) as { error?: string }
+    return { status: response.status, error }
+  }
+  const party = {
+    id: crypto.randomUUID(),
+    name: "Example",
+    party_type: "organization",
+    relationships: [{ role: "supplier", starts_on: null, ends_on: null }],
+    expected_revision: 0,
+    status: "active",
+    reason: "Register",
+  }
+  expect((await call("counterparties", party)).status).toBe(400)
+  const subjected = await subjectOf(party)
+  expect(await failure(subjected)).toMatchObject({
+    status: 403,
+    error: "counterparty_subject_forbidden",
+  })
+  await grant("organization:read").run()
+  expect(await failure(subjected, "counterparty,person")).toMatchObject({
+    status: 403,
+    error: "counterparty_subject_forbidden",
+  })
+  const unknown = { ...party, subject: { type: "organization", id: crypto.randomUUID() } }
+  expect(await failure(unknown)).toMatchObject({
+    status: 404,
+    error: "counterparty_subject_not_found",
+  })
+  // 個人の取引先は人物を、法人の取引先は組織を指す。
+  const individual = { ...subjected, party_type: "individual" }
+  expect((await call("counterparties", individual)).status).toBe(400)
+  expect((await call("counterparties", subjected)).status).toBe(200)
+  const duplicate = { ...subjected, id: crypto.randomUUID(), name: "Duplicate" }
+  expect(await failure(duplicate)).toMatchObject({
+    status: 409,
+    error: "counterparty_subject_taken",
+  })
+  const { subject: other } = await subjectOf({ id: crypto.randomUUID() })
+  const moved = { ...subjected, expected_revision: 1, subject: other }
+  expect((await call("counterparties", moved)).status).toBe(409)
+  // 取引形態を落として顧客にすり替える変更は拒否する。
+  const { party_type: _, ...untyped } = subjected
+  expect((await call("counterparties", { ...untyped, expected_revision: 1 })).status).toBe(409)
+  const renamed = { ...subjected, name: "Updated", expected_revision: 1 }
+  expect((await call("counterparties", renamed)).status).toBe(200)
+})
+
+test("商品からサービスへのすり替えを拒否する", async () => {
+  const { call } = await employedApiFixture("/", "offering", ["offering:read", "offering:write"])
+  const product = {
+    id: crypto.randomUUID(),
+    name: "Example",
+    code: "UNIT",
+    type: "product",
+    expected_revision: 0,
+    status: "active",
+    reason: "Register",
+  }
+  const offerings = "catalog/offerings"
+  expect((await call(offerings, product)).status).toBe(200)
+  expect(
+    (await call(offerings, { ...product, type: "service", expected_revision: 1 })).status,
+  ).toBe(409)
+  expect(
+    (await call(offerings, { ...product, name: "Updated", expected_revision: 1 })).status,
+  ).toBe(200)
+})

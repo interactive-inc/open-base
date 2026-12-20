@@ -15,6 +15,7 @@ export const optInAppRoutePrefixes: Readonly<Record<string, ReadonlyArray<string
   contact: ["/external/contacts"],
   organization: ["/external/organizations"],
   person: ["/external/people"],
+  affiliation: ["/external/affiliations"],
   offering: ["/catalog/offerings"],
   opportunity: ["/commerce/opportunities"],
   activity: ["/commerce/activities"],
@@ -50,7 +51,8 @@ export const defaultAppRoutePrefixes: Readonly<Record<string, ReadonlyArray<stri
  * 分類をまたぐ参照（見積の取引先、案件の受注など）は、参照する時点に合成側で確かめる。
  */
 export const featurePrerequisites: Readonly<Record<string, ReadonlyArray<string>>> = {
-  contact: ["counterparty"],
+  affiliation: ["person", "organization"],
+  contact: ["person", "organization", "affiliation"],
   activity: ["opportunity"],
   quotation: ["opportunity"],
   order: ["quotation"],

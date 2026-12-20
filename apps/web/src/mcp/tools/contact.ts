@@ -1,0 +1,38 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
+import { z } from "zod"
+import { jsonResult, readOnly, write } from "@/mcp/lib/api-tool"
+import { apiRequest } from "@/mcp/lib/api-client"
+import { contactCommandSchema } from "@open-base/core/external/contact/domain/contact-command"
+
+const root = "/external/contacts"
+
+/** 社外の連絡先。持ち主は人物、所属、組織、部署で、宣伝のメールの同意と拒否を日付と根拠とともに持つ。 */
+export function registerContactTools(server: McpServer) {
+  server.tool(
+    "external_contact_records",
+    "List contact points outside your company: one email address, phone number or postal address per record, owned by a person, an affiliation, an organization or a department, with a purpose, a validity period and marketing email consent and refusal. Filter by one owner (department_id needs organization_id); search matches the email address or phone number. Reads record the contact IDs and revisions in the audit, never addresses, numbers or search words.",
+    {
+      id: z.uuid().optional(),
+      search: z.string().trim().min(1).max(200).optional(),
+      person_id: z.uuid().optional(),
+      affiliation_id: z.uuid().optional(),
+      organization_id: z.uuid().optional(),
+      department_id: z.uuid().optional(),
+      history: z.boolean().optional(),
+      offset: z.number().int().min(0).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+    },
+    readOnly,
+    async (query) => jsonResult(await apiRequest(root, { query })),
+  )
+  server.tool(
+    "external_contact_save",
+    "Record or correct a contact point only with explicit user intent. Expected revision 0 records it. The owner and the channel type never change. Marketing email consent and refusal are kept for email only: record the date and evidence, never remove a recorded consent or refusal or move its date back, and record a new consent after a refusal with a later date. A refusal on or after the latest consent forbids marketing email. Never merge people because addresses match. Void a mistaken contact instead of deleting it. Retry with the same body and key.",
+    { idempotency_key: z.uuid(), record: contactCommandSchema },
+    { ...write, idempotentHint: true },
+    async ({ idempotency_key, record }) =>
+      jsonResult(
+        await apiRequest(root, { method: "POST", json: record, idempotencyKey: idempotency_key }),
+      ),
+  )
+}

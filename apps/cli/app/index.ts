@@ -12,6 +12,8 @@ import fixedAssetHandler from "@/app/fixed-asset/route"
 import regulationHandler from "@/app/regulation/route"
 import organizationHandler from "@/app/organization/route"
 import personHandler from "@/app/person/route"
+import affiliationHandler from "@/app/affiliation/route"
+import contactHandler from "@/app/contact/route"
 import invoiceHandler from "@/app/invoice/route"
 import expenseHandler from "@/app/expense/route"
 import announcementHandler from "@/app/announcement/route"
@@ -187,6 +189,7 @@ routes.post("/fixed-asset/:resource?/:operation?", ...fixedAssetHandler)
 routes.post("/regulation/:operation?", ...regulationHandler)
 routes.post("/organization/:operation?", ...organizationHandler)
 routes.post("/person/:operation?", ...personHandler)
+routes.post("/affiliation/:operation?", ...affiliationHandler)
 routes.post("/invoice/:resource?/:operation?", ...invoiceHandler)
 routes.post("/expense/:operation?", ...expenseHandler)
 routes.post("/announcement/:operation?", ...announcementHandler)
@@ -195,7 +198,7 @@ routes.post("/objective/:resource?/:operation?", ...objectiveHandler)
 routes.post("/target/:resource?/:operation?", ...targetHandler)
 routes.post("/plan/:resource?/:operation?", ...planHandler)
 routes.post("/counterparty/:operation?", ...catalogRoute("counterparty"))
-routes.post("/contact/:operation?", ...catalogRoute("contact"))
+routes.post("/contact/:operation?", ...contactHandler)
 routes.post("/survey-response/:operation?", ...catalogRoute("survey-response"))
 routes.post("/survey/:operation?", ...catalogRoute("survey"))
 routes.post("/meeting/:operation?", ...catalogRoute("meeting"))

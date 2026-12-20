@@ -15,9 +15,9 @@
 
 版の連番、更新と削除の拒否、メモの人物の固定と取り下げ、記録の無い人物へのメモは、`0045_external_organizations_people.sql` のtriggerとCHECKでも確かめる。
 
-## まだ持たないこと
+## 他の所有者から指すこと
 
-所属、仕事用の連絡先、宣伝のメールの同意、社外担当者と個人の取引先から人物を指すことは次の段階で加える。
+所属は `external/affiliation`、連絡先と宣伝のメールの同意は `external/contact`、個人の取引先の主体は `external/counterparty` が持ち、人物が記録されていることは `interface/queries` の公開操作で渡す。人物どうしの関係は採用していない提案で、持たない。
 
 ## 検証
 

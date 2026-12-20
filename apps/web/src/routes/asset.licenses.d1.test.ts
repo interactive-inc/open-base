@@ -3,7 +3,7 @@ import { employedApiFixture } from "@tests/employed-api"
 
 const licenses = "asset/licenses"
 const assignments = "asset/licenses/assignments"
-const features = "license,counterparty,contract"
+const features = "license,counterparty,organization,contract"
 
 async function setup(permissions: string[] = []) {
   return employedApiFixture("/", features, ["license:read", "license:write", ...permissions], 0)
@@ -147,9 +147,10 @@ test("割当の一覧は指定の日に在籍していない従業員を示し�
 })
 
 test("契約の参照は契約の参照権限と、同じ取引先との有効な契約の版を確かめる", async () => {
-  const { fixture, call } = await setup([
+  const { subjectOf, fixture, call } = await setup([
     "counterparty:read",
     "counterparty:write",
+    "organization:read",
     "contract:read",
     "contract:write",
   ])
@@ -162,7 +163,7 @@ test("契約の参照は契約の参照権限と、同じ取引先との有効�
     expected_revision: 0,
     reason: "Register",
   }
-  expect((await call("external/counterparties", vendor)).status).toBe(200)
+  expect((await call("external/counterparties", await subjectOf(vendor))).status).toBe(200)
   const contract = {
     id: crypto.randomUUID(),
     expected_revision: 0,
@@ -193,7 +194,9 @@ test("契約の参照は契約の参照権限と、同じ取引先との有効�
   expect((await call("commerce/contracts", contract)).status).toBe(200)
   const reference = { id: contract.id, revision: 1, counterparty_id: vendor.id }
   const license = { ...subscription(owner), contract: reference }
-  expect((await call(licenses, license, undefined, "license,counterparty")).status).toBe(403)
+  expect(
+    (await call(licenses, license, undefined, "license,counterparty,organization")).status,
+  ).toBe(403)
   expect(
     (await call(licenses, { ...license, contract: { ...reference, revision: 2 } })).status,
   ).toBe(409)

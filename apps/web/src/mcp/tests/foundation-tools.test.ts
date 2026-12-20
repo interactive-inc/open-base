@@ -48,7 +48,7 @@ test("MCP exposes foundation tools and rejects business paths and traversal", as
     const id = crypto.randomUUID()
     const key = crypto.randomUUID()
     for (const name of [
-      "contact_records",
+      "external_contact_records",
       "counterparty_records",
       "offering_records",
       "project_records",
@@ -64,15 +64,26 @@ test("MCP exposes foundation tools and rejects business paths and traversal", as
       name: "counterparty_save",
       arguments: {
         idempotency_key: key,
-        record: { id, expected_revision: 0, name: "Example", status: "active", reason: "Register" },
+        record: {
+          id,
+          expected_revision: 0,
+          name: "Example",
+          subject: { type: "organization", id: crypto.randomUUID() },
+          status: "active",
+          reason: "Register",
+        },
       },
     })
     expect(saved.isError).not.toBe(true)
     const contact = {
       id: crypto.randomUUID(),
       expected_revision: 0,
-      name: "Example",
-      affiliations: [],
+      owner: { type: "person", person_id: crypto.randomUUID() },
+      channel: { type: "email", address: "you@example.com" },
+      purpose: "work",
+      valid_from: null,
+      valid_until: null,
+      marketing_email: null,
       status: "active",
       reason: "Register",
     }
@@ -96,7 +107,7 @@ test("MCP exposes foundation tools and rejects business paths and traversal", as
       reason: "Record work",
     }
     for (const [name, record] of [
-      ["contact_save", contact],
+      ["external_contact_save", contact],
       ["offering_save", offering],
       ["project_save", effort],
     ] as const) {

@@ -11,6 +11,9 @@ import { OfferingRepository } from "@open-base/core/catalog/offering/infrastruct
 import { expect, test } from "vitest"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
+import { recordExternalOrganization } from "@tests/external-subject"
+import { isKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
+import { requireKnownOrganization } from "@open-base/core/external/organization/interface/queries/require-known-organization"
 import { ClientProjectRepository } from "@open-base/core/work/project/infrastructure/repositories/client-project.repository"
 import { clientProjectCommandSchema } from "@open-base/core/work/project/domain/client-project-command"
 
@@ -80,13 +83,20 @@ test("records project effort, computes forecasts, and retains corrected revision
     },
     audit: () => [],
   }
-  const customers = new CustomerRepository(catalogActor)
+  const customers = { customers: new CustomerRepository(catalogActor) }
+  const subjects = {
+    isKnownSubject: (subject: { id: string }) => isKnownOrganization(catalogActor, subject.id),
+    requireKnownSubject: (subject: { id: string }) =>
+      requireKnownOrganization(fixture.database, subject.id),
+  }
+  const subject = await recordExternalOrganization(fixture.database, actor.accountId)
   const offerings = new OfferingRepository(catalogActor)
   const customer = {
     id: customerId,
     expected_revision: 0,
     name: "Customer",
     aliases: [],
+    subject,
     status: "active",
     reason: "Create",
   } as const
@@ -107,6 +117,7 @@ test("records project effort, computes forecasts, and retains corrected revision
     customers,
     customerCommandSchema.parse({ ...customer, relationships: [supplier, expired] }),
     crypto.randomUUID(),
+    subjects,
   )
   const withoutOffering = { ...project, offering_id: null }
   await expect(primary.save(withoutOffering, key)).rejects.toThrow(unavailable)
@@ -122,6 +133,7 @@ test("records project effort, computes forecasts, and retains corrected revision
       relationships: [supplier, expired, current],
     }),
     crypto.randomUUID(),
+    subjects,
   )
   await expect(primary.save(project, key)).rejects.toThrow(unavailable)
   await saveOffering(offerings, { ...offering, available_from: "2026-11-05" }, crypto.randomUUID())

@@ -8,6 +8,7 @@ const procedure = "invoice_review@1"
 const everything = [
   "counterparty:read",
   "counterparty:write",
+  "organization:read",
   "tax:read",
   "tax:write",
   "contract:read",
@@ -104,12 +105,15 @@ async function setup(
 ) {
   const api = await employedApiFixture(
     "/",
-    options.features ?? "counterparty,tax,contract,opportunity,quotation,order,invoice",
+    options.features ??
+      "counterparty,organization,tax,contract,opportunity,quotation,order,invoice",
     options.permissions ?? everything,
     0,
     options.accounts === undefined ? {} : { INVOICE_JOURNAL_ACCOUNTS: options.accounts },
   )
-  expect((await api.call("external/counterparties", customer)).status).toBe(200)
+  expect((await api.call("external/counterparties", await api.subjectOf(customer))).status).toBe(
+    200,
+  )
   if (options.profile !== null)
     expect(
       (await api.call("accounting/taxes/profiles", options.profile ?? selfProfile)).status,
@@ -181,10 +185,17 @@ async function setup(
 }
 
 test("請求は機能と権限を確かめ、取引先、消費税、受注、契約の参照には各所有者の権限を求める", async () => {
-  const reader = await employedApiFixture("/", "counterparty,tax,invoice", ["invoice:read"], 0)
+  const reader = await employedApiFixture(
+    "/",
+    "counterparty,organization,tax,invoice",
+    ["invoice:read"],
+    0,
+  )
   expect((await reader.call(root, invoice())).status).toBe(403)
   expect((await reader.call(`${root}/payments`, payment(1, []))).status).toBe(403)
-  expect((await reader.call(root, undefined, undefined, "counterparty,tax")).status).toBe(404)
+  expect(
+    (await reader.call(root, undefined, undefined, "counterparty,organization,tax")).status,
+  ).toBe(404)
   expect((await reader.call(root)).status).toBe(200)
   const withoutTax = await setup({
     permissions: everything.filter((key) => key !== "tax:read"),
@@ -651,7 +662,7 @@ test("契約から作る請求書は請求する期間に有効な契約を指�
 test("交付と入金は仕訳の下書きを同じバッチで作り、締めた期間の日付でも下書きは作り、計上は拒否する", async () => {
   const journal = ["journal:read", "journal:write", "journal:chart", "journal:close"]
   const api = await setup({
-    features: "counterparty,tax,invoice,journal",
+    features: "counterparty,organization,tax,invoice,journal",
     permissions: [...everything, ...journal],
     accounts: "receivable=130,revenue=400,tax=240,cash=100",
   })
@@ -790,7 +801,7 @@ test("交付と入金は仕訳の下書きを同じバッチで作り、締め�
   expect((await send("payments", released)).status).toBe(200)
   expect(await drafts(paid.id)).toHaveLength(1)
   const broken = await setup({
-    features: "counterparty,tax,invoice,journal",
+    features: "counterparty,organization,tax,invoice,journal",
     accounts: "receivable=130",
   })
   const draft = invoice()

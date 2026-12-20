@@ -69,7 +69,18 @@ test("CLI lists independent catalogs and sends project revisions with an idempot
       status: "active",
       reason: "Register",
     }
-    const contact = { ...customer, id: crypto.randomUUID(), affiliations: [] }
+    const contact = {
+      id: crypto.randomUUID(),
+      expected_revision: 0,
+      owner: { type: "person", person_id: crypto.randomUUID() },
+      channel: { type: "email", address: "you@example.com" },
+      purpose: "work",
+      valid_from: null,
+      valid_until: null,
+      marketing_email: null,
+      status: "active",
+      reason: "Register",
+    }
     const offering = {
       ...customer,
       id: crypto.randomUUID(),
