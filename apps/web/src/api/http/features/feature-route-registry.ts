@@ -46,6 +46,12 @@ export const optInAppRoutePrefixes: Readonly<Record<string, ReadonlyArray<string
     "/governance/shareholder-register",
     "/governance/shareholder-inspections",
   ],
+  resolution: [
+    "/governance/meetings",
+    "/governance/written-resolutions",
+    "/governance/resolution-articles",
+    "/governance/resolution-inspections",
+  ],
   inquiry: ["/support/inquiries"],
   privacy: [
     "/compliance/privacy-requests",

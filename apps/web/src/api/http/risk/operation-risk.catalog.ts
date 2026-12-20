@@ -407,6 +407,22 @@ export const operationRiskCatalog = {
   "POST /goal/objectives/indicators": { feature: "company-goals", level: "low" },
   "GET /goal/objectives/measurements": { feature: "company-goals", level: "low" },
   "POST /goal/objectives/measurements": { feature: "company-goals", level: "low" },
+  "GET /governance/meetings": { feature: "corporate-meetings", level: "medium" },
+  "POST /governance/meetings": { feature: "corporate-meetings", level: "medium" },
+  "GET /governance/meetings/:meeting": { feature: "corporate-meetings", level: "medium" },
+  "POST /governance/meetings/:meeting/minutes": {
+    feature: "corporate-meetings",
+    level: "medium",
+    variants: [{ match: { status: ["confirmed"] }, level: "high" }],
+  },
+  "POST /governance/meetings/:meeting/resolutions": {
+    feature: "corporate-meetings",
+    level: "high",
+  },
+  "POST /governance/meetings/:meeting/signatures": {
+    feature: "corporate-meetings",
+    level: "medium",
+  },
   "GET /governance/regulations": { feature: "regulations", level: "medium" },
   "POST /governance/regulations": {
     feature: "regulations",
@@ -424,6 +440,14 @@ export const operationRiskCatalog = {
   },
   "GET /governance/regulations/:regulation/events": { feature: "regulations", level: "medium" },
   "POST /governance/regulations/:regulation/events": { feature: "regulations", level: "medium" },
+  "GET /governance/resolution-articles": { feature: "corporate-meetings", level: "low" },
+  "POST /governance/resolution-articles": { feature: "corporate-meetings", level: "medium" },
+  "GET /governance/resolution-inspections": { feature: "corporate-meetings", level: "medium" },
+  "POST /governance/resolution-inspections": {
+    feature: "corporate-meetings",
+    level: "medium",
+    variants: [{ match: { status: ["refused"] }, level: "high" }],
+  },
   "GET /governance/shareholder-classes": { feature: "shareholder-register", level: "low" },
   "POST /governance/shareholder-classes": { feature: "shareholder-register", level: "medium" },
   "GET /governance/shareholder-inspections": { feature: "shareholder-register", level: "medium" },
@@ -440,6 +464,16 @@ export const operationRiskCatalog = {
   "GET /governance/shareholders/:shareholder": { feature: "shareholder-register", level: "medium" },
   "POST /governance/shareholders/:shareholder/links": {
     feature: "shareholder-register",
+    level: "high",
+  },
+  "GET /governance/written-resolutions": { feature: "corporate-meetings", level: "medium" },
+  "POST /governance/written-resolutions": { feature: "corporate-meetings", level: "medium" },
+  "GET /governance/written-resolutions/:writtenResolution": {
+    feature: "corporate-meetings",
+    level: "medium",
+  },
+  "POST /governance/written-resolutions/:writtenResolution/consents": {
+    feature: "corporate-meetings",
     level: "high",
   },
   "GET /knowledge/announcements": { feature: "announcements", level: "low" },

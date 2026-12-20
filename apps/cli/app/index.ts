@@ -11,6 +11,7 @@ import budgetHandler from "@/app/budget/route"
 import fixedAssetHandler from "@/app/fixed-asset/route"
 import regulationHandler from "@/app/regulation/route"
 import shareholderHandler from "@/app/shareholder/route"
+import resolutionHandler from "@/app/resolution/route"
 import organizationHandler from "@/app/organization/route"
 import personHandler from "@/app/person/route"
 import affiliationHandler from "@/app/affiliation/route"
@@ -192,6 +193,7 @@ routes.post("/budget/:operation?", ...budgetHandler)
 routes.post("/fixed-asset/:resource?/:operation?", ...fixedAssetHandler)
 routes.post("/regulation/:operation?", ...regulationHandler)
 routes.post("/shareholder/:operation?", ...shareholderHandler)
+routes.post("/resolution/:operation?", ...resolutionHandler)
 routes.post("/organization/:operation?", ...organizationHandler)
 routes.post("/person/:operation?", ...personHandler)
 routes.post("/affiliation/:operation?", ...affiliationHandler)

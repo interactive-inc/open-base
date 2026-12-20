@@ -107,6 +107,16 @@ import {
   shareholderRevisions,
 } from "@open-base/core/database/schema/governance/shareholder/shareholders"
 import {
+  resolutionArticleRevisions,
+  resolutionInspectionRevisions,
+  resolutionItemRevisions,
+  resolutionMeetingRevisions,
+  resolutionMinutesRevisions,
+  resolutionMinutesSignatures,
+  resolutionWrittenConsents,
+  resolutionWrittenRevisions,
+} from "@open-base/core/database/schema/governance/resolution/resolutions"
+import {
   inquiryEntries,
   inquiryErasures,
   inquiryHarassmentRevisions,
@@ -377,6 +387,14 @@ export const schema = {
   shareholderLinkRevisions,
   shareholderMovements,
   shareholderInspectionRevisions,
+  resolutionMeetingRevisions,
+  resolutionItemRevisions,
+  resolutionMinutesRevisions,
+  resolutionMinutesSignatures,
+  resolutionArticleRevisions,
+  resolutionWrittenRevisions,
+  resolutionWrittenConsents,
+  resolutionInspectionRevisions,
   inquiryRevisions,
   inquiryEntries,
   inquiryLinkRevisions,

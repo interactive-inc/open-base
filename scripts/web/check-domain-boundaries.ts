@@ -123,6 +123,7 @@ const dependencies: Record<string, readonly string[]> = {
   "accounting/fixed-asset": ["system/workflow"],
   "governance/regulation": ["system/workflow"],
   "governance/shareholder": [],
+  "governance/resolution": [],
   "support/inquiry": [],
   "compliance/privacy": ["system/workflow"],
   "compliance/incident": [],

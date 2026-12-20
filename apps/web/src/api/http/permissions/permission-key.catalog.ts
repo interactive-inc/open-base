@@ -33,6 +33,7 @@ import { BUDGET_PERMISSION_KEYS } from "@open-base/core/accounting/budget/domain
 import { FIXED_ASSET_PERMISSION_KEYS } from "@open-base/core/accounting/fixed-asset/domain/catalogs/fixed-asset-permission.catalog"
 import { REGULATION_PERMISSION_KEYS } from "@open-base/core/governance/regulation/domain/catalogs/regulation-permission.catalog"
 import { SHAREHOLDER_PERMISSION_KEYS } from "@open-base/core/governance/shareholder/domain/catalogs/shareholder-permission.catalog"
+import { RESOLUTION_PERMISSION_KEYS } from "@open-base/core/governance/resolution/domain/catalogs/resolution-permission.catalog"
 import { INQUIRY_PERMISSION_KEYS } from "@open-base/core/support/inquiry/domain/catalogs/inquiry-permission.catalog"
 import { PRIVACY_PERMISSION_KEYS } from "@open-base/core/compliance/privacy/domain/catalogs/privacy-permission.catalog"
 import { INCIDENT_PERMISSION_KEYS } from "@open-base/core/compliance/incident/domain/catalogs/incident-permission.catalog"
@@ -87,6 +88,7 @@ export const PERMISSION_KEYS = [
   ...FIXED_ASSET_PERMISSION_KEYS,
   ...REGULATION_PERMISSION_KEYS,
   ...SHAREHOLDER_PERMISSION_KEYS,
+  ...RESOLUTION_PERMISSION_KEYS,
   ...INQUIRY_PERMISSION_KEYS,
   ...PRIVACY_PERMISSION_KEYS,
   ...INCIDENT_PERMISSION_KEYS,
@@ -139,6 +141,7 @@ export const PERMISSION_KEYS_BY_CONTEXT = {
   "fixed-asset": FIXED_ASSET_PERMISSION_KEYS,
   regulation: REGULATION_PERMISSION_KEYS,
   shareholder: SHAREHOLDER_PERMISSION_KEYS,
+  resolution: RESOLUTION_PERMISSION_KEYS,
   inquiry: INQUIRY_PERMISSION_KEYS,
   privacy: PRIVACY_PERMISSION_KEYS,
   incident: INCIDENT_PERMISSION_KEYS,

@@ -414,6 +414,30 @@ webhook などで外部に事実を渡す接続点の定義。[[features/system/
 
 定款で株券を発行すると定めた株式会社（会社法117条7項）。株主名簿に株券の番号を記載する。配備の設定で選ぶ。[[features/governance/shareholder-register|株主名簿]]
 
+## 会議 - Meeting
+
+株主総会か取締役会の開催。会議体、開催日と時刻、場所とオンラインの方法、議長、出席者、議題、状態を版で持つ。出席する取締役と監査役と株主は会議の日の版を固定する。[[features/governance/corporate-meetings|株主総会と取締役会]]
+
+## 議題の決議 - MeetingResolution
+
+会議の議題ごとの結果。可決、否決、撤回、報告と、任意の賛否の数、特別の利害関係がある取締役を版で持つ。決議が有効かは判定しない。[[features/governance/corporate-meetings|株主総会と取締役会]]
+
+## 議事録 - Minutes
+
+会議の議事の経過と結果を残す記録。下書きから確定し、確定した版は変えず、訂正は理由を付けた新しい版にする。取締役会の議事録は出席した取締役と監査役の全員の検証できた署名がそろうまで確定しない。[[features/governance/corporate-meetings|株主総会と取締役会]]
+
+## 議事録の署名 - MinutesSignature
+
+議事録の版への出席者の署名、記名押印、電子署名の記録。外で検証した結果を添付の識別子とハッシュとともに受け取ったまま残す。[[features/governance/corporate-meetings|株主総会と取締役会]]
+
+## 決議の省略 - WrittenResolution
+
+会議を開かずに、対象者の全員が提案に同意したときに決議があったとみなす手続き（会社法319条、370条）。最後の同意が届いた日時を決議の日時にする。取締役会では定款の定めが要り、監査役の異議があれば決議にしない。[[features/governance/corporate-meetings|株主総会と取締役会]]
+
+## 備置きの最後の日
+
+議事録や決議の省略の書面を本店か支店に備え置く期間の最後の日。会日か決議の日を初日に算入せずに数える。[[features/governance/corporate-meetings|株主総会と取締役会]]
+
 ## クライアント案件 - ClientProject
 
 受注を引き受けて進める案件と、その工数。[[features/work/client-project|クライアント案件]]

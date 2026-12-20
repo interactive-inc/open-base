@@ -36,6 +36,7 @@ import { registerInquiryTools } from "@/mcp/tools/inquiry"
 import { registerPrivacyTools } from "@/mcp/tools/privacy"
 import { registerIncidentTools } from "@/mcp/tools/incident"
 import { registerShareholderTools } from "@/mcp/tools/shareholder"
+import { registerResolutionTools } from "@/mcp/tools/resolution"
 import { registerPlanTools } from "@/mcp/tools/plan"
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
@@ -229,6 +230,7 @@ export function createToolServer(
   registerPrivacyTools(server)
   registerIncidentTools(server)
   registerShareholderTools(server)
+  registerResolutionTools(server)
   registerPlanTools(server)
   registerDecisionTools(server)
   registerAccountTools(server)

@@ -148,6 +148,12 @@ const routes: Readonly<Record<string, readonly string[]>> = {
     "shareholder-register",
     "shareholder-inspections",
   ],
+  "governance/resolution": [
+    "meetings",
+    "written-resolutions",
+    "resolution-articles",
+    "resolution-inspections",
+  ],
   "support/inquiry": ["inquiries"],
   "compliance/privacy": ["privacy-requests", "privacy-provisions", "privacy-notices"],
   "compliance/incident": ["incidents", "incident-deadlines"],

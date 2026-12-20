@@ -25,9 +25,13 @@ export async function employedApiFixture(
     | "INCIDENT_GDPR_APPLIES"
     | "SHAREHOLDER_CERTIFICATES_ISSUED"
   > = {},
+  /** Companyの組み立て。組織の履歴を確かめた組織に役職を置く試験は、配属の試験の組み立てを渡す。 */
+  company: (
+    database: D1Database,
+  ) => ReturnType<typeof createGovernanceTaskTestContext> = createGovernanceTaskTestContext,
 ) {
   const db = await createLocalD1Database()
-  const fixture = await createGovernanceTaskTestContext(db)
+  const fixture = await company(db)
   const person = fixture.people[personIndex]!
   const role = crypto.randomUUID()
   const grant = (key: string) =>

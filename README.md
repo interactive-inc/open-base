@@ -15,7 +15,7 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 
 [分類と業務の境界](.docs/contexts.md)に各機能の担当と開発計画があります。`packages/core/src/contexts` に業務モデル、`database` に物理スキーマと共有するSQL、`lib` に共通技術部品を置きます。
 
-新規環境では `0050_shareholders.sql` までのマイグレーションを順に適用します。Webの `ENABLED_OPT_IN_APPS` に利用する機能キーをカンマ区切りで指定します。機能キーは業務のcontextの名前です。記録の作成に別のcontextが欠かせない機能は、前提の機能も有効にしないと無効のままです。`affiliation` は `person` と `organization`、`contact` は `person`、`organization`、`affiliation`、`activity` と `quotation` は `opportunity`、`order` は `quotation`、`contract` と `purchase` は `counterparty`、`invoice` は `counterparty` と `tax`、`expense` は `tax`、`budget` と `fixed-asset` は `journal`、`booking` は `equipment` が前提です。`tax` は単独で有効にでき、取引先の登録情報を保存するときだけ `counterparty` も要ります。`journal` も単独で有効にでき、消費税の区分を付けた仕訳には `tax`、取引先を付けた仕訳には `counterparty` も要ります。機能の有効化と利用者への権限付与は別々です。取引先を登録するには、主体にする `organization` か `person` も有効にし、その参照の権限を付けます。
+新規環境では `0051_resolutions.sql` までのマイグレーションを順に適用します。Webの `ENABLED_OPT_IN_APPS` に利用する機能キーをカンマ区切りで指定します。機能キーは業務のcontextの名前です。記録の作成に別のcontextが欠かせない機能は、前提の機能も有効にしないと無効のままです。`affiliation` は `person` と `organization`、`contact` は `person`、`organization`、`affiliation`、`activity` と `quotation` は `opportunity`、`order` は `quotation`、`contract` と `purchase` は `counterparty`、`invoice` は `counterparty` と `tax`、`expense` は `tax`、`budget` と `fixed-asset` は `journal`、`booking` は `equipment` が前提です。`tax` は単独で有効にでき、取引先の登録情報を保存するときだけ `counterparty` も要ります。`journal` も単独で有効にでき、消費税の区分を付けた仕訳には `tax`、取引先を付けた仕訳には `counterparty` も要ります。機能の有効化と利用者への権限付与は別々です。取引先を登録するには、主体にする `organization` か `person` も有効にし、その参照の権限を付けます。
 
 | 業務                                                                      | 機能キー                                           | 主な操作                                                                         |
 | ------------------------------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------- |
@@ -45,6 +45,7 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 | [消費税](.docs/features/accounting/consumption-tax.md)                    | `tax`                                              | 税率と経過措置の規則の版、請求書の税額、控除の割合、登録番号                     |
 | [規程と労使協定](.docs/features/governance/regulations.md)                | `regulation`                                       | 版と承認を受けた確定、周知と届出と意見聴取の記録、確認、有効な版                 |
 | [株主名簿](.docs/features/governance/shareholder-register.md)             | `shareholder`                                      | 株式の種類と発行済みの総数、記載、異動、ある日の名簿、閲覧と謄写の請求           |
+| [株主総会と取締役会](.docs/features/governance/corporate-meetings.md)     | `resolution`                                       | 会議と議題の決議、議事録の確定と署名、決議の省略の同意、閲覧と謄写の請求         |
 | [会社目標と指標](.docs/features/goal/company-goals.md)                    | `objective`                                        | 期間の目標、指標の版と目標値、根拠付きの実績値、閲覧の範囲                       |
 | [備品と施設](.docs/features/asset/assets.md)                              | `equipment`、`booking`                             | 貸与、棚卸し、修理、廃棄、施設予約                                               |
 | [ソフトウェアの契約と割当](.docs/features/asset/licenses.md)              | `license`                                          | 席数、更新日、従業員への割当と回収、在籍しない人の割当                           |
