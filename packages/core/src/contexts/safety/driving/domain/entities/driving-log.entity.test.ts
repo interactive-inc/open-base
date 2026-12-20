@@ -1,0 +1,39 @@
+import { expect, test } from "vitest"
+import { DrivingLogEntity } from "@open-base/core/safety/driving/domain/entities/driving-log.entity"
+import {
+  checker,
+  logOf,
+  now,
+  today,
+} from "@open-base/core/safety/driving/domain/driving.test-support"
+
+const context = { today, now }
+
+test("距離は書かれたときだけ持ち、終わりは始まりより後で今より後にしない", () => {
+  expect(DrivingLogEntity.change(null, logOf(), context)).toBeInstanceOf(DrivingLogEntity)
+  expect(DrivingLogEntity.change(null, logOf({ distance_km: null }), context)).toBeInstanceOf(
+    DrivingLogEntity,
+  )
+  expect(() =>
+    DrivingLogEntity.change(null, logOf({ ended_at: "2027-04-10T06:00:00+09:00" }), context),
+  ).toThrow()
+  expect(
+    DrivingLogEntity.change(null, logOf({ ended_at: "2027-04-10T10:00:00+09:00" }), context),
+  ).toBe("driving_log_in_future")
+})
+
+test("運転者は変えず、訂正は理由を持ち、取り消した記録には版を足さない", () => {
+  const first = logOf()
+  expect(
+    DrivingLogEntity.change(
+      first,
+      logOf({ expected_revision: 1, driver_employee_id: checker, reason: "x" }),
+      context,
+    ),
+  ).toBe("driving_log_driver_fixed")
+  const voided = logOf({ expected_revision: 1, status: "voided", reason: "Duplicate." })
+  expect(DrivingLogEntity.change(first, voided, context)).toBeInstanceOf(DrivingLogEntity)
+  expect(
+    DrivingLogEntity.change(voided, logOf({ expected_revision: 2, reason: "x" }), context),
+  ).toBe("driving_log_voided")
+})

@@ -56,6 +56,7 @@ apps/web/src/lib/<context>/
 - `compliance/incident` は事故と漏えいの版、対応の経過、報告の要否の判定の版、報告と通知を送った記録を所有する。発見者はSystemの主体、担当者はCompanyの名簿とアカウントの対応、担当者への通知はSystemの通知の公開操作を合成側が呼ぶ。影響を受けた記録は参照だけを持ち、他の業務の記録を読まない。
 - `compliance/whistleblowing` は通報と相談、担当者の状態の版と記録、通報の監査、担当者の指定と周知の記録を所有する。担当者の在籍とアカウント、承認、要求の主体は合成側がCompanyとSystemの公開操作で確かめて渡し、通報の中身を他の業務へ渡さない。
 - `safety/health` は健康診断、面接指導、ストレスチェックの記録、健康の情報の担当者の指定、閲覧の記録、保存期間を過ぎた記録の消去を所有する。担当者の在籍と指定の承認は合成側がCompanyとSystemの公開操作で確かめて渡し、勤務の記録は識別子だけで指して勤怠を読まない。`safety/committee` は衛生委員会と安全委員会の構成と議事の記録、`safety/accident` は労働災害と労働者死傷病報告の提出の記録を所有する。三つとも入口はまだ合成していない。
+- `asset/vehicle` は社用車の台帳の版を所有する。他のcontextへは `interface/queries/require-registered-vehicle` で車両が台帳にあることを確かめる文だけを渡す。`safety/driving` は安全運転管理者と副安全運転管理者の選任、アルコール検知器と点検、酒気帯びの有無の確認、運転の日誌の版を所有する。従業員はCompanyの名簿、車両は社用車の公開の文を合成側が呼び、同じバッチに並べる。二つとも入口はまだ合成していない。
 - `asset/license` はソフトウェアの契約の席数と、従業員への割当と回収の版を所有する。担当者と割り当てる従業員の在籍はCompanyの名簿、参照する契約の版は契約の台帳の公開操作を合成側が呼び、同じバッチで照合する。
 - `commerce/inventory` は在庫の品目と置き場の版、入出庫、棚卸の版を所有する。品目が指す商品、入庫が指す購買、出庫が指す受注は合成側が各所有者の公開操作で確かめ、その文を同じバッチに並べる。他のcontextへは `interface/queries/read-on-hand-quantities` で数量だけを渡す。
 - `commerce/target` は期間の営業目標、段階ごとの確度、見込みの写しの版を所有する。見込みは商談の `interface/queries/read-forecast-opportunities`、実績は受注の `interface/queries/read-confirmed-order-totals` を合成側が呼んで渡し、見通しはドメインの純粋な関数で計算する。対象の組織と担当者、責任者、閲覧者はCompanyの公開操作、会社目標は目標の公開操作で確かめる。

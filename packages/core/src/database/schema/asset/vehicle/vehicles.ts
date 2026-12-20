@@ -1,0 +1,26 @@
+import { sql } from "drizzle-orm"
+import { sqliteTable, text, integer, primaryKey, unique, index } from "drizzle-orm/sqlite-core"
+import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+
+/** 社用車の台帳の版。登録番号は書いたまま持ち、手放していない車両どうしで重ならない。 */
+export const vehicleRevisions = sqliteTable(
+  "vehicle_revisions",
+  {
+    recordId: text("record_id").notNull(),
+    revision: integer("revision").notNull(),
+    actorAccountId: text("actor_account_id")
+      .notNull()
+      .references(() => systemAccounts.id, { onDelete: "restrict" }),
+    requestId: text("request_id").notNull(),
+    idempotencyKey: text("idempotency_key").notNull(),
+    recordedAt: text("recorded_at").notNull(),
+    snapshotJson: text("snapshot_json").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.recordId, t.revision] }),
+    unique().on(t.actorAccountId, t.idempotencyKey),
+    index("vehicle_registration_number").on(
+      sql`json_extract(${t.snapshotJson}, '$.registration_number')`,
+    ),
+  ],
+)

@@ -61,6 +61,7 @@ import {
   licenseAssignmentRevisions,
   licenseRevisions,
 } from "@open-base/core/database/schema/asset/license/licenses"
+import { vehicleRevisions } from "@open-base/core/database/schema/asset/vehicle/vehicles"
 import {
   objectiveIndicatorRevisions,
   objectiveMeasurementRevisions,
@@ -170,6 +171,13 @@ import {
   accidentReportRevisions,
   accidentRevisions,
 } from "@open-base/core/database/schema/safety/accident/accidents"
+import {
+  drivingAlcoholCheckRevisions,
+  drivingDetectorMaintenanceRevisions,
+  drivingDetectorRevisions,
+  drivingLogRevisions,
+  drivingManagerRevisions,
+} from "@open-base/core/database/schema/safety/driving/driving"
 import {
   invoiceAllocations,
   invoiceIssues,
@@ -391,6 +399,7 @@ export const schema = {
   bookingCatalogRevisions,
   licenseRevisions,
   licenseAssignmentRevisions,
+  vehicleRevisions,
   objectiveRevisions,
   objectiveIndicatorRevisions,
   objectiveMeasurementRevisions,
@@ -468,6 +477,11 @@ export const schema = {
   committeeMeetingRevisions,
   accidentRevisions,
   accidentReportRevisions,
+  drivingManagerRevisions,
+  drivingDetectorRevisions,
+  drivingDetectorMaintenanceRevisions,
+  drivingAlcoholCheckRevisions,
+  drivingLogRevisions,
   invoiceRevisions,
   invoiceIssues,
   invoicePaymentRevisions,

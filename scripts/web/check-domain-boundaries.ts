@@ -103,6 +103,7 @@ const dependencies: Record<string, readonly string[]> = {
   "asset/equipment": [],
   "asset/booking": [],
   "asset/license": [],
+  "asset/vehicle": [],
   "goal/objective": [],
   "talent/recognition": [],
   "talent/recruitment": ["system/workflow"],
@@ -133,6 +134,7 @@ const dependencies: Record<string, readonly string[]> = {
   "safety/health": ["system/workflow"],
   "safety/committee": [],
   "safety/accident": [],
+  "safety/driving": [],
   "accounting/invoice": ["system/workflow"],
   "accounting/expense": ["system/workflow"],
   "app/collection": [
