@@ -442,6 +442,13 @@
       "when": 1700000062000,
       "tag": "0063_external_links",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "6",
+      "when": 1700000063000,
+      "tag": "0064_sealed_content_reseal",
+      "breakpoints": true
     }
   ]
 }

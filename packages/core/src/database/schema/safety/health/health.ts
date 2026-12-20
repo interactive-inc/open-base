@@ -45,7 +45,7 @@ export const healthRecordRevisions = sqliteTable(
 
 /**
  * 健康の記録への読み書きと拒否の記録。Systemの監査とは別に持ち、担当者だけが読む。識別子と版だけを持ち、中身は
- * 持たない。
+ * 持たない。暗号化し直した行は、元と今の鍵の識別子と行の数（`from_key_id`、`to_key_id`、`resealed_rows`）だけを持つ。
  */
 export const healthAccessEvents = sqliteTable(
   "health_access_events",
@@ -61,6 +61,9 @@ export const healthAccessEvents = sqliteTable(
     scope: text("scope"),
     subjectEmployeeId: text("subject_employee_id"),
     recordsJson: text("records_json").notNull(),
+    fromKeyId: integer("from_key_id"),
+    toKeyId: integer("to_key_id"),
+    resealedRows: integer("resealed_rows"),
   },
   (t) => [index("health_access_event_subject").on(t.subjectEmployeeId)],
 )

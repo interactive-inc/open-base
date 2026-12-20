@@ -2,7 +2,9 @@ import { expect, test } from "vitest"
 import {
   JsonSealer,
   openRecord,
+  resealEnvelope,
   sealRecord,
+  type JsonSealerPort,
   type SealedEnvelope,
 } from "@open-base/core/lib/crypto/json-sealer"
 import { toBase64 } from "@open-base/core/lib/crypto/to-base64"
@@ -122,4 +124,49 @@ test("記録は平文の項目と封筒に分かれ、開くと元の値に戻�
   expect(codeOf(await sealRecord(sealer, { ...record, sealed: 1 }, ["id"], binding))).toBe(
     "sealed_json_value_invalid",
   )
+})
+
+test("暗号化し直すと今の鍵の識別子の封筒になり、古い鍵が無くても同じ値で開ける", async () => {
+  const old = randomKey()
+  const before = JsonSealer.fromEnv(keysOf({ "1": old }), "EXAMPLE_KEYS")
+  const sealed = (await before.seal(value, binding)) as SealedEnvelope
+  const rotated = JsonSealer.fromEnv(keysOf({ "1": old, "2": randomKey() }), "EXAMPLE_KEYS")
+  const next = await resealEnvelope(rotated, sealed, binding)
+  if (next instanceof Error) throw next
+  expect(next.kid).toBe(2)
+  expect(next.iv).not.toBe(sealed.iv)
+  expect(await rotated.open(next, binding)).toEqual(value)
+  // 別の行に結び付けた封筒としては開けない。
+  expect(codeOf(await rotated.open(next, { ...binding, id: "record-2" }))).toBe(
+    "sealed_json_open_failed",
+  )
+})
+
+test("今の鍵が元の鍵より新しくないか、元の鍵が無いか、封筒が崩れていれば暗号化し直さない", async () => {
+  const sealer = JsonSealer.fromEnv(keysOf({ "1": randomKey() }), "EXAMPLE_KEYS")
+  const sealed = (await sealer.seal(value, binding)) as SealedEnvelope
+  expect(codeOf(await resealEnvelope(sealer, sealed, binding))).toBe("sealed_json_key_not_newer")
+  const newer = JsonSealer.fromEnv(keysOf({ "2": randomKey() }), "EXAMPLE_KEYS")
+  expect(codeOf(await resealEnvelope(newer, sealed, binding))).toBe("sealed_json_key_unknown")
+  expect(codeOf(await resealEnvelope(sealer, { ...sealed, extra: 1 }, binding))).toBe(
+    "sealed_json_envelope_invalid",
+  )
+  // 鍵の識別子を下げる向きにも暗号化し直さない。
+  const higher = JsonSealer.fromEnv(keysOf({ "1": randomKey(), "3": randomKey() }), "EXAMPLE_KEYS")
+  const third = (await higher.seal(value, binding)) as SealedEnvelope
+  expect(third.kid).toBe(3)
+  expect(codeOf(await resealEnvelope(higher, third, binding))).toBe("sealed_json_key_not_newer")
+})
+
+test("新しい封筒を開いた値が元の値と違えば、暗号化し直した封筒を返さない", async () => {
+  const old = randomKey()
+  const before = JsonSealer.fromEnv(keysOf({ "1": old }), "EXAMPLE_KEYS")
+  const rotated = JsonSealer.fromEnv(keysOf({ "1": old, "2": randomKey() }), "EXAMPLE_KEYS")
+  const sealed = (await before.seal(value, binding)) as SealedEnvelope
+  // 封を替える途中で値を変える偽物。データベースは封筒を開けないので、ここで止める。
+  const altered: JsonSealerPort = {
+    open: (envelope, at) => rotated.open(envelope, at),
+    seal: (input, at) => rotated.seal({ ...(input as object), body: "Altered." }, at),
+  }
+  expect(codeOf(await resealEnvelope(altered, sealed, binding))).toBe("sealed_json_reseal_mismatch")
 })

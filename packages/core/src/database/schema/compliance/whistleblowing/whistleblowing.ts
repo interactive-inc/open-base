@@ -129,7 +129,8 @@ export const whistleblowingExclusionRevisions = sqliteTable(
 
 /**
  * 通報の記録への読み書きと拒否の監査。Systemの監査とは別に持ち、担当者だけが読む。識別子と版だけを持ち、中身は
- * 持たない。通報者の行はアカウント、要求の識別子、時刻を持たず、日だけを持つ。
+ * 持たない。通報者の行はアカウント、要求の識別子、時刻を持たず、日だけを持つ。運用する人が暗号化し直した行は、
+ * 通報を指さず、元と今の鍵の識別子と行の数（`from_key_id`、`to_key_id`、`resealed_rows`）だけを持つ。
  */
 export const whistleblowingAccessEvents = sqliteTable(
   "whistleblowing_access_events",
@@ -146,6 +147,9 @@ export const whistleblowingAccessEvents = sqliteTable(
     outcome: text("outcome").notNull(),
     reportId: text("report_id"),
     recordsJson: text("records_json").notNull(),
+    fromKeyId: integer("from_key_id"),
+    toKeyId: integer("to_key_id"),
+    resealedRows: integer("resealed_rows"),
   },
   (t) => [index("whistleblowing_access_event_report").on(t.reportId)],
 )

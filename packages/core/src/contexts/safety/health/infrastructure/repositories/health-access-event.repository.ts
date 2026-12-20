@@ -3,6 +3,7 @@ import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { healthAccessEvents as events } from "@open-base/core/database/schema/safety/health/health"
 import type { HealthScope } from "@open-base/core/safety/health/domain/health-command"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { ResealSummary } from "@open-base/core/lib/d1/reseal-sealed-rows"
 
 /** 閲覧の記録に残す記録の参照。識別子と版だけで、中身を持たない。 */
 export type HealthRecordReference = Readonly<{
@@ -24,18 +25,30 @@ export type HealthAccessAction =
   | "audit_read"
   | "erased"
   | "retention_read"
+  | "resealed"
 
-/** 閲覧の記録の一行。行った人、要求、時刻、操作、結果、範囲、対象の従業員、記録の参照だけを持つ。 */
-export type HealthAccessEvent = Readonly<{
-  accountId: string
-  requestId: string
-  occurredAt: Date
-  action: HealthAccessAction
-  outcome: "succeeded" | "denied"
-  scope: HealthScope | null
-  subjectEmployeeId: string | null
-  records: ReadonlyArray<HealthRecordReference>
-}>
+/**
+ * 閲覧の記録の一行。行った人、要求、時刻、操作、結果、範囲、対象の従業員、記録の参照だけを持つ。暗号化し直した行は、
+ * 範囲、対象の従業員、記録の参照を持たず、鍵の識別子と行の数だけを持つ。
+ */
+export type HealthAccessEvent =
+  | Readonly<{
+      accountId: string
+      requestId: string
+      occurredAt: Date
+      action: Exclude<HealthAccessAction, "resealed">
+      outcome: "succeeded" | "denied"
+      scope: HealthScope | null
+      subjectEmployeeId: string | null
+      records: ReadonlyArray<HealthRecordReference>
+    }>
+  | Readonly<{
+      accountId: string
+      requestId: string
+      occurredAt: Date
+      action: "resealed"
+      reseal: ResealSummary
+    }>
 
 /**
  * 担当者の読み書きの文脈。合成側が担当者であることを確かめてから作る。`guards` は資格、在籍、指定が保存の時にも変わって
@@ -50,7 +63,7 @@ export type HealthHandlerContext = Readonly<{
   now: Date
   scopes: ReadonlyArray<HealthScope>
   record: (
-    action: HealthAccessAction,
+    action: Exclude<HealthAccessAction, "resealed">,
     scope: HealthScope | null,
     subjectEmployeeId: string | null,
     records: ReadonlyArray<HealthRecordReference>,
@@ -72,8 +85,10 @@ export class HealthAccessEventRepository {
 
   /** 一行を足す文。業務の保存と同じバッチに並べるか、拒否なら単独で実行する。 */
   prepare(event: HealthAccessEvent): D1PreparedStatement {
+    const reseal = event.action === "resealed" ? event.reseal : null
+    const accessed = event.action === "resealed" ? null : event
     const records = JSON.stringify(
-      event.records.map((record) => ({
+      (accessed?.records ?? []).map((record) => ({
         type: record.type,
         id: record.id,
         revision: record.revision,
@@ -82,10 +97,11 @@ export class HealthAccessEventRepository {
     return toD1Statement(
       this.c.db,
       sql`INSERT INTO ${events} (id, actor_account_id, request_id, occurred_at, action, outcome, scope,
-        subject_employee_id, records_json)
+        subject_employee_id, records_json, from_key_id, to_key_id, resealed_rows)
         VALUES (${crypto.randomUUID()}, ${event.accountId}, ${event.requestId},
-        ${event.occurredAt.toISOString()}, ${event.action}, ${event.outcome}, ${event.scope},
-        ${event.subjectEmployeeId}, ${records})`,
+        ${event.occurredAt.toISOString()}, ${event.action}, ${accessed?.outcome ?? "succeeded"},
+        ${accessed?.scope ?? null}, ${accessed?.subjectEmployeeId ?? null}, ${records},
+        ${reseal?.fromKeyId ?? null}, ${reseal?.toKeyId ?? null}, ${reseal?.rows ?? null})`,
     )
   }
 
@@ -112,6 +128,9 @@ export class HealthAccessEventRepository {
       scope: string | null
       subject_employee_id: string | null
       records_json: string
+      from_key_id: number | null
+      to_key_id: number | null
+      resealed_rows: number | null
     }>([
       toD1Statement(
         this.c.db,
@@ -126,6 +145,9 @@ export class HealthAccessEventRepository {
             scope: events.scope,
             subject_employee_id: events.subjectEmployeeId,
             records_json: events.recordsJson,
+            from_key_id: events.fromKeyId,
+            to_key_id: events.toKeyId,
+            resealed_rows: events.resealedRows,
           })
           .from(events)
           .where(and(...conditions))

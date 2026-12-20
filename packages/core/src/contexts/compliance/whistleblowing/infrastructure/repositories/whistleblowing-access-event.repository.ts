@@ -6,6 +6,7 @@ import {
 } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { excludedReportIds } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
+import type { ResealSummary } from "@open-base/core/lib/d1/reseal-sealed-rows"
 
 /** 監査に残す記録の参照。識別子と版だけで、中身を持たない。 */
 export type WhistleblowingRecordReference = Readonly<{
@@ -34,16 +35,18 @@ export type WhistleblowingAccessAction =
   | "exclusion_lifted"
   | "exclusions_listed"
   | "summary_read"
+  | "resealed"
 
 /** 担当者が残す操作の種類。 */
 export type WhistleblowingHandlerAction = Exclude<
   WhistleblowingAccessAction,
-  "submitted" | "followed_up" | "message_added"
+  "submitted" | "followed_up" | "message_added" | "resealed"
 >
 
 /**
  * 監査の一行。通報者の行は日だけを持ち、アカウント、要求の識別子、時刻を持たない。担当者と担当者でない人の行は
- * アカウント、要求の識別子、時刻を持つ。
+ * アカウント、要求の識別子、時刻を持つ。運用する人が暗号化し直した行は、通報と記録の参照を持たず、鍵の識別子と行の
+ * 数だけを持つ。
  */
 export type WhistleblowingAccessEvent =
   | Readonly<{
@@ -63,6 +66,15 @@ export type WhistleblowingAccessEvent =
       outcome: "succeeded" | "denied"
       reportId: string | null
       records: ReadonlyArray<WhistleblowingRecordReference>
+    }>
+  | Readonly<{
+      actor: "operator"
+      accountId: string
+      requestId: string
+      occurredAt: Date
+      occurredOn: string
+      action: "resealed"
+      reseal: ResealSummary
     }>
 
 /**
@@ -100,19 +112,20 @@ export class WhistleblowingAccessEventRepository {
 
   /** 一行を足す文。業務の保存と同じバッチに並べるか、拒否なら単独で実行する。 */
   prepare(event: WhistleblowingAccessEvent): D1PreparedStatement {
-    const handler = event.actor !== "reporter"
+    const signed = event.actor !== "reporter"
+    const reseal = event.actor === "operator" ? event.reseal : null
     const values = {
       id: crypto.randomUUID(),
       actor: event.actor,
-      actorAccountId: handler ? event.accountId : null,
-      requestId: handler ? event.requestId : null,
-      occurredAt: handler ? event.occurredAt.toISOString() : null,
+      actorAccountId: signed ? event.accountId : null,
+      requestId: signed ? event.requestId : null,
+      occurredAt: signed ? event.occurredAt.toISOString() : null,
       occurredOn: event.occurredOn,
       action: event.action,
-      outcome: handler ? event.outcome : "succeeded",
-      reportId: event.reportId,
+      outcome: event.actor === "handler" || event.actor === "other" ? event.outcome : "succeeded",
+      reportId: event.actor === "operator" ? null : event.reportId,
       recordsJson: JSON.stringify(
-        event.records.map((record) => ({
+        (event.actor === "operator" ? [] : event.records).map((record) => ({
           type: record.type,
           id: record.id,
           revision: record.revision,
@@ -122,10 +135,11 @@ export class WhistleblowingAccessEventRepository {
     return toD1Statement(
       this.c.db,
       sql`INSERT INTO ${events} (id, actor, actor_account_id, request_id, occurred_at, occurred_on,
-        action, outcome, report_id, records_json)
+        action, outcome, report_id, records_json, from_key_id, to_key_id, resealed_rows)
         VALUES (${values.id}, ${values.actor}, ${values.actorAccountId}, ${values.requestId},
         ${values.occurredAt}, ${values.occurredOn}, ${values.action}, ${values.outcome},
-        ${values.reportId}, ${values.recordsJson})`,
+        ${values.reportId}, ${values.recordsJson}, ${reseal?.fromKeyId ?? null},
+        ${reseal?.toKeyId ?? null}, ${reseal?.rows ?? null})`,
     )
   }
 
@@ -153,6 +167,9 @@ export class WhistleblowingAccessEventRepository {
       outcome: string
       report_id: string | null
       records_json: string
+      from_key_id: number | null
+      to_key_id: number | null
+      resealed_rows: number | null
     }>([
       toD1Statement(
         this.c.db,
@@ -168,6 +185,9 @@ export class WhistleblowingAccessEventRepository {
             outcome: events.outcome,
             report_id: events.reportId,
             records_json: events.recordsJson,
+            from_key_id: events.fromKeyId,
+            to_key_id: events.toKeyId,
+            resealed_rows: events.resealedRows,
           })
           .from(events)
           .where(and(...conditions))
