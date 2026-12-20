@@ -71,7 +71,7 @@ export const SMALL_ASSET_RULE_VERSIONS: readonly SmallAssetRuleVersion[] = [
     lump_sum_below_yen: 200000,
     excludes_non_core_lending: false,
     basis:
-      "法人税法施行令133条（10万円未満）と133条の2（20万円未満の一括償却資産）。終わりの日は令和4年政令137号附則9条で、施行日（2022年4月1日）前の取得は従前の例による",
+      "法人税法施行令133条（10万円未満）と133条の2（20万円未満の一括償却資産）。終わりの日は令和4年政令137号附則9条で、施行日（2022年4月1日）前の取得は従前の例による。始まりの日は平成10年政令105号附則1条（1998年4月1日施行）によるが、同附則2条は新しい規定を施行日以後に開始する事業年度から当て、取得日で選ぶこの版と合わない。この改正で133条が変わったことはe-Govの本文で確かめられない",
     sources: [order, smallAnswer],
     reviewed: "2026-12-20",
     confirmed: false,
@@ -113,10 +113,10 @@ export const SME_SMALL_ASSET_RULE_VERSIONS: readonly SmeSmallAssetRuleVersion[] 
     annual_cap_yen: 3000000,
     excludes_non_core_lending: true,
     basis:
-      "租税特別措置法67条の5と同法施行令39条の28第2項。貸付け（主要な事業として行われるものを除く。）の用に供した資産を除く。除外の適用の始まりを附則で確かめていない",
+      "租税特別措置法67条の5と同法施行令39条の28第2項。貸付け（主要な事業として行われるものを除く。）の用に供した資産を除く。令和4年法律4号附則1条（2022年4月1日施行）と48条（新しい67条の5第1項を施行日以後の取得に適用し、施行日前の取得は従前の例による）、令和4年政令148号附則1条（2022年4月1日施行）",
     sources: [special, specialOrder, smeAnswer],
     reviewed: "2026-12-20",
-    confirmed: false,
+    confirmed: true,
   },
   {
     id: "2026-04-01",

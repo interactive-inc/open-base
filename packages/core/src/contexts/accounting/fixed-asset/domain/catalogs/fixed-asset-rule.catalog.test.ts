@@ -70,7 +70,7 @@ test("公開した版の上限と率を固定する", () => {
     ]),
   ).toEqual([
     ["2006-04-01", "2022-03-31", 300000, 3000000, false, true],
-    ["2022-04-01", "2026-03-31", 300000, 3000000, true, false],
+    ["2022-04-01", "2026-03-31", 300000, 3000000, true, true],
     ["2026-04-01", "2029-03-31", 400000, 3000000, true, true],
   ])
   const declining = DEPRECIATION_RULE_VERSIONS.find((item) => item.method === "declining_balance")

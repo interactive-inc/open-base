@@ -21,14 +21,17 @@ export type DrivingRetentionRuleVersion = Readonly<{
 
 /**
  * 道路交通法施行規則9条の10第7号。酒気帯びの有無の確認の内容を記録し、その記録を一年間保存する。運転の日誌（第8号）と
- * 検知器を常時有効に保持すること（第7号）には保存の期間の定めが無い。
+ * 検知器を常時有効に保持すること（第7号）には保存の期間の定めが無い。確認と記録の保存は令和3年内閣府令68号の第1条の
+ * 改正で2022年4月1日に始まった（同府令附則）。それより前の記録には当てない。
  */
 export const DRIVING_RETENTION_RULE_VERSIONS: readonly DrivingRetentionRuleVersion[] = [
   {
     id: "2026-12-20",
-    starts_on: null,
+    starts_on: "2022-04-01",
     ends_on: null,
-    sources: ["https://laws.e-gov.go.jp/law/335M50000002060 第9条の10第7号、第8号"],
+    sources: [
+      "https://laws.e-gov.go.jp/law/335M50000002060 第9条の10第7号、第8号、令和3年内閣府令第68号附則",
+    ],
     reviewed: "2026-12-20",
     years: { alcohol_check: 1, driving_log: null, detector_maintenance: null },
   },

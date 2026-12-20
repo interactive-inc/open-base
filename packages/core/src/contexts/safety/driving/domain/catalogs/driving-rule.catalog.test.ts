@@ -11,6 +11,11 @@ test("酒気帯びの確認の記録は最後の版を記録した日から1年�
   expect(drivingRecordRetainUntil("detector_maintenance", "2027-04-10")).toBeNull()
 })
 
+test("確認の記録の保存は2022年4月1日の施行より前の記録に当てない", () => {
+  expect(drivingRecordRetainUntil("alcohol_check", "2022-04-01")).toBe("2023-04-01")
+  expect(drivingRecordRetainUntil("alcohol_check", "2022-03-31")).toBeNull()
+})
+
 test("選任の台数は規則の版として持ち、届出の期限の目安は15日後", () => {
   expect(drivingManagerRuleOn("2027-04-10")).toMatchObject({
     large_passenger_capacity: 11,
