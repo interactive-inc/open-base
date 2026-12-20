@@ -15,6 +15,7 @@ const small = (
   method: "immediate" | "lump_sum" | "immediate_sme",
   cost: number,
   on = "2027-05-01",
+  extra: Partial<FixedAssetContent> = {},
 ) =>
   resolveFixedAssetRule(
     contentOf({
@@ -23,6 +24,7 @@ const small = (
       acquisition_cost_yen: cost,
       acquired_on: on,
       service_started_on: on,
+      ...extra,
     }),
   )
 
@@ -60,10 +62,31 @@ test("版より前に取得した資産には率を当てない", () => {
 })
 
 test("少額の資産と一括償却資産は取得価額の上限未満に限り、備忘価額を残さない", () => {
-  expect(small("immediate", 99999)).toMatchObject({ version: "small:1998-04-01", residual_yen: 0 })
+  expect(small("immediate", 99999)).toMatchObject({ version: "small:2022-04-01", residual_yen: 0 })
   expect(small("immediate", 100000)).toBe("fixed_asset_cost_out_of_range")
   expect(small("lump_sum", 199999)).toMatchObject({ residual_yen: 0 })
   expect(small("lump_sum", 200000)).toBe("fixed_asset_cost_out_of_range")
+})
+
+test("2022年4月1日以後に取得し主要な事業でない貸付けに使う資産は、少額の資産、一括償却資産、特例にしない", () => {
+  const lent = { non_core_lending: true } as const
+  expect(small("immediate", 50000, "2022-04-01", lent)).toBe("fixed_asset_lending_excluded")
+  expect(small("lump_sum", 150000, "2027-05-01", lent)).toBe("fixed_asset_lending_excluded")
+  expect(small("immediate_sme", 350000, "2027-05-01", lent)).toBe("fixed_asset_lending_excluded")
+  expect(small("immediate_sme", 250000, "2022-04-01", lent)).toBe("fixed_asset_lending_excluded")
+  expect(small("immediate", 50000, "2022-03-31", lent)).toMatchObject({
+    version: "small:1998-04-01",
+  })
+  expect(small("immediate_sme", 250000, "2022-03-31", lent)).toMatchObject({
+    version: "sme:2006-04-01",
+  })
+  expect(small("lump_sum", 150000, "2022-03-31")).toMatchObject({ version: "small:1998-04-01" })
+  expect(small("immediate_sme", 250000, "2024-05-01")).toMatchObject({
+    version: "sme:2022-04-01",
+  })
+  expect(resolveFixedAssetRule(contentOf({ ...lent, acquired_on: "2027-05-01" }))).toMatchObject({
+    version: "straight_line:2007-04-01",
+  })
 })
 
 test("特例は少額の資産の上限以上で版の上限未満に限り、期限を過ぎて供用した資産には当てない", () => {

@@ -77,6 +77,11 @@ export const fixedAssetContentSchema = z.strictObject({
   /** 所在の市町村と、その中の場所。償却資産の申告は市町村ごとに分ける。 */
   location: z.strictObject({ municipality: text(100), detail: text(200).nullable() }),
   opening: fixedAssetOpeningSchema.nullable(),
+  /**
+   * 貸付け（主要な事業として行われるものを除く。）の用に供した資産。2022年4月1日以後に取得したものは、
+   * 少額の資産、一括償却資産、中小企業者等の特例から外れる。あたるかは導入先が判断し、あたらなければ省く。
+   */
+  non_core_lending: z.literal(true).optional(),
 })
 export type FixedAssetContent = z.infer<typeof fixedAssetContentSchema>
 
@@ -88,6 +93,7 @@ export const BASIS_KEYS = [
   "method",
   "useful_life_years",
   "opening",
+  "non_core_lending",
 ] as const satisfies readonly (keyof FixedAssetContent)[]
 
 /** 償却を記録した後は変えない項目。過去の記録がこの値で計算されている。 */

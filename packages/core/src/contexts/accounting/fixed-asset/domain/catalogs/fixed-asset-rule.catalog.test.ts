@@ -52,20 +52,26 @@ test("公開した版の上限と率を固定する", () => {
       version.ends_on,
       version.immediate_below_yen,
       version.lump_sum_below_yen,
+      version.excludes_non_core_lending,
       version.confirmed,
     ]),
-  ).toEqual([["1998-04-01", null, 100000, 200000, false]])
+  ).toEqual([
+    ["1998-04-01", "2022-03-31", 100000, 200000, false, false],
+    ["2022-04-01", null, 100000, 200000, true, true],
+  ])
   expect(
     SME_SMALL_ASSET_RULE_VERSIONS.map((version) => [
       version.id,
       version.ends_on,
       version.below_yen,
       version.annual_cap_yen,
+      version.excludes_non_core_lending,
       version.confirmed,
     ]),
   ).toEqual([
-    ["2006-04-01", "2026-03-31", 300000, 3000000, true],
-    ["2026-04-01", "2029-03-31", 400000, 3000000, true],
+    ["2006-04-01", "2022-03-31", 300000, 3000000, false, true],
+    ["2022-04-01", "2026-03-31", 300000, 3000000, true, false],
+    ["2026-04-01", "2029-03-31", 400000, 3000000, true, true],
   ])
   const declining = DEPRECIATION_RULE_VERSIONS.find((item) => item.method === "declining_balance")
   expect(Object.keys(declining?.declining ?? {}).map(Number)).toEqual(

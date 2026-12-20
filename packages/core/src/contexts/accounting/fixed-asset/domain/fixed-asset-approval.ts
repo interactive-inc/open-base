@@ -13,7 +13,7 @@ export type FixedAssetApprovalPayload = Readonly<{
 export function fixedAssetApprovalPayload(
   action: FixedAssetApprovalPayload["fixed_asset_action"],
   record: Readonly<{ id: string; expected_revision: number }>,
-  terms: Readonly<Record<string, string | number | null>>,
+  terms: Readonly<Record<string, string | number | boolean | null>>,
 ): FixedAssetApprovalPayload {
   return {
     fixed_asset_action: action,

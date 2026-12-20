@@ -105,6 +105,7 @@ const termsOf = (content: FixedAssetContent) => ({
   acquisition_cost_yen: content.acquisition_cost_yen,
   method: content.method,
   useful_life_years: content.useful_life_years,
+  ...(content.non_core_lending ? { non_core_lending: true } : {}),
 })
 
 /** 申請の版を承認に回す本文。申請の版でなければ無い。 */

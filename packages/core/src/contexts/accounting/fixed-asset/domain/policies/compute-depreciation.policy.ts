@@ -48,7 +48,10 @@ export type DepreciationInput = Readonly<{
 
 const max = (left: bigint, right: bigint) => (left > right ? left : right)
 const min = (left: bigint, right: bigint) => (left < right ? left : right)
-/** 1年未満の事業年度の率。年の率に月の数を掛けて12で割り、小数第3位未満を切り上げる。 */
+/**
+ * 1年未満の事業年度の率。年の率に月の数を掛けて12で割り（耐用年数省令5条2項、改定償却率は同条4項）、
+ * 小数第3位未満を切り上げる。省令は端数の扱いを定めないので、切上げは条文で確かめていない。
+ */
 const adjust = (rate: number, months: number) =>
   months === 12 ? rate : Math.floor((rate * months + 11) / 12)
 

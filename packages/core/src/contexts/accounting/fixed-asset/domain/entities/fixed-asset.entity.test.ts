@@ -146,6 +146,32 @@ describe("登録", () => {
       ),
     ).toBe("fixed_asset_cost_out_of_range")
   })
+
+  test("主要な事業でない貸付けに使う資産は少額の資産にせず、申請の本文はその旨を持つときだけ載せる", () => {
+    const lent = {
+      method: "immediate",
+      useful_life_years: null,
+      acquisition_cost_yen: 50000,
+      non_core_lending: true,
+    } as const
+    expect(FixedAssetEntity.change(null, assetOf(lent), contextOf())).toBe(
+      "fixed_asset_lending_excluded",
+    )
+    const draft = snapshotOf(
+      null,
+      assetOf({ change: { type: "drafted" }, non_core_lending: true }),
+      contextOf({ thresholdYen: 0 }),
+    )
+    expect(JSON.parse(fixedAssetApprovalPayloadOf(draft)?.fixed_asset_terms ?? "{}")).toMatchObject(
+      { non_core_lending: true },
+    )
+    const plain = snapshotOf(
+      null,
+      assetOf({ change: { type: "drafted" } }),
+      contextOf({ thresholdYen: 0 }),
+    )
+    expect(fixedAssetApprovalPayloadOf(plain)?.fixed_asset_terms).not.toContain("non_core_lending")
+  })
 })
 
 describe("訂正", () => {

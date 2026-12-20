@@ -13,9 +13,17 @@ type RuleVersion = Readonly<{
   confirmed: boolean
 }>
 
-/** 一度に損金にする少額の資産と、3年で均等に損金にする一括償却資産の取得価額の上限（未満）。 */
+/**
+ * 一度に損金にする少額の資産と、3年で均等に損金にする一括償却資産の取得価額の上限（未満）。
+ * `excludes_non_core_lending` が true の版は、貸付け（主要な事業として行われるものを除く。）の用に供した
+ * 資産を外す。主要な事業として行われる貸付けにあたるかは導入先が判断する。
+ */
 export type SmallAssetRuleVersion = RuleVersion &
-  Readonly<{ immediate_below_yen: number; lump_sum_below_yen: number }>
+  Readonly<{
+    immediate_below_yen: number
+    lump_sum_below_yen: number
+    excludes_non_core_lending: boolean
+  }>
 
 /**
  * 中小企業者等の少額減価償却資産の特例。取得価額が少額の資産の上限以上で `below_yen` 未満の資産を、
@@ -23,7 +31,7 @@ export type SmallAssetRuleVersion = RuleVersion &
  * 中小企業者等にあたるか、特例を使うかは導入先が判断する。
  */
 export type SmeSmallAssetRuleVersion = RuleVersion &
-  Readonly<{ below_yen: number; annual_cap_yen: number }>
+  Readonly<{ below_yen: number; annual_cap_yen: number; excludes_non_core_lending: boolean }>
 
 /**
  * 200%定率法の耐用年数ごとの率。率は千分率（0.400は400）、保証率は十万分率（0.10800は10800）。
@@ -47,6 +55,7 @@ export type DepreciationRuleVersion = RuleVersion &
 
 const order = "https://laws.e-gov.go.jp/law/340CO0000000097"
 const special = "https://laws.e-gov.go.jp/law/332AC0000000026"
+const specialOrder = "https://laws.e-gov.go.jp/law/332CO0000000043"
 const life = "https://laws.e-gov.go.jp/law/340M50000040015"
 const smallAnswer = "https://www.nta.go.jp/taxes/shiraberu/taxanswer/hojin/5403.htm"
 const smeAnswer = "https://www.nta.go.jp/taxes/shiraberu/taxanswer/hojin/5408.htm"
@@ -57,13 +66,28 @@ export const SMALL_ASSET_RULE_VERSIONS: readonly SmallAssetRuleVersion[] = [
   {
     id: "1998-04-01",
     starts_on: "1998-04-01",
-    ends_on: null,
+    ends_on: "2022-03-31",
     immediate_below_yen: 100000,
     lump_sum_below_yen: 200000,
-    basis: "法人税法施行令133条（10万円未満）と133条の2（20万円未満の一括償却資産）",
+    excludes_non_core_lending: false,
+    basis:
+      "法人税法施行令133条（10万円未満）と133条の2（20万円未満の一括償却資産）。終わりの日は令和4年政令137号附則9条で、施行日（2022年4月1日）前の取得は従前の例による",
     sources: [order, smallAnswer],
     reviewed: "2026-12-20",
     confirmed: false,
+  },
+  {
+    id: "2022-04-01",
+    starts_on: "2022-04-01",
+    ends_on: null,
+    immediate_below_yen: 100000,
+    lump_sum_below_yen: 200000,
+    excludes_non_core_lending: true,
+    basis:
+      "法人税法施行令133条1項と133条の2第1項。貸付け（主要な事業として行われるものを除く。）の用に供したものを除く。令和4年政令137号附則1条（2022年4月1日施行）と9条（施行日以後の取得に適用）",
+    sources: [order, smallAnswer],
+    reviewed: "2026-12-20",
+    confirmed: true,
   },
 ]
 
@@ -71,9 +95,10 @@ export const SME_SMALL_ASSET_RULE_VERSIONS: readonly SmeSmallAssetRuleVersion[] 
   {
     id: "2006-04-01",
     starts_on: "2006-04-01",
-    ends_on: "2026-03-31",
+    ends_on: "2022-03-31",
     below_yen: 300000,
     annual_cap_yen: 3000000,
+    excludes_non_core_lending: false,
     basis:
       "租税特別措置法67条の5。2006年4月1日以後の取得から、取得価額30万円未満、事業年度ごとに合計300万円まで",
     sources: [special, smeAnswer],
@@ -81,14 +106,28 @@ export const SME_SMALL_ASSET_RULE_VERSIONS: readonly SmeSmallAssetRuleVersion[] 
     confirmed: true,
   },
   {
+    id: "2022-04-01",
+    starts_on: "2022-04-01",
+    ends_on: "2026-03-31",
+    below_yen: 300000,
+    annual_cap_yen: 3000000,
+    excludes_non_core_lending: true,
+    basis:
+      "租税特別措置法67条の5と同法施行令39条の28第2項。貸付け（主要な事業として行われるものを除く。）の用に供した資産を除く。除外の適用の始まりを附則で確かめていない",
+    sources: [special, specialOrder, smeAnswer],
+    reviewed: "2026-12-20",
+    confirmed: false,
+  },
+  {
     id: "2026-04-01",
     starts_on: "2026-04-01",
     ends_on: "2029-03-31",
     below_yen: 400000,
     annual_cap_yen: 3000000,
+    excludes_non_core_lending: true,
     basis:
-      "租税特別措置法67条の5（令和8年度改正）。取得価額40万円未満、事業年度ごとに合計300万円まで",
-    sources: [special, smeAnswer, reform2026],
+      "租税特別措置法67条の5（令和8年法律12号）。2029年3月31日までの取得で取得価額40万円未満、事業年度ごとに合計300万円まで。同法附則1条（2026年4月1日施行）と65条（施行日以後の取得に適用）。同法施行令39条の28第2項は貸付け（主要な事業として行われるものを除く。）の用に供した資産を除く",
+    sources: [special, specialOrder, smeAnswer, reform2026],
     reviewed: "2026-12-20",
     confirmed: true,
   },

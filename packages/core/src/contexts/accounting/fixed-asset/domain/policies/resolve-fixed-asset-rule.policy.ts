@@ -8,7 +8,7 @@ import {
 import type { FixedAssetContent } from "@open-base/core/accounting/fixed-asset/domain/fixed-asset-command"
 
 /**
- * 資産に当てた規則。`version` は当てた版（`small:1998-04-01` など）、`residual_yen` は最後に残す備忘価額、
+ * 資産に当てた規則。`version` は当てた版（`small:2022-04-01` など）、`residual_yen` は最後に残す備忘価額、
  * `rates` は定額法と200%定率法の率、`sme_annual_cap_yen` は特例の事業年度ごとの上限。
  */
 export type FixedAssetRule = Readonly<{
@@ -22,6 +22,7 @@ export type FixedAssetRuleFailure =
   | "fixed_asset_rule_unavailable"
   | "fixed_asset_rate_unavailable"
   | "fixed_asset_cost_out_of_range"
+  | "fixed_asset_lending_excluded"
 
 /** 定額法の償却率。耐用年数の逆数を小数第3位未満で切り上げた千分率。 */
 export const straightLineRate = (years: number) => Math.floor((1000 + years - 1) / years)
@@ -29,7 +30,8 @@ export const straightLineRate = (years: number) => Math.floor((1000 + years - 1)
 /**
  * 取得日で規則の版を選び、方法に合う取得価額かを確かめる。定額法と200%定率法は耐用年数から率を決め、
  * 表に無い耐用年数の200%定率法は率を当てられない。少額の資産と一括償却資産は取得価額の上限を、
- * 特例は上限と期限を確かめ、期限を過ぎて次の版が無ければ当てる版が無い。
+ * 特例は上限と期限を確かめ、期限を過ぎて次の版が無ければ当てる版が無い。貸付け（主要な事業として
+ * 行われるものを除く。）の用に供した資産は、それを外す版では少額の資産、一括償却資産、特例にしない。
  */
 export function resolveFixedAssetRule(
   content: FixedAssetContent,
@@ -59,6 +61,8 @@ export function resolveFixedAssetRule(
   if (method === "immediate" || method === "lump_sum") {
     const below = method === "immediate" ? small.immediate_below_yen : small.lump_sum_below_yen
     if (cost >= below) return "fixed_asset_cost_out_of_range"
+    if (small.excludes_non_core_lending && content.non_core_lending)
+      return "fixed_asset_lending_excluded"
     return {
       version: `small:${small.id}`,
       residual_yen: 0,
@@ -71,6 +75,8 @@ export function resolveFixedAssetRule(
     return "fixed_asset_rule_unavailable"
   if (cost < small.immediate_below_yen || cost >= sme.below_yen)
     return "fixed_asset_cost_out_of_range"
+  if (sme.excludes_non_core_lending && content.non_core_lending)
+    return "fixed_asset_lending_excluded"
   return {
     version: `sme:${sme.id}`,
     residual_yen: 0,
