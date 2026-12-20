@@ -262,6 +262,22 @@ webhook などで外部に事実を渡す接続点の定義。[[features/system/
 
 自社か取引先の、課税事業者か、適格請求書発行事業者の登録番号と登録の期間、登録を確かめた日と方法を版で持つ記録。自社の版は請求書の端数処理も持つ。[[features/accounting/consumption-tax|消費税]]
 
+## 規程と協定 - Regulation
+
+就業規則などの社内規程と、時間外・休日労働の協定などの労使協定の版。下書きを直し、下書きを記録した人以外の承認を受けた版を確定する。確定した版は変えず、改定は新しい版にする。[[features/governance/regulations|規程と労使協定]]
+
+## 確定の版 - Regulation（established）
+
+承認を受けて確定した規程の版。通し番号（version）、施行日、終了日を持ち、協定では上限の値を持つ。他の業務には、ある日に有効で周知を記録した確定の版だけを渡す。[[features/governance/regulations|規程と労使協定]]
+
+## 規程の手続きの記録 - RegulationEvent
+
+規程の版の周知、届出、意見の聴取、更新の担当者に知らせたこと、誤った記録の取消を、日付とともに追記した記録。手続きが法令に足りるかは判定しない。[[features/governance/regulations|規程と労使協定]]
+
+## 規程の確認 - RegulationAcknowledgment
+
+従業員が、周知を記録した確定の版を確認した日時の記録。同じ人が同じ版を一度だけ記録する。同意の代わりには使わない。[[features/governance/regulations|規程と労使協定]]
+
 ## クライアント案件 - ClientProject
 
 受注を引き受けて進める案件と、その工数。[[features/work/client-project|クライアント案件]]

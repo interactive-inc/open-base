@@ -30,6 +30,7 @@
 - 営業目標。登録した人と責任者が、期間、対象（会社全体、組織、担当者）、受注額の目標、閲覧の範囲を版で記録し、期間ごとの段階の確度を版で足す。見込みは商談の公開操作で金額、段階、成約予定日を、実績は受注の公開操作で確定した時刻と合意した総額を読み、計算に使った版と時点とともに見通しを返す。写しは計算した見通しを一度だけ記録し、商談と受注を書き換えない。対象の組織と担当者はCompanyで確かめ、会社目標は識別子と版を参照として持つ。
 - 会社と組織の目標。登録した人と責任者が、期間、担当の組織、責任者、上位の目標、閲覧の範囲を版で記録し、指標の定義と目標値を改定の版で足す。閲覧の範囲に入り記録の権限を持つ人が、実績値を時点、根拠、出所とともに記録した時点の指標の版に結び付ける。担当の組織と責任者はCompanyで確かめ、Companyの台帳を書き換えない。案件には、閲覧できる有効な目標の識別子と版を参照として渡す。
 - 消費税。担当者が自社と取引先の課税事業者か、登録番号と登録の期間、登録を確かめた日と方法を版で記録する。税率と経過措置は施行日付きの規則の版としてコードで持ち、請求と仕訳には取引の日付で選んだ税率、税率ごとの税額、控除できる割合と、当てた規則の版を計算の結果として渡す。計算の結果を保存するのは請求と仕訳で、取引先の台帳は書き換えない。
+- 規程と労使協定。担当者が規程と協定の本文、施行日、終了日、協定の上限の値、原本を下書きの版で記録し、下書きを記録した人と異なる人のSystemの承認を受けた版を確定する。確定した版は変えず、改定は要点を持つ新しい版にする。周知の方法と日付、届出、意見の聴取の事実を確定の版に記録し、従業員が確認した日時を集める。他の業務には、ある日に有効でその日までに周知を記録した版の識別子、通し番号、上限の値を渡し、周知の無い版は渡さない。手続きが法令に足りるかは判定しない。
 
 受注と案件では一件の数え方が変わる。案件を作った後も営業が合意した数量は変わらず、案件の取消で変わるのは残りの割り当てられる数だけ。
 
@@ -67,7 +68,7 @@
 
 ### 統べる・守る
 
-- governance。予定。resolution、shareholder、regulation。株主総会と取締役会の決議と議事録、株主名簿、規程と労使協定の版と周知。
+- governance。regulation。規程と労使協定の版と承認を受けた確定、周知、届出、意見の聴取の記録、従業員の確認、ある日に有効で周知を記録した版。予定のresolution、shareholderは、株主総会と取締役会の決議と議事録、株主名簿を持つ。
 - compliance。予定。report、incident、privacy-request。通報と相談、事故と漏えい、個人情報の請求と提供の記録。通報の記録は管理者や監査の閲覧からも分ける。
 
 ### 支える
@@ -85,9 +86,9 @@
 
 利用者から見える名前もcontextの名前にそろえた。旧名は受け付けない。
 
-- 機能のキー（`ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` の値）はcontextの名前。`development`、`meeting`、`survey`、`recognition`、`recruitment`、`review`、`shift`、`schedule`、`leave`、`counterparty`、`contact`、`offering`、`opportunity`、`activity`、`quotation`、`order`、`contract`、`purchase`、`target`、`project`、`plan`、`routine`、`journal`、`budget`、`tax`、`invoice`、`expense`、`equipment`、`booking`、`license`、`objective`、`document`、`announcement`、`collection`。記録の作成に別のcontextが欠かせない機能は、前提の機能が無効なら無効になる。対応は `apps/web/src/api/http/features/feature-route-registry.ts` が持つ。
-- 権限のキーの接頭辞はcontextの名前。`review:`、`project:`、`plan:`、`routine:`、`collection:`、`document:`、`announcement:`、`counterparty:`、`equipment:`、`license:`、`objective:`、`target:`、`budget:`。調査の回答は `survey_response:`。付与済みのロールは `0028_context_permission_keys.sql` が書き換えた。
-- CLIのコマンド名とMCPの道具の名前もcontextの名前。`base collection`、`base project`、`base plan`、`base budget`、`base routine`、`base counterparty`、`base document`、`base equipment`、`base survey-response`、`collection_search`、`project_records`、`plan_phase_records`、`budget_records`、`routine_runs`、`counterparty_records`、`document_records`、`equipment_records`、`survey_response_records` など。
+- 機能のキー（`ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` の値）はcontextの名前。`development`、`meeting`、`survey`、`recognition`、`recruitment`、`review`、`shift`、`schedule`、`leave`、`counterparty`、`contact`、`offering`、`opportunity`、`activity`、`quotation`、`order`、`contract`、`purchase`、`target`、`project`、`plan`、`routine`、`journal`、`budget`、`tax`、`invoice`、`expense`、`regulation`、`equipment`、`booking`、`license`、`objective`、`document`、`announcement`、`collection`。記録の作成に別のcontextが欠かせない機能は、前提の機能が無効なら無効になる。対応は `apps/web/src/api/http/features/feature-route-registry.ts` が持つ。
+- 権限のキーの接頭辞はcontextの名前。`review:`、`project:`、`plan:`、`routine:`、`collection:`、`document:`、`announcement:`、`counterparty:`、`equipment:`、`license:`、`objective:`、`target:`、`budget:`、`regulation:`。調査の回答は `survey_response:`。付与済みのロールは `0028_context_permission_keys.sql` が書き換えた。
+- CLIのコマンド名とMCPの道具の名前もcontextの名前。`base collection`、`base project`、`base plan`、`base budget`、`base regulation`、`base routine`、`base counterparty`、`base document`、`base equipment`、`base survey-response`、`collection_search`、`project_records`、`plan_phase_records`、`budget_records`、`regulation_records`、`routine_runs`、`counterparty_records`、`document_records`、`equipment_records`、`survey_response_records` など。
 
 次の名前は、保存済みの記録や外部との取り決めと結び付くため旧名のまま残っている。
 

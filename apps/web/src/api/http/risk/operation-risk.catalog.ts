@@ -342,6 +342,23 @@ export const operationRiskCatalog = {
   "POST /goal/objectives/indicators": { feature: "company-goals", level: "low" },
   "GET /goal/objectives/measurements": { feature: "company-goals", level: "low" },
   "POST /goal/objectives/measurements": { feature: "company-goals", level: "low" },
+  "GET /governance/regulations": { feature: "regulations", level: "medium" },
+  "POST /governance/regulations": {
+    feature: "regulations",
+    level: "medium",
+    variants: [{ match: { "change.type": ["established"] }, level: "medium", approval: true }],
+  },
+  "GET /governance/regulations/effective": { feature: "regulations", level: "low" },
+  "GET /governance/regulations/:regulation/acknowledgments": {
+    feature: "regulations",
+    level: "medium",
+  },
+  "POST /governance/regulations/:regulation/acknowledgments": {
+    feature: "regulations",
+    level: "low",
+  },
+  "GET /governance/regulations/:regulation/events": { feature: "regulations", level: "medium" },
+  "POST /governance/regulations/:regulation/events": { feature: "regulations", level: "medium" },
   "GET /knowledge/announcements": { feature: "announcements", level: "low" },
   "POST /knowledge/announcements": { feature: "announcements", level: "low" },
   "GET /knowledge/announcements/:announcement/acknowledgments": {

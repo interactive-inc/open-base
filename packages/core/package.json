@@ -21,6 +21,7 @@
     "./commerce/*": "./src/contexts/commerce/*.ts",
     "./work/*": "./src/contexts/work/*.ts",
     "./accounting/*": "./src/contexts/accounting/*.ts",
+    "./governance/*": "./src/contexts/governance/*.ts",
     "./goal/*": "./src/contexts/goal/*.ts",
     "./lib/*": "./src/lib/*.ts",
     "./database/*": "./src/database/*.ts",
@@ -76,6 +77,10 @@
       "./accounting/*": {
         "types": "./dist/contexts/accounting/*.d.ts",
         "import": "./dist/contexts/accounting/*.js"
+      },
+      "./governance/*": {
+        "types": "./dist/contexts/governance/*.d.ts",
+        "import": "./dist/contexts/governance/*.js"
       },
       "./goal/*": {
         "types": "./dist/contexts/goal/*.d.ts",

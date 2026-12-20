@@ -1,0 +1,34 @@
+# 規程と労使協定
+
+就業規則などの社内規程と、時間外・休日労働の協定などの労使協定の版、周知や届出などの手続きの記録、従業員の確認を所有する。規程の内容の審査、手続きが法令に足りるかの判定、届出そのものは持たない。
+
+## 版と記録
+
+- `regulation_revisions` に規程の版を追記する。下書き（drafted）、承認を受けた確定（established）、一度も確定していない規程の取消（cancelled）を `change` で区別し、状態（`status`）、最後の下書きを記録した人（`drafted_by`）、確定の版の通し番号（`version`）、最後に確定した版（`established`）をドメインが導いて版に持つ。
+- 種類は就業規則（`work_rules`）、その他の規程（`rule`）、時間外・休日労働の協定（`overtime_agreement`）、その他の協定（`agreement`）で、最初の版から変えない。上限の値（`limits`）と更新の担当者（`renewal`）は協定だけが持ち、時間外・休日労働の協定は終了日を必須にする。
+- 確定は直前の下書きの版の内容を変えない。改定は確定した規程に改定の要点（`amendment_summary`）を持つ下書きを足し、施行日を前の確定の版の施行日より後にする。確定するまで前の確定の版が `established` に残る。
+- 原本は前の版に無いものだけを、Systemの添付の内容のハッシュと名前で確かめて版の追記と同じバッチで紐付ける。同じ添付を別の内容で指す版は拒否する。
+- `regulation_events` は手続きの記録。周知（notified、方法と日付）と届出（filed）は確定の版に、意見の聴取（consulted）は下書きの版にも記録できる。更新の担当者に知らせた記録（reminded）は最後に確定した協定の版の担当者あてで、終了日の `notice_days` 日前から終了日までだけ足せる。誤った記録は取消（retracted）を理由とともに足し、元の記録は消さない。
+- `regulation_acknowledgments` は従業員が確定の版を確認した記録。取り消していない周知の記録がある確定の版だけを、同じ人が同じ版を一度だけ記録する。
+- 種類の固定、下書きからの確定と取消、`established` の引き継ぎ、施行日の順序、上限の値と原本の重複、手続きの記録が指せる版、確認が指せる版は、ドメインとtriggerの両方で確かめる。三つの表の更新と削除もtriggerが拒否する。
+
+## 有効な版
+
+`interface/queries/read-effective-regulations` が、ある日に有効な確定の版を規程ごとに一つ選ぶ。有効な版が複数あれば施行日の最も遅い版を当て、その日までの取り消していない周知の記録が無ければ前の版に戻さず `withheld` に分けて渡さない。選び方は `domain/policies/select-effective-regulations.policy` の純粋な関数が持つ。他のcontextは結果の規程の識別子、版、通し番号を自分の記録に残す。
+
+## 承認
+
+ドメインが申請の本文（`domain/regulation-approval.ts`）を作り、Webが取得したSystemの申請と判断で、下書きの版を記録した人以外の承認を確かめる。承認を取得する処理は合成側（`apps/web/src/api/http/prepare-regulation-actor.ts`）が持つ。手続きは `REGULATION_APPROVAL_PROCEDURE`。
+
+## 他のcontextとの連携
+
+業務context同士は直接依存せず、SystemとCompanyへの依存は合成側が持つ。applicationは `RegulationPreparation` と `RegulationEventPreparation` で受け取る。
+
+- 更新の担当者の在籍はCompanyの `open-company-employee-directory`、アカウントとの対応は `open-company-account-employee-links-read` で今日の状態を読む。
+- 原本はSystemの `prepare-attachment-evidence` で照合し、紐付ける文を版の追記と同じバッチに並べる。
+- 担当者への通知はSystemの `prepare-system-notification-publication-batch` で題名だけを送り、手続きの記録と同じバッチに並べる。
+- 社内告知は使わない。周知の方法と日付はこのcontextが記録する。
+
+## 検証
+
+版の遷移と承認、手続きの記録の可否、有効な版の選び方は `domain` の隣の単体試験、確かめる順序と並べる文は `application` の型付きの偽物で、権限、承認、周知の無い版の扱い、手続きの記録、通知、確認、原本、triggerは `apps/web/src/routes/governance.regulations.d1.test.ts` でローカルD1に対して確かめる。
