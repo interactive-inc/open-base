@@ -303,6 +303,26 @@ export const companyRouteManifest = [
   },
   {
     method: "GET",
+    path: "/company/officers",
+    phase: "authenticated",
+    handler: {
+      kind: "module",
+      module: "@/routes/company.officers",
+      exportName: "GET",
+    },
+  },
+  {
+    method: "POST",
+    path: "/company/officers",
+    phase: "audited",
+    handler: {
+      kind: "module",
+      module: "@/routes/company.officers",
+      exportName: "POST",
+    },
+  },
+  {
+    method: "GET",
     path: "/company/employees",
     phase: "authenticated",
     handler: {

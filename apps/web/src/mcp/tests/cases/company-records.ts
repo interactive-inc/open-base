@@ -50,6 +50,38 @@ function listCase(tool: string, path: string) {
 export const companyRecordCases: ReadonlyArray<ToolCase> = [
   listCase("company_employees_list", "/company/employees"),
   saveCase("company_employees_save", "/company/employees", "employee", { personId: "person-1" }),
+  {
+    ...listCase("company_officers_list", "/company/officers"),
+    args: { organization_id: ids.organization, kind: "auditor", effective_on: "2026-11-01" },
+    query: { kind: "auditor", effective_on: "2026-11-01" },
+  },
+  (() => {
+    const officer = resource("officer", {
+      kind: "auditor",
+      holderType: "person",
+      personId: "person-1",
+      employeeId: null,
+      corporateName: null,
+      corporateNumber: null,
+      outside: true,
+      appointedOn: "2026-11-01",
+      appointmentResolutionId: null,
+      scheduledEndOn: null,
+      endedOn: null,
+      endReason: null,
+      endResolutionId: null,
+    })
+    const resources = [{ ...officer, revision: 2 }]
+    const corrections = [{ type: "officer", id: "officer-1", revision: 2, correctsRevision: 1 }]
+    return {
+      tool: "company_officers_save",
+      args: { ...command, reason: "Correct", resources, evidenceReferences: evidence, corrections },
+      method: "POST",
+      path: "/company/officers",
+      headers: commandHeaders,
+      body: { reason: "Correct", resources, evidenceReferences: evidence, corrections },
+    } satisfies ToolCase
+  })(),
   listCase("company_people_list", "/company/people"),
   saveCase("company_people_save", "/company/people", "person", { officialName: "Example Person" }),
   {

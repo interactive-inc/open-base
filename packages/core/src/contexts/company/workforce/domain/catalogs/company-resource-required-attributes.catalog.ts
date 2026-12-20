@@ -25,4 +25,5 @@ export const companyResourceRequiredAttributes = {
   "organizational-authority": ["employeeId", "scopeType", "authority"],
   "account-employee-link": ["accountId", "employeeId"],
   "personnel-action": ["actionType"],
+  officer: ["kind", "holderType", "appointedOn"],
 } as const satisfies Readonly<Record<CompanyResourceType, ReadonlyArray<string>>>

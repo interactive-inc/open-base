@@ -160,6 +160,7 @@ export class CompanyRevisionRepository {
           cause.message,
         ) ||
         /\bcompany_employment_authority_period_not_covered\b/.test(cause.message) ||
+        /\bcompany_officer_[a-z_]+\b/.test(cause.message) ||
         /\bcompany_workforce_(?:reference_not_found|owner_immutable|resource_is_in_use|period_conflict|reference_period_conflict)\b/.test(
           cause.message,
         ) ||

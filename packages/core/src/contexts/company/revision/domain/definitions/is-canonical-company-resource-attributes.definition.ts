@@ -1,6 +1,7 @@
 import { isCanonicalEmployeeText } from "@open-base/core/company/kernel/domain/definitions/is-canonical-employee-text.definition"
 import { isCompanyLocaleAndTimeZone } from "@open-base/core/company/kernel/domain/definitions/is-company-locale-and-time-zone.definition"
 import type { CompanyResourceType } from "@open-base/core/company/revision/domain/catalogs/company-resource-type.catalog"
+import { companyOfficerAttributesSchema } from "@open-base/core/company/kernel/domain/definitions/company-officer-attributes.definition"
 import { z } from "zod"
 
 const identifier = z.string().regex(/^\S{1,255}$/)
@@ -219,6 +220,7 @@ const resourceAttributeSchemas = {
     .strict(),
   "account-employee-link": z.object({ accountId: identifier, employeeId: identifier }).strict(),
   "personnel-action": z.object({ actionType: code }).strict(),
+  officer: companyOfficerAttributesSchema,
 } satisfies Readonly<Record<CompanyResourceType, z.ZodType>>
 
 /** Company resourceの種別ごとに閉じた属性契約だけを受理する。 */

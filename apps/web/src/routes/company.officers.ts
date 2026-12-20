@@ -1,0 +1,265 @@
+/** /company/officers */
+import { OfficerChangeRepository } from "@open-base/core/company/officer/infrastructure/repositories/officer-change.repository"
+import { CreateOfficerTerms } from "@open-base/core/company/officer/application/create-officer-terms"
+import { UpdateOfficerTerms } from "@open-base/core/company/officer/application/update-officer-terms"
+import { DeleteOfficerTerms } from "@open-base/core/company/officer/application/delete-officer-terms"
+import { openCompanyRevisions } from "@open-base/core/company/organization/interface/operations/open-company-revisions"
+import { openCompanyResources } from "@open-base/core/company/revision/interface/operations/open-company-resources"
+import { canReadCompanyResource } from "@/lib/company/operations/company-resource-read-permission"
+import { resolveCompanyRecordedAt } from "@/lib/company/request-environment/resolve-company-recorded-at"
+import {
+  CompanyResourceValidationError,
+  CompanySnapshotRevisionError,
+} from "@open-base/core/company/kernel/domain/errors"
+import {
+  COMPANY_OFFICER_END_REASONS,
+  COMPANY_OFFICER_KINDS,
+} from "@open-base/core/company/kernel/domain/definitions/company-officer-attributes.definition"
+import type { CompanyJsonObject } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import {
+  CompanyAccessDeniedError,
+  CompanyAuthenticationRequiredError,
+  CompanyBodyInvalidError,
+  CompanyCommandConflictError,
+  CompanyDatabaseUnavailableError,
+  CompanyEffectiveDateQueryConflictError,
+  CompanyHeadersInvalidError,
+  CompanyInvariantValidationError,
+  CompanyQueryInvalidError,
+  CompanyReadUnavailableError,
+  CompanyResourceConflictError,
+  CompanyResourceOrganizationMismatchError,
+  CompanyRevisionConflictError,
+  CompanyWriteUnavailableError,
+} from "@/lib/company/errors"
+import type { CompanyHttpEnvironment } from "@/lib/company/request-environment/company-request-environment"
+import { zValidator } from "@hono/zod-validator"
+import { createFactory } from "hono/factory"
+import { z } from "zod"
+
+const factory = createFactory<CompanyHttpEnvironment>()
+const identifier = z.string().regex(/^\S{1,255}$/)
+
+/**
+ * 役員等の任期を会社版か日付で読む。役員等は登記する事項のため、会社の閲覧資格だけで読める。人物の氏名は
+ * `/company/people` で従業員名簿の閲覧資格を持つ人だけが読む。
+ */
+// @authorization service
+export const GET = factory.createHandlers(
+  zValidator("header", z.object({ "x-company-organization-id": identifier }), (validation) => {
+    if (!validation.success) throw new CompanyHeadersInvalidError(validation.error)
+  }),
+  zValidator(
+    "query",
+    z.object({
+      id: z.union([identifier, z.array(identifier).max(100)]).optional(),
+      kind: z.enum(COMPANY_OFFICER_KINDS).optional(),
+      organization_revision: z
+        .string()
+        .regex(/^(0|[1-9]\d*)$/)
+        .transform(Number)
+        .pipe(z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER))
+        .optional(),
+      effective_on: z.string().date().optional(),
+      as_of: z.string().date().optional(),
+    }),
+    (validation) => {
+      if (!validation.success) throw new CompanyQueryInvalidError(validation.error)
+    },
+  ),
+  async (context) => {
+    const actor = context.var.companyActor
+    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
+    const database = context.env.DB
+    if (database === undefined) throw new CompanyDatabaseUnavailableError()
+    const organizationId = context.req.valid("header")["x-company-organization-id"]
+    const query = context.req.valid("query")
+    if (
+      query.effective_on !== undefined &&
+      query.as_of !== undefined &&
+      query.effective_on !== query.as_of
+    )
+      throw new CompanyEffectiveDateQueryConflictError()
+    const ids = query.id === undefined ? [] : Array.isArray(query.id) ? query.id : [query.id]
+    if (!ResourceRevisionValue.isIdentifier(organizationId) || new Set(ids).size !== ids.length)
+      throw new CompanyQueryInvalidError(new CompanyResourceValidationError("invalid_query"))
+    if (!actor.canAccessOrganization(organizationId) || !canReadCompanyResource(actor, "officer"))
+      throw new CompanyAccessDeniedError()
+    const effectiveOn = query.effective_on ?? query.as_of
+    const result = await openCompanyResources({ database }).findMany({
+      organizationId,
+      organizationRevision: query.organization_revision,
+      types: ["officer"],
+      ...(ids.length === 0 ? {} : { ids }),
+      ...(effectiveOn === undefined ? {} : { effectiveOn: restoreCalendarDate(effectiveOn) }),
+    })
+    if (!result.ok) {
+      if (result.cause instanceof CompanySnapshotRevisionError)
+        throw new CompanyQueryInvalidError(result.cause)
+      throw new CompanyReadUnavailableError(result.cause)
+    }
+    context.header("etag", `"${result.organizationRevision}"`)
+    return context.json(
+      {
+        organizationId,
+        organizationRevision: result.organizationRevision,
+        resources:
+          query.kind === undefined
+            ? result.resources
+            : result.resources.filter((resource) => resource.attributes.kind === query.kind),
+      },
+      200,
+    )
+  },
+)
+
+const date = z.string().date()
+
+/**
+ * 役員等の任期を登録、改訂（退任と訂正を含む）、取消する。`officer:write` を求め、会社版を `if-match`、
+ * 冪等キーを `idempotency-key` で受け取る。訂正は訂正する版と証拠を添える。
+ */
+// @authorization permission
+export const POST = factory.createHandlers(
+  zValidator(
+    "header",
+    z.object({
+      "x-company-organization-id": identifier,
+      "idempotency-key": identifier,
+      "if-match": z.string().regex(/^(?:W\/)?(?:"\d+"|\d+)$/),
+    }),
+    (validation) => {
+      if (!validation.success) throw new CompanyHeadersInvalidError(validation.error)
+    },
+  ),
+  zValidator(
+    "json",
+    z.object({
+      reason: z.string().trim().min(1).max(2_000),
+      evidenceReferences: z
+        .array(
+          z.strictObject({
+            context: z.string().trim().min(1).max(100),
+            kind: z.string().trim().min(1).max(100),
+            id: z.string().trim().min(1).max(512),
+            version: z.string().trim().min(1).max(255),
+          }),
+        )
+        .max(100)
+        .optional(),
+      corrections: z
+        .array(
+          z.strictObject({
+            type: z.literal("officer"),
+            id: identifier,
+            revision: z.number().int().min(2),
+            correctsRevision: z.number().int().min(1),
+          }),
+        )
+        .max(100)
+        .optional(),
+      resources: z
+        .array(
+          z.object({
+            organizationId: identifier,
+            type: z.literal("officer"),
+            id: identifier,
+            revision: z.number().int().min(1),
+            state: z.enum(["active", "void"]),
+            effectiveFrom: date,
+            effectiveTo: date.nullable(),
+            attributes: z
+              .object({
+                kind: z.enum(COMPANY_OFFICER_KINDS),
+                holderType: z.enum(["person", "corporation"]),
+                personId: identifier.nullable(),
+                employeeId: identifier.nullable(),
+                corporateName: z.string().trim().min(1).max(300).nullable(),
+                corporateNumber: z
+                  .string()
+                  .regex(/^\d{13}$/)
+                  .nullable(),
+                outside: z.boolean(),
+                appointedOn: date,
+                appointmentResolutionId: identifier.nullable(),
+                scheduledEndOn: date.nullable(),
+                endedOn: date.nullable(),
+                endReason: z.enum(COMPANY_OFFICER_END_REASONS).nullable(),
+                endResolutionId: identifier.nullable(),
+              })
+              .strict(),
+          }),
+        )
+        .min(1)
+        .max(100),
+    }),
+    (validation) => {
+      if (!validation.success) throw new CompanyBodyInvalidError(validation.error)
+    },
+  ),
+  async (context) => {
+    const actor = context.var.companyActor
+    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
+    const database = context.env.DB
+    if (database === undefined) throw new CompanyDatabaseUnavailableError()
+    const headers = context.req.valid("header")
+    const body = context.req.valid("json")
+    const organizationId = headers["x-company-organization-id"]
+    if (body.resources.some((resource) => resource.organizationId !== organizationId))
+      throw new CompanyResourceOrganizationMismatchError()
+    const applicationContext = {
+      actor,
+      repository: new OfficerChangeRepository({ append: openCompanyRevisions({ database }) }),
+    }
+    let operation: CreateOfficerTerms | UpdateOfficerTerms | DeleteOfficerTerms
+    if (
+      body.resources.every((resource) => resource.revision === 1 && resource.state === "active")
+    ) {
+      operation = new CreateOfficerTerms(applicationContext)
+    } else if (
+      body.resources.every((resource) => resource.revision > 1 && resource.state === "active")
+    ) {
+      operation = new UpdateOfficerTerms(applicationContext)
+    } else if (
+      body.resources.every((resource) => resource.revision > 1 && resource.state === "void")
+    ) {
+      operation = new DeleteOfficerTerms(applicationContext)
+    } else {
+      throw new CompanyInvariantValidationError("invalid_change")
+    }
+    const result = await operation.execute({
+      commandId: headers["idempotency-key"],
+      expectedRevision: Number(headers["if-match"].replace(/^W\//, "").replace(/^"|"$/g, "")),
+      reason: body.reason,
+      evidenceReferences: body.evidenceReferences,
+      corrections: body.corrections,
+      recordedAt: resolveCompanyRecordedAt(context.var.companyClock),
+      resources: body.resources.map((resource) => ({
+        ...resource,
+        effectiveFrom: restoreCalendarDate(resource.effectiveFrom),
+        effectiveTo:
+          resource.effectiveTo === null ? null : restoreCalendarDate(resource.effectiveTo),
+        attributes: resource.attributes as CompanyJsonObject,
+      })),
+    })
+    if (result.kind === "forbidden") throw new CompanyAccessDeniedError()
+    if (result.kind === "invalid")
+      throw new CompanyInvariantValidationError(result.error.code, result.error)
+    if (result.kind === "conflict")
+      throw new CompanyRevisionConflictError(`"${result.actualRevision}"`)
+    if (result.kind === "resource_conflict") throw new CompanyResourceConflictError()
+    if (result.kind === "command_conflict") throw new CompanyCommandConflictError()
+    if (result.kind === "unavailable") throw new CompanyWriteUnavailableError(result.cause)
+    context.header("etag", `"${result.organizationRevision}"`)
+    return context.json(
+      {
+        organizationId,
+        organizationRevision: result.organizationRevision,
+        replayed: result.replayed,
+      },
+      result.replayed ? 200 : 201,
+    )
+  },
+)

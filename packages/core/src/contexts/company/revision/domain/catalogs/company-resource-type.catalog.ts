@@ -23,6 +23,7 @@ export const companyResourceTypes = [
   "organizational-authority",
   "account-employee-link",
   "personnel-action",
+  "officer",
 ] as const
 
 export type CompanyResourceType = (typeof companyResourceTypes)[number]

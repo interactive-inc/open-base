@@ -46,6 +46,8 @@ export function toCompanyActorGrants(
   }
   // アカウントと従業員の紐付けはアカウント管理の資格として扱い、組織管理からは導出しない。
   if (isAdmin || hasPermission("account:manage")) permissions.push("account_link:write")
+  // 役員等の任期は登記する事項のため、組織管理や従業員の編集から導かず、専用の権限だけで開く。
+  if (isAdmin || hasPermission("officer:manage")) permissions.push("officer:write")
   if (hasPermission("grade:manage")) permissions.push("master:grade:write")
   if (hasPermission("position:manage")) permissions.push("master:position:write")
 

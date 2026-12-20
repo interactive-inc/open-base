@@ -367,6 +367,13 @@
       "breakpoints": true
     },
     {
+      "idx": 52,
+      "version": "6",
+      "when": 1700000052000,
+      "tag": "0053_company_officers",
+      "breakpoints": true
+    },
+    {
       "idx": 53,
       "version": "6",
       "when": 1700000053000,

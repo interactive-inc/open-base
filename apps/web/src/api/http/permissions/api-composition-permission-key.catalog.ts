@@ -26,6 +26,7 @@ export const API_COMPOSITION_PERMISSION_KEYS = [
   "grade:read:all",
   "grade:read:reports",
   "management_dashboard:view",
+  "officer:manage",
   "org:manage",
   "position:manage",
 ] as const

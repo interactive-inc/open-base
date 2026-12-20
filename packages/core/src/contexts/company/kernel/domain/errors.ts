@@ -8,6 +8,7 @@ export type CompanyResourceValidationCode =
   | "invalid_retirement_period"
   | "invalid_attributes"
   | "invalid_resource"
+  | "invalid_officer_term"
   | "unlinked_start_correction"
   | "invalid_organization"
   | "invalid_change"

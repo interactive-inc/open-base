@@ -135,6 +135,35 @@ export function registerCompanyRecordTools(server: McpServer) {
     },
   })
   registerCompanyResource(server, {
+    name: "company_officers",
+    path: "/company/officers",
+    label:
+      "Company officer terms (directors, auditors, accounting advisors, executive officers, accounting auditors)",
+    types: ["officer"],
+    query: {
+      kind: z
+        .enum([
+          "director",
+          "representative-director",
+          "auditor",
+          "accounting-advisor",
+          "executive-officer",
+          "representative-executive-officer",
+          "accounting-auditor",
+        ])
+        .optional(),
+    },
+    attributes:
+      "kind, holderType (person|corporation), personId (Company person, nullable for a corporation), employeeId (nullable), corporateName (nullable), corporateNumber (13 digits, nullable), outside (declared, director and auditor only), appointedOn, appointmentResolutionId (nullable), scheduledEndOn (nullable), endedOn (nullable), endReason (term-expired|resigned|dismissed|deceased|other, nullable), endResolutionId (nullable). effectiveFrom is the start, effectiveTo is the day after endedOn",
+    body: {
+      evidenceReferences: evidenceReferences.optional(),
+      corrections: z
+        .array(companyCorrection.extend({ type: z.literal("officer") }))
+        .max(100)
+        .optional(),
+    },
+  })
+  registerCompanyResource(server, {
     name: "company_definitions",
     path: "/company/definitions",
     label:

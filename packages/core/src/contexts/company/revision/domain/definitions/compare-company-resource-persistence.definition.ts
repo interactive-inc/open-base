@@ -23,6 +23,7 @@ const resourceOrder = [
   "collective-body-membership",
   "responsibility-assignment",
   "organizational-authority",
+  "officer",
   "account-employee-link",
   "personnel-action",
 ] as const

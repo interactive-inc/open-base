@@ -53,6 +53,7 @@ const expectedPermissions: ReadonlyArray<
 const unmappedTypes: ReadonlyArray<CompanyResourceType> = [
   "account-employee-link",
   "personnel-action",
+  "officer",
 ]
 const allPermissions: ReadonlyArray<CompanyPermissionKey> = [
   "org:write",
@@ -63,6 +64,7 @@ const allPermissions: ReadonlyArray<CompanyPermissionKey> = [
   "employee:write:basic",
   "employee:write:attributes",
   "account_link:write",
+  "officer:write",
 ]
 
 describe("canApplyOrganizationChange", () => {

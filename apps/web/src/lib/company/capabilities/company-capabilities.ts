@@ -16,6 +16,7 @@ export const COMPANY_CORE_CAPABILITIES = [
   "organizational-office",
   "organizational-authority",
   "office-assignment",
+  "officer",
   "person",
   "personnel-action",
   "position",

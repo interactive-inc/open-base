@@ -1,4 +1,4 @@
-/** Company が所有する会社・組織・雇用の権限。 */
+/** Company が所有する会社・組織・雇用・役員等の権限。 */
 export const COMPANY_PERMISSION_KEYS = [
   "org:read",
   "org:write",
@@ -11,6 +11,7 @@ export const COMPANY_PERMISSION_KEYS = [
   "employee:write:basic",
   "employee:write:attributes",
   "account_link:write",
+  "officer:write",
 ] as const
 
 export type CompanyPermissionKey = (typeof COMPANY_PERMISSION_KEYS)[number]

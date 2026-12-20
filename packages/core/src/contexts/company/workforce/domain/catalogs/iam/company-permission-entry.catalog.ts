@@ -82,4 +82,12 @@ export const COMPANY_PERMISSION_ENTRIES = [
     description:
       "ログインアカウントと従業員の対応を登録・変更・解除できます。他の会社情報の変更資格は含みません。",
   },
+  {
+    key: "officer:write",
+    category: "org",
+    appliesTo: "org",
+    name: "役員等の任期管理",
+    description:
+      "取締役、監査役、会計参与、執行役、会計監査人の任期を登録・変更・訂正・取消できます。他の会社情報の変更資格は含みません。",
+  },
 ] as const

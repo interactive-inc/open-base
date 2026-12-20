@@ -25,6 +25,7 @@ const fixtures: Readonly<Record<string, readonly string[]>> = {
     "database/schema/company/workforce/definition-resource-adoptions.sql",
     "database/schema/company/personnel/grade-award-archives.sql",
     "database/schema/company/organization/responsibility-source-adoptions.sql",
+    "database/schema/company/officer/officer-terms.sql",
   ],
   "system-attachment.sql": ["database/schema/system/attachment/system-attachment.sql"],
   "system-audit-disclosure.sql": ["database/schema/system/audit/system-audit-disclosure.sql"],

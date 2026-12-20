@@ -79,6 +79,7 @@ const routes: Readonly<Record<string, readonly string[]>> = {
     "external-identity-imports",
     "my-profile",
   ],
+  "company/officer": ["officers"],
   "talent/review": ["reviews"],
   "company/workforce": [
     "capabilities",

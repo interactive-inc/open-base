@@ -162,6 +162,13 @@ export const API_COMPOSITION_PERMISSION_ENTRIES = [
     reason: "company.dashboard.management.ts が判定する横断read model",
   },
   {
+    key: "officer:manage",
+    category: "org",
+    featureKey: null,
+    description: "取締役、監査役、会計参与、執行役、会計監査人の任期を管理する",
+    reason: "Companyが所有する役員等の任期",
+  },
+  {
     key: "org:manage",
     category: "org",
     featureKey: null,

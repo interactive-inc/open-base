@@ -33,6 +33,21 @@ export const companyRecordCommands: Readonly<Record<string, ApiCommand>> = {
     organization: "data",
     idempotencyKey: true,
   },
+  "officers list": {
+    summary: "役員等の任期の公開履歴",
+    method: "GET",
+    path: "/company/officers",
+    organization: "flag",
+    query: { ...companySnapshotQuery, kind: "kind" },
+  },
+  "officers save": {
+    summary: "役員等の任期を記録（登録、退任、訂正、取消）",
+    method: "POST",
+    path: "/company/officers",
+    data: "required",
+    organization: "data",
+    idempotencyKey: true,
+  },
   "employments list": {
     summary: "雇用の公開履歴",
     method: "GET",

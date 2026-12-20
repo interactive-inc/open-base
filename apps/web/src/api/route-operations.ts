@@ -140,6 +140,8 @@ export const routeOperations = {
   "GET /company/my-profile": "owner",
   "PUT /company/my-profile": "owner",
   "POST /company/notifications": "service",
+  "GET /company/officers": "service",
+  "POST /company/officers": "permission",
   "POST /company/organization-changes": "service",
   "GET /company/organization-profile": "permission",
   "PUT /company/organization-profile": "service",
