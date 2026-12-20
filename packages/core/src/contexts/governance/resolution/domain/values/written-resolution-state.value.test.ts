@@ -4,10 +4,10 @@ import { writtenResolutionState } from "@open-base/core/governance/resolution/do
 const proposal = {
   status: "proposed" as const,
   targets: [
-    { id: "t1", kind: "director" as const, office_assignment_id: "appointment:1" },
-    { id: "t2", kind: "director" as const, office_assignment_id: "appointment:2" },
+    { id: "t1", kind: "director" as const, officer_id: "officer:1" },
+    { id: "t2", kind: "director" as const, officer_id: "officer:2" },
   ],
-  auditors: [{ id: "a1", office_assignment_id: "appointment:3" }],
+  auditors: [{ id: "a1", officer_id: "officer:3" }],
 }
 const dateOf = (instant: string) =>
   new Date(Date.parse(instant) + 9 * 3_600_000).toISOString().slice(0, 10)

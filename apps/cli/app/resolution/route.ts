@@ -20,7 +20,9 @@ base resolution articles-save --data <articles.json> --idempotency-key <uuid>   
 base resolution inspections [--id <uuid> --status received|complied|refused --history true --offset <n> --limit <n>]
 base resolution inspection --data <inspection.json> --idempotency-key <uuid>           閲覧と謄写の請求と対応（拒むのは人のセッションだけ）
 
-出席する取締役と監査役はCompanyの役職の任期、株主は株主名簿の記載を指し、会議の日の版で固定します。確定した
+出席する取締役、監査役、会計参与はCompanyの役員等の任期（officer_id）、株主は株主名簿の記載を指し、会議の日の
+版で固定します。従業員でない社外取締役と社外監査役も任期で出席し、署名し、同意します。再任の日に同じ人の前の
+任期と後の任期を重ねて指すことはできません。確定した
 議事録は変えず、訂正は理由を付けた新しい下書きにします。取締役会の議事録は、出席した取締役と監査役の全員の
 検証できた署名がそろうまで確定しません。この基盤は署名も検証もしません。決議の省略は対象者の全員の同意で決議
 とし、最後の同意が届いた日時を決議の日時にします。決議が有効か、閲覧の請求を拒むかは判定しません。`

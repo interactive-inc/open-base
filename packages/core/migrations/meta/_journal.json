@@ -379,6 +379,13 @@
       "when": 1700000053000,
       "tag": "0054_whistleblowing_exclusions",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "6",
+      "when": 1700000054000,
+      "tag": "0055_resolution_officers",
+      "breakpoints": true
     }
   ]
 }

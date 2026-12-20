@@ -1,4 +1,5 @@
 import {
+  duplicateOfficerHolders,
   PROPOSER_REFERENCE_ID,
   storedWrittenResolutionSchema,
   writtenResolutionCommandSchema,
@@ -6,6 +7,10 @@ import {
   type StoredWrittenResolutionCommand,
   type WrittenResolutionCommand,
 } from "@open-base/core/governance/resolution/domain/resolution-command"
+import {
+  frozenMatchesReferences,
+  writtenReferences,
+} from "@open-base/core/governance/resolution/domain/resolution-references"
 import {
   writtenResolutionState,
   type StoredWrittenConsent,
@@ -19,6 +24,7 @@ export type WrittenResolutionFailure =
   | "resolution_written_declared"
   | "resolution_written_proposed_in_future"
   | "resolution_articles_not_provided"
+  | "resolution_officer_holder_duplicate"
 
 /** 記録した提案の版。 */
 export type WrittenResolutionVersion = Readonly<{
@@ -49,7 +55,8 @@ const content = (value: WrittenResolutionCommand | StoredWrittenResolutionComman
 /**
  * 決議の省略の提案の版。会議体は最初の版から変えず、取り下げた提案と、決議があったとみなされた提案には版を足さない。
  * 同意か異議が一つでも記録された提案は、内容を変えずに取り下げることだけを許す。提案した日は今日より後にしない。取締役会
- * の提案は、提案した日に有効な定款の定めが取締役会の決議の省略を定めていることを求め、その版を固定する。
+ * の提案は、提案した日に有効な定款の定めが取締役会の決議の省略を定めていることを求め、その版を固定する。対象者と監査役は
+ * 一人を一度だけ数え、再任の日に前と後の任期で同じ人を重ねると拒む。提案した人は対象者を兼ねてよい。
  */
 export class WrittenResolutionEntity {
   private constructor(readonly snapshot: Readonly<StoredWrittenResolutionCommand>) {
@@ -83,47 +90,17 @@ export class WrittenResolutionEntity {
       if (!context.articles?.board_written_resolution) return "resolution_articles_not_provided"
       articlesRevision = context.articles.revision
     }
+    if (!frozenMatchesReferences(writtenReferences(command), context.frozen))
+      throw new Error("frozen references do not match the targets")
+    if (duplicateOfficerHolders(context.frozen.officers, [PROPOSER_REFERENCE_ID]).length > 0)
+      return "resolution_officer_holder_duplicate"
     const next = storedWrittenResolutionSchema.parse({
       ...command,
       frozen: context.frozen,
       articles_revision: articlesRevision,
     })
-    if (!frozenMatches(next)) throw new Error("frozen references do not match the targets")
     return new WrittenResolutionEntity(Object.freeze(next))
   }
-}
-
-/** 固定した版が、提案した人、対象者、監査役とそれぞれ一つずつ対応するか。提案した人は識別子 `proposer` で持つ。 */
-function frozenMatches(proposal: StoredWrittenResolutionCommand) {
-  const officers = [
-    ...proposal.targets.flatMap((target) =>
-      target.kind === "director" ? [`${target.id}:${target.office_assignment_id}`] : [],
-    ),
-    ...proposal.auditors.map((auditor) => `${auditor.id}:${auditor.office_assignment_id}`),
-    ...(proposal.proposer.kind === "director"
-      ? [`${PROPOSER_REFERENCE_ID}:${proposal.proposer.office_assignment_id}`]
-      : []),
-  ]
-  const shareholders = [
-    ...proposal.targets.flatMap((target) =>
-      target.kind === "shareholder" ? [`${target.id}:${target.shareholder_id}`] : [],
-    ),
-    ...(proposal.proposer.kind === "shareholder"
-      ? [`${PROPOSER_REFERENCE_ID}:${proposal.proposer.shareholder_id}`]
-      : []),
-  ]
-  const same = (left: string[], right: string[]) =>
-    JSON.stringify([...left].sort()) === JSON.stringify([...right].sort())
-  return (
-    same(
-      officers,
-      proposal.frozen.officers.map((item) => `${item.attendee_id}:${item.office_assignment_id}`),
-    ) &&
-    same(
-      shareholders,
-      proposal.frozen.shareholders.map((item) => `${item.attendee_id}:${item.shareholder_id}`),
-    )
-  )
 }
 
 /** 保存した版から、受け取った内容だけを取り出す。 */

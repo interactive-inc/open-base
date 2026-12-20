@@ -2,6 +2,7 @@ import { expect, test } from "vitest"
 import { MeetingEntity } from "@open-base/core/governance/resolution/domain/entities/meeting.entity"
 import {
   frozenOf,
+  frozenOfficerOf,
   meetingOf,
   meetingVersionOf,
   nextId,
@@ -77,4 +78,65 @@ test("場所かオンラインの方法、出席者の中の議長、株主だ�
     ],
   })
   expect(() => MeetingEntity.change(null, proxy, { today, frozen: frozenOf(proxy) })).toThrow()
+})
+
+test("従業員でない社外取締役と社外監査役、法人の会計参与を任期で出席させ、区分と社外の旨を固定する", () => {
+  const meeting = meetingOf({
+    attendees: [
+      { id: nextId(), kind: "director", officer_id: "officer-outside", method: "online" },
+      { id: nextId(), kind: "auditor", officer_id: "officer-auditor", method: "in_person" },
+      {
+        id: nextId(),
+        kind: "accounting_advisor",
+        officer_id: "officer-advisor",
+        member_name: "Example Member",
+        method: "in_person",
+      },
+    ],
+  })
+  const [director, auditor, advisor] = meeting.attendees
+  const frozen = {
+    officers: [
+      { ...frozenOfficerOf(director!.id, "officer-outside", "director"), outside: true },
+      { ...frozenOfficerOf(auditor!.id, "officer-auditor", "auditor"), outside: true },
+      {
+        ...frozenOfficerOf(advisor!.id, "officer-advisor", "accounting_advisor"),
+        holder_type: "corporation" as const,
+        person_id: null,
+      },
+    ],
+    shareholders: [],
+  }
+  const saved = MeetingEntity.change(null, meeting, { today, frozen })
+  expect(saved).toBeInstanceOf(MeetingEntity)
+  if (typeof saved === "string") return
+  expect(saved.snapshot.frozen.officers.map((officer) => [officer.kind, officer.outside])).toEqual([
+    ["director", true],
+    ["auditor", true],
+    ["accounting_advisor", false],
+  ])
+  expect(saved.snapshot.frozen.officers.every((officer) => officer.employee_id === null)).toBe(true)
+})
+
+test("再任の日に前の任期と後の任期で同じ人を出席させると、二度数えずに拒む", () => {
+  const meeting = meetingOf({
+    attendees: [
+      { id: nextId(), kind: "director", officer_id: "officer-ending", method: "in_person" },
+      { id: nextId(), kind: "director", officer_id: "officer-starting", method: "in_person" },
+    ],
+  })
+  const holders = { "officer-ending": "person-same", "officer-starting": "person-same" }
+  expect(
+    MeetingEntity.change(null, meeting, { today, frozen: frozenOf(meeting, 1, holders) }),
+  ).toBe("resolution_officer_holder_duplicate")
+})
+
+test("任期の区分が出席者の区分と違う固定は合成側の誤りとして例外にする", () => {
+  const meeting = meetingOf()
+  const frozen = frozenOf(meeting)
+  const wrong = {
+    ...frozen,
+    officers: frozen.officers.map((officer) => ({ ...officer, kind: "auditor" as const })),
+  }
+  expect(() => MeetingEntity.change(null, meeting, { today, frozen: wrong })).toThrow()
 })

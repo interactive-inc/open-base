@@ -36,7 +36,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と株主総会と取締役会の参照と記録の権限を検査し、決議の省略の提案の版を、対象者と監査役と提案した人を提案した日の版で固定して足し、取締役会の提案は提案した日に有効な定款の定めを求め、意思表示が記録された提案は取り下げだけを許す
+// @authorization permission - 在籍と株主総会と取締役会の参照と記録の権限を検査し、決議の省略の提案の版を、対象者と監査役と提案した人をCompanyの取締役と監査役の任期の提案した日の版で固定して足し、対象者と監査役の同じ人物を二度数えず、取締役会の提案は提案した日に有効な定款の定めを求め、意思表示が記録された提案は取り下げだけを許す
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", writtenResolutionCommandSchema),

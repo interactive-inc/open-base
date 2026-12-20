@@ -28,7 +28,7 @@ export function registerResolutionTools(server: McpServer) {
     apiRequest(target, { method: "POST", json, idempotencyKey })
   server.tool(
     "resolution_meetings",
-    "List the latest version of shareholders' meetings and board meetings with date, place or online method, chair, attendees with their frozen office or register versions and agenda. Filter by body and status. Reads record the IDs and revisions in the audit.",
+    "List the latest version of shareholders' meetings and board meetings with date, place or online method, chair, attendees with their frozen officer term or register versions (kind, outside flag, representative director term) and agenda. Filter by body and status. Reads record the IDs and revisions in the audit.",
     {
       body: z.enum(MEETING_BODIES).optional(),
       status: z.enum(MEETING_STATUSES).optional(),
@@ -47,7 +47,7 @@ export function registerResolutionTools(server: McpServer) {
   )
   server.tool(
     "resolution_meeting_save",
-    "Record a shareholders' or board meeting or a new version only with explicit user intent: body (fixed), date and times, place or online method, chair, attendees and agenda, and status scheduled, held or cancelled. Directors and auditors point to Company office assignments and shareholders to register entries; their versions on the meeting date are frozen. Shareholder attendees need the shareholder register feature and its read permission. Cancelled meetings take no versions and held meetings never go back. Notice, quorum and validity are not judged. Retry with the same body and key.",
+    "Record a shareholders' or board meeting or a new version only with explicit user intent: body (fixed), date and times, place or online method, chair, attendees and agenda, and status scheduled, held or cancelled. Directors, auditors and accounting advisors point to Company officer terms (officer_id; outside directors and auditors need not be employees) and shareholders to register entries; their versions on the meeting date are frozen with the officer kind and outside flag. A representative director attends on their director term. One person attends once: on a re-election day do not list both the ending and the new term. Shareholder attendees need the shareholder register feature and its read permission. Cancelled meetings take no versions and held meetings never go back. Notice, quorum and validity are not judged. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: meetingCommandSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
@@ -112,7 +112,7 @@ export function registerResolutionTools(server: McpServer) {
   )
   server.tool(
     "resolution_written_save",
-    "Record a written resolution proposal or a new version only with explicit user intent: body (fixed), proposed date, proposer, subject and content, targets (directors for the board, shareholders for shareholders) and auditors for the board; their versions on the proposed date are frozen. A board proposal needs articles of incorporation that allow it on the proposed date. Once any consent is recorded only withdrawing without changes is allowed. Retry with the same body and key.",
+    "Record a written resolution proposal or a new version only with explicit user intent: body (fixed), proposed date, proposer, subject and content, targets (directors for the board, shareholders for shareholders) and auditors for the board, directors and auditors by Company officer term (officer_id); their versions on the proposed date are frozen and one person counts once even on a re-election day. A board proposal needs articles of incorporation that allow it on the proposed date. Once any consent is recorded only withdrawing without changes is allowed. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: writtenResolutionCommandSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>

@@ -98,3 +98,17 @@ export const resolutionInspectionRevisions = sqliteTable(
     unique().on(t.actorAccountId, t.idempotencyKey),
   ],
 )
+
+/**
+ * 0055で移した、Companyの役職の任期を指していた記録。元の表の名前と行の順とともに元の列のまま持ち、更新と削除を拒む。
+ * 役員等の任期に対応させる手がかりが無いので書き換えず、読み取りの操作も持たない。
+ */
+export const resolutionLegacyRevisions = sqliteTable(
+  "resolution_legacy_revisions",
+  {
+    sourceTable: text("source_table").notNull(),
+    ...revisionColumns(),
+    sourceRowid: integer("source_rowid").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.sourceTable, t.recordId, t.revision] })],
+)

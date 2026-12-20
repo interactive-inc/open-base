@@ -48,21 +48,17 @@ async function setup(permissions = everything, features = "resolution,shareholde
     return (await response.json()) as T
   }
 
-  // 取締役二人と監査役一人の役職の任期を、2026年4月1日からCompanyに置く。
-  const root = await db
+  // 役員等の任期を、2026年4月1日からCompanyに置く。取締役の一人は従業員を兼ねて代表取締役の任期も持ち、もう一人の
+  // 取締役と監査役は従業員でない社外の人。会計参与は法人。再任する取締役は、定時株主総会の日（2026年6月25日）に前の任期
+  // が終わり、同じ日に後の任期が始まる。
+  const employee = fixture.people[0]!.employeeId
+  const employeePerson = await db
     .prepare(
-      "SELECT organization_unit_id AS id FROM company_organization_unit_period_versions WHERE kind = 'COMPANY' LIMIT 1",
+      "SELECT json_extract(attributes_json, '$.personId') AS id FROM company_resource_heads WHERE resource_type = 'employee' AND resource_id = ?",
     )
-    .first<{ id: string }>()
-  if (root === null) throw new Error("root unit missing")
-  const employmentOf = async (employeeId: string) => {
-    const row = await db
-      .prepare("SELECT id FROM company_employments WHERE employee_id = ?")
-      .bind(employeeId)
-      .first<{ id: string }>()
-    if (row === null) throw new Error("employment missing")
-    return row.id
-  }
+    .bind(employee)
+    .first<{ id: string | null }>()
+  if (!employeePerson?.id) throw new Error("employee person missing")
   const common = {
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     revision: 1,
@@ -70,70 +66,100 @@ async function setup(permissions = everything, features = "resolution,shareholde
     effectiveFrom: restoreCalendarDate("2026-04-01"),
     effectiveTo: null,
   }
-  const offices = [
-    { id: "director-1", position: "position:director", name: "Representative Director" },
-    { id: "director-2", position: "position:director", name: "Director" },
-    { id: "auditor-1", position: "position:auditor", name: "Auditor" },
-  ]
+  const person = (id: string): ResourceRevisionInput => ({
+    ...common,
+    type: "person",
+    id,
+    effectiveFrom: restoreCalendarDate("2020-01-01"),
+    attributes: { officialName: "Example Officer" },
+  })
+  const term = (
+    id: string,
+    attributes: Json,
+    period: { from?: string; endedOn?: string } = {},
+  ): ResourceRevisionInput => ({
+    ...common,
+    type: "officer",
+    id,
+    effectiveFrom: restoreCalendarDate(period.from ?? "2026-04-01"),
+    effectiveTo:
+      period.endedOn === undefined
+        ? null
+        : restoreCalendarDate(
+            new Date(Date.parse(`${period.endedOn}T00:00:00Z`) + 86_400_000)
+              .toISOString()
+              .slice(0, 10),
+          ),
+    attributes: {
+      kind: "director",
+      holderType: "person",
+      personId: null,
+      employeeId: null,
+      corporateName: null,
+      corporateNumber: null,
+      outside: false,
+      appointedOn: period.from ?? "2026-04-01",
+      appointmentResolutionId: null,
+      scheduledEndOn: null,
+      endedOn: period.endedOn ?? null,
+      endReason: period.endedOn === undefined ? null : "term-expired",
+      endResolutionId: null,
+      ...attributes,
+    },
+  })
   await company.writeRevision([
-    {
-      ...common,
-      type: "position",
-      id: "position:director",
-      attributes: { code: "DIRECTOR", officialName: "Director" },
-    },
-    {
-      ...common,
-      type: "position",
-      id: "position:auditor",
-      attributes: { code: "AUDITOR", officialName: "Auditor" },
-    },
-    ...offices.map((office) => ({
-      ...common,
-      type: "organizational-office" as const,
-      id: `office:${office.id}`,
-      attributes: {
-        code: office.id.toUpperCase().replace("-", "_"),
-        officialName: office.name,
-        organizationUnitId: root.id,
-        positionId: office.position,
+    person("person:outside-director"),
+    person("person:outside-auditor"),
+    person("person:reelected"),
+  ])
+  await company.writeRevision([
+    term("officer:director-1", { personId: employeePerson.id, employeeId: employee }),
+    term("officer:representative-1", {
+      kind: "representative-director",
+      personId: employeePerson.id,
+      employeeId: employee,
+    }),
+    term("officer:director-2", { personId: "person:outside-director", outside: true }),
+    term("officer:auditor-1", {
+      kind: "auditor",
+      personId: "person:outside-auditor",
+      outside: true,
+    }),
+    term("officer:advisor-1", {
+      kind: "accounting-advisor",
+      holderType: "corporation",
+      corporateName: "Example Tax Corporation",
+      corporateNumber: "9999999999990",
+    }),
+    term(
+      "officer:reelected-ending",
+      { personId: "person:reelected" },
+      {
+        from: "2024-06-25",
+        endedOn: "2026-06-25",
       },
-    })),
-    ...(await Promise.all(
-      offices.map(async (office, index) => {
-        const employeeId = fixture.people[index]!.employeeId
-        return {
-          ...common,
-          type: "office-assignment" as const,
-          id: `appointment:${office.id}`,
-          attributes: {
-            employeeId,
-            employmentId: await employmentOf(employeeId),
-            organizationalOfficeId: `office:${office.id}`,
-          },
-        }
-      }),
-    )),
+    ),
+    term("officer:reelected-starting", { personId: "person:reelected" }, { from: "2026-06-25" }),
   ])
 
-  /** 取締役会の出席者。取締役二人と監査役一人。 */
+  /** 取締役会の出席者。従業員を兼ねる代表取締役、社外取締役、社外監査役。 */
   const board = () => [
     {
       id: crypto.randomUUID(),
       kind: "director",
-      office_assignment_id: "appointment:director-1",
+      officer_id: "officer:director-1",
       method: "in_person",
     },
     {
       id: crypto.randomUUID(),
       kind: "director",
-      office_assignment_id: "appointment:director-2",
+      officer_id: "officer:director-2",
       method: "online",
     },
     {
       id: crypto.randomUUID(),
       kind: "auditor",
-      office_assignment_id: "appointment:auditor-1",
+      officer_id: "officer:auditor-1",
       method: "in_person",
     },
   ]
@@ -344,7 +370,7 @@ test("参照の権限が無ければ記録の権限があっても拒否し、�
   })
 })
 
-test("出席する取締役と監査役と株主は会議の日の版を固定し、後の版の変更で固定した版は変わらない", async () => {
+test("出席する取締役、監査役、株主は会議の日の任期と記載の版を区分と社外の旨とともに固定し、後の版の変更で固定した版は変わらない", async () => {
   const api = await setup()
   const { ok, failure, board, meetingOf, shareholder, company } = api
   const holder = await shareholder()
@@ -360,7 +386,7 @@ test("出席する取締役と監査役と株主は会議の日の版を固定�
   ]
   const meeting = meetingOf({ body: "shareholders", attendees })
   expect(await ok(meetings, meeting)).toEqual({ id: meeting.id, revision: 1 })
-  // 会議の後に記載と職位の名前を改めても、固定した版は会議の日の版のまま。
+  // 会議の後に記載と任期を改めても、固定した版は会議の日の版のまま。
   await ok("governance/shareholders", {
     ...holder,
     expected_revision: 1,
@@ -368,50 +394,67 @@ test("出席する取締役と監査役と株主は会議の日の版を固定�
     effective_on: "2026-07-01",
     reason: "Renamed",
   })
-  const revision = await api.db
-    .prepare(
-      `SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
-    )
-    .first<number>("revision")
-  await company.writeRevision([
-    {
-      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
-      type: "organizational-office",
-      id: "office:director-2",
-      revision: 2,
-      state: "active",
-      effectiveFrom: restoreCalendarDate("2026-04-01"),
-      effectiveTo: null,
-      attributes: {
-        code: "DIRECTOR_2",
-        officialName: "Senior Director",
-        organizationUnitId: (await api.db
-          .prepare(
-            "SELECT organization_unit_id AS id FROM company_organization_unit_period_versions WHERE kind = 'COMPANY' LIMIT 1",
-          )
-          .first<{ id: string }>())!.id,
-        positionId: "position:director",
-      },
-    },
-  ])
-  expect(revision).not.toBeNull()
   const before = await ok<{
     meeting: Json & { frozen: { officers: Json[]; shareholders: Json[] } }
   }>(`${meetings}/${meeting.id}`)
   expect(before.meeting.frozen.shareholders).toEqual([
     { attendee_id: attendees[3]!.id, shareholder_id: holder.id, shareholder_revision: 1 },
   ])
-  expect(before.meeting.frozen.officers.map((officer) => officer.office_name)).toEqual([
-    "Representative Director",
-    "Director",
-    "Auditor",
+  expect(before.meeting.frozen.officers).toEqual([
+    expect.objectContaining({
+      officer_id: "officer:director-1",
+      officer_revision: 1,
+      kind: "director",
+      employee_id: api.fixture.people[0]!.employeeId,
+      outside: false,
+      representative: { officer_id: "officer:representative-1", officer_revision: 1 },
+    }),
+    expect.objectContaining({
+      officer_id: "officer:director-2",
+      kind: "director",
+      person_id: "person:outside-director",
+      employee_id: null,
+      outside: true,
+      representative: null,
+    }),
+    expect.objectContaining({
+      officer_id: "officer:auditor-1",
+      kind: "auditor",
+      employee_id: null,
+      outside: true,
+      representative: null,
+    }),
   ])
-  expect(before.meeting.frozen.officers[2]).toMatchObject({
-    office_assignment_id: "appointment:auditor-1",
-    office_assignment_revision: 1,
-    position_name: "Auditor",
-    employee_id: api.fixture.people[2]!.employeeId,
-  })
+  await company.writeRevision([
+    {
+      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      type: "officer",
+      id: "officer:director-2",
+      revision: 2,
+      state: "active",
+      effectiveFrom: restoreCalendarDate("2026-04-01"),
+      effectiveTo: null,
+      attributes: {
+        kind: "director",
+        holderType: "person",
+        personId: "person:outside-director",
+        employeeId: null,
+        corporateName: null,
+        corporateNumber: null,
+        outside: true,
+        appointedOn: "2026-04-01",
+        appointmentResolutionId: null,
+        scheduledEndOn: "2028-06-30",
+        endedOn: null,
+        endReason: null,
+        endResolutionId: null,
+      },
+    },
+  ])
+  const unchanged = await ok<{
+    meeting: Json & { frozen: { officers: Json[] } }
+  }>(`${meetings}/${meeting.id}`)
+  expect(unchanged.meeting.frozen.officers[1]).toMatchObject({ officer_revision: 1 })
   // 次の版は、その時のCompanyの版で同じ会議の日の任期を読み直す。
   expect(await ok(meetings, { ...meeting, expected_revision: 1, reason: "Corrected" })).toEqual({
     id: meeting.id,
@@ -420,15 +463,12 @@ test("出席する取締役と監査役と株主は会議の日の版を固定�
   const after = await ok<{
     meeting: Json & { frozen: { officers: Json[]; shareholders: Json[] } }
   }>(`${meetings}/${meeting.id}`)
-  expect(after.meeting.frozen.officers[1]).toMatchObject({
-    office_name: "Senior Director",
-    office_revision: 2,
-  })
+  expect(after.meeting.frozen.officers[1]).toMatchObject({ officer_revision: 2 })
   expect(after.meeting.frozen.shareholders[0]).toMatchObject({ shareholder_revision: 1 })
   // 会議の日に任期の無い役員と、記載の無い株主は指せない。
   expect(await failure(meetings, meetingOf({ held_on: "2026-03-31" }))).toEqual({
     status: 404,
-    message: "resolution_office_assignment_not_found",
+    message: "resolution_officer_not_found",
   })
   expect(
     await failure(
@@ -507,6 +547,7 @@ test("取締役会の議事録は、出席した取締役と監査役の全員�
     message: "resolution_minutes_signatures_missing",
   })
   const signatures = `${meetings}/${meeting.id}/signatures`
+  // 二人目の取締役と監査役は従業員でない社外の人で、役員等の任期で署名する。
   const [director1, director2, auditor] = meeting.attendees
   expect(
     await failure(
@@ -676,14 +717,14 @@ test("取締役会の決議の省略は定款の定めを求め、全員の同�
     expected_revision: 0,
     body: "board",
     proposed_on: "2026-07-01",
-    proposer: { kind: "director", office_assignment_id: "appointment:director-1" },
+    proposer: { kind: "director", officer_id: "officer:director-1" },
     subject: "Open a branch office",
     content: "Open a branch office in Example City.",
     targets: [
-      { id: crypto.randomUUID(), kind: "director", office_assignment_id: "appointment:director-1" },
-      { id: crypto.randomUUID(), kind: "director", office_assignment_id: "appointment:director-2" },
+      { id: crypto.randomUUID(), kind: "director", officer_id: "officer:director-1" },
+      { id: crypto.randomUUID(), kind: "director", officer_id: "officer:director-2" },
     ],
-    auditors: [{ id: crypto.randomUUID(), office_assignment_id: "appointment:auditor-1" }],
+    auditors: [{ id: crypto.randomUUID(), officer_id: "officer:auditor-1" }],
     status: "proposed",
     reason: "Proposed by the representative director",
   }
@@ -783,14 +824,14 @@ test("監査役の異議があれば決議にせず、意思表示のある提�
     expected_revision: 0,
     body: "board",
     proposed_on: "2026-07-01",
-    proposer: { kind: "director", office_assignment_id: "appointment:director-1" },
+    proposer: { kind: "director", officer_id: "officer:director-1" },
     subject: "Borrow funds",
     content: "Borrow funds from a bank.",
     targets: [
-      { id: crypto.randomUUID(), kind: "director", office_assignment_id: "appointment:director-1" },
-      { id: crypto.randomUUID(), kind: "director", office_assignment_id: "appointment:director-2" },
+      { id: crypto.randomUUID(), kind: "director", officer_id: "officer:director-1" },
+      { id: crypto.randomUUID(), kind: "director", officer_id: "officer:director-2" },
     ],
-    auditors: [{ id: crypto.randomUUID(), office_assignment_id: "appointment:auditor-1" }],
+    auditors: [{ id: crypto.randomUUID(), officer_id: "officer:auditor-1" }],
     status: "proposed",
     reason: "Proposed",
   }
@@ -951,4 +992,206 @@ test("閲覧と謄写の請求は記録された対象にだけ受け付け、�
     .run()
   const hidden = await ok<{ data: Json[] }>(inspections)
   expect(hidden.data[0]!.requester).toEqual({ type: "creditor", name: null })
+})
+
+test("再任の日は前と後の任期が並ぶが、同じ人を二度出席させず、どちらか一方の任期で出席させる", async () => {
+  const { ok, failure, meetingOf, db } = await setup()
+  const reelected = (officerId: string) => ({
+    id: crypto.randomUUID(),
+    kind: "director",
+    officer_id: officerId,
+    method: "in_person",
+  })
+  const both = meetingOf({
+    attendees: [reelected("officer:reelected-ending"), reelected("officer:reelected-starting")],
+  })
+  expect(await failure(meetings, both)).toEqual({
+    status: 409,
+    message: "resolution_officer_holder_duplicate",
+  })
+  expect(
+    await ok(meetings, meetingOf({ attendees: [reelected("officer:reelected-ending")] })),
+  ).toMatchObject({ revision: 1 })
+  const starting = meetingOf({ attendees: [reelected("officer:reelected-starting")] })
+  await ok(meetings, starting)
+  // 前の任期は退任の日の翌日から含まず、後の任期は就任の日の前日に含まない。
+  expect(
+    await failure(
+      meetings,
+      meetingOf({
+        held_on: "2026-06-26",
+        attendees: [reelected("officer:reelected-ending")],
+      }),
+    ),
+  ).toEqual({ status: 404, message: "resolution_officer_not_found" })
+  expect(
+    await failure(
+      meetings,
+      meetingOf({
+        held_on: "2026-06-24",
+        attendees: [reelected("officer:reelected-starting")],
+      }),
+    ),
+  ).toEqual({ status: 404, message: "resolution_officer_not_found" })
+  // 合成を通らずに同じ人物を二度固定する行は、triggerが拒む。
+  const stored = await db
+    .prepare("SELECT snapshot_json FROM resolution_meeting_revisions WHERE record_id = ?")
+    .bind(starting.id)
+    .first<{ snapshot_json: string }>()
+  const snapshot = JSON.parse(stored!.snapshot_json) as {
+    attendees: Json[]
+    frozen: { officers: Json[] }
+  }
+  const second = {
+    ...snapshot.attendees[0]!,
+    id: crypto.randomUUID(),
+    officer_id: "officer:reelected-ending",
+  }
+  const forged = {
+    ...snapshot,
+    id: crypto.randomUUID(),
+    attendees: [...snapshot.attendees, second],
+    frozen: {
+      ...snapshot.frozen,
+      officers: [
+        ...snapshot.frozen.officers,
+        {
+          ...snapshot.frozen.officers[0]!,
+          attendee_id: second.id,
+          officer_id: "officer:reelected-ending",
+        },
+      ],
+    },
+    chair_attendee_id: null,
+  }
+  await expect(
+    db
+      .prepare(
+        "INSERT INTO resolution_meeting_revisions (record_id, revision, actor_account_id, request_id, idempotency_key, recorded_at, snapshot_json) SELECT ?, 1, actor_account_id, 'forged', ?, recorded_at, ? FROM resolution_meeting_revisions WHERE record_id = ?",
+      )
+      .bind(forged.id, crypto.randomUUID(), JSON.stringify(forged), starting.id)
+      .run(),
+  ).rejects.toThrow(/resolution_meeting_frozen_invalid/)
+})
+
+test("取締役は取締役の任期、監査役は監査役の任期を指し、代表取締役の任期では出席させず、法人の会計参与は署名を求めない", async () => {
+  const { ok, failure, meetingOf, minutesOf, signatureOf } = await setup()
+  const attendee = (kind: string, officerId: string, extra: Json = {}) => ({
+    id: crypto.randomUUID(),
+    kind,
+    officer_id: officerId,
+    method: "in_person",
+    ...extra,
+  })
+  expect(
+    await failure(
+      meetings,
+      meetingOf({ attendees: [attendee("director", "officer:representative-1")] }),
+    ),
+  ).toEqual({ status: 409, message: "resolution_officer_kind_mismatch" })
+  expect(
+    await failure(meetings, meetingOf({ attendees: [attendee("auditor", "officer:director-2")] })),
+  ).toEqual({ status: 409, message: "resolution_officer_kind_mismatch" })
+  const director = attendee("director", "officer:director-2")
+  const advisor = attendee("accounting_advisor", "officer:advisor-1", {
+    member_name: "Example Member",
+  })
+  const meeting = meetingOf({ attendees: [director, advisor] })
+  await ok(meetings, meeting)
+  const detail = await ok<{ meeting: { frozen: { officers: Json[] } } }>(
+    `${meetings}/${meeting.id}`,
+  )
+  expect(detail.meeting.frozen.officers[1]).toMatchObject({
+    kind: "accounting_advisor",
+    holder_type: "corporation",
+    person_id: null,
+    outside: false,
+  })
+  for (const index of meeting.agenda.keys())
+    await ok(`${meetings}/${meeting.id}/resolutions`, {
+      agenda_item_id: meeting.agenda[index]!.id,
+      meeting_id: meeting.id,
+      expected_revision: 0,
+      result: meeting.agenda[index]!.kind === "report" ? "reported" : "adopted",
+      votes: null,
+      special_interest_attendee_ids: [],
+      summary: null,
+      reason: "Recorded",
+    })
+  const minutes = `${meetings}/${meeting.id}/minutes`
+  await ok(minutes, minutesOf(meeting))
+  expect(
+    await failure(`${meetings}/${meeting.id}/signatures`, signatureOf(meeting, advisor.id, 1)),
+  ).toEqual({ status: 409, message: "resolution_signer_not_attendee" })
+  await ok(`${meetings}/${meeting.id}/signatures`, signatureOf(meeting, director.id, 1))
+  expect(
+    await ok(minutes, { ...minutesOf(meeting), expected_revision: 1, status: "confirmed" }),
+  ).toEqual({ id: meeting.id, revision: 2 })
+})
+
+test("決議の省略は従業員でない社外取締役の同意を数え、再任の日の二つの任期を一人として拒む", async () => {
+  const { ok, failure } = await setup()
+  await ok(articles, {
+    expected_revision: 0,
+    board_written_resolution: true,
+    effective_on: "2026-04-01",
+    article_reference: "Article 25",
+    document: null,
+    reason: "Amended",
+  })
+  const proposalOf = (targets: Json[], proposedOn = "2026-06-25") => ({
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    body: "board",
+    proposed_on: proposedOn,
+    proposer: { kind: "director", officer_id: "officer:director-1" },
+    subject: "Open a branch office",
+    content: "Open a branch office in Example City.",
+    targets,
+    auditors: [{ id: crypto.randomUUID(), officer_id: "officer:auditor-1" }],
+    status: "proposed",
+    reason: "Proposed",
+  })
+  const director = (officerId: string) => ({
+    id: crypto.randomUUID(),
+    kind: "director",
+    officer_id: officerId,
+  })
+  expect(
+    await failure(
+      written,
+      proposalOf([director("officer:reelected-ending"), director("officer:reelected-starting")]),
+    ),
+  ).toEqual({ status: 409, message: "resolution_officer_holder_duplicate" })
+  const outside = director("officer:director-2")
+  const proposal = proposalOf([director("officer:director-1"), outside])
+  await ok(written, proposal)
+  const stored = await ok<{ proposal: { frozen: { officers: Json[] } } }>(
+    `${written}/${proposal.id}`,
+  )
+  expect(stored.proposal.frozen.officers).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ attendee_id: outside.id, outside: true, employee_id: null }),
+      expect.objectContaining({ kind: "auditor", outside: true, employee_id: null }),
+    ]),
+  )
+  const consent = (targetId: string, declaredAt: string) => ({
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    written_resolution_id: proposal.id,
+    proposal_revision: 1,
+    target_id: targetId,
+    kind: "consent",
+    declared_at: declaredAt,
+    form: "electronic",
+    document: null,
+    note: null,
+  })
+  await ok(
+    `${written}/${proposal.id}/consents`,
+    consent(proposal.targets[0]!.id as string, "2026-06-25T10:00:00+09:00"),
+  )
+  await ok(`${written}/${proposal.id}/consents`, consent(outside.id, "2026-06-25T15:00:00+09:00"))
+  const detail = await ok<{ state: Json }>(`${written}/${proposal.id}`)
+  expect(detail.state).toMatchObject({ status: "resolved" })
 })

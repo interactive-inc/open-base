@@ -59,8 +59,8 @@ test("出席する取締役と監査役と株主を会議の日の版で固定�
       references: {
         officers: command.attendees.slice(0, 3).map((attendee) => ({
           attendee_id: attendee.id,
-          office_assignment_id:
-            "office_assignment_id" in attendee ? attendee.office_assignment_id : "",
+          officer_id: "officer_id" in attendee ? attendee.officer_id : "",
+          kind: attendee.kind,
         })),
         shareholders: [
           {
@@ -78,9 +78,9 @@ test("出席する取締役と監査役と株主を会議の日の版で固定�
 test("固定できない相手は保存せずに理由を返し、再送は保存済みの版を返す", async () => {
   const command = meetingOf()
   const store = meetings()
-  const missing: ResolutionFreeze = async () => "resolution_office_assignment_not_found"
+  const missing: ResolutionFreeze = async () => "resolution_officer_not_found"
   expect(await saveMeeting({ meetings: store }, command, "key", { today, freeze: missing })).toBe(
-    "resolution_office_assignment_not_found",
+    "resolution_officer_not_found",
   )
   expect(store.saved).toHaveLength(0)
   const replayed = meetings({ replay: meetingVersionOf(command) })

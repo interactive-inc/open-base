@@ -14,7 +14,7 @@ export type CompanyOfficer = OfficerTerm & Readonly<{ organization_revision: num
  * 役員等の任期を、ある日に有効な版で同じ会社版から読む公開境界。従業員でない社外取締役や社外監査役、法人の会計監査人も
  * 返す。識別子を渡すとその任期だけを、渡さないとその日に在任する全員を返す。区分を渡すと区分で絞る。その日に在任しない
  * 任期と取り消した任期は返さない。会議の出席者と決議の省略の対象者の版を固定するために使い、氏名は読まない。
- * `readCompanyOfficeHolders`（従業員の社内の役職）とは別の台帳で、合成側が必要に応じて両方を読む。
+ * 再任の日には前の任期と後の任期の両方を返すので、同じ人物を数えるときは読んだ側が人物で重なりを除く。
  */
 export async function readCompanyOfficers(
   input: Readonly<{

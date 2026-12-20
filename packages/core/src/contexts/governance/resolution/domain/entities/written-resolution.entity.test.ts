@@ -49,7 +49,7 @@ test("株主総会の提案は定款の定めを求めず、対象者と提案�
   expect(() =>
     WrittenResolutionEntity.change(
       null,
-      { ...proposal, auditors: [{ id: nextId(), office_assignment_id: "a" }] },
+      { ...proposal, auditors: [{ id: nextId(), officer_id: "a" }] },
       {
         today,
         frozen: writtenFrozenOf(proposal),
@@ -126,4 +126,28 @@ test("意思表示が記録された提案は内容を変えずに取り下げ�
       { ...context, consents: [] },
     ),
   ).toBe("resolution_written_proposed_in_future")
+})
+
+test("提案した人は対象者を兼ね、対象者と監査役は再任の日の二つの任期でも一人として数えて重なりを拒む", () => {
+  const proposal = writtenOf()
+  const context = { today, articles, consents: [] }
+  expect(
+    WrittenResolutionEntity.change(null, proposal, {
+      ...context,
+      frozen: writtenFrozenOf(proposal),
+    }),
+  ).toBeInstanceOf(WrittenResolutionEntity)
+  const reelected = writtenOf({
+    targets: [
+      { id: nextId(), kind: "director", officer_id: "officer-ending" },
+      { id: nextId(), kind: "director", officer_id: "officer-starting" },
+    ],
+  })
+  const holders = { "officer-ending": "person-same", "officer-starting": "person-same" }
+  expect(
+    WrittenResolutionEntity.change(null, reelected, {
+      ...context,
+      frozen: writtenFrozenOf(reelected, holders),
+    }),
+  ).toBe("resolution_officer_holder_duplicate")
 })

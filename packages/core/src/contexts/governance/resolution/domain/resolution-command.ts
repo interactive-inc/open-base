@@ -8,7 +8,7 @@ const instant = z.iso.datetime({ offset: true })
 const text = (max: number) => z.string().trim().min(1).max(max)
 const sha256 = z.string().regex(/^[0-9a-f]{64}$/u)
 
-/** Companyの資源の識別子。役職の任期（office-assignment）を指す。 */
+/** Companyの資源の識別子。役員等の任期（officer）、人物、従業員を指す。 */
 const companyId = z.string().regex(/^\S{1,255}$/u)
 
 /** 前後の空白を含めて受け取ったまま残す文字列。空白だけの値は受け付けない。 */
@@ -50,29 +50,40 @@ export const MEETING_STATUSES = ["scheduled", "held", "cancelled"] as const
  */
 export const ATTENDANCE_METHODS = ["in_person", "online", "phone", "proxy", "other"] as const
 
-/** 役員として出席する人の区分。取締役と監査役。 */
-export const OFFICER_KINDS = ["director", "auditor"] as const
+/**
+ * 役員等として出席する人の区分。取締役、監査役、会計参与。どれもCompanyの役員等の任期を指す。代表取締役の任期は出席の
+ * 根拠にせず、代表取締役も取締役の任期で出席する。会計参与は会社法376条1項の取締役会（計算書類等の承認）と、株主総会に
+ * 出席する。
+ */
+export const OFFICER_KINDS = ["director", "auditor", "accounting_advisor"] as const
 export type OfficerKind = (typeof OFFICER_KINDS)[number]
+
+/** 取締役会の議事録に署名する区分（会社法369条3項）。出席した取締役と監査役。会計参与は署名しない。 */
+export const SIGNER_KINDS = ["director", "auditor"] as const satisfies readonly OfficerKind[]
+
+/** 出席者か対象者が役員等の任期を指すか。 */
+export function isOfficerKind(kind: string): kind is OfficerKind {
+  return (OFFICER_KINDS as readonly string[]).includes(kind)
+}
 
 const method = z.enum(ATTENDANCE_METHODS)
 
 /**
- * 会議の出席者。取締役と監査役はCompanyの役職の任期を指し、株主は株主名簿の記載を指す。どちらも保存するときに会議の日の
- * 版を固定する。台帳にいない出席者（会計監査人、招いた人など）は名前と立場を受け取ったまま残す。識別子は議長、議事録を
- * 作った人、署名、特別の利害関係を指すために使い、版をまたいで同じ人に同じ識別子を使う。
+ * 会議の出席者。取締役、監査役、会計参与はCompanyの役員等の任期を指し、株主は株主名簿の記載を指す。どちらも保存するときに
+ * 会議の日の版を固定する。従業員でない社外取締役と社外監査役も任期で出席する。台帳にいない出席者（会計監査人、招いた人
+ * など）は名前と立場を受け取ったまま残す。識別子は議長、議事録を作った人、署名、特別の利害関係を指すために使い、版を
+ * またいで同じ人に同じ識別子を使う。
  */
 export const meetingAttendeeSchema = z
   .discriminatedUnion("kind", [
+    z.strictObject({ id, kind: z.literal("director"), officer_id: companyId, method }),
+    z.strictObject({ id, kind: z.literal("auditor"), officer_id: companyId, method }),
     z.strictObject({
       id,
-      kind: z.literal("director"),
-      office_assignment_id: companyId,
-      method,
-    }),
-    z.strictObject({
-      id,
-      kind: z.literal("auditor"),
-      office_assignment_id: companyId,
+      kind: z.literal("accounting_advisor"),
+      officer_id: companyId,
+      /** 会計参与が監査法人か税理士法人のとき、その職務を行うべき社員の氏名（会社法376条1項）。受け取ったまま残す。 */
+      member_name: asGiven(300).nullable(),
       method,
     }),
     z.strictObject({
@@ -87,7 +98,7 @@ export const meetingAttendeeSchema = z
       id,
       kind: z.literal("other"),
       name: asGiven(300),
-      /** 会計監査人、会計参与、招いた人などの立場。 */
+      /** 会計監査人、招いた人などの立場。 */
       capacity: text(200),
       method,
     }),
@@ -114,7 +125,7 @@ export const agendaItemSchema = z.strictObject({
 })
 export type AgendaItem = z.infer<typeof agendaItemSchema>
 
-/** 一つの会議に書ける出席者の上限。Companyの役職の任期は一度に100件まで読む。 */
+/** 一つの会議に書ける出席者の上限。Companyの役員等の任期は一度に100件まで読む。 */
 export const MAX_MEETING_ATTENDEES = 200
 export const MAX_MEETING_OFFICERS = 100
 
@@ -147,17 +158,15 @@ function checkMeeting(value: MeetingFields, context: z.RefinementCtx) {
     issue("a meeting has a place or an online method")
   if (!unique(value.attendees, (attendee) => attendee.id)) issue("duplicate attendee")
   const references = value.attendees.flatMap((attendee) =>
-    attendee.kind === "director" || attendee.kind === "auditor"
-      ? [`office:${attendee.office_assignment_id}`]
+    "officer_id" in attendee
+      ? [`officer:${attendee.officer_id}`]
       : attendee.kind === "shareholder"
         ? [`shareholder:${attendee.shareholder_id}`]
         : [],
   )
   if (!unique(references, (reference) => reference)) issue("duplicate attendee reference")
   if (
-    value.attendees.filter(
-      (attendee) => attendee.kind === "director" || attendee.kind === "auditor",
-    ).length > MAX_MEETING_OFFICERS
+    value.attendees.filter((attendee) => isOfficerKind(attendee.kind)).length > MAX_MEETING_OFFICERS
   )
     issue("too many officers")
   if (!unique(value.agenda, (item) => item.id)) issue("duplicate agenda item")
@@ -173,28 +182,73 @@ function checkMeeting(value: MeetingFields, context: z.RefinementCtx) {
 
 /**
  * 株主総会か取締役会の版。会議体、日時、場所か方法、議長、出席者、議題を持つ。会議体は最初の版から変えない。出席する
- * 取締役と監査役はCompanyの役職の任期、株主は株主名簿の記載を指し、会議の日の版を保存するときに固定する。会議を開く
- * 手続きが適法か、定足数を満たすかは判定しない。
+ * 取締役、監査役、会計参与はCompanyの役員等の任期、株主は株主名簿の記載を指し、会議の日の版を保存するときに固定する。
+ * 議長は出席者の一人で、代表取締役かどうかは問わない。会議を開く手続きが適法か、定足数を満たすか、会計参与の出席が
+ * 必要な会議かは判定しない。
  */
 export const meetingCommandSchema = z.strictObject(meetingFields).superRefine(checkMeeting)
 export type MeetingCommand = z.infer<typeof meetingCommandSchema>
 
-/** 出席者ごとに固定した、会議の日のCompanyの役職と任期の版。 */
-export const frozenOfficerSchema = z.strictObject({
-  attendee_id: id,
-  office_assignment_id: companyId,
-  office_assignment_revision: z.number().int().min(1),
-  employee_id: companyId,
-  office_id: companyId,
-  office_revision: z.number().int().min(1),
-  office_name: z.string().min(1).max(2000),
-  position_id: companyId,
-  position_revision: z.number().int().min(1),
-  position_name: z.string().min(1).max(2000),
-  /** 読んだCompanyの会社の版。 */
-  organization_revision: z.number().int().min(0),
-})
+/**
+ * 出席者か対象者ごとに固定した、会議の日か提案した日のCompanyの役員等の任期の版。区分と社外の旨も固定する。就任した人が
+ * 従業員を兼ねるときだけ従業員の識別子を持つ。取締役は、同じ人がその日に代表取締役の任期も持つときにその版を持つ。
+ */
+export const frozenOfficerSchema = z
+  .strictObject({
+    attendee_id: id,
+    officer_id: companyId,
+    officer_revision: z.number().int().min(1),
+    kind: z.enum(OFFICER_KINDS),
+    holder_type: z.enum(["person", "corporation"]),
+    person_id: companyId.nullable(),
+    employee_id: companyId.nullable(),
+    outside: z.boolean(),
+    /** 任期の始まりと、退任の日。退任の日もその任期に含む。 */
+    starts_on: date,
+    ended_on: date.nullable(),
+    representative: z
+      .strictObject({ officer_id: companyId, officer_revision: z.number().int().min(1) })
+      .nullable(),
+    /** 読んだCompanyの会社の版。 */
+    organization_revision: z.number().int().min(0),
+  })
+  .refine(
+    (officer) => (officer.holder_type === "person") === (officer.person_id !== null),
+    "a person term has a person and a corporation term has none",
+  )
+  .refine(
+    (officer) => officer.employee_id === null || officer.holder_type === "person",
+    "only a person is an employee",
+  )
+  .refine(
+    (officer) => !officer.outside || officer.kind !== "accounting_advisor",
+    "only a director or an auditor is outside",
+  )
+  .refine(
+    (officer) => officer.representative === null || officer.kind === "director",
+    "only a director is a representative",
+  )
 export type FrozenOfficer = z.infer<typeof frozenOfficerSchema>
+
+/**
+ * 固定した任期のうち、同じ人を二度指すもの。再任の日には前の任期と後の任期が同じ日に並ぶので、任期が違っても同じ人物は
+ * 一人として数える。法人の任期は任期の識別子で数える。`except` に渡した識別子は数えない。
+ */
+export function duplicateOfficerHolders(
+  officers: ReadonlyArray<Pick<FrozenOfficer, "attendee_id" | "officer_id" | "person_id">>,
+  except: ReadonlyArray<string> = [],
+) {
+  const seen = new Set<string>()
+  const duplicates: string[] = []
+  for (const officer of officers) {
+    if (except.includes(officer.attendee_id)) continue
+    const holder =
+      officer.person_id === null ? `officer:${officer.officer_id}` : `person:${officer.person_id}`
+    if (seen.has(holder)) duplicates.push(officer.attendee_id)
+    seen.add(holder)
+  }
+  return duplicates
+}
 
 /** 出席者ごとに固定した、会議の日の株主名簿の記載の版。 */
 export const frozenShareholderSchema = z.strictObject({
@@ -360,7 +414,7 @@ export const WRITTEN_RESOLUTION_STATUSES = ["proposed", "withdrawn"] as const
 export const MAX_WRITTEN_TARGETS = 1000
 
 const writtenTargetSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ id, kind: z.literal("director"), office_assignment_id: companyId }),
+  z.strictObject({ id, kind: z.literal("director"), officer_id: companyId }),
   z.strictObject({ id, kind: z.literal("shareholder"), shareholder_id: id }),
 ])
 export type WrittenTarget = z.infer<typeof writtenTargetSchema>
@@ -370,9 +424,9 @@ const writtenFields = {
   expected_revision: revision,
   body: z.enum(MEETING_BODIES),
   proposed_on: date,
-  /** 提案した人。取締役はCompanyの役職の任期、株主は株主名簿の記載を指す。 */
+  /** 提案した人。取締役はCompanyの取締役の任期、株主は株主名簿の記載を指す。 */
   proposer: z.discriminatedUnion("kind", [
-    z.strictObject({ kind: z.literal("director"), office_assignment_id: companyId }),
+    z.strictObject({ kind: z.literal("director"), officer_id: companyId }),
     z.strictObject({ kind: z.literal("shareholder"), shareholder_id: id }),
   ]),
   subject: text(300),
@@ -380,10 +434,8 @@ const writtenFields = {
   content: text(20000),
   /** 同意を求める対象者。取締役会では議決に加われる取締役、株主総会では議決権を持つ株主。 */
   targets: z.array(writtenTargetSchema).min(1).max(MAX_WRITTEN_TARGETS),
-  /** 取締役会の提案について異議を述べうる監査役。 */
-  auditors: z
-    .array(z.strictObject({ id, office_assignment_id: companyId }))
-    .max(MAX_MEETING_OFFICERS),
+  /** 取締役会の提案について異議を述べうる監査役（会社法370条）。Companyの監査役の任期を指す。 */
+  auditors: z.array(z.strictObject({ id, officer_id: companyId })).max(MAX_MEETING_OFFICERS),
   status: z.enum(WRITTEN_RESOLUTION_STATUSES),
   reason: text(1000),
 }
@@ -401,10 +453,10 @@ function checkWritten(value: WrittenFields, context: z.RefinementCtx) {
   const references = [
     ...value.targets.map((target) =>
       target.kind === "director"
-        ? `office:${target.office_assignment_id}`
+        ? `officer:${target.officer_id}`
         : `shareholder:${target.shareholder_id}`,
     ),
-    ...value.auditors.map((auditor) => `office:${auditor.office_assignment_id}`),
+    ...value.auditors.map((auditor) => `officer:${auditor.officer_id}`),
   ]
   if (!unique(references, (item) => item)) issue("duplicate target reference")
   if (value.body === "board") {

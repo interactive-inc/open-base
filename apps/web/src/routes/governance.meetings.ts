@@ -36,7 +36,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と株主総会と取締役会の参照と記録の権限を検査し、会議の版を会議体を変えずに足し、出席する取締役と監査役はCompanyの役職の任期を、株主は株主名簿の機能と参照の権限を確かめて記載を、会議の日の版で固定し、固定した記載の版を保存と同じバッチで確かめる
+// @authorization permission - 在籍と株主総会と取締役会の参照と記録の権限を検査し、会議の版を会議体を変えずに足し、出席する取締役、監査役、会計参与はCompanyの役員等の任期を区分を確かめて、同じ人物を一度だけ、株主は株主名簿の機能と参照の権限を確かめて記載を、会議の日の版で固定し、固定した記載の版を保存と同じバッチで確かめる
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", meetingCommandSchema),

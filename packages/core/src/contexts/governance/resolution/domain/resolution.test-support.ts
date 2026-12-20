@@ -33,11 +33,14 @@ export const sha = "a".repeat(64)
 /** 取締役会の出席者。取締役二人と監査役一人。 */
 export function boardAttendees() {
   return [
-    { id: nextId(), kind: "director", office_assignment_id: "appointment-1", method: "in_person" },
-    { id: nextId(), kind: "director", office_assignment_id: "appointment-2", method: "online" },
-    { id: nextId(), kind: "auditor", office_assignment_id: "appointment-3", method: "in_person" },
+    { id: nextId(), kind: "director", officer_id: "officer-1", method: "in_person" },
+    { id: nextId(), kind: "director", officer_id: "officer-2", method: "online" },
+    { id: nextId(), kind: "auditor", officer_id: "officer-3", method: "in_person" },
   ] satisfies MeetingCommand["attendees"]
 }
+
+/** 任期の識別子ごとの人物。指定が無ければ任期ごとに別の人物とし、従業員を兼ねない。 */
+export type FrozenHolders = Readonly<Record<string, string>>
 
 /** 開催した取締役会の最初の版。議題は決議を求める議案と報告の二つ。 */
 export function meetingOf(extra: Partial<MeetingCommand> = {}): MeetingCommand {
@@ -64,29 +67,39 @@ export function meetingOf(extra: Partial<MeetingCommand> = {}): MeetingCommand {
   }
 }
 
+/** 任期を一つ固定した版。区分は出席者の区分と同じにする。 */
+export function frozenOfficerOf(
+  attendeeId: string,
+  officerId: string,
+  kind: FrozenOfficer["kind"],
+  holders: FrozenHolders = {},
+): FrozenOfficer {
+  return {
+    attendee_id: attendeeId,
+    officer_id: officerId,
+    officer_revision: 1,
+    kind,
+    holder_type: "person",
+    person_id: holders[officerId] ?? `person-${officerId}`,
+    employee_id: null,
+    outside: false,
+    starts_on: "2026-06-25",
+    ended_on: null,
+    representative: null,
+    organization_revision: 1,
+  }
+}
+
 /** 出席者に合わせて固定した版。 */
 export function frozenOf(
   command: Pick<MeetingCommand, "attendees">,
   shareholderRevision = 1,
+  holders: FrozenHolders = {},
 ): FrozenReferences {
   return {
     officers: command.attendees.flatMap((attendee): FrozenOfficer[] =>
-      attendee.kind === "director" || attendee.kind === "auditor"
-        ? [
-            {
-              attendee_id: attendee.id,
-              office_assignment_id: attendee.office_assignment_id,
-              office_assignment_revision: 1,
-              employee_id: `employee-${attendee.office_assignment_id}`,
-              office_id: `office-${attendee.office_assignment_id}`,
-              office_revision: 1,
-              office_name: attendee.kind === "director" ? "Director" : "Auditor",
-              position_id: `position-${attendee.kind}`,
-              position_revision: 1,
-              position_name: attendee.kind === "director" ? "Director" : "Auditor",
-              organization_revision: 1,
-            },
-          ]
+      "officer_id" in attendee
+        ? [frozenOfficerOf(attendee.id, attendee.officer_id, attendee.kind, holders)]
         : [],
     ),
     shareholders: command.attendees.flatMap((attendee) =>
@@ -186,14 +199,14 @@ export function writtenOf(extra: Partial<WrittenResolutionCommand> = {}): Writte
     expected_revision: 0,
     body: "board",
     proposed_on: "2027-06-20",
-    proposer: { kind: "director", office_assignment_id: "appointment-1" },
+    proposer: { kind: "director", officer_id: "officer-1" },
     subject: "Open a branch office",
     content: "Open a branch office in Example City.",
     targets: [
-      { id: nextId(), kind: "director", office_assignment_id: "appointment-1" },
-      { id: nextId(), kind: "director", office_assignment_id: "appointment-2" },
+      { id: nextId(), kind: "director", officer_id: "officer-1" },
+      { id: nextId(), kind: "director", officer_id: "officer-2" },
     ],
-    auditors: [{ id: nextId(), office_assignment_id: "appointment-3" }],
+    auditors: [{ id: nextId(), officer_id: "officer-3" }],
     status: "proposed",
     reason: "Proposed by the representative director",
     ...extra,
@@ -201,32 +214,21 @@ export function writtenOf(extra: Partial<WrittenResolutionCommand> = {}): Writte
 }
 
 /** 提案に合わせて固定した版。 */
-export function writtenFrozenOf(command: WrittenResolutionCommand): FrozenReferences {
+export function writtenFrozenOf(
+  command: WrittenResolutionCommand,
+  holders: FrozenHolders = {},
+): FrozenReferences {
   const officers = [
     ...command.targets.flatMap((target) =>
       target.kind === "director"
-        ? [
-            {
-              id: target.id,
-              kind: "director" as const,
-              office_assignment_id: target.office_assignment_id,
-            },
-          ]
+        ? [frozenOfficerOf(target.id, target.officer_id, "director", holders)]
         : [],
     ),
-    ...command.auditors.map((auditor) => ({
-      id: auditor.id,
-      kind: "auditor" as const,
-      office_assignment_id: auditor.office_assignment_id,
-    })),
+    ...command.auditors.map((auditor) =>
+      frozenOfficerOf(auditor.id, auditor.officer_id, "auditor", holders),
+    ),
     ...(command.proposer.kind === "director"
-      ? [
-          {
-            id: PROPOSER_REFERENCE_ID,
-            kind: "director" as const,
-            office_assignment_id: command.proposer.office_assignment_id,
-          },
-        ]
+      ? [frozenOfficerOf(PROPOSER_REFERENCE_ID, command.proposer.officer_id, "director", holders)]
       : []),
   ]
   const shareholders = [
@@ -251,12 +253,7 @@ export function writtenFrozenOf(command: WrittenResolutionCommand): FrozenRefere
         ]
       : []),
   ]
-  return {
-    officers: frozenOf({
-      attendees: officers.map((officer) => ({ ...officer, method: "other" as const })),
-    }).officers,
-    shareholders,
-  }
+  return { officers, shareholders }
 }
 
 /** 決議の省略への同意。 */

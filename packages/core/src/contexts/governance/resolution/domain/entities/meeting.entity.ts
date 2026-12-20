@@ -1,10 +1,15 @@
 import {
+  duplicateOfficerHolders,
   meetingCommandSchema,
   storedMeetingSchema,
   type FrozenReferences,
   type MeetingCommand,
   type StoredMeetingCommand,
 } from "@open-base/core/governance/resolution/domain/resolution-command"
+import {
+  frozenMatchesReferences,
+  meetingReferences,
+} from "@open-base/core/governance/resolution/domain/resolution-references"
 
 export type MeetingFailure =
   | "resolution_meeting_revision_conflict"
@@ -12,6 +17,7 @@ export type MeetingFailure =
   | "resolution_meeting_closed"
   | "resolution_meeting_status_invalid"
   | "resolution_meeting_held_in_future"
+  | "resolution_officer_holder_duplicate"
 
 /** 記録した会議の版。 */
 export type MeetingVersion = Readonly<{ revision: number; snapshot: StoredMeetingCommand }>
@@ -21,8 +27,9 @@ export type MeetingContext = Readonly<{ today: string; frozen: FrozenReferences 
 
 /**
  * 株主総会か取締役会の版。会議体は最初の版から変えない。取りやめた会議には版を足さず、開催した会議を予定や取りやめに
- * 戻さない。開催した会議は今日より後の日にしない。出席する取締役、監査役、株主は、合成側が会議の日の版を読んで固定した
- * ものを持つ。会議を開く手続きの適否と定足数は判定しない。
+ * 戻さない。開催した会議は今日より後の日にしない。出席する取締役、監査役、会計参与、株主は、合成側が会議の日の版を
+ * 読んで固定したものを持つ。再任の日に前の任期と後の任期の両方で同じ人を出席させると二度数えるので拒む。会議を開く
+ * 手続きの適否と定足数は判定しない。
  */
 export class MeetingEntity {
   private constructor(readonly snapshot: Readonly<StoredMeetingCommand>) {
@@ -45,34 +52,13 @@ export class MeetingEntity {
     }
     if (command.status === "held" && command.held_on > context.today)
       return "resolution_meeting_held_in_future"
+    if (!frozenMatchesReferences(meetingReferences(command), context.frozen))
+      throw new Error("frozen references do not match the attendees")
+    if (duplicateOfficerHolders(context.frozen.officers).length > 0)
+      return "resolution_officer_holder_duplicate"
     const next = storedMeetingSchema.parse({ ...command, frozen: context.frozen })
-    if (!frozenMatches(next)) throw new Error("frozen references do not match the attendees")
     return new MeetingEntity(Object.freeze(next))
   }
-}
-
-/** 固定した版が、取締役、監査役、株主の出席者とそれぞれ一つずつ対応するか。 */
-function frozenMatches(meeting: StoredMeetingCommand) {
-  const officers = meeting.attendees.flatMap((attendee) =>
-    attendee.kind === "director" || attendee.kind === "auditor"
-      ? [`${attendee.id}:${attendee.office_assignment_id}`]
-      : [],
-  )
-  const shareholders = meeting.attendees.flatMap((attendee) =>
-    attendee.kind === "shareholder" ? [`${attendee.id}:${attendee.shareholder_id}`] : [],
-  )
-  const same = (left: string[], right: string[]) =>
-    JSON.stringify([...left].sort()) === JSON.stringify([...right].sort())
-  return (
-    same(
-      officers,
-      meeting.frozen.officers.map((item) => `${item.attendee_id}:${item.office_assignment_id}`),
-    ) &&
-    same(
-      shareholders,
-      meeting.frozen.shareholders.map((item) => `${item.attendee_id}:${item.shareholder_id}`),
-    )
-  )
 }
 
 /** 保存した版から、受け取った内容だけを取り出す。冪等な再送で受け取った内容と比べるため。 */

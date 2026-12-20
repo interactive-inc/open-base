@@ -1,7 +1,8 @@
-import type {
-  MinutesForm,
-  MinutesSignatureCommand,
-  StoredMeetingCommand,
+import {
+  SIGNER_KINDS,
+  type MinutesForm,
+  type MinutesSignatureCommand,
+  type StoredMeetingCommand,
 } from "@open-base/core/governance/resolution/domain/resolution-command"
 
 /** 記録した署名。保存した順に並べる。 */
@@ -14,10 +15,10 @@ export function signatureMethodFits(form: MinutesForm, method: StoredMinutesSign
     : method !== "electronic_signature"
 }
 
-/** 署名を求める出席者。会議に出席した取締役と監査役。 */
+/** 署名を求める出席者。会議に出席した取締役と監査役（会社法369条3項）。会計参与は出席しても署名しない。 */
 export function signerIds(meeting: Pick<StoredMeetingCommand, "attendees">) {
   return meeting.attendees
-    .filter((attendee) => attendee.kind === "director" || attendee.kind === "auditor")
+    .filter((attendee) => (SIGNER_KINDS as readonly string[]).includes(attendee.kind))
     .map((attendee) => attendee.id)
 }
 
