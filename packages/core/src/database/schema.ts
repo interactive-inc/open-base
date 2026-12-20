@@ -30,6 +30,11 @@ import { surveyCatalogRevisions } from "@open-base/core/database/schema/talent/s
 import { meetingCatalogRevisions } from "@open-base/core/database/schema/talent/meeting/meetings"
 import { developmentCatalogRevisions } from "@open-base/core/database/schema/talent/development/development"
 import { documentCatalogRevisions } from "@open-base/core/database/schema/knowledge/document/documents"
+import {
+  announcementAcknowledgments,
+  announcementReminders,
+  announcementRevisions,
+} from "@open-base/core/database/schema/knowledge/announcement/announcements"
 import { leaveCatalogRevisions } from "@open-base/core/database/schema/attendance/leave/leave"
 import { scheduleCatalogRevisions } from "@open-base/core/database/schema/attendance/schedule/schedules"
 import { shiftCatalogRevisions } from "@open-base/core/database/schema/attendance/shift/shifts"
@@ -249,6 +254,9 @@ export const schema = {
   meetingCatalogRevisions,
   developmentCatalogRevisions,
   documentCatalogRevisions,
+  announcementRevisions,
+  announcementAcknowledgments,
+  announcementReminders,
   leaveCatalogRevisions,
   scheduleCatalogRevisions,
   shiftCatalogRevisions,

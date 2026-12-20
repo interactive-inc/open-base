@@ -92,6 +92,7 @@ const dependencies: Record<string, readonly string[]> = {
   "talent/meeting": [],
   "talent/development": [],
   "knowledge/document": [],
+  "knowledge/announcement": [],
   "attendance/leave": [],
   "attendance/schedule": ["system/workflow"],
   "attendance/shift": ["system/workflow"],

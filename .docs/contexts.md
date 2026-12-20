@@ -70,7 +70,7 @@
 
 - goal。予定。objective。会社の目標と指標。Companyの人と組織の正本とは分け、業務の分類として持つ。
 - asset。equipment、booking。個体の状態と貸与先、施設ごとの時間枠と予約者。licenseを加える予定。
-- knowledge。document。文書の版と閲覧者、引用した原資料、照合の結果。announcementを加える予定。
+- knowledge。document。文書の版と閲覧者、引用した原資料、照合の結果。announcement。会社から従業員への告知の版、掲載した日に固定した対象者、確認と未確認の人に知らせた記録。
 - app。collection。現場で定義するアプリ、項目と参照、レコード、公開版、アクセスの範囲。
 
 記録の公開範囲は知識管理が持つ。人事発令や承認の効力は各業務の正本で判定する。業界固有のモデルは外部で開発する。
@@ -81,8 +81,8 @@
 
 利用者から見える名前もcontextの名前にそろえた。旧名は受け付けない。
 
-- 機能のキー（`ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` の値）はcontextの名前。`development`、`meeting`、`survey`、`recognition`、`recruitment`、`review`、`shift`、`schedule`、`leave`、`counterparty`、`contact`、`offering`、`opportunity`、`activity`、`quotation`、`order`、`contract`、`purchase`、`project`、`routine`、`journal`、`tax`、`invoice`、`expense`、`equipment`、`booking`、`document`、`collection`。記録の作成に別のcontextが欠かせない機能は、前提の機能が無効なら無効になる。対応は `apps/web/src/api/http/features/feature-route-registry.ts` が持つ。
-- 権限のキーの接頭辞はcontextの名前。`review:`、`project:`、`routine:`、`collection:`、`document:`、`counterparty:`、`equipment:`。調査の回答は `survey_response:`。付与済みのロールは `0028_context_permission_keys.sql` が書き換えた。
+- 機能のキー（`ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` の値）はcontextの名前。`development`、`meeting`、`survey`、`recognition`、`recruitment`、`review`、`shift`、`schedule`、`leave`、`counterparty`、`contact`、`offering`、`opportunity`、`activity`、`quotation`、`order`、`contract`、`purchase`、`project`、`routine`、`journal`、`tax`、`invoice`、`expense`、`equipment`、`booking`、`document`、`announcement`、`collection`。記録の作成に別のcontextが欠かせない機能は、前提の機能が無効なら無効になる。対応は `apps/web/src/api/http/features/feature-route-registry.ts` が持つ。
+- 権限のキーの接頭辞はcontextの名前。`review:`、`project:`、`routine:`、`collection:`、`document:`、`announcement:`、`counterparty:`、`equipment:`。調査の回答は `survey_response:`。付与済みのロールは `0028_context_permission_keys.sql` が書き換えた。
 - CLIのコマンド名とMCPの道具の名前もcontextの名前。`base collection`、`base project`、`base routine`、`base counterparty`、`base document`、`base equipment`、`base survey-response`、`collection_search`、`project_records`、`routine_runs`、`counterparty_records`、`document_records`、`equipment_records`、`survey_response_records` など。
 
 次の名前は、保存済みの記録や外部との取り決めと結び付くため旧名のまま残っている。

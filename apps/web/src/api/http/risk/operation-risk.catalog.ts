@@ -318,6 +318,20 @@ export const operationRiskCatalog = {
   "POST /company/responsibility-resource-adoptions": { feature: "organization", level: "medium" },
   "GET /company/workforce-connection-completions": { feature: "workforce", level: "medium" },
   "POST /company/workforce-connection-completions": { feature: "workforce", level: "medium" },
+  "GET /knowledge/announcements": { feature: "announcements", level: "low" },
+  "POST /knowledge/announcements": { feature: "announcements", level: "low" },
+  "GET /knowledge/announcements/:announcement/acknowledgments": {
+    feature: "announcements",
+    level: "low",
+  },
+  "POST /knowledge/announcements/:announcement/acknowledgments": {
+    feature: "announcements",
+    level: "low",
+  },
+  "POST /knowledge/announcements/:announcement/reminders": {
+    feature: "announcements",
+    level: "low",
+  },
   "GET /knowledge/documents": { feature: "knowledge", level: "medium" },
   "POST /knowledge/documents": { feature: "knowledge", level: "medium" },
   "GET /party/contacts": { feature: "contacts", level: "medium" },

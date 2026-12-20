@@ -1,0 +1,158 @@
+import { and, desc, eq, sql } from "drizzle-orm"
+import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
+import {
+  announcementAcknowledgments,
+  announcementRevisions,
+} from "@open-base/core/database/schema/knowledge/announcement/announcements"
+import {
+  announcementSnapshotSchema,
+  type AnnouncementEntity,
+  type AnnouncementSnapshot,
+} from "@open-base/core/knowledge/announcement/domain/entities/announcement.entity"
+import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
+import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
+import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+
+const storage = { table: announcementRevisions, target: "announcement" }
+const parse = (row: { snapshot_json: string }) =>
+  announcementSnapshotSchema.parse(JSON.parse(row.snapshot_json))
+
+/** 一覧を読む人。告知を管理する人はすべての版を読み、それ以外は自分が対象者の掲載中の告知だけを読む。 */
+export type AnnouncementViewer = Readonly<{ employeeId: string; manages: boolean; today: string }>
+
+export class AnnouncementRepository {
+  constructor(private readonly c: CatalogStorageContext) {}
+
+  /**
+   * 告知を一覧する。`pending` は自分が対象者で、最新の本文の版をまだ確認していない掲載中の告知に絞る。
+   * 対象者の一覧は返さず、管理する人には人数だけを返す。対象者には対象の指定と記録の項目も返さない。
+   */
+  async list(query: CatalogQuery & { pending: boolean }, viewer: AnnouncementViewer) {
+    const current = alias(announcementRevisions, "current")
+    const head = alias(announcementRevisions, "head")
+    const ack = announcementAcknowledgments
+    const addressed = sql`(
+      ${current.revision} = (SELECT max(${head.revision}) FROM ${announcementRevisions} ${head} WHERE ${head.recordId} = ${current.recordId})
+      AND json_extract(${current.snapshotJson}, '$.status') = 'published'
+      AND json_extract(${current.snapshotJson}, '$.published_on') <= ${viewer.today}
+      AND json_extract(${current.snapshotJson}, '$.ends_on') >= ${viewer.today}
+      AND EXISTS (SELECT 1 FROM json_each(${current.snapshotJson}, '$.recipients') recipient
+        WHERE json_extract(recipient.value, '$.employee_id') = ${viewer.employeeId}))`
+    const pending = sql`(json_extract(${current.snapshotJson}, '$.requires_acknowledgment') = 1
+      AND NOT EXISTS (SELECT 1 FROM ${ack} WHERE ${ack.announcementId} = ${current.recordId}
+        AND ${ack.contentRevision} = json_extract(${current.snapshotJson}, '$.content_revision')
+        AND ${ack.employeeId} = ${viewer.employeeId}))`
+    const rows = await readCatalogRevisions<AnnouncementSnapshot>(
+      this.c,
+      {
+        ...storage,
+        predicate: (search) =>
+          sql`instr(lower(json_extract(${current.snapshotJson}, '$.title')), lower(${search})) > 0
+            OR instr(lower(json_extract(${current.snapshotJson}, '$.body')), lower(${search})) > 0`,
+        scope: query.pending
+          ? sql`${addressed} AND ${pending}`
+          : viewer.manages
+            ? undefined
+            : addressed,
+      },
+      query,
+    )
+    const mine = await this.acknowledgedAt(rows, viewer.employeeId)
+    return rows.map((row) => {
+      const { recipients, audience, reason, change, actor_account_id, request_id, ...content } = row
+      const recipient = recipients?.some((item) => item.employee_id === viewer.employeeId) ?? false
+      const acknowledged_at = recipient
+        ? (mine.get(`${row.id}:${row.content_revision}`) ?? null)
+        : null
+      return viewer.manages
+        ? {
+            ...content,
+            audience,
+            reason,
+            change,
+            actor_account_id,
+            request_id,
+            recipient_count: recipients?.length ?? 0,
+            acknowledged_at,
+          }
+        : { ...content, acknowledged_at }
+    })
+  }
+
+  /** 一覧に出した告知のうち、自分が確認した本文の版と日時。 */
+  private async acknowledgedAt(rows: ReadonlyArray<{ id: string }>, employeeId: string) {
+    const ids = [...new Set(rows.map((row) => row.id))]
+    if (!ids.length) return new Map<string, string>()
+    const ack = announcementAcknowledgments
+    const [result] = await this.c.db.batch<{
+      announcement_id: string
+      content_revision: number
+      acknowledged_at: string
+    }>([
+      toD1Statement(
+        this.c.db,
+        new QueryBuilder()
+          .select({
+            announcement_id: ack.announcementId,
+            content_revision: ack.contentRevision,
+            acknowledged_at: ack.acknowledgedAt,
+          })
+          .from(ack)
+          .where(
+            and(
+              eq(ack.employeeId, employeeId),
+              sql`${ack.announcementId} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
+            ),
+          ),
+      ),
+      ...this.c.guards,
+    ])
+    return new Map(
+      (result?.results ?? []).map((row) => [
+        `${row.announcement_id}:${row.content_revision}`,
+        row.acknowledged_at,
+      ]),
+    )
+  }
+
+  async load(id: string, key: string) {
+    const { replay, current } = await loadCatalogRevision(this.c, announcementRevisions, {
+      id,
+      key,
+      compare: "latest",
+    })
+    return {
+      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
+      latest: current ? parse(current) : null,
+    }
+  }
+
+  /** 最新の版。確認と未確認の人への通知の前に読む。 */
+  async latest(id: string) {
+    const table = announcementRevisions
+    const [result] = await this.c.db.batch<{ snapshot_json: string; revision: number }>([
+      toD1Statement(
+        this.c.db,
+        new QueryBuilder()
+          .select({ revision: table.revision, snapshot_json: table.snapshotJson })
+          .from(table)
+          .where(eq(table.recordId, id))
+          .orderBy(desc(table.revision))
+          .limit(1),
+      ),
+      ...this.c.guards,
+    ])
+    const row = result?.results[0]
+    return row ? { snapshot: parse(row), revision: row.revision } : null
+  }
+
+  save(announcement: AnnouncementEntity, key: string, references: readonly D1PreparedStatement[]) {
+    return saveCatalogRevision(this.c, storage, {
+      command: announcement.snapshot,
+      key,
+      references,
+    })
+  }
+}

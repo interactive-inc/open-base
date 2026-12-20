@@ -21,6 +21,7 @@ import { registerTaxTools } from "@/mcp/tools/tax"
 import { registerJournalTools } from "@/mcp/tools/journal"
 import { registerInvoiceTools } from "@/mcp/tools/invoice"
 import { registerExpenseTools } from "@/mcp/tools/expense"
+import { registerAnnouncementTools } from "@/mcp/tools/announcement"
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { entityIdSegment } from "@/mcp/lib/entity-id.ts"
@@ -198,6 +199,7 @@ export function createToolServer(
   registerJournalTools(server)
   registerInvoiceTools(server)
   registerExpenseTools(server)
+  registerAnnouncementTools(server)
   registerDecisionTools(server)
   registerAccountTools(server)
   registerIamTools(server)

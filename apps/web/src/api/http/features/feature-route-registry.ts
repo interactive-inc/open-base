@@ -25,6 +25,7 @@ export const optInAppRoutePrefixes: Readonly<Record<string, ReadonlyArray<string
   equipment: ["/asset/equipment"],
   booking: ["/asset/bookings"],
   document: ["/knowledge/documents"],
+  announcement: ["/knowledge/announcements"],
   collection: ["/app/collections"],
   tax: ["/accounting/taxes"],
   journal: ["/accounting/journals"],

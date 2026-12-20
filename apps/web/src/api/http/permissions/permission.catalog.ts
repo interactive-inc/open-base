@@ -9,6 +9,7 @@ import { SURVEY_PERMISSION_ENTRIES } from "@open-base/core/talent/survey/domain/
 import { MEETING_PERMISSION_ENTRIES } from "@open-base/core/talent/meeting/domain/catalogs/meeting-permission.catalog"
 import { DEVELOPMENT_PERMISSION_ENTRIES } from "@open-base/core/talent/development/domain/catalogs/development-permission.catalog"
 import { DOCUMENT_PERMISSION_ENTRIES } from "@open-base/core/knowledge/document/domain/catalogs/document-permission.catalog"
+import { ANNOUNCEMENT_PERMISSION_ENTRIES } from "@open-base/core/knowledge/announcement/domain/catalogs/announcement-permission.catalog"
 import { LEAVE_PERMISSION_ENTRIES } from "@open-base/core/attendance/leave/domain/catalogs/leave-permission.catalog"
 import { SCHEDULE_PERMISSION_ENTRIES } from "@open-base/core/attendance/schedule/domain/catalogs/schedule-permission.catalog"
 import { SHIFT_PERMISSION_ENTRIES } from "@open-base/core/attendance/shift/domain/catalogs/shift-permission.catalog"
@@ -63,6 +64,7 @@ export const PERMISSION_CATALOG = [
   ...MEETING_PERMISSION_ENTRIES,
   ...DEVELOPMENT_PERMISSION_ENTRIES,
   ...DOCUMENT_PERMISSION_ENTRIES,
+  ...ANNOUNCEMENT_PERMISSION_ENTRIES,
   ...LEAVE_PERMISSION_ENTRIES,
   ...SCHEDULE_PERMISSION_ENTRIES,
   ...SHIFT_PERMISSION_ENTRIES,

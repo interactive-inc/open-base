@@ -9,6 +9,7 @@ import { SURVEY_PERMISSION_KEYS } from "@open-base/core/talent/survey/domain/cat
 import { MEETING_PERMISSION_KEYS } from "@open-base/core/talent/meeting/domain/catalogs/meeting-permission.catalog"
 import { DEVELOPMENT_PERMISSION_KEYS } from "@open-base/core/talent/development/domain/catalogs/development-permission.catalog"
 import { DOCUMENT_PERMISSION_KEYS } from "@open-base/core/knowledge/document/domain/catalogs/document-permission.catalog"
+import { ANNOUNCEMENT_PERMISSION_KEYS } from "@open-base/core/knowledge/announcement/domain/catalogs/announcement-permission.catalog"
 import { LEAVE_PERMISSION_KEYS } from "@open-base/core/attendance/leave/domain/catalogs/leave-permission.catalog"
 import { SCHEDULE_PERMISSION_KEYS } from "@open-base/core/attendance/schedule/domain/catalogs/schedule-permission.catalog"
 import { SHIFT_PERMISSION_KEYS } from "@open-base/core/attendance/shift/domain/catalogs/shift-permission.catalog"
@@ -48,6 +49,7 @@ export const PERMISSION_KEYS = [
   ...MEETING_PERMISSION_KEYS,
   ...DEVELOPMENT_PERMISSION_KEYS,
   ...DOCUMENT_PERMISSION_KEYS,
+  ...ANNOUNCEMENT_PERMISSION_KEYS,
   ...LEAVE_PERMISSION_KEYS,
   ...SCHEDULE_PERMISSION_KEYS,
   ...SHIFT_PERMISSION_KEYS,
@@ -85,6 +87,7 @@ export const PERMISSION_KEYS_BY_CONTEXT = {
   meeting: MEETING_PERMISSION_KEYS,
   development: DEVELOPMENT_PERMISSION_KEYS,
   document: DOCUMENT_PERMISSION_KEYS,
+  announcement: ANNOUNCEMENT_PERMISSION_KEYS,
   leave: LEAVE_PERMISSION_KEYS,
   schedule: SCHEDULE_PERMISSION_KEYS,
   shift: SHIFT_PERMISSION_KEYS,

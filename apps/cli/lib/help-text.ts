@@ -67,6 +67,7 @@ commands:
   journal                                     勘定科目・仕訳・元帳・試算表と月次・年度の締め
   invoice                                     請求書・返還の請求書・入金の消し込み・売掛金
   expense                                     立て替えた経費と証憑・承認と払い戻しの記録
+  announcement                                社内告知の掲載・訂正・取り下げと確認の記録
   counterparty                                顧客台帳
   offering                                    商品・サービス台帳
   batch                                       バッチ状況

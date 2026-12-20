@@ -1,0 +1,178 @@
+import { and, desc, eq, sql } from "drizzle-orm"
+import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
+import { z } from "zod"
+import {
+  announcementAcknowledgments,
+  announcementReminders,
+  announcementRevisions,
+} from "@open-base/core/database/schema/knowledge/announcement/announcements"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
+import {
+  announcementRecipientSchema,
+  type AnnouncementRecipient,
+} from "@open-base/core/knowledge/announcement/domain/policies/select-announcement-recipients.policy"
+
+export type AnnouncementReminder = Readonly<{
+  id: string
+  announcement_id: string
+  revision: number
+  reason: string
+  sent_at: string
+  recipients: readonly AnnouncementRecipient[]
+}>
+
+type Row = Readonly<{
+  id: string
+  announcement_id: string
+  content_revision: number
+  reason: string
+  sent_at: string
+  recipients_json: string
+  actor_account_id: string
+}>
+
+const table = announcementReminders
+const columns = {
+  id: table.id,
+  announcement_id: table.announcementId,
+  content_revision: table.contentRevision,
+  reason: table.reason,
+  sent_at: table.sentAt,
+  recipients_json: table.recipientsJson,
+  actor_account_id: table.actorAccountId,
+}
+const toReminder = (row: Row): AnnouncementReminder => ({
+  id: row.id,
+  announcement_id: row.announcement_id,
+  revision: row.content_revision,
+  reason: row.reason,
+  sent_at: row.sent_at,
+  recipients: z.array(announcementRecipientSchema).parse(JSON.parse(row.recipients_json)),
+})
+
+/** 未確認の人に知らせた記録。誰が、どの版について、誰に、なぜ知らせたかを追記する。 */
+export class AnnouncementReminderRepository {
+  constructor(private readonly c: CatalogStorageContext) {}
+
+  async replay(key: string) {
+    const { db, guards, accountId } = this.c
+    const [result] = await db.batch<Row>([
+      toD1Statement(
+        db,
+        new QueryBuilder()
+          .select(columns)
+          .from(table)
+          .where(and(eq(table.actorAccountId, accountId), eq(table.idempotencyKey, key))),
+      ),
+      ...guards,
+    ])
+    const row = result?.results[0]
+    return row ? toReminder(row) : null
+  }
+
+  /** 告知に送った通知の記録。新しい順。 */
+  async list(id: string) {
+    const { db, guards } = this.c
+    const [result] = await db.batch<Row>([
+      toD1Statement(
+        db,
+        new QueryBuilder()
+          .select(columns)
+          .from(table)
+          .where(eq(table.announcementId, id))
+          .orderBy(desc(table.sentAt), desc(table.id)),
+      ),
+      ...guards,
+    ])
+    if (!result) throw new Error("announcement_reminders_unavailable")
+    return result.results.map((row) => ({
+      ...toReminder(row),
+      actor_account_id: row.actor_account_id,
+    }))
+  }
+
+  /**
+   * 通知の記録を足す。読んだ後に告知が訂正、取り下げ、終了したか、知らせる相手が確認を済ませていれば、
+   * 同じバッチの検査で取り消す。通知の文は同じバッチに並べる。
+   */
+  async save(
+    reminder: Omit<AnnouncementReminder, "sent_at">,
+    input: Readonly<{ key: string; today: string; notifications: readonly D1PreparedStatement[] }>,
+  ): Promise<AnnouncementReminder | "idempotency_key_reused" | "announcement_changed"> {
+    const { db, guards, accountId, requestId, now } = this.c
+    const head = alias(announcementRevisions, "head")
+    const latest = alias(announcementRevisions, "latest")
+    const ack = announcementAcknowledgments
+    const employees = JSON.stringify(reminder.recipients.map((item) => item.employee_id))
+    const unchanged = batchGuard(
+      db,
+      sql`EXISTS (SELECT 1 FROM ${announcementRevisions} ${head}
+        WHERE ${head.recordId} = ${reminder.announcement_id}
+          AND ${head.revision} = (SELECT max(${latest.revision}) FROM ${announcementRevisions} ${latest} WHERE ${latest.recordId} = ${reminder.announcement_id})
+          AND json_extract(${head.snapshotJson}, '$.status') = 'published'
+          AND json_extract(${head.snapshotJson}, '$.content_revision') = ${reminder.revision}
+          AND json_extract(${head.snapshotJson}, '$.published_on') <= ${input.today}
+          AND json_extract(${head.snapshotJson}, '$.ends_on') >= ${input.today})
+        AND NOT EXISTS (SELECT 1 FROM ${ack}
+          WHERE ${ack.announcementId} = ${reminder.announcement_id}
+            AND ${ack.contentRevision} = ${reminder.revision}
+            AND ${ack.employeeId} IN (SELECT value FROM json_each(${employees})))`,
+    )
+    const sentAt = now.toISOString()
+    const names = [
+      table.id,
+      table.announcementId,
+      table.contentRevision,
+      table.actorAccountId,
+      table.requestId,
+      table.idempotencyKey,
+      table.sentAt,
+      table.reason,
+      table.recipientsJson,
+    ].map((column) => sql.identifier(column.name))
+    const values = [
+      reminder.id,
+      reminder.announcement_id,
+      reminder.revision,
+      accountId,
+      requestId,
+      input.key,
+      sentAt,
+      reminder.reason,
+      JSON.stringify(reminder.recipients),
+    ]
+    const insert = toD1Statement(
+      db,
+      sql`INSERT INTO ${table} (${sql.join(names, sql`, `)}) VALUES (${sql.join(
+        values.map((value) => sql`${value}`),
+        sql`, `,
+      )})`,
+    )
+    try {
+      await db.batch([
+        ...guards,
+        unchanged,
+        ...input.notifications,
+        insert,
+        ...this.c.audit("announcement_reminder", reminder.id, reminder.revision),
+      ])
+      return { ...reminder, sent_at: sentAt }
+    } catch (error) {
+      const prior = await this.replay(input.key)
+      if (prior)
+        return prior.announcement_id === reminder.announcement_id &&
+          prior.revision === reminder.revision &&
+          prior.reason === reminder.reason
+          ? prior
+          : "idempotency_key_reused"
+      if (
+        error instanceof Error &&
+        /malformed JSON|announcement_reminder_rejected|constraint/i.test(error.message)
+      )
+        return "announcement_changed"
+      throw error
+    }
+  }
+}

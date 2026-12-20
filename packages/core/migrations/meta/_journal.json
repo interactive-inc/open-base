@@ -253,6 +253,13 @@
       "when": 1700000035000,
       "tag": "0036_operation_controls",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "6",
+      "when": 1700000036000,
+      "tag": "0037_announcements",
+      "breakpoints": true
     }
   ]
 }

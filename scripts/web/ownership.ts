@@ -125,6 +125,7 @@ const routes: Readonly<Record<string, readonly string[]>> = {
   "talent/meeting": ["meetings"],
   "talent/development": ["development"],
   "knowledge/document": ["documents"],
+  "knowledge/announcement": ["announcements"],
   "attendance/leave": ["leave"],
   "attendance/schedule": ["schedules"],
   "attendance/shift": ["shifts"],

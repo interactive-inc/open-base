@@ -298,6 +298,14 @@ webhook などで外部に事実を渡す接続点の定義。[[features/system/
 
 社内の知識の記事。[[features/knowledge/knowledge|知識管理]]
 
+## 社内告知 - Announcement
+
+会社から従業員へのお知らせ。掲載した日に対象者を固定し、掲載の終了日まで対象者に見せる。[[features/knowledge/announcements|社内告知]]
+
+## 告知の確認 - AnnouncementAcknowledgment
+
+対象者が告知の本文の版を確認した記録。本文を変えると新しい版の確認を求める。[[features/knowledge/announcements|社内告知]]
+
 ## スキルと研修 - Development
 
 本人の技能、資格、研修の記録。[[features/talent/skills-and-training|スキル・資格・研修]]
