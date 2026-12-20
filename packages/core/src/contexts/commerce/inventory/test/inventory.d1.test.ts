@@ -16,6 +16,7 @@ import {
   transferOf,
 } from "@open-base/core/commerce/inventory/domain/inventory.test-support"
 import { setupInventory } from "@open-base/core/commerce/inventory/test/inventory-d1.test-support"
+import { requireOfferingUnreferenced } from "@open-base/core/commerce/inventory/interface/queries/require-offering-unreferenced"
 
 const key = () => crypto.randomUUID()
 const preparation = { today }
@@ -411,4 +412,13 @@ test("品目の版が決める方法で、記録した単価から移動平均�
     amount_yen: 2300,
     rule_version: "1965-04-01",
   })
+})
+
+test("品目のどれかの版が指す商品・サービスは、削除と同じバッチの検査が取り消す", async () => {
+  const { db, item } = await prepared()
+  await expect(db.batch([requireOfferingUnreferenced(db, item.offering.id)])).rejects.toThrow()
+  const [passed] = await db.batch<{ ok: number }>([
+    requireOfferingUnreferenced(db, crypto.randomUUID()),
+  ])
+  expect(passed?.results[0]?.ok).toBe(1)
 })

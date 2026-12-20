@@ -8,6 +8,8 @@ import {
 } from "@open-base/core/asset/booking/domain/entities/booking.entity"
 import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
+import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
+import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: bookingCatalogRevisions, target: "booking" }
@@ -41,6 +43,13 @@ export class BookingRepository {
       command: booking.snapshot,
       key,
       references,
+    })
+  }
+  /** 本人の予約を全ての版ごと消し、消したことを同じバッチで監査に残す。他の人の予約は無いものとして扱う。 */
+  delete(command: CatalogDeletionCommand, employeeId: string) {
+    return deleteCatalogRecord(this.context, storage, {
+      ...command,
+      owner: sql`json_extract(${bookingCatalogRevisions.snapshotJson},'$.reserved_by')=${employeeId}`,
     })
   }
 }

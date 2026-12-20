@@ -1,4 +1,5 @@
 import { test, expect } from "vitest"
+import { countAuditEvents } from "@tests/count-audit-events"
 import { employedApiFixture } from "@tests/employed-api"
 
 test("備品の貸与、棚卸し、返却、修理、廃棄と履歴", async () => {
@@ -122,4 +123,139 @@ test("施設予約の重複と停止の競合を防ぎ、隣接時間帯を許�
     call(reservations, { ...slot, id: crypto.randomUUID() }),
   ])
   expect(race.map((r) => r.status).sort((a, b) => a - b)).toEqual([200, 409])
+})
+
+const writer = ["equipment:read", "equipment:write", "booking:read", "booking:write"]
+
+async function deletion(permissions = writer) {
+  const setup = await employedApiFixture("/", "equipment,booking", permissions, 0)
+  const other = setup.fixture.people[1]!
+  await setup.db
+    .prepare("INSERT INTO system_role_bindings(id,account_id,role_id,created_at) VALUES(?,?,?,0)")
+    .bind(crypto.randomUUID(), other.accountId, setup.role)
+    .run()
+  const remove = (path: string, revision: number, as = setup.person) =>
+    setup.call(
+      `${path}?expected_revision=${revision}`,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      as,
+      undefined,
+      {},
+      "DELETE",
+    )
+  return { ...setup, other, remove }
+}
+
+const facilityOf = () => ({
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  tag: "ROOM-9",
+  kind: "facility",
+  action: "register",
+  name: "Room",
+  location: "Office",
+  holder_id: null,
+  due_on: null,
+})
+
+test("予約した本人は始まった後も理由を省いて予約を直せ、読んだ版で全ての版ごと消せ、消したことを監査に残す", async () => {
+  const { call, db, other, remove } = await deletion()
+  const room = facilityOf()
+  expect((await call("asset/equipment", room)).status).toBe(200)
+  const slot = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    facility_id: room.id,
+    starts_at: "2099-01-01T09:00:00.000Z",
+    ends_at: "2099-01-01T10:00:00.000Z",
+    status: "reserved",
+  }
+  const bookings = "asset/bookings"
+  expect((await call(bookings, slot)).status).toBe(200)
+  // 開始の後に時刻を延ばす。重なりは他の予約とだけ比べる。
+  const started = "2099-01-01T09:30:00.000Z"
+  const extended = { ...slot, expected_revision: 1, ends_at: "2099-01-01T11:00:00.000Z" }
+  expect(
+    (await call(bookings, extended, undefined, undefined, undefined, undefined, started)).status,
+  ).toBe(200)
+  const overlapping = {
+    ...slot,
+    id: crypto.randomUUID(),
+    starts_at: "2099-01-01T10:30:00.000Z",
+    ends_at: "2099-01-01T12:00:00.000Z",
+  }
+  expect((await call(bookings, overlapping)).status).toBe(409)
+  const cancelled = { ...extended, expected_revision: 2, status: "cancelled" }
+  expect((await call(bookings, cancelled)).status).toBe(200)
+  expect((await call(bookings, overlapping)).status).toBe(200)
+  // 取り消した予約を予約し直すときも、重なりを確かめる。
+  expect(
+    (await call(bookings, { ...cancelled, expected_revision: 3, status: "reserved" })).status,
+  ).toBe(409)
+
+  const path = `${bookings}/${slot.id}`
+  expect((await remove(path, 3, other)).status).toBe(404)
+  const stale = await remove(path, 2)
+  expect(stale.status).toBe(409)
+  expect(await stale.text()).toContain("booking_revision_conflict")
+  const removed = await remove(path, 3)
+  expect(removed.status).toBe(200)
+  expect(await removed.json()).toEqual({ id: slot.id, deleted_revisions: 3 })
+  expect(await (await call(`${bookings}?id=${slot.id}&history=true`)).json()).toMatchObject({
+    data: [],
+  })
+  expect((await remove(path, 3)).status).toBe(404)
+  expect(await countAuditEvents(db, "booking.record.deleted", slot.id)).toBe(1)
+})
+
+test("備品は理由を省いて直せ、予約が指す施設は消さず、指さなくなれば読んだ版で消して管理番号を使い直せる", async () => {
+  const { call, db, remove } = await deletion()
+  const room = facilityOf()
+  expect((await call("asset/equipment", room)).status).toBe(200)
+  expect(
+    (
+      await call("asset/equipment", {
+        ...room,
+        expected_revision: 1,
+        action: "amend",
+        name: "Hall",
+      })
+    ).status,
+  ).toBe(200)
+  const slot = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    facility_id: room.id,
+    starts_at: "2099-01-01T09:00:00.000Z",
+    ends_at: "2099-01-01T10:00:00.000Z",
+    status: "reserved",
+  }
+  expect((await call("asset/bookings", slot)).status).toBe(200)
+  expect(
+    (await call("asset/bookings", { ...slot, expected_revision: 1, status: "cancelled" })).status,
+  ).toBe(200)
+
+  const path = `asset/equipment/${room.id}`
+  expect((await remove(path, 1)).status).toBe(409)
+  // 取り消した予約でも、施設を指す間は消さない。
+  const referenced = await remove(path, 2)
+  expect(referenced.status).toBe(409)
+  expect(await referenced.text()).toContain("asset_referenced")
+  expect(await countAuditEvents(db, "asset.record.deleted", room.id)).toBe(0)
+  expect((await remove(`asset/bookings/${slot.id}`, 2)).status).toBe(200)
+  const removed = await remove(path, 2)
+  expect(removed.status).toBe(200)
+  expect(await removed.json()).toEqual({ id: room.id, deleted_revisions: 2 })
+  expect((await remove(path, 2)).status).toBe(404)
+  expect(await countAuditEvents(db, "asset.record.deleted", room.id)).toBe(1)
+  expect((await call("asset/equipment", { ...room, id: crypto.randomUUID() })).status).toBe(200)
+})
+
+test("変更の権限が無い人は予約も備品も消せない", async () => {
+  const { remove } = await deletion(["equipment:read", "booking:read"])
+  for (const path of ["asset/bookings", "asset/equipment"])
+    expect((await remove(`${path}/${crypto.randomUUID()}`, 1)).status).toBe(403)
 })

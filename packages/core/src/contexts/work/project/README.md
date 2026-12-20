@@ -6,4 +6,4 @@
 
 他の業務が案件に記録を足すときは、`interface/queries/read-open-project` で状態を読み、`interface/queries/require-open-project` の文を保存と同じバッチに並べる。案件の最新の版が予定か進行中でなければ取り消す。いまは `work/plan` が使う。
 
-目標を消すときは、`interface/queries/require-objective-unreferenced` の文を目標の削除と同じバッチに並べる。案件のどの版もその目標を指していなければ通す（`apps/web/src/api/http/prepare-objective-actor.ts`）。
+目標を消すときは、`interface/queries/require-objective-unreferenced` の文を目標の削除と同じバッチに並べる。案件のどの版もその目標を指していなければ通す（`apps/web/src/api/http/prepare-objective-actor.ts`）。商品・サービスを消すときも同じく、`interface/queries/require-offering-unreferenced` の文を削除と同じバッチに並べ、案件のどの版もその商品を指していなければ通す（`apps/web/src/api/http/prepare-offering-unreferenced.ts`）。

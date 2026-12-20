@@ -1,4 +1,5 @@
 import { expect, test } from "vitest"
+import { countAuditEvents } from "@tests/count-audit-events"
 import { employedApiFixture } from "@tests/employed-api"
 
 const licenses = "asset/licenses"
@@ -225,7 +226,7 @@ test("契約の参照は契約の参照権限と、同じ取引先との有効�
   expect((await call(licenses, other)).status).toBe(409)
 })
 
-test("参照と変更の権限を分け、版の更新と削除はデータベースが拒否する", async () => {
+test("参照と変更の権限を分け、版の更新と、割当が指す契約の削除はデータベースが拒否する", async () => {
   const reader = await employedApiFixture("/", features, ["license:read"], 0)
   const owner = reader.fixture.people[0]!.employeeId
   expect((await reader.call(licenses)).status).toBe(200)
@@ -243,7 +244,6 @@ test("参照と変更の権限を分け、版の更新と削除はデータベ�
     "UPDATE license_revisions SET recorded_at = 'x'",
     "DELETE FROM license_revisions",
     "UPDATE license_assignment_revisions SET recorded_at = 'x'",
-    "DELETE FROM license_assignment_revisions",
   ])
     await expect(db.prepare(statement).run()).rejects.toThrow()
   const row = await db
@@ -274,4 +274,77 @@ test("参照と変更の権限を分け、版の更新と削除はデータベ�
       .bind(license.id, row!.actor_account_id, crypto.randomUUID(), JSON.stringify(ended))
       .run(),
   ).rejects.toThrow(/license_seats_below_assigned/)
+})
+
+test("契約と割当は理由を省いて記録でき、割当を消すと席が空き、割当が残らなければ契約を読んだ版で消せ、消したことを監査に残す", async () => {
+  const { db, call, fixture } = await setup()
+  const remove = (path: string, revision: number) =>
+    call(
+      `${path}?expected_revision=${revision}`,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {},
+      "DELETE",
+    )
+  const [owner, first, second] = fixture.people.map((person) => person.employeeId)
+  const { reason: _licenseReason, ...license } = subscription(owner!)
+  expect((await call(licenses, license)).status).toBe(200)
+  const { reason: _seatReason, ...held } = seat(license.id, first!)
+  expect((await call(assignments, held)).status).toBe(200)
+  const { reason: _otherReason, ...waiting } = seat(license.id, second!)
+  expect((await call(assignments, waiting)).status).toBe(409)
+  expect(
+    (await call(assignments, { ...held, expected_revision: 1, revoked_on: "2020-02-01" })).status,
+  ).toBe(200)
+  expect((await call(assignments, { ...waiting, id: crypto.randomUUID() })).status).toBe(200)
+
+  // 回収した割当も契約を指すので、契約は消さない。
+  const referenced = await remove(`${licenses}/${license.id}`, 1)
+  expect(referenced.status).toBe(409)
+  expect(await referenced.text()).toContain("license_referenced")
+  expect(await countAuditEvents(db, "license.record.deleted", license.id)).toBe(0)
+
+  const stale = await remove(`${assignments}/${held.id}`, 1)
+  expect(stale.status).toBe(409)
+  expect(await stale.text()).toContain("license_assignment_revision_conflict")
+  expect((await remove(`${assignments}/${held.id}`, 2)).status).toBe(200)
+  expect((await remove(`${assignments}/${held.id}`, 2)).status).toBe(404)
+  const rows: { data: Assigned[] } = await (
+    await call(`${assignments}?license_id=${license.id}`)
+  ).json()
+  for (const row of rows.data)
+    expect((await remove(`${assignments}/${row.id}`, row.revision)).status).toBe(200)
+  // 割当を消すと席が空く。
+  const { reason: _againReason, ...again } = seat(license.id, second!)
+  expect((await call(assignments, again)).status).toBe(200)
+  expect((await remove(`${assignments}/${again.id}`, 1)).status).toBe(200)
+
+  const removed = await remove(`${licenses}/${license.id}`, 1)
+  expect(removed.status).toBe(200)
+  expect(await removed.json()).toEqual({ id: license.id, deleted_revisions: 1 })
+  expect((await remove(`${licenses}/${license.id}`, 1)).status).toBe(404)
+  expect(await countAuditEvents(db, "license.record.deleted", license.id)).toBe(1)
+  expect(await countAuditEvents(db, "license_assignment.record.deleted", held.id)).toBe(1)
+})
+
+test("ソフトウェアの契約の変更権限が無い人は契約も割当も消せない", async () => {
+  const { call } = await employedApiFixture("/", features, ["license:read"], 0)
+  for (const path of [licenses, assignments]) {
+    const response = await call(
+      `${path}/${crypto.randomUUID()}?expected_revision=1`,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {},
+      "DELETE",
+    )
+    expect(response.status).toBe(403)
+  }
 })

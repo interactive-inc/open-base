@@ -22,7 +22,7 @@ settings:
   - COMPANY_TIME_ZONE
 laws: []
 retention: 未定
-reviewed: 2026-12-20
+reviewed: 2026-12-21
 ---
 
 # ソフトウェアの契約と割当
@@ -32,13 +32,14 @@ reviewed: 2026-12-20
 ## できること
 
 - サービス、契約の単位、席数、更新日、担当者を登録し、[[contracts|契約]]から参照する。契約の単位はプランの名前や席を数える単位を書く。参照する契約は契約の識別子、版、契約の相手の取引先で指定する。
-- 席数、更新日、担当者、参照する契約を変更の版として足し、使わなくなった契約を終了する。各版に理由を残す。
+- 席数、更新日、担当者、参照する契約を変更の版として足し、使わなくなった契約を終了する。各版の理由は省ける。書いたときは版に残す。
+- 誤って登録した契約や割当を全ての版ごと消す。契約と割当は危険度の低い記録なので訂正すれば済む（[[decisions/013-low-value-records-are-loose|判断の記録]]）。回収していない割当を消すと、その席は空く。
 - 従業員への割当と回収を、期間付きで記録する。割り当てた日と担当者、回収した日と担当者を残す。
 - 回収していない割当に、指定した日にその従業員が在籍しているかを付けて一覧する。先の日を指定すると、その日までに退職や休職の予定がある従業員の割当が分かる。
 - 席数に対する今の割当の数と、更新日の近い契約を一覧する。指定した日までに更新日が来る、終了していない契約の最新版を返す。割当の数は過去の版には付けない。
 - 契約か従業員で割当を絞り、一件の版を履歴で見る。
 
-APIは `/api/asset/licenses` と `/api/asset/licenses/assignments`、CLIは `base license` と `base license assignment`、MCPは `license_records`、`license_save`、`license_assignment_records`、`license_assignment_save` を使う。更新日の近い契約は `renews_by` に、在籍を確かめる日は割当の一覧の `as_of` に日付を指定する。
+APIは `/api/asset/licenses`、`/api/asset/licenses/:license`（削除）、`/api/asset/licenses/assignments`、`/api/asset/licenses/assignments/:assignment`（削除）、CLIは `base license` と `base license assignment`、MCPは `license_records`、`license_save`、`license_delete`、`license_assignment_records`、`license_assignment_save`、`license_assignment_delete` を使う。更新日の近い契約は `renews_by` に、在籍を確かめる日は割当の一覧の `as_of` に日付を指定する。
 
 ## 業務の規則
 
@@ -49,7 +50,7 @@ APIは `/api/asset/licenses` と `/api/asset/licenses/assignments`、CLIは `bas
 - 退職した従業員の割当は自動で回収せず、回収した日と担当者を記録する。回収は従業員の在籍を問わない。
 - 割当が残る契約は終了できない。終了した契約には版を足さず、割り当てない。
 - 参照する契約は、登録と参照を変えるときに、指定した取引先との契約の版で、最新の版が有効で今日がその期間の中にあることを保存と同じバッチで確かめる。契約の参照権限（`contract:read`）が無いか、契約の機能が無効なら参照できない。参照を変えない変更は、契約を解約した後もできる。
-- 契約と割当の版は追記だけで、データベースも上書きと削除を拒否する。同じ再送の鍵の書き込みは一度だけ記録し、内容が違えば拒否する。古い版を前提にした書き込みは競合として拒否する。
+- 契約と割当の版は追記だけで、データベースも上書きを拒否する。回収したものも含めて割当のどれかの版が指す契約は、データベースのtriggerが削除を拒否する。割当を先に消す。削除は読んだ最新の版を前提にし、消したことを同じバッチで監査に残す。同じ再送の鍵の書き込みは一度だけ記録し、内容が違えば拒否する。古い版を前提にした書き込みは競合として拒否する。
 - 読んだ版と保存した版を監査に残す。監査を記録できなければ内容を返さず、保存も取り消す。
 - 外部のサービスのアカウントを作ったり止めたりしない。外部との受け渡しは[[notifications-and-integrations|通知と外部連携]]の接続点を使う。
 

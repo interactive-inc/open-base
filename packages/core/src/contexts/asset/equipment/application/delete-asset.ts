@@ -1,0 +1,24 @@
+import {
+  catalogDeletionCommandSchema,
+  type CatalogDeletionCommand,
+} from "@open-base/core/lib/validation/catalog-deletion.schema"
+import type { AssetRepository } from "@open-base/core/asset/equipment/infrastructure/repositories/asset.repository"
+
+/**
+ * 備品か施設を、貸与、返却、修理、廃棄の記録を含めて全ての版ごと消す。備品と施設は危険度の低い記録なので、廃棄した
+ * 記録も誤って登録した記録も消せる。予約のどれかの版が施設を指している間は消さない。読んだ最新の版を前提にし、消した
+ * ことは監査に残す。再送は無い記録として返す。消した管理番号は別の備品に使える。
+ */
+export async function deleteAsset(
+  repository: Pick<AssetRepository, "delete">,
+  input: CatalogDeletionCommand,
+  /** 他の業務の記録がこの備品か施設を指していないことを、削除と同じバッチで確かめる文。 */
+  unreferenced: (assetId: string) => readonly D1PreparedStatement[],
+) {
+  const command = catalogDeletionCommandSchema.parse(input)
+  const result = await repository.delete(command, unreferenced(command.id))
+  if (result === "catalog_record_unavailable") return "asset_unavailable"
+  if (result === "catalog_revision_conflict") return "asset_revision_conflict"
+  if (typeof result === "string") return "asset_referenced"
+  return result
+}

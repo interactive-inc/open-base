@@ -4,10 +4,10 @@ import { today, vehicleOf } from "@open-base/core/asset/vehicle/domain/vehicle.t
 
 const context = { today }
 
-test("登録の版は理由を持たず、手放した状態で始めない", () => {
+test("登録の版は理由を省いても書いてもよく、手放した状態で始めない", () => {
   expect(VehicleEntity.change(null, vehicleOf(), context)).toBeInstanceOf(VehicleEntity)
-  expect(VehicleEntity.change(null, vehicleOf({ reason: "x" }), context)).toBe(
-    "vehicle_first_revision_invalid",
+  expect(VehicleEntity.change(null, vehicleOf({ reason: "x" }), context)).toBeInstanceOf(
+    VehicleEntity,
   )
   expect(VehicleEntity.change(null, vehicleOf({ status: "disposed" }), context)).toBe(
     "vehicle_first_revision_invalid",
@@ -26,11 +26,11 @@ test("リースとその他は契約の参照を持つ。所有は参照を持�
   ).toThrow()
 })
 
-test("二つ目からの版は理由を持ち、種類は変えず、手放した車両には版を足さない", () => {
+test("二つ目からの版も理由を省け、種類は変えず、手放した車両には版を足さない", () => {
   const first = vehicleOf()
-  expect(VehicleEntity.change(first, vehicleOf({ expected_revision: 1 }), context)).toBe(
-    "vehicle_reason_required",
-  )
+  const amended = VehicleEntity.change(first, vehicleOf({ expected_revision: 1 }), context)
+  expect(amended).toBeInstanceOf(VehicleEntity)
+  expect(amended instanceof VehicleEntity && amended.snapshot.reason).toBeNull()
   expect(
     VehicleEntity.change(
       first,

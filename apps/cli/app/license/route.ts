@@ -7,8 +7,10 @@ import { readJsonObjectFile } from "@/lib/input/read-json-file"
 
 const help = `base license list [--id <uuid> --search <text> --history true --renews_by <date> --offset <n> --limit <n>]
 base license save --data <license.json> --idempotency-key <uuid>   ソフトウェアの契約の登録・変更・終了
+base license delete --id <uuid> --expected-revision <n>   契約を全ての版ごと削除（割当が残る契約は削除しない）
 base license assignment list [--id <uuid> --license_id <uuid> --employee_id <uuid> --active true --as_of <date> --history true --offset <n> --limit <n>]
 base license assignment save --data <assignment.json> --idempotency-key <uuid>   従業員への割当と回収
+base license assignment delete --id <uuid> --expected-revision <n>   割当を回収の版も含めて全ての版ごと削除
 
 席数を超える割当と、同じ従業員への二つ目の割当は拒否します。
 在籍していない従業員の割当は一覧の holder_employment で分かり、自動では回収しません。
@@ -30,6 +32,7 @@ export default factory.createHandlers(
       help: z.string().optional(),
       data: z.string().min(1).optional(),
       "idempotency-key": z.uuid().optional(),
+      "expected-revision": z.coerce.number().int().positive().max(2147483647).optional(),
       id: z.uuid().optional(),
       search: z.string().min(1).max(200).optional(),
       history: z.enum(["true", "false"]).optional(),
@@ -43,7 +46,13 @@ export default factory.createHandlers(
     }),
   ),
   async (c) => {
-    const { data, "idempotency-key": key, help: showHelp, ...query } = c.req.valid("json")
+    const {
+      data,
+      "idempotency-key": key,
+      "expected-revision": expected,
+      help: showHelp,
+      ...query
+    } = c.req.valid("json")
     const first = c.req.param("resource")
     const second = c.req.param("operation")
     const names = Object.keys(query)
@@ -55,6 +64,19 @@ export default factory.createHandlers(
     const target = assignment ? resources.assignment : resources.license
     const operation = assignment ? second : first
     const filters: readonly string[] = target.filters
+    if (operation === "delete") {
+      // 見ていた版を渡し、その間に変わっていればAPIが断る。
+      const { id, ...rest } = query
+      if (data || key || id === undefined || expected === undefined || Object.keys(rest).length > 0)
+        throw new UsageError(help)
+      return print(
+        await api(`${target.path}/${encodeURIComponent(id)}`, {
+          method: "DELETE",
+          query: { expected_revision: expected },
+        }),
+      )
+    }
+    if (expected !== undefined) throw new UsageError(help)
     if (operation === "list" && !data && !key && names.every((name) => filters.includes(name)))
       return print(await api(target.path, { query }))
     if (operation === "save" && data && key && names.length === 0)

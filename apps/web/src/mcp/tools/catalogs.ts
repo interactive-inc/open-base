@@ -25,9 +25,15 @@ import { offeringCommandSchema } from "@open-base/core/catalog/offering/domain/o
 /** 危険度が低く、全ての版ごと消せる台帳と、消せる人。 */
 const deletable: Partial<Record<string, string>> = {
   recognition:
-    "Delete a peer recognition you sent, including a cancelled one, with all its versions. Its points return to the month's allowance.",
+    "Delete a peer recognition you sent, including a cancelled one, with all its versions. Its points return to the month's allowance. Records of other people are not found.",
   development:
-    "Delete one of your own skill, qualification or training records with all its versions, including a withdrawn one.",
+    "Delete one of your own skill, qualification or training records with all its versions, including a withdrawn one. Records of other people are not found.",
+  booking:
+    "Delete a facility reservation you made with all its versions, including a cancelled, started or past one. Records of other people are not found.",
+  equipment:
+    "Delete an equipment unit or facility with all its versions, including loan, return, repair and retirement history. A facility that any reservation still refers to is refused: delete those reservations first. Its tag can then be reused.",
+  offering:
+    "Delete a product or service with all its versions. One that any inventory item, quotation, order or client project still refers to, in any version, is refused.",
 }
 
 export function registerCatalogTools(server: McpServer) {
@@ -70,12 +76,12 @@ export function registerCatalogTools(server: McpServer) {
     [
       "booking",
       bookingCommandSchema,
-      "facility reservations in UTC. Book a future interval for yourself or cancel your own reservation.",
+      "facility reservations in UTC. Book a future interval for yourself, then change, cancel or re-reserve your own reservation, even after it started. The reason is optional",
     ],
     [
       "equipment",
       assetCommandSchema,
-      "equipment and facilities. Register available units, record stock checks, loans, returns and retirement.",
+      "equipment and facilities. Register available units, record stock checks, loans, returns and retirement. The reason is optional",
     ],
     [
       "shift",
@@ -122,7 +128,11 @@ export function registerCatalogTools(server: McpServer) {
       customerCommandSchema,
       "trading parties (search by name or alias). Each points at its subject, an external organization or person registered first, which never changes and belongs to one counterparty only",
     ],
-    ["offering", offeringCommandSchema, "products and services (search by name or code)"],
+    [
+      "offering",
+      offeringCommandSchema,
+      "products and services (search by name or code). The reason is optional",
+    ],
   ] as const) {
     const path = {
       counterparty: "/external/counterparties",
@@ -215,7 +225,7 @@ export function registerCatalogTools(server: McpServer) {
     if (deletion)
       server.tool(
         `${catalog}_delete`,
-        `${deletion} Use only with explicit user intent. Records of other people are not found. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.`,
+        `${deletion} Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.`,
         { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
         destructive,
         async ({ id, expected_revision }) => ({

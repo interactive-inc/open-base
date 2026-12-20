@@ -13,6 +13,8 @@ import {
 import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
 import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
+import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
+import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
@@ -120,5 +122,9 @@ export class LicenseAssignmentRepository {
     references: readonly D1PreparedStatement[],
   ) {
     return saveCatalogRevision(this.c, storage, { command: assignment.snapshot, key, references })
+  }
+  /** 割当を回収の版も含めて全ての版ごと消し、消したことを同じバッチで監査に残す。消した割当の席は空く。 */
+  delete(command: CatalogDeletionCommand) {
+    return deleteCatalogRecord(this.c, storage, command)
   }
 }

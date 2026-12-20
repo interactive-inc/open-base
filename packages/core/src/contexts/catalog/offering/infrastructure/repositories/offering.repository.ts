@@ -7,6 +7,8 @@ import {
 } from "@open-base/core/catalog/offering/domain/offering-command"
 import type { OfferingEntity } from "@open-base/core/catalog/offering/domain/entities/offering.entity"
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
+import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
+import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
 import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
@@ -33,5 +35,12 @@ export class OfferingRepository {
   }
   save(entity: OfferingEntity, key: string, references: readonly D1PreparedStatement[]) {
     return saveCatalogRevision(this.c, storage, { command: entity.command, key, references })
+  }
+  /**
+   * 商品・サービスを全ての版ごと消し、消したことを同じバッチで監査に残す。在庫、見積、受注、案件からの参照は
+   * `references` で、削除と同じバッチで確かめる。
+   */
+  delete(command: CatalogDeletionCommand, references: readonly D1PreparedStatement[]) {
+    return deleteCatalogRecord(this.c, storage, { ...command, references })
   }
 }

@@ -29,7 +29,7 @@ export const opaqueReference = z.string().regex(/^[A-Za-z0-9._:-]{1,128}$/u, "op
 /**
  * 社用車の版。登録番号は自動車登録番号か車両番号を書いたまま持ち、形式を判定しない。種類は最初の版から変えない。
  * 自動車検査証の有効期間の満了の日と保険の満了の日は記録した日のまま持ち、切れているかで使用を止めない。
- * `effective_on` はこの版の内容が効く日。二つ目からの版は理由を持つ。
+ * `effective_on` はこの版の内容が効く日。理由は省ける。書いたときは版に残す。
  */
 export const vehicleSchema = z
   .strictObject({
@@ -47,7 +47,7 @@ export const vehicleSchema = z
     voluntary_insurance_expires_on: date.nullable(),
     status: z.enum(VEHICLE_STATUSES),
     effective_on: date,
-    reason: text(1000).nullable(),
+    reason: text(1000).nullable().default(null),
   })
   .refine((value) => value.holding === "owned" || value.holding_reference !== null, {
     message: "holding reference required",

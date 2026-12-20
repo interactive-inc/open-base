@@ -1,5 +1,7 @@
 import { saveCustomer } from "@open-base/core/external/counterparty/application/save-customer"
 import { saveOffering } from "@open-base/core/catalog/offering/application/save-offering"
+import { deleteOffering } from "@open-base/core/catalog/offering/application/delete-offering"
+import { prepareOfferingUnreferenced } from "@/api/http/prepare-offering-unreferenced"
 import { saveClientProject } from "@open-base/core/work/project/application/save-client-project"
 import type { ClientProjectCommand } from "@open-base/core/work/project/domain/client-project-command"
 import { prepareProjectAllocation } from "@/api/http/prepare-project-allocation"
@@ -156,6 +158,14 @@ test("records project effort, computes forecasts, and retains corrected revision
   await expect(
     primary.save({ ...project, id: crypto.randomUUID() }, crypto.randomUUID()),
   ).rejects.toThrow(unavailable)
+  // 案件が指す商品・サービスは、提供を止めた後も消さない。
+  expect(
+    await deleteOffering(
+      offerings,
+      { id: offeringId, expected_revision: 3 },
+      prepareOfferingUnreferenced(fixture.database),
+    ),
+  ).toBe("offering_referenced")
   expect(await primary.save(project, key)).toMatchObject({ revision: 1 })
   await expect(
     primary.save(

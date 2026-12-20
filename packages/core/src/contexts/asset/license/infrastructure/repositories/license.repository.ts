@@ -8,6 +8,8 @@ import {
 import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
 import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
+import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
+import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: licenseRevisions, target: "license" }
@@ -48,5 +50,12 @@ export class LicenseRepository {
 
   save(license: LicenseEntity, key: string, references: readonly D1PreparedStatement[]) {
     return saveCatalogRevision(this.c, storage, { command: license.snapshot, key, references })
+  }
+  /**
+   * 契約を全ての版ごと消し、消したことを同じバッチで監査に残す。割当のどれかの版がこの契約を指している間は、trigger が
+   * 拒否する。
+   */
+  delete(command: CatalogDeletionCommand) {
+    return deleteCatalogRecord(this.c, storage, command)
   }
 }

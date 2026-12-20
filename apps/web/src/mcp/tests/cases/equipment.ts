@@ -59,3 +59,19 @@ equipmentCases.push(
     headers: { "idempotency-key": key },
   },
 )
+equipmentCases.push(
+  {
+    tool: "equipment_delete",
+    args: { id: record.id, expected_revision: 3 },
+    method: "DELETE",
+    path: `${path}/${record.id}`,
+    query: { expected_revision: "3" },
+  },
+  {
+    tool: "booking_delete",
+    args: { id: slot.id, expected_revision: 1 },
+    method: "DELETE",
+    path: `${bookingPath}/${slot.id}`,
+    query: { expected_revision: "1" },
+  },
+)

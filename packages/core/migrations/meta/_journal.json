@@ -463,6 +463,13 @@
       "when": 1700000065000,
       "tag": "0066_low_value_records_loose",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "6",
+      "when": 1700000066000,
+      "tag": "0067_asset_offering_records_loose",
+      "breakpoints": true
     }
   ]
 }
