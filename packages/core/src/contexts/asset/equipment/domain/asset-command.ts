@@ -10,7 +10,8 @@ export const assetCommandSchema = z.strictObject({
   action: z.enum(["register", "amend", "inspect", "lend", "return", "repair", "restore", "retire"]),
   holder_id: z.uuid().lowercase().nullable(),
   due_on: z.iso.date().nullable(),
-  reason: z.string().trim().min(1).max(1000),
+  /** 理由。省ける。書いたときは版に残す。 */
+  reason: z.string().trim().min(1).max(1000).optional(),
 })
 
 export type AssetCommand = z.infer<typeof assetCommandSchema>

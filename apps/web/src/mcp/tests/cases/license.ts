@@ -55,4 +55,18 @@ export const licenseCases: ToolCase[] = [
     body: assignment,
     headers: { "idempotency-key": key },
   },
+  {
+    tool: "license_delete",
+    args: { id, expected_revision: 2 },
+    method: "DELETE",
+    path: `/asset/licenses/${id}`,
+    query: { expected_revision: "2" },
+  },
+  {
+    tool: "license_assignment_delete",
+    args: { id: assignment.id, expected_revision: 1 },
+    method: "DELETE",
+    path: `/asset/licenses/assignments/${assignment.id}`,
+    query: { expected_revision: "1" },
+  },
 ]

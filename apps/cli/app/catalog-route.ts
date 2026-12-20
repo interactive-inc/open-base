@@ -20,8 +20,14 @@ const flagsSchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).optional(),
 })
 
-/** 危険度が低く、全ての版ごと消せる台帳。 */
-const deletable = new Set(["recognition", "development"])
+/** 危険度が低く、全ての版ごと消せる台帳と、削除の説明。 */
+const deletable: Partial<Record<string, string>> = {
+  recognition: "自分の記録を全ての版ごと削除",
+  development: "自分の記録を全ての版ごと削除",
+  booking: "自分の予約を全ての版ごと削除（始まった後も消せる）",
+  equipment: "備品か施設を全ての版ごと削除（予約が指す施設は削除しない）",
+  offering: "商品・サービスを全ての版ごと削除（在庫・見積・受注・案件が指す商品は削除しない）",
+}
 
 export function catalogRoute(
   catalog:
@@ -67,7 +73,7 @@ export function catalogRoute(
     offering: "/catalog/offerings",
   }[catalog]
   const help = `base ${catalog} list [--id <uuid> ${catalog === "document" ? "--subject <text> --as_of <date> " : ""}${catalog === "contract" || catalog === "purchase" ? "--due_by <date> " : ""}--search <text> --history true --offset <n> --limit <n>]
-base ${catalog} save --data <record.json> --idempotency-key <uuid>${deletable.has(catalog) ? `\nbase ${catalog} delete --id <uuid> --expected-revision <n>   自分の記録を全ての版ごと削除` : ""}`
+base ${catalog} save --data <record.json> --idempotency-key <uuid>${deletable[catalog] ? `\nbase ${catalog} delete --id <uuid> --expected-revision <n>   ${deletable[catalog]}` : ""}`
   return factory.createHandlers(zValidator("json", flagsSchema), async (c) => {
     const operation = c.req.param("operation")
     const flags = c.req.valid("json")
@@ -79,7 +85,7 @@ base ${catalog} save --data <record.json> --idempotency-key <uuid>${deletable.ha
       ...query
     } = flags
     if (showHelp || operation === undefined) return c.text(help)
-    if (operation === "delete" && deletable.has(catalog)) {
+    if (operation === "delete" && deletable[catalog]) {
       // 見ていた版を渡し、その間に変わっていればAPIが断る。
       const { id, ...rest } = query
       if (data || key || id === undefined || expected === undefined || Object.keys(rest).length > 0)

@@ -162,3 +162,12 @@ for (const [name, path, record] of [
     },
   )
 }
+
+const offeringId = crypto.randomUUID()
+commerceCases.push({
+  tool: "offering_delete",
+  args: { id: offeringId, expected_revision: 2 },
+  method: "DELETE",
+  path: `/catalog/offerings/${offeringId}`,
+  query: { expected_revision: "2" },
+})

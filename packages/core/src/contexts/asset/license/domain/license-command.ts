@@ -31,7 +31,8 @@ export const licenseCommandSchema = z.strictObject({
   owner_id: employee,
   contract: licenseContractSchema.nullable(),
   action: z.enum(["register", "amend", "end"]),
-  reason: z.string().trim().min(1).max(1000),
+  /** 理由。省ける。書いたときは版に残す。 */
+  reason: z.string().trim().min(1).max(1000).optional(),
 })
 export type LicenseCommand = z.infer<typeof licenseCommandSchema>
 
@@ -45,7 +46,8 @@ export const licenseAssignmentFieldsSchema = z.strictObject({
   employee_id: employee,
   assigned_on: date,
   revoked_on: date.nullable(),
-  reason: z.string().trim().min(1).max(1000),
+  /** 理由。省ける。書いたときは版に残す。 */
+  reason: z.string().trim().min(1).max(1000).optional(),
 })
 
 /** 回収した日は割り当てた日より前にできない。 */

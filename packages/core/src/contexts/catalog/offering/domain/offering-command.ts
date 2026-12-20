@@ -48,7 +48,8 @@ export const offeringCommandSchema = z
       .refine((plans) => new Set(plans.map((p) => p.id)).size === plans.length, "duplicate plan")
       .optional(),
     status: z.enum(["active", "inactive"]),
-    reason: z.string().trim().min(1).max(3000),
+    /** 理由。省ける。書いたときは版に残す。 */
+    reason: z.string().trim().min(1).max(3000).optional(),
   })
   .refine(
     ({ available_from, available_through }) =>

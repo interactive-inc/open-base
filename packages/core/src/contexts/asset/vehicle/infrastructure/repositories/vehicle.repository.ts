@@ -6,6 +6,8 @@ import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
 import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
+import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
+import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
@@ -70,5 +72,13 @@ export class VehicleRepository {
 
   save(vehicle: VehicleEntity, key: string, references: readonly D1PreparedStatement[]) {
     return saveCatalogRevision(this.c, storage, { command: vehicle.snapshot, key, references })
+  }
+
+  /**
+   * 車両を全ての版ごと消し、消したことを同じバッチで監査に残す。運転の記録など他の業務からの参照は `references` で、
+   * 削除と同じバッチで確かめる。
+   */
+  delete(command: CatalogDeletionCommand, references: readonly D1PreparedStatement[]) {
+    return deleteCatalogRecord(this.c, storage, { ...command, references })
   }
 }

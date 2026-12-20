@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { jsonResult, readOnly, write } from "@/mcp/lib/api-tool"
+import { destructive, jsonResult, readOnly, segment, write } from "@/mcp/lib/api-tool"
 import { apiRequest } from "@/mcp/lib/api-client"
 import {
   licenseAssignmentCommandSchema,
@@ -25,7 +25,7 @@ export function registerLicenseTools(server: McpServer) {
   )
   server.tool(
     "license_save",
-    "Register, amend or end a software subscription only with explicit user intent. Expected revision 0 registers it. The owner must be an active employee. A referenced contract must be active today with the given counterparty. Seats cannot go below the seats currently assigned, and a subscription can only be ended after every assignment is revoked. Ending is final. This tool never creates or disables accounts in the external service. Retry with the same body and key.",
+    "Register, amend or end a software subscription only with explicit user intent. Expected revision 0 registers it. The owner must be an active employee. A referenced contract must be active today with the given counterparty. Seats cannot go below the seats currently assigned, and a subscription can only be ended after every assignment is revoked. Ending is final; to remove a subscription entirely use license_delete. The reason is optional. This tool never creates or disables accounts in the external service. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: licenseCommandSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
@@ -55,7 +55,7 @@ export function registerLicenseTools(server: McpServer) {
   )
   server.tool(
     "license_assignment_save",
-    "Assign a seat of an active subscription to an active employee, or revoke an assignment, only with explicit user intent. Expected revision 0 assigns, with an assignment date not after today; expected revision 1 revokes with the revocation date, keeping the assignment unchanged. Assignments beyond the seats or a second unrevoked assignment for the same employee are rejected. This tool never creates or disables accounts in the external service. Retry with the same body and key.",
+    "Assign a seat of an active subscription to an active employee, or revoke an assignment, only with explicit user intent. Expected revision 0 assigns, with an assignment date not after today; expected revision 1 revokes with the revocation date, keeping the assignment unchanged. To remove a mistaken assignment entirely use license_assignment_delete. The reason is optional. Assignments beyond the seats or a second unrevoked assignment for the same employee are rejected. This tool never creates or disables accounts in the external service. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: licenseAssignmentCommandSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
@@ -64,6 +64,32 @@ export function registerLicenseTools(server: McpServer) {
           method: "POST",
           json: record,
           idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+  server.tool(
+    "license_delete",
+    "Delete a software subscription with all its versions only with explicit user intent, including an ended one. A subscription that any assignment, revoked or not, still refers to is refused: delete those assignments first. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log. This tool never touches accounts in the external service.",
+    { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
+    destructive,
+    async ({ id, expected_revision }) =>
+      jsonResult(
+        await apiRequest(`/asset/licenses/${segment(id)}`, {
+          method: "DELETE",
+          query: { expected_revision },
+        }),
+      ),
+  )
+  server.tool(
+    "license_assignment_delete",
+    "Delete a seat assignment with all its versions only with explicit user intent, including a revoked one. Deleting an unrevoked assignment frees its seat. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log. This tool never touches accounts in the external service.",
+    { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
+    destructive,
+    async ({ id, expected_revision }) =>
+      jsonResult(
+        await apiRequest(`/asset/licenses/assignments/${segment(id)}`, {
+          method: "DELETE",
+          query: { expected_revision },
         }),
       ),
   )
