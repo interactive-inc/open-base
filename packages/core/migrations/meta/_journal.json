@@ -267,6 +267,13 @@
       "when": 1700000037000,
       "tag": "0038_licenses",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "6",
+      "when": 1700000038000,
+      "tag": "0039_objectives",
+      "breakpoints": true
     }
   ]
 }

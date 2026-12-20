@@ -16,6 +16,7 @@ import { SHIFT_PERMISSION_ENTRIES } from "@open-base/core/attendance/shift/domai
 import { EQUIPMENT_PERMISSION_ENTRIES } from "@open-base/core/asset/equipment/domain/catalogs/equipment-permission.catalog"
 import { BOOKING_PERMISSION_ENTRIES } from "@open-base/core/asset/booking/domain/catalogs/booking-permission.catalog"
 import { LICENSE_PERMISSION_ENTRIES } from "@open-base/core/asset/license/domain/catalogs/license-permission.catalog"
+import { OBJECTIVE_PERMISSION_ENTRIES } from "@open-base/core/goal/objective/domain/catalogs/objective-permission.catalog"
 import { RECOGNITION_PERMISSION_ENTRIES } from "@open-base/core/talent/recognition/domain/catalogs/recognition-permission.catalog"
 import { RECRUITMENT_PERMISSION_ENTRIES } from "@open-base/core/talent/recruitment/domain/catalogs/recruitment-permission.catalog"
 import { ORDER_PERMISSION_ENTRIES } from "@open-base/core/commerce/order/domain/catalogs/order-permission.catalog"
@@ -72,6 +73,7 @@ export const PERMISSION_CATALOG = [
   ...EQUIPMENT_PERMISSION_ENTRIES,
   ...BOOKING_PERMISSION_ENTRIES,
   ...LICENSE_PERMISSION_ENTRIES,
+  ...OBJECTIVE_PERMISSION_ENTRIES,
   ...RECOGNITION_PERMISSION_ENTRIES,
   ...RECRUITMENT_PERMISSION_ENTRIES,
   ...ORDER_PERMISSION_ENTRIES,

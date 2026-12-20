@@ -11,6 +11,7 @@ import { invoiceCases } from "@/mcp/tests/cases/invoice"
 import { expenseCases } from "@/mcp/tests/cases/expense"
 import { announcementCases } from "@/mcp/tests/cases/announcement"
 import { licenseCases } from "@/mcp/tests/cases/license"
+import { objectiveCases } from "@/mcp/tests/cases/objective"
 import { expect, test } from "vitest"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -92,6 +93,7 @@ test("every MCP tool has a request case and states intent and step-up", async ()
       expenseCases,
       announcementCases,
       licenseCases,
+      objectiveCases,
       documentCases,
       equipmentCases,
       attendanceCases,

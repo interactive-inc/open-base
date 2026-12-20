@@ -15,7 +15,7 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 
 [分類と業務の境界](.docs/contexts.md)に各機能の担当と開発計画があります。`packages/core/src/contexts` に業務モデル、`database` に物理スキーマと共有するSQL、`lib` に共通技術部品を置きます。
 
-新規環境では `0038_licenses.sql` までのマイグレーションを順に適用します。Webの `ENABLED_OPT_IN_APPS` に利用する機能キーをカンマ区切りで指定します。機能キーは業務のcontextの名前です。記録の作成に別のcontextが欠かせない機能は、前提の機能も有効にしないと無効のままです。`contact` は `counterparty`、`activity` と `quotation` は `opportunity`、`order` は `quotation`、`contract` と `purchase` は `counterparty`、`invoice` は `counterparty` と `tax`、`expense` は `tax`、`booking` は `equipment` が前提です。`tax` は単独で有効にでき、取引先の登録情報を保存するときだけ `counterparty` も要ります。`journal` も単独で有効にでき、消費税の区分を付けた仕訳には `tax`、取引先を付けた仕訳には `counterparty` も要ります。機能の有効化と利用者への権限付与は別々です。
+新規環境では `0039_objectives.sql` までのマイグレーションを順に適用します。Webの `ENABLED_OPT_IN_APPS` に利用する機能キーをカンマ区切りで指定します。機能キーは業務のcontextの名前です。記録の作成に別のcontextが欠かせない機能は、前提の機能も有効にしないと無効のままです。`contact` は `counterparty`、`activity` と `quotation` は `opportunity`、`order` は `quotation`、`contract` と `purchase` は `counterparty`、`invoice` は `counterparty` と `tax`、`expense` は `tax`、`booking` は `equipment` が前提です。`tax` は単独で有効にでき、取引先の登録情報を保存するときだけ `counterparty` も要ります。`journal` も単独で有効にでき、消費税の区分を付けた仕訳には `tax`、取引先を付けた仕訳には `counterparty` も要ります。機能の有効化と利用者への権限付与は別々です。
 
 | 業務                                                         | 機能キー                                        | 主な操作                                                     |
 | ------------------------------------------------------------ | ----------------------------------------------- | ------------------------------------------------------------ |
@@ -35,6 +35,7 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 | [請求と入金](.docs/features/accounting/invoicing.md)         | `invoice`                                       | 適格請求書の交付と取消、返還の請求書、入金の消し込み、売掛金 |
 | [経費精算](.docs/features/accounting/expenses.md)            | `expense`                                       | 証憑付きの申請、本人以外の承認、取消、払い戻しの記録、検索   |
 | [消費税](.docs/features/accounting/consumption-tax.md)       | `tax`                                           | 税率と経過措置の規則の版、請求書の税額、控除の割合、登録番号 |
+| [会社目標と指標](.docs/features/goal/company-goals.md)       | `objective`                                     | 期間の目標、指標の版と目標値、根拠付きの実績値、閲覧の範囲   |
 | [備品と施設](.docs/features/asset/assets.md)                 | `equipment`、`booking`                          | 貸与、棚卸し、修理、廃棄、施設予約                           |
 | [ソフトウェアの契約と割当](.docs/features/asset/licenses.md) | `license`                                       | 席数、更新日、従業員への割当と回収、在籍しない人の割当       |
 | [知識管理](.docs/features/knowledge/knowledge.md)            | `document`                                      | 文書、議事録、出典付き要約と照合                             |

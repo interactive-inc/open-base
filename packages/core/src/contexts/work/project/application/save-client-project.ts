@@ -21,6 +21,10 @@ export type ProjectChecks = {
   ) =>
     | Promise<{ guard: D1PreparedStatement; source: ReferenceSource }>
     | { guard: D1PreparedStatement; source: ReferenceSource }
+  /** 上位の目標を参照してよいかを、保存と同じバッチで確かめる文を返す。 */
+  requireObjective: (
+    objective: Readonly<{ id: string; revision: number }>,
+  ) => Promise<D1PreparedStatement>
 }
 export async function saveClientProject(
   repository: ClientProjectRepository,
@@ -47,6 +51,11 @@ export async function saveClientProject(
       references.push(offering.guard)
       sources.offering = offering.source
     }
+    if (
+      command.objective &&
+      JSON.stringify(before?.objective) !== JSON.stringify(command.objective)
+    )
+      references.push(await checks.requireObjective(command.objective))
   }
   const entity = ClientProjectEntity.change(previous, command, sources)
   if (command.kind === "project" && command.allocation && !previous) {

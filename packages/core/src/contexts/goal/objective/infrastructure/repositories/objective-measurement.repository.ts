@@ -1,0 +1,135 @@
+import { sql, type SQL } from "drizzle-orm"
+import {
+  objectiveIndicatorRevisions as indicators,
+  objectiveMeasurementRevisions as measurements,
+} from "@open-base/core/database/schema/goal/objective/objectives"
+import { objectiveIndicatorSnapshotSchema } from "@open-base/core/goal/objective/domain/entities/objective-indicator.entity"
+import {
+  objectiveMeasurementSnapshotSchema,
+  type ObjectiveMeasurementEntity,
+  type ObjectiveMeasurementSnapshot,
+} from "@open-base/core/goal/objective/domain/entities/objective-measurement.entity"
+import type { ObjectiveViewer } from "@open-base/core/goal/objective/domain/policies/objective-visibility.policy"
+import { visibleObjectiveSql } from "@open-base/core/goal/objective/infrastructure/repositories/lib/objective-scope-sql"
+import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
+import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
+import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+
+const storage = { table: measurements, target: "objective_measurement" }
+const parse = (row: { snapshot_json: string }) =>
+  objectiveMeasurementSnapshotSchema.parse(JSON.parse(row.snapshot_json))
+
+export type ObjectiveMeasurementQuery = CatalogQuery &
+  Readonly<{ objective_id?: string; indicator_id?: string; from?: string; to?: string }>
+
+/** 実績値が指す版の指標の定義。定義を改定した後も、記録した時点の定義で読めるように実績値に付けて返す。 */
+type Definition = Readonly<{
+  revision: number
+  name: string
+  definition: string
+  unit: string
+  method: string
+  scale: number
+  target: string
+}>
+
+export class ObjectiveMeasurementRepository {
+  constructor(private readonly c: CatalogStorageContext) {}
+
+  /**
+   * 読む人が閲覧の範囲に入る目標の実績値だけを返す。各版に、記録した時点の指標の定義を付ける。
+   * `from` と `to` は実績の時点で絞る。
+   */
+  async list(query: ObjectiveMeasurementQuery, viewer: ObjectiveViewer) {
+    const objective = sql`json_extract(current.snapshot_json, '$.objective_id')`
+    const measuredOn = sql`json_extract(current.snapshot_json, '$.measured_on')`
+    const conditions: SQL[] = [visibleObjectiveSql(objective, viewer)]
+    if (query.objective_id !== undefined) conditions.push(sql`${objective} = ${query.objective_id}`)
+    if (query.indicator_id !== undefined)
+      conditions.push(
+        sql`json_extract(current.snapshot_json, '$.indicator_id') = ${query.indicator_id}`,
+      )
+    if (query.from !== undefined) conditions.push(sql`${measuredOn} >= ${query.from}`)
+    if (query.to !== undefined) conditions.push(sql`${measuredOn} <= ${query.to}`)
+    const rows = await readCatalogRevisions<ObjectiveMeasurementSnapshot>(
+      this.c,
+      {
+        ...storage,
+        predicate: (search) =>
+          sql`instr(lower(json_extract(current.snapshot_json, '$.evidence')), lower(${search})) > 0`,
+        scope: sql.join(conditions, sql` AND `),
+      },
+      query,
+    )
+    const definitions = await this.definitions(
+      rows.map((row) => ({ id: row.indicator_id, revision: row.indicator_revision })),
+    )
+    return rows.map((row) => ({
+      ...row,
+      definition: definitions.get(`${row.indicator_id}:${row.indicator_revision}`) ?? null,
+    }))
+  }
+
+  /** 指標の版を一度に読み、開示した版を監査に残す。 */
+  private async definitions(pairs: ReadonlyArray<{ id: string; revision: number }>) {
+    const unique = [...new Map(pairs.map((pair) => [`${pair.id}:${pair.revision}`, pair])).values()]
+    if (unique.length === 0) return new Map<string, Definition>()
+    const { db, guards } = this.c
+    const [result] = await db.batch<{ record_id: string; revision: number; snapshot_json: string }>(
+      [
+        toD1Statement(
+          db,
+          sql`SELECT found.record_id, found.revision, found.snapshot_json FROM ${indicators} found
+            WHERE EXISTS (SELECT 1 FROM json_each(${JSON.stringify(unique)}) pair
+              WHERE json_extract(pair.value, '$.id') = found.record_id
+                AND json_extract(pair.value, '$.revision') = found.revision)`,
+        ),
+        ...guards,
+      ],
+    )
+    const rows = result?.results ?? []
+    await this.c.disclose(
+      "objective_indicator",
+      rows.map((row) => ({ id: row.record_id, revision: row.revision })),
+    )
+    return new Map<string, Definition>(
+      rows.map((row) => {
+        const indicator = objectiveIndicatorSnapshotSchema.parse(JSON.parse(row.snapshot_json))
+        return [
+          `${row.record_id}:${row.revision}`,
+          {
+            revision: row.revision,
+            name: indicator.name,
+            definition: indicator.definition,
+            unit: indicator.unit,
+            method: indicator.method,
+            scale: indicator.scale,
+            target: indicator.target,
+          },
+        ]
+      }),
+    )
+  }
+
+  async load(id: string, key: string) {
+    const { replay, current } = await loadCatalogRevision(this.c, measurements, {
+      id,
+      key,
+      compare: "latest",
+    })
+    return {
+      replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
+      latest: current ? parse(current) : null,
+    }
+  }
+
+  save(
+    measurement: ObjectiveMeasurementEntity,
+    key: string,
+    references: readonly D1PreparedStatement[],
+  ) {
+    return saveCatalogRevision(this.c, storage, { command: measurement.snapshot, key, references })
+  }
+}

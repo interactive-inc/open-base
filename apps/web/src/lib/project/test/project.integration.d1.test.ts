@@ -27,6 +27,9 @@ test("records project effort, computes forecasts, and retains corrected revision
         "all",
         new Date("2026-11-04T00:00:00Z"),
       ),
+      requireObjective: async (): Promise<D1PreparedStatement> => {
+        throw new Error("objective is not referenced")
+      },
     }
     const store = new ClientProjectRepository({
       disclose: async () => {},

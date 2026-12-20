@@ -286,6 +286,22 @@ webhook などで外部に事実を渡す接続点の定義。[[features/system/
 
 休暇の届出と取得の記録。[[features/attendance/leave|休暇の届出と取得]]
 
+## 会社目標 - Objective
+
+会社か組織の期間ごとの目標。担当の組織、責任者、上位の目標、閲覧の範囲を版で持つ。[[features/goal/company-goals|会社目標と指標]]
+
+## 指標 - ObjectiveIndicator
+
+目標の達成を測る数の定義、単位、測り方、小数点以下の桁数、目標値。改定を版で足し、実績値は記録した時点の版を指す。[[features/goal/company-goals|会社目標と指標]]
+
+## 実績値 - ObjectiveMeasurement
+
+指標の実績を、時点、記録した人、根拠の参照先、出所とともに記録した値。訂正と取消を版で足す。[[features/goal/company-goals|会社目標と指標]]
+
+## 閲覧の範囲 - ObjectiveVisibility
+
+目標を読める人。登録した人、責任者、明示した閲覧者が既定で、担当の組織を主務とする人を加えられる。[[features/goal/company-goals|会社目標と指標]]
+
 ## 備品 - Asset
 
 会社の備品の台帳と貸出。[[features/asset/assets|備品と施設]]

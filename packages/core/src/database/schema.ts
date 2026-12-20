@@ -44,6 +44,11 @@ import {
   licenseAssignmentRevisions,
   licenseRevisions,
 } from "@open-base/core/database/schema/asset/license/licenses"
+import {
+  objectiveIndicatorRevisions,
+  objectiveMeasurementRevisions,
+  objectiveRevisions,
+} from "@open-base/core/database/schema/goal/objective/objectives"
 import { recognitionCatalogRevisions } from "@open-base/core/database/schema/talent/recognition/recognition"
 import { orderCatalogRevisions } from "@open-base/core/database/schema/commerce/order/orders"
 import { contractCatalogRevisions } from "@open-base/core/database/schema/commerce/contract/contracts"
@@ -268,6 +273,9 @@ export const schema = {
   bookingCatalogRevisions,
   licenseRevisions,
   licenseAssignmentRevisions,
+  objectiveRevisions,
+  objectiveIndicatorRevisions,
+  objectiveMeasurementRevisions,
   recognitionCatalogRevisions,
   orderCatalogRevisions,
   contractCatalogRevisions,

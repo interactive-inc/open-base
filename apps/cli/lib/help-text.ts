@@ -69,6 +69,7 @@ commands:
   expense                                     立て替えた経費と証憑・承認と払い戻しの記録
   announcement                                社内告知の掲載・訂正・取り下げと確認の記録
   license                                     ソフトウェアの契約の席数と従業員への割当・回収
+  objective                                   会社と組織の目標・指標の版・実績値と根拠
   counterparty                                顧客台帳
   offering                                    商品・サービス台帳
   batch                                       バッチ状況

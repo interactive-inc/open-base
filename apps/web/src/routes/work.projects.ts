@@ -1,6 +1,7 @@
 import { saveClientProject } from "@open-base/core/work/project/application/save-client-project"
 import { prepareProjectAllocation } from "@/api/http/prepare-project-allocation"
 import { prepareProjectReferences } from "@/api/http/prepare-project-references"
+import { prepareProjectObjective } from "@/api/http/prepare-project-objective"
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
 import { HTTPException } from "hono/http-exception"
@@ -51,7 +52,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 現在の在籍と操作権限を検査し、工数の変更は記録本人に限る
+// @authorization permission - 現在の在籍と操作権限を検査し、工数の変更は記録本人に限る。上位の目標の参照は目標の参照権限と閲覧の範囲を同じバッチで照合する
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", clientProjectCommandSchema),
@@ -88,6 +89,7 @@ export const POST = factory.createHandlers(
           guards: actor.guards,
         },
       ),
+      requireObjective: prepareProjectObjective(c, actor),
     }
     try {
       return c.json(await saveClientProject(repository, checks, command, key.data))

@@ -24,6 +24,10 @@ export const clientProjectCommandSchema = z.discriminatedUnion("kind", [
         })
         .optional(),
       offering_id: id.nullable().default(null),
+      /** 案件が貢献する上位の目標の版。目標の業務の公開操作で、閲覧できる有効な目標かを保存と同じバッチで確かめる。 */
+      objective: z
+        .strictObject({ id, revision: z.number().int().min(1).max(2147483647) })
+        .optional(),
       owner_employee_id: id,
       description: z.string().trim().max(3000),
       status: z.enum(["planned", "active", "completed", "cancelled"]),
