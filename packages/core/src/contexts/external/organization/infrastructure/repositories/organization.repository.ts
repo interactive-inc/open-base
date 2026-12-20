@@ -1,6 +1,7 @@
 import { and, asc, eq, ne, sql } from "drizzle-orm"
-import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
+import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import {
+  organizationHeads as heads,
   organizationLinks as links,
   organizationRevisions as organizations,
 } from "@open-base/core/database/schema/external/organization/organizations"
@@ -10,6 +11,7 @@ import {
 } from "@open-base/core/external/organization/domain/organization-command"
 import type { OrganizationEntity } from "@open-base/core/external/organization/domain/entities/organization.entity"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
+import { isLatestCatalogRevision } from "@open-base/core/lib/d1/is-latest-catalog-revision"
 import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
 import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
@@ -19,7 +21,7 @@ import type { ExternalLink } from "@open-base/core/lib/validation/external-link.
 import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
 import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 
-const storage = { table: organizations, target: "organization" }
+const storage = { table: organizations, target: "organization", head: heads }
 const parse = (row: { snapshot_json: string }) =>
   organizationCommandSchema.parse(JSON.parse(row.snapshot_json))
 
@@ -55,6 +57,7 @@ export class OrganizationRepository {
       id,
       key,
       compare: "latest",
+      head: heads,
     })
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
@@ -88,13 +91,7 @@ export class OrganizationRepository {
 
   /** 組織の最新の版が読んだ版のままであることを、保存と同じバッチで確かめる文。 */
   requireLatestRevision(id: string, revision: number) {
-    return batchGuard(
-      this.c.db,
-      sql`${revision} = (${new QueryBuilder()
-        .select({ revision: sql<number>`max(${organizations.revision})` })
-        .from(organizations)
-        .where(eq(organizations.recordId, id))})`,
-    )
+    return batchGuard(this.c.db, isLatestCatalogRevision(storage, { recordId: id, revision }))
   }
 
   /** 保存せずに返す組織の識別子と版を監査に残す。外部リンクは残さない。 */
@@ -135,11 +132,6 @@ export class OrganizationRepository {
   }
 
   private taken(id: string, corporateNumber: string) {
-    const latest = alias(organizations, "latest")
-    const newest = new QueryBuilder()
-      .select({ revision: sql<number>`max(${latest.revision})` })
-      .from(latest)
-      .where(eq(latest.recordId, organizations.recordId))
     return new QueryBuilder()
       .select({ one: sql`1` })
       .from(organizations)
@@ -147,7 +139,7 @@ export class OrganizationRepository {
         and(
           ne(organizations.recordId, id),
           sql`json_extract(${organizations.snapshotJson}, '$.corporate_number') = ${corporateNumber}`,
-          eq(organizations.revision, newest),
+          isLatestCatalogRevision(storage, organizations),
         ),
       )
   }

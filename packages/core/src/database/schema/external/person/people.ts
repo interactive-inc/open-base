@@ -9,6 +9,7 @@ import {
   foreignKey,
 } from "drizzle-orm/sqlite-core"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { catalogHeadTable } from "@open-base/core/lib/d1/catalog-head-table"
 
 const revisionColumns = () => ({
   recordId: text("record_id").notNull(),
@@ -27,6 +28,9 @@ export const personRevisions = sqliteTable("person_revisions", revisionColumns()
   primaryKey({ columns: [t.recordId, t.revision] }),
   unique().on(t.actorAccountId, t.idempotencyKey),
 ])
+
+/** 社外の人物ごとの最新の版。版を足すと trigger が一つ進め、人物を消すと trigger が消す。版は戻らない。 */
+export const personHeads = catalogHeadTable("person_heads", personRevisions)
 
 /** 社外の人物へのメモの版。個人情報として読める人を絞り、読んだ識別子と版だけを監査に残す。 */
 export const personNoteRevisions = sqliteTable("person_note_revisions", revisionColumns(), (t) => [

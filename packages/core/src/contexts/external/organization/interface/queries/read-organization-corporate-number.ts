@@ -1,13 +1,17 @@
 import { sql } from "drizzle-orm"
-import { organizationRevisions as organizations } from "@open-base/core/database/schema/external/organization/organizations"
+import {
+  organizationHeads as heads,
+  organizationRevisions as organizations,
+} from "@open-base/core/database/schema/external/organization/organizations"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /** 組織の最新の版の法人番号を `corporate_number` として読む問い合わせ。 */
 const latest = (id: string) =>
   sql`SELECT json_extract(${organizations.snapshotJson}, '$.corporate_number') AS corporate_number
-    FROM ${organizations} WHERE ${organizations.recordId} = ${id}
-    ORDER BY ${organizations.revision} DESC LIMIT 1`
+    FROM ${organizations} JOIN ${heads}
+      ON ${heads.recordId} = ${organizations.recordId} AND ${heads.revision} = ${organizations.revision}
+    WHERE ${heads.recordId} = ${id}`
 
 /**
  * 組織の最新の版の法人番号を読む。組織が記録されていなければ null、法人番号の無い組織は `corporate_number` が null。

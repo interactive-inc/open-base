@@ -9,7 +9,8 @@ import type {
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /**
- * 台帳の版を一覧する。表には別名 `current` を付けるので、絞り込みは `current` で外側の行を参照できる。
+ * 台帳の版を一覧する。表には別名 `current` を付けるので、絞り込みは `current` で外側の行を参照できる。履歴を求めない
+ * ときは最新の版だけを返し、`head` を持つ台帳は最新の版の表と記録の識別子と版で結び、持たない台帳は版の最大と比べる。
  */
 export async function readCatalogRevisions<Record extends { expected_revision: number }>(
   context: CatalogStorageContext,
@@ -27,7 +28,7 @@ export async function readCatalogRevisions<Record extends { expected_revision: n
           sql`instr(lower(json_extract(${current.snapshotJson}, '$.name')), lower(${query.search})) > 0`,
           source.predicate(query.search),
         ),
-    query.history
+    query.history || source.head
       ? undefined
       : eq(
           current.revision,
@@ -37,18 +38,26 @@ export async function readCatalogRevisions<Record extends { expected_revision: n
             .where(eq(latest.recordId, current.recordId)),
         ),
   ]
+  const selected = new QueryBuilder()
+    .select({
+      record_id: current.recordId,
+      revision: current.revision,
+      snapshot_json: current.snapshotJson,
+      actor_account_id: current.actorAccountId,
+      recorded_at: current.recordedAt,
+      request_id: current.requestId,
+    })
+    .from(current)
+  const head = query.history ? undefined : source.head
   const statement = toD1Statement(
     context.db,
-    new QueryBuilder()
-      .select({
-        record_id: current.recordId,
-        revision: current.revision,
-        snapshot_json: current.snapshotJson,
-        actor_account_id: current.actorAccountId,
-        recorded_at: current.recordedAt,
-        request_id: current.requestId,
-      })
-      .from(current)
+    (head
+      ? selected.innerJoin(
+          head,
+          and(eq(head.recordId, current.recordId), eq(head.revision, current.revision)),
+        )
+      : selected
+    )
       .where(and(...conditions))
       .orderBy(asc(current.recordId), desc(current.revision))
       .limit(query.limit)
