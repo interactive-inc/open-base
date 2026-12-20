@@ -1,0 +1,49 @@
+import { expect, test } from "vitest"
+import { IncidentEntryEntity } from "@open-base/core/compliance/incident/domain/entities/incident-entry.entity"
+import { entryOf, now } from "@open-base/core/compliance/incident/domain/incident.test-support"
+
+const incidentId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+const open = { status: "open" as const, now, corrected: null, alreadyCorrected: false }
+
+test("対応中の事故にだけ、今までに行った経過を足す", () => {
+  expect(IncidentEntryEntity.append(entryOf(incidentId), open)).toBeInstanceOf(IncidentEntryEntity)
+  expect(IncidentEntryEntity.append(entryOf(incidentId), { ...open, status: "closed" })).toBe(
+    "incident_closed",
+  )
+  expect(
+    IncidentEntryEntity.append(
+      entryOf(incidentId, { occurred_at: "2027-04-11T00:00:00.000Z" }),
+      open,
+    ),
+  ).toBe("incident_entry_in_future")
+})
+
+test("訂正は同じ事故の同じ種類の記録を一度だけ指し、元の記録は残す", () => {
+  const original = entryOf(incidentId)
+  const correction = entryOf(incidentId, { corrects_id: original.id })
+  expect(IncidentEntryEntity.append(correction, { ...open, corrected: original })).toBeInstanceOf(
+    IncidentEntryEntity,
+  )
+  expect(IncidentEntryEntity.append(correction, { ...open, corrected: undefined })).toBe(
+    "incident_correction_not_found",
+  )
+  expect(
+    IncidentEntryEntity.append(correction, {
+      ...open,
+      corrected: { ...original, incident_id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" },
+    }),
+  ).toBe("incident_correction_not_found")
+  expect(
+    IncidentEntryEntity.append(correction, {
+      ...open,
+      corrected: { ...original, kind: "recovery" },
+    }),
+  ).toBe("incident_correction_kind_mismatch")
+  expect(
+    IncidentEntryEntity.append(correction, {
+      ...open,
+      corrected: original,
+      alreadyCorrected: true,
+    }),
+  ).toBe("incident_already_corrected")
+})

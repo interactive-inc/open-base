@@ -143,6 +143,7 @@ const routes: Readonly<Record<string, readonly string[]>> = {
   "governance/regulation": ["regulations"],
   "support/inquiry": ["inquiries"],
   "compliance/privacy": ["privacy-requests", "privacy-provisions", "privacy-notices"],
+  "compliance/incident": ["incidents", "incident-deadlines"],
   "talent/recognition": ["recognition"],
   "talent/recruitment": ["recruitments"],
   "commerce/order": ["orders"],

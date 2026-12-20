@@ -34,6 +34,7 @@ import { FIXED_ASSET_PERMISSION_KEYS } from "@open-base/core/accounting/fixed-as
 import { REGULATION_PERMISSION_KEYS } from "@open-base/core/governance/regulation/domain/catalogs/regulation-permission.catalog"
 import { INQUIRY_PERMISSION_KEYS } from "@open-base/core/support/inquiry/domain/catalogs/inquiry-permission.catalog"
 import { PRIVACY_PERMISSION_KEYS } from "@open-base/core/compliance/privacy/domain/catalogs/privacy-permission.catalog"
+import { INCIDENT_PERMISSION_KEYS } from "@open-base/core/compliance/incident/domain/catalogs/incident-permission.catalog"
 import { INVOICE_PERMISSION_KEYS } from "@open-base/core/accounting/invoice/domain/catalogs/invoice-permission.catalog"
 import { EXPENSE_PERMISSION_KEYS } from "@open-base/core/accounting/expense/domain/catalogs/expense-permission.catalog"
 import { QUOTATION_PERMISSION_KEYS } from "@open-base/core/commerce/quotation/domain/catalogs/quotation-permission.catalog"
@@ -86,6 +87,7 @@ export const PERMISSION_KEYS = [
   ...REGULATION_PERMISSION_KEYS,
   ...INQUIRY_PERMISSION_KEYS,
   ...PRIVACY_PERMISSION_KEYS,
+  ...INCIDENT_PERMISSION_KEYS,
   ...INVOICE_PERMISSION_KEYS,
   ...EXPENSE_PERMISSION_KEYS,
   ...QUOTATION_PERMISSION_KEYS,
@@ -136,6 +138,7 @@ export const PERMISSION_KEYS_BY_CONTEXT = {
   regulation: REGULATION_PERMISSION_KEYS,
   inquiry: INQUIRY_PERMISSION_KEYS,
   privacy: PRIVACY_PERMISSION_KEYS,
+  incident: INCIDENT_PERMISSION_KEYS,
   invoice: INVOICE_PERMISSION_KEYS,
   expense: EXPENSE_PERMISSION_KEYS,
   quotation: QUOTATION_PERMISSION_KEYS,

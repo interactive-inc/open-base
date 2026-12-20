@@ -88,6 +88,8 @@ export type Bindings = {
   // 個人情報の請求に応じない部分を含めて終える案（拒否と一部の対応）を判断する申請の手続き（`<key>@<revision>`）。
   // 未設定なら拒否も一部の対応も記録しない。
   PRIVACY_REQUEST_APPROVAL_PROCEDURE?: string
+  // 事故と漏えいの記録で、GDPRの72時間の通知の期限も示すか（"true" か "false"）。未設定なら示さない。
+  INCIDENT_GDPR_APPLIES?: string
   // 請求書の交付と取消を判断する申請の手続き（`<key>@<revision>`）。未設定なら交付も取消もしない。
   INVOICE_APPROVAL_PROCEDURE?: string
   // 請求と入金から仕訳の下書きを作るときの勘定科目（例: "receivable=130,revenue=400,tax=240,cash=100"）。

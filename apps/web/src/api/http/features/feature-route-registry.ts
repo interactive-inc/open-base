@@ -45,6 +45,7 @@ export const optInAppRoutePrefixes: Readonly<Record<string, ReadonlyArray<string
     "/compliance/privacy-provisions",
     "/compliance/privacy-notices",
   ],
+  incident: ["/compliance/incidents", "/compliance/incident-deadlines"],
   invoice: ["/accounting/invoices"],
   expense: ["/accounting/expenses"],
 }

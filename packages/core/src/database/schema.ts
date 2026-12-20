@@ -114,6 +114,12 @@ import {
   privacyRequestVerifications,
 } from "@open-base/core/database/schema/compliance/privacy/privacy"
 import {
+  incidentEntries,
+  incidentJudgmentRevisions,
+  incidentReports,
+  incidentRevisions,
+} from "@open-base/core/database/schema/compliance/incident/incidents"
+import {
   invoiceAllocations,
   invoiceIssues,
   invoicePaymentRevisions,
@@ -369,6 +375,10 @@ export const schema = {
   privacyRequestActions,
   privacyProvisionRevisions,
   privacyNoticeRevisions,
+  incidentRevisions,
+  incidentEntries,
+  incidentJudgmentRevisions,
+  incidentReports,
   invoiceRevisions,
   invoiceIssues,
   invoicePaymentRevisions,

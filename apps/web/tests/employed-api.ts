@@ -22,6 +22,7 @@ export async function employedApiFixture(
     | "FIXED_ASSET_JOURNAL_ACCOUNTS"
     | "INQUIRY_RETENTION_DAYS"
     | "INQUIRY_HARASSMENT_ROLE"
+    | "INCIDENT_GDPR_APPLIES"
   > = {},
 ) {
   const db = await createLocalD1Database()
