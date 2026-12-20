@@ -9,6 +9,7 @@ import type { PrivacyErasureOutcome } from "@open-base/core/compliance/privacy/d
 import {
   employeeId,
   nextId,
+  personId,
   requestOf,
 } from "@open-base/core/compliance/privacy/domain/privacy.test-support"
 
@@ -23,8 +24,8 @@ function handOffOf(outcome: PrivacyErasureOutcome) {
   return {
     calls,
     preparation: {
-      handOff: async (target: { type: string }, actionId: string) => {
-        calls.push(`${target.type}:${actionId}`)
+      handOff: async (target: { type: string }, actionId: string, requester: { type: string }) => {
+        calls.push(`${target.type}:${actionId}:${requester.type}`)
         return outcome
       },
     },
@@ -51,7 +52,7 @@ test("従業員の消去は個人データの消去の申請に渡し、申請�
     preparation,
   )
   expect(result).toMatchObject({ id, outcome: { type: "handed_off", application_number: 3 } })
-  expect(calls).toEqual([`employee:${id}`])
+  expect(calls).toEqual([`employee:${id}:employee`])
   expect(saved[0]?.references).toEqual([guardOf("revision:1")])
 })
 
@@ -103,6 +104,20 @@ test("引き渡し先の無い記録、別の従業員、本人確認の無い�
       preparation,
     ),
   ).toBe("privacy_erasure_target_mismatch")
+  // 株主名簿の記載は社外の人物の請求に限り、従業員の請求からは引き渡さない。
+  expect(
+    await handOffPrivacyErasure(
+      other.store,
+      {
+        id: nextId(),
+        request_id: erasureRequest.id,
+        target: { type: "shareholder", shareholder_id: nextId() },
+        blocked: null,
+      },
+      "key",
+      preparation,
+    ),
+  ).toBe("privacy_erasure_target_mismatch")
   const unverified = actionStoreOf(
     stateOf(erasureRequest, { verification: { requester: "failed", agent: null } }),
   )
@@ -120,4 +135,33 @@ test("引き渡し先の無い記録、別の従業員、本人確認の無い�
     ),
   ).toBe("privacy_identity_unverified")
   expect(calls).toEqual([])
+})
+
+test("株主名簿の記載は請求者の人物とともに渡し、名簿に残す義務の理由を記録する", async () => {
+  const ofPerson = requestOf({
+    kind: "erasure",
+    requester: { type: "person", person_id: personId },
+    status: "in_progress",
+  })
+  const { store, saved } = actionStoreOf(stateOf(ofPerson))
+  const { calls, preparation } = handOffOf({
+    type: "blocked",
+    reason_kind: "statutory_retention",
+    detail: "Kept in the shareholder register",
+  })
+  const id = nextId()
+  const result = await handOffPrivacyErasure(
+    store,
+    {
+      id,
+      request_id: ofPerson.id,
+      target: { type: "shareholder", shareholder_id: nextId() },
+      blocked: null,
+    },
+    "key",
+    preparation,
+  )
+  expect(result).toMatchObject({ outcome: { type: "blocked", reason_kind: "statutory_retention" } })
+  expect(calls).toEqual([`shareholder:${id}:person`])
+  expect(saved).toHaveLength(1)
 })

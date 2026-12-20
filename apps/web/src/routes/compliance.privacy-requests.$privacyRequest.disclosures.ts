@@ -13,7 +13,7 @@ import { PrivacyActionRepository } from "@open-base/core/compliance/privacy/infr
 const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ privacyRequest: z.uuid().lowercase() })
 
-// @authorization permission - 在籍と個人情報の請求の参照と開示の権限を検査し、本人確認を済ませた開示の請求に限り、問い合わせは問い合わせの機能と開示の権限で、提供の記録は提供の記録の参照権限で書き出し、書き出しを監査して識別子と版だけを記録に残す
+// @authorization permission - 在籍と個人情報の請求の参照と開示の権限を検査し、本人確認を済ませた開示の請求に限り、問い合わせは問い合わせの機能と開示の権限で、提供の記録は提供の記録の参照権限で、株主名簿の記載は株主名簿の機能と個人の株主の情報の参照権限で請求者の人物に結び付いた記載だけを書き出し、書き出しを監査して識別子と版だけを記録に残す
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("param", params),

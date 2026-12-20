@@ -31,6 +31,11 @@ import { InquiryEntryRepository } from "@open-base/core/support/inquiry/infrastr
 import { InquiryErasureRepository } from "@open-base/core/support/inquiry/infrastructure/repositories/inquiry-erasure.repository"
 import { InquiryDisclosureAdapter } from "@open-base/core/support/inquiry/infrastructure/adapters/inquiry-disclosure.adapter"
 import { MAX_INQUIRY_DISCLOSURE } from "@open-base/core/support/inquiry/domain/inquiry-command"
+import { readShareholdersLinkedTo } from "@open-base/core/governance/shareholder/interface/queries/read-shareholders-linked-to"
+import { readShareholder } from "@open-base/core/governance/shareholder/application/read-shareholder"
+import { ShareholderRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder.repository"
+import { ShareholderLinkRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder-link.repository"
+import { ShareholderMovementRepository } from "@open-base/core/governance/shareholder/infrastructure/repositories/shareholder-movement.repository"
 import { MAX_PRIVACY_DISCLOSURE_RECORDS } from "@open-base/core/compliance/privacy/domain/privacy-command"
 import { PrivacyProvisionRepository } from "@open-base/core/compliance/privacy/infrastructure/repositories/privacy-provision.repository"
 import type { PrivacyRequestPreparation } from "@open-base/core/compliance/privacy/application/save-privacy-request"
@@ -63,7 +68,9 @@ export function privacyFailure(result: string): never {
  * 個人情報の請求と提供記録の主体。在籍と権限をSystemとCompanyで確かめる。請求と対応の記録は `privacy:read`、提供と
  * 受領の記録は `privacy:provision:read` を、すべての操作に求める。請求者、相手、本人の人物と組織は各所有者の公開操作で
  * 読み、同じ条件の文を保存と同じバッチに並べる。指す相手の機能が無効か参照の権限が無ければ拒否する。問い合わせの
- * 書き出しと消去は、問い合わせの機能と問い合わせの開示と消去の権限があるときだけ問い合わせの操作に渡す。
+ * 書き出しと消去は、問い合わせの機能と問い合わせの開示と消去の権限があるときだけ問い合わせの操作に渡す。株主名簿の
+ * 記載は、株主名簿の機能と個人の株主の情報の参照権限があるときだけ、請求者の人物に結び付いた記載を名簿の公開の
+ * 読み取りで探す。読めないときは書き出しも消去の判断もせずに拒否する。
  */
 export async function preparePrivacyActor(c: Context<HonoEnv>, permission: PrivacyPermission) {
   const actor = await prepareEmployedActor(c, permission)
@@ -180,6 +187,13 @@ export async function preparePrivacyActor(c: Context<HonoEnv>, permission: Priva
     },
   }
 
+  /** 請求者の人物に今結び付いている株主名簿の記載の識別子。機能か権限が無ければ拒否する。 */
+  const linkedShareholders = async (personId: string) => {
+    reference("shareholder", "shareholder:personal:read")
+    const linked = await readShareholdersLinkedTo(actor, { type: "person", person_id: personId })
+    return linked.map((row) => row.shareholder_id)
+  }
+
   const provisions = new PrivacyProvisionRepository(actor)
   const disclosure: PrivacyDisclosurePreparation = {
     exportSource: async (source, requester) => {
@@ -196,6 +210,33 @@ export async function preparePrivacyActor(c: Context<HonoEnv>, permission: Priva
         }
       }
       if (requester.type !== "person") return "privacy_requester_not_linked"
+      if (source === "shareholder") {
+        const ids = await linkedShareholders(requester.person_id)
+        if (ids.length > MAX_PRIVACY_DISCLOSURE_RECORDS) return "privacy_disclosure_too_large"
+        const context = {
+          shareholders: new ShareholderRepository(actor),
+          links: new ShareholderLinkRepository(actor),
+          movements: new ShareholderMovementRepository(actor),
+        }
+        const entries = []
+        for (const id of ids) {
+          const entry = await readShareholder(context, id, true)
+          // 結び付けを読んだ後に記載が消えることは無い。読めなければ書き出さずに止める。
+          if (!entry) throw new HTTPException(503, { message: "shareholder_register_unavailable" })
+          entries.push(entry)
+        }
+        return {
+          reference: {
+            source,
+            records: entries.map((entry) => ({
+              id: entry.shareholder.id,
+              revision: entry.shareholder.revision,
+            })),
+            withheld: 0,
+          },
+          exported: entries,
+        }
+      }
       reference("inquiry", "inquiry:disclose")
       const adapter = new InquiryDisclosureAdapter(actor)
       const canReadEscalated = has("inquiry:escalated:read")
@@ -227,7 +268,19 @@ export async function preparePrivacyActor(c: Context<HonoEnv>, permission: Priva
   }
 
   const erasure: PrivacyErasurePreparation = {
-    handOff: async (target, actionId) => {
+    handOff: async (target, actionId, requester) => {
+      if (target.type === "shareholder") {
+        // 会社法121条と125条で、株主名簿は株主の氏名と住所を記載して本店に備え置く。記載は消さず、名簿の側の訂正と
+        // 結び付けを外す版で扱う。
+        if (requester.type !== "person") return "shareholder_link_not_found"
+        const ids = await linkedShareholders(requester.person_id)
+        if (!ids.includes(target.shareholder_id)) return "shareholder_link_not_found"
+        return {
+          type: "blocked",
+          reason_kind: "statutory_retention",
+          detail: "Kept in the shareholder register under the Companies Act articles 121 and 125",
+        }
+      }
       if (target.type === "inquiry") {
         reference("inquiry", "inquiry:erase")
         const result = await eraseInquiry(

@@ -428,6 +428,22 @@ describe("添付DEKの破棄", () => {
     expect((await c.row(later)).wrappedDek).not.toBeNull()
   })
 
+  test("Account単位の申請は、所有する添付がすべて保全中なら申請を作らずに拒否する", async () => {
+    const c = await createFixture()
+    const held = await c.store("held.pdf")
+    const kept = await c.store("kept.pdf")
+    await c.preserve(held)
+    await c.preserve(kept)
+    expect(
+      erasureCode(
+        await c.request(officerAccountId, { kind: "account", accountId: subjectAccountId }),
+      ),
+    ).toBe("preserved")
+    expect((await c.row(held)).wrappedDek).not.toBeNull()
+    expect((await c.row(kept)).wrappedDek).not.toBeNull()
+    expect(await c.audits()).toEqual([])
+  })
+
   test("存在しない添付と不正な範囲を拒否する", async () => {
     const c = await createFixture()
     expect(

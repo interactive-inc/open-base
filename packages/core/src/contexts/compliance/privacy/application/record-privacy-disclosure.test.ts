@@ -5,6 +5,7 @@ import {
   stateOf,
 } from "@open-base/core/compliance/privacy/application/application.test-support"
 import { nextId, requestOf } from "@open-base/core/compliance/privacy/domain/privacy.test-support"
+import type { PrivacyDisclosureSource } from "@open-base/core/compliance/privacy/domain/privacy-command"
 
 test("書き出した記録の識別子と版だけを残し、中身は応答で返す", async () => {
   const request = requestOf({ status: "in_progress" })
@@ -34,7 +35,7 @@ test("書き出した記録の識別子と版だけを残し、中身は応答�
 test("本人確認の前と、第三者提供の記録の開示の請求での問い合わせは書き出さない", async () => {
   const asked: string[] = []
   const preparation = {
-    exportSource: async (source: "inquiry" | "provision") => {
+    exportSource: async (source: PrivacyDisclosureSource) => {
       asked.push(source)
       return { reference: { source, records: [], withheld: 0 }, exported: null }
     },

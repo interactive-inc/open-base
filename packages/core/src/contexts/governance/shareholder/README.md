@@ -24,7 +24,7 @@
 
 ## 公開する操作
 
-`interface/queries/read-shareholders-linked-to` は、社外の人物か組織に今結び付いている記載の識別子と結び付けの版を返す。個人情報の請求の対応が本人の記載を探すための読み取りで、記載の中身は返さない。
+`interface/queries/read-shareholders-linked-to` は、社外の人物か組織に今結び付いている記載の識別子と結び付けの版を返す。個人情報の請求の対応が本人の記載を探すための読み取りで、記載の中身は返さない。合成側（`apps/web/src/api/http/prepare-privacy-actor`）が開示では見つけた記載を `application/read-shareholder` で書き出し、消去では記載を消さずに名簿に残す義務を理由として残す。
 
 `interface/queries/read-shareholder-revisions-on` は、記載の識別子ごとに、ある日に有効な最新の版の番号を返す。株主総会の出席者や決議の省略の対象者として記載の版を固定するための読み取りで、記載の中身は返さない。読んだ版がまだ最新かを確かめる文も返し、合成側が保存と同じバッチに並べる。
 

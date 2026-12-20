@@ -210,8 +210,11 @@ export const privacyActionCommandSchema = z.strictObject({
 })
 export type PrivacyActionCommand = z.infer<typeof privacyActionCommandSchema>
 
-/** 書き出す元。問い合わせ（問い合わせの開示の操作）と、この業務の第三者提供と受領の記録。 */
-export const PRIVACY_DISCLOSURE_SOURCES = ["inquiry", "provision"] as const
+/**
+ * 書き出す元。問い合わせ（問い合わせの開示の操作）、この業務の第三者提供と受領の記録、請求者の人物に結び付いた
+ * 株主名簿の記載（株主名簿の公開の読み取り）。
+ */
+export const PRIVACY_DISCLOSURE_SOURCES = ["inquiry", "provision", "shareholder"] as const
 export type PrivacyDisclosureSource = (typeof PRIVACY_DISCLOSURE_SOURCES)[number]
 
 /** 開示の書き出しの依頼。書き出した記録の識別子と版だけを残し、中身は写さない。 */
@@ -246,7 +249,8 @@ const declaredBlock = z.strictObject({
 
 /**
  * 消去の引き渡しの依頼。従業員は会社と従業員台帳の個人データの消去の申請に、問い合わせは問い合わせの消去に渡し、
- * この業務は直接消さない。保全や法定の保存の義務で消せないと分かっているときは `blocked` で理由だけを残す。
+ * この業務は直接消さない。株主名簿の記載は請求者の人物に結び付いていることを確かめ、名簿に残す義務（会社法121条、
+ * 125条）による消せない理由を残す。保全や法定の保存の義務で消せないと分かっているときは `blocked` で理由だけを残す。
  */
 export const privacyErasureCommandSchema = z.strictObject({
   id,
@@ -258,6 +262,7 @@ export const privacyErasureCommandSchema = z.strictObject({
       inquiry_id: id,
       basis: z.enum(["retention_expired", "individual_number"]),
     }),
+    z.strictObject({ type: z.literal("shareholder"), shareholder_id: id }),
     z.strictObject({ type: z.literal("other"), owner: text(100), description: text(1000) }),
   ]),
   blocked: declaredBlock.nullable(),
@@ -295,7 +300,10 @@ export const storedPrivacyActionSchema = z.strictObject({
     suspensionAction,
     z.strictObject({
       kind: z.literal("disclosure"),
-      references: z.array(privacyDisclosureReferenceSchema).min(1).max(2),
+      references: z
+        .array(privacyDisclosureReferenceSchema)
+        .min(1)
+        .max(PRIVACY_DISCLOSURE_SOURCES.length),
     }),
     z.strictObject({
       kind: z.literal("erasure"),

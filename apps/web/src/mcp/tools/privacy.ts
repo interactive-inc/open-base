@@ -80,7 +80,7 @@ export function registerPrivacyTools(server: McpServer) {
   )
   server.tool(
     "compliance_privacy_disclose",
-    "Export the requester's records for a verified disclosure request only with explicit user intent: inquiries (needs the inquiry feature and inquiry:disclose) and third-party provision and receipt records. High risk. The export is returned once and audited; the request keeps only the IDs and revisions. A retry with the same key returns the stored references without exporting again.",
+    "Export the requester's records for a verified disclosure request only with explicit user intent: inquiries (needs the inquiry feature and inquiry:disclose), third-party provision and receipt records, and shareholder register entries linked to the requester person (needs the shareholder feature and shareholder:personal:read). High risk. The export is returned once and audited; the request keeps only the IDs and revisions. A retry with the same key returns the stored references without exporting again.",
     { idempotency_key: z.uuid(), record: privacyDisclosureCommandSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
@@ -88,7 +88,7 @@ export function registerPrivacyTools(server: McpServer) {
   )
   server.tool(
     "compliance_privacy_erasure_hand_off",
-    "Hand an erasure for a verified erasure or suspension request to the owning context only with explicit user intent; nothing is deleted here. An employee goes to the personal data erasure application (needs personal_data:erase and an erasure template), an inquiry to the inquiry erasure, which may report a retention conflict. Preserved data is recorded as a legal hold. Use blocked to record a known legal hold or statutory retention instead of handing off. High risk. Retry with the same body and key.",
+    "Hand an erasure for a verified erasure or suspension request to the owning context only with explicit user intent; nothing is deleted here. An employee goes to the personal data erasure application (needs personal_data:erase and an erasure template), an inquiry to the inquiry erasure, which may report a retention conflict. A shareholder register entry must be linked to the requester person (needs the shareholder feature and shareholder:personal:read) and is recorded as statutory retention, because the register keeps the entry. Preserved data is recorded as a legal hold. Use blocked to record a known legal hold or statutory retention instead of handing off. High risk. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: privacyErasureCommandSchema },
     destructive,
     async ({ idempotency_key, record }) =>

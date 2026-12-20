@@ -2,6 +2,8 @@ import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
 import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
+import { CreateAttachmentPreservation } from "@open-base/core/system/attachment/application/attachments/create-attachment-preservation"
+import { AttachmentPreservationRepository } from "@open-base/core/system/attachment/infrastructure/repositories/attachments/attachment-preservation.repository"
 
 const root = "compliance/privacy-requests"
 const provisions = "compliance/privacy-provisions"
@@ -645,4 +647,159 @@ test("公表事項は版を重ね、前の版を残す", async () => {
   expect(history.data.map((row) => row.revision)).toEqual([2, 1])
   const found = await ok<{ data: Json[] }>(`${notices}?search=retained`)
   expect(found.data.map((row) => row.id)).toEqual([notice.id])
+})
+
+test("株主名簿の記載は請求者の人物に結び付いたものだけを書き出し、消去は名簿に残す義務の理由で記録する", async () => {
+  const { failure, ok, receive, grant, db } = await setup([
+    ...everything,
+    "shareholder:read",
+    "shareholder:write",
+    "shareholder:link",
+  ])
+  const enabled = `${features},shareholder`
+  const request = await receive({ kind: "disclosure" })
+  const personId = (request.record().requester as { person_id: string }).person_id
+  const entry = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    kind: "individual",
+    name: "Alex Example",
+    address: "1-1 Example Town",
+    effective_on: "2020-04-01",
+    reason: "Incorporation",
+  }
+  await ok("governance/shareholders", entry, { enabled })
+  await ok(
+    `governance/shareholders/${entry.id}/links`,
+    {
+      shareholder_id: entry.id,
+      expected_revision: 0,
+      subject: { type: "person", person_id: personId },
+      evidence: "document",
+      evidence_note: "Checked the identity document",
+      reason: "Same person",
+    },
+    { enabled },
+  )
+  expect((await request.verify()).status).toBe(200)
+  await request.advance({ status: "in_progress" })
+  const disclose = () => ({
+    id: crypto.randomUUID(),
+    request_id: request.id,
+    sources: ["shareholder"],
+  })
+  const path = `${root}/${request.id}/disclosures`
+  // 株主名簿の機能が無効なら、名簿を読めないので書き出さない。
+  expect(await failure(path, disclose())).toEqual({
+    status: 403,
+    message: "shareholder_reference_forbidden",
+  })
+  // 個人の株主の情報の参照権限が無ければ書き出さない。
+  expect(await failure(path, disclose(), { enabled })).toEqual({
+    status: 403,
+    message: "shareholder_reference_forbidden",
+  })
+  await grant("shareholder:personal:read").run()
+  type Disclosed = { references: Json[]; exported: Record<string, Array<{ shareholder: Json }>> }
+  const disclosed = await ok<Disclosed>(path, disclose(), { enabled })
+  expect(disclosed.references).toEqual([
+    { source: "shareholder", records: [{ id: entry.id, revision: 1 }], withheld: 0 },
+  ])
+  expect(disclosed.exported.shareholder?.[0]?.shareholder).toMatchObject({
+    id: entry.id,
+    name: "Alex Example",
+  })
+  const audit = await db
+    .prepare("SELECT COUNT(*) AS count FROM system_audit_events WHERE metadata_json LIKE ?")
+    .bind(`%${entry.id}%`)
+    .first<{ count: number }>()
+  expect(audit?.count).toBeGreaterThan(0)
+
+  const erasure = await receive({ kind: "erasure", requester: request.record().requester })
+  expect((await erasure.verify()).status).toBe(200)
+  await erasure.advance({ status: "in_progress" })
+  const erasures = `${root}/${erasure.id}/erasures`
+  const erase = (shareholderId: string) => ({
+    id: crypto.randomUUID(),
+    request_id: erasure.id,
+    target: { type: "shareholder", shareholder_id: shareholderId },
+    blocked: null,
+  })
+  expect(await failure(erasures, erase(entry.id))).toEqual({
+    status: 403,
+    message: "shareholder_reference_forbidden",
+  })
+  expect(await failure(erasures, erase(crypto.randomUUID()), { enabled })).toEqual({
+    status: 404,
+    message: "shareholder_link_not_found",
+  })
+  const kept = await ok<{ outcome: Json }>(erasures, erase(entry.id), { enabled })
+  expect(kept.outcome).toMatchObject({ type: "blocked", reason_kind: "statutory_retention" })
+  const after = await ok<{ shareholder: Json }>(`governance/shareholders/${entry.id}`, undefined, {
+    enabled,
+  })
+  expect(after.shareholder).toMatchObject({ name: "Alex Example", revision: 1 })
+})
+
+test("従業員の添付がすべて保全されていれば、消去の申請を作らずに保全を理由として残す", async () => {
+  const { fixture, call, db, ok, receive } = await setup([...everything, "personal_data:erase"])
+  const employee = fixture.people[3]!
+  // 従業員のアカウントが持つ添付を一つ置き、訴訟のために保全する。
+  const attachmentId = crypto.randomUUID()
+  await db
+    .prepare(
+      `INSERT INTO system_attachments(id,owner_account_id,object_key,status,content_type,byte_size,
+         file_name,plaintext_sha256,wrapped_dek,wrapped_dek_iv,content_iv,kek_version,created_at)
+       VALUES (?1,?2,?3,'linked','application/pdf',10,'held.pdf',?4,'dek','dek-iv','content-iv',1,0)`,
+    )
+    .bind(attachmentId, employee.accountId, `att/${attachmentId}`, "a".repeat(64))
+    .run()
+  const preserved = await new CreateAttachmentPreservation({
+    repository: new AttachmentPreservationRepository({ env: { DB: db }, assertions: [] }),
+  }).execute(
+    {
+      id: crypto.randomUUID(),
+      attachmentId,
+      sha256: "a".repeat(64),
+      kind: "hold",
+      retainUntil: null,
+      reason: "Kept for a pending dispute",
+      actorAccountId: fixture.people[0]!.accountId,
+    },
+    new Date(),
+  )
+  expect(preserved).not.toBeInstanceOf(Error)
+  expect(preserved).not.toBe("conflict")
+  await prepareReview(fixture, call, "privacy_erasure")
+  const own = await receive({
+    kind: "erasure",
+    requester: { type: "employee", employee_id: employee.employeeId },
+  })
+  expect((await own.verify()).status).toBe(200)
+  await own.advance({ status: "in_progress" })
+  const cases = async () =>
+    (await db.prepare("SELECT COUNT(*) AS count FROM system_cases").first<{ count: number }>())
+      ?.count
+  const before = await cases()
+  const erased = await ok<{ outcome: Json }>(`${root}/${own.id}/erasures`, {
+    id: crypto.randomUUID(),
+    request_id: own.id,
+    target: {
+      type: "employee",
+      employee_id: employee.employeeId,
+      template_code: "privacy_erasure",
+    },
+    blocked: null,
+  })
+  expect(erased.outcome).toEqual({
+    type: "blocked",
+    reason_kind: "legal_hold",
+    detail: "All attachments are preserved",
+  })
+  expect(await cases()).toBe(before)
+  const kept = await db
+    .prepare("SELECT status, wrapped_dek FROM system_attachments WHERE id = ?1")
+    .bind(attachmentId)
+    .first<{ status: string; wrapped_dek: string | null }>()
+  expect(kept).toEqual({ status: "linked", wrapped_dek: "dek" })
 })
