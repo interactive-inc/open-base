@@ -56,7 +56,8 @@ export const inventoryLocationCommandSchema = z.strictObject({
   code: text(50).nullable(),
   status: z.enum(INVENTORY_LOCATION_STATUSES),
   effective_on: date,
-  reason: text(1000),
+  /** 理由。省ける。書いたときは版に残す。 */
+  reason: text(1000).optional(),
 })
 export type InventoryLocationCommand = z.infer<typeof inventoryLocationCommandSchema>
 
@@ -93,7 +94,8 @@ export const inventoryItemCommandSchema = z.strictObject({
   valuation_method: z.enum(INVENTORY_VALUATION_METHODS).nullable(),
   status: z.enum(INVENTORY_ITEM_STATUSES),
   effective_on: date,
-  reason: text(1000),
+  /** 理由。省ける。書いたときは版に残す。 */
+  reason: text(1000).optional(),
 })
 export type InventoryItemCommand = z.infer<typeof inventoryItemCommandSchema>
 export type InventoryItemInput = z.input<typeof inventoryItemCommandSchema>

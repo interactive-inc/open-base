@@ -64,12 +64,11 @@ for (const [name, path, details] of [
       headers: { "idempotency-key": key },
     },
   )
-  if (name === "development")
-    developmentCases.push({
-      tool: "development_delete",
-      args: { id: record.id, expected_revision: 1 },
-      method: "DELETE",
-      path: `${path}/${record.id}`,
-      query: { expected_revision: "1" },
-    })
+  developmentCases.push({
+    tool: name + "_delete",
+    args: { id: record.id, expected_revision: 1 },
+    method: "DELETE",
+    path: `${path}/${record.id}`,
+    query: { expected_revision: "1" },
+  })
 }

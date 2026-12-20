@@ -470,6 +470,13 @@
       "when": 1700000066000,
       "tag": "0067_asset_offering_records_loose",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "6",
+      "when": 1700000067000,
+      "tag": "0068_talent_work_records_loose",
+      "breakpoints": true
     }
   ]
 }

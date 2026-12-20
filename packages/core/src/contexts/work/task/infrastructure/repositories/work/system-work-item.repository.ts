@@ -1,10 +1,11 @@
 import { sql } from "drizzle-orm"
-import { taskRevisions, tasks } from "@open-base/core/database/schema/work/task/tasks"
+import { taskEvidence, taskRevisions, tasks } from "@open-base/core/database/schema/work/task/tasks"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
 import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 import { SystemWorkItemEntity } from "@open-base/core/work/task/domain/entities/system-work-item.entity"
 import { SystemWorkItemError } from "@open-base/core/work/task/domain/errors"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
 import type { SystemWorkAuthorization } from "@open-base/core/work/task/infrastructure/adapters/work/system-work-authorization.adapter"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 
@@ -162,6 +163,60 @@ export class SystemWorkItemRepository {
       if (batch.length !== statements.length || batch.some((item) => !item.success))
         return new SystemWorkItemError("unavailable")
     } catch (cause) {
+      return this.failure(cause)
+    }
+  }
+
+  /**
+   * 作業を全ての版、証拠の記録、依頼の行ごと消し、消したことを同じバッチで監査に残す。読んだ最新の版が今も最新で、成果を
+   * 承認した版が無く、読む人がまだ参加者であることを同じバッチで確かめる。後の作業が前の版として指す作業は、外部キーが
+   * 削除を拒否する。証拠の添付そのものはSystemの添付として残る。
+   */
+  async delete(
+    entity: SystemWorkItemEntity,
+    audit: SystemAuditEventProps,
+  ): Promise<void | SystemWorkItemError> {
+    const value = entity.snapshot
+    const assertions = this.c.authorization.assertions()
+    if (assertions instanceof Error) return assertions
+    const db = this.c.env.DB
+    const statements = [
+      ...assertions,
+      toD1Statement(
+        db,
+        sql`SELECT CASE WHEN EXISTS (
+        SELECT 1 FROM ${taskRevisions} current WHERE ${latest} AND ${this.visible()}
+          AND current.work_item_id=${value.id} AND current.revision=${value.revision})
+        AND NOT EXISTS (SELECT 1 FROM ${taskRevisions} approved
+          WHERE approved.work_item_id=${value.id} AND approved.action='approve')
+        THEN 1 ELSE json_extract('{}','work_item_read_changed') END AS ok`,
+      ),
+      toD1Statement(
+        db,
+        sql`DELETE FROM ${taskEvidence} WHERE ${taskEvidence.workItemId}=${value.id}`,
+      ),
+      toD1Statement(
+        db,
+        sql`DELETE FROM ${taskRevisions} WHERE ${taskRevisions.workItemId}=${value.id}`,
+      ),
+      toD1Statement(db, sql`DELETE FROM ${tasks} WHERE ${tasks.id}=${value.id}`),
+      abortWhenPreviousStatementChangedNoRows(db),
+      ...openAuditWriter(this.c).prepareAppend(audit),
+      ...assertions,
+    ]
+    try {
+      const batch = await db.batch(statements)
+      if (batch.length !== statements.length || batch.some((item) => !item.success))
+        return new SystemWorkItemError("unavailable")
+    } catch (cause) {
+      const visited = new Set<Error>()
+      for (let error = cause; error instanceof Error && !visited.has(error); error = error.cause) {
+        visited.add(error)
+        if (/FOREIGN KEY constraint failed/.test(error.message))
+          return new SystemWorkItemError("referenced", cause)
+        if (/work_item_approved/.test(error.message))
+          return new SystemWorkItemError("approved", cause)
+      }
       return this.failure(cause)
     }
   }

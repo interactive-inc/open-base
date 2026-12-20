@@ -34,7 +34,7 @@ export const projectRevisions = sqliteTable(
       .notNull()
       .references(() => systemAccounts.id, { onDelete: "restrict" }),
     idempotencyKey: text("idempotency_key").notNull(),
-    reason: text("reason").notNull(),
+    reason: text("reason"),
     recordedAt: text("recorded_at").notNull(),
     requestId: text("request_id").notNull(),
     snapshotJson: text("snapshot_json").notNull(),

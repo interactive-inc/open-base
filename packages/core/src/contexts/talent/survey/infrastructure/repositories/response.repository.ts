@@ -10,6 +10,8 @@ import {
 import { loadEmployeeRevision } from "@open-base/core/lib/d1/load-employee-revision"
 import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
+import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
+import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: surveyResponseCatalogRevisions, target: "response" }
@@ -53,6 +55,13 @@ export class ResponseRepository {
       command: entity.snapshot,
       key,
       references: command.action === "withdraw" ? references : [...references, guard],
+    })
+  }
+  /** 回答した本人の回答を全ての版ごと消し、消したことを同じバッチで監査に残す。他の人の回答は無いものとして扱う。 */
+  delete(command: CatalogDeletionCommand) {
+    return deleteCatalogRecord(this.context, storage, {
+      ...command,
+      owner: sql`json_extract(${surveyResponseCatalogRevisions.snapshotJson},'$.employee_id')=${this.employeeId}`,
     })
   }
 }

@@ -9,7 +9,7 @@ layer: business
 context: talent/survey
 status: 実装済
 decision: 決定
-risk: 中
+risk: 低
 enablement: opt-in
 feature_key: survey
 permissions:
@@ -38,6 +38,7 @@ reviewed: 2026-12-19
 - 作成者が設問、招待者、締切を下書きし、公開する。締切前に受付を終えることもできる。
 - 招待者が一人一件回答し、締切まで訂正する。締切後も回答を撤回できる。
 - 作成者は未撤回の最新の回答と回答者を読める。
+- 作成者はアンケートを全ての版ごと消せ、そのアンケートへの回答も同じバッチで消える（`DELETE /api/talent/surveys/:survey`、CLIの `base survey delete`、MCPの `survey_delete`）。回答者は自分の回答を消せる（`DELETE /api/talent/responses/:response`、`base survey-response delete`、`survey_response_delete`）。どれも読んだ最新の版を `expected_revision` に渡し、消したことは監査イベント（`survey.record.deleted`、`survey_response.record.deleted`）に残す。
 
 ## 業務の規則
 
@@ -45,6 +46,8 @@ reviewed: 2026-12-19
 - 公開後は設問、順番、招待者、締切を固定する。
 - 回答は公開した版に結びつけ、設問の順に記録する。
 - 招待者は他の招待者の一覧を見られない。撤回前の版を見られるのは回答者本人だけ。
+- 変更の理由は省ける。書いたときは版に残す。
+- 危険度は低とする。記名の調査は業務の改善のための意見の収集で、評価や人事の判断の証拠ではなく、誤っても訂正すれば済む（[[decisions/013-low-value-records-are-loose|危険度の低い記録の判断]]）。以前は中としていたが、統制を厳しく保つ記録の種類のどれにも当たらないので下げた。閲覧は作成者と回答者本人に限ったままにする。
 
 ## 法令と保守
 

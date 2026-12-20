@@ -283,8 +283,9 @@ END;
 
 DROP TRIGGER IF EXISTS tasks_delete;
 CREATE TRIGGER tasks_delete BEFORE DELETE ON tasks
+WHEN EXISTS (SELECT 1 FROM task_revisions approved WHERE approved.work_item_id = OLD.id AND approved.action = 'approve')
 BEGIN
-  SELECT RAISE(ABORT, 'work item records are immutable');
+  SELECT RAISE(ABORT, 'work_item_approved');
 END;
 
 DROP TRIGGER IF EXISTS task_revisions_update;
@@ -295,8 +296,9 @@ END;
 
 DROP TRIGGER IF EXISTS task_revisions_delete;
 CREATE TRIGGER task_revisions_delete BEFORE DELETE ON task_revisions
+WHEN EXISTS (SELECT 1 FROM task_revisions approved WHERE approved.work_item_id = OLD.work_item_id AND approved.action = 'approve')
 BEGIN
-  SELECT RAISE(ABORT, 'work item records are immutable');
+  SELECT RAISE(ABORT, 'work_item_approved');
 END;
 
 DROP TRIGGER IF EXISTS task_evidence_update;
@@ -307,6 +309,7 @@ END;
 
 DROP TRIGGER IF EXISTS task_evidence_delete;
 CREATE TRIGGER task_evidence_delete BEFORE DELETE ON task_evidence
+WHEN EXISTS (SELECT 1 FROM task_revisions approved WHERE approved.work_item_id = OLD.work_item_id AND approved.action = 'approve')
 BEGIN
-  SELECT RAISE(ABORT, 'work item records are immutable');
+  SELECT RAISE(ABORT, 'work_item_approved');
 END;

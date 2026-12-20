@@ -7,7 +7,8 @@ export const recordKinds = ["project", "effort"] as const
 const common = {
   id,
   expected_revision: z.number().int().min(0).max(2147483646),
-  reason: z.string().trim().min(1).max(3000),
+  /** 理由。省ける。書いたときは版に残す。 */
+  reason: z.string().trim().min(1).max(3000).optional(),
 }
 export const clientProjectCommandSchema = z.discriminatedUnion("kind", [
   z

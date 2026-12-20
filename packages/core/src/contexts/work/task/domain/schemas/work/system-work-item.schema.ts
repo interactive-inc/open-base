@@ -114,6 +114,15 @@ export const declineSystemWorkHandoverSchema = acceptSystemWorkHandoverSchema.ex
 })
 export const cancelSystemWorkItemSchema = command.extend({ kind: z.literal("cancel") })
 
+/**
+ * 承認していない作業を全ての版ごと消す命令。版を足さないので命令の識別子と理由を持たず、読んだ最新の版を前提にする。
+ * 削除は冪等キーを取らず、成功した後の再送は無い作業として返す。
+ */
+export const deleteSystemWorkItemSchema = z.strictObject({
+  id: z.uuid(),
+  expectedRevision: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+})
+
 export const systemWorkCommandSchema = z.discriminatedUnion("kind", [
   createSystemWorkItemSchema,
   acceptSystemWorkItemSchema,

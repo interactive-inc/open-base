@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm"
 import { surveyCatalogRevisions } from "@open-base/core/database/schema/talent/survey/surveys"
+import { surveyResponseCatalogRevisions } from "@open-base/core/database/schema/talent/survey/responses"
 import {
   surveySnapshotSchema,
   type SurveySnapshot,
@@ -8,6 +9,9 @@ import {
 import { loadEmployeeRevision } from "@open-base/core/lib/d1/load-employee-revision"
 import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
+import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: surveyCatalogRevisions, target: "survey" }
@@ -41,5 +45,22 @@ export class SurveyRepository {
   save(entity: SurveyEntity, key: string, references: readonly D1PreparedStatement[]) {
     if (entity.snapshot.employee_id !== this.employeeId) throw new Error("invalid_employee")
     return saveCatalogRevision(this.context, storage, { command: entity.snapshot, key, references })
+  }
+  /**
+   * 作成した人の調査を全ての版ごと消し、消したことを同じバッチで監査に残す。調査に寄せられた回答は、その調査にしか意味を
+   * 持たないので同じバッチで一緒に消す。他の人の調査は無いものとして扱う。
+   */
+  delete(command: CatalogDeletionCommand) {
+    const responses = surveyResponseCatalogRevisions
+    return deleteCatalogRecord(this.context, storage, {
+      ...command,
+      owner: sql`json_extract(${surveyCatalogRevisions.snapshotJson},'$.employee_id')=${this.employeeId}`,
+      dependents: [
+        toD1Statement(
+          this.context.db,
+          sql`DELETE FROM ${responses} WHERE json_extract(${responses.snapshotJson},'$.survey_id')=${command.id}`,
+        ),
+      ],
+    })
   }
 }

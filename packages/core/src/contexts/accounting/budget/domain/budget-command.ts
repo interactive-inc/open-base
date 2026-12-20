@@ -57,7 +57,8 @@ export const budgetFieldsSchema = z.strictObject({
   scope: budgetScopeSchema,
   lines: z.array(budgetLineSchema).max(MAX_BUDGET_LINES),
   change,
-  reason: z.string().trim().min(1).max(1000),
+  /** 理由。一度も確定していない予算の下書きと取消では省ける。確定と、確定した予算の補正の下書きでは省けない。 */
+  reason: z.string().trim().min(1).max(1000).optional(),
 })
 type BudgetFields = z.infer<typeof budgetFieldsSchema>
 

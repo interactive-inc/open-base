@@ -1,4 +1,7 @@
-import { ArticleEntity } from "@open-base/core/knowledge/document/domain/entities/article.entity"
+import {
+  ArticleEntity,
+  isDecisionArticle,
+} from "@open-base/core/knowledge/document/domain/entities/article.entity"
 import {
   articleCommandSchema,
   type ArticleCommand,
@@ -25,6 +28,11 @@ export async function saveArticle(
       (action !== "draft" || JSON.stringify(command.content) === JSON.stringify(content))
     return same ? { id, revision: replay.revision } : "idempotency_key_reused"
   }
+  if (
+    command.reason === undefined &&
+    (isDecisionArticle(previous?.content) || isDecisionArticle(command.content))
+  )
+    return "article_reason_required"
   const entity = ArticleEntity.change(previous, command, employeeId, canVerify)
   if (!entity) return "article_unavailable"
   if (

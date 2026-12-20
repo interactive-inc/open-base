@@ -5,6 +5,8 @@ import { readInventoryValuation } from "@open-base/core/commerce/inventory/appli
 import { saveInventoryItem } from "@open-base/core/commerce/inventory/application/save-inventory-item"
 import { saveInventoryLocation } from "@open-base/core/commerce/inventory/application/save-inventory-location"
 import { saveInventoryStocktake } from "@open-base/core/commerce/inventory/application/save-inventory-stocktake"
+import { deleteInventoryItem } from "@open-base/core/commerce/inventory/application/delete-inventory-item"
+import { deleteInventoryLocation } from "@open-base/core/commerce/inventory/application/delete-inventory-location"
 import {
   issueOf,
   itemOf,
@@ -421,4 +423,57 @@ test("品目のどれかの版が指す商品・サービスは、削除と同�
     requireOfferingUnreferenced(db, crypto.randomUUID()),
   ])
   expect(passed?.results[0]?.ok).toBe(1)
+})
+
+test("置き場と品目は理由を省いて直せ、入出庫と棚卸が指さない間だけ読んだ版で消せる", async () => {
+  const { db, item, main, shop, ...c } = await prepared()
+  const { reason: _, ...unexplained } = { ...main, expected_revision: 1, name: "Renamed" }
+  expect(await saveInventoryLocation(c, unexplained, key())).toEqual({ id: main.id, revision: 2 })
+  const spare = itemOf()
+  const { reason: __, ...silent } = spare
+  expect(await saveInventoryItem(c, silent, key())).toEqual({ id: spare.id, revision: 1 })
+  const receipt = receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 5 }])
+  await recordInventoryMovement(c, receipt, key(), preparation)
+  expect(await deleteInventoryLocation(c, { id: main.id, expected_revision: 2 })).toBe(
+    "inventory_location_referenced",
+  )
+  expect(await deleteInventoryItem(c, { id: item.id, expected_revision: 1 })).toBe(
+    "inventory_item_referenced",
+  )
+  await expect(
+    db.prepare("DELETE FROM inventory_location_revisions WHERE record_id = ?").bind(main.id).run(),
+  ).rejects.toThrow(/inventory_location_referenced/)
+  // 棚卸が指す置き場も消さない。
+  const counted = await saveInventoryStocktake(
+    c,
+    stocktakeOf(shop.id, "2027-01-31", [{ item_id: item.id, counted_quantity: 0 }]),
+    key(),
+    preparation,
+  )
+  expect(counted).toMatchObject({ revision: 1 })
+  expect(await deleteInventoryLocation(c, { id: shop.id, expected_revision: 1 })).toBe(
+    "inventory_location_referenced",
+  )
+  // 何も指さない品目と置き場は消せる。
+  expect(await deleteInventoryItem(c, { id: spare.id, expected_revision: 2 })).toBe(
+    "inventory_item_revision_conflict",
+  )
+  expect(await deleteInventoryItem(c, { id: spare.id, expected_revision: 1 })).toEqual({
+    id: spare.id,
+    deleted_revisions: 1,
+  })
+  expect(await deleteInventoryItem(c, { id: spare.id, expected_revision: 1 })).toBe(
+    "inventory_item_unavailable",
+  )
+  const unused = locationOf({ name: "Unused" })
+  await saveInventoryLocation(c, unused, key())
+  expect(await deleteInventoryLocation(c, { id: unused.id, expected_revision: 1 })).toEqual({
+    id: unused.id,
+    deleted_revisions: 1,
+  })
+  const left = await db
+    .prepare("SELECT count(*) AS count FROM inventory_location_revisions WHERE record_id = ?")
+    .bind(unused.id)
+    .first()
+  expect(left).toEqual({ count: 0 })
 })

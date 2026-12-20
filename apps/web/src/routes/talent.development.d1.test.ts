@@ -199,3 +199,104 @@ test("育成台帳の変更権限が無い人は消せない", async () => {
   )
   expect(response.status).toBe(403)
 })
+
+test("作成した人だけが読んだ版で面談を消せ、相手には無い面談とし、理由は省け、消したことを監査に残す", async () => {
+  const { read, save, remove, db, people } = await team()
+  const { reason: _reason, ...withoutReason } = first
+  const meeting = {
+    ...withoutReason,
+    id: crypto.randomUUID(),
+    name: "Review",
+    partner_id: people[1]!.employeeId,
+    action: "record",
+    notes: "Shared",
+    follow_up: null,
+    starts_at: "2025-01-01T09:00:00.000Z",
+    ends_at: "2025-01-01T10:00:00.000Z",
+  }
+  expect(await save("meetings", meeting)).toBe(200)
+  expect(
+    await save("meetings", { ...meeting, expected_revision: 1, action: "amend", notes: "Edited" }),
+  ).toBe(200)
+  const path = `meetings/${meeting.id}`
+  expect(await remove(path, 2, 1)).toBe(404)
+  expect(await remove(path, 1)).toBe(409)
+  expect(await remove(path, 2)).toBe(200)
+  expect(await read(`meetings?id=${meeting.id}&history=true`)).toEqual([])
+  expect(await read(`meetings?id=${meeting.id}&history=true`, 1)).toEqual([])
+  expect(await remove(path, 2)).toBe(404)
+  expect(await countAuditEvents(db, "meeting.record.deleted", meeting.id)).toBe(1)
+})
+
+test("調査は回答と一緒に消え、回答は本人だけが消せ、理由は省け、消したことを監査に残す", async () => {
+  const { read, save, remove, db, people } = await team()
+  const { reason: _reason, ...withoutReason } = first
+  const draft = {
+    ...withoutReason,
+    id: crypto.randomUUID(),
+    action: "draft",
+    name: "Feedback",
+    participants: [people[1]!.employeeId, people[2]!.employeeId],
+    questions: ["How?"],
+    deadline: "2099-01-01T00:00:00.000Z",
+  }
+  expect(await save("surveys", draft)).toBe(200)
+  expect(await save("surveys", { ...draft, action: "open", expected_revision: 1 })).toBe(200)
+  const answer = {
+    ...withoutReason,
+    id: crypto.randomUUID(),
+    action: "submit",
+    survey_id: draft.id,
+    survey_revision: 2,
+    answers: ["Good"],
+  }
+  const other = { ...answer, id: crypto.randomUUID(), answers: ["Fine"] }
+  expect(await save("responses", answer, 1)).toBe(200)
+  expect(await save("responses", other, 2)).toBe(200)
+  // 回答は本人だけが消せ、調査を作成した人と他の招待者には無い回答とする。
+  expect(await remove(`responses/${answer.id}`, 1, 0)).toBe(404)
+  expect(await remove(`responses/${answer.id}`, 1, 2)).toBe(404)
+  expect(await remove(`responses/${answer.id}`, 2, 1)).toBe(409)
+  expect(await remove(`responses/${answer.id}`, 1, 1)).toBe(200)
+  expect(await countAuditEvents(db, "response.record.deleted", answer.id)).toBe(1)
+  expect(await read(`responses?id=${answer.id}&history=true`, 1)).toEqual([])
+  // 調査は作成した人だけが消せ、残る回答も同じバッチで消える。
+  expect(await remove(`surveys/${draft.id}`, 2, 1)).toBe(404)
+  expect(await remove(`surveys/${draft.id}`, 1)).toBe(409)
+  expect(await remove(`surveys/${draft.id}`, 2)).toBe(200)
+  expect(await read(`surveys?id=${draft.id}&history=true`)).toEqual([])
+  expect(await read(`responses?id=${other.id}&history=true`, 2)).toEqual([])
+  expect(
+    await db
+      .prepare(
+        "SELECT count(*) AS count FROM survey_response_catalog_revisions WHERE record_id = ?",
+      )
+      .bind(other.id)
+      .first<number>("count"),
+  ).toBe(0)
+  expect(await remove(`surveys/${draft.id}`, 2)).toBe(404)
+  expect(await countAuditEvents(db, "survey.record.deleted", draft.id)).toBe(1)
+})
+
+test("面談、調査、回答の変更権限が無い人は消せない", async () => {
+  const { call } = await employedApiFixture(
+    "/talent/",
+    "meeting,survey",
+    ["meeting:read", "survey:read", "survey_response:read"],
+    0,
+  )
+  for (const path of ["meetings", "surveys", "responses"]) {
+    const response = await call(
+      `${path}/${crypto.randomUUID()}?expected_revision=1`,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {},
+      "DELETE",
+    )
+    expect(response.status).toBe(403)
+  }
+})

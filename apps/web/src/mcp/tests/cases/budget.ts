@@ -36,4 +36,11 @@ export const budgetCases: ToolCase[] = [
     path: `/accounting/budgets/${id}/variance`,
     query: { revision: "2" },
   },
+  {
+    tool: "budget_delete",
+    args: { id, expected_revision: 2 },
+    method: "DELETE",
+    path: `/accounting/budgets/${id}`,
+    query: { expected_revision: "2" },
+  },
 ]

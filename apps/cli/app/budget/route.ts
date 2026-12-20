@@ -7,10 +7,12 @@ import { readJsonObjectFile } from "@/lib/input/read-json-file"
 
 const help = `base budget list [--id <uuid> --search <text> --history true --status draft|confirmed|cancelled --scope company|organization --organization_id <uuid> --month <yyyy-mm> --offset <n> --limit <n>]
 base budget save --data <budget.json> --idempotency-key <uuid>   予算の下書き・確定・取消
+base budget delete --id <uuid> --expected-revision <n>   一度も確定していない予算を全ての版ごと削除
 base budget variance --budget_id <uuid> [--revision <n>]   確定した予算と締めた月の仕訳の実績との差
 
 金額は円の整数で、明細は勘定科目と月ごとに一行です。確定は、一覧の approval_payload を申請し、
-下書きを記録した人以外の承認を受けた申請番号で行います。予実には仕訳の参照権限が要ります。`
+下書きを記録した人以外の承認を受けた申請番号で行います。予実には仕訳の参照権限が要ります。
+理由は、一度も確定していない予算の下書きと取消では省けます。確定と補正の下書きには理由が要ります。`
 
 const filters = [
   "id",
@@ -31,6 +33,7 @@ export default factory.createHandlers(
       help: z.string().optional(),
       data: z.string().min(1).optional(),
       "idempotency-key": z.uuid().optional(),
+      "expected-revision": z.coerce.number().int().positive().max(2147483647).optional(),
       id: z.uuid().optional(),
       search: z.string().min(1).max(200).optional(),
       history: z.enum(["true", "false"]).optional(),
@@ -48,11 +51,30 @@ export default factory.createHandlers(
     }),
   ),
   async (c) => {
-    const { data, "idempotency-key": key, help: showHelp, ...query } = c.req.valid("json")
+    const {
+      data,
+      "idempotency-key": key,
+      "expected-revision": expected,
+      help: showHelp,
+      ...query
+    } = c.req.valid("json")
     const operation = c.req.param("operation")
     const names = Object.keys(query)
     const print = (value: unknown) => c.text(JSON.stringify(value, null, 2))
     if (showHelp || operation === undefined) return c.text(help)
+    if (operation === "delete") {
+      // 見ていた版を渡し、その間に変わっていればAPIが断る。
+      const { id, ...rest } = query
+      if (data || key || id === undefined || expected === undefined || Object.keys(rest).length > 0)
+        throw new UsageError(help)
+      return print(
+        await api(`/accounting/budgets/${encodeURIComponent(id)}`, {
+          method: "DELETE",
+          query: { expected_revision: expected },
+        }),
+      )
+    }
+    if (expected !== undefined) throw new UsageError(help)
     if (operation === "variance") {
       const { budget_id: budgetId, revision, ...rest } = query
       if (data || key || !budgetId || Object.keys(rest).length > 0) throw new UsageError(help)
