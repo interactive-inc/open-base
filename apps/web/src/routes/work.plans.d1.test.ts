@@ -54,6 +54,18 @@ async function setup(others: string[] = all) {
   ])
   const as = (who: Person, path: string, record?: unknown, key?: string, enabled?: string) =>
     call(path, record, key, enabled, undefined, who as never)
+  const remove = (who: Person, path: string, revision: number) =>
+    call(
+      `${path}?expected_revision=${revision}`,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      who as never,
+      undefined,
+      {},
+      "DELETE",
+    )
   const read = async (who: Person, path: string) => {
     const response = await as(who, path)
     expect(response.status).toBe(200)
@@ -90,7 +102,7 @@ async function setup(others: string[] = all) {
     reason: "Start",
   }
   expect((await as(owner, projects, project)).status).toBe(200)
-  return { ...api, as, read, message, owner, member, other, project }
+  return { ...api, as, remove, read, message, owner, member, other, project }
 }
 
 function phase(projectId: string, extra: Json = {}) {
@@ -426,7 +438,7 @@ test("完了した案件には工程も作業報告も足せず、読んだ後�
   ).toBe("plan_project_unavailable")
 })
 
-test("参照、管理、記録の権限と前提の機能を分け、版の更新と削除はデータベースが拒否する", async () => {
+test("参照、管理、記録の権限と前提の機能を分け、版の更新と参照の残る工程の削除はデータベースが拒否する", async () => {
   const { as, db, owner, member, project } = await setup(["plan:read"])
   const work = phase(project.id, { assignee_id: member.employeeId })
   expect((await as(member, phases, work)).status).toBe(403)
@@ -460,13 +472,130 @@ test("参照、管理、記録の権限と前提の機能を分け、版の更�
       .bind(work.id)
       .run(),
   ).rejects.toThrow(/catalog_revision_immutable/)
+  // 子の残る工程は、API を通さない削除でもデータベースが拒否する。
   await expect(
-    db.prepare("DELETE FROM plan_phase_revisions WHERE record_id = ?").bind(work.id).run(),
-  ).rejects.toThrow(/catalog_revision_retained/)
+    db.prepare("DELETE FROM plan_phase_revisions WHERE record_id = ?").bind(parent.id).run(),
+  ).rejects.toThrow(/plan_phase_referenced/)
   const audit = await db
     .prepare(
       "SELECT count(*) AS count FROM system_audit_events WHERE action = 'plan_phase.records.read'",
     )
     .first<number>("count")
   expect(audit).toBeGreaterThan(0)
+})
+
+const refused = async (response: Response, code: string) => {
+  expect(response.status).toBe(409)
+  expect(await response.text()).toContain(code)
+}
+
+const audited = (db: D1Database, action: string, id: string) =>
+  db
+    .prepare("SELECT count(*) AS count FROM system_audit_events WHERE action = ? AND target_id = ?")
+    .bind(action, id)
+    .first<number>("count")
+
+test("工程は子、後の工程、作業報告が残らなければ全ての版ごと消せ、消したことを監査に残す", async () => {
+  const { as, remove, read, db, owner, member, project } = await setup(["plan:read"])
+  const parent = phase(project.id, { name: "Parent" })
+  const child = phase(project.id, { parent_id: parent.id, name: "Child" })
+  const after = phase(project.id, { name: "After", depends_on: [parent.id] })
+  const reported = phase(project.id, { name: "Reported", assignee_id: owner.employeeId })
+  for (const record of [parent, child, after, reported])
+    expect((await as(owner, phases, record)).status).toBe(200)
+  expect((await as(owner, reports, report(reported.id))).status).toBe(200)
+
+  // 管理の権限が無い人は消せず、無い工程は 404 にする。
+  expect((await remove(member, `${phases}/${parent.id}`, 1)).status).toBe(403)
+  expect((await remove(owner, `${phases}/${crypto.randomUUID()}`, 1)).status).toBe(404)
+  // 古い版を前提にした削除は拒否する。
+  await refused(await remove(owner, `${phases}/${parent.id}`, 2), "plan_phase_revision_conflict")
+  // 子、後の工程、作業報告の残る工程は消さない。
+  await refused(await remove(owner, `${phases}/${parent.id}`, 1), "plan_phase_has_children")
+  // 取り消した子も残る限り親を消さない。子を消せば次は後の工程が残る。
+  expect(
+    (await as(owner, phases, { ...child, expected_revision: 1, action: "cancel" })).status,
+  ).toBe(200)
+  await refused(await remove(owner, `${phases}/${parent.id}`, 1), "plan_phase_has_children")
+  const removed = await remove(owner, `${phases}/${child.id}`, 2)
+  expect(removed.status).toBe(200)
+  expect(await removed.json()).toEqual({ id: child.id, deleted_revisions: 2 })
+  await refused(await remove(owner, `${phases}/${parent.id}`, 1), "plan_phase_has_dependents")
+  await refused(await remove(owner, `${phases}/${reported.id}`, 1), "plan_phase_has_reports")
+  // 依存を外せば消せる。
+  expect((await as(owner, phases, revise(after, 1, { depends_on: [] }))).status).toBe(200)
+  expect((await remove(owner, `${phases}/${parent.id}`, 1)).status).toBe(200)
+  expect(await read(owner, `${phases}?id=${parent.id}&history=true`)).toEqual([])
+  expect((await remove(owner, `${phases}/${parent.id}`, 1)).status).toBe(404)
+  expect(await audited(db, "plan_phase.record.deleted", parent.id)).toBe(1)
+  expect(await audited(db, "plan_phase.record.deleted", child.id)).toBe(1)
+  // 断った削除は記録を残さない。
+  expect(await audited(db, "plan_phase.record.deleted", reported.id)).toBe(0)
+
+  // 消した工程は依存の先にできない。
+  const dangling = await as(owner, phases, revise(after, 2, { depends_on: [parent.id] }))
+  expect(dangling.status).toBe(409)
+})
+
+test("作業報告は本人だけが消せ、訂正で同じ案件の自分が担当する工程へ移せる", async () => {
+  const { as, remove, read, db, owner, member, other, project } = await setup()
+  const wrong = phase(project.id, { name: "Wrong", assignee_id: member.employeeId })
+  const right = phase(project.id, { name: "Right", assignee_id: member.employeeId })
+  const others = phase(project.id, { name: "Others", assignee_id: other.employeeId })
+  for (const record of [wrong, right, others])
+    expect((await as(owner, phases, record)).status).toBe(200)
+  const daily = report(wrong.id)
+  expect((await as(member, reports, daily)).status).toBe(200)
+
+  const move = {
+    ...daily,
+    expected_revision: 1,
+    action: "correct",
+    phase_id: right.id,
+    reason: "Wrong phase",
+  }
+  // 自分が担当していない工程へは移せない。
+  const notAssigned = await as(member, reports, { ...move, phase_id: others.id })
+  await refused(notAssigned, "plan_reporter_not_assigned")
+  // 同じ工程と日に自分の報告があれば移せない。
+  const sameDay = report(right.id)
+  expect((await as(member, reports, sameDay)).status).toBe(200)
+  await refused(await as(member, reports, move), "plan_report_duplicate")
+  expect(
+    (await as(member, reports, { ...sameDay, expected_revision: 1, action: "void" })).status,
+  ).toBe(200)
+  expect((await as(member, reports, move)).status).toBe(200)
+  expect((await read(owner, `${reports}?phase_id=${right.id}`)).map((row) => row.id)).toEqual(
+    expect.arrayContaining([daily.id]),
+  )
+  expect(await read(owner, `${reports}?phase_id=${wrong.id}`)).toEqual([])
+  // 移した後は元の工程を消せる。
+  expect((await remove(owner, `${phases}/${wrong.id}`, 1)).status).toBe(200)
+
+  // 他の人の報告は無いものとして扱い、古い版を前提にした削除は拒否する。
+  expect((await remove(other, `${reports}/${daily.id}`, 2)).status).toBe(404)
+  await refused(await remove(member, `${reports}/${daily.id}`, 1), "plan_report_revision_conflict")
+  const removed = await remove(member, `${reports}/${daily.id}`, 2)
+  expect(removed.status).toBe(200)
+  expect(await removed.json()).toEqual({ id: daily.id, deleted_revisions: 2 })
+  // 取り消した報告も消せる。
+  expect((await remove(member, `${reports}/${sameDay.id}`, 2)).status).toBe(200)
+  expect(await read(owner, `${reports}?project_id=${project.id}`)).toEqual([])
+  expect(await audited(db, "plan_report.record.deleted", daily.id)).toBe(1)
+  expect(await audited(db, "plan_report.record.deleted", sameDay.id)).toBe(1)
+  // 報告が無くなった工程は消せる。
+  expect((await remove(owner, `${phases}/${right.id}`, 1)).status).toBe(200)
+})
+
+test("作業報告の記録の権限が無い人と、締めた案件の工程と作業報告は消せない", async () => {
+  const { as, remove, owner, member, project } = await setup(["plan:read"])
+  const work = phase(project.id, { assignee_id: owner.employeeId })
+  expect((await as(owner, phases, work)).status).toBe(200)
+  const daily = report(work.id)
+  expect((await as(owner, reports, daily)).status).toBe(200)
+  expect((await remove(member, `${reports}/${daily.id}`, 1)).status).toBe(403)
+  const completed = { ...project, expected_revision: 1, status: "completed", reason: "Done" }
+  expect((await as(owner, projects, completed)).status).toBe(200)
+  await refused(await remove(owner, `${reports}/${daily.id}`, 1), "plan_project_unavailable")
+  await refused(await remove(owner, `${phases}/${work.id}`, 1), "plan_project_unavailable")
 })

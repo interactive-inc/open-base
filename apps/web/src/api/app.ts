@@ -253,25 +253,28 @@ import * as route256 from "@/routes/talent.reviews.sheets.$sheet"
 import * as route254 from "@/routes/talent.reviews.sheets.$sheet.commands"
 import * as route255 from "@/routes/talent.reviews.sheets.$sheet.history"
 import * as route258 from "@/routes/talent.surveys"
-import * as route260 from "@/routes/work.plans.phases"
+import * as route261 from "@/routes/work.plans.phases"
+import * as route260 from "@/routes/work.plans.phases.$phase"
 import * as route259 from "@/routes/work.plans.phases.$phase.impact"
-import * as route261 from "@/routes/work.plans.reports"
-import * as route262 from "@/routes/work.projects"
-import * as route264 from "@/routes/work.routines.definitions"
-import * as route263 from "@/routes/work.routines.definitions.$slug"
-import * as route265 from "@/routes/work.routines.runs"
-import * as route277 from "@/routes/work.tasks"
-import * as route276 from "@/routes/work.tasks.$task"
-import * as route266 from "@/routes/work.tasks.$task.accept"
-import * as route267 from "@/routes/work.tasks.$task.approve"
-import * as route268 from "@/routes/work.tasks.$task.cancel"
-import * as route269 from "@/routes/work.tasks.$task.evidence.$attachmentId"
-import * as route272 from "@/routes/work.tasks.$task.handovers"
-import * as route270 from "@/routes/work.tasks.$task.handovers.accept"
-import * as route271 from "@/routes/work.tasks.$task.handovers.decline"
-import * as route273 from "@/routes/work.tasks.$task.history"
-import * as route274 from "@/routes/work.tasks.$task.results"
-import * as route275 from "@/routes/work.tasks.$task.return"
+import * as route263 from "@/routes/work.plans.reports"
+import * as route262 from "@/routes/work.plans.reports.$report"
+import * as route264 from "@/routes/work.projects"
+import * as route266 from "@/routes/work.routines.definitions"
+import * as route265 from "@/routes/work.routines.definitions.$slug"
+import * as route268 from "@/routes/work.routines.runs"
+import * as route267 from "@/routes/work.routines.runs.$run"
+import * as route280 from "@/routes/work.tasks"
+import * as route279 from "@/routes/work.tasks.$task"
+import * as route269 from "@/routes/work.tasks.$task.accept"
+import * as route270 from "@/routes/work.tasks.$task.approve"
+import * as route271 from "@/routes/work.tasks.$task.cancel"
+import * as route272 from "@/routes/work.tasks.$task.evidence.$attachmentId"
+import * as route275 from "@/routes/work.tasks.$task.handovers"
+import * as route273 from "@/routes/work.tasks.$task.handovers.accept"
+import * as route274 from "@/routes/work.tasks.$task.handovers.decline"
+import * as route276 from "@/routes/work.tasks.$task.history"
+import * as route277 from "@/routes/work.tasks.$task.results"
+import * as route278 from "@/routes/work.tasks.$task.return"
 
 const routePart0 = createRouteApp()
   .get("/accounting/budgets", ...route1.GET)
@@ -732,33 +735,36 @@ const routePart33 = createRouteApp()
   .get("/talent/reviews/sheets/:sheet/history", ...route255.GET)
   .get("/talent/surveys", ...route258.GET)
   .post("/talent/surveys", ...route258.POST)
-  .get("/work/plans/phases", ...route260.GET)
-  .post("/work/plans/phases", ...route260.POST)
+  .get("/work/plans/phases", ...route261.GET)
+  .post("/work/plans/phases", ...route261.POST)
+  .delete("/work/plans/phases/:phase", ...route260.DELETE)
   .get("/work/plans/phases/:phase/impact", ...route259.GET)
-  .get("/work/plans/reports", ...route261.GET)
-  .post("/work/plans/reports", ...route261.POST)
-  .get("/work/projects", ...route262.GET)
-  .post("/work/projects", ...route262.POST)
-  .get("/work/routines/definitions", ...route264.GET)
-  .post("/work/routines/definitions", ...route264.POST)
-  .delete("/work/routines/definitions/:slug", ...route263.DELETE)
-  .get("/work/routines/runs", ...route265.GET)
-  .post("/work/routines/runs", ...route265.POST)
-  .get("/work/tasks", ...route277.GET)
-  .post("/work/tasks", ...route277.POST)
-  .get("/work/tasks/:task", ...route276.GET)
-  .post("/work/tasks/:task/accept", ...route266.POST)
-  .post("/work/tasks/:task/approve", ...route267.POST)
-  .post("/work/tasks/:task/cancel", ...route268.POST)
-  .get("/work/tasks/:task/evidence/:attachmentId", ...route269.GET)
-  .post("/work/tasks/:task/handovers", ...route272.POST)
-  .post("/work/tasks/:task/handovers/accept", ...route270.POST)
-  .post("/work/tasks/:task/handovers/decline", ...route271.POST)
+  .get("/work/plans/reports", ...route263.GET)
+  .post("/work/plans/reports", ...route263.POST)
+  .delete("/work/plans/reports/:report", ...route262.DELETE)
+  .get("/work/projects", ...route264.GET)
+  .post("/work/projects", ...route264.POST)
+  .get("/work/routines/definitions", ...route266.GET)
+  .post("/work/routines/definitions", ...route266.POST)
+  .delete("/work/routines/definitions/:slug", ...route265.DELETE)
+  .get("/work/routines/runs", ...route268.GET)
+  .post("/work/routines/runs", ...route268.POST)
+  .delete("/work/routines/runs/:run", ...route267.DELETE)
+  .get("/work/tasks", ...route280.GET)
+  .post("/work/tasks", ...route280.POST)
+  .get("/work/tasks/:task", ...route279.GET)
+  .post("/work/tasks/:task/accept", ...route269.POST)
+  .post("/work/tasks/:task/approve", ...route270.POST)
+  .post("/work/tasks/:task/cancel", ...route271.POST)
+  .get("/work/tasks/:task/evidence/:attachmentId", ...route272.GET)
 
 const routePart34 = createRouteApp()
-  .get("/work/tasks/:task/history", ...route273.GET)
-  .post("/work/tasks/:task/results", ...route274.POST)
-  .post("/work/tasks/:task/return", ...route275.POST)
+  .post("/work/tasks/:task/handovers", ...route275.POST)
+  .post("/work/tasks/:task/handovers/accept", ...route273.POST)
+  .post("/work/tasks/:task/handovers/decline", ...route274.POST)
+  .get("/work/tasks/:task/history", ...route276.GET)
+  .post("/work/tasks/:task/results", ...route277.POST)
+  .post("/work/tasks/:task/return", ...route278.POST)
 
 export const app = createAppBase()
   .route("/", routePart0)

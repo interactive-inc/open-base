@@ -56,7 +56,7 @@ test("記録は工程の今の担当者が今日までの日に行い、案件�
   )
 })
 
-test("訂正と取消は本人だけが工程と日を変えずに行い、取り消した報告には版を足さない", () => {
+test("訂正と取消は本人だけが日を変えずに行い、取り消した報告には版を足さない", () => {
   const recorded = PlanReportEntity.change(null, command, context)
   if (typeof recorded === "string") throw new Error(recorded)
   const previous = recorded.snapshot
@@ -84,4 +84,45 @@ test("訂正と取消は本人だけが工程と日を変えずに行い、取�
   expect(
     PlanReportEntity.change(done.snapshot, { ...correct, expected_revision: 2 }, context),
   ).toBe("plan_report_void")
+})
+
+test("訂正で報告を同じ案件の別の工程へ移せ、移す先は本人が今担当する有効な工程に限る", () => {
+  const recorded = PlanReportEntity.change(null, command, context)
+  if (typeof recorded === "string") throw new Error(recorded)
+  const previous = recorded.snapshot
+  const target: PlanPhaseSnapshot = { ...phase, id: crypto.randomUUID(), name: "Test" }
+  const move = {
+    ...command,
+    expected_revision: 1,
+    action: "correct" as const,
+    phase_id: target.id,
+    reason: "Wrong phase",
+  }
+  expect(PlanReportEntity.change(previous, move, { ...context, phase: target })).toMatchObject({
+    snapshot: { phase_id: target.id, project_id: phase.project_id, status: "recorded" },
+  })
+  // 移す先として読んだ工程と、命令の工程が違えば拒否する。
+  expect(PlanReportEntity.change(previous, move, context)).toBe("invalid_plan_report_transition")
+  expect(
+    PlanReportEntity.change(previous, move, {
+      ...context,
+      phase: { ...target, project_id: crypto.randomUUID() },
+    }),
+  ).toBe("invalid_plan_report_transition")
+  expect(
+    PlanReportEntity.change(previous, move, {
+      ...context,
+      phase: { ...target, status: "cancelled" },
+    }),
+  ).toBe("plan_phase_cancelled")
+  expect(
+    PlanReportEntity.change(previous, move, {
+      ...context,
+      phase: { ...target, assignee_id: crypto.randomUUID() },
+    }),
+  ).toBe("plan_reporter_not_assigned")
+  // 取消は工程を変えない。
+  expect(
+    PlanReportEntity.change(previous, { ...move, action: "void" }, { ...context, phase: target }),
+  ).toBe("invalid_plan_report_transition")
 })

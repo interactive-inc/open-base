@@ -11,7 +11,13 @@ export type CatalogStorageContext = Readonly<{
     target: string,
     records: ReadonlyArray<{ id: string; revision: number }>,
   ) => Promise<void>
-  audit: (target: string, id: string, revision: number) => ReadonlyArray<D1PreparedStatement>
+  /** 版の記録と同じバッチで流す監査の文。`action` を省くと版の保存（`<target>.record.saved`）として残す。 */
+  audit: (
+    target: string,
+    id: string,
+    revision: number,
+    action?: string,
+  ) => ReadonlyArray<D1PreparedStatement>
 }>
 
 export type CatalogQuery = Readonly<{

@@ -38,7 +38,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と作業報告の記録権限を検査し、記録は工程の今の担当者に、訂正と取消は報告した本人に限り、担当と案件が締められていないことを保存と同じバッチで照合する
+// @authorization permission - 在籍と作業報告の記録権限を検査し、記録と訂正で移す先は工程の今の担当者に、訂正と取消は報告した本人に限り、担当と案件が締められていないことを保存と同じバッチで照合する
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", planReportCommandSchema),

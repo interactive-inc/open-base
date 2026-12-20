@@ -7,9 +7,11 @@ import { readJsonObjectFile } from "@/lib/input/read-json-file"
 
 const help = `base plan phase list [--id <uuid> --project_id <uuid> --parent_id <uuid> --search <text> --history true --offset <n> --limit <n>]
 base plan phase save --data <phase.json> --idempotency-key <uuid>   工程と節目の登録・変更・取消
+base plan phase delete --id <uuid> --expected-revision <n>   工程を全ての版ごと削除（子・後の工程・作業報告が残る工程は削除しない）
 base plan impact --phase_id <uuid>   工程が遅れたときに影響を受ける工程
 base plan report list [--id <uuid> --project_id <uuid> --phase_id <uuid> --reporter_id <uuid> --from <date> --to <date> --search <text> --history true --offset <n> --limit <n>]
-base plan report save --data <report.json> --idempotency-key <uuid>   作業報告の記録・訂正・取消
+base plan report save --data <report.json> --idempotency-key <uuid>   作業報告の記録・訂正（別の工程への移動を含む）・取消
+base plan report delete --id <uuid> --expected-revision <n>   自分の作業報告を全ての版ごと削除
 
 完了か取消になった案件には書き込めません。依存は循環させられません。
 作業報告の時間は分の整数で、案件の工数にも勤務時間にもなりません。`
@@ -30,6 +32,7 @@ export default factory.createHandlers(
       help: z.string().optional(),
       data: z.string().min(1).optional(),
       "idempotency-key": z.uuid().optional(),
+      "expected-revision": z.coerce.number().int().positive().max(2147483647).optional(),
       id: z.uuid().optional(),
       search: z.string().min(1).max(200).optional(),
       history: z.enum(["true", "false"]).optional(),
@@ -44,7 +47,13 @@ export default factory.createHandlers(
     }),
   ),
   async (c) => {
-    const { data, "idempotency-key": key, help: showHelp, ...query } = c.req.valid("json")
+    const {
+      data,
+      "idempotency-key": key,
+      "expected-revision": expected,
+      help: showHelp,
+      ...query
+    } = c.req.valid("json")
     const first = c.req.param("resource")
     const operation = c.req.param("operation")
     const names = Object.keys(query)
@@ -52,13 +61,33 @@ export default factory.createHandlers(
     if (showHelp || first === undefined) return c.text(help)
     if (first === "impact") {
       const { phase_id: phaseId, ...rest } = query
-      if (operation !== undefined || data || key || !phaseId || Object.keys(rest).length > 0)
+      if (
+        operation !== undefined ||
+        data ||
+        key ||
+        expected !== undefined ||
+        !phaseId ||
+        Object.keys(rest).length > 0
+      )
         throw new UsageError(help)
       return print(await api(`/work/plans/phases/${encodeURIComponent(phaseId)}/impact`, {}))
     }
     if (first !== "phase" && first !== "report") throw new UsageError(help)
     const target = resources[first]
     const filters: readonly string[] = target.filters
+    if (operation === "delete") {
+      // 見ていた版を渡し、その間に変わっていればAPIが断る。
+      const { id, ...rest } = query
+      if (data || key || id === undefined || expected === undefined || Object.keys(rest).length > 0)
+        throw new UsageError(help)
+      return print(
+        await api(`${target.path}/${encodeURIComponent(id)}`, {
+          method: "DELETE",
+          query: { expected_revision: expected },
+        }),
+      )
+    }
+    if (expected !== undefined) throw new UsageError(help)
     if (operation === "list" && !data && !key && names.every((name) => filters.includes(name)))
       return print(await api(target.path, { query }))
     if (operation === "save" && data && key && names.length === 0)

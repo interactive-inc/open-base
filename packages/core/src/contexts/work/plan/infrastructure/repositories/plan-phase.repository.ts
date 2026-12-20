@@ -169,4 +169,36 @@ export class PlanPhaseRepository {
   save(phase: PlanPhaseEntity, key: string, references: readonly D1PreparedStatement[]) {
     return saveCatalogRevision(this.c, storage, { command: phase.snapshot, key, references })
   }
+
+  /**
+   * 工程を全ての版ごと消し、消したことを同じバッチで監査に残す。読んだ版が今も最新であることを同じバッチで確かめ、間に
+   * 版が足されていれば `reference_unavailable` を返す。子、後の工程、作業報告が残れば trigger が拒否し
+   * `plan_phase_referenced` を返す。
+   */
+  async delete(phase: PlanPhaseVersion, references: readonly D1PreparedStatement[]) {
+    const { db, guards } = this.c
+    const id = phase.snapshot.id
+    const head = [
+      ...guards,
+      ...references,
+      batchGuard(
+        db,
+        sql`(SELECT max(${phases.revision}) FROM ${phases} WHERE ${phases.recordId} = ${id}) = ${phase.revision}`,
+      ),
+    ]
+    try {
+      const results = await db.batch([
+        ...head,
+        toD1Statement(db, sql`DELETE FROM ${phases} WHERE ${phases.recordId} = ${id}`),
+        ...this.c.audit(storage.target, id, phase.revision, `${storage.target}.record.deleted`),
+      ])
+      return { id, deleted_revisions: results[head.length]?.meta.changes ?? 0 }
+    } catch (error) {
+      if (error instanceof Error && /malformed JSON/i.test(error.message))
+        return "reference_unavailable" as const
+      if (error instanceof Error && /plan_phase_referenced/.test(error.message))
+        return "plan_phase_referenced" as const
+      throw error
+    }
+  }
 }

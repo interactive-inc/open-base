@@ -3,6 +3,7 @@ import {
   routineDefinitions,
   routineRuns,
 } from "@open-base/core/database/schema/work/routine/routines"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { z } from "zod"
 import type {
@@ -24,6 +25,7 @@ type StorageContext = Readonly<{
     id: string,
     revision: number,
     action?: string,
+    details?: Readonly<Record<string, unknown>>,
   ) => ReadonlyArray<D1PreparedStatement>
 }>
 
@@ -140,33 +142,12 @@ export class WorkExecutionRepository {
   }
 
   /**
-   * 実行履歴のない業務定義を全revisionごと削除する。
-   * 最新revisionが一致しないとき、または実行履歴があるときは消さない。
+   * 業務定義を全revisionごと削除する。最新revisionが一致しないときは消さない。実行履歴のある定義は、`withRuns` を指定した
+   * ときだけ実行履歴ごと消す。読んだ時の最新revisionと実行履歴の件数を削除と同じバッチで確かめ、間に版か実行が足されて
+   * いれば消さない。消した実行履歴の件数は監査に残す。
    */
-  async deleteDefinition(slug: string, expectedRevision: number) {
+  async deleteDefinition(slug: string, expectedRevision: number, withRuns = false) {
     const db = this.c.database
-    const remove = toD1Statement(
-      db,
-      sql`
-      DELETE FROM ${routineDefinitions}
-      WHERE slug = ${slug}
-        AND (SELECT max(latest.revision) FROM ${routineDefinitions} latest WHERE latest.slug = ${slug}) = ${expectedRevision}
-        AND NOT EXISTS (SELECT 1 FROM ${routineRuns} run
-          WHERE run.definition_id = ${routineDefinitions}.id)
-    `,
-    )
-    const results = await db.batch([
-      ...this.c.guards,
-      remove,
-      ...this.c.audit(
-        "work_definition",
-        slug,
-        expectedRevision,
-        "work_execution.definition_deleted",
-      ),
-    ])
-    const deleted = results[this.c.guards.length]?.meta.changes ?? 0
-    if (deleted > 0) return { slug, deleted_revisions: deleted }
     const [state] = await db.batch<{ revision: number | null; runs: number }>([
       toD1Statement(
         db,
@@ -180,9 +161,109 @@ export class WorkExecutionRepository {
     ])
     const current = state?.results[0]
     if (current?.revision == null) return null
-    throw new WorkExecutionConflict(
-      current.runs > 0 ? "work_execution_definition_has_runs" : "work_execution_conflict",
+    if (current.runs > 0 && !withRuns)
+      throw new WorkExecutionConflict("work_execution_definition_has_runs")
+    if (current.revision !== expectedRevision)
+      throw new WorkExecutionConflict("work_execution_conflict")
+    const unchanged = batchGuard(
+      db,
+      sql`(SELECT max(revision) FROM ${routineDefinitions} WHERE slug = ${slug}) = ${expectedRevision}
+        AND (SELECT count(*) FROM ${routineRuns} run WHERE run.definition_id IN
+          (SELECT id FROM ${routineDefinitions} WHERE slug = ${slug})) = ${current.runs}`,
     )
+    const head = [
+      ...this.c.guards,
+      unchanged,
+      toD1Statement(
+        db,
+        sql`DELETE FROM ${routineRuns} WHERE definition_id IN
+          (SELECT id FROM ${routineDefinitions} WHERE slug = ${slug})`,
+      ),
+    ]
+    try {
+      const results = await db.batch([
+        ...head,
+        toD1Statement(db, sql`DELETE FROM ${routineDefinitions} WHERE slug = ${slug}`),
+        ...this.c.audit(
+          "work_definition",
+          slug,
+          expectedRevision,
+          "work_execution.definition_deleted",
+          { deleted_runs: current.runs },
+        ),
+      ])
+      return {
+        slug,
+        deleted_revisions: results[head.length]?.meta.changes ?? 0,
+        deleted_runs: results[head.length - 1]?.meta.changes ?? 0,
+      }
+    } catch (error) {
+      if (error instanceof Error && /malformed JSON|retained/i.test(error.message))
+        throw new WorkExecutionConflict("work_execution_conflict")
+      throw error
+    }
+  }
+
+  /**
+   * 実行履歴を一件消す。実行の記録は版を持たず書き換えられないので、比べる版は無い。他の実行が訂正として参照している
+   * 実行は消さず、先に訂正の実行を消す。実行が残っていて参照が無いことは削除と同じバッチでも確かめ、間に消されたか
+   * 訂正が足されていれば消さない。
+   */
+  async deleteRun(reporterAccountId: string, id: string) {
+    const db = this.c.database
+    const [state] = await db.batch<{ definition_revision: number; corrections: number }>([
+      toD1Statement(
+        db,
+        sql`
+        SELECT run.definition_revision,
+          (SELECT count(*) FROM ${routineRuns} later
+            WHERE later.reporter_account_id = run.reporter_account_id
+              AND json_extract(later.snapshot_json, '$.corrects_id') = run.id) AS corrections
+        FROM ${routineRuns} run WHERE run.reporter_account_id = ${reporterAccountId} AND run.id = ${id}
+      `,
+      ),
+      ...this.c.guards,
+    ])
+    const current = state?.results[0]
+    if (!current) return null
+    if (current.corrections > 0)
+      throw new WorkExecutionConflict("work_execution_run_has_corrections")
+    const head = [
+      ...this.c.guards,
+      batchGuard(
+        db,
+        sql`EXISTS (SELECT 1 FROM ${routineRuns} run
+            WHERE run.reporter_account_id = ${reporterAccountId} AND run.id = ${id})
+          AND NOT EXISTS (SELECT 1 FROM ${routineRuns} later
+            WHERE later.reporter_account_id = ${reporterAccountId}
+              AND json_extract(later.snapshot_json, '$.corrects_id') = ${id})`,
+      ),
+    ]
+    try {
+      const results = await db.batch([
+        ...head,
+        toD1Statement(
+          db,
+          sql`DELETE FROM ${routineRuns} WHERE reporter_account_id = ${reporterAccountId} AND id = ${id}`,
+        ),
+        ...this.c.audit(
+          "work_execution",
+          id,
+          current.definition_revision,
+          "work_execution.run_deleted",
+          { reporter_account_id: reporterAccountId },
+        ),
+      ])
+      return {
+        id,
+        reporter_account_id: reporterAccountId,
+        deleted_runs: results[head.length]?.meta.changes ?? 0,
+      }
+    } catch (error) {
+      if (error instanceof Error && /malformed JSON/i.test(error.message))
+        throw new WorkExecutionConflict("work_execution_conflict")
+      throw error
+    }
   }
 
   private async write(input: {

@@ -47,10 +47,32 @@ test("CLI sends definition updates and execution filters to their respective API
         ])
       ).code,
     ).toBe(0)
-    // 版を渡さない削除は、APIへ送らずに断る。
+    expect(
+      (
+        await run([
+          "routine",
+          "definitions",
+          "delete",
+          "--slug",
+          definition.slug,
+          "--expected-revision",
+          "2",
+          "--with-runs",
+          "true",
+        ])
+      ).code,
+    ).toBe(0)
+    const runId = crypto.randomUUID()
+    const reporter = crypto.randomUUID()
+    expect(
+      (await run(["routine", "runs", "delete", "--id", runId, "--reporter-account-id", reporter]))
+        .code,
+    ).toBe(0)
+    // 版を渡さない削除と、報告者を渡さない実行履歴の削除は、APIへ送らずに断る。
     expect(
       (await run(["routine", "definitions", "delete", "--slug", definition.slug])).code,
     ).not.toBe(0)
+    expect((await run(["routine", "runs", "delete", "--id", runId])).code).not.toBe(0)
     expect(requests).toEqual([
       { path: "/api/work/routines/definitions", query: "", body: definition },
       { path: "/api/work/routines/runs", query: "?slug=example-follow-up", body: null },
@@ -58,6 +80,16 @@ test("CLI sends definition updates and execution filters to their respective API
       {
         path: "/api/work/routines/definitions/example-follow-up",
         query: "?expected_revision=2",
+        body: null,
+      },
+      {
+        path: "/api/work/routines/definitions/example-follow-up",
+        query: "?expected_revision=2&with_runs=true",
+        body: null,
+      },
+      {
+        path: `/api/work/routines/runs/${runId}`,
+        query: `?reporter_account_id=${reporter}`,
         body: null,
       },
     ])

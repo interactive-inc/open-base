@@ -60,6 +60,8 @@ export async function employedApiFixture(
     asPerson = person,
     now = fixture.context.env.NOW,
     headers: Readonly<Record<string, string>> = {},
+    /** 省くと本文があれば POST、無ければ GET にする。 */
+    method?: "DELETE",
   ) => {
     const env = new SystemSignedInSessionChannel({
       env: {
@@ -99,7 +101,7 @@ export async function employedApiFixture(
     return app.request(
       prefix + path,
       {
-        method: record ? "POST" : "GET",
+        method: method ?? (record ? "POST" : "GET"),
         headers: {
           "sec-fetch-site": "same-origin",
           "content-type": "application/json",
