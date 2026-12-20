@@ -1,7 +1,7 @@
 import { saveClientProject } from "@open-base/core/work/project/application/save-client-project"
 import { prepareProjectAllocation } from "@/api/http/prepare-project-allocation"
 import { prepareProjectReferences } from "@/api/http/prepare-project-references"
-import { prepareProjectObjective } from "@/api/http/prepare-project-objective"
+import { prepareObjectiveReference } from "@/api/http/prepare-objective-reference"
 import { zValidator } from "@hono/zod-validator"
 import { createFactory } from "hono/factory"
 import { HTTPException } from "hono/http-exception"
@@ -89,7 +89,7 @@ export const POST = factory.createHandlers(
           guards: actor.guards,
         },
       ),
-      requireObjective: prepareProjectObjective(c, actor),
+      requireObjective: prepareObjectiveReference(c, actor),
     }
     try {
       return c.json(await saveClientProject(repository, checks, command, key.data))

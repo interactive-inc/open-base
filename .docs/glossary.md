@@ -174,6 +174,26 @@ webhook などで外部に事実を渡す接続点の定義。[[features/system/
 
 合意した条件を固定した記録。後から提供物を訂正しても変わらない。[[features/commerce/orders|受注]]
 
+## 営業目標 - Target
+
+期間と対象（会社全体、組織、担当者）ごとの受注額の目標。責任者と閲覧の範囲を版で持つ。[[features/commerce/sales-targets|営業目標と予測]]
+
+## 確度 - TargetProbability
+
+商談の段階ごとに、受注に至ると見込む割合。期間ごとに整数の百分率を版で持つ。[[features/commerce/sales-targets|営業目標と予測]]
+
+## 見込み - Forecast
+
+成約予定日が期間に入る、終わっていない商談の金額に確度を掛けた額の合計。確定した受注を持つ商談は外す。[[features/commerce/sales-targets|営業目標と予測]]
+
+## 達成の見通し - TargetOutlook
+
+期間の実績と見込みの合計と、目標との差。計算に使った目標と確度の版、時点、商談と受注の版を含む。[[features/commerce/sales-targets|営業目標と予測]]
+
+## 見込みの写し - TargetSnapshot
+
+ある時点の達成の見通しを一度だけ記録したもの。後で商談や受注を直しても変わらず、後の実績と比べる。[[features/commerce/sales-targets|営業目標と予測]]
+
 ## 契約 - Contract
 
 取引先と締結した条件、期間、更新、解約を版で持つ記録。変更と更新は新しい版にし、締結した版は変えない。[[features/commerce/contracts|契約]]

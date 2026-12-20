@@ -51,6 +51,11 @@ import {
 } from "@open-base/core/database/schema/goal/objective/objectives"
 import { recognitionCatalogRevisions } from "@open-base/core/database/schema/talent/recognition/recognition"
 import { orderCatalogRevisions } from "@open-base/core/database/schema/commerce/order/orders"
+import {
+  targetProbabilityRevisions,
+  targetRevisions,
+  targetSnapshotRevisions,
+} from "@open-base/core/database/schema/commerce/target/targets"
 import { contractCatalogRevisions } from "@open-base/core/database/schema/commerce/contract/contracts"
 import { purchaseCatalogRevisions } from "@open-base/core/database/schema/commerce/purchase/purchases"
 import {
@@ -278,6 +283,9 @@ export const schema = {
   objectiveMeasurementRevisions,
   recognitionCatalogRevisions,
   orderCatalogRevisions,
+  targetRevisions,
+  targetProbabilityRevisions,
+  targetSnapshotRevisions,
   contractCatalogRevisions,
   purchaseCatalogRevisions,
   recruitmentPostingRevisions,

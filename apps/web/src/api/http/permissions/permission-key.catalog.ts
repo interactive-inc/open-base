@@ -20,6 +20,7 @@ import { OBJECTIVE_PERMISSION_KEYS } from "@open-base/core/goal/objective/domain
 import { RECOGNITION_PERMISSION_KEYS } from "@open-base/core/talent/recognition/domain/catalogs/recognition-permission.catalog"
 import { RECRUITMENT_PERMISSION_KEYS } from "@open-base/core/talent/recruitment/domain/catalogs/recruitment-permission.catalog"
 import { ORDER_PERMISSION_KEYS } from "@open-base/core/commerce/order/domain/catalogs/order-permission.catalog"
+import { TARGET_PERMISSION_KEYS } from "@open-base/core/commerce/target/domain/catalogs/target-permission.catalog"
 import { CONTRACT_PERMISSION_KEYS } from "@open-base/core/commerce/contract/domain/catalogs/contract-permission.catalog"
 import { PURCHASE_PERMISSION_KEYS } from "@open-base/core/commerce/purchase/domain/catalogs/purchase-permission.catalog"
 import { TAX_PERMISSION_KEYS } from "@open-base/core/accounting/tax/domain/catalogs/tax-permission.catalog"
@@ -62,6 +63,7 @@ export const PERMISSION_KEYS = [
   ...RECOGNITION_PERMISSION_KEYS,
   ...RECRUITMENT_PERMISSION_KEYS,
   ...ORDER_PERMISSION_KEYS,
+  ...TARGET_PERMISSION_KEYS,
   ...CONTRACT_PERMISSION_KEYS,
   ...PURCHASE_PERMISSION_KEYS,
   ...TAX_PERMISSION_KEYS,
@@ -102,6 +104,7 @@ export const PERMISSION_KEYS_BY_CONTEXT = {
   recognition: RECOGNITION_PERMISSION_KEYS,
   recruitment: RECRUITMENT_PERMISSION_KEYS,
   order: ORDER_PERMISSION_KEYS,
+  target: TARGET_PERMISSION_KEYS,
   contract: CONTRACT_PERMISSION_KEYS,
   purchase: PURCHASE_PERMISSION_KEYS,
   tax: TAX_PERMISSION_KEYS,

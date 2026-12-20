@@ -21,7 +21,7 @@
 業務context同士は直接依存せず、SystemとCompanyへの依存は合成側（`apps/web/src/api/http/prepare-objective-actor.ts`）が持つ。applicationは `ObjectivePreparation`、`ObjectiveIndicatorPreparation`、`ObjectiveMeasurementPreparation` で受け取る。
 
 - 担当の組織はCompanyの `open-organization-units` で今日の期間にあるか、責任者と新しく加えた閲覧者は `open-company-employee-directory` で今日在籍しているかを読む。読む人の主務の組織も同じ名簿で読む（`apps/web/src/api/http/prepare-objective-viewer.ts`）。
-- 他のcontextが上位の目標を参照するときは、`interface/queries/require-visible-objective` の文を参照する側の保存と同じバッチに並べる。指定の版があり、最新の版が有効で、参照する人が閲覧の範囲に入らなければ全体を取り消す。いまは `work/project` が使う（`apps/web/src/api/http/prepare-project-objective.ts`）。
+- 他のcontextが上位の目標を参照するときは、`interface/queries/require-visible-objective` の文を参照する側の保存と同じバッチに並べる。指定の版があり、最新の版が有効で、参照する人が閲覧の範囲に入らなければ全体を取り消す。いまは `work/project` と `commerce/target` が使う（`apps/web/src/api/http/prepare-objective-reference.ts`）。
 
 ## 検証
 

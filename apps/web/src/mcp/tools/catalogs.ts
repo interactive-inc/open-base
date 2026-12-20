@@ -33,7 +33,7 @@ export function registerCatalogTools(server: McpServer) {
     [
       "opportunity",
       opportunityCommandSchema,
-      "leads and opportunities. Start at lead, qualify before negotiation. A lost deal may be reopened as qualified",
+      "leads and opportunities. Start at lead, qualify before negotiation. A lost deal may be reopened as qualified. amount_yen is the expected amount in whole yen that sales targets weight by stage, or null while unknown",
     ],
     [
       "activity",

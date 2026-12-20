@@ -20,6 +20,7 @@ import { OBJECTIVE_PERMISSION_ENTRIES } from "@open-base/core/goal/objective/dom
 import { RECOGNITION_PERMISSION_ENTRIES } from "@open-base/core/talent/recognition/domain/catalogs/recognition-permission.catalog"
 import { RECRUITMENT_PERMISSION_ENTRIES } from "@open-base/core/talent/recruitment/domain/catalogs/recruitment-permission.catalog"
 import { ORDER_PERMISSION_ENTRIES } from "@open-base/core/commerce/order/domain/catalogs/order-permission.catalog"
+import { TARGET_PERMISSION_ENTRIES } from "@open-base/core/commerce/target/domain/catalogs/target-permission.catalog"
 import { CONTRACT_PERMISSION_ENTRIES } from "@open-base/core/commerce/contract/domain/catalogs/contract-permission.catalog"
 import { PURCHASE_PERMISSION_ENTRIES } from "@open-base/core/commerce/purchase/domain/catalogs/purchase-permission.catalog"
 import { TAX_PERMISSION_ENTRIES } from "@open-base/core/accounting/tax/domain/catalogs/tax-permission.catalog"
@@ -77,6 +78,7 @@ export const PERMISSION_CATALOG = [
   ...RECOGNITION_PERMISSION_ENTRIES,
   ...RECRUITMENT_PERMISSION_ENTRIES,
   ...ORDER_PERMISSION_ENTRIES,
+  ...TARGET_PERMISSION_ENTRIES,
   ...CONTRACT_PERMISSION_ENTRIES,
   ...PURCHASE_PERMISSION_ENTRIES,
   ...TAX_PERMISSION_ENTRIES,

@@ -28,6 +28,7 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 | [営業](.docs/features/commerce/sales-pipeline.md)            | `opportunity`、`activity`、`quotation`、`order` | 商談、活動、見積、受注と取消                                 |
 | [契約](.docs/features/commerce/contracts.md)                 | `contract`                                      | 契約の版、変更・更新・解約、期限の近い契約、原本             |
 | [購買と外注](.docs/features/commerce/purchasing.md)          | `purchase`                                      | 依頼と承認、発注の明示事項、受領と検収、支払期日             |
+| [営業目標と予測](.docs/features/commerce/sales-targets.md)   | `target`                                        | 期間の目標、段階の確度、見込みと実績の見通し、見込みの写し   |
 | [案件と工数](.docs/features/work/client-project.md)          | `project`                                       | 案件の引き受け、受注明細の分割、時間予実                     |
 | [タスク管理](.docs/features/work/tasks.md)                   | 標準有効                                        | 依頼、受領、引き継ぎ、成果の提出と差し戻し                   |
 | [業務実行](.docs/features/work/work-execution.md)            | `routine`                                       | 手順の版管理と実行記録                                       |
@@ -42,7 +43,7 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 | [社内告知](.docs/features/knowledge/announcements.md)        | `announcement`                                  | 対象者を固定した告知、確認の記録、未確認の人への通知         |
 | [現場アプリ](.docs/features/app/connected-apps.md)           | `collection`                                    | 項目定義、従業員参照、レコード検索と訂正                     |
 
-取引先・商品から案件を登録する例は `ENABLED_OPT_IN_APPS=counterparty,offering,project` です。案件の参照先は既定でローカル台帳です。[外部台帳の設定と制約](.docs/features/work/client-project.md)も確認できます。営業から引き渡す場合は `opportunity,activity,quotation,order` も追加し、受注確定に使う承認手続きを `SALES_QUOTATION_PROCEDURE` で指定します。購買と外注では、発注に使う承認手続きを `PURCHASE_REQUEST_PROCEDURE` で指定します。採用では、内定に使う承認手続きを `RECRUITMENT_OFFER_PROCEDURE` で指定します。仕訳と帳簿では、計上と締めに使う承認手続きを `JOURNAL_APPROVAL_PROCEDURE` で指定します。請求と入金では、交付と取消に使う承認手続きを `INVOICE_APPROVAL_PROCEDURE` で、仕訳の下書きに使う科目を `INVOICE_JOURNAL_ACCOUNTS` で指定します。経費精算では、承認と取消に使う承認手続きを `EXPENSE_APPROVAL_PROCEDURE` で、仕訳の下書きに使う科目を `EXPENSE_JOURNAL_ACCOUNTS` で、登録の無い相手からの仕入の上限を数える課税期間の初日を `EXPENSE_TAX_PERIOD_START` で指定します。
+取引先・商品から案件を登録する例は `ENABLED_OPT_IN_APPS=counterparty,offering,project` です。案件の参照先は既定でローカル台帳です。[外部台帳の設定と制約](.docs/features/work/client-project.md)も確認できます。営業から引き渡す場合は `opportunity,activity,quotation,order` も追加し、受注確定に使う承認手続きを `SALES_QUOTATION_PROCEDURE` で指定します。営業目標と予測の `target` は、前提の `opportunity` と `order` が無効なら無効になります。購買と外注では、発注に使う承認手続きを `PURCHASE_REQUEST_PROCEDURE` で指定します。採用では、内定に使う承認手続きを `RECRUITMENT_OFFER_PROCEDURE` で指定します。仕訳と帳簿では、計上と締めに使う承認手続きを `JOURNAL_APPROVAL_PROCEDURE` で指定します。請求と入金では、交付と取消に使う承認手続きを `INVOICE_APPROVAL_PROCEDURE` で、仕訳の下書きに使う科目を `INVOICE_JOURNAL_ACCOUNTS` で指定します。経費精算では、承認と取消に使う承認手続きを `EXPENSE_APPROVAL_PROCEDURE` で、仕訳の下書きに使う科目を `EXPENSE_JOURNAL_ACCOUNTS` で、登録の無い相手からの仕入の上限を数える課税期間の初日を `EXPENSE_TAX_PERIOD_START` で指定します。
 
 勤務日の判定には `COMPANY_TIME_ZONE` を使います。勤務の締め・訂正と残業申請の承認反映にはそれぞれ `SHIFT_APPROVAL_PROCEDURE` と `SCHEDULE_APPROVAL_PROCEDURE` を設定してください。個別の権限、申請書式、履歴の扱いは各業務のリンク先に記載しています。
 

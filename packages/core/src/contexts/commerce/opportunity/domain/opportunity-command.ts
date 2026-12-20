@@ -8,6 +8,14 @@ export const opportunityCommandSchema = z
     customer_id: z.uuid().nullable(),
     stage: z.enum(["lead", "qualified", "negotiating", "lost", "cancelled"]),
     expected_close_on: z.iso.date().nullable(),
+    /** 見込みの金額。円の整数。未定なら null。営業目標の見込みは、この額に段階ごとの確度を掛けて数える。 */
+    amount_yen: z
+      .number()
+      .int()
+      .nonnegative()
+      .max(Number.MAX_SAFE_INTEGER)
+      .nullable()
+      .default(null),
     loss_reason: z.string().trim().min(1).max(1000).optional(),
     reason: z.string().trim().min(1).max(3000),
   })

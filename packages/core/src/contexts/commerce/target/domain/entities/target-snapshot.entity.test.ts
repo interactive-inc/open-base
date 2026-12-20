@@ -1,0 +1,71 @@
+import { expect, test } from "vitest"
+import { TargetSnapshotEntity } from "@open-base/core/commerce/target/domain/entities/target-snapshot.entity"
+import type { TargetRecord } from "@open-base/core/commerce/target/domain/entities/target.entity"
+import type { TargetOutlook } from "@open-base/core/commerce/target/domain/target-outlook"
+
+const creator = crypto.randomUUID()
+const record: TargetRecord = {
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  title: "First half orders",
+  scope: { kind: "company" },
+  starts_on: "2027-04-01",
+  ends_on: "2027-09-30",
+  amount_yen: 1000,
+  owner_id: crypto.randomUUID(),
+  objective: null,
+  visibility: { viewer_ids: [] },
+  action: "register",
+  reason: "Sales plan",
+  created_by: creator,
+  status: "active",
+}
+const outlook: TargetOutlook = {
+  target: {
+    id: record.id,
+    revision: 1,
+    starts_on: "2027-04-01",
+    ends_on: "2027-09-30",
+    amount_yen: 1000,
+  },
+  probability: {
+    id: crypto.randomUUID(),
+    revision: 1,
+    rates: { lead: 10, qualified: 40, negotiating: 70 },
+  },
+  as_of: "2027-06-15T01:00:00.000Z",
+  as_of_date: "2027-06-15",
+  forecast: { total_yen: 0, unpriced_count: 0, ordered_count: 0, lines: [] },
+  actual: { total_yen: 0, other_currency_count: 0, orders: [] },
+  projected_yen: 0,
+  gap_yen: 1000,
+}
+const command = {
+  id: crypto.randomUUID(),
+  target_id: record.id,
+  target_revision: 1,
+  reason: "Review",
+}
+
+test("写しは有効な目標を管理できる人が最新の版を指定したときだけ取れる", () => {
+  const target = { revision: 1, record }
+  const taken = TargetSnapshotEntity.take(command, { employeeId: creator, target, outlook })
+  if (typeof taken === "string") throw new Error(taken)
+  expect(taken.record).toMatchObject({ expected_revision: 0, taken_by: creator, outlook })
+  expect(
+    TargetSnapshotEntity.take(command, { employeeId: crypto.randomUUID(), target, outlook }),
+  ).toBe("target_manager_required")
+  expect(
+    TargetSnapshotEntity.take(
+      { ...command, target_revision: 2 },
+      { employeeId: creator, target, outlook },
+    ),
+  ).toBe("target_revision_conflict")
+  expect(
+    TargetSnapshotEntity.take(command, {
+      employeeId: creator,
+      target: { revision: 1, record: { ...record, status: "cancelled", action: "cancel" } },
+      outlook,
+    }),
+  ).toBe("target_cancelled")
+})

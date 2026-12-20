@@ -6,6 +6,7 @@ const opportunity = {
   customer_id: null,
   stage: "lead",
   expected_close_on: null,
+  amount_yen: 120000,
   expected_revision: 0,
   reason: "Register",
 }

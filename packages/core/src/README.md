@@ -41,12 +41,13 @@ apps/web/src/lib/<context>/
 - `company` は法人、従業員、雇用、組織、所属、責任、権限、System Accountとの対応を所有する。
 - `work/task` は作業依頼、`work/project` は案件台帳を所有する。新しい所有者と依存先は `scripts/web/check-domain-boundaries.ts` に登録する。
 - `talent/recruitment` は求人、候補者と応募、候補者の消去を所有する。候補者の個人情報を持つため、応募の版は消去の記録がある候補者だけを削除できる。
-- `party` は取引先と社外担当者、`catalog` は商品・サービス、`commerce` は商談・活動・見積・受注・契約・購買を管理する。横断検索や一覧は各所有者の公開情報を合成する。
+- `party` は取引先と社外担当者、`catalog` は商品・サービス、`commerce` は商談・活動・見積・受注・契約・購買・営業目標を管理する。横断検索や一覧は各所有者の公開情報を合成する。
 - `accounting/journal` は勘定科目、仕訳、締めの版を所有する。他のcontextからの仕訳の下書きは `interface/operations/open-journal-drafts` で受け、計上はしない。
 - `accounting/tax` は消費税の規則の版と、自社と取引先の消費税の登録情報を所有する。税額と控除の割合の計算は `interface/operations/open-tax-calculator` で、他のcontextが保存する記録に結果と規則の版を固定させる。
 - `accounting/invoice` は請求書、返還の請求書、入金と消し込みの版を所有する。発行者と税額、受注、契約、取引先、仕訳の下書きは各所有者の公開操作を合成側が呼び、同じバッチで照合する。
 - `accounting/expense` は経費の申請、承認、取消と、払い戻した事実の版を所有する。支払先の登録と税額、証憑の添付、取引先、仕訳の下書きは各所有者の公開操作を合成側が呼び、同じバッチで照合する。
 - `asset/license` はソフトウェアの契約の席数と、従業員への割当と回収の版を所有する。担当者と割り当てる従業員の在籍はCompanyの名簿、参照する契約の版は契約の台帳の公開操作を合成側が呼び、同じバッチで照合する。
+- `commerce/target` は期間の営業目標、段階ごとの確度、見込みの写しの版を所有する。見込みは商談の `interface/queries/read-forecast-opportunities`、実績は受注の `interface/queries/read-confirmed-order-totals` を合成側が呼んで渡し、見通しはドメインの純粋な関数で計算する。対象の組織と担当者、責任者、閲覧者はCompanyの公開操作、会社目標は目標の公開操作で確かめる。
 - `goal/objective` は会社と組織の目標、指標の定義と目標値、実績値の版と閲覧の範囲を所有する。担当の組織、責任者、閲覧者、読む人の主務の組織はCompanyの公開操作を合成側が呼んで渡す。他のcontextが上位の目標を参照するときは `interface/queries/require-visible-objective` の文を、参照する側の保存と同じバッチに並べる。
 - `knowledge/announcement` は社内告知の版、掲載した日に固定した対象者、確認と未確認の人に知らせた記録を所有する。対象者はCompanyの名簿とアカウントの対応、通知はSystemの通知の公開操作を合成側が呼び、同じバッチに並べる。
 - 人材、勤怠、資産、知識、現場アプリ、会計を含む[分類と所有者の一覧](../../../.docs/contexts.md)で、変更する事実の正本を確認する。

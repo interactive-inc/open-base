@@ -12,6 +12,7 @@ import expenseHandler from "@/app/expense/route"
 import announcementHandler from "@/app/announcement/route"
 import licenseHandler from "@/app/license/route"
 import objectiveHandler from "@/app/objective/route"
+import targetHandler from "@/app/target/route"
 import { catalogRoute } from "@/app/catalog-route"
 import assignmentAdoptionHandler from "@/app/employees/assignment-adoption/route"
 import organizationAdoptionHandler from "@/app/departments/adoption/route"
@@ -180,6 +181,7 @@ routes.post("/expense/:operation?", ...expenseHandler)
 routes.post("/announcement/:operation?", ...announcementHandler)
 routes.post("/license/:resource?/:operation?", ...licenseHandler)
 routes.post("/objective/:resource?/:operation?", ...objectiveHandler)
+routes.post("/target/:resource?/:operation?", ...targetHandler)
 routes.post("/counterparty/:operation?", ...catalogRoute("counterparty"))
 routes.post("/contact/:operation?", ...catalogRoute("contact"))
 routes.post("/survey-response/:operation?", ...catalogRoute("survey-response"))

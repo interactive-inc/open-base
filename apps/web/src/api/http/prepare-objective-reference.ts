@@ -7,10 +7,10 @@ import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/do
 import { requireVisibleObjective } from "@open-base/core/goal/objective/interface/queries/require-visible-objective"
 
 /**
- * 案件から上位の目標を参照するときの検査。目標の機能が有効で、記録する人が目標の参照権限を持つときだけ参照でき、
+ * 他の業務が上位の目標を参照するときの検査。目標の機能が有効で、記録する人が目標の参照権限を持つときだけ参照でき、
  * 目標の公開操作が、指定の版があり、最新の版が有効で、その人の閲覧の範囲に入ることを保存と同じバッチで確かめる。
  */
-export function prepareProjectObjective(
+export function prepareObjectiveReference(
   c: Context<HonoEnv>,
   actor: Readonly<{
     db: D1Database
