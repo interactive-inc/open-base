@@ -3,6 +3,9 @@
 // 操作ごとの危険度は api/http/risk/operation-risk.catalog.ts が宣言し、この一覧と型で一致させる。
 
 export const routeOperations = {
+  "GET /accounting/budgets": "permission",
+  "POST /accounting/budgets": "permission",
+  "GET /accounting/budgets/:budget/variance": "permission",
   "GET /accounting/expenses": "permission",
   "POST /accounting/expenses": "permission",
   "GET /accounting/invoices": "permission",

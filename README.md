@@ -15,7 +15,7 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 
 [分類と業務の境界](.docs/contexts.md)に各機能の担当と開発計画があります。`packages/core/src/contexts` に業務モデル、`database` に物理スキーマと共有するSQL、`lib` に共通技術部品を置きます。
 
-新規環境では `0039_objectives.sql` までのマイグレーションを順に適用します。Webの `ENABLED_OPT_IN_APPS` に利用する機能キーをカンマ区切りで指定します。機能キーは業務のcontextの名前です。記録の作成に別のcontextが欠かせない機能は、前提の機能も有効にしないと無効のままです。`contact` は `counterparty`、`activity` と `quotation` は `opportunity`、`order` は `quotation`、`contract` と `purchase` は `counterparty`、`invoice` は `counterparty` と `tax`、`expense` は `tax`、`booking` は `equipment` が前提です。`tax` は単独で有効にでき、取引先の登録情報を保存するときだけ `counterparty` も要ります。`journal` も単独で有効にでき、消費税の区分を付けた仕訳には `tax`、取引先を付けた仕訳には `counterparty` も要ります。機能の有効化と利用者への権限付与は別々です。
+新規環境では `0042_budgets.sql` までのマイグレーションを順に適用します。Webの `ENABLED_OPT_IN_APPS` に利用する機能キーをカンマ区切りで指定します。機能キーは業務のcontextの名前です。記録の作成に別のcontextが欠かせない機能は、前提の機能も有効にしないと無効のままです。`contact` は `counterparty`、`activity` と `quotation` は `opportunity`、`order` は `quotation`、`contract` と `purchase` は `counterparty`、`invoice` は `counterparty` と `tax`、`expense` は `tax`、`budget` は `journal`、`booking` は `equipment` が前提です。`tax` は単独で有効にでき、取引先の登録情報を保存するときだけ `counterparty` も要ります。`journal` も単独で有効にでき、消費税の区分を付けた仕訳には `tax`、取引先を付けた仕訳には `counterparty` も要ります。機能の有効化と利用者への権限付与は別々です。
 
 | 業務                                                         | 機能キー                                        | 主な操作                                                     |
 | ------------------------------------------------------------ | ----------------------------------------------- | ------------------------------------------------------------ |
@@ -34,6 +34,7 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 | [タスク管理](.docs/features/work/tasks.md)                   | 標準有効                                        | 依頼、受領、引き継ぎ、成果の提出と差し戻し                   |
 | [業務実行](.docs/features/work/work-execution.md)            | `routine`                                       | 手順の版管理と実行記録                                       |
 | [仕訳と帳簿](.docs/features/accounting/journals.md)          | `journal`                                       | 勘定科目、仕訳の承認と計上、元帳と試算表、月と年度の締め     |
+| [予算と実績](.docs/features/accounting/budgets.md)           | `budget`                                        | 年度と月の予算の版、承認を受けた確定と補正、締めた月の予実   |
 | [請求と入金](.docs/features/accounting/invoicing.md)         | `invoice`                                       | 適格請求書の交付と取消、返還の請求書、入金の消し込み、売掛金 |
 | [経費精算](.docs/features/accounting/expenses.md)            | `expense`                                       | 証憑付きの申請、本人以外の承認、取消、払い戻しの記録、検索   |
 | [消費税](.docs/features/accounting/consumption-tax.md)       | `tax`                                           | 税率と経過措置の規則の版、請求書の税額、控除の割合、登録番号 |
@@ -44,7 +45,7 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 | [社内告知](.docs/features/knowledge/announcements.md)        | `announcement`                                  | 対象者を固定した告知、確認の記録、未確認の人への通知         |
 | [現場アプリ](.docs/features/app/connected-apps.md)           | `collection`                                    | 項目定義、従業員参照、レコード検索と訂正                     |
 
-取引先・商品から案件を登録する例は `ENABLED_OPT_IN_APPS=counterparty,offering,project` です。案件の参照先は既定でローカル台帳です。[外部台帳の設定と制約](.docs/features/work/client-project.md)も確認できます。営業から引き渡す場合は `opportunity,activity,quotation,order` も追加し、受注確定に使う承認手続きを `SALES_QUOTATION_PROCEDURE` で指定します。営業目標と予測の `target` は、前提の `opportunity` と `order` が無効なら無効になります。工程と依存の `plan` は、前提の `project` が無効なら無効になります。購買と外注では、発注に使う承認手続きを `PURCHASE_REQUEST_PROCEDURE` で指定します。採用では、内定に使う承認手続きを `RECRUITMENT_OFFER_PROCEDURE` で指定します。仕訳と帳簿では、計上と締めに使う承認手続きを `JOURNAL_APPROVAL_PROCEDURE` で指定します。請求と入金では、交付と取消に使う承認手続きを `INVOICE_APPROVAL_PROCEDURE` で、仕訳の下書きに使う科目を `INVOICE_JOURNAL_ACCOUNTS` で指定します。経費精算では、承認と取消に使う承認手続きを `EXPENSE_APPROVAL_PROCEDURE` で、仕訳の下書きに使う科目を `EXPENSE_JOURNAL_ACCOUNTS` で、登録の無い相手からの仕入の上限を数える課税期間の初日を `EXPENSE_TAX_PERIOD_START` で指定します。
+取引先・商品から案件を登録する例は `ENABLED_OPT_IN_APPS=counterparty,offering,project` です。案件の参照先は既定でローカル台帳です。[外部台帳の設定と制約](.docs/features/work/client-project.md)も確認できます。営業から引き渡す場合は `opportunity,activity,quotation,order` も追加し、受注確定に使う承認手続きを `SALES_QUOTATION_PROCEDURE` で指定します。営業目標と予測の `target` は、前提の `opportunity` と `order` が無効なら無効になります。工程と依存の `plan` は、前提の `project` が無効なら無効になります。購買と外注では、発注に使う承認手続きを `PURCHASE_REQUEST_PROCEDURE` で指定します。採用では、内定に使う承認手続きを `RECRUITMENT_OFFER_PROCEDURE` で指定します。仕訳と帳簿では、計上と締めに使う承認手続きを `JOURNAL_APPROVAL_PROCEDURE` で指定します。予算と実績では、予算の確定に使う承認手続きを `BUDGET_APPROVAL_PROCEDURE` で指定します。請求と入金では、交付と取消に使う承認手続きを `INVOICE_APPROVAL_PROCEDURE` で、仕訳の下書きに使う科目を `INVOICE_JOURNAL_ACCOUNTS` で指定します。経費精算では、承認と取消に使う承認手続きを `EXPENSE_APPROVAL_PROCEDURE` で、仕訳の下書きに使う科目を `EXPENSE_JOURNAL_ACCOUNTS` で、登録の無い相手からの仕入の上限を数える課税期間の初日を `EXPENSE_TAX_PERIOD_START` で指定します。
 
 勤務日の判定には `COMPANY_TIME_ZONE` を使います。勤務の締め・訂正と残業申請の承認反映にはそれぞれ `SHIFT_APPROVAL_PROCEDURE` と `SCHEDULE_APPROVAL_PROCEDURE` を設定してください。個別の権限、申請書式、履歴の扱いは各業務のリンク先に記載しています。
 

@@ -71,6 +71,7 @@ import {
   journalPeriodRevisions,
   journalPostings,
 } from "@open-base/core/database/schema/accounting/journal/journals"
+import { budgetRevisions } from "@open-base/core/database/schema/accounting/budget/budgets"
 import {
   invoiceAllocations,
   invoiceIssues,
@@ -301,6 +302,7 @@ export const schema = {
   journalPeriodRevisions,
   journalPostings,
   journalLines,
+  budgetRevisions,
   invoiceRevisions,
   invoiceIssues,
   invoicePaymentRevisions,

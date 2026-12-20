@@ -7,6 +7,7 @@ import projectHandler from "@/app/project/route"
 import recruitmentHandler from "@/app/recruitment/route"
 import taxHandler from "@/app/tax/route"
 import journalHandler from "@/app/journal/route"
+import budgetHandler from "@/app/budget/route"
 import invoiceHandler from "@/app/invoice/route"
 import expenseHandler from "@/app/expense/route"
 import announcementHandler from "@/app/announcement/route"
@@ -177,6 +178,7 @@ routes.post("/project/:operation?/:kind?", ...projectHandler)
 routes.post("/recruitment/:resource?/:operation?", ...recruitmentHandler)
 routes.post("/tax/:resource?/:operation?", ...taxHandler)
 routes.post("/journal/:resource?/:operation?", ...journalHandler)
+routes.post("/budget/:operation?", ...budgetHandler)
 routes.post("/invoice/:resource?/:operation?", ...invoiceHandler)
 routes.post("/expense/:operation?", ...expenseHandler)
 routes.post("/announcement/:operation?", ...announcementHandler)

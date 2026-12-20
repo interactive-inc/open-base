@@ -25,6 +25,7 @@ import { registerAnnouncementTools } from "@/mcp/tools/announcement"
 import { registerLicenseTools } from "@/mcp/tools/license"
 import { registerObjectiveTools } from "@/mcp/tools/objective"
 import { registerTargetTools } from "@/mcp/tools/target"
+import { registerBudgetTools } from "@/mcp/tools/budget"
 import { registerPlanTools } from "@/mcp/tools/plan"
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
@@ -207,6 +208,7 @@ export function createToolServer(
   registerLicenseTools(server)
   registerObjectiveTools(server)
   registerTargetTools(server)
+  registerBudgetTools(server)
   registerPlanTools(server)
   registerDecisionTools(server)
   registerAccountTools(server)

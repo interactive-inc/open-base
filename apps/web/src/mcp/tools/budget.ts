@@ -1,0 +1,53 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
+import { z } from "zod"
+import { jsonResult, readOnly, segment, write } from "@/mcp/lib/api-tool"
+import { apiRequest } from "@/mcp/lib/api-client"
+import { budgetCommandSchema } from "@open-base/core/accounting/budget/domain/budget-command"
+import { BUDGET_MONTH_PATTERN } from "@open-base/core/accounting/budget/domain/values/budget-month.value"
+
+/** 予算の版と、確定した予算と締めた月の仕訳の実績との差。確定は承認を受けてから記録し、このツールは承認しない。 */
+export function registerBudgetTools(server: McpServer) {
+  server.tool(
+    "budget_records",
+    "List budgets with their fiscal year, scope (company or organization unit), lines per journal account and month in whole yen, status and the last confirmed revision. Drafts include the approval_payload to submit as an application request. Set month to list budgets whose fiscal year contains it, status, scope or organization_id to narrow, search to match the title, and history with an ID to read every version. Budgets are unpublished management information.",
+    {
+      id: z.uuid().optional(),
+      search: z.string().trim().min(1).max(200).optional(),
+      history: z.boolean().optional(),
+      offset: z.number().int().min(0).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+      status: z.enum(["draft", "confirmed", "cancelled"]).optional(),
+      scope: z.enum(["company", "organization"]).optional(),
+      organization_id: z.uuid().optional(),
+      month: z.string().regex(BUDGET_MONTH_PATTERN).optional(),
+    },
+    readOnly,
+    async (query) => jsonResult(await apiRequest("/accounting/budgets", { query })),
+  )
+  server.tool(
+    "budget_save",
+    "Draft, confirm or cancel a budget only with explicit user intent. Expected revision 0 drafts it; the fiscal year (1 to 12 months) and scope never change, and one budget per scope may cover a month. Lines name an active journal account ID, a month in the fiscal year and a whole-yen amount, one line per account and month; the caller needs journal read access. Confirm only a draft revision another person approved, with its application number; this tool cannot approve. Confirming an organization budget fixes that unit's version for the day. An amendment adds a draft to a confirmed budget and the earlier confirmed revision stays in effect until the amendment is confirmed. Only a budget never confirmed can be cancelled, and cancelling is final. Retry with the same body and key.",
+    { idempotency_key: z.uuid(), record: budgetCommandSchema },
+    { ...write, idempotentHint: true },
+    async ({ idempotency_key, record }) =>
+      jsonResult(
+        await apiRequest("/accounting/budgets", {
+          method: "POST",
+          json: record,
+          idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+  server.tool(
+    "budget_variance",
+    "Compare a confirmed company-wide budget with the actuals of posted journal entries for each account and month. Only closed months have an actual, which is the month's movement on the account's normal side (debit minus credit for assets and expenses, credit minus debit for the others); open months show null. Variance is actual minus budget, and the totals add closed months only. The result names the budget revision and application number, the journal date range, the closed months, the last posting number and the time read. Omit revision to use the last confirmed revision. Organization budgets have no actuals because journal entries carry no organization. Requires journal read access.",
+    { budget_id: z.uuid(), revision: z.number().int().min(1).optional() },
+    readOnly,
+    async ({ budget_id, revision }) =>
+      jsonResult(
+        await apiRequest(`/accounting/budgets/${segment(budget_id)}/variance`, {
+          query: { revision },
+        }),
+      ),
+  )
+}

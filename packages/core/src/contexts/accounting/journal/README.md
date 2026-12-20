@@ -20,6 +20,7 @@
 
 - `prepare` は元の記録を付けた下書きを検証し、呼び出し側のバッチに並べる文を返す。元の記録の版の追記と同じバッチで実行すれば、どちらか一方だけが残らない。
 - `save` は下書きだけを保存する。どちらも計上しない。
+- 予算は `interface/queries/read-journal-accounts` で明細の科目の最新の版と、科目が変われば保存のバッチを取り消す文を、`interface/queries/read-posted-account-totals` で計上した明細の科目と月の合計、締めた月、最後の計上の番号を読む。合成側は `apps/web/src/api/http/prepare-budget-actor.ts`。
 - 消費税は合成側が `accounting/tax` の公開操作で借方と貸方ごとに計算して渡し、`domain/policies/reconcile-entry-tax.policy.ts` が明細と照合する。
 
 ## 検証

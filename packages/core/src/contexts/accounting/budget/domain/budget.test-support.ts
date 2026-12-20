@@ -1,0 +1,77 @@
+import type { SystemProposalView } from "@open-base/core/system/workflow/domain/definitions/workflow/system-proposal-view.definition"
+import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import type { BudgetCommand } from "@open-base/core/accounting/budget/domain/budget-command"
+import type { BudgetApprovalPayload } from "@open-base/core/accounting/budget/domain/budget-approval"
+import type { BudgetOrganizationUnit } from "@open-base/core/accounting/budget/domain/entities/budget.entity"
+
+export const drafter = crypto.randomUUID()
+export const approver = crypto.randomUUID()
+export const sales = crypto.randomUUID()
+export const supplies = crypto.randomUUID()
+export const unitId = crypto.randomUUID()
+
+export function draftOf(extra: Partial<BudgetCommand> = {}): BudgetCommand {
+  return {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    title: "Fiscal 2027 budget",
+    fiscal_year: { starts_month: "2027-04", ends_month: "2028-03" },
+    scope: { kind: "company" },
+    lines: [
+      { account_id: sales, month: "2027-04", amount_yen: 1000000 },
+      { account_id: sales, month: "2027-05", amount_yen: 1200000 },
+      { account_id: supplies, month: "2027-04", amount_yen: 50000 },
+    ],
+    change: { type: "drafted" },
+    reason: "Plan the year",
+    ...extra,
+  }
+}
+
+export const unitOf = (id = unitId): BudgetOrganizationUnit => ({
+  id,
+  period_id: "period-1",
+  period_revision: 2,
+  code: "SALES",
+  name: "Sales department",
+  organization_revision: 5,
+  as_of: "2027-03-20",
+})
+
+/** 本文を作った人以外が最後に承認した申請。 */
+export function approvalFor(
+  body: BudgetApprovalPayload,
+  options: { number?: number; author?: string; decider?: string } = {},
+) {
+  const author = options.author ?? drafter
+  const proposal = {
+    number: options.number ?? 7,
+    status: "approved",
+    lastTaskOutcome: "approved",
+    createdByAccountId: author,
+    createdAt: new Date("2027-03-21T00:00:00Z"),
+    procedureKey: "budget_review",
+    procedureRevision: 1,
+    bodyJson: JSON.stringify(body),
+    lastTaskKey: "review",
+    lastTaskRound: 1,
+  } as unknown as SystemProposalView
+  const decider = options.decider ?? approver
+  const approval = ApprovedSubmission.verify({
+    proposal,
+    decisions: [
+      {
+        taskKey: "review",
+        round: 1,
+        action: "approve",
+        actorAccountId: decider,
+        representedAccountId: decider,
+      },
+    ],
+    procedure: "budget_review@1",
+    author,
+    submittedAt: "2027-03-20T00:00:00Z",
+  })
+  if (!approval) throw new Error("approval rejected")
+  return approval
+}

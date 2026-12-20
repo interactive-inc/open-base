@@ -63,7 +63,7 @@
 
 ### お金
 
-- accounting。journal。勘定科目の版、仕訳の下書きと計上、元帳と試算表、月と年度の締め。tax。消費税の規則の版と、自社と取引先の消費税の登録情報、請求書の税額と仕入の控除の割合の計算。invoice。請求書と返還の請求書の版、交付の番号、入金と消し込み、売掛金。expense。経費の申請、承認、取消、払い戻しの記録と証憑の使用。budget、fixed-assetを加える予定。予算と実績、固定資産と償却を持つ。
+- accounting。journal。勘定科目の版、仕訳の下書きと計上、元帳と試算表、月と年度の締め。tax。消費税の規則の版と、自社と取引先の消費税の登録情報、請求書の税額と仕入の控除の割合の計算。invoice。請求書と返還の請求書の版、交付の番号、入金と消し込み、売掛金。expense。経費の申請、承認、取消、払い戻しの記録と証憑の使用。budget。年度と月ごとの予算の版、承認を受けた確定と補正、確定した予算と締めた月の仕訳の実績との差。実績は仕訳の公開操作で読み、仕訳を書き換えない。fixed-assetを加える予定。固定資産と償却を持つ。
 
 ### 統べる・守る
 
@@ -85,9 +85,9 @@
 
 利用者から見える名前もcontextの名前にそろえた。旧名は受け付けない。
 
-- 機能のキー（`ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` の値）はcontextの名前。`development`、`meeting`、`survey`、`recognition`、`recruitment`、`review`、`shift`、`schedule`、`leave`、`counterparty`、`contact`、`offering`、`opportunity`、`activity`、`quotation`、`order`、`contract`、`purchase`、`target`、`project`、`plan`、`routine`、`journal`、`tax`、`invoice`、`expense`、`equipment`、`booking`、`license`、`objective`、`document`、`announcement`、`collection`。記録の作成に別のcontextが欠かせない機能は、前提の機能が無効なら無効になる。対応は `apps/web/src/api/http/features/feature-route-registry.ts` が持つ。
-- 権限のキーの接頭辞はcontextの名前。`review:`、`project:`、`plan:`、`routine:`、`collection:`、`document:`、`announcement:`、`counterparty:`、`equipment:`、`license:`、`objective:`、`target:`。調査の回答は `survey_response:`。付与済みのロールは `0028_context_permission_keys.sql` が書き換えた。
-- CLIのコマンド名とMCPの道具の名前もcontextの名前。`base collection`、`base project`、`base plan`、`base routine`、`base counterparty`、`base document`、`base equipment`、`base survey-response`、`collection_search`、`project_records`、`plan_phase_records`、`routine_runs`、`counterparty_records`、`document_records`、`equipment_records`、`survey_response_records` など。
+- 機能のキー（`ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` の値）はcontextの名前。`development`、`meeting`、`survey`、`recognition`、`recruitment`、`review`、`shift`、`schedule`、`leave`、`counterparty`、`contact`、`offering`、`opportunity`、`activity`、`quotation`、`order`、`contract`、`purchase`、`target`、`project`、`plan`、`routine`、`journal`、`budget`、`tax`、`invoice`、`expense`、`equipment`、`booking`、`license`、`objective`、`document`、`announcement`、`collection`。記録の作成に別のcontextが欠かせない機能は、前提の機能が無効なら無効になる。対応は `apps/web/src/api/http/features/feature-route-registry.ts` が持つ。
+- 権限のキーの接頭辞はcontextの名前。`review:`、`project:`、`plan:`、`routine:`、`collection:`、`document:`、`announcement:`、`counterparty:`、`equipment:`、`license:`、`objective:`、`target:`、`budget:`。調査の回答は `survey_response:`。付与済みのロールは `0028_context_permission_keys.sql` が書き換えた。
+- CLIのコマンド名とMCPの道具の名前もcontextの名前。`base collection`、`base project`、`base plan`、`base budget`、`base routine`、`base counterparty`、`base document`、`base equipment`、`base survey-response`、`collection_search`、`project_records`、`plan_phase_records`、`budget_records`、`routine_runs`、`counterparty_records`、`document_records`、`equipment_records`、`survey_response_records` など。
 
 次の名前は、保存済みの記録や外部との取り決めと結び付くため旧名のまま残っている。
 

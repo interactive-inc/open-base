@@ -1,0 +1,39 @@
+import type { ToolCase } from "@/mcp/tests/support/tool-cases"
+
+const id = crypto.randomUUID()
+const budget = {
+  id,
+  expected_revision: 1,
+  title: "Fiscal 2027 budget",
+  fiscal_year: { starts_month: "2027-04", ends_month: "2028-03" },
+  scope: { kind: "company" },
+  lines: [{ account_id: crypto.randomUUID(), month: "2027-04", amount_yen: 300000 }],
+  change: { type: "confirmed", application_number: 9 },
+  reason: "Approved",
+}
+const key = crypto.randomUUID()
+
+export const budgetCases: ToolCase[] = [
+  {
+    tool: "budget_records",
+    args: { month: "2027-05", status: "draft" },
+    method: "GET",
+    path: "/accounting/budgets",
+    query: { month: "2027-05", status: "draft" },
+  },
+  {
+    tool: "budget_save",
+    args: { idempotency_key: key, record: budget },
+    method: "POST",
+    path: "/accounting/budgets",
+    body: budget,
+    headers: { "idempotency-key": key },
+  },
+  {
+    tool: "budget_variance",
+    args: { budget_id: id, revision: 2 },
+    method: "GET",
+    path: `/accounting/budgets/${id}/variance`,
+    query: { revision: "2" },
+  },
+]

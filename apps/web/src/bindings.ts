@@ -68,6 +68,8 @@ export type Bindings = {
   RECRUITMENT_OFFER_PROCEDURE?: string
   // 仕訳の計上、締め、締めの解除を判断する申請の手続き（`<key>@<revision>`）。未設定なら確定しない。
   JOURNAL_APPROVAL_PROCEDURE?: string
+  // 予算の確定を判断する申請の手続き（`<key>@<revision>`）。未設定なら確定しない。
+  BUDGET_APPROVAL_PROCEDURE?: string
   // 請求書の交付と取消を判断する申請の手続き（`<key>@<revision>`）。未設定なら交付も取消もしない。
   INVOICE_APPROVAL_PROCEDURE?: string
   // 請求と入金から仕訳の下書きを作るときの勘定科目（例: "receivable=130,revenue=400,tax=240,cash=100"）。

@@ -116,6 +116,7 @@ const dependencies: Record<string, readonly string[]> = {
   "work/routine": [],
   "accounting/tax": [],
   "accounting/journal": ["system/workflow"],
+  "accounting/budget": ["system/workflow"],
   "accounting/invoice": ["system/workflow"],
   "accounting/expense": ["system/workflow"],
   "app/collection": [

@@ -98,6 +98,13 @@ export type OperationRiskEntry = Readonly<{
  * 失敗にする。統制は各業務に書かず、`api/http/risk/control-operation.ts` が入口で強制する。
  */
 export const operationRiskCatalog = {
+  "GET /accounting/budgets": { feature: "budgets", level: "medium" },
+  "POST /accounting/budgets": {
+    feature: "budgets",
+    level: "medium",
+    variants: [{ match: { "change.type": ["confirmed"] }, level: "medium", approval: true }],
+  },
+  "GET /accounting/budgets/:budget/variance": { feature: "budgets", level: "medium" },
   "GET /accounting/expenses": { feature: "expenses", level: "medium" },
   "POST /accounting/expenses": {
     feature: "expenses",
