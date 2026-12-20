@@ -58,6 +58,7 @@
 - [[decisions/006-party-identity-and-relationship|社外の組織、人物、所属、連絡先、取引先を分類externalで別々に持つ]]
 - [[decisions/007-agent-and-device|エージェントと端末をSystemのcontextとして持つ]]（提案）
 - [[decisions/008-declarative-pages|画面を宣言の定義として持ち、表示のパッケージとして配る]]（提案）
+- [[decisions/009-calculation-under-risk-control|計算と判定を規則の版と危険度の統制の下で持つ]]（提案）
 
 ## 機能の候補
 
