@@ -35,6 +35,7 @@ const LIB_ROOT_DIRECTORIES = new Set([
   "d1",
   "database",
   "http",
+  "period",
   "text",
   "validation",
 ])
