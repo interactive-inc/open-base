@@ -109,7 +109,7 @@ async function setup(
     0,
     options.accounts === undefined ? {} : { INVOICE_JOURNAL_ACCOUNTS: options.accounts },
   )
-  expect((await api.call("party/counterparties", customer)).status).toBe(200)
+  expect((await api.call("external/counterparties", customer)).status).toBe(200)
   if (options.profile !== null)
     expect(
       (await api.call("accounting/taxes/profiles", options.profile ?? selfProfile)).status,

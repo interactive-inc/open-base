@@ -32,7 +32,7 @@ test("見込み、商談化、活動、失注と再開を版と権限で保護�
   expect((await call(path, qualified)).status).toBe(403)
   await grant("counterparty:read").run()
   expect((await call(path, qualified)).status).toBe(409)
-  expect((await call("party/counterparties", party)).status).toBe(200)
+  expect((await call("external/counterparties", party)).status).toBe(200)
   expect((await call(path, { ...qualified, stage: "negotiating" })).status).toBe(409)
   const key = crypto.randomUUID()
   for (let i = 0; i < 2; i++)

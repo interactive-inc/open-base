@@ -65,7 +65,7 @@ async function setup(others: string[] = all) {
     expected_revision: 0,
     reason: "Register",
   }
-  expect((await as(owner, "party/counterparties", customer)).status).toBe(200)
+  expect((await as(owner, "external/counterparties", customer)).status).toBe(200)
   const project = {
     id: crypto.randomUUID(),
     expected_revision: 0,

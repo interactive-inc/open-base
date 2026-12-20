@@ -4,7 +4,7 @@ import type { HonoEnv } from "@/bindings"
 import { prepareEmployedActor } from "@/api/http/prepare-employed-actor"
 import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
 import type { TaxProfileEntity } from "@open-base/core/accounting/tax/domain/entities/tax-profile.entity"
-import { requireCustomerVersion } from "@open-base/core/party/counterparty/interface/queries/require-customer-version"
+import { requireCustomerVersion } from "@open-base/core/external/counterparty/interface/queries/require-customer-version"
 
 /**
  * 消費税の主体。在籍と消費税の権限をSystemとCompanyで確かめる。取引先の登録情報は、取引先の台帳の

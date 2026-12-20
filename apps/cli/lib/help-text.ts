@@ -76,6 +76,8 @@ commands:
   objective                                   会社と組織の目標・指標の版・実績値と根拠
   target                                      営業目標・期間の確度・見込みの写しと達成の見通し
   counterparty                                顧客台帳
+  organization                                社外の組織・部署の木と期間・ある日の組織図・メモ
+  person                                      社外の人物・人物へのメモ
   offering                                    商品・サービス台帳
   batch                                       バッチ状況
   roles                                       Roleと権限の定義（引数なしで一覧）

@@ -3,8 +3,10 @@ import { COLLECTION_PERMISSION_KEYS } from "@open-base/core/app/collection/domai
 import { ROUTINE_PERMISSION_KEYS } from "@open-base/core/work/routine/domain/catalogs/routine-permission.catalog"
 import { PROJECT_PERMISSION_KEYS } from "@open-base/core/work/project/domain/catalogs/project-permission.catalog"
 import { PLAN_PERMISSION_KEYS } from "@open-base/core/work/plan/domain/catalogs/plan-permission.catalog"
-import { COUNTERPARTY_PERMISSION_KEYS } from "@open-base/core/party/counterparty/domain/catalogs/counterparty-permission.catalog"
-import { CONTACT_PERMISSION_KEYS } from "@open-base/core/party/contact/domain/catalogs/contact-permission.catalog"
+import { COUNTERPARTY_PERMISSION_KEYS } from "@open-base/core/external/counterparty/domain/catalogs/counterparty-permission.catalog"
+import { CONTACT_PERMISSION_KEYS } from "@open-base/core/external/contact/domain/catalogs/contact-permission.catalog"
+import { ORGANIZATION_PERMISSION_KEYS } from "@open-base/core/external/organization/domain/catalogs/organization-permission.catalog"
+import { PERSON_PERMISSION_KEYS } from "@open-base/core/external/person/domain/catalogs/person-permission.catalog"
 import { SURVEY_RESPONSE_PERMISSION_KEYS } from "@open-base/core/talent/survey/domain/catalogs/survey-response-permission.catalog"
 import { SURVEY_PERMISSION_KEYS } from "@open-base/core/talent/survey/domain/catalogs/survey-permission.catalog"
 import { MEETING_PERMISSION_KEYS } from "@open-base/core/talent/meeting/domain/catalogs/meeting-permission.catalog"
@@ -52,6 +54,8 @@ export const PERMISSION_KEYS = [
   ...PLAN_PERMISSION_KEYS,
   ...COUNTERPARTY_PERMISSION_KEYS,
   ...CONTACT_PERMISSION_KEYS,
+  ...ORGANIZATION_PERMISSION_KEYS,
+  ...PERSON_PERMISSION_KEYS,
   ...SURVEY_RESPONSE_PERMISSION_KEYS,
   ...SURVEY_PERMISSION_KEYS,
   ...MEETING_PERMISSION_KEYS,
@@ -98,6 +102,8 @@ export const PERMISSION_KEYS_BY_CONTEXT = {
   plan: PLAN_PERMISSION_KEYS,
   counterparty: COUNTERPARTY_PERMISSION_KEYS,
   contact: CONTACT_PERMISSION_KEYS,
+  organization: ORGANIZATION_PERMISSION_KEYS,
+  person: PERSON_PERMISSION_KEYS,
   survey: [...SURVEY_PERMISSION_KEYS, ...SURVEY_RESPONSE_PERMISSION_KEYS],
   meeting: MEETING_PERMISSION_KEYS,
   development: DEVELOPMENT_PERMISSION_KEYS,

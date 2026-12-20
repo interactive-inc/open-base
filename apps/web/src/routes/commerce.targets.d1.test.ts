@@ -231,7 +231,7 @@ test("見通しは商談の金額に確度を掛けた見込みと、期間に�
     name: "Example service",
     code: "SVC",
   }
-  expect((await call("party/counterparties", party)).status).toBe(200)
+  expect((await call("external/counterparties", party)).status).toBe(200)
   expect((await call("catalog/offerings", product)).status).toBe(200)
   const opportunity = (extra: Json) => ({
     id: crypto.randomUUID(),
@@ -472,7 +472,7 @@ test("商談と受注の公開操作の文は、読んだ後に版が足され�
     expected_revision: 0,
     reason: "Register",
   }
-  expect((await call("party/counterparties", party)).status).toBe(200)
+  expect((await call("external/counterparties", party)).status).toBe(200)
   const deal = {
     id: crypto.randomUUID(),
     name: "Deal",

@@ -43,8 +43,8 @@ export function catalogRoute(
     | "offering",
 ) {
   const path = {
-    counterparty: "/party/counterparties",
-    contact: "/party/contacts",
+    counterparty: "/external/counterparties",
+    contact: "/external/contacts",
     "survey-response": "/talent/responses",
     survey: "/talent/surveys",
     meeting: "/talent/meetings",

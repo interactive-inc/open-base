@@ -1,0 +1,84 @@
+import { zValidator } from "@hono/zod-validator"
+import { z } from "zod"
+import { factory } from "@/factory"
+import { UsageError } from "@/lib/errors"
+import { api } from "@/lib/http/client"
+import { readJsonObjectFile } from "@/lib/input/read-json-file"
+
+const help = `base organization list [--id <uuid> --search <text> --history true --offset <n> --limit <n>]   社外の組織
+base organization save --data <organization.json> --idempotency-key <uuid>                  組織の登録と訂正
+base organization departments --organization <uuid> [--id <uuid> --search <text> --history true --offset <n> --limit <n>]
+base organization department --organization <uuid> --data <department.json> --idempotency-key <uuid>
+base organization chart --organization <uuid> [--on <yyyy-mm-dd>]                           ある日の部署の木
+base organization notes --organization <uuid> [--department_id <uuid> --id <uuid> --history true --offset <n> --limit <n>]
+base organization note --organization <uuid> --data <note.json> --idempotency-key <uuid>
+
+社外の組織は社内の組織図とは別に持ちます。部署の期間は開始日を含み終了日を含みません。改称と親の付け替えは
+新しい期間で、統合と廃止は最後の期間の終了日と ending で記録します。メモを読むと識別子と版が監査に残ります。`
+
+const page = ["id", "history", "offset", "limit"]
+
+export default factory.createHandlers(
+  zValidator(
+    "json",
+    z.strictObject({
+      help: z.string().optional(),
+      data: z.string().min(1).optional(),
+      "idempotency-key": z.uuid().optional(),
+      organization: z.uuid().optional(),
+      department_id: z.uuid().optional(),
+      id: z.uuid().optional(),
+      search: z.string().min(1).max(200).optional(),
+      history: z.enum(["true", "false"]).optional(),
+      offset: z.coerce.number().int().min(0).optional(),
+      limit: z.coerce.number().int().min(1).max(100).optional(),
+      on: z.iso.date().optional(),
+    }),
+  ),
+  async (c) => {
+    const { data, "idempotency-key": key, help: showHelp, ...flags } = c.req.valid("json")
+    const operation = c.req.param("operation")
+    const names = Object.keys(flags)
+    const only = (...allowed: string[]) => names.every((name) => allowed.includes(name))
+    const print = (value: unknown) => c.text(JSON.stringify(value, null, 2))
+    if (showHelp || operation === undefined) return c.text(help)
+    const { organization, ...query } = flags
+    const path = (resource: string) =>
+      `/external/organizations/${encodeURIComponent(organization ?? "")}/${resource}`
+    const write = async (target: string) =>
+      print(
+        await api(target, {
+          method: "POST",
+          json: await readJsonObjectFile(data!),
+          idempotencyKey: key,
+        }),
+      )
+    const reads = !data && !key
+    const writes = Boolean(data && key)
+    if (operation === "list" && reads && only(...page, "search"))
+      return print(await api("/external/organizations", { query }))
+    if (operation === "save" && writes && names.length === 0)
+      return write("/external/organizations")
+    if (
+      operation === "departments" &&
+      organization &&
+      reads &&
+      only("organization", ...page, "search")
+    )
+      return print(await api(path("departments"), { query }))
+    if (operation === "department" && organization && writes && only("organization"))
+      return write(path("departments"))
+    if (operation === "chart" && organization && reads && only("organization", "on"))
+      return print(await api(path("chart"), { query }))
+    if (
+      operation === "notes" &&
+      organization &&
+      reads &&
+      only("organization", ...page, "department_id")
+    )
+      return print(await api(path("notes"), { query }))
+    if (operation === "note" && organization && writes && only("organization"))
+      return write(path("notes"))
+    throw new UsageError(help)
+  },
+)

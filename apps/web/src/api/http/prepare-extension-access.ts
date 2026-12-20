@@ -1,4 +1,4 @@
-import { currentCustomerExtensions } from "@open-base/core/party/counterparty/interface/queries/current-customer-extensions"
+import { currentCustomerExtensions } from "@open-base/core/external/counterparty/interface/queries/current-customer-extensions"
 import { currentOfferingExtensions } from "@open-base/core/catalog/offering/interface/queries/current-offering-extensions"
 import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
 import { HTTPException } from "hono/http-exception"

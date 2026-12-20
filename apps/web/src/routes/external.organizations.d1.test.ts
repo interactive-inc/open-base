@@ -1,0 +1,310 @@
+import { expect, test } from "vitest"
+import { employedApiFixture } from "@tests/employed-api"
+import { OrganizationDepartmentRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-department.repository"
+
+const root = "organizations"
+const everything = [
+  "organization:read",
+  "organization:write",
+  "organization:note:read",
+  "organization:note:write",
+]
+
+type Json = Record<string, unknown>
+
+async function setup(permissions = everything) {
+  const api = await employedApiFixture("/external/", "organization", permissions)
+  const status = async (path: string, body?: unknown, key?: string) =>
+    (await api.call(path, body, key)).status
+  const read = async <T = Json>(path: string) => {
+    const response = await api.call(path)
+    expect(response.status).toBe(200)
+    return (await response.json()) as T
+  }
+  return { ...api, status, read }
+}
+
+const organizationOf = (extra: Json = {}) => ({
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  name: "Example Holdings",
+  aliases: ["Example"],
+  corporate_number: null as string | null,
+  status: "active",
+  reason: "Register",
+  ...extra,
+})
+
+const period = (starts_on: string, ends_on: string | null, extra: Json = {}) => ({
+  starts_on,
+  ends_on,
+  name: "Sales",
+  parent_id: null as string | null,
+  ...extra,
+})
+
+const departmentOf = (organization_id: string, periods: Json[], extra: Json = {}) => ({
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  organization_id,
+  periods,
+  ending: null,
+  reason: "Register",
+  ...extra,
+})
+
+const departments = (organization: string) => `${root}/${organization}/departments`
+const notes = (organization: string) => `${root}/${organization}/notes`
+
+test("機能と権限が無ければ組織を見せず、参照の権限だけでは書けない", async () => {
+  const { call, status, grant } = await setup(["organization:read"])
+  expect((await call(root, undefined, undefined, "none")).status).toBe(404)
+  const organization = organizationOf()
+  expect(await status(root)).toBe(200)
+  expect(await status(root, organization)).toBe(403)
+  await grant("organization:write").run()
+  expect(await status(root, organization)).toBe(200)
+  expect(await status(notes(organization.id as string))).toBe(403)
+  await grant("organization:note:write").run()
+  // メモを書くにはメモを読む権限も要る。
+  const note = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    organization_id: organization.id,
+    department_id: null,
+    body: "First meeting memo",
+    status: "active",
+    reason: "Meeting",
+  }
+  expect(await status(notes(organization.id as string), note)).toBe(403)
+  await grant("organization:note:read").run()
+  expect(await status(notes(organization.id as string), note)).toBe(200)
+})
+
+test("組織の版、冪等な再送、版の競合、法人番号の検査と重なりを確かめる", async () => {
+  const { call, status, read } = await setup()
+  const organization = organizationOf({ corporate_number: "9999999999990" })
+  const key = crypto.randomUUID()
+  for (let i = 0; i < 2; i++)
+    expect(await (await call(root, organization, key)).json()).toMatchObject({
+      id: organization.id,
+      revision: 1,
+    })
+  expect(await status(root, { ...organization, name: "Other" }, key)).toBe(409)
+  expect(await status(root, organization)).toBe(409)
+  const renamed = { ...organization, expected_revision: 1, name: "Example Group" }
+  expect(await status(root, renamed)).toBe(200)
+  expect(await status(root, organizationOf({ corporate_number: "1999999999990" }))).toBe(400)
+  const duplicate = await call(root, organizationOf({ corporate_number: "9999999999990" }))
+  expect(duplicate.status).toBe(409)
+  expect(await duplicate.text()).toContain("organization_corporate_number_taken")
+  expect(await read<{ data: Json[] }>(`${root}?search=9999999999990`)).toMatchObject({
+    data: [{ id: organization.id, revision: 2, name: "Example Group" }],
+  })
+  expect(await read<{ data: Json[] }>(`${root}?id=${organization.id}&history=true`)).toMatchObject({
+    data: [{ revision: 2 }, { revision: 1, name: "Example Holdings" }],
+  })
+})
+
+test("部署の木は循環、親の期間からのはみ出し、別の組織の親を拒否し、ある日の組織図を返す", async () => {
+  const { db, call, status, read, person } = await setup()
+  const organization = organizationOf()
+  const other = organizationOf()
+  expect(await status(root, organization)).toBe(200)
+  expect(await status(root, other)).toBe(200)
+  const id = organization.id as string
+  const headquarters = departmentOf(id, [period("2027-04-01", null, { name: "Headquarters" })])
+  const sales = departmentOf(id, [
+    period("2027-04-01", null, { name: "Sales", parent_id: headquarters.id }),
+  ])
+  expect(await status(departments(id), sales)).toBe(409)
+  const key = crypto.randomUUID()
+  expect(await status(departments(id), headquarters, key)).toBe(200)
+  expect(await status(departments(id), headquarters, key)).toBe(200)
+  expect(await status(departments(id), sales)).toBe(200)
+  // 組織の経路と本文の組織が違えば受け付けない。
+  expect(
+    await status(departments(other.id as string), departmentOf(id, [period("2027-04-01", null)])),
+  ).toBe(400)
+
+  const failure = async (body: Json) => {
+    const response = await call(departments(id), body)
+    expect(response.status).toBe(409)
+    return response.text()
+  }
+  // 2028年度から本部を営業の下へ移すと、営業は本部の下にあるので循環する。
+  const looped = {
+    ...headquarters,
+    expected_revision: 1,
+    periods: [
+      period("2027-04-01", "2028-04-01", { name: "Headquarters" }),
+      period("2028-04-01", null, { name: "Headquarters", parent_id: sales.id }),
+    ],
+    reason: "Reorganize",
+  }
+  expect(await failure(looped)).toContain("department_cycle")
+  // 本部を廃止すると、営業の期間が本部の期間からはみ出す。
+  const closed = {
+    ...headquarters,
+    expected_revision: 1,
+    periods: [period("2027-04-01", "2028-04-01", { name: "Headquarters" })],
+    ending: { type: "closed" },
+    reason: "Close",
+  }
+  expect(await failure(closed)).toContain("department_parent_period_uncovered")
+  const early = departmentOf(id, [
+    period("2027-01-01", null, { name: "Early", parent_id: headquarters.id }),
+  ])
+  expect(await failure(early)).toContain("department_parent_period_uncovered")
+  // 別の組織の部署を親にしない。
+  const foreign = departmentOf(other.id as string, [period("2027-04-01", null)])
+  expect(await status(departments(other.id as string), foreign)).toBe(200)
+  const crossing = departmentOf(id, [period("2027-04-01", null, { parent_id: foreign.id })])
+  expect(await failure(crossing)).toContain("department_parent_outside_organization")
+  // 記録の無い組織には部署を足さない。
+  const missing = crypto.randomUUID()
+  expect(
+    await status(departments(missing), departmentOf(missing, [period("2027-04-01", null)])),
+  ).toBe(404)
+
+  // 営業を2028年度に改称し、2029年度に本部へ統合する。
+  const renamed = {
+    ...sales,
+    expected_revision: 1,
+    periods: [
+      period("2027-04-01", "2028-04-01", { name: "Sales", parent_id: headquarters.id }),
+      period("2028-04-01", "2029-04-01", {
+        name: "Sales and Marketing",
+        parent_id: headquarters.id,
+      }),
+    ],
+    ending: { type: "merged", into_id: headquarters.id },
+    reason: "Merge into headquarters",
+  }
+  expect(await status(departments(id), renamed)).toBe(200)
+  const chart = async (on: string) =>
+    (await read<{ data: Json[] }>(`${root}/${id}/chart?on=${on}`)).data.toSorted((a, b) =>
+      String(a.name).localeCompare(String(b.name)),
+    )
+  expect(await chart("2027-05-01")).toEqual([
+    expect.objectContaining({ id: headquarters.id, name: "Headquarters", parent_id: null }),
+    expect.objectContaining({ id: sales.id, name: "Sales", parent_id: headquarters.id }),
+  ])
+  expect((await chart("2028-05-01")).map((item) => item.name)).toEqual([
+    "Headquarters",
+    "Sales and Marketing",
+  ])
+  expect((await chart("2029-04-01")).map((item) => item.id)).toEqual([headquarters.id])
+  expect((await read<{ data: Json[] }>(`${departments(id)}?search=marketing`)).data).toMatchObject([
+    { id: sales.id, revision: 2 },
+  ])
+  const disclosed = await db
+    .prepare(
+      "SELECT metadata_json FROM system_audit_events WHERE action='organization_department.records.read' AND actor_account_id=? ORDER BY occurred_at DESC LIMIT 1",
+    )
+    .bind(person.accountId)
+    .first<string>("metadata_json")
+  expect(disclosed).not.toContain("Sales")
+
+  // データベースも別の組織の親と知らない組織を拒否する。
+  const insert = (snapshot: Json) =>
+    db
+      .prepare(
+        "INSERT INTO organization_department_revisions(record_id,revision,actor_account_id,request_id,idempotency_key,recorded_at,snapshot_json) VALUES(?,?,?,?,?,?,?)",
+      )
+      .bind(
+        snapshot.id,
+        1,
+        person.accountId,
+        "request",
+        crypto.randomUUID(),
+        "2027-04-01T00:00:00.000Z",
+        JSON.stringify(snapshot),
+      )
+      .run()
+  await expect(insert(crossing)).rejects.toThrow(/department_parent_outside_organization/)
+  await expect(insert(departmentOf(missing, [period("2027-04-01", null)]))).rejects.toThrow(
+    /organization_not_found/,
+  )
+  await expect(
+    db
+      .prepare("DELETE FROM organization_department_revisions WHERE record_id=?")
+      .bind(sales.id)
+      .run(),
+  ).rejects.toThrow(/catalog_revision_retained/)
+})
+
+test("読んだ部署の木が保存までに変われば、保存のバッチ全体を取り消す", async () => {
+  const { db, status, person } = await setup()
+  const organization = organizationOf()
+  expect(await status(root, organization)).toBe(200)
+  const id = organization.id as string
+  const repository = new OrganizationDepartmentRepository({
+    db,
+    guards: [],
+    accountId: person.accountId,
+    requestId: "request",
+    now: new Date(),
+    disclose: async () => {},
+    audit: () => [],
+  })
+  const stale = await repository.readTree(id)
+  if (stale === "overflow") throw new Error(stale)
+  expect(await status(departments(id), departmentOf(id, [period("2027-04-01", null)]))).toBe(200)
+  await expect(db.batch([repository.requireTreeUnchanged(id, stale.revisions)])).rejects.toThrow()
+  const fresh = await repository.readTree(id)
+  if (fresh === "overflow") throw new Error(fresh)
+  await expect(
+    db.batch([repository.requireTreeUnchanged(id, fresh.revisions)]),
+  ).resolves.toBeDefined()
+})
+
+test("メモは本文を監査に入れず、読んだ識別子と版を残し、記録できなければ返さない", async () => {
+  const { db, call, status, read } = await setup()
+  const organization = organizationOf()
+  expect(await status(root, organization)).toBe(200)
+  const id = organization.id as string
+  const department = departmentOf(id, [period("2027-04-01", null)])
+  expect(await status(departments(id), department)).toBe(200)
+  const body = "The purchasing manager decides above the budget line."
+  const note = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    organization_id: id,
+    department_id: department.id,
+    body,
+    status: "active",
+    reason: "Meeting",
+  }
+  expect(await status(notes(id), { ...note, department_id: crypto.randomUUID() })).toBe(404)
+  const key = crypto.randomUUID()
+  expect(await status(notes(id), note, key)).toBe(200)
+  expect(await status(notes(id), note, key)).toBe(200)
+  expect(await status(notes(id), { ...note, body: "Other" }, key)).toBe(409)
+  expect(await status(notes(id), { ...note, expected_revision: 1, department_id: null })).toBe(409)
+  const retracted = { ...note, expected_revision: 1, status: "retracted", reason: "Wrong" }
+  expect(await status(notes(id), retracted)).toBe(200)
+  expect(await status(notes(id), { ...note, expected_revision: 2 })).toBe(409)
+  expect(await read<{ data: Json[] }>(`${notes(id)}?department_id=${department.id}`)).toMatchObject(
+    { data: [{ id: note.id, revision: 2, status: "retracted", body }] },
+  )
+  const audits = await db
+    .prepare(
+      "SELECT action, coalesce(metadata_json,'') || coalesce(after_json,'') || coalesce(before_json,'') AS detail FROM system_audit_events WHERE target_type='organization_note'",
+    )
+    .all<{ action: string; detail: string }>()
+  expect(audits.results.map((row) => row.action)).toEqual(
+    expect.arrayContaining(["organization_note.record.saved", "organization_note.records.read"]),
+  )
+  for (const row of audits.results) expect(row.detail).not.toContain("purchasing manager")
+  const disclosure = audits.results.find((row) => row.action === "organization_note.records.read")
+  expect(JSON.parse(disclosure!.detail)).toMatchObject({ records: [{ id: note.id, revision: 2 }] })
+  await db
+    .prepare(
+      "CREATE TRIGGER block_note_reads BEFORE INSERT ON system_audit_events WHEN NEW.action='organization_note.records.read' BEGIN SELECT RAISE(ABORT,'audit unavailable'); END",
+    )
+    .run()
+  const failed = await call(notes(id))
+  expect(failed.status).toBe(503)
+  expect(await failed.text()).not.toContain("purchasing manager")
+})

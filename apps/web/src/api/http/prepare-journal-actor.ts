@@ -8,7 +8,7 @@ import { prepareSystemAttachmentEvidence } from "@/lib/system/operations/prepare
 import { verifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import { requestControls } from "@/lib/http/request-controls"
 import type { JournalEntryEntity } from "@open-base/core/accounting/journal/domain/entities/journal-entry.entity"
-import { requireCustomerVersion } from "@open-base/core/party/counterparty/interface/queries/require-customer-version"
+import { requireCustomerVersion } from "@open-base/core/external/counterparty/interface/queries/require-customer-version"
 
 export type JournalPermission = "journal:read" | "journal:write" | "journal:chart" | "journal:close"
 

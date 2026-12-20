@@ -10,6 +10,8 @@ import journalHandler from "@/app/journal/route"
 import budgetHandler from "@/app/budget/route"
 import fixedAssetHandler from "@/app/fixed-asset/route"
 import regulationHandler from "@/app/regulation/route"
+import organizationHandler from "@/app/organization/route"
+import personHandler from "@/app/person/route"
 import invoiceHandler from "@/app/invoice/route"
 import expenseHandler from "@/app/expense/route"
 import announcementHandler from "@/app/announcement/route"
@@ -183,6 +185,8 @@ routes.post("/journal/:resource?/:operation?", ...journalHandler)
 routes.post("/budget/:operation?", ...budgetHandler)
 routes.post("/fixed-asset/:resource?/:operation?", ...fixedAssetHandler)
 routes.post("/regulation/:operation?", ...regulationHandler)
+routes.post("/organization/:operation?", ...organizationHandler)
+routes.post("/person/:operation?", ...personHandler)
 routes.post("/invoice/:resource?/:operation?", ...invoiceHandler)
 routes.post("/expense/:operation?", ...expenseHandler)
 routes.post("/announcement/:operation?", ...announcementHandler)

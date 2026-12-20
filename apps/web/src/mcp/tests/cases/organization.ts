@@ -1,0 +1,87 @@
+import type { ToolCase } from "@/mcp/tests/support/tool-cases"
+
+const organizationId = crypto.randomUUID()
+const departmentId = crypto.randomUUID()
+const key = crypto.randomUUID()
+const organization = {
+  id: organizationId,
+  expected_revision: 0,
+  name: "Example Holdings",
+  aliases: ["Example"],
+  corporate_number: "9999999999990",
+  status: "active",
+  reason: "Register",
+}
+const department = {
+  id: departmentId,
+  expected_revision: 0,
+  organization_id: organizationId,
+  periods: [{ starts_on: "2027-04-01", ends_on: null, name: "Purchasing", parent_id: null }],
+  ending: null,
+  reason: "Register",
+}
+const note = {
+  id: crypto.randomUUID(),
+  expected_revision: 0,
+  organization_id: organizationId,
+  department_id: departmentId,
+  body: "Decisions go through the purchasing manager.",
+  status: "active",
+  reason: "Meeting memo",
+}
+const root = "/external/organizations"
+
+export const organizationCases: ToolCase[] = [
+  {
+    tool: "external_organization_records",
+    args: { search: "Example" },
+    method: "GET",
+    path: root,
+    query: { search: "Example" },
+  },
+  {
+    tool: "external_organization_save",
+    args: { idempotency_key: key, record: organization },
+    method: "POST",
+    path: root,
+    body: organization,
+    headers: { "idempotency-key": key },
+  },
+  {
+    tool: "external_organization_department_records",
+    args: { organization_id: organizationId, search: "Purchasing" },
+    method: "GET",
+    path: `${root}/${organizationId}/departments`,
+    query: { search: "Purchasing" },
+  },
+  {
+    tool: "external_organization_department_save",
+    args: { idempotency_key: key, record: department },
+    method: "POST",
+    path: `${root}/${organizationId}/departments`,
+    body: department,
+    headers: { "idempotency-key": key },
+  },
+  {
+    tool: "external_organization_chart",
+    args: { organization_id: organizationId, on: "2027-05-01" },
+    method: "GET",
+    path: `${root}/${organizationId}/chart`,
+    query: { on: "2027-05-01" },
+  },
+  {
+    tool: "external_organization_note_records",
+    args: { organization_id: organizationId, department_id: departmentId },
+    method: "GET",
+    path: `${root}/${organizationId}/notes`,
+    query: { department_id: departmentId },
+  },
+  {
+    tool: "external_organization_note_save",
+    args: { idempotency_key: key, record: note },
+    method: "POST",
+    path: `${root}/${organizationId}/notes`,
+    body: note,
+    headers: { "idempotency-key": key },
+  },
+]

@@ -100,7 +100,7 @@ test("依頼は機能、購買と取引先の権限、仕入先の役割と版�
     relationships: [{ role: "customer", starts_on: null, ends_on: null }],
   }
   for (const party of [supplier, customer])
-    expect((await call("party/counterparties", party)).status).toBe(200)
+    expect((await call("external/counterparties", party)).status).toBe(200)
   expect((await call(path, request)).status).toBe(403)
   await grant("counterparty:read").run()
   for (const invalid of [
@@ -133,7 +133,7 @@ test("依頼は機能、購買と取引先の権限、仕入先の役割と版�
 
 test("承認を受けた依頼の版だけを発注にし、承認の後に依頼を変えたら発注できない", async () => {
   const { call, fixture, db } = await setup()
-  expect((await call("party/counterparties", supplier)).status).toBe(200)
+  expect((await call("external/counterparties", supplier)).status).toBe(200)
   const { submit, approve } = await prepareReview(fixture, call, "purchase_review")
   expect((await call(path, request)).status).toBe(200)
   const [current] = await listed(call, "?id=" + request.id)
@@ -218,7 +218,7 @@ test("承認を受けた依頼の版だけを発注にし、承認の後に依�
 
 test("受領、検査、協議、支払いを版として足し、支払期日の近い発注と過ぎた発注を一覧する", async () => {
   const { call, fixture } = await setup()
-  expect((await call("party/counterparties", supplier)).status).toBe(200)
+  expect((await call("external/counterparties", supplier)).status).toBe(200)
   const { submit, approve } = await prepareReview(fixture, call, "purchase_review")
   const place = async (id: string, payment_due_on: string) => {
     expect((await call(path, { ...request, id })).status).toBe(200)
@@ -334,9 +334,9 @@ test("受領、検査、協議、支払いを版として足し、支払期日�
 
 test("契約を参照する依頼は、契約の権限と、同じ取引先との有効な契約の版を確かめる", async () => {
   const { call } = await setup(["counterparty:read", "contract:read", "contract:write"])
-  expect((await call("party/counterparties", supplier)).status).toBe(200)
+  expect((await call("external/counterparties", supplier)).status).toBe(200)
   const other = { ...supplier, id: crypto.randomUUID(), name: "Other Supplier" }
-  expect((await call("party/counterparties", other)).status).toBe(200)
+  expect((await call("external/counterparties", other)).status).toBe(200)
   const contract = {
     id: crypto.randomUUID(),
     expected_revision: 0,

@@ -39,7 +39,7 @@ test("見積は提示条件と参照版を固定し、提出時の差替えと�
     reason: "Register",
   }
   const path = "commerce/quotations"
-  expect((await call("party/counterparties", party)).status).toBe(200)
+  expect((await call("external/counterparties", party)).status).toBe(200)
   expect((await call("catalog/offerings", product)).status).toBe(200)
   expect((await call("commerce/opportunities", lead)).status).toBe(200)
   const line = {

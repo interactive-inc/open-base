@@ -66,8 +66,8 @@ async function setup(database?: D1Database) {
     .post("/example/undeclared", ...controlHandlers("POST /example/undeclared", [handler("none")]))
     .post("/company/employees", ...controlHandlers("POST /company/employees", [handler("high")]))
     .post(
-      "/party/counterparties",
-      ...controlHandlers("POST /party/counterparties", [handler("medium")]),
+      "/external/counterparties",
+      ...controlHandlers("POST /external/counterparties", [handler("medium")]),
     )
     .post(
       "/system/roles",
@@ -195,7 +195,7 @@ describe("操作の入口の危険度の統制", () => {
 
   test("中の書き込みは自律のAIにも許し、統制の記録を増やさない", async () => {
     const { send, ledger, executed } = await setup()
-    expect((await send("/party/counterparties", { principal: "agent" })).status).toBe(200)
+    expect((await send("/external/counterparties", { principal: "agent" })).status).toBe(200)
     expect(executed).toEqual(["medium"])
     expect(await ledger()).toEqual([])
   })
@@ -281,7 +281,7 @@ describe("操作の入口の危険度の統制", () => {
 
   test("主体の無い要求は public の入口でなければ拒否する", async () => {
     const { send, ledger, executed } = await setup()
-    const response = await send("/party/counterparties", { principal: "anonymous" })
+    const response = await send("/external/counterparties", { principal: "anonymous" })
     expect(response.status).toBe(403)
     expect(await response.text()).toContain("authentication_required")
     expect(executed).toEqual([])

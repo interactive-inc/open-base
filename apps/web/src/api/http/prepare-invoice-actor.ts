@@ -15,8 +15,8 @@ import { openTaxRegistrations } from "@open-base/core/accounting/tax/interface/o
 import { requireTaxProfileVersion } from "@open-base/core/accounting/tax/interface/queries/require-tax-profile-version"
 import { readOrderAgreement } from "@open-base/core/commerce/order/interface/queries/read-order-agreement"
 import { requireActiveContract } from "@open-base/core/commerce/contract/interface/queries/require-active-contract"
-import { requireActiveParty } from "@open-base/core/party/counterparty/interface/queries/require-active-party"
-import { requireCustomerVersion } from "@open-base/core/party/counterparty/interface/queries/require-customer-version"
+import { requireActiveParty } from "@open-base/core/external/counterparty/interface/queries/require-active-party"
+import { requireCustomerVersion } from "@open-base/core/external/counterparty/interface/queries/require-customer-version"
 
 export type InvoicePermission = "invoice:read" | "invoice:write" | "invoice:payment"
 

@@ -104,12 +104,12 @@ test("MCP exposes foundation tools and rejects business paths and traversal", as
       expect(result.isError).not.toBe(true)
     }
     expect(requests.slice(1)).toEqual([
-      "/api/party/contacts",
-      "/api/party/counterparties",
+      "/api/external/contacts",
+      "/api/external/counterparties",
       "/api/catalog/offerings",
       "/api/work/projects",
-      "/api/party/counterparties",
-      "/api/party/contacts",
+      "/api/external/counterparties",
+      "/api/external/contacts",
       "/api/catalog/offerings",
       "/api/work/projects",
     ])

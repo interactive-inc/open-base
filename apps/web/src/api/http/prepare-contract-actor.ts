@@ -5,8 +5,8 @@ import { prepareEmployedActor } from "@/api/http/prepare-employed-actor"
 import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
 import { prepareSystemAttachmentEvidence } from "@/lib/system/operations/prepare-system-attachment-evidence"
 import type { ContractEntity } from "@open-base/core/commerce/contract/domain/entities/contract.entity"
-import { requireActiveParty } from "@open-base/core/party/counterparty/interface/queries/require-active-party"
-import { requireCustomerVersion } from "@open-base/core/party/counterparty/interface/queries/require-customer-version"
+import { requireActiveParty } from "@open-base/core/external/counterparty/interface/queries/require-active-party"
+import { requireCustomerVersion } from "@open-base/core/external/counterparty/interface/queries/require-customer-version"
 
 /**
  * 契約の版を保存する主体。取引先は取引先の台帳の公開操作で、原本はSystemの添付で照合し、

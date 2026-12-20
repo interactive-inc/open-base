@@ -86,7 +86,7 @@ test("CLI lists independent catalogs and sends project revisions with an idempot
       expect((await run([catalog, "save", "--data", file, "--idempotency-key", key])).code).toBe(0)
     }
     expect(requests).toEqual([
-      { path: "/api/party/counterparties", key: null, body: null },
+      { path: "/api/external/counterparties", key: null, body: null },
       { path: "/api/catalog/offerings", key: null, body: null },
       { path: "/api/work/projects", key: null, body: null },
       { path: "/api/work/projects", key, body: record },
@@ -108,8 +108,8 @@ test("CLI lists independent catalogs and sends project revisions with an idempot
       { path: "/api/talent/surveys", key: null, body: null },
       { path: "/api/talent/responses", key: null, body: null },
 
-      { path: "/api/party/counterparties", key, body: customer },
-      { path: "/api/party/contacts", key, body: contact },
+      { path: "/api/external/counterparties", key, body: customer },
+      { path: "/api/external/contacts", key, body: contact },
       { path: "/api/catalog/offerings", key, body: offering },
     ])
   } finally {

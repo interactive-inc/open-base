@@ -2,7 +2,7 @@ import { readOnly, destructive } from "@/mcp/lib/api-tool"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { apiRequest } from "@/mcp/lib/api-client"
-import { contactCommandSchema } from "@open-base/core/party/contact/domain/contact-command"
+import { contactCommandSchema } from "@open-base/core/external/contact/domain/contact-command"
 import { responseCommandSchema } from "@open-base/core/talent/survey/domain/response-command"
 import { surveyCommandSchema } from "@open-base/core/talent/survey/domain/survey-command"
 import { meetingCommandSchema } from "@open-base/core/talent/meeting/domain/meeting-command"
@@ -20,7 +20,7 @@ import { purchaseCommandSchema } from "@open-base/core/commerce/purchase/domain/
 import { quotationCommandSchema } from "@open-base/core/commerce/quotation/domain/quotation-command"
 import { activityCommandSchema } from "@open-base/core/commerce/activity/domain/activity-command"
 import { opportunityCommandSchema } from "@open-base/core/commerce/opportunity/domain/opportunity-command"
-import { customerCommandSchema } from "@open-base/core/party/counterparty/domain/customer-command"
+import { customerCommandSchema } from "@open-base/core/external/counterparty/domain/customer-command"
 import { offeringCommandSchema } from "@open-base/core/catalog/offering/domain/offering-command"
 
 export function registerCatalogTools(server: McpServer) {
@@ -119,8 +119,8 @@ export function registerCatalogTools(server: McpServer) {
     ["offering", offeringCommandSchema, "products and services (search by name or code)"],
   ] as const) {
     const path = {
-      counterparty: "/party/counterparties",
-      contact: "/party/contacts",
+      counterparty: "/external/counterparties",
+      contact: "/external/contacts",
       survey_response: "/talent/responses",
       survey: "/talent/surveys",
       meeting: "/talent/meetings",

@@ -128,7 +128,7 @@ async function setup(
       ...extra,
     }
   }
-  expect((await call("party/counterparties", supplierParty)).status).toBe(200)
+  expect((await call("external/counterparties", supplierParty)).status).toBe(200)
   const review = await prepareReview(fixture, call, "expense_review")
   /** 精算の担当者。立て替えた本人とも承認する二人とも別の、在籍する従業員。 */
   const settler = fixture.people[3]!

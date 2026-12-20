@@ -382,7 +382,7 @@ test("案件から上位の目標を参照するときは、目標の参照権�
     expected_revision: 0,
     reason: "Register",
   }
-  expect((await as(owner, "party/counterparties", customer)).status).toBe(200)
+  expect((await as(owner, "external/counterparties", customer)).status).toBe(200)
   const goal = objective(unit, owner.employeeId)
   expect((await as(owner, objectives, goal)).status).toBe(200)
   const project = {

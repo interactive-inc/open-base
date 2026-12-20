@@ -793,7 +793,7 @@ test("仕訳は日付、金額、取引先を範囲で組み合わせて検索�
     expected_revision: 0,
     reason: "Register",
   }
-  expect((await call("party/counterparties", party)).status).toBe(200)
+  expect((await call("external/counterparties", party)).status).toBe(200)
   const counterparty = { id: party.id, revision: 1, name: party.name }
   const early = sale(1000, { counterparty, entry_date: "2027-06-01" })
   const large = sale(5000, { counterparty, entry_date: "2027-06-15" })

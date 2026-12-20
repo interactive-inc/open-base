@@ -16,6 +16,8 @@ import { targetCases } from "@/mcp/tests/cases/target"
 import { budgetCases } from "@/mcp/tests/cases/budget"
 import { fixedAssetCases } from "@/mcp/tests/cases/fixed-asset"
 import { regulationCases } from "@/mcp/tests/cases/regulation"
+import { organizationCases } from "@/mcp/tests/cases/organization"
+import { personCases } from "@/mcp/tests/cases/person"
 import { planCases } from "@/mcp/tests/cases/plan"
 import { expect, test } from "vitest"
 import { mkdtemp, rm } from "node:fs/promises"
@@ -103,6 +105,8 @@ test("every MCP tool has a request case and states intent and step-up", async ()
       budgetCases,
       fixedAssetCases,
       regulationCases,
+      organizationCases,
+      personCases,
       planCases,
       documentCases,
       equipmentCases,

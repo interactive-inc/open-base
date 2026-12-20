@@ -12,7 +12,7 @@
     "./company/*": "./src/contexts/company/*.ts",
     "./system/*": "./src/contexts/system/*.ts",
     "./talent/*": "./src/contexts/talent/*.ts",
-    "./party/*": "./src/contexts/party/*.ts",
+    "./external/*": "./src/contexts/external/*.ts",
     "./knowledge/*": "./src/contexts/knowledge/*.ts",
     "./attendance/*": "./src/contexts/attendance/*.ts",
     "./asset/*": "./src/contexts/asset/*.ts",
@@ -42,9 +42,9 @@
         "types": "./dist/contexts/talent/*.d.ts",
         "import": "./dist/contexts/talent/*.js"
       },
-      "./party/*": {
-        "types": "./dist/contexts/party/*.d.ts",
-        "import": "./dist/contexts/party/*.js"
+      "./external/*": {
+        "types": "./dist/contexts/external/*.d.ts",
+        "import": "./dist/contexts/external/*.js"
       },
       "./knowledge/*": {
         "types": "./dist/contexts/knowledge/*.d.ts",

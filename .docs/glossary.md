@@ -148,11 +148,35 @@ webhook などで外部に事実を渡す接続点の定義。[[features/system/
 
 ## 取引先 - Customer
 
-取引する相手方の法人や個人。[[features/party/customers|取引先]]
+取引する相手方の法人や個人。[[features/external/customers|取引先]]
 
 ## 社外担当者 - Contact
 
-取引先に所属する人と、その所属期間。[[features/party/contacts|社外担当者]]
+取引先に所属する人と、その所属期間。[[features/external/contacts|社外担当者]]
+
+## 社外の組織 - OrganizationEntity
+
+自社の外の法人や団体。取引が無くても持てる。自社が把握した情報で、社内の組織とは別に持つ。`external/organization`。[[features/external/external-organizations|社外の組織]]
+
+## 法人番号 - CorporateNumber
+
+国税庁長官が法人等に指定する13桁の番号。先頭の1桁が検査用数字。
+
+## 社外の部署 - DepartmentEntity
+
+社外の組織の中の部署。期間ごとの名称と親の部署を持ち、改称、親の付け替え、統合、廃止を期間の区切りで表す。[[features/external/external-organizations|社外の組織]]
+
+## 社外の組織図 - DepartmentChart
+
+ある日に存在する社外の部署を、その日の名称と親で並べたもの。
+
+## 社外の人物 - PersonEntity
+
+自社の外の人。氏名と読みと状態を持ち、同名でも統合しない。社内の人（Person）とは別の記録。`external/person`。[[features/external/external-people|社外の人物]]
+
+## 社外のメモ - OrganizationNoteEntity、PersonNoteEntity
+
+社外の組織、部署、人物に残すメモ。読める人を絞り、閲覧した識別子と版を監査に残す。本文は監査に含めない。
 
 ## 提供物 - Offering
 

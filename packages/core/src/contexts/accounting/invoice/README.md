@@ -20,7 +20,7 @@
 業務context同士は直接依存しないため、合成側（`apps/web/src/api/http/prepare-invoice-actor.ts`）が各所有者の公開操作を呼び、`application` の `InvoicePreparation` として渡す。
 
 - 発行者と税額は `accounting/tax` の `open-tax-registrations` と `open-tax-calculator` で求め、`domain/policies/reconcile-invoice-tax.policy.ts` が明細と照合する。読んだ登録情報の版は `require-tax-profile-version` で同じバッチに確かめる。
-- 受注の合意した条件は `commerce/order` の `read-order-agreement` で読み、`domain/policies/check-invoice-order.policy.ts` が明細と照合する。取引先は `party/counterparty`、契約は `commerce/contract` の照合の文を同じバッチに並べる。
+- 受注の合意した条件は `commerce/order` の `read-order-agreement` で読み、`domain/policies/check-invoice-order.policy.ts` が明細と照合する。取引先は `external/counterparty`、契約は `commerce/contract` の照合の文を同じバッチに並べる。
 - 仕訳の下書きは `apps/web/src/api/http/prepare-invoice-journal.ts` が `accounting/journal` の `open-journal-drafts` で作り、版の追記と同じバッチに並べる。
 
 ## 検証

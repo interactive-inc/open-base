@@ -7,8 +7,8 @@ import { verifyApprovedSubmission } from "@open-base/core/system/workflow/interf
 import { requestControls } from "@/lib/http/request-controls"
 import type { PurchaseEntity } from "@open-base/core/commerce/purchase/domain/entities/purchase.entity"
 import { requireActiveContract } from "@open-base/core/commerce/contract/interface/queries/require-active-contract"
-import { requireActiveParty } from "@open-base/core/party/counterparty/interface/queries/require-active-party"
-import { requireCustomerVersion } from "@open-base/core/party/counterparty/interface/queries/require-customer-version"
+import { requireActiveParty } from "@open-base/core/external/counterparty/interface/queries/require-active-party"
+import { requireCustomerVersion } from "@open-base/core/external/counterparty/interface/queries/require-customer-version"
 
 /**
  * 購買の版を保存する主体。発注の承認はSystemの申請と判断で、取引先と契約は各台帳の公開操作で

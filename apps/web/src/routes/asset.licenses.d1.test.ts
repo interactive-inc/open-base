@@ -162,7 +162,7 @@ test("契約の参照は契約の参照権限と、同じ取引先との有効�
     expected_revision: 0,
     reason: "Register",
   }
-  expect((await call("party/counterparties", vendor)).status).toBe(200)
+  expect((await call("external/counterparties", vendor)).status).toBe(200)
   const contract = {
     id: crypto.randomUUID(),
     expected_revision: 0,

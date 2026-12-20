@@ -23,8 +23,17 @@ import {
   companyAuditEventAppends,
 } from "@open-base/core/database/schema/company/audit/audit-appends"
 import { offeringCatalogRevisions } from "@open-base/core/database/schema/catalog/offering/offerings"
-import { counterpartyCatalogRevisions } from "@open-base/core/database/schema/party/counterparty/counterparties"
-import { contactCatalogRevisions } from "@open-base/core/database/schema/party/contact/contacts"
+import { counterpartyCatalogRevisions } from "@open-base/core/database/schema/external/counterparty/counterparties"
+import { contactCatalogRevisions } from "@open-base/core/database/schema/external/contact/contacts"
+import {
+  organizationDepartmentRevisions,
+  organizationNoteRevisions,
+  organizationRevisions,
+} from "@open-base/core/database/schema/external/organization/organizations"
+import {
+  personNoteRevisions,
+  personRevisions,
+} from "@open-base/core/database/schema/external/person/people"
 import { surveyResponseCatalogRevisions } from "@open-base/core/database/schema/talent/survey/responses"
 import { surveyCatalogRevisions } from "@open-base/core/database/schema/talent/survey/surveys"
 import { meetingCatalogRevisions } from "@open-base/core/database/schema/talent/meeting/meetings"
@@ -278,6 +287,11 @@ export const schema = {
   offeringCatalogRevisions,
   counterpartyCatalogRevisions,
   contactCatalogRevisions,
+  organizationRevisions,
+  organizationDepartmentRevisions,
+  organizationNoteRevisions,
+  personRevisions,
+  personNoteRevisions,
   surveyResponseCatalogRevisions,
   surveyCatalogRevisions,
   meetingCatalogRevisions,

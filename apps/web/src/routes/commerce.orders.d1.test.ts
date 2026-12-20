@@ -45,7 +45,7 @@ test("承認済み見積の受注を一度だけ記録し、発注根拠の差�
     reason: "Register",
   }
   const path = "commerce/quotations"
-  expect((await call("party/counterparties", party)).status).toBe(200)
+  expect((await call("external/counterparties", party)).status).toBe(200)
   expect((await call("catalog/offerings", product)).status).toBe(200)
   expect((await call("commerce/opportunities", lead)).status).toBe(200)
   const line = {

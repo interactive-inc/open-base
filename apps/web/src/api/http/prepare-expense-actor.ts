@@ -10,8 +10,8 @@ import { verifyApprovedSubmission } from "@open-base/core/system/workflow/interf
 import { requestControls } from "@/lib/http/request-controls"
 import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"
 import type { ExpenseEntity } from "@open-base/core/accounting/expense/domain/entities/expense.entity"
-import { requireActiveParty } from "@open-base/core/party/counterparty/interface/queries/require-active-party"
-import { requireCustomerVersion } from "@open-base/core/party/counterparty/interface/queries/require-customer-version"
+import { requireActiveParty } from "@open-base/core/external/counterparty/interface/queries/require-active-party"
+import { requireCustomerVersion } from "@open-base/core/external/counterparty/interface/queries/require-customer-version"
 
 export type ExpensePermission = "expense:read" | "expense:write" | "expense:settle"
 

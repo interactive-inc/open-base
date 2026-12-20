@@ -8,44 +8,45 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 
 - `packages/core` に各contextの業務ルール、操作、Drizzleのスキーマと永続化処理、D1のmigrationをまとめています。npmで配布でき、別のWorkersのアプリからも使えます。使い方は `packages/core/README.md` にあります。
 - `apps/web` はHonoでHTTP API、リモートMCP、認証と人の判断に限ったページを提供します。
-- `system`、`company`、`talent`、`attendance`、`party`、`catalog`、`commerce`、`work`、`asset`、`knowledge`、`app` は分類です。例えば従業員台帳のルールは `packages/core/src/contexts/company/workforce/domain`、評価のルールは `packages/core/src/contexts/talent/review/domain` にあります。HTTPの入口は `apps/web/src/routes` に置きます。
+- `system`、`company`、`talent`、`attendance`、`external`、`catalog`、`commerce`、`work`、`asset`、`knowledge`、`app` は分類です。例えば従業員台帳のルールは `packages/core/src/contexts/company/workforce/domain`、評価のルールは `packages/core/src/contexts/talent/review/domain` にあります。HTTPの入口は `apps/web/src/routes` に置きます。
 - `apps/cli` はAPIに接続するコマンドです。Webのルート型を利用します。
 
 ## 機能を選ぶ
 
 [分類と業務の境界](.docs/contexts.md)に各機能の担当と開発計画があります。`packages/core/src/contexts` に業務モデル、`database` に物理スキーマと共有するSQL、`lib` に共通技術部品を置きます。
 
-新規環境では `0044_fixed_assets.sql` までのマイグレーションを順に適用します。Webの `ENABLED_OPT_IN_APPS` に利用する機能キーをカンマ区切りで指定します。機能キーは業務のcontextの名前です。記録の作成に別のcontextが欠かせない機能は、前提の機能も有効にしないと無効のままです。`contact` は `counterparty`、`activity` と `quotation` は `opportunity`、`order` は `quotation`、`contract` と `purchase` は `counterparty`、`invoice` は `counterparty` と `tax`、`expense` は `tax`、`budget` と `fixed-asset` は `journal`、`booking` は `equipment` が前提です。`tax` は単独で有効にでき、取引先の登録情報を保存するときだけ `counterparty` も要ります。`journal` も単独で有効にでき、消費税の区分を付けた仕訳には `tax`、取引先を付けた仕訳には `counterparty` も要ります。機能の有効化と利用者への権限付与は別々です。
+新規環境では `0045_external_organizations_people.sql` までのマイグレーションを順に適用します。Webの `ENABLED_OPT_IN_APPS` に利用する機能キーをカンマ区切りで指定します。機能キーは業務のcontextの名前です。記録の作成に別のcontextが欠かせない機能は、前提の機能も有効にしないと無効のままです。`contact` は `counterparty`、`activity` と `quotation` は `opportunity`、`order` は `quotation`、`contract` と `purchase` は `counterparty`、`invoice` は `counterparty` と `tax`、`expense` は `tax`、`budget` と `fixed-asset` は `journal`、`booking` は `equipment` が前提です。`tax` は単独で有効にでき、取引先の登録情報を保存するときだけ `counterparty` も要ります。`journal` も単独で有効にでき、消費税の区分を付けた仕訳には `tax`、取引先を付けた仕訳には `counterparty` も要ります。機能の有効化と利用者への権限付与は別々です。
 
-| 業務                                                         | 機能キー                                        | 主な操作                                                         |
-| ------------------------------------------------------------ | ----------------------------------------------- | ---------------------------------------------------------------- |
-| [目標と評価](.docs/features/talent/performance-review.md)    | 標準有効                                        | 目標、実績、自己評価と上長評価                                   |
-| [人材育成](.docs/features/talent/skills-and-training.md)     | `development`、`meeting`、`survey`              | スキル、資格、研修、1対1の面談、記名アンケート                   |
-| [ピアボーナス](.docs/features/talent/recognition.md)         | `recognition`                                   | 月100ポイントまでの付与と取消                                    |
-| [採用](.docs/features/talent/recruitment.md)                 | `recruitment`                                   | 求人と労働条件、選考と評価、内定、引き渡し、消去                 |
-| [勤怠と休暇](.docs/features/attendance/attendance-shifts.md) | `shift`、`schedule`、`leave`                    | 出退勤と休憩、訂正と締め、勤務予定、残業申請、休暇               |
-| [取引先と商品](.docs/features/party/customers.md)            | `counterparty`、`contact`、`offering`           | 取引先と担当者、商品・サービス、提供期間と価格                   |
-| [営業](.docs/features/commerce/sales-pipeline.md)            | `opportunity`、`activity`、`quotation`、`order` | 商談、活動、見積、受注と取消                                     |
-| [契約](.docs/features/commerce/contracts.md)                 | `contract`                                      | 契約の版、変更・更新・解約、期限の近い契約、原本                 |
-| [購買と外注](.docs/features/commerce/purchasing.md)          | `purchase`                                      | 依頼と承認、発注の明示事項、受領と検収、支払期日                 |
-| [営業目標と予測](.docs/features/commerce/sales-targets.md)   | `target`                                        | 期間の目標、段階の確度、見込みと実績の見通し、見込みの写し       |
-| [案件と工数](.docs/features/work/client-project.md)          | `project`                                       | 案件の引き受け、受注明細の分割、時間予実                         |
-| [工程と依存](.docs/features/work/project-plans.md)           | `plan`                                          | 工程と節目、依存と遅れの影響、当初の予定、日々の作業報告         |
-| [タスク管理](.docs/features/work/tasks.md)                   | 標準有効                                        | 依頼、受領、引き継ぎ、成果の提出と差し戻し                       |
-| [業務実行](.docs/features/work/work-execution.md)            | `routine`                                       | 手順の版管理と実行記録                                           |
-| [仕訳と帳簿](.docs/features/accounting/journals.md)          | `journal`                                       | 勘定科目、仕訳の承認と計上、元帳と試算表、月と年度の締め         |
-| [予算と実績](.docs/features/accounting/budgets.md)           | `budget`                                        | 年度と月の予算の版、承認を受けた確定と補正、締めた月の予実       |
-| [固定資産と償却](.docs/features/accounting/fixed-assets.md)  | `fixed-asset`                                   | 資産の台帳、期間の償却と仕訳の下書き、除却と売却、申告の材料     |
-| [請求と入金](.docs/features/accounting/invoicing.md)         | `invoice`                                       | 適格請求書の交付と取消、返還の請求書、入金の消し込み、売掛金     |
-| [経費精算](.docs/features/accounting/expenses.md)            | `expense`                                       | 証憑付きの申請、本人以外の承認、取消、払い戻しの記録、検索       |
-| [消費税](.docs/features/accounting/consumption-tax.md)       | `tax`                                           | 税率と経過措置の規則の版、請求書の税額、控除の割合、登録番号     |
-| [規程と労使協定](.docs/features/governance/regulations.md)   | `regulation`                                    | 版と承認を受けた確定、周知と届出と意見聴取の記録、確認、有効な版 |
-| [会社目標と指標](.docs/features/goal/company-goals.md)       | `objective`                                     | 期間の目標、指標の版と目標値、根拠付きの実績値、閲覧の範囲       |
-| [備品と施設](.docs/features/asset/assets.md)                 | `equipment`、`booking`                          | 貸与、棚卸し、修理、廃棄、施設予約                               |
-| [ソフトウェアの契約と割当](.docs/features/asset/licenses.md) | `license`                                       | 席数、更新日、従業員への割当と回収、在籍しない人の割当           |
-| [知識管理](.docs/features/knowledge/knowledge.md)            | `document`                                      | 文書、議事録、出典付き要約と照合                                 |
-| [社内告知](.docs/features/knowledge/announcements.md)        | `announcement`                                  | 対象者を固定した告知、確認の記録、未確認の人への通知             |
-| [現場アプリ](.docs/features/app/connected-apps.md)           | `collection`                                    | 項目定義、従業員参照、レコード検索と訂正                         |
+| 業務                                                                  | 機能キー                                        | 主な操作                                                             |
+| --------------------------------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------- |
+| [目標と評価](.docs/features/talent/performance-review.md)             | 標準有効                                        | 目標、実績、自己評価と上長評価                                       |
+| [人材育成](.docs/features/talent/skills-and-training.md)              | `development`、`meeting`、`survey`              | スキル、資格、研修、1対1の面談、記名アンケート                       |
+| [ピアボーナス](.docs/features/talent/recognition.md)                  | `recognition`                                   | 月100ポイントまでの付与と取消                                        |
+| [採用](.docs/features/talent/recruitment.md)                          | `recruitment`                                   | 求人と労働条件、選考と評価、内定、引き渡し、消去                     |
+| [勤怠と休暇](.docs/features/attendance/attendance-shifts.md)          | `shift`、`schedule`、`leave`                    | 出退勤と休憩、訂正と締め、勤務予定、残業申請、休暇                   |
+| [取引先と商品](.docs/features/external/customers.md)                  | `counterparty`、`contact`、`offering`           | 取引先と担当者、商品・サービス、提供期間と価格                       |
+| [社外の組織と人物](.docs/features/external/external-organizations.md) | `organization`、`person`                        | 社外の組織と部署の木、ある日の組織図、社外の人物、閲覧を監査するメモ |
+| [営業](.docs/features/commerce/sales-pipeline.md)                     | `opportunity`、`activity`、`quotation`、`order` | 商談、活動、見積、受注と取消                                         |
+| [契約](.docs/features/commerce/contracts.md)                          | `contract`                                      | 契約の版、変更・更新・解約、期限の近い契約、原本                     |
+| [購買と外注](.docs/features/commerce/purchasing.md)                   | `purchase`                                      | 依頼と承認、発注の明示事項、受領と検収、支払期日                     |
+| [営業目標と予測](.docs/features/commerce/sales-targets.md)            | `target`                                        | 期間の目標、段階の確度、見込みと実績の見通し、見込みの写し           |
+| [案件と工数](.docs/features/work/client-project.md)                   | `project`                                       | 案件の引き受け、受注明細の分割、時間予実                             |
+| [工程と依存](.docs/features/work/project-plans.md)                    | `plan`                                          | 工程と節目、依存と遅れの影響、当初の予定、日々の作業報告             |
+| [タスク管理](.docs/features/work/tasks.md)                            | 標準有効                                        | 依頼、受領、引き継ぎ、成果の提出と差し戻し                           |
+| [業務実行](.docs/features/work/work-execution.md)                     | `routine`                                       | 手順の版管理と実行記録                                               |
+| [仕訳と帳簿](.docs/features/accounting/journals.md)                   | `journal`                                       | 勘定科目、仕訳の承認と計上、元帳と試算表、月と年度の締め             |
+| [予算と実績](.docs/features/accounting/budgets.md)                    | `budget`                                        | 年度と月の予算の版、承認を受けた確定と補正、締めた月の予実           |
+| [固定資産と償却](.docs/features/accounting/fixed-assets.md)           | `fixed-asset`                                   | 資産の台帳、期間の償却と仕訳の下書き、除却と売却、申告の材料         |
+| [請求と入金](.docs/features/accounting/invoicing.md)                  | `invoice`                                       | 適格請求書の交付と取消、返還の請求書、入金の消し込み、売掛金         |
+| [経費精算](.docs/features/accounting/expenses.md)                     | `expense`                                       | 証憑付きの申請、本人以外の承認、取消、払い戻しの記録、検索           |
+| [消費税](.docs/features/accounting/consumption-tax.md)                | `tax`                                           | 税率と経過措置の規則の版、請求書の税額、控除の割合、登録番号         |
+| [規程と労使協定](.docs/features/governance/regulations.md)            | `regulation`                                    | 版と承認を受けた確定、周知と届出と意見聴取の記録、確認、有効な版     |
+| [会社目標と指標](.docs/features/goal/company-goals.md)                | `objective`                                     | 期間の目標、指標の版と目標値、根拠付きの実績値、閲覧の範囲           |
+| [備品と施設](.docs/features/asset/assets.md)                          | `equipment`、`booking`                          | 貸与、棚卸し、修理、廃棄、施設予約                                   |
+| [ソフトウェアの契約と割当](.docs/features/asset/licenses.md)          | `license`                                       | 席数、更新日、従業員への割当と回収、在籍しない人の割当               |
+| [知識管理](.docs/features/knowledge/knowledge.md)                     | `document`                                      | 文書、議事録、出典付き要約と照合                                     |
+| [社内告知](.docs/features/knowledge/announcements.md)                 | `announcement`                                  | 対象者を固定した告知、確認の記録、未確認の人への通知                 |
+| [現場アプリ](.docs/features/app/connected-apps.md)                    | `collection`                                    | 項目定義、従業員参照、レコード検索と訂正                             |
 
 取引先・商品から案件を登録する例は `ENABLED_OPT_IN_APPS=counterparty,offering,project` です。案件の参照先は既定でローカル台帳です。[外部台帳の設定と制約](.docs/features/work/client-project.md)も確認できます。営業から引き渡す場合は `opportunity,activity,quotation,order` も追加し、受注確定に使う承認手続きを `SALES_QUOTATION_PROCEDURE` で指定します。営業目標と予測の `target` は、前提の `opportunity` と `order` が無効なら無効になります。工程と依存の `plan` は、前提の `project` が無効なら無効になります。購買と外注では、発注に使う承認手続きを `PURCHASE_REQUEST_PROCEDURE` で指定します。採用では、内定に使う承認手続きを `RECRUITMENT_OFFER_PROCEDURE` で指定します。仕訳と帳簿では、計上と締めに使う承認手続きを `JOURNAL_APPROVAL_PROCEDURE` で指定します。予算と実績では、予算の確定に使う承認手続きを `BUDGET_APPROVAL_PROCEDURE` で指定します。固定資産と償却では、登録、訂正、除却と売却に使う承認手続きを `FIXED_ASSET_APPROVAL_PROCEDURE` で、承認を求める取得価額の基準を `FIXED_ASSET_APPROVAL_THRESHOLD_YEN` で、償却と除却の仕訳の下書きに使う科目を `FIXED_ASSET_JOURNAL_ACCOUNTS` で指定します。規程と労使協定では、版の確定に使う承認手続きを `REGULATION_APPROVAL_PROCEDURE` で指定します。請求と入金では、交付と取消に使う承認手続きを `INVOICE_APPROVAL_PROCEDURE` で、仕訳の下書きに使う科目を `INVOICE_JOURNAL_ACCOUNTS` で指定します。経費精算では、承認と取消に使う承認手続きを `EXPENSE_APPROVAL_PROCEDURE` で、仕訳の下書きに使う科目を `EXPENSE_JOURNAL_ACCOUNTS` で、登録の無い相手からの仕入の上限を数える課税期間の初日を `EXPENSE_TAX_PERIOD_START` で指定します。
 
@@ -55,12 +56,14 @@ Open Baseは、会社の従業員や組織を共通の台帳で管理し、必�
 
 分類整理前のURLを直接呼ぶ場合は、以下の接頭辞を変更してください。保存済みのIDと版は変わりません。機能キー、権限キー、MCPツール名、CLIのコマンド名もcontextの名前へ改めました。対応は[変更履歴](CHANGELOG.md)にあります。
 
-| 旧URL                  | 現在のURL                   | 機能キー       |
-| ---------------------- | --------------------------- | -------------- |
-| `/api/company/reviews` | `/api/talent/reviews`       | `review`       |
-| `/api/sales/customers` | `/api/party/counterparties` | `counterparty` |
-| `/api/sales/offerings` | `/api/catalog/offerings`    | `offering`     |
-| `/api/operations/apps` | `/api/app/collections`      | `collection`   |
+| 旧URL                       | 現在のURL                      | 機能キー       |
+| --------------------------- | ------------------------------ | -------------- |
+| `/api/company/reviews`      | `/api/talent/reviews`          | `review`       |
+| `/api/sales/customers`      | `/api/external/counterparties` | `counterparty` |
+| `/api/party/counterparties` | `/api/external/counterparties` | `counterparty` |
+| `/api/party/contacts`       | `/api/external/contacts`       | `contact`      |
+| `/api/sales/offerings`      | `/api/catalog/offerings`       | `offering`     |
+| `/api/operations/apps`      | `/api/app/collections`         | `collection`   |
 
 ## ローカル開発
 
