@@ -130,6 +130,9 @@ const dependencies: Record<string, readonly string[]> = {
   "compliance/privacy": ["system/workflow"],
   "compliance/incident": [],
   "compliance/whistleblowing": ["system/workflow"],
+  "safety/health": ["system/workflow"],
+  "safety/committee": [],
+  "safety/accident": [],
   "accounting/invoice": ["system/workflow"],
   "accounting/expense": ["system/workflow"],
   "app/collection": [

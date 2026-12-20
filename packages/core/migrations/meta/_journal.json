@@ -414,6 +414,13 @@
       "when": 1700000058000,
       "tag": "0059_attachment_scans",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "6",
+      "when": 1700000059000,
+      "tag": "0060_safety",
+      "breakpoints": true
     }
   ]
 }

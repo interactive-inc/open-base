@@ -157,6 +157,20 @@ import {
   whistleblowingRequestKeys,
 } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
 import {
+  healthAccessEvents,
+  healthDesignationRevisions,
+  healthErasures,
+  healthRecordRevisions,
+} from "@open-base/core/database/schema/safety/health/health"
+import {
+  committeeMeetingRevisions,
+  committeeRevisions,
+} from "@open-base/core/database/schema/safety/committee/committees"
+import {
+  accidentReportRevisions,
+  accidentRevisions,
+} from "@open-base/core/database/schema/safety/accident/accidents"
+import {
   invoiceAllocations,
   invoiceIssues,
   invoicePaymentRevisions,
@@ -446,6 +460,14 @@ export const schema = {
   whistleblowingExclusionRevisions,
   whistleblowingAccessEvents,
   whistleblowingFollowUpFailures,
+  healthDesignationRevisions,
+  healthRecordRevisions,
+  healthAccessEvents,
+  healthErasures,
+  committeeRevisions,
+  committeeMeetingRevisions,
+  accidentRevisions,
+  accidentReportRevisions,
   invoiceRevisions,
   invoiceIssues,
   invoicePaymentRevisions,

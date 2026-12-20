@@ -24,6 +24,7 @@
     "./governance/*": "./src/contexts/governance/*.ts",
     "./support/*": "./src/contexts/support/*.ts",
     "./compliance/*": "./src/contexts/compliance/*.ts",
+    "./safety/*": "./src/contexts/safety/*.ts",
     "./goal/*": "./src/contexts/goal/*.ts",
     "./lib/*": "./src/lib/*.ts",
     "./database/*": "./src/database/*.ts",
@@ -91,6 +92,10 @@
       "./compliance/*": {
         "types": "./dist/contexts/compliance/*.d.ts",
         "import": "./dist/contexts/compliance/*.js"
+      },
+      "./safety/*": {
+        "types": "./dist/contexts/safety/*.d.ts",
+        "import": "./dist/contexts/safety/*.js"
       },
       "./goal/*": {
         "types": "./dist/contexts/goal/*.d.ts",

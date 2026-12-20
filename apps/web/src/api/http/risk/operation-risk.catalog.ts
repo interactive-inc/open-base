@@ -38,6 +38,7 @@ export const FEATURE_SLUGS = [
   "meetings",
   "notifications-and-integrations",
   "observability",
+  "occupational-health",
   "offerings",
   "officers",
   "orders",

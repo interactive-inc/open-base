@@ -10,6 +10,7 @@ export const domains = [
   "company",
   "talent",
   "attendance",
+  "safety",
   "external",
   "catalog",
   "commerce",

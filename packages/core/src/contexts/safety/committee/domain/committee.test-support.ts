@@ -1,0 +1,44 @@
+import type {
+  Committee,
+  CommitteeMeeting,
+} from "@open-base/core/safety/committee/domain/committee-command"
+
+export const today = "2027-04-10"
+export const chair = "a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1"
+export const physician = "a2a2a2a2-a2a2-4a2a-8a2a-a2a2a2a2a2a2"
+export const committeeId = "a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3"
+
+export function committeeOf(patch: Partial<Committee> = {}): Committee {
+  return {
+    id: committeeId,
+    expected_revision: 0,
+    kind: "health",
+    name: "Invented health committee",
+    workplace: "Invented workplace",
+    members: [
+      { employee_id: chair, seat: "chair", recommended: false },
+      { employee_id: physician, seat: "occupational_physician", recommended: false },
+    ],
+    status: "active",
+    reason: null,
+    ...patch,
+  }
+}
+
+export function meetingOf(patch: Partial<CommitteeMeeting> = {}): CommitteeMeeting {
+  return {
+    id: "a4a4a4a4-a4a4-4a4a-8a4a-a4a4a4a4a4a4",
+    expected_revision: 0,
+    committee_id: committeeId,
+    held_on: "2027-04-08",
+    recorded_on: today,
+    attendee_employee_ids: [chair, physician],
+    opinions_and_measures: "Invented opinion and the measure taken.",
+    important_matters: null,
+    minutes: null,
+    notice: { informed_on: "2027-04-09", method: "posting" },
+    status: "recorded",
+    reason: null,
+    ...patch,
+  }
+}
