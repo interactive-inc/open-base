@@ -9,6 +9,7 @@ import {
   foreignKey,
 } from "drizzle-orm/sqlite-core"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
+import { catalogHeadTable } from "@open-base/core/lib/d1/catalog-head-table"
 
 const revisionColumns = () => ({
   recordId: text("record_id").notNull(),
@@ -34,6 +35,9 @@ export const organizationRevisions = sqliteTable(
     ),
   ],
 )
+
+/** 社外の組織ごとの最新の版。版を足すと trigger が一つ進め、組織を消すと trigger が消す。版は戻らない。 */
+export const organizationHeads = catalogHeadTable("organization_heads", organizationRevisions)
 
 /** 社外の組織の部署の版。期間ごとの名称と親の部署、統合と廃止を追記する。組織は最初の版から変えない。 */
 export const organizationDepartmentRevisions = sqliteTable(

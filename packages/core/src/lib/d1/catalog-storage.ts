@@ -45,7 +45,23 @@ export type CatalogRevisionTable = SQLiteTableWithColumns<{
   >
 }>
 
-export type CatalogStorage = Readonly<{ table: CatalogRevisionTable; target: string }>
+/**
+ * 記録ごとに最新の版を一行で持つ表（`<名前>_heads`）。版の表の trigger が保ち、読み取りと検査は版の最大を求めずに
+ * 記録の識別子と版で引く。作り方は `catalogHeadTable`、trigger の決まりは `.docs/decisions/014-catalog-heads.md`。
+ */
+export type CatalogHeadTable = SQLiteTableWithColumns<{
+  name: string
+  schema: undefined
+  dialect: "sqlite"
+  columns: Record<"recordId" | "revision", SQLiteColumn>
+}>
+
+/** 台帳の版の表と監査の対象。`head` を持つ台帳は最新の版をその表で引き、持たない台帳は版の最大を求める。 */
+export type CatalogStorage = Readonly<{
+  table: CatalogRevisionTable
+  target: string
+  head?: CatalogHeadTable
+}>
 
 /** 一覧の検索語と表の別名 `current` から、業務ごとの絞り込みを作る。 */
 export type CatalogPredicate = (search: string) => SQL

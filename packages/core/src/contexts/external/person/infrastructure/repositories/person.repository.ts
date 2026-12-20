@@ -1,6 +1,7 @@
 import { and, asc, eq, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import {
+  personHeads as heads,
   personLinks as links,
   personRevisions as people,
 } from "@open-base/core/database/schema/external/person/people"
@@ -15,11 +16,12 @@ import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revisio
 import type { CatalogQuery, CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
+import { isLatestCatalogRevision } from "@open-base/core/lib/d1/is-latest-catalog-revision"
 import type { ExternalLink } from "@open-base/core/lib/validation/external-link.schema"
 import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
 import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 
-const storage = { table: people, target: "person" }
+const storage = { table: people, target: "person", head: heads }
 const parse = (row: { snapshot_json: string }) =>
   personCommandSchema.parse(JSON.parse(row.snapshot_json))
 
@@ -54,6 +56,7 @@ export class PersonRepository {
       id,
       key,
       compare: "latest",
+      head: heads,
     })
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
@@ -84,13 +87,7 @@ export class PersonRepository {
 
   /** 人物の最新の版が読んだ版のままであることを、保存と同じバッチで確かめる文。 */
   requireLatestRevision(id: string, revision: number) {
-    return batchGuard(
-      this.c.db,
-      sql`${revision} = (${new QueryBuilder()
-        .select({ revision: sql<number>`max(${people.revision})` })
-        .from(people)
-        .where(eq(people.recordId, id))})`,
-    )
+    return batchGuard(this.c.db, isLatestCatalogRevision(storage, { recordId: id, revision }))
   }
 
   /** 保存せずに返す人物の識別子と版を監査に残す。氏名と外部リンクは残さない。 */

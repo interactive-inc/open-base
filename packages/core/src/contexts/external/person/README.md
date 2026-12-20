@@ -6,12 +6,13 @@
 
 - `person_revisions` に人物の版を追記する。氏名、任意の読み（`kana`）、別名（`aliases`）、外部リンク（`links`）、状態（`active`、`inactive`）を持つ。連絡先と所属は持たない。別名と外部リンクを省いた版は前の版の値を引き継ぎ、それらを持たない以前の版は空として読む。
 - `person_note_revisions` に人物へのメモの版を追記する。人物は最初の版から変えず、取り下げ（`retracted`）たメモには版を足さない。最初の版では人物が記録されていることを確かめる。
+- `person_heads` に人物ごとの最新の版を一行で持つ。`0070_catalog_heads.sql` のtriggerが、版を足すと最新の版の次だけを受け付けて一つ進め、人物を消すと消す。最新の版は戻らない。一覧、版の読み込み、最新の版の確かめ、削除は、版の最大を求めずにこの表と結ぶ（`.docs/decisions/014-catalog-heads.md`）。
 
 ## 外部リンクと登録
 
 外部リンクは別のシステムで同じ人物を指す種類と ID の組で、形は `lib/validation/external-link.schema` が決め、種類 `email` の ID だけを小文字にそろえる。
 
-- `person_links` は最新の版の外部リンクの写しで、種類と ID が主キー。`0063_external_links.sql` のtriggerが、版を足すたびに入れ替え、別の人物が持つ外部リンクを持つ版を拒み、最新でない版の外部リンクを置くことと消すことを拒む。保存の前には `findByLinks` で読んで `person_link_taken` を返す。
+- `person_links` は最新の版の外部リンクの写しで、種類と ID が主キー。`0063_external_links.sql` のtriggerが、版を足すたびに入れ替え、別の人物が持つ外部リンクを持つ版を拒み、最新でない版の外部リンクを置くことと消すことを拒む。保存の前には `findByLinks` で読んで `person_link_taken` を返す。`0070_catalog_heads.sql` から、入れ替えは最新の版を進める同じtriggerが進めた後に行い、最新かどうかは `person_heads` と比べる。
 - 一覧は `link_kind` と `link_id` を渡すと、最新の版がその外部リンクを持つ人物だけを返す。検索語は氏名、読み、別名に一致させる。
 - `application/register-person` は外部リンクで人物を探し、無ければ作る。氏名、読み、別名では照合しない。メールアドレスは種類 `email` の外部リンクとして明示的に渡されたときだけ照合に使い、`external/contact` の連絡先とは突き合わせない。一人が見つかれば `PersonEntity.absorb` が足りない外部リンクと、渡した氏名を含む別名を足し、氏名、読み、状態は変えない。二人以上なら `person_ambiguous` と識別子を返し、何も書かない。方針の経緯は `.docs/decisions/011-external-links.md`。
 - `person_registration_receipts` に、依頼の要約と結果を冪等キーごとに残す。受付と再送の扱いは組織の登録と同じ。
@@ -22,7 +23,7 @@
 
 ## データベースの保護
 
-版の連番、更新の拒否、メモの人物の固定と取り下げ、記録の無い人物へのメモは、`0045_external_organizations_people.sql` のtriggerとCHECKでも確かめる。
+版の連番、更新の拒否、メモの人物の固定と取り下げ、記録の無い人物へのメモは、`0045_external_organizations_people.sql` のtriggerとCHECKでも確かめる。人物の版の連番は `0070_catalog_heads.sql` から `person_heads` と比べる。
 
 ## 削除
 
@@ -34,4 +35,4 @@
 
 ## 検証
 
-版の遷移は `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物で、権限、版の競合、冪等な再送、同名の別の人物、メモの監査は `apps/web/src/routes/external.people.d1.test.ts` でローカルD1に対して確かめる。外部リンクの照合とメールの小文字、登録の作成、吸収、版を足さない受付、別々の人物、一意、監査に外部リンクを残さないことは `apps/web/src/routes/external.people.registrations.d1.test.ts` で確かめる。
+版の遷移は `domain` の隣の単体試験、確かめる順序は `application` の型付きの偽物で、権限、版の競合、冪等な再送、同名の別の人物、メモの監査は `apps/web/src/routes/external.people.d1.test.ts` でローカルD1に対して確かめる。外部リンクの照合とメールの小文字、登録の作成、吸収、版を足さない受付、別々の人物、一意、監査に外部リンクを残さないことは `apps/web/src/routes/external.people.registrations.d1.test.ts` で確かめる。最新の版の表の埋め方と、進め方、戻らないこと、削除で消えることは `apps/web/src/api/http/catalog-heads-migration.d1.test.ts` で確かめる。

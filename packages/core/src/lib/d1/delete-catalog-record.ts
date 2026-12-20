@@ -1,6 +1,7 @@
 import { sql, type SQL } from "drizzle-orm"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import type { CatalogStorage, CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
+import { isLatestCatalogRevision } from "@open-base/core/lib/d1/is-latest-catalog-revision"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /**
@@ -10,6 +11,9 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
  *
  * 削除は冪等キーを取らない。成功した後の再送は記録が無いので `catalog_record_unavailable` を返し、呼び出し側は無い記録
  * として404で答える。消えたことは監査イベントで確かめる。
+ *
+ * 最新の版は、台帳が `head` を持てば最新の版の表で、持たなければ版の最大で確かめる。消した版の最新の版の表の行は、
+ * 版の表の trigger が一緒に消す。
  *
  * 失敗はバッチの後に最新の版を読み直して分ける。記録が無いか `owner` に当たらなければ `catalog_record_unavailable`、
  * 最新の版が変わっていれば `catalog_revision_conflict`、表の trigger が参照を理由に断れば（`catalog_revision_retained`）
@@ -40,17 +44,14 @@ export async function deleteCatalogRecord(
   const { db, guards } = context
   const { table, target } = destination
   const { id, expected_revision: expected } = input
-  const later = sql.identifier("later")
-  const latest = sql`${table.recordId} = ${id} AND ${table.revision} = ${expected}`
+  const latest = isLatestCatalogRevision(destination, table)
   const head = [
     ...guards,
     ...(input.references ?? []),
     batchGuard(
       db,
-      sql`EXISTS (SELECT 1 FROM ${table} WHERE ${latest}${input.owner ? sql` AND ${input.owner}` : sql``})
-        AND NOT EXISTS (SELECT 1 FROM ${table} ${later}
-          WHERE ${later}.${sql.identifier(table.recordId.name)} = ${id}
-            AND ${later}.${sql.identifier(table.revision.name)} > ${expected})`,
+      sql`EXISTS (SELECT 1 FROM ${table} WHERE ${table.recordId} = ${id} AND ${table.revision} = ${expected}
+        AND ${latest}${input.owner ? sql` AND ${input.owner}` : sql``})`,
     ),
     ...(input.dependents ?? []),
   ]
@@ -73,7 +74,7 @@ export async function deleteCatalogRecord(
       toD1Statement(
         db,
         sql`SELECT ${table.revision} AS revision, ${input.owner ?? sql`1`} AS owned FROM ${table}
-          WHERE ${table.recordId} = ${id} ORDER BY ${table.revision} DESC LIMIT 1`,
+          WHERE ${table.recordId} = ${id} AND ${latest}`,
       ),
       ...guards,
     ])

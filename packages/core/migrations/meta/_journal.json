@@ -484,6 +484,13 @@
       "when": 1700000068000,
       "tag": "0069_loosen_commerce_external_records",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "6",
+      "when": 1700000069000,
+      "tag": "0070_catalog_heads",
+      "breakpoints": true
     }
   ]
 }

@@ -20,7 +20,9 @@ const MIGRATIONS_ROOT = resolve(import.meta.dirname, "../../packages/core/migrat
 
 const MIGRATIONS_FILE = relative(PROJECT_ROOT, MIGRATIONS_ROOT)
 
-const TABLE_DECLARATION_PATTERN = /sqliteTable\(\s*["'`]([a-z][a-z0-9_]*)["'`]/gu
+/** 表の宣言。最新の版の表は `catalogHeadTable` が `sqliteTable` を包むので、その呼び出しも宣言として読む。 */
+const TABLE_DECLARATION_PATTERN =
+  /(?:sqliteTable|catalogHeadTable)\(\s*["'`]([a-z][a-z0-9_]*)["'`]/gu
 const TABLE_WRITE_PATTERN =
   /\b(?:insert(?:\s+or\s+\w+)?\s+into|replace\s+into|update(?:\s+or\s+\w+)?|delete\s+from)\s+["\x60[]?([a-z][a-z0-9_]*)/giu
 const TABLE_REFERENCE_PATTERN =
