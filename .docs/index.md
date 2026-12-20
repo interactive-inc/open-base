@@ -57,6 +57,7 @@
 - [[decisions/005-drizzle-built-d1-statements|SQLはDrizzleで組み、D1の文として一つのバッチで実行する]]
 - [[decisions/006-party-identity-and-relationship|社外の組織、人物、所属、連絡先、取引先を分類externalで別々に持つ]]
 - [[decisions/007-agent-and-device|エージェントと端末をSystemのcontextとして持つ]]（提案）
+- [[decisions/008-declarative-pages|画面を宣言の定義として持ち、表示のパッケージとして配る]]（提案）
 
 ## 機能の候補
 
