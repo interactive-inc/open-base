@@ -55,6 +55,7 @@
 - [[decisions/003-feature-risk-levels|機能と操作に危険度を宣言し、統制を強制する]]
 - [[decisions/004-domain-taxonomy-and-naming|分類とcontextを単数の名詞で名付け、会社の価値の流れで並べる]]
 - [[decisions/005-drizzle-built-d1-statements|SQLはDrizzleで組み、D1の文として一つのバッチで実行する]]
+- [[decisions/006-party-identity-and-relationship|社外の組織、人物、所属、連絡先、取引先を別々に持つ（提案）]]
 
 ## 機能の候補
 
