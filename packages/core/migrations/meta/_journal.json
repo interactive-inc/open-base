@@ -386,6 +386,13 @@
       "when": 1700000054000,
       "tag": "0055_resolution_officers",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "6",
+      "when": 1700000055000,
+      "tag": "0056_invoice_contacts",
+      "breakpoints": true
     }
   ]
 }

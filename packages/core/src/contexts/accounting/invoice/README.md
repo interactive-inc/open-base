@@ -21,6 +21,7 @@
 
 - 発行者と税額は `accounting/tax` の `open-tax-registrations` と `open-tax-calculator` で求め、`domain/policies/reconcile-invoice-tax.policy.ts` が明細と照合する。読んだ登録情報の版は `require-tax-profile-version` で同じバッチに確かめる。
 - 受注の合意した条件は `commerce/order` の `read-order-agreement` で読み、`domain/policies/check-invoice-order.policy.ts` が明細と照合する。取引先は `external/counterparty`、契約は `commerce/contract` の照合の文を同じバッチに並べる。
+- 送る相手の連絡先（`contact`）は識別子と版で指す。取引先の主体を `external/counterparty` の `read-counterparty-subject` で読み、`external/contact` の `read-subject-contact` で主体の使える連絡先の最新の版かを読み、同じ条件の文を版の追記と同じバッチに並べる。受け手の名称は取引先の名称の写しのまま持ち、宛先は写さない。交付した版の連絡先は、ドメインの内容の比較と `0056_invoice_contacts.sql` のtriggerの両方で変えさせない。
 - 仕訳の下書きは `apps/web/src/api/http/prepare-invoice-journal.ts` が `accounting/journal` の `open-journal-drafts` で作り、版の追記と同じバッチに並べる。
 
 ## 検証

@@ -17,13 +17,19 @@ import { readOrderAgreement } from "@open-base/core/commerce/order/interface/que
 import { requireActiveContract } from "@open-base/core/commerce/contract/interface/queries/require-active-contract"
 import { requireActiveParty } from "@open-base/core/external/counterparty/interface/queries/require-active-party"
 import { requireCustomerVersion } from "@open-base/core/external/counterparty/interface/queries/require-customer-version"
+import { readCounterpartySubject } from "@open-base/core/external/counterparty/interface/queries/read-counterparty-subject"
+import {
+  isSubjectContact,
+  requireSubjectContact,
+} from "@open-base/core/external/contact/interface/queries/read-subject-contact"
 
 export type InvoicePermission = "invoice:read" | "invoice:write" | "invoice:payment"
 
 /**
  * 請求と入金の主体。在籍と請求の権限をSystemとCompanyで確かめる。交付と取消はSystemの申請と判断で、
  * 本人以外の承認を確かめる。発行者と税額は消費税の公開操作で、取引先、受注、契約は各所有者の公開操作で
- * 求め、どれも版の追記と同じバッチで照合する。仕訳の下書きは仕訳の公開操作で同じバッチに並べる。
+ * 求め、どれも版の追記と同じバッチで照合する。送る相手の連絡先は、取引先の主体を取引先の公開操作で読み、連絡先の
+ * 公開操作で主体のものかを同じバッチで照合する。仕訳の下書きは仕訳の公開操作で同じバッチに並べる。
  */
 export async function prepareInvoiceActor(c: Context<HonoEnv>, permission: InvoicePermission) {
   const actor = await prepareEmployedActor(c, permission)
@@ -89,16 +95,25 @@ export async function prepareInvoiceActor(c: Context<HonoEnv>, permission: Invoi
   /**
    * 下書き、訂正、交付の版で、受け手の取引先が利用中の顧客で、版と名称が最新のままかを確かめる。
    * 契約から作る請求書は、請求する期間の初日と末日に契約が有効かを確かめる。交付の版では、下書きで
-   * 読んだ発行者の登録情報の版が変わっていないかも確かめる。
+   * 読んだ発行者の登録情報の版が変わっていないかも確かめる。送る相手の連絡先を指すときは、取引先の主体の連絡先で、
+   * 指す版が最新で、取り消されておらず、交付の日に有効かを確かめる。
    */
   const references = async (invoice: InvoiceEntity) => {
     if (!invoice.checksReferences) return []
-    const { counterparty, basis, issued_on, issuer, status } = invoice.snapshot
+    const { counterparty, contact, basis, issued_on, issuer, status } = invoice.snapshot
     requires("counterparty", "counterparty:read")
     const statements = [
       requireActiveParty(actor.db, counterparty.id, "customer", issued_on),
       requireCustomerVersion(actor.db, counterparty.id, counterparty.revision, counterparty.name),
     ]
+    if (contact !== null) {
+      requires("contact", "contact:read")
+      const subject = await readCounterpartySubject(actor, counterparty.id)
+      if (subject === null) throw new HTTPException(404, { message: "counterparty_not_found" })
+      if (!(await isSubjectContact(actor, contact, subject, issued_on)))
+        throw new HTTPException(409, { message: "invoice_contact_mismatch" })
+      statements.push(requireSubjectContact(actor.db, contact, subject, issued_on))
+    }
     if (status === "issued") statements.push(requireTaxProfileVersion(actor.db, issuer.profile))
     if (basis?.type !== "contract") return statements
     requires("contract", "contract:read")

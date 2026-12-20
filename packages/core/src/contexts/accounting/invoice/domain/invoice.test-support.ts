@@ -112,6 +112,7 @@ export function draftOf(extra: Partial<InvoiceCommand> = {}): InvoiceCommand {
     original: null,
     basis: null,
     counterparty: customer,
+    contact: null,
     issued_on: "2027-04-10",
     due_on: "2027-05-31",
     price_basis: "exclusive",

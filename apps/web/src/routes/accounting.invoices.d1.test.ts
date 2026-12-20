@@ -1,6 +1,7 @@
 import { expect, test } from "vitest"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
+import { recordExternalOrganization } from "@tests/external-subject"
 import { seedSystemStepUpGrant } from "@system/test/seed-system-step-up-grant.test-support"
 
 const root = "accounting/invoices"
@@ -810,4 +811,120 @@ test("交付と入金は仕訳の下書きを同じバッチで作り、締め�
   expect(unavailable.status).toBe(503)
   expect(await unavailable.text()).toContain("invoice_journal_unavailable")
   expect((await broken.call(root)).status).toBe(200)
+})
+
+test("送る相手の連絡先は取引先の主体の使える連絡先の版に限り、交付した版で固定し、受け手の名称は写しのまま持つ", async () => {
+  const { send, listed, issuing, call, db, person } = await setup({
+    features: "counterparty,organization,person,affiliation,contact,tax,invoice",
+    permissions: [
+      ...everything,
+      "person:read",
+      "affiliation:read",
+      "contact:read",
+      "contact:write",
+    ],
+  })
+  const contactOf = (organizationId: string, extra: Json = {}) => ({
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    owner: { type: "organization", organization_id: organizationId },
+    channel: { type: "email", address: "you@example.com" },
+    purpose: "billing",
+    valid_from: null,
+    valid_until: null,
+    marketing_email: null,
+    status: "active",
+    reason: "Billing address",
+    ...extra,
+  })
+  const billing = contactOf(customer.id)
+  expect((await call("external/contacts", billing)).status).toBe(200)
+  // 記録の無い連絡先、別の組織の連絡先、交付の日に有効でない連絡先は指せない。
+  const draft = invoice([line(10000)], { contact: { id: billing.id, revision: 1 } })
+  const missing = await send("invoices", {
+    ...draft,
+    id: crypto.randomUUID(),
+    contact: { id: crypto.randomUUID(), revision: 1 },
+  })
+  expect(missing.status).toBe(409)
+  expect(await missing.text()).toContain("invoice_contact_mismatch")
+  const expired = contactOf(customer.id, { valid_until: "2027-04-01" })
+  expect((await call("external/contacts", expired)).status).toBe(200)
+  const lapsed = await send("invoices", {
+    ...draft,
+    id: crypto.randomUUID(),
+    contact: { id: expired.id, revision: 1 },
+  })
+  expect(lapsed.status).toBe(409)
+  const other = await recordExternalOrganization(db, person.accountId)
+  const elsewhere = contactOf(other.id)
+  expect((await call("external/contacts", elsewhere)).status).toBe(200)
+  const foreign = await send("invoices", {
+    ...draft,
+    id: crypto.randomUUID(),
+    contact: { id: elsewhere.id, revision: 1 },
+  })
+  expect(foreign.status).toBe(409)
+  expect(await foreign.text()).toContain("invoice_contact_mismatch")
+  expect(await send("invoices", draft).then((response) => response.status)).toBe(200)
+  expect(await listed(draft.id)).toMatchObject({
+    counterparty: { name: customer.name },
+    contact: { id: billing.id, revision: 1 },
+  })
+  // 連絡先に版が足されたら、古い版を指したままの交付は拒否する。
+  expect(
+    (
+      await call("external/contacts", {
+        ...billing,
+        expected_revision: 1,
+        channel: { type: "email", address: "billing@example.com" },
+        reason: "Moved",
+      })
+    ).status,
+  ).toBe(200)
+  const stale = await send("invoices", await issuing(draft))
+  expect(stale.status).toBe(409)
+  const revised = {
+    ...draft,
+    expected_revision: 1,
+    contact: { id: billing.id, revision: 2 },
+    change: { type: "revised" },
+    reason: "New address",
+  }
+  expect((await send("invoices", revised)).status).toBe(200)
+  expect((await send("invoices", await issuing(revised))).status).toBe(200)
+  const issued = await listed(draft.id)
+  expect(issued).toMatchObject({ status: "issued", contact: { id: billing.id, revision: 2 } })
+  // 交付した版の連絡先はデータベースも変えさせない。
+  const stored = await db
+    .prepare("SELECT snapshot_json FROM invoice_revisions WHERE record_id = ? AND revision = 3")
+    .bind(draft.id)
+    .first<{ snapshot_json: string }>()
+  const snapshot = JSON.parse(stored!.snapshot_json) as Json
+  await expect(
+    db
+      .prepare(
+        "INSERT INTO invoice_revisions (record_id, revision, actor_account_id, request_id, idempotency_key, recorded_at, snapshot_json) SELECT record_id, 4, actor_account_id, 'request', ?, recorded_at, ? FROM invoice_revisions WHERE record_id = ? AND revision = 3",
+      )
+      .bind(
+        crypto.randomUUID(),
+        JSON.stringify({
+          ...snapshot,
+          expected_revision: 3,
+          contact: { id: crypto.randomUUID(), revision: 1 },
+          status: "voided",
+          change: { type: "voided", application_number: 1 },
+        }),
+        draft.id,
+      )
+      .run(),
+  ).rejects.toThrow(/invoice_content_changed/)
+  // 連絡先の機能が無効か参照の権限が無ければ、連絡先を指す請求書は作らない。
+  const without = await setup({ permissions: everything })
+  const forbidden = await without.send("invoices", {
+    ...invoice(),
+    contact: { id: billing.id, revision: 1 },
+  })
+  expect(forbidden.status).toBe(403)
+  expect(await forbidden.text()).toContain("contact_reference_forbidden")
 })

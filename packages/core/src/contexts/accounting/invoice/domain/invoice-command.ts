@@ -61,6 +61,13 @@ const basis = z.discriminatedUnion("type", [
   }),
 ])
 
+/**
+ * 請求書を送る相手の連絡先。取引先の主体（社外の人物か組織）の連絡先の識別子と版で指し、合成側が連絡先の公開操作で
+ * 主体のものであることを版の追記と同じバッチで確かめる。交付した版で固定し、受け手の名称は取引先の名称の写しのまま
+ * 持つ。
+ */
+const contact = z.strictObject({ id: z.uuid(), revision: invoiceRevisionSchema })
+
 const change = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("drafted") }),
   z.strictObject({ type: z.literal("revised") }),
@@ -81,7 +88,7 @@ const STATUS_OF = {
  * 請求書の一つの版。`kind` が `invoice` なら適格請求書、`return` なら返品や値引きの返還の請求書。
  * `original` は、返還の請求書では交付した元の請求書を、請求書では取り消した請求書を修正して交付し直す
  * ときの元の請求書を指す。下書きを足し、訂正し、承認を受けた版を交付するか、下書きを取り消す。
- * 交付した請求書は承認を受けて取り消す。
+ * 交付した請求書は承認を受けて取り消す。`contact` は送る相手の連絡先の版で、交付した版から変えない。
  */
 export const invoiceFieldsSchema = z.strictObject({
   id: z.uuid(),
@@ -90,6 +97,8 @@ export const invoiceFieldsSchema = z.strictObject({
   original: z.strictObject({ invoice_id: z.uuid() }).nullable(),
   basis: basis.nullable(),
   counterparty: invoiceCounterpartySchema,
+  /** 以前の版は持たないため、省いたときは連絡先を指さない。 */
+  contact: contact.nullable().default(null),
   issued_on: invoiceDateSchema,
   due_on: invoiceDateSchema.nullable(),
   price_basis: z.enum(["exclusive", "inclusive"]),

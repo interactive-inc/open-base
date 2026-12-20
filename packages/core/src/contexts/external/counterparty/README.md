@@ -13,7 +13,7 @@
 
 取引先が記録されていることは `interface/queries/read-known-counterparty` で読み、同じ条件の文を `require-known-counterparty` で返す。問い合わせの相手に取引先を指すときに合成側が使う。
 
-契約、購買、請求、消費税、営業目標、拡張は取引先を指したまま変えない。`interface/queries` の `require-active-party`、`require-active-customer`、`require-customer-version`、`current-customer-extensions` を使う。
+契約、購買、請求、消費税、営業目標、拡張は取引先を指したまま変えない。`interface/queries` の `require-active-party`、`require-active-customer`、`require-customer-version`、`current-customer-extensions` を使う。取引先の主体は `interface/queries/read-counterparty-subject` で読む。主体は最初の版から変わらないので、読んだ主体を保存まで確かめ直さない。請求書が送る相手の連絡先を主体のものに限るときに合成側が使う。
 
 ## データベースの保護
 

@@ -7,6 +7,7 @@ const invoice = {
   original: null,
   basis: null,
   counterparty: { id: crypto.randomUUID(), revision: 1, name: "Example Customer" },
+  contact: { id: crypto.randomUUID(), revision: 1 },
   issued_on: "2027-04-30",
   due_on: "2027-05-31",
   price_basis: "exclusive",

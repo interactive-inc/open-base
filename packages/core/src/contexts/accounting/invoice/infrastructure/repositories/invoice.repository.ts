@@ -32,6 +32,7 @@ const TRIGGER_FAILURES = [
   "invoice_void_unsettled",
   "invoice_order_line_billed",
   "invoice_contract_period_billed",
+  "invoice_contact_invalid",
   "journal_source_taken",
   "journal_account_invalid",
 ] as const

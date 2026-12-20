@@ -12,6 +12,7 @@ base invoice payment save --data <payment.json> --idempotency-key <uuid>   入�
 base invoice receivables [--counterparty_id <uuid> --overdue_on <date> --offset <n> --limit <n>]   売掛金と期日を過ぎた請求
 
 交付と取消は、一覧の approval_payload を申請し、本人以外の承認を受けた申請番号で行います。
+送る相手の連絡先は contact に識別子と最新の版で指し、取引先の主体の連絡先に限ります。交付した版で固定します。
 入金は記録だけで、送金や引き落としはしません。`
 
 const catalog = ["id", "search", "history", "offset", "limit"]

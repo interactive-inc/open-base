@@ -137,6 +137,14 @@ test("交付は本人以外が承認した直前の版だけで、交付した�
   expect(
     InvoiceEntity.change(draft, changed, { ...contextOf(draft), approval: approvalFor(payload) }),
   ).toBe("invalid_invoice_transition")
+  // 送る相手の連絡先も交付する内容に含め、承認した版から変えない。
+  const redirected = { ...issuing(draft), contact: { id: crypto.randomUUID(), revision: 1 } }
+  expect(
+    InvoiceEntity.change(draft, redirected, {
+      ...contextOf(draft),
+      approval: approvalFor(payload),
+    }),
+  ).toBe("invalid_invoice_transition")
   expect(InvoiceEntity.change(draft, issuing(draft), { ...contextOf(draft), approval: null })).toBe(
     "invoice_approval_invalid",
   )

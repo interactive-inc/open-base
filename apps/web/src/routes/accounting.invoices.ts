@@ -37,7 +37,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と請求の変更権限を検査し、交付と取消はSystemの本人以外の承認を求め、返還の上限と二重の請求をデータベースでも拒否する
+// @authorization permission - 在籍と請求の変更権限を検査し、交付と取消はSystemの本人以外の承認を求め、送る相手の連絡先を指すときは連絡先の機能と参照権限を求めて取引先の主体の有効な連絡先の最新の版かを同じバッチで確かめ、返還の上限と二重の請求をデータベースでも拒否する
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", invoiceCommandSchema),
