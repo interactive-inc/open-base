@@ -42,6 +42,7 @@ apps/web/src/lib/<context>/
 - `work/task` は作業依頼、`work/project` は案件台帳、`work/plan` は案件の工程、依存、作業報告を所有する。工程と作業報告の保存には、案件の `interface/queries/require-open-project` の文を合成側が同じバッチに並べる。新しい所有者と依存先は `scripts/web/check-domain-boundaries.ts` に登録する。
 - `talent/recruitment` は求人、候補者と応募、候補者の消去を所有する。候補者の個人情報を持つため、応募の版は消去の記録がある候補者だけを削除できる。
 - `external` は社外の組織と部署の木、社外の人物、所属、連絡先、取引先、`catalog` は商品・サービス、`commerce` は商談・活動・見積・受注・契約・購買・営業目標を管理する。横断検索や一覧は各所有者の公開情報を合成する。
+- `support/inquiry` は問い合わせ、回答とメモ、台帳にいない相手の結び付け、カスタマーハラスメントの事案、内容の消去の記録を所有する。相手はexternalの公開操作とCompanyの名簿、担当者と引き上げ先のロールはSystemの公開操作を合成側が呼び、同じバッチで照合する。
 - `accounting/journal` は勘定科目、仕訳、締めの版を所有する。他のcontextからの仕訳の下書きは `interface/operations/open-journal-drafts` で受け、計上はしない。
 - `accounting/tax` は消費税の規則の版と、自社と取引先の消費税の登録情報を所有する。税額と控除の割合の計算は `interface/operations/open-tax-calculator` で、他のcontextが保存する記録に結果と規則の版を固定させる。
 - `accounting/invoice` は請求書、返還の請求書、入金と消し込みの版を所有する。発行者と税額、受注、契約、取引先、仕訳の下書きは各所有者の公開操作を合成側が呼び、同じバッチで照合する。

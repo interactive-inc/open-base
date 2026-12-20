@@ -32,6 +32,7 @@ import { registerOrganizationTools } from "@/mcp/tools/organization"
 import { registerPersonTools } from "@/mcp/tools/person"
 import { registerAffiliationTools } from "@/mcp/tools/affiliation"
 import { registerContactTools } from "@/mcp/tools/contact"
+import { registerInquiryTools } from "@/mcp/tools/inquiry"
 import { registerPlanTools } from "@/mcp/tools/plan"
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
@@ -221,6 +222,7 @@ export function createToolServer(
   registerPersonTools(server)
   registerAffiliationTools(server)
   registerContactTools(server)
+  registerInquiryTools(server)
   registerPlanTools(server)
   registerDecisionTools(server)
   registerAccountTools(server)

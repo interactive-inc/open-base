@@ -39,6 +39,7 @@ export const optInAppRoutePrefixes: Readonly<Record<string, ReadonlyArray<string
   budget: ["/accounting/budgets"],
   "fixed-asset": ["/accounting/fixed-assets"],
   regulation: ["/governance/regulations"],
+  inquiry: ["/support/inquiries"],
   invoice: ["/accounting/invoices"],
   expense: ["/accounting/expenses"],
 }

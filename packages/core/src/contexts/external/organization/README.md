@@ -26,7 +26,7 @@
 
 ## 他の所有者から指すこと
 
-所属は `external/affiliation`、組織と部署の連絡先は `external/contact`、取引先の主体は `external/counterparty` が持ち、部署の期間と版は `interface/queries` の公開操作で渡す。法人どうしの関係は採用していない提案で、持たない。
+所属は `external/affiliation`、組織と部署の連絡先は `external/contact`、取引先の主体は `external/counterparty` が持ち、部署の期間と版は `interface/queries` の公開操作で渡す。組織の最新の版の法人番号は `interface/queries/read-organization-corporate-number` の `readOrganizationCorporateNumber` で読み、読んだ値が保存の時にも同じことを `requireOrganizationCorporateNumber` の文で確かめる。問い合わせの台帳にいない相手を法人番号の一致で組織に結び付けるときに合成側が使う。法人どうしの関係は採用していない提案で、持たない。
 
 ## 検証
 

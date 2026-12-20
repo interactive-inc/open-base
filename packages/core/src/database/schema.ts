@@ -100,6 +100,13 @@ import {
   regulationRevisions,
 } from "@open-base/core/database/schema/governance/regulation/regulations"
 import {
+  inquiryEntries,
+  inquiryErasures,
+  inquiryHarassmentRevisions,
+  inquiryLinkRevisions,
+  inquiryRevisions,
+} from "@open-base/core/database/schema/support/inquiry/inquiries"
+import {
   invoiceAllocations,
   invoiceIssues,
   invoicePaymentRevisions,
@@ -345,6 +352,11 @@ export const schema = {
   regulationRevisions,
   regulationEvents,
   regulationAcknowledgments,
+  inquiryRevisions,
+  inquiryEntries,
+  inquiryLinkRevisions,
+  inquiryHarassmentRevisions,
+  inquiryErasures,
   invoiceRevisions,
   invoiceIssues,
   invoicePaymentRevisions,

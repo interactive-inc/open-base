@@ -14,6 +14,7 @@ import organizationHandler from "@/app/organization/route"
 import personHandler from "@/app/person/route"
 import affiliationHandler from "@/app/affiliation/route"
 import contactHandler from "@/app/contact/route"
+import inquiryHandler from "@/app/inquiry/route"
 import invoiceHandler from "@/app/invoice/route"
 import expenseHandler from "@/app/expense/route"
 import announcementHandler from "@/app/announcement/route"
@@ -199,6 +200,7 @@ routes.post("/target/:resource?/:operation?", ...targetHandler)
 routes.post("/plan/:resource?/:operation?", ...planHandler)
 routes.post("/counterparty/:operation?", ...catalogRoute("counterparty"))
 routes.post("/contact/:operation?", ...contactHandler)
+routes.post("/inquiry/:operation?", ...inquiryHandler)
 routes.post("/survey-response/:operation?", ...catalogRoute("survey-response"))
 routes.post("/survey/:operation?", ...catalogRoute("survey"))
 routes.post("/meeting/:operation?", ...catalogRoute("meeting"))

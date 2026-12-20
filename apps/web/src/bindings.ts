@@ -80,6 +80,11 @@ export type Bindings = {
   FIXED_ASSET_JOURNAL_ACCOUNTS?: string
   // 規程と労使協定の版の確定を判断する申請の手続き（`<key>@<revision>`）。未設定なら確定しない。
   REGULATION_APPROVAL_PROCEDURE?: string
+  // 終了した問い合わせの内容を保存する日数（1から36500の整数。例: "1095"）。未設定なら保存期間による消去をしない。
+  INQUIRY_RETENTION_DAYS?: string
+  // カスタマーハラスメントの事案を引き上げる先のロールのキー（例: "custom:harassment-desk"）。
+  // ロールは `inquiry:escalated:read` を持つ必要がある。未設定なら引き上げない。
+  INQUIRY_HARASSMENT_ROLE?: string
   // 請求書の交付と取消を判断する申請の手続き（`<key>@<revision>`）。未設定なら交付も取消もしない。
   INVOICE_APPROVAL_PROCEDURE?: string
   // 請求と入金から仕訳の下書きを作るときの勘定科目（例: "receivable=130,revenue=400,tax=240,cash=100"）。

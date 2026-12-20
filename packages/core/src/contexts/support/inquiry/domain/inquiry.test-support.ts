@@ -1,0 +1,110 @@
+import type {
+  InquiryCommand,
+  InquiryEntryCommand,
+  InquiryHarassmentCommand,
+  InquiryLinkCommand,
+} from "@open-base/core/support/inquiry/domain/inquiry-command"
+
+export const now = new Date("2027-04-10T01:00:00.000Z")
+export const today = "2027-04-10"
+export const personId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+export const organizationId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+export const employeeId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+export const principalId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
+/** 検査用数字の算式から作った架空の法人番号と個人番号。実在の番号ではない。 */
+export const corporateNumber = "8000000000001"
+export const individualNumber = "1234 5678 9018"
+
+let sequence = 0
+
+/** 試験ごとに別の識別子を返す。 */
+export function nextId() {
+  sequence += 1
+  return `dddddddd-dddd-4ddd-8ddd-${sequence.toString(16).padStart(12, "0")}`
+}
+
+/** 台帳にいない相手からの、新規の問い合わせ。 */
+export function inquiryOf(extra: Partial<InquiryCommand> = {}): InquiryCommand {
+  return {
+    id: nextId(),
+    expected_revision: 0,
+    subject: "Question about an order",
+    body: "The delivery has not arrived yet.",
+    channel: "email",
+    received_at: "2027-04-10T00:00:00.000Z",
+    requester: {
+      type: "unknown",
+      name: "Example Trading",
+      address: "you@example.com",
+      corporate_number: corporateNumber,
+    },
+    customer_type: null,
+    assignee_id: null,
+    status: "new",
+    reason: "Received",
+    ...extra,
+  }
+}
+
+/** 前の版に続く版。 */
+export function nextOf(previous: InquiryCommand, extra: Partial<InquiryCommand>): InquiryCommand {
+  return {
+    ...previous,
+    expected_revision: previous.expected_revision + 1,
+    reason: "Update",
+    ...extra,
+  }
+}
+
+/** 社内のメモ。 */
+export function entryOf(
+  inquiryId: string,
+  extra: Partial<InquiryEntryCommand> = {},
+): InquiryEntryCommand {
+  return {
+    id: nextId(),
+    expected_revision: 0,
+    inquiry_id: inquiryId,
+    kind: "note",
+    channel: null,
+    corrects_id: null,
+    body: "Checked the shipment status.",
+    ...extra,
+  }
+}
+
+/** 人の確認による人物への結び付けの確定。 */
+export function linkOf(
+  inquiryId: string,
+  extra: Partial<InquiryLinkCommand> = {},
+): InquiryLinkCommand {
+  return {
+    id: nextId(),
+    expected_revision: 0,
+    inquiry_id: inquiryId,
+    target: { type: "person", person_id: personId },
+    basis: "human_confirmed",
+    evidence: "reply",
+    status: "confirmed",
+    reason: "Confirmed by reply",
+    ...extra,
+  }
+}
+
+/** カスタマーハラスメントの申し出。 */
+export function harassmentOf(
+  inquiryId: string,
+  extra: Partial<InquiryHarassmentCommand> = {},
+): InquiryHarassmentCommand {
+  return {
+    id: nextId(),
+    expected_revision: 0,
+    inquiry_id: inquiryId,
+    raised_on: today,
+    raised_by_employee_id: employeeId,
+    action: "flagged",
+    escalated_to: null,
+    reason: "Repeated abusive calls",
+    ...extra,
+  }
+}

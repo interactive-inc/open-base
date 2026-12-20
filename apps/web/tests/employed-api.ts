@@ -20,6 +20,8 @@ export async function employedApiFixture(
     | "EXPENSE_TAX_PERIOD_START"
     | "FIXED_ASSET_APPROVAL_THRESHOLD_YEN"
     | "FIXED_ASSET_JOURNAL_ACCOUNTS"
+    | "INQUIRY_RETENTION_DAYS"
+    | "INQUIRY_HARASSMENT_ROLE"
   > = {},
 ) {
   const db = await createLocalD1Database()
@@ -79,7 +81,8 @@ export async function employedApiFixture(
       sessionId: crypto.randomUUID(),
       authenticatedAt: fixture.at,
       createdAt: fixture.at,
-      expiresAt: new Date(Date.now() + 86400000),
+      // 試験の時刻を先へ進めても、その時刻から1日は有効なセッションにする。
+      expiresAt: new Date(Math.max(Date.now(), Date.parse(now ?? "") || 0) + 86400000),
       method: "oidc",
       accountTokenVersion: 0,
     })

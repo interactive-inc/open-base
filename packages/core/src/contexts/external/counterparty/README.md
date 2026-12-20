@@ -11,6 +11,8 @@
 
 ## 公開操作
 
+取引先が記録されていることは `interface/queries/read-known-counterparty` で読み、同じ条件の文を `require-known-counterparty` で返す。問い合わせの相手に取引先を指すときに合成側が使う。
+
 契約、購買、請求、消費税、営業目標、拡張は取引先を指したまま変えない。`interface/queries` の `require-active-party`、`require-active-customer`、`require-customer-version`、`current-customer-extensions` を使う。
 
 ## データベースの保護

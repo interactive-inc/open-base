@@ -80,6 +80,7 @@ commands:
   person                                      社外の人物・人物へのメモ
   affiliation                                 社外の人物の所属・異動と退任・決裁の流れでの役割・メモ
   contact                                     社外の連絡先・宣伝のメールの同意と拒否
+  inquiry                                     問い合わせと対応の経過・相手の結び付け・ハラスメントの事案・開示と消去
   offering                                    商品・サービス台帳
   batch                                       バッチ状況
   roles                                       Roleと権限の定義（引数なしで一覧）

@@ -1,0 +1,80 @@
+import { expect, test } from "vitest"
+import { InquiryEntity } from "@open-base/core/support/inquiry/domain/entities/inquiry.entity"
+import {
+  individualNumber,
+  inquiryOf,
+  nextOf,
+  now,
+  principalId,
+} from "@open-base/core/support/inquiry/domain/inquiry.test-support"
+
+test("最初の版は新規で受け付け、受け付けた日時を今より後にしない", () => {
+  const inquiry = inquiryOf()
+  expect(InquiryEntity.change(null, inquiry, now)).toBeInstanceOf(InquiryEntity)
+  expect(InquiryEntity.change(null, { ...inquiry, status: "in_progress" }, now)).toBe(
+    "inquiry_status_invalid",
+  )
+  expect(
+    InquiryEntity.change(null, { ...inquiry, received_at: "2027-04-11T00:00:00.000Z" }, now),
+  ).toBe("inquiry_received_in_future")
+  expect(InquiryEntity.change(null, { ...inquiry, expected_revision: 1 }, now)).toBe(
+    "inquiry_revision_conflict",
+  )
+})
+
+test("件名、内容、経路、受け付けた日時、相手は最初の版から変えない", () => {
+  const inquiry = inquiryOf()
+  for (const change of [
+    { subject: "Other" },
+    { body: "Other" },
+    { channel: "phone" as const },
+    { received_at: "2027-04-09T00:00:00.000Z" },
+    { requester: { type: "employee" as const, employee_id: principalId } },
+  ])
+    expect(InquiryEntity.change(inquiry, nextOf(inquiry, change), now)).toBe(
+      "inquiry_content_fixed",
+    )
+})
+
+test("状態は遷移の範囲で進め、担当者が替わった版だけが主体の確認を求める", () => {
+  const inquiry = inquiryOf()
+  const assigned = InquiryEntity.change(
+    inquiry,
+    nextOf(inquiry, { assignee_id: principalId, status: "in_progress" }),
+    now,
+  )
+  expect(assigned).toMatchObject({ assigneeChanged: true })
+  const kept = { ...inquiry, assignee_id: principalId }
+  expect(
+    InquiryEntity.change(kept, nextOf(kept, { customer_type: "business" }), now),
+  ).toMatchObject({ assigneeChanged: false })
+  expect(InquiryEntity.change(kept, nextOf(kept, { assignee_id: null }), now)).toMatchObject({
+    assigneeChanged: false,
+  })
+  const closed = { ...inquiry, status: "closed" as const }
+  expect(InquiryEntity.change(closed, nextOf(closed, { customer_type: "consumer" }), now)).toBe(
+    "inquiry_transition_invalid",
+  )
+  expect(InquiryEntity.change(closed, nextOf(closed, { status: "reopened" }), now)).toBeInstanceOf(
+    InquiryEntity,
+  )
+})
+
+test("件名、内容、理由、台帳にいない相手の名前と住所に個人番号に見える並びがあれば受け付けない", () => {
+  for (const extra of [
+    { subject: `No ${individualNumber}` },
+    { body: individualNumber },
+    { reason: individualNumber },
+    {
+      requester: {
+        type: "unknown" as const,
+        name: "Alex",
+        address: individualNumber,
+        corporate_number: null,
+      },
+    },
+  ])
+    expect(InquiryEntity.change(null, inquiryOf(extra), now)).toBe(
+      "inquiry_individual_number_detected",
+    )
+})
