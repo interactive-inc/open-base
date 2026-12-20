@@ -1,3 +1,4 @@
+import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
 import type {
   OrgAssignmentPeriod,
   OrgResponsibilityPeriod,
@@ -46,8 +47,7 @@ export class WorkforceStateValue {
       (period.endsOn === null ||
         (isCalendarDate(period.endsOn) && period.startsOn < period.endsOn)) &&
       !period.isVoid &&
-      period.startsOn <= asOf &&
-      (period.endsOn === null || asOf < period.endsOn)
+      periodContainsDate(period, asOf)
     )
   }
 

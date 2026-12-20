@@ -1,3 +1,4 @@
+import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
   employeeLifecycleRevisions,
@@ -21,7 +22,6 @@ import { validatePersonnelPositionReference } from "@open-base/core/company/pers
 import { toWorkforceResponsibilityType } from "@open-base/core/company/workforce/domain/definitions/to-workforce-responsibility-type.definition"
 import type { PersonnelActionPersistenceProps } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/lib/personnel-action-persistence-props"
 import { createCompanySystemAuditEvent } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/lib/create-company-system-audit-event"
-import { containsDate } from "@open-base/core/company/kernel/domain/definitions/contains-date.definition"
 import type {
   LifecycleSchedule,
   LifecycleVersionMutation,
@@ -58,7 +58,7 @@ function currentProjection(
   date: string,
   employeeCodes: ReadonlyMap<EmployeeId, string>,
 ): CurrentLifecycleProjection {
-  const employment = schedule.employments.find((period) => containsDate(period, date))
+  const employment = schedule.employments.find((period) => periodContainsDate(period, date))
 
   if (employment === undefined) {
     return {
@@ -72,13 +72,14 @@ function currentProjection(
   }
 
   const status = schedule.statuses.find(
-    (period) => period.employmentPeriodId === employment.employmentId && containsDate(period, date),
+    (period) =>
+      period.employmentPeriodId === employment.employmentId && periodContainsDate(period, date),
   )
   const primary = schedule.assignments.find(
     (period) =>
       period.employmentPeriodId === employment.employmentId &&
       period.assignmentType === "primary" &&
-      containsDate(period, date),
+      periodContainsDate(period, date),
   )
 
   return {

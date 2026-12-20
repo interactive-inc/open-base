@@ -1,4 +1,6 @@
-import { periodsContainPeriod } from "@open-base/core/company/workforce/domain/definitions/periods-contain-period.definition"
+import { parentMapHasCycle } from "@open-base/core/lib/period/parent-map-has-cycle"
+import { periodContainsDate, periodsOverlap } from "@open-base/core/lib/period/half-open-period"
+import { periodsContainPeriod } from "@open-base/core/lib/period/periods-contain-period"
 import type { WorkforcePeriodVersion } from "@open-base/core/company/organization/domain/entities/workforce-schedule.entity"
 import type { OrganizationInvariantViolation } from "@open-base/core/company/organization/domain/definitions/organization-invariant.definition"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
@@ -46,20 +48,6 @@ export class OrganizationStructureValue {
 
   private static isValidText(value: string, maxLength: number): boolean {
     return value.length > 0 && value.length <= maxLength && value.trim() === value
-  }
-
-  private static periodsOverlap(
-    left: WorkforcePeriodVersion,
-    right: WorkforcePeriodVersion,
-  ): boolean {
-    return (
-      (right.endsOn === null || left.startsOn < right.endsOn) &&
-      (left.endsOn === null || right.startsOn < left.endsOn)
-    )
-  }
-
-  private static containsDate(period: WorkforcePeriodVersion, date: CalendarDate): boolean {
-    return period.startsOn <= date && (period.endsOn === null || date < period.endsOn)
   }
 
   private static freezePeriod(period: OrganizationUnitPeriod): OrganizationUnitPeriod {
@@ -133,7 +121,7 @@ export class OrganizationStructureValue {
     const activePeriods = entity.activePeriods
     for (const [index, left] of activePeriods.entries()) {
       for (const right of activePeriods.slice(index + 1)) {
-        if (!OrganizationStructureValue.periodsOverlap(left, right)) continue
+        if (!periodsOverlap(left, right)) continue
         if (left.organizationUnitId === right.organizationUnitId) {
           return OrganizationStructureValue.violation(
             "organization_unit_overlap",
@@ -212,23 +200,10 @@ export class OrganizationStructureValue {
   private hasHierarchyCycleAt(date: CalendarDate): boolean {
     const parents = new Map<OrganizationUnitId, OrganizationUnitId>()
     for (const period of this.activePeriods) {
-      if (
-        OrganizationStructureValue.containsDate(period, date) &&
-        period.parentOrganizationUnitId !== null
-      ) {
+      if (periodContainsDate(period, date) && period.parentOrganizationUnitId !== null) {
         parents.set(period.organizationUnitId, period.parentOrganizationUnitId)
       }
     }
-
-    for (const unitId of parents.keys()) {
-      const path = new Set<OrganizationUnitId>()
-      let current: OrganizationUnitId | undefined = unitId
-      while (current !== undefined) {
-        if (path.has(current)) return true
-        path.add(current)
-        current = parents.get(current)
-      }
-    }
-    return false
+    return parentMapHasCycle(parents)
   }
 }

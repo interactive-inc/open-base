@@ -1,4 +1,4 @@
-import { periodContainsDate } from "@open-base/core/company/kernel/domain/definitions/period-contains-date.definition"
+import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
 import { compareWorkforcePeriods } from "@open-base/core/company/workforce/domain/policies/compare-workforce-periods.policy"
 import { WorkforceStateResolutionError } from "@open-base/core/company/workforce/domain/errors"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"

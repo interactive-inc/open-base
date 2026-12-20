@@ -1,6 +1,6 @@
+import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
 import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
 import { zOrganizationChangeOperationId } from "@open-base/core/company/kernel/domain/definitions/workforce-id-validation.definition"
-import { periodContainsDate } from "@open-base/core/company/kernel/domain/definitions/period-contains-date.definition"
 import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
 import { fingerprintOrganizationUnitCommand } from "@open-base/core/company/organization/domain/definitions/fingerprint-organization-unit-command.definition"
 import { resolveCompanyBusinessDate } from "@open-base/core/company/workforce/domain/definitions/resolve-company-business-date.definition"

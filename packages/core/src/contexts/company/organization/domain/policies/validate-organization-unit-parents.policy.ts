@@ -1,4 +1,4 @@
-import { periodsContainPeriod } from "@open-base/core/company/workforce/domain/definitions/periods-contain-period.definition"
+import { periodsContainPeriod } from "@open-base/core/lib/period/periods-contain-period"
 import { OrganizationInvariantViolationValue } from "@open-base/core/company/organization/domain/values/organization-invariant-violation.value"
 import type { OrganizationInvariantViolation } from "@open-base/core/company/organization/domain/definitions/organization-invariant.definition"
 import type { OrganizationUnitPeriod } from "@open-base/core/company/organization/domain/definitions/organization-unit.definition"

@@ -1,3 +1,4 @@
+import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import type { OrganizationRelation } from "@open-base/core/company/organization/domain/definitions/organization-relation.definition"
 import { hasManagementCycle } from "@open-base/core/company/organization/domain/definitions/has-management-cycle.definition"
@@ -95,7 +96,7 @@ export class CompanyReportingRelationTimelineValue {
   private hasCycleAt(date: string, relations: ReadonlyArray<OrganizationRelation>): boolean {
     const managersByEmployee = new Map<string, string[]>()
     for (const relation of relations) {
-      if (relation.startsOn <= date && (relation.endsOn === null || date < relation.endsOn)) {
+      if (periodContainsDate(relation, date)) {
         const managers = managersByEmployee.get(relation.employeeId) ?? []
         managers.push(relation.managerEmployeeId)
         managersByEmployee.set(relation.employeeId, managers)

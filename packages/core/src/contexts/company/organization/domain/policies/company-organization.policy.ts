@@ -1,6 +1,6 @@
 import type { ReferencePeriod } from "@open-base/core/company/revision/domain/definitions/reference-period.definition"
 import { projectOrganizationUnit } from "@open-base/core/company/organization/domain/policies/project-organization-unit.policy"
-import { periodsContainPeriod } from "@open-base/core/company/workforce/domain/definitions/periods-contain-period.definition"
+import { periodsContainPeriod } from "@open-base/core/lib/period/periods-contain-period"
 import { CompanyReportingRelationTimelineValue } from "@open-base/core/company/organization/domain/values/company-reporting-relation-timeline.value"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"

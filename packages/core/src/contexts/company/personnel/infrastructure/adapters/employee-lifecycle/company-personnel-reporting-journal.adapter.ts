@@ -10,7 +10,7 @@ import { CompanyPersonnelReportingChangeValue } from "@open-base/core/company/or
 import { CompanyReportingEmploymentChangeValue } from "@open-base/core/company/organization/domain/values/company-reporting-employment-change.value"
 import { CompanyReportingRelationTimelineValue } from "@open-base/core/company/organization/domain/values/company-reporting-relation-timeline.value"
 import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
-import { periodsContainPeriod } from "@open-base/core/company/workforce/domain/definitions/periods-contain-period.definition"
+import { periodsContainPeriod } from "@open-base/core/lib/period/periods-contain-period"
 import {
   CompanyConflictError,
   CompanyOperationError,

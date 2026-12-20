@@ -1,10 +1,10 @@
-import { periodsContainPeriod } from "@open-base/core/company/workforce/domain/definitions/periods-contain-period.definition"
+import { periodsOverlap } from "@open-base/core/lib/period/half-open-period"
+import { periodsContainPeriod } from "@open-base/core/lib/period/periods-contain-period"
 import { activeWorkforcePeriods } from "@open-base/core/company/workforce/domain/policies/active-workforce-periods.policy"
 import { WorkforceInvariantViolationValue } from "@open-base/core/company/organization/domain/values/workforce-invariant-violation.value"
 import { isOrgResponsibilityType } from "@open-base/core/company/workforce/domain/definitions/is-org-responsibility-type.definition"
 import type { OrganizationUnitPeriod } from "@open-base/core/company/organization/domain/definitions/organization-unit.definition"
 import { workforcePeriodContainsPeriod } from "@open-base/core/company/workforce/domain/policies/workforce-period-contains-period.policy"
-import { workforcePeriodsOverlap } from "@open-base/core/company/workforce/domain/policies/workforce-periods-overlap.policy"
 import type { WorkforceInvariantViolation } from "@open-base/core/company/organization/domain/definitions/workforce-invariant.definition"
 import type { WorkforceLifecycleSchedule } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
 
@@ -72,7 +72,7 @@ export function validateWorkforceResponsibilities(
           candidate.employeeId === responsibility.employeeId &&
           candidate.organizationUnitId === responsibility.organizationUnitId &&
           candidate.responsibilityType === responsibility.responsibilityType &&
-          workforcePeriodsOverlap(candidate, responsibility),
+          periodsOverlap(candidate, responsibility),
       )
     ) {
       return new WorkforceInvariantViolationValue(

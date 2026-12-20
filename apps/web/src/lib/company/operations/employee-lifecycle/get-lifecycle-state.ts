@@ -1,7 +1,7 @@
+import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
 import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
 import { ReadWorkforceState } from "@open-base/core/company/organization/lib/workforce/read-workforce-state"
 import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
-import { periodContainsDate } from "@open-base/core/company/kernel/domain/definitions/period-contains-date.definition"
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/definitions/calendar-date.definition"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 import { EmployeeLifecycleReadAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/employee-lifecycle-read.adapter"

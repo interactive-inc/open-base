@@ -1,11 +1,10 @@
 import { describe, expect, test } from "vitest"
-import { periodsContainPeriod } from "@open-base/core/company/workforce/domain/definitions/periods-contain-period.definition"
-import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
+import { periodsContainPeriod } from "@open-base/core/lib/period/periods-contain-period"
 
 function period(startsOn: string, endsOn: string | null) {
   return {
-    startsOn: restoreCalendarDate(startsOn),
-    endsOn: endsOn === null ? null : restoreCalendarDate(endsOn),
+    startsOn,
+    endsOn,
   }
 }
 describe("連続した期間による包含", () => {

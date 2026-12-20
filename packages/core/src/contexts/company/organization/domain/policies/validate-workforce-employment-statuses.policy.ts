@@ -1,8 +1,8 @@
+import { periodsHaveOverlap } from "@open-base/core/lib/period/half-open-period"
 import { activeWorkforcePeriods } from "@open-base/core/company/workforce/domain/policies/active-workforce-periods.policy"
 import { WorkforceInvariantViolationValue } from "@open-base/core/company/organization/domain/values/workforce-invariant-violation.value"
 import { findWorkforceEmployment } from "@open-base/core/company/workforce/domain/policies/find-workforce-employment.policy"
 import { workforcePeriodContainsPeriod } from "@open-base/core/company/workforce/domain/policies/workforce-period-contains-period.policy"
-import { workforcePeriodsHaveOverlap } from "@open-base/core/company/workforce/domain/policies/workforce-periods-have-overlap.policy"
 import type { WorkforceInvariantViolation } from "@open-base/core/company/organization/domain/definitions/workforce-invariant.definition"
 import type { WorkforceLifecycleSchedule } from "@open-base/core/company/workforce/domain/definitions/workforce-schedule.definition"
 
@@ -10,7 +10,7 @@ export function validateWorkforceEmploymentStatuses(
   schedule: WorkforceLifecycleSchedule,
 ): WorkforceInvariantViolation | null {
   const employments = activeWorkforcePeriods(schedule.employments)
-  if (workforcePeriodsHaveOverlap(employments)) {
+  if (periodsHaveOverlap(employments)) {
     return new WorkforceInvariantViolationValue("employment_overlap", "employment periods overlap")
   }
 

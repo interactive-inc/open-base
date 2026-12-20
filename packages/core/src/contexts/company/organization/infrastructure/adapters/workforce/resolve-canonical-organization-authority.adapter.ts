@@ -1,3 +1,4 @@
+import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
 import { CompanyReportingRelationsReadAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/company-reporting-relations-read.adapter"
 import { CanonicalOrganizationAuthorityEvidenceAdapter } from "@open-base/core/company/organization/infrastructure/adapters/workforce/canonical-organization-authority-evidence.adapter"
 import { ResolveOrganizationAuthority } from "@open-base/core/company/organization/lib/workforce/resolve-organization-authority"
@@ -7,7 +8,6 @@ import type {
   OrganizationalAuthorityCriterion as ProcedureCriterion,
 } from "@open-base/core/company/organization/domain/definitions/organizational-authority-candidate.definition"
 import type { OrganizationalAuthorityCriterion } from "@open-base/core/company/organization/domain/definitions/organizational-authority.definition"
-import { periodContainsDate } from "@open-base/core/company/kernel/domain/definitions/period-contains-date.definition"
 import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
 import { restoreOrgResponsibilityType } from "@open-base/core/company/workforce/domain/definitions/restore-org-responsibility-type.definition"
 import type {

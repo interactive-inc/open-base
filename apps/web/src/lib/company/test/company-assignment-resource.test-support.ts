@@ -1,3 +1,4 @@
+import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
 import { expect } from "vitest"
 import { Hono } from "hono"
 import { hc } from "hono/client"
@@ -253,12 +254,7 @@ export async function createCompanyAssignmentResourceTestContext(
     const periods =
       snapshot.schedules
         .find((schedule) => schedule.employee.id === employeeId)
-        ?.assignments.filter(
-          (period) =>
-            !period.isVoid &&
-            period.startsOn <= date &&
-            (period.endsOn === null || date < period.endsOn),
-        ) ?? []
+        ?.assignments.filter((period) => !period.isVoid && periodContainsDate(period, date)) ?? []
     return {
       published: (await publicAssignments(date)).map(
         (resource) => resource.readNullableText("positionTitle") ?? null,

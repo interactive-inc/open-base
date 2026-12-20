@@ -1,4 +1,4 @@
-import { periodContainsDate } from "@open-base/core/company/kernel/domain/definitions/period-contains-date.definition"
+import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
 import { zOrganizationChangeOperationId } from "@open-base/core/company/kernel/domain/definitions/workforce-id-validation.definition"
 import type { CompanyContext } from "@open-base/core/company/workforce/configuration/company-context"
 import { fingerprintOrganizationUnitCommand } from "@open-base/core/company/organization/domain/definitions/fingerprint-organization-unit-command.definition"

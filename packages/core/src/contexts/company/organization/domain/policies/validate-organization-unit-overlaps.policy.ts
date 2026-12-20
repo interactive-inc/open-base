@@ -1,14 +1,14 @@
+import { periodsOverlap } from "@open-base/core/lib/period/half-open-period"
 import { OrganizationInvariantViolationValue } from "@open-base/core/company/organization/domain/values/organization-invariant-violation.value"
 import type { OrganizationInvariantViolation } from "@open-base/core/company/organization/domain/definitions/organization-invariant.definition"
 import type { OrganizationUnitPeriod } from "@open-base/core/company/organization/domain/definitions/organization-unit.definition"
-import { workforcePeriodsOverlap } from "@open-base/core/company/workforce/domain/policies/workforce-periods-overlap.policy"
 
 export function validateOrganizationUnitOverlaps(
   periods: ReadonlyArray<OrganizationUnitPeriod>,
 ): OrganizationInvariantViolation | null {
   for (const [index, left] of periods.entries()) {
     for (const right of periods.slice(index + 1)) {
-      if (!workforcePeriodsOverlap(left, right)) continue
+      if (!periodsOverlap(left, right)) continue
       if (left.organizationUnitId === right.organizationUnitId) {
         return new OrganizationInvariantViolationValue(
           "organization_unit_overlap",

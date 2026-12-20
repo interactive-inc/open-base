@@ -1,3 +1,4 @@
+import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
 import { OrganizationalAuthorityError } from "@open-base/core/company/organization/domain/errors"
 import { isCanonicalWorkforcePeriod } from "@open-base/core/company/workforce/domain/definitions/is-canonical-workforce-period.definition"
 import { isOrgResponsibilityType } from "@open-base/core/company/workforce/domain/definitions/is-org-responsibility-type.definition"
@@ -6,7 +7,6 @@ import { listWorkforceStateAssignments } from "@open-base/core/company/workforce
 import type { OrganizationalAuthorityProjection } from "@open-base/core/company/organization/domain/definitions/organizational-authority.definition"
 import { hasManagementCycle } from "@open-base/core/company/organization/domain/definitions/has-management-cycle.definition"
 import { isCalendarDate } from "@open-base/core/company/kernel/domain/definitions/is-calendar-date.definition"
-import { periodContainsDate } from "@open-base/core/company/kernel/domain/definitions/period-contains-date.definition"
 import type { WorkforceStateAt } from "@open-base/core/company/workforce/domain/policies/resolve-workforce-state.policy"
 import type { EmployeeId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
 

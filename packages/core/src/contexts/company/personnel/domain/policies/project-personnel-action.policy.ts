@@ -1,10 +1,10 @@
+import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
 import type {
   LifecycleDepartmentReference,
   LifecycleEmployeeReference,
 } from "@open-base/core/company/organization/domain/definitions/lifecycle-references.definition"
 import { toWorkforceResponsibilityType } from "@open-base/core/company/workforce/domain/definitions/to-workforce-responsibility-type.definition"
 import { applyLifecycleMutations } from "@open-base/core/company/personnel/domain/policies/apply-lifecycle-mutations.policy"
-import { containsDate } from "@open-base/core/company/kernel/domain/definitions/contains-date.definition"
 import type {
   EmployeeStatusPeriod,
   EmploymentPeriod,
@@ -188,7 +188,8 @@ function employmentAt(
 ): EmploymentPeriod | CompanyOperationError {
   return (
     context.schedule.employments.find(
-      (period) => period.employeeId === context.command.employeeId && containsDate(period, date),
+      (period) =>
+        period.employeeId === context.command.employeeId && periodContainsDate(period, date),
     ) ?? transitionError("対象日に有効な雇用期間がありません")
   )
 }
@@ -205,7 +206,7 @@ function assignmentAt(
         period.employeeId === context.command.employeeId &&
         period.organizationUnitId === organizationUnitId &&
         period.assignmentType === assignmentType &&
-        containsDate(period, date),
+        periodContainsDate(period, date),
     ) ?? transitionError("対象日に有効な所属期間がありません")
   )
 }
@@ -362,7 +363,7 @@ function projectAssignmentStart(
           (period) =>
             period.employeeId === context.command.employeeId &&
             period.assignmentType === "primary" &&
-            containsDate(period, input.eventOn),
+            periodContainsDate(period, input.eventOn),
         )
       : undefined
 
@@ -501,7 +502,7 @@ function projectStatusChange(
 
   const current = context.schedule.statuses.find(
     (period) =>
-      period.employeeId === context.command.employeeId && containsDate(period, input.eventOn),
+      period.employeeId === context.command.employeeId && periodContainsDate(period, input.eventOn),
   )
   const requiredStatus = input.kind === "leave_started" ? "active" : "leave"
   const nextStatus = input.kind === "leave_started" ? "leave" : "active"
@@ -564,7 +565,7 @@ function projectResponsibility(
         period.employeeId === context.command.employeeId &&
         toWorkforceResponsibilityType(period.responsibilityType) === "MANAGER" &&
         period.organizationUnitId === departmentReference.organizationUnitId &&
-        containsDate(period, input.eventOn),
+        periodContainsDate(period, input.eventOn),
     )
 
     if (current === undefined) {

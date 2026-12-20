@@ -1,3 +1,4 @@
+import { periodContainsDate } from "@open-base/core/lib/period/half-open-period"
 import {
   ResourceRevisionValue,
   type CompanyJsonObject,
@@ -109,13 +110,8 @@ export class CompanyEmploymentJournalChangeValue {
         )[0]
       const attributes =
         current?.attributes ?? currentHistory[0]?.attributes ?? props.initialAttributes
-      const containsEmployment =
-        !employment.isVoid &&
-        employment.startsOn <= date &&
-        (employment.endsOn === null || date < employment.endsOn)
-      const currentStatuses = statuses.filter(
-        (period) => period.startsOn <= date && (period.endsOn === null || date < period.endsOn),
-      )
+      const containsEmployment = !employment.isVoid && periodContainsDate(employment, date)
+      const currentStatuses = statuses.filter((period) => periodContainsDate(period, date))
       if (containsEmployment && currentStatuses.length !== 1)
         return new CompanyResourceValidationError("invalid_period")
       const isVoid = employment.isVoid || date < employment.startsOn
