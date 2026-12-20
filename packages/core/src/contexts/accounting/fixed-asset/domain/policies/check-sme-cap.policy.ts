@@ -1,0 +1,28 @@
+import type { FixedAssetRule } from "@open-base/core/accounting/fixed-asset/domain/policies/resolve-fixed-asset-rule.policy"
+import {
+  fiscalYearRange,
+  type FiscalYear,
+} from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-month.value"
+
+/** 特例の事業年度ごとの上限。事業年度が1年未満なら月割りにし、1円未満を切り捨てる。 */
+export function smeCapOf(annualCapYen: number, year: FiscalYear) {
+  const range = fiscalYearRange(year)
+  if (!range) return 0
+  return Math.floor((annualCapYen * range.months) / 12)
+}
+
+/**
+ * 中小企業者等の特例で一度に損金にする取得価額の合計が、事業年度の上限を超えないか。`used` はその事業年度に
+ * 記録した合計、`adding` はこれから記録する合計。超えるなら失敗を返し、どの資産を特例から外すかは導入先が決める。
+ */
+export function checkSmeCap(
+  rule: Pick<FixedAssetRule, "sme_annual_cap_yen">,
+  year: FiscalYear,
+  used: number,
+  adding: number,
+) {
+  if (rule.sme_annual_cap_yen === null) return "fixed_asset_rule_unavailable" as const
+  return used + adding > smeCapOf(rule.sme_annual_cap_yen, year)
+    ? ("fixed_asset_sme_cap_exceeded" as const)
+    : null
+}

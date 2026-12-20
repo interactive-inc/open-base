@@ -70,6 +70,14 @@ export type Bindings = {
   JOURNAL_APPROVAL_PROCEDURE?: string
   // 予算の確定を判断する申請の手続き（`<key>@<revision>`）。未設定なら確定しない。
   BUDGET_APPROVAL_PROCEDURE?: string
+  // 固定資産の登録、訂正、除却と売却を判断する申請の手続き（`<key>@<revision>`）。未設定なら承認の要る版を記録しない。
+  FIXED_ASSET_APPROVAL_PROCEDURE?: string
+  // 登録と訂正に承認を求める取得価額の基準（円の整数。例: "1000000"）。未設定なら0円で、すべての登録に承認を求める。
+  FIXED_ASSET_APPROVAL_THRESHOLD_YEN?: string
+  // 償却と除却から仕訳の下書きを作るときの勘定科目
+  // （例: "depreciation=650,accumulated=169,asset=160,proceeds=100,gain=710,loss=750"）。
+  // 未設定なら下書きを作らない。`journal` の機能が無効でも作らない。
+  FIXED_ASSET_JOURNAL_ACCOUNTS?: string
   // 規程と労使協定の版の確定を判断する申請の手続き（`<key>@<revision>`）。未設定なら確定しない。
   REGULATION_APPROVAL_PROCEDURE?: string
   // 請求書の交付と取消を判断する申請の手続き（`<key>@<revision>`）。未設定なら交付も取消もしない。

@@ -73,6 +73,11 @@ import {
 } from "@open-base/core/database/schema/accounting/journal/journals"
 import { budgetRevisions } from "@open-base/core/database/schema/accounting/budget/budgets"
 import {
+  fixedAssetDepreciations,
+  fixedAssetRevisions,
+  fixedAssetRunRevisions,
+} from "@open-base/core/database/schema/accounting/fixed-asset/fixed-assets"
+import {
   regulationAcknowledgments,
   regulationEvents,
   regulationRevisions,
@@ -308,6 +313,9 @@ export const schema = {
   journalPostings,
   journalLines,
   budgetRevisions,
+  fixedAssetRevisions,
+  fixedAssetRunRevisions,
+  fixedAssetDepreciations,
   regulationRevisions,
   regulationEvents,
   regulationAcknowledgments,

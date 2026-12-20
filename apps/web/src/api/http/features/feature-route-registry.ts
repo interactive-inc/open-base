@@ -34,6 +34,7 @@ export const optInAppRoutePrefixes: Readonly<Record<string, ReadonlyArray<string
   tax: ["/accounting/taxes"],
   journal: ["/accounting/journals"],
   budget: ["/accounting/budgets"],
+  "fixed-asset": ["/accounting/fixed-assets"],
   regulation: ["/governance/regulations"],
   invoice: ["/accounting/invoices"],
   expense: ["/accounting/expenses"],
@@ -57,6 +58,7 @@ export const featurePrerequisites: Readonly<Record<string, ReadonlyArray<string>
   invoice: ["counterparty", "tax"],
   expense: ["tax"],
   budget: ["journal"],
+  "fixed-asset": ["journal"],
   booking: ["equipment"],
   plan: ["project"],
 }

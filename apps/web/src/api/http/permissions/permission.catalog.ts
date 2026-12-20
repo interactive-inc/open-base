@@ -27,6 +27,7 @@ import { PURCHASE_PERMISSION_ENTRIES } from "@open-base/core/commerce/purchase/d
 import { TAX_PERMISSION_ENTRIES } from "@open-base/core/accounting/tax/domain/catalogs/tax-permission.catalog"
 import { JOURNAL_PERMISSION_ENTRIES } from "@open-base/core/accounting/journal/domain/catalogs/journal-permission.catalog"
 import { BUDGET_PERMISSION_ENTRIES } from "@open-base/core/accounting/budget/domain/catalogs/budget-permission.catalog"
+import { FIXED_ASSET_PERMISSION_ENTRIES } from "@open-base/core/accounting/fixed-asset/domain/catalogs/fixed-asset-permission.catalog"
 import { REGULATION_PERMISSION_ENTRIES } from "@open-base/core/governance/regulation/domain/catalogs/regulation-permission.catalog"
 import { INVOICE_PERMISSION_ENTRIES } from "@open-base/core/accounting/invoice/domain/catalogs/invoice-permission.catalog"
 import { EXPENSE_PERMISSION_ENTRIES } from "@open-base/core/accounting/expense/domain/catalogs/expense-permission.catalog"
@@ -88,6 +89,7 @@ export const PERMISSION_CATALOG = [
   ...TAX_PERMISSION_ENTRIES,
   ...JOURNAL_PERMISSION_ENTRIES,
   ...BUDGET_PERMISSION_ENTRIES,
+  ...FIXED_ASSET_PERMISSION_ENTRIES,
   ...REGULATION_PERMISSION_ENTRIES,
   ...INVOICE_PERMISSION_ENTRIES,
   ...EXPENSE_PERMISSION_ENTRIES,

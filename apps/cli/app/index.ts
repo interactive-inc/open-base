@@ -8,6 +8,7 @@ import recruitmentHandler from "@/app/recruitment/route"
 import taxHandler from "@/app/tax/route"
 import journalHandler from "@/app/journal/route"
 import budgetHandler from "@/app/budget/route"
+import fixedAssetHandler from "@/app/fixed-asset/route"
 import regulationHandler from "@/app/regulation/route"
 import invoiceHandler from "@/app/invoice/route"
 import expenseHandler from "@/app/expense/route"
@@ -180,6 +181,7 @@ routes.post("/recruitment/:resource?/:operation?", ...recruitmentHandler)
 routes.post("/tax/:resource?/:operation?", ...taxHandler)
 routes.post("/journal/:resource?/:operation?", ...journalHandler)
 routes.post("/budget/:operation?", ...budgetHandler)
+routes.post("/fixed-asset/:resource?/:operation?", ...fixedAssetHandler)
 routes.post("/regulation/:operation?", ...regulationHandler)
 routes.post("/invoice/:resource?/:operation?", ...invoiceHandler)
 routes.post("/expense/:operation?", ...expenseHandler)

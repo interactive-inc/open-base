@@ -17,6 +17,8 @@ export async function employedApiFixture(
     | "INVOICE_JOURNAL_ACCOUNTS"
     | "EXPENSE_JOURNAL_ACCOUNTS"
     | "EXPENSE_TAX_PERIOD_START"
+    | "FIXED_ASSET_APPROVAL_THRESHOLD_YEN"
+    | "FIXED_ASSET_JOURNAL_ACCOUNTS"
   > = {},
 ) {
   const db = await createLocalD1Database()
@@ -58,6 +60,7 @@ export async function employedApiFixture(
         RECRUITMENT_OFFER_PROCEDURE: procedure,
         JOURNAL_APPROVAL_PROCEDURE: procedure,
         BUDGET_APPROVAL_PROCEDURE: procedure,
+        FIXED_ASSET_APPROVAL_PROCEDURE: procedure,
         REGULATION_APPROVAL_PROCEDURE: procedure,
         INVOICE_APPROVAL_PROCEDURE: procedure,
         EXPENSE_APPROVAL_PROCEDURE: procedure,

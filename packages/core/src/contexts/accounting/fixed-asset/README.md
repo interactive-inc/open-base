@@ -1,0 +1,38 @@
+# 固定資産と償却
+
+会計上の固定資産の台帳、期間の償却の記録、除却と売却を所有する。仕訳の正本は仕訳と帳簿にあり、ここでは下書きの材料だけを作る。税務上の判断（耐用年数、処理の区分、特例を使うか）は導入先が行う。
+
+## 版と記録
+
+- `fixed_asset_revisions` に資産の版を追記する。登録の下書き（drafted）、登録（registered）、訂正の申請（correction_requested）と訂正（corrected）、除却と売却の申請（disposal_requested）と記録（disposed）、申請の取り下げ（withdrawn）を `change` で区別し、状態（`status`）、承認を待つ申請（`pending`）、最後に申請か直接の記録をした人（`requested_by`）、今の内容を有効にした版（`basis`）、当てた規則の版（`rule_version`）、備忘価額（`residual_yen`）、除却の結果（`disposal_result`）をドメインが導いて版に持つ。
+- `fixed_asset_run_revisions` に期間の償却の記録を一度だけの版で追記する。資産ごとの行、合計、仕訳の下書きの日付と識別子、上限を超えて残った資産があるかを持つ。
+- `fixed_asset_depreciations` は償却の記録と除却の記録の版からtriggerが導く。資産と月が主キーで、前の記録の次の月から始まり、償却累計額が前の記録に足した額と一致し、資産の最新の版が使用中であることをtriggerが確かめる。直接は書かない。
+- 状態の遷移、内容の固定、償却を記録した後の取得日、供用の日、方法、期首の状態の固定は、ドメインとtriggerの両方で確かめる。更新と削除もtriggerが拒否する。
+
+## 規則の版と計算
+
+- `domain/catalogs/fixed-asset-rule.catalog.ts` が、少額の資産と一括償却資産の上限、中小企業者等の特例の上限と期限、定額法と200%定率法の備忘価額と率を、施行日と終わりの日、根拠、出典、確認日を持つ版で持つ。取得日で版を選び、期限を過ぎて次の版が無ければ当てない。`confirmed` が false の版は条文で確かめていない。
+- 耐用年数の表は持たない。利用者が判定した年数を受け取り、定額法の率は耐用年数から導き、200%定率法は表に持つ2年から20年の率だけを当てる。
+- `domain/policies/compute-depreciation.policy.ts` がデータベースを使わずに計算する。事業年度は仕訳と帳簿の年度と同じく月の初日から月の末日までの1か月から12か月で、供用した年度は月割り、年度の中では月の数で按分した累計から記録した額を引く。1円未満は切り捨て、金額はBigIntで計算する。
+- 一括償却資産は除却しても3年の損金の算入を続け、売却額を益にする。少額の資産と特例の資産は供用の月に全額を損金にする。特例の事業年度の上限は、記録済みの合計と合わせて保存の時の合計でも確かめる。
+
+## 承認
+
+ドメインが申請の本文（`domain/fixed-asset-approval.ts`）を作り、Webが取得したSystemの申請と判断で、申請の版を記録した人以外の承認を確かめる。取得価額が基準以上の登録、償却の計算に依る項目を変える訂正で前か後の取得価額が基準以上のもの、すべての除却と売却が対象。承認を取得する処理と基準の設定は合成側（`apps/web/src/api/http/prepare-fixed-asset-actor.ts`）が持つ。手続きは `FIXED_ASSET_APPROVAL_PROCEDURE`、基準は `FIXED_ASSET_APPROVAL_THRESHOLD_YEN`。
+
+## 他のcontextとの連携
+
+業務context同士は直接依存しないため、仕訳と帳簿とCompanyへの依存は合成側が持つ。applicationは `FixedAssetPreparation` と `FixedAssetRunPreparation` で受け取る。
+
+- 締めた期間は `accounting/journal` の `interface/queries/read-journal-date-closure` で読み、締めていなければ返す文を保存と同じバッチに並べる。
+- 仕訳の下書きは役割（減価償却費、減価償却累計額、資産、売却額、益、損）ごとの行を作り、合成側（`apps/web/src/api/http/prepare-fixed-asset-journal.ts`）が `FIXED_ASSET_JOURNAL_ACCOUNTS` の勘定科目に置き換えて `open-journal-drafts` に渡す。
+- 組織の単位はCompanyの `open-organization-units` で今日あることを確かめる。
+
+## 読み取り
+
+- 償却の記録と予定は `application/read-fixed-asset-schedule.ts`。予定は保存しない。
+- 償却資産の申告の材料は `application/read-property-tax-assets.ts`。1月1日に持っていた資産を所在の市町村ごとに並べ、評価額の計算と申告はしない。
+
+## 検証
+
+規則の版、償却の計算、版の遷移と承認、期間の償却の行は `domain` の隣の単体試験、確かめる順序と並べる文は `application` の型付きの偽物で、権限、承認、冪等性、締めた期間、仕訳の下書き、triggerは `apps/web/src/routes/accounting.fixed-assets.d1.test.ts` でローカルD1に対して確かめる。

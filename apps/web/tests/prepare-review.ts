@@ -18,6 +18,7 @@ export async function prepareReview(
     | "invoice_review"
     | "expense_review"
     | "budget_review"
+    | "fixed_asset_review"
     | "regulation_review",
 ) {
   const employees = await new RevisionFixture({ database: fixture.database }).findMany({
@@ -95,35 +96,42 @@ export async function prepareReview(
                         "budget_record_revision",
                         "budget_terms",
                       ]
-                    : key === "regulation_review"
+                    : key === "fixed_asset_review"
                       ? [
-                          "regulation_action",
-                          "regulation_record_id",
-                          "regulation_record_revision",
-                          "regulation_terms",
+                          "fixed_asset_action",
+                          "fixed_asset_record_id",
+                          "fixed_asset_record_revision",
+                          "fixed_asset_terms",
                         ]
-                      : key === "expense_review"
+                      : key === "regulation_review"
                         ? [
-                            "expense_action",
-                            "expense_record_id",
-                            "expense_record_revision",
-                            "expense_terms",
+                            "regulation_action",
+                            "regulation_record_id",
+                            "regulation_record_revision",
+                            "regulation_terms",
                           ]
-                        : key === "purchase_review"
+                        : key === "expense_review"
                           ? [
-                              "purchase_id",
-                              "purchase_revision",
-                              "purchase_terms",
-                              "total_minor",
-                              "currency",
+                              "expense_action",
+                              "expense_record_id",
+                              "expense_record_revision",
+                              "expense_terms",
                             ]
-                          : [
-                              "quotation_id",
-                              "quotation_revision",
-                              "quotation_terms",
-                              "total_minor",
-                              "currency",
-                            ]
+                          : key === "purchase_review"
+                            ? [
+                                "purchase_id",
+                                "purchase_revision",
+                                "purchase_terms",
+                                "total_minor",
+                                "currency",
+                              ]
+                            : [
+                                "quotation_id",
+                                "quotation_revision",
+                                "quotation_terms",
+                                "total_minor",
+                                "currency",
+                              ]
             ).map((id) => ({
               id,
               type: [
@@ -134,6 +142,7 @@ export async function prepareReview(
                 "invoice_record_revision",
                 "expense_record_revision",
                 "budget_record_revision",
+                "fixed_asset_record_revision",
                 "regulation_record_revision",
                 "total_minor",
               ].includes(id)

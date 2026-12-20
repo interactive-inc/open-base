@@ -114,6 +114,20 @@ export const operationRiskCatalog = {
       { match: { "change.type": ["reimbursed"] }, level: "high" },
     ],
   },
+  "GET /accounting/fixed-assets": { feature: "fixed-assets", level: "medium" },
+  "POST /accounting/fixed-assets": {
+    feature: "fixed-assets",
+    level: "medium",
+    variants: [
+      { match: { "change.type": ["registered", "corrected"] }, level: "high", approval: true },
+      { match: { "change.type": ["disposal_requested"] }, level: "high" },
+      { match: { "change.type": ["disposed"] }, level: "high", approval: true },
+    ],
+  },
+  "GET /accounting/fixed-assets/:asset/schedule": { feature: "fixed-assets", level: "medium" },
+  "GET /accounting/fixed-assets/property-tax": { feature: "fixed-assets", level: "medium" },
+  "GET /accounting/fixed-assets/runs": { feature: "fixed-assets", level: "medium" },
+  "POST /accounting/fixed-assets/runs": { feature: "fixed-assets", level: "high" },
   "GET /accounting/invoices": { feature: "invoicing", level: "medium" },
   "POST /accounting/invoices": {
     feature: "invoicing",
