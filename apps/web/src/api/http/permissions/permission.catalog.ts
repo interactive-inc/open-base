@@ -33,6 +33,7 @@ import { BUDGET_PERMISSION_ENTRIES } from "@open-base/core/accounting/budget/dom
 import { FIXED_ASSET_PERMISSION_ENTRIES } from "@open-base/core/accounting/fixed-asset/domain/catalogs/fixed-asset-permission.catalog"
 import { REGULATION_PERMISSION_ENTRIES } from "@open-base/core/governance/regulation/domain/catalogs/regulation-permission.catalog"
 import { INQUIRY_PERMISSION_ENTRIES } from "@open-base/core/support/inquiry/domain/catalogs/inquiry-permission.catalog"
+import { PRIVACY_PERMISSION_ENTRIES } from "@open-base/core/compliance/privacy/domain/catalogs/privacy-permission.catalog"
 import { INVOICE_PERMISSION_ENTRIES } from "@open-base/core/accounting/invoice/domain/catalogs/invoice-permission.catalog"
 import { EXPENSE_PERMISSION_ENTRIES } from "@open-base/core/accounting/expense/domain/catalogs/expense-permission.catalog"
 import { QUOTATION_PERMISSION_ENTRIES } from "@open-base/core/commerce/quotation/domain/catalogs/quotation-permission.catalog"
@@ -99,6 +100,7 @@ export const PERMISSION_CATALOG = [
   ...FIXED_ASSET_PERMISSION_ENTRIES,
   ...REGULATION_PERMISSION_ENTRIES,
   ...INQUIRY_PERMISSION_ENTRIES,
+  ...PRIVACY_PERMISSION_ENTRIES,
   ...INVOICE_PERMISSION_ENTRIES,
   ...EXPENSE_PERMISSION_ENTRIES,
   ...QUOTATION_PERMISSION_ENTRIES,

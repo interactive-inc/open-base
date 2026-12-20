@@ -85,6 +85,9 @@ export type Bindings = {
   // カスタマーハラスメントの事案を引き上げる先のロールのキー（例: "custom:harassment-desk"）。
   // ロールは `inquiry:escalated:read` を持つ必要がある。未設定なら引き上げない。
   INQUIRY_HARASSMENT_ROLE?: string
+  // 個人情報の請求に応じない部分を含めて終える案（拒否と一部の対応）を判断する申請の手続き（`<key>@<revision>`）。
+  // 未設定なら拒否も一部の対応も記録しない。
+  PRIVACY_REQUEST_APPROVAL_PROCEDURE?: string
   // 請求書の交付と取消を判断する申請の手続き（`<key>@<revision>`）。未設定なら交付も取消もしない。
   INVOICE_APPROVAL_PROCEDURE?: string
   // 請求と入金から仕訳の下書きを作るときの勘定科目（例: "receivable=130,revenue=400,tax=240,cash=100"）。

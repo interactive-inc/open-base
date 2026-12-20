@@ -454,6 +454,42 @@ export const operationRiskCatalog = {
   },
   "GET /support/inquiries/:inquiry/links": { feature: "inquiries", level: "medium" },
   "POST /support/inquiries/:inquiry/links": { feature: "inquiries", level: "medium" },
+  "GET /compliance/privacy-notices": { feature: "privacy-requests", level: "medium" },
+  "POST /compliance/privacy-notices": { feature: "privacy-requests", level: "medium" },
+  "GET /compliance/privacy-provisions": { feature: "privacy-requests", level: "high" },
+  "POST /compliance/privacy-provisions": { feature: "privacy-requests", level: "medium" },
+  "GET /compliance/privacy-requests": { feature: "privacy-requests", level: "medium" },
+  "POST /compliance/privacy-requests": {
+    feature: "privacy-requests",
+    level: "medium",
+    variants: [
+      { match: { status: ["refused", "partially_responded"] }, level: "high", approval: true },
+    ],
+  },
+  "GET /compliance/privacy-requests/:privacyRequest/actions": {
+    feature: "privacy-requests",
+    level: "medium",
+  },
+  "POST /compliance/privacy-requests/:privacyRequest/actions": {
+    feature: "privacy-requests",
+    level: "medium",
+  },
+  "POST /compliance/privacy-requests/:privacyRequest/disclosures": {
+    feature: "privacy-requests",
+    level: "high",
+  },
+  "POST /compliance/privacy-requests/:privacyRequest/erasures": {
+    feature: "privacy-requests",
+    level: "high",
+  },
+  "GET /compliance/privacy-requests/:privacyRequest/verifications": {
+    feature: "privacy-requests",
+    level: "medium",
+  },
+  "POST /compliance/privacy-requests/:privacyRequest/verifications": {
+    feature: "privacy-requests",
+    level: "medium",
+  },
   "GET /system/accounts": { feature: "identity", level: "medium" },
   "POST /system/accounts": { feature: "identity", level: "critical" },
   "GET /system/accounts/:accountId": { feature: "identity", level: "medium" },

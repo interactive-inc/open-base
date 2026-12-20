@@ -6,6 +6,64 @@ import { createCompanyProcedureDecisionPolicy } from "@open-base/core/company/or
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
 import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
 
+/** 承認に回す本文の項目。版の項目と金額は数で、それ以外は文字で受け取る。 */
+const fieldsOf = {
+  quotation_review: [
+    "quotation_id",
+    "quotation_revision",
+    "quotation_terms",
+    "total_minor",
+    "currency",
+  ],
+  purchase_review: [
+    "purchase_id",
+    "purchase_revision",
+    "purchase_terms",
+    "total_minor",
+    "currency",
+  ],
+  offer_review: ["application_id", "application_revision", "offer_terms"],
+  journal_review: [
+    "journal_action",
+    "journal_record_id",
+    "journal_record_revision",
+    "journal_terms",
+  ],
+  invoice_review: [
+    "invoice_action",
+    "invoice_record_id",
+    "invoice_record_revision",
+    "invoice_terms",
+  ],
+  expense_review: [
+    "expense_action",
+    "expense_record_id",
+    "expense_record_revision",
+    "expense_terms",
+  ],
+  budget_review: ["budget_action", "budget_record_id", "budget_record_revision", "budget_terms"],
+  fixed_asset_review: [
+    "fixed_asset_action",
+    "fixed_asset_record_id",
+    "fixed_asset_record_revision",
+    "fixed_asset_terms",
+  ],
+  regulation_review: [
+    "regulation_action",
+    "regulation_record_id",
+    "regulation_record_revision",
+    "regulation_terms",
+  ],
+  privacy_review: [
+    "privacy_action",
+    "privacy_record_id",
+    "privacy_record_revision",
+    "privacy_terms",
+  ],
+  // 個人データの消去の申請は、Systemが固定した本文を使い、入力の項目を持たない。
+  privacy_erasure: [],
+} as const
+
 export async function prepareReview(
   fixture: Awaited<ReturnType<typeof employedApiFixture>>["fixture"],
   call: Awaited<ReturnType<typeof employedApiFixture>>["call"],
@@ -19,7 +77,9 @@ export async function prepareReview(
     | "expense_review"
     | "budget_review"
     | "fixed_asset_review"
-    | "regulation_review",
+    | "regulation_review"
+    | "privacy_review"
+    | "privacy_erasure",
 ) {
   const employees = await new RevisionFixture({ database: fixture.database }).findMany({
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
@@ -73,86 +133,14 @@ export async function prepareReview(
       fields:
         key === "attendance_review"
           ? [{ id: "attendance_record", type: "text", required: true }]
-          : (key === "offer_review"
-              ? ["application_id", "application_revision", "offer_terms"]
-              : key === "journal_review"
-                ? [
-                    "journal_action",
-                    "journal_record_id",
-                    "journal_record_revision",
-                    "journal_terms",
-                  ]
-                : key === "invoice_review"
-                  ? [
-                      "invoice_action",
-                      "invoice_record_id",
-                      "invoice_record_revision",
-                      "invoice_terms",
-                    ]
-                  : key === "budget_review"
-                    ? [
-                        "budget_action",
-                        "budget_record_id",
-                        "budget_record_revision",
-                        "budget_terms",
-                      ]
-                    : key === "fixed_asset_review"
-                      ? [
-                          "fixed_asset_action",
-                          "fixed_asset_record_id",
-                          "fixed_asset_record_revision",
-                          "fixed_asset_terms",
-                        ]
-                      : key === "regulation_review"
-                        ? [
-                            "regulation_action",
-                            "regulation_record_id",
-                            "regulation_record_revision",
-                            "regulation_terms",
-                          ]
-                        : key === "expense_review"
-                          ? [
-                              "expense_action",
-                              "expense_record_id",
-                              "expense_record_revision",
-                              "expense_terms",
-                            ]
-                          : key === "purchase_review"
-                            ? [
-                                "purchase_id",
-                                "purchase_revision",
-                                "purchase_terms",
-                                "total_minor",
-                                "currency",
-                              ]
-                            : [
-                                "quotation_id",
-                                "quotation_revision",
-                                "quotation_terms",
-                                "total_minor",
-                                "currency",
-                              ]
-            ).map((id) => ({
+          : fieldsOf[key].map((id) => ({
               id,
-              type: [
-                "quotation_revision",
-                "purchase_revision",
-                "application_revision",
-                "journal_record_revision",
-                "invoice_record_revision",
-                "expense_record_revision",
-                "budget_record_revision",
-                "fixed_asset_record_revision",
-                "regulation_record_revision",
-                "total_minor",
-              ].includes(id)
-                ? "number"
-                : "text",
+              type: id.endsWith("_revision") || id === "total_minor" ? "number" : "text",
               required: true,
             })),
     },
     decisionPolicy: policy,
-    completionOperationKey: null,
+    completionOperationKey: key === "privacy_erasure" ? "system.attachment.erase" : null,
     createdByAccountId: fixture.creator.accountId,
     createdAt: fixture.at,
   })

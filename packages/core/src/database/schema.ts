@@ -107,6 +107,13 @@ import {
   inquiryRevisions,
 } from "@open-base/core/database/schema/support/inquiry/inquiries"
 import {
+  privacyNoticeRevisions,
+  privacyProvisionRevisions,
+  privacyRequestActions,
+  privacyRequestRevisions,
+  privacyRequestVerifications,
+} from "@open-base/core/database/schema/compliance/privacy/privacy"
+import {
   invoiceAllocations,
   invoiceIssues,
   invoicePaymentRevisions,
@@ -357,6 +364,11 @@ export const schema = {
   inquiryLinkRevisions,
   inquiryHarassmentRevisions,
   inquiryErasures,
+  privacyRequestRevisions,
+  privacyRequestVerifications,
+  privacyRequestActions,
+  privacyProvisionRevisions,
+  privacyNoticeRevisions,
   invoiceRevisions,
   invoiceIssues,
   invoicePaymentRevisions,

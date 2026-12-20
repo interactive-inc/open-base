@@ -23,6 +23,7 @@
     "./accounting/*": "./src/contexts/accounting/*.ts",
     "./governance/*": "./src/contexts/governance/*.ts",
     "./support/*": "./src/contexts/support/*.ts",
+    "./compliance/*": "./src/contexts/compliance/*.ts",
     "./goal/*": "./src/contexts/goal/*.ts",
     "./lib/*": "./src/lib/*.ts",
     "./database/*": "./src/database/*.ts",
@@ -86,6 +87,10 @@
       "./support/*": {
         "types": "./dist/contexts/support/*.d.ts",
         "import": "./dist/contexts/support/*.js"
+      },
+      "./compliance/*": {
+        "types": "./dist/contexts/compliance/*.d.ts",
+        "import": "./dist/contexts/compliance/*.js"
       },
       "./goal/*": {
         "types": "./dist/contexts/goal/*.d.ts",

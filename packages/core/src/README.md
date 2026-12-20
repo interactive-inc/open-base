@@ -50,6 +50,7 @@ apps/web/src/lib/<context>/
 - `accounting/budget` は年度と月ごとの予算の版、承認を受けた確定と補正を所有する。明細の科目と実績は仕訳の `interface/queries/read-journal-accounts` と `read-posted-account-totals` を合成側が呼んで渡し、予実はドメインの純粋な関数で計算する。組織の単位はCompanyの公開操作で確かめる。
 - `accounting/fixed-asset` は固定資産の台帳の版、期間の償却の記録、除却と売却を所有する。締めた期間は仕訳の `interface/queries/read-journal-date-closure`、仕訳の下書きは `open-journal-drafts` を合成側が呼び、同じバッチで照合する。組織の単位はCompanyの公開操作で確かめる。
 - `governance/regulation` は規程と労使協定の版、承認を受けた確定、周知や届出などの手続きの記録、従業員の確認を所有する。ある日に有効で周知を記録した版は `interface/queries/read-effective-regulations` で他のcontextへ渡し、周知の無い版は渡さない。更新の担当者の在籍とアカウントはCompany、原本と通知はSystemの公開操作を合成側が呼び、同じバッチに並べる。
+- `compliance/privacy` は個人情報の請求、本人確認、対応の記録、第三者提供と受領の記録、保有個人データの公表事項を所有する。請求者と本人はexternalの公開操作とCompanyの名簿、承認はSystemの公開操作、開示の書き出しと消去は問い合わせとSystemの公開操作を合成側が呼び、他の業務の正本を書き換えない。
 - `asset/license` はソフトウェアの契約の席数と、従業員への割当と回収の版を所有する。担当者と割り当てる従業員の在籍はCompanyの名簿、参照する契約の版は契約の台帳の公開操作を合成側が呼び、同じバッチで照合する。
 - `commerce/target` は期間の営業目標、段階ごとの確度、見込みの写しの版を所有する。見込みは商談の `interface/queries/read-forecast-opportunities`、実績は受注の `interface/queries/read-confirmed-order-totals` を合成側が呼んで渡し、見通しはドメインの純粋な関数で計算する。対象の組織と担当者、責任者、閲覧者はCompanyの公開操作、会社目標は目標の公開操作で確かめる。
 - `goal/objective` は会社と組織の目標、指標の定義と目標値、実績値の版と閲覧の範囲を所有する。担当の組織、責任者、閲覧者、読む人の主務の組織はCompanyの公開操作を合成側が呼んで渡す。他のcontextが上位の目標を参照するときは `interface/queries/require-visible-objective` の文を、参照する側の保存と同じバッチに並べる。

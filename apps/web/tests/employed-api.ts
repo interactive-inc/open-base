@@ -69,6 +69,7 @@ export async function employedApiFixture(
         EXPENSE_APPROVAL_PROCEDURE: procedure,
         SHIFT_APPROVAL_PROCEDURE: procedure,
         SCHEDULE_APPROVAL_PROCEDURE: procedure,
+        PRIVACY_REQUEST_APPROVAL_PROCEDURE: procedure,
         ENABLED_OPT_IN_APPS: enabled,
         JWT_SECRET: "local-test-signing-secret-value",
         AUDIT_HMAC_SECRET: "local-test-audit-secret-value",
