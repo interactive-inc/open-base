@@ -38,10 +38,16 @@ test("定額法の率は耐用年数から導き、備忘価額は1円にする"
   })
 })
 
-test("表に無い耐用年数と、版より前に取得した資産には率を当てない", () => {
+test("200%定率法は耐用年数省令の別表第十の率を当てる", () => {
   expect(
     resolveFixedAssetRule(contentOf({ method: "declining_balance", useful_life_years: 21 })),
-  ).toBe("fixed_asset_rate_unavailable")
+  ).toMatchObject({ rates: { rate: 95, revised: 100, guarantee: 3335 } })
+  expect(
+    resolveFixedAssetRule(contentOf({ method: "declining_balance", useful_life_years: 100 })),
+  ).toMatchObject({ rates: { rate: 20, revised: 20, guarantee: 742 } })
+})
+
+test("版より前に取得した資産には率を当てない", () => {
   expect(
     resolveFixedAssetRule(
       contentOf({

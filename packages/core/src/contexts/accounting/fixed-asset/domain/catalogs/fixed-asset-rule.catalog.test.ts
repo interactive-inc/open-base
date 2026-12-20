@@ -64,16 +64,17 @@ test("公開した版の上限と率を固定する", () => {
       version.confirmed,
     ]),
   ).toEqual([
-    ["2006-04-01", "2026-03-31", 300000, 3000000, false],
+    ["2006-04-01", "2026-03-31", 300000, 3000000, true],
     ["2026-04-01", "2029-03-31", 400000, 3000000, true],
   ])
   const declining = DEPRECIATION_RULE_VERSIONS.find((item) => item.method === "declining_balance")
   expect(Object.keys(declining?.declining ?? {}).map(Number)).toEqual(
-    Array.from({ length: 19 }, (_, index) => index + 2),
+    Array.from({ length: 99 }, (_, index) => index + 2),
   )
   expect(declining?.declining[2]).toEqual({ rate: 1000, revised: null, guarantee: null })
   expect(declining?.declining[5]).toEqual({ rate: 400, revised: 500, guarantee: 10800 })
   expect(declining?.declining[10]).toEqual({ rate: 200, revised: 250, guarantee: 6552 })
+  expect(declining?.declining[50]).toEqual({ rate: 40, revised: 42, guarantee: 1440 })
   expect(DEPRECIATION_RULE_VERSIONS.every((version) => version.residual_yen === 1)).toBe(true)
 })
 
