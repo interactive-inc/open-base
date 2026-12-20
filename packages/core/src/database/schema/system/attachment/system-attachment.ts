@@ -1,4 +1,5 @@
 import type { AttachmentStatus } from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-status.definition"
+import type { AttachmentScanState } from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-scan.definition"
 import { systemAuditEvents } from "@open-base/core/database/schema/system/audit/audit"
 import { sql } from "drizzle-orm"
 import type { InferSelectModel } from "drizzle-orm"
@@ -102,7 +103,34 @@ export const systemAttachmentPreservations = sqliteTable(
   ],
 )
 
+/**
+ * 添付ごとの内容の検査の状態。添付の予約の時に trigger が pending の行を作り、検査の結果で進める。
+ * 紐付けは clean か unscanned の添付だけに許し、trigger も拒否する。
+ */
+export const systemAttachmentScans = sqliteTable(
+  "system_attachment_scans",
+  {
+    attachmentId: text("attachment_id")
+      .primaryKey()
+      .references(() => systemAttachments.id, { onDelete: "cascade" }),
+    state: text("state").notNull().$type<AttachmentScanState>(),
+    revision: integer("revision").notNull(),
+    reasonCode: text("reason_code"),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [
+    check(
+      "system_attachment_scans_state",
+      sql`${table.state} IN ('pending', 'clean', 'infected', 'failed', 'unscanned')`,
+    ),
+    check("system_attachment_scans_revision", sql`${table.revision} > 0`),
+  ],
+)
+
+export type SystemAttachmentScanRow = InferSelectModel<typeof systemAttachmentScans>
+
 export const systemAttachmentSchema = {
   systemAttachments,
   systemAttachmentPreservations,
+  systemAttachmentScans,
 }

@@ -110,6 +110,7 @@ async function createFixture(options: { storageConfigured?: boolean } = {}): Pro
         ATTACHMENTS:
           options.storageConfigured === false ? undefined : (bucket as unknown as R2Bucket),
         ATTACHMENT_KEKS: createSystemAttachmentTestKekEnvironment(1),
+        ATTACHMENT_SCAN_NOT_CONFIGURED: "true",
       }),
     tokenOf: async (accountId) => {
       const issuance = await applications.issue.execute({
@@ -131,6 +132,7 @@ async function createFixture(options: { storageConfigured?: boolean } = {}): Pro
         env: {
           ATTACHMENTS: bucket as unknown as R2Bucket,
           ATTACHMENT_KEKS: createSystemAttachmentTestKekEnvironment(1),
+          ATTACHMENT_SCAN_NOT_CONFIGURED: "true",
         },
       }).run({
         ownerAccountId: "054361de-dcc9-4d31-9703-2a1237a8b6dd",

@@ -20,7 +20,8 @@ permissions:
   - system:record:read
   - system:record:preserve
   - system:record:export
-settings: []
+settings:
+  - ATTACHMENT_SCAN_NOT_CONFIGURED
 laws:
   - AI推進法
   - GDPR
@@ -63,6 +64,7 @@ reviewed: 2026-12-19
 - 監査記録をどこまで開示するかの方針を公開する。
 - 記録を保全し、保全した記録の内容と経緯の一式を参照する。
 - 添付を保全・解放し、どこからも参照されない添付を削除する。
+- 預かった添付の内容を、配備が渡す検査器で検査し、結果を添付ごとに残す。
 
 ## 業務の規則
 
@@ -70,6 +72,18 @@ reviewed: 2026-12-19
 - 閲覧では、返す範囲を確定して記録してから情報を返す。監査記録の閲覧や書き出しも監査する。
 - 秘密や会話の全文を記録しない。氏名、連絡先、検索語を監査のメタデータに入れない。
 - 拒否は、業務の更新を取り消しても消えない経路に残す。
+
+## 添付の内容の検査
+
+添付の内容の検査（マルウェアの検査）は、配備が実装を渡す接続点で行う。基盤は検査器を同梱せず、試験のための決めた結果を返す検査器だけを持つ。
+
+- 接続点は `system/attachment` の `interface/ports/attachment-content-scanner` の `AttachmentContentScanner` で、compositionが要求ごとの変数 `attachmentScanner` に置く。検査器は復号した内容、内容の種類、大きさ、ハッシュを受け取り、clean か infected の判定と短い理由の符号を返す。検出名や個人の情報を理由に入れない。
+- 状態は `system_attachment_scans` に添付ごとに一行で持つ。添付を予約した時にtriggerが pending の行を作り、検査の結果で clean、infected、failed へ進める。検査器が例外を投げた、Error を返した、判定を読めない時は failed にする。
+- 取り出しと証拠としての紐付けは、clean か unscanned の添付だけに許す。本人の未紐付けの添付の取り出し、保全した記録の内容の読み取り、業務の証拠の紐付けの照合が拒否し、紐付け（pending から linked）はtriggerも拒否する。証拠の照合は添付ごとの状態を `scans` で返すので、呼び出し側は unscanned の添付をそう示せる。預けた時の状態は保管の結果の `scan` と、添付の預かりの応答の `scan_status` で返す。
+- 検査器が無い配備で添付を使うには、`ATTACHMENT_SCAN_NOT_CONFIGURED=true` で検査を構成しないことを明示する。この設定の下で預かった添付は unscanned になり、検査していないことを状態で示し続ける。未設定、空、`false` は検査を求め、検査器が無ければ添付は pending のまま取り出せない。それ以外の値は設定の誤りとして預かりを拒否する。検査器と設定の両方があれば検査器を使う。
+- 状態の遷移は pending から結果へ一度だけ進め、failed と unscanned は検査し直す時だけ pending へ戻す。clean と infected は変えない。版は一つずつ進め、読んだ版と違えば競合として返す。`ScanAttachment` は failed、unscanned、pending の添付を検査し直し、clean と infected は今の状態を返すので、再送しても結果は変わらない。検査器を後から構成した配備は、構成する前の unscanned の添付をこれで検査する。
+- `0059_attachment_scans.sql` より前に預かった添付は検査していないので unscanned にした。
+- 判定の正しさ、検査器へ内容を送る先とそこでの保存、infected の添付の届出と隔離の運用は導入先が決める。infected と failed の添付は紐付けられないまま、未紐付けの添付の掃除で消える。
 
 ## 法令と保守
 

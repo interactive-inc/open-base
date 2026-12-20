@@ -165,3 +165,41 @@ WHEN EXISTS (SELECT 1 FROM system_attachment_preservations WHERE attachment_id =
 BEGIN
   SELECT RAISE(ABORT, 'attachment_preserved_identity_immutable');
 END;
+
+-- 添付ごとの内容の検査の状態。予約の時に pending の行を作り、検査の結果で進める。紐付けは clean か unscanned に限る。
+CREATE TABLE system_attachment_scans (
+  attachment_id TEXT PRIMARY KEY REFERENCES system_attachments(id) ON DELETE CASCADE,
+  state TEXT NOT NULL CHECK (state IN ('pending', 'clean', 'infected', 'failed', 'unscanned')),
+  revision INTEGER NOT NULL CHECK (revision > 0),
+  reason_code TEXT CHECK (reason_code IS NULL OR (length(reason_code) BETWEEN 1 AND 64 AND reason_code NOT GLOB '*[^a-z0-9_.-]*')),
+  updated_at INTEGER NOT NULL CHECK (updated_at >= 0),
+  CHECK (state <> 'pending' OR reason_code IS NULL)
+);
+
+CREATE TRIGGER system_attachment_scans_reserve AFTER INSERT ON system_attachments
+BEGIN
+  INSERT INTO system_attachment_scans (attachment_id, state, revision, reason_code, updated_at)
+  VALUES (NEW.id, 'pending', 1, NULL, NEW.created_at);
+END;
+-- 行は添付の予約の時だけ作る。
+CREATE TRIGGER system_attachment_scans_insert BEFORE INSERT ON system_attachment_scans
+WHEN NEW.state <> 'pending' OR NEW.revision <> 1 OR NOT EXISTS (
+  SELECT 1 FROM system_attachments WHERE id = NEW.attachment_id AND created_at = NEW.updated_at
+)
+BEGIN SELECT raise(ABORT, 'attachment_scan_insert_invalid'); END;
+-- pending から結果へ、failed と unscanned はやり直しの時だけ pending へ進める。clean と infected は変えない。
+CREATE TRIGGER system_attachment_scans_transition BEFORE UPDATE ON system_attachment_scans
+WHEN NEW.attachment_id IS NOT OLD.attachment_id
+  OR NEW.revision <> OLD.revision + 1
+  OR NEW.updated_at < OLD.updated_at
+  OR NOT (
+    (OLD.state = 'pending' AND NEW.state IN ('clean', 'infected', 'failed', 'unscanned'))
+    OR (OLD.state IN ('failed', 'unscanned') AND NEW.state = 'pending')
+  )
+BEGIN SELECT raise(ABORT, 'attachment_scan_transition_invalid'); END;
+
+CREATE TRIGGER system_attachment_scans_link_guard BEFORE UPDATE OF status ON system_attachments
+WHEN NEW.status = 'linked' AND OLD.status <> 'linked' AND NOT EXISTS (
+  SELECT 1 FROM system_attachment_scans WHERE attachment_id = NEW.id AND state IN ('clean', 'unscanned')
+)
+BEGIN SELECT raise(ABORT, 'attachment_scan_not_accepted'); END;

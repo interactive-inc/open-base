@@ -92,6 +92,7 @@ async function fixture() {
       JWT_SECRET: secret,
       ATTACHMENTS: bucket as unknown as R2Bucket,
       ATTACHMENT_KEKS: createSystemAttachmentTestKekEnvironment(1),
+      ATTACHMENT_SCAN_NOT_CONFIGURED: "true",
     })
   }
   const command = {

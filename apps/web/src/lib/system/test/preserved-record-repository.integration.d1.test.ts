@@ -234,6 +234,13 @@ async function fixture(existing: D1Database | null = null) {
       Date.parse(now),
     )
     .run()
+  // 内容の検査を終えた添付として扱う。
+  await db
+    .prepare(
+      "UPDATE system_attachment_scans SET state = 'clean', revision = 2 WHERE attachment_id = ?",
+    )
+    .bind(value.attachmentId)
+    .run()
   const repository = new PreservedRecordRepository(context)
   const policyStatements = new PreservedRecordDisclosurePolicyRepository(context).preparePublish(
     policy,

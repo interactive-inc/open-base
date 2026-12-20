@@ -6,6 +6,8 @@ import {
   type AttachmentEvidence,
 } from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-evidence.definition"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
+import type { AttachmentScanState } from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-scan.definition"
+import { AttachmentScanPolicy } from "@open-base/core/system/attachment/domain/policies/attachment-scan.policy"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import { z } from "zod"
 
@@ -27,9 +29,13 @@ const rowSchema = attachmentEvidenceSchema.extend({
   kekVersion: z.number().int().positive(),
   createdAt: z.number().int(),
   linkedAt: z.number().int().nullable(),
+  scan: z.string().nullable(),
 })
 
-/** 添付の所有者・内容・状態を固定し、業務と同時に紐付けるstatementを用意する。 */
+/**
+ * 添付の所有者・内容・状態を固定し、業務と同時に紐付けるstatementを用意する。
+ * 内容の検査が clean か unscanned の添付だけを受け付け、どちらだったかを `scans` で返す。
+ */
 export class PrepareAttachmentEvidenceAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
@@ -38,6 +44,7 @@ export class PrepareAttachmentEvidenceAdapter {
   async prepare(input: Input): Promise<
     | Readonly<{
         evidence: ReadonlyArray<AttachmentEvidence>
+        scans: ReadonlyArray<Readonly<{ id: string; state: AttachmentScanState }>>
         guards: ReadonlyArray<D1PreparedStatement>
         effects: ReadonlyArray<D1PreparedStatement>
       }>
@@ -55,6 +62,7 @@ export class PrepareAttachmentEvidenceAdapter {
         "添付の指定が不正です",
       )
     const evidence: AttachmentEvidence[] = []
+    const scans: Array<Readonly<{ id: string; state: AttachmentScanState }>> = []
     const guards: D1PreparedStatement[] = []
     const effects: D1PreparedStatement[] = []
     try {
@@ -65,7 +73,9 @@ export class PrepareAttachmentEvidenceAdapter {
           object_key AS objectKey, status, plaintext_sha256 AS sha256, file_name AS fileName,
           content_type AS contentType, byte_size AS byteSize, wrapped_dek AS wrappedDek,
           wrapped_dek_iv AS wrappedDekIv, content_iv AS contentIv, kek_version AS kekVersion,
-          created_at AS createdAt, linked_at AS linkedAt FROM system_attachments WHERE id = ${id}`,
+          created_at AS createdAt, linked_at AS linkedAt,
+          (SELECT state FROM system_attachment_scans WHERE attachment_id = system_attachments.id) AS scan
+          FROM system_attachments WHERE id = ${id}`,
         ).first()
         if (stored === null)
           return new SystemAttachmentError(
@@ -98,6 +108,23 @@ export class PrepareAttachmentEvidenceAdapter {
             "attachment_changed",
             "添付の状態を確認できません",
           )
+        if (attachment.scan === null || !AttachmentScanPolicy.isState(attachment.scan))
+          return new SystemAttachmentError(
+            "validation",
+            "attachment_scan_pending",
+            "添付の内容の検査が終わっていません",
+          )
+        if (!AttachmentScanPolicy.isAccepted(attachment.scan))
+          return new SystemAttachmentError(
+            "validation",
+            `attachment_scan_${attachment.scan}`,
+            attachment.scan === "infected"
+              ? "添付の内容の検査で有害と判定されました"
+              : attachment.scan === "failed"
+                ? "添付の内容を検査できませんでした"
+                : "添付の内容の検査が終わっていません",
+          )
+        scans.push({ id, state: attachment.scan })
         const snapshot = attachmentEvidenceSchema.parse({
           id,
           sha256: attachment.sha256,
@@ -114,6 +141,8 @@ export class PrepareAttachmentEvidenceAdapter {
             AND plaintext_sha256 = ${snapshot.sha256} AND file_name = ${snapshot.fileName} AND content_type = ${snapshot.contentType} AND byte_size = ${snapshot.byteSize}
             AND object_key = ${attachment.objectKey} AND wrapped_dek = ${attachment.wrappedDek} AND wrapped_dek_iv = ${attachment.wrappedDekIv} AND content_iv = ${attachment.contentIv}
             AND kek_version = ${attachment.kekVersion} AND created_at = ${attachment.createdAt} AND linked_at IS ${attachment.linkedAt} AND erased_at IS NULL
+            AND EXISTS (SELECT 1 FROM system_attachment_scans scan WHERE scan.attachment_id = system_attachments.id
+              AND scan.state IN ('clean', 'unscanned'))
           ) THEN 1 ELSE abs(-9223372036854775808) END`,
           ),
         )
@@ -140,7 +169,7 @@ export class PrepareAttachmentEvidenceAdapter {
             "確認した添付内容が変わっています",
           )
       }
-      return { evidence, guards, effects }
+      return { evidence, scans, guards, effects }
     } catch (cause) {
       return new SystemAttachmentError(
         "unexpected",

@@ -90,6 +90,7 @@ async function fixture() {
     env: {
       ATTACHMENTS: bucket as unknown as R2Bucket,
       ATTACHMENT_KEKS: createSystemAttachmentTestKekEnvironment(1),
+      ATTACHMENT_SCAN_NOT_CONFIGURED: "true",
     },
   }).run({
     ownerAccountId: "40aa61aa-631f-473e-9cff-0db7c56ad714",

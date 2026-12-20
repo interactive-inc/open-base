@@ -5,7 +5,10 @@ import type { SystemAttachmentRow } from "@open-base/core/database/schema/system
 
 type Context = SystemD1Context
 
-/** 復号した内容・鍵・メタデータと紐付け状態を、開示監査のtransactionへ固定する。 */
+/**
+ * 復号した内容・鍵・メタデータと紐付け状態を、開示監査のtransactionへ固定する。
+ * 内容の検査が clean か unscanned でない添付も、内容が変わった時と同じく拒否する。
+ */
 export class PrepareAttachmentContentReadGuardAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
@@ -25,6 +28,8 @@ export class PrepareAttachmentContentReadGuardAdapter {
         AND kek_version = ${attachment.kekVersion} AND created_at = ${attachment.createdAt.getTime()} AND created_at <= ${at.getTime()}
         AND ((${expectedStatus} = 'linked' AND linked_at = ${attachment.linkedAt?.getTime() ?? null} AND linked_at <= ${at.getTime()})
           OR (${expectedStatus} = 'pending' AND linked_at IS NULL)) AND erased_at IS NULL
+        AND EXISTS (SELECT 1 FROM system_attachment_scans scan WHERE scan.attachment_id = system_attachments.id
+          AND scan.state IN ('clean', 'unscanned'))
     ) THEN 1 ELSE json_extract('{}','attachment_read_content_changed') END`,
     )
   }

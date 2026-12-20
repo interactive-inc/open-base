@@ -14,12 +14,20 @@ import type {
   AttachmentStorageCommand,
   StoredAttachment,
 } from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-storage.definition"
+import { AttachmentScanAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-scan.adapter"
+import { recordAttachmentScan } from "@open-base/core/system/attachment/application/attachments/lib/record-attachment-scan"
+import { AttachmentScanPolicy } from "@open-base/core/system/attachment/domain/policies/attachment-scan.policy"
+import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
+import type { SystemAttachmentScanContext } from "@open-base/core/system/attachment/interface/ports/attachment-content-scanner"
 import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/configuration/system-context"
 import type { SystemDatabaseContext } from "@open-base/core/lib/database/execution-context"
 
-type Context = SystemDatabaseContext & SystemAttachmentStorageContext
+type Context = SystemDatabaseContext & SystemAttachmentStorageContext & SystemAttachmentScanContext
 
-/** 内容種別を所有側で検査したデータを、予約行・暗号文・未紐付け状態の順で保存する。 */
+/**
+ * 内容種別を所有側で検査したデータを、予約行・暗号文・未紐付け状態の順で保存し、最後に内容を検査する。
+ * 検査の記録に失敗しても添付は pending の検査のまま残り、取り出しと紐付けを拒否する。
+ */
 export class StoreEncryptedAttachmentAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
@@ -39,6 +47,17 @@ export class StoreEncryptedAttachmentAdapter {
       !Number.isSafeInteger(command.now.getTime())
     )
       return new Error("invalid encrypted attachment storage command")
+    const notConfigured = AttachmentScanPolicy.parseNotConfigured(
+      this.c.env.ATTACHMENT_SCAN_NOT_CONFIGURED,
+    )
+
+    if (notConfigured instanceof Error)
+      return new SystemAttachmentError(
+        "unavailable",
+        "attachment_scan_setting_invalid",
+        "添付の検査の設定が不正です",
+        { cause: notConfigured },
+      )
     const registry = AttachmentKekRegistry.fromEnv(this.c.env.ATTACHMENT_KEKS)
 
     if (registry instanceof Error) return registry
@@ -76,6 +95,24 @@ export class StoreEncryptedAttachmentAdapter {
 
     if (pending instanceof Error) return pending
 
+    const reservedScan = await new AttachmentScanAdapter(this.c).find(id)
+    const scan =
+      reservedScan instanceof Error || reservedScan === null
+        ? null
+        : await recordAttachmentScan(
+            this.c,
+            reservedScan,
+            {
+              attachmentId: id,
+              contentType: command.contentType,
+              byteSize: command.content.byteLength,
+              plaintextSha256: encrypted.plaintextSha256,
+              content: command.content,
+            },
+            notConfigured,
+            command.now,
+          )
+
     return {
       id,
       fileName: command.fileName.trim(),
@@ -83,6 +120,7 @@ export class StoreEncryptedAttachmentAdapter {
       byteSize: command.content.byteLength,
       plaintextSha256: encrypted.plaintextSha256,
       createdAt: command.now,
+      scan: scan === null || scan instanceof Error ? "pending" : scan.state,
     }
   }
 }

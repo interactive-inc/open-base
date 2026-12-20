@@ -7,7 +7,7 @@ import type { SystemAttachmentRow } from "@open-base/core/database/schema/system
 type Context = SystemD1Context
 
 /**
- * 閲覧監査と同じtransactionで、認証状態と復号した添付の版を照合する。
+ * 閲覧監査と同じtransactionで、認証状態と復号した添付の版、内容の検査の状態を照合する。
  * Sessionのfamilyは時刻でなく未失効そのものを照合し、取得中に完了したログアウトも開示前に検出する。
  */
 export class PrepareAttachmentReadGuardAdapter {
@@ -64,10 +64,17 @@ export class PrepareAttachmentReadGuardAdapter {
           AND linked_at IS NULL AND erased_at IS NULL
         ) THEN 1 ELSE json_extract('{}', 'attachment_read_target_changed') END`,
       ),
+      toD1Statement(
+        this.c.env.DB,
+        sql`SELECT CASE WHEN EXISTS (
+        SELECT 1 FROM system_attachment_scans WHERE attachment_id = ${row.id} AND state IN ('clean', 'unscanned')
+        ) THEN 1 ELSE json_extract('{}', 'attachment_read_scan_unaccepted') END`,
+      ),
     ]
   }
 
-  static rejection(cause: unknown): "actor" | "target" | null {
+  /** 内容の検査が clean か unscanned でなければ "scan" を返す。 */
+  static rejection(cause: unknown): "actor" | "target" | "scan" | null {
     const visited = new Set<Error>()
 
     for (let error = cause; error instanceof Error && !visited.has(error); error = error.cause) {
@@ -83,6 +90,12 @@ export class PrepareAttachmentReadGuardAdapter {
         )
       )
         return "target"
+      if (
+        /(?:bad JSON path:|JSON path error near)\s*['"]attachment_read_scan_unaccepted['"]/i.test(
+          error.message,
+        )
+      )
+        return "scan"
       visited.add(error)
     }
 

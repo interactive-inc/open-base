@@ -245,6 +245,7 @@ import { tasks, taskRevisions, taskEvidence } from "@open-base/core/database/sch
 import {
   systemAttachments,
   systemAttachmentPreservations,
+  systemAttachmentScans,
 } from "@open-base/core/database/schema/system/attachment/system-attachment"
 import {
   systemAuditEvents,
@@ -505,6 +506,7 @@ export const schema = {
   taskEvidence,
   systemAttachments,
   systemAttachmentPreservations,
+  systemAttachmentScans,
   systemAuditEvents,
   systemAuditDisclosurePolicyRevisions,
   systemOperationControls,

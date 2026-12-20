@@ -58,7 +58,12 @@ async function createContext(
 
   return {
     var: { database: drizzle(db, { schema: { ...systemCoreSchema, ...systemAttachmentSchema } }) },
-    env: { DB: db, ATTACHMENTS: bucket as unknown as R2Bucket, ATTACHMENT_KEKS: kekEnv },
+    env: {
+      DB: db,
+      ATTACHMENTS: bucket as unknown as R2Bucket,
+      ATTACHMENT_KEKS: kekEnv,
+      ATTACHMENT_SCAN_NOT_CONFIGURED: "true",
+    },
   }
 }
 

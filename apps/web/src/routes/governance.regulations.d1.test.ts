@@ -445,6 +445,13 @@ test("原本はSystemの添付の内容と名前で固定し、版と同じバ�
     if (reserved instanceof Error) throw reserved
     const pending = await attachments.markPending(id)
     if (pending instanceof Error) throw pending
+    // 内容の検査を終えた添付として扱う。
+    await api.db
+      .prepare(
+        "UPDATE system_attachment_scans SET state = 'clean', revision = 2 WHERE attachment_id = ?",
+      )
+      .bind(id)
+      .run()
     return {
       attachment_id: id,
       sha256: "a".repeat(64),

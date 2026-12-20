@@ -30,6 +30,13 @@ async function setup() {
     if (reserved instanceof Error) throw reserved
     const pending = await attachments.markPending(id)
     if (pending instanceof Error) throw pending
+    // 内容の検査を終えた添付として扱う。
+    await api.db
+      .prepare(
+        "UPDATE system_attachment_scans SET state = 'clean', revision = 2 WHERE attachment_id = ?",
+      )
+      .bind(id)
+      .run()
     return {
       attachment_id: id,
       sha256: "a".repeat(64),

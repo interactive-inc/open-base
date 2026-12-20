@@ -5,10 +5,11 @@ import type {
 } from "@open-base/core/system/attachment/domain/definitions/attachments/attachment-storage.definition"
 import { SystemAttachmentError } from "@open-base/core/system/attachment/domain/errors"
 import { validateAttachmentContent } from "@open-base/core/system/attachment/domain/policies/attachment-content.policy"
+import type { SystemAttachmentScanContext } from "@open-base/core/system/attachment/interface/ports/attachment-content-scanner"
 import type { SystemAttachmentStorageContext } from "@open-base/core/system/identity/configuration/system-context"
 import type { SystemDatabaseContext } from "@open-base/core/lib/database/execution-context"
 
-type Context = SystemDatabaseContext & SystemAttachmentStorageContext
+type Context = SystemDatabaseContext & SystemAttachmentStorageContext & SystemAttachmentScanContext
 
 /**
  * 添付を暗号化して保管する。行を先に予約してから本体を書き、最後に pending へ進めるため、

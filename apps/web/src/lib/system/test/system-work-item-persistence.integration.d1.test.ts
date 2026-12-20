@@ -214,6 +214,11 @@ test("証拠のclaimと添付linkが成果と同時に保存され、部分成�
     VALUES ('evidence','caf47224-b967-45fd-85b2-8d67e7bdd8c9','att/evidence','pending','text/plain',5,'evidence.txt',?1,'wrapped','iv','iv',1,100)`)
     .bind("b".repeat(64))
     .run()
+  await f.db
+    .prepare(
+      "UPDATE system_attachment_scans SET state = 'clean', revision = 2 WHERE attachment_id = 'evidence'",
+    )
+    .run()
   const submitted = await f.transition(
     accepted.next,
     "submit",

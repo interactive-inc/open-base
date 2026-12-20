@@ -27,6 +27,12 @@ async function fixture() {
     if (reserved instanceof Error) throw reserved
     const pending = await attachments.markPending(id)
     if (pending instanceof Error) throw pending
+    await database
+      .prepare(
+        "UPDATE system_attachment_scans SET state = 'clean', revision = 2 WHERE attachment_id = ?",
+      )
+      .bind(id)
+      .run()
   }
   const adapter = new PrepareAttachmentEvidenceAdapter(context)
   const input = {
