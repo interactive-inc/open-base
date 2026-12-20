@@ -24,7 +24,8 @@ const revisionColumns = () => ({
 
 /**
  * 受け付けた通報と相談。送った人のアカウント、主体、セッション、IPアドレス、要求の識別子、時刻の列を持たない。
- * 受け付けた日だけを会社の暦日で持ち、確認の番号はハッシュだけを持つ。
+ * 受け付けた日だけを会社の暦日で持ち、確認の番号はハッシュだけを持つ。中身（`content_json`）は種類と名乗りの区分だけを
+ * 平文で持ち、ほかは表、識別子、版に結び付けて暗号化した封筒（`sealed`）に入れる。
  */
 export const whistleblowingReports = sqliteTable("whistleblowing_reports", {
   id: text("id").primaryKey(),
@@ -48,7 +49,7 @@ export const whistleblowingRequestKeys = sqliteTable("whistleblowing_request_key
   expiresOn: text("expires_on").notNull(),
 })
 
-/** 通報者が確認の番号で足した情報。追記だけで、受け付けた日だけを持つ。 */
+/** 通報者が確認の番号で足した情報。追記だけで、受け付けた日だけを持つ。中身はすべて暗号化した封筒に入れる。 */
 export const whistleblowingReporterMessages = sqliteTable(
   "whistleblowing_reporter_messages",
   {
@@ -62,7 +63,7 @@ export const whistleblowingReporterMessages = sqliteTable(
   (t) => [primaryKey({ columns: [t.reportId, t.sequence] })],
 )
 
-/** 担当者が足す通報の版。記録の識別子は通報の識別子。 */
+/** 担当者が足す通報の版。記録の識別子は通報の識別子。理由は暗号化した封筒に入れる。 */
 export const whistleblowingReportRevisions = sqliteTable(
   "whistleblowing_report_revisions",
   revisionColumns(),
@@ -72,7 +73,7 @@ export const whistleblowingReportRevisions = sqliteTable(
   ],
 )
 
-/** 調査の経過、是正の措置、通報者への通知。追記だけで、訂正は元の記録を指す新しい記録。 */
+/** 調査の経過、是正の措置、通報者への通知。追記だけで、訂正は元の記録を指す新しい記録。本文は暗号化した封筒に入れる。 */
 export const whistleblowingEntries = sqliteTable(
   "whistleblowing_entries",
   revisionColumns(),
@@ -111,7 +112,7 @@ export const whistleblowingNoticeRevisions = sqliteTable(
 
 /**
  * 通報ごとに担当者を外す記録の版（利益相反の排除）。外された担当者はその通報を読み書きできない。理由は担当者だけが
- * 読み、通報の監査には識別子と版だけを残す。
+ * 読み、暗号化した封筒に入れる。通報の監査には識別子と版だけを残す。
  */
 export const whistleblowingExclusionRevisions = sqliteTable(
   "whistleblowing_exclusion_revisions",

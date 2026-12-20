@@ -26,7 +26,8 @@ export type WhistleblowingExclusionPreparation = Readonly<{
  * 担当者が通報から担当者を外すか、外したことを取り消す。記録する担当者は受け持つ種類の通報から外されていない人で、
  * 受け持たない種類の通報、外された通報、無い通報は同じく見つからないとする。同じ冪等キーの再送は保存済みの版を
  * 返し、内容が違えば拒否する。読んだ版と、同じ通報で同じ従業員を外したままの記録が無いことは保存と同じバッチの
- * 文とtriggerで確かめる。
+ * 文とtriggerで確かめる。暗号化した理由を開けないか暗号化できなければ、書かずに
+ * `whistleblowing_content_unavailable` を返す。
  */
 export async function saveWhistleblowingExclusion(
   c: Context,
@@ -35,12 +36,15 @@ export async function saveWhistleblowingExclusion(
   preparation: WhistleblowingExclusionPreparation,
 ) {
   const command = whistleblowingExclusionSchema.parse(input)
-  const { replay, current } = await c.exclusions.load(command.id, key)
+  const loaded = await c.exclusions.load(command.id, key)
+  if (loaded instanceof Error) return "whistleblowing_content_unavailable"
+  const { replay, current } = loaded
   if (replay)
     return JSON.stringify(replay.snapshot) === JSON.stringify(command)
       ? { id: command.id, revision: replay.revision }
       : "idempotency_key_reused"
   const state = await c.reports.readState(command.report_id)
+  if (state instanceof Error) return "whistleblowing_content_unavailable"
   if (!state) return "whistleblowing_report_not_found"
   // 記録の通報は、要求の通報（合成側が外されていないことを確かめた通報）と同じでなければならない。
   if (current && current.snapshot.report_id !== command.report_id)

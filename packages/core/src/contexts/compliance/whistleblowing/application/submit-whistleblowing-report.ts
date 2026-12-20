@@ -35,17 +35,23 @@ export type WhistleblowingReceipt = Readonly<{
 /**
  * 通報と相談を受け付ける。送った人のアカウント、主体、セッション、IPアドレスは受け取らず残さない。確認の番号を作って
  * ハッシュを残し、番号は冪等キーから作った鍵で暗号化して冪等キーの期限まで残す。同じ冪等キーの再送は同じ番号と
- * 受け付けた日を返し、内容が違えば拒否する。
+ * 受け付けた日を返し、内容が違えば拒否する。中身は暗号化して残し、暗号化できなければ受け付けずに
+ * `whistleblowing_content_unavailable` を返す。
  */
 export async function submitWhistleblowingReport(
   c: Context,
   input: WhistleblowingSubmission,
   key: string,
   preparation: WhistleblowingIntakePreparation,
-): Promise<WhistleblowingReceipt | "idempotency_key_reused"> {
+): Promise<
+  WhistleblowingReceipt | "idempotency_key_reused" | "whistleblowing_content_unavailable"
+> {
   const report = WhistleblowingReportEntity.receive(input)
   const keySha256 = await sha256Hex(`submission:${key}`)
-  const digest = await sha256Hex(JSON.stringify(whistleblowingSubmissionSchema.parse(input)))
+  // 中身のハッシュに冪等キーを混ぜ、表を読めても中身を推し当てて確かめられないようにする。
+  const digest = await sha256Hex(
+    JSON.stringify({ key, submission: whistleblowingSubmissionSchema.parse(input) }),
+  )
   const replayed = async () => {
     const replay = await c.reports.findReplay(keySha256, preparation.today)
     if (!replay) return null
@@ -70,6 +76,7 @@ export async function submitWhistleblowingReport(
     expiresOn: preparation.expiresOn,
     effects: [preparation.record(id)],
   })
+  if (result === "whistleblowing_content_unavailable") return result
   if (result === "idempotency_conflict") return (await replayed()) ?? "idempotency_key_reused"
   return { received_on: preparation.today, follow_up_code: code.display(), replayed: false }
 }

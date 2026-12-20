@@ -23,6 +23,17 @@ export const handlers = "compliance/whistleblowing-handlers"
 export const notices = "compliance/whistleblowing-notices"
 
 export type Json = Record<string, unknown>
+
+/** 試験のたびに作る、暗号化の鍵の一覧。実際の鍵をリポジトリに置かない。 */
+export const contentKeysOf = (...ids: number[]) =>
+  JSON.stringify(
+    Object.fromEntries(
+      (ids.length ? ids : [1]).map((id) => [
+        String(id),
+        btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))),
+      ]),
+    ),
+  )
 export type Person = Awaited<ReturnType<typeof employedApiFixture>>["fixture"]["people"][number]
 
 export const submissionOf = (extra: Json = {}) => ({
@@ -38,6 +49,9 @@ export const submissionOf = (extra: Json = {}) => ({
 
 /** 通報と相談の窓口のD1試験の組み立て。4人の従業員と、指定の承認の手続きを用意する。 */
 export async function setup(settings: Parameters<typeof employedApiFixture>[4] = {}) {
+  // 試験の途中で鍵を替えられるよう、渡された設定の値をそのまま要求ごとに読む。
+  if (!("WHISTLEBLOWING_CONTENT_KEYS" in settings))
+    settings.WHISTLEBLOWING_CONTENT_KEYS = contentKeysOf()
   const api = await employedApiFixture("/", "whistleblowing", managing, 0, settings)
   const { call, db, fixture } = api
   const now = new Date(fixture.context.env.NOW ?? Date.now())
@@ -156,18 +170,26 @@ export async function setup(settings: Parameters<typeof employedApiFixture>[4] =
     }
   }
 
+  /** 受け付けた冪等キーごとの通報の識別子。中身は暗号化されて表から探せないので、増えた行で見分ける。 */
+  const submitted = new Map<string, string>()
+  const reportIds = async () =>
+    new Set(
+      (await db.prepare("SELECT id FROM whistleblowing_reports").all<{ id: string }>()).results.map(
+        (row) => row.id,
+      ),
+    )
   /** 送った人の手元で確認の番号を受け取る。 */
   const submit = async (body: Json = submissionOf(), key = crypto.randomUUID()) => {
+    const before = await reportIds()
     const receipt = await ok<{ follow_up_code: string; received_on: string; replayed: boolean }>(
       submissions,
       body,
       { key, as: approverA },
     )
-    const row = await db
-      .prepare("SELECT id FROM whistleblowing_reports WHERE content_json = ?1")
-      .bind(JSON.stringify(body))
-      .first<{ id: string }>()
-    return { ...receipt, id: row!.id, key }
+    const id = [...(await reportIds())].find((value) => !before.has(value)) ?? submitted.get(key)
+    if (id === undefined) throw new Error("submitted report not found")
+    submitted.set(key, id)
+    return { ...receipt, id, key }
   }
 
   const rows = async (table: string) =>

@@ -152,6 +152,9 @@ test("デバイス承認を経たCLIセッションをAPIとMCPで照合し、�
     JWT_SECRET: "test-only-credential-for-gateway-test",
     AUDIT_HMAC_SECRET: "test-only-audit-key-for-gateway-test",
     COMPANY_TIME_ZONE: "Asia/Tokyo",
+    WHISTLEBLOWING_CONTENT_KEYS: JSON.stringify({
+      "1": btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))),
+    }),
   }
   const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
     gateway.fetch(

@@ -3,7 +3,10 @@ import {
   whistleblowingReporterMessages as messages,
   whistleblowingRequestKeys as keys,
 } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
+import { z } from "zod"
 import type { WhistleblowingPublicContext } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-report.repository"
+import type { WhistleblowingContentSealer } from "@open-base/core/compliance/whistleblowing/interface/ports/whistleblowing-content-sealer"
+import { whistleblowingFollowUpSchema } from "@open-base/core/compliance/whistleblowing/domain/whistleblowing-command"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /** 通報者が足した情報の中身。本文と、関係を申し出た人事の発令の識別子だけ。 */
@@ -11,6 +14,32 @@ export type WhistleblowingReporterMessageContent = Readonly<{
   message: string | null
   personnel_action_ids: ReadonlyArray<string>
 }>
+
+const contentSchema = whistleblowingFollowUpSchema.pick({
+  message: true,
+  personnel_action_ids: true,
+})
+
+/** 足した情報の暗号文を結び付ける行。版は情報の番号。 */
+const bindingOf = (reportId: string, sequence: number) => ({
+  table: "whistleblowing_reporter_messages",
+  id: reportId,
+  revision: sequence,
+})
+
+/** 保存した情報を開く。中身はすべて暗号化して持ち、開けなければ失敗を返す。 */
+export async function openWhistleblowingReporterMessage(
+  contents: WhistleblowingContentSealer,
+  reportId: string,
+  sequence: number,
+  contentJson: string,
+): Promise<z.infer<typeof contentSchema> | Error> {
+  const stored = JSON.parse(contentJson) as { sealed?: unknown }
+  const opened = await contents.open(stored.sealed, bindingOf(reportId, sequence))
+  if (opened instanceof Error) return opened
+  const parsed = contentSchema.safeParse(opened)
+  return parsed.success ? parsed.data : new Error("whistleblowing_reporter_message_invalid")
+}
 
 /** 通報者が確認の番号で足した情報。追記だけで、受け付けた日だけを持つ。 */
 export class WhistleblowingReporterMessageRepository {
@@ -28,7 +57,7 @@ export class WhistleblowingReporterMessageRepository {
   /**
    * 情報を一件足す。番号は読んだ次の番号で、追記の前に別の情報が足されていればtriggerが取り消して `message_conflict`
    * を返す。同じバッチで冪等キーと監査の一行も足し、同じ冪等キーの同時の追加は一つだけが残り、もう一つは
-   * `idempotency_conflict` を返す。
+   * `idempotency_conflict` を返す。中身を暗号化できなければ書かずに `whistleblowing_content_unavailable` を返す。
    */
   async append(input: {
     reportId: string
@@ -41,16 +70,19 @@ export class WhistleblowingReporterMessageRepository {
     purge: D1PreparedStatement
     effects: readonly D1PreparedStatement[]
   }) {
+    const sealed = await this.c.contents.seal(
+      { message: input.content.message, personnel_action_ids: input.content.personnel_action_ids },
+      bindingOf(input.reportId, input.sequence),
+    )
+    if (sealed instanceof Error) return "whistleblowing_content_unavailable" as const
     try {
       await this.c.db.batch([
         input.purge,
         toD1Statement(
           this.c.db,
           sql`INSERT INTO ${messages} (report_id, sequence, received_on, content_json)
-            VALUES (${input.reportId}, ${input.sequence}, ${input.receivedOn}, ${JSON.stringify({
-              message: input.content.message,
-              personnel_action_ids: input.content.personnel_action_ids,
-            })})`,
+            VALUES (${input.reportId}, ${input.sequence}, ${input.receivedOn},
+            ${JSON.stringify({ sealed })})`,
         ),
         toD1Statement(
           this.c.db,

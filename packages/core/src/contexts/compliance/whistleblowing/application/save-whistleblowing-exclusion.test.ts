@@ -1,4 +1,5 @@
 import { expect, test } from "vitest"
+import { UnavailableError } from "@open-base/core/lib/errors"
 import { saveWhistleblowingExclusion } from "@open-base/core/compliance/whistleblowing/application/save-whistleblowing-exclusion"
 import { guardOf } from "@open-base/core/compliance/whistleblowing/application/application.test-support"
 import type { WhistleblowingExclusionEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-exclusion.entity"
@@ -142,4 +143,39 @@ test("取り消しは外された本人には許さず、ほかの担当者に�
     id: exclusion.id,
     revision: 2,
   })
+})
+
+test("理由を開けないか暗号化できなければ、書かずに失敗を返す", async () => {
+  const unavailable = new UnavailableError("unavailable", "whistleblowing_content_unavailable")
+  const { context, preparation, saved } = fake()
+  type Exclusions = Parameters<typeof saveWhistleblowingExclusion>[0]["exclusions"]
+  const failing = (patch: Partial<Exclusions>) => ({
+    ...context,
+    exclusions: { ...context.exclusions, ...patch } as Exclusions,
+  })
+  expect(
+    await saveWhistleblowingExclusion(
+      failing({ load: async () => unavailable }),
+      exclusion,
+      "key",
+      preparation,
+    ),
+  ).toBe("whistleblowing_content_unavailable")
+  expect(
+    await saveWhistleblowingExclusion(
+      { ...context, reports: { readState: async () => unavailable } },
+      exclusion,
+      "key",
+      preparation,
+    ),
+  ).toBe("whistleblowing_content_unavailable")
+  expect(saved).toEqual([])
+  expect(
+    await saveWhistleblowingExclusion(
+      failing({ save: async () => "whistleblowing_content_unavailable" as const }),
+      exclusion,
+      "key",
+      preparation,
+    ),
+  ).toBe("whistleblowing_content_unavailable")
 })

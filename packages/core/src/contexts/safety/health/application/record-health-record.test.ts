@@ -1,6 +1,7 @@
 import { expect, test } from "vitest"
 import { recordHealthRecord } from "@open-base/core/safety/health/application/record-health-record"
 import { guardOf } from "@open-base/core/safety/health/application/application.test-support"
+import { UnavailableError } from "@open-base/core/lib/errors"
 import type { HealthRecordEntity } from "@open-base/core/safety/health/domain/entities/health-record.entity"
 import type { HealthRecord, HealthScope } from "@open-base/core/safety/health/domain/health-command"
 import {
@@ -129,4 +130,38 @@ test("同じ冪等キーの再送は保存済みの版を返し、内容が違�
       preparation,
     ),
   ).toBe("catalog_write_conflict")
+})
+
+test("暗号化した項目を開けないか暗号化できなければ、書かずに失敗を返す", async () => {
+  const unavailable = new UnavailableError("unavailable", "health_record_content_unavailable")
+  const { context, saved } = fake()
+  type Records = Parameters<typeof recordHealthRecord>[0]["records"]
+  const failing = (patch: Partial<Records>) => ({
+    records: { ...context.records, ...patch } as Records,
+  })
+  expect(
+    await recordHealthRecord(
+      failing({ load: async () => unavailable }),
+      checkupOf(),
+      "key",
+      preparation,
+    ),
+  ).toBe("health_record_content_unavailable")
+  expect(
+    await recordHealthRecord(
+      failing({ readState: async () => unavailable }),
+      checkupOf({ expected_revision: 1, reason: "Corrected." }),
+      "key",
+      preparation,
+    ),
+  ).toBe("health_record_content_unavailable")
+  expect(saved).toEqual([])
+  expect(
+    await recordHealthRecord(
+      failing({ save: async () => "health_record_content_unavailable" as const }),
+      checkupOf(),
+      "key",
+      preparation,
+    ),
+  ).toBe("health_record_content_unavailable")
 })

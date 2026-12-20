@@ -1,4 +1,5 @@
 import { expect, test } from "vitest"
+import { UnavailableError } from "@open-base/core/lib/errors"
 import { followUpWhistleblowingReport } from "@open-base/core/compliance/whistleblowing/application/follow-up-whistleblowing-report"
 import {
   fixedRandom,
@@ -139,4 +140,32 @@ test("情報を足すには冪等キーを求め、再送は同じ番号を返�
       preparation,
     ),
   ).toBe("idempotency_key_reused")
+})
+
+test("情報を暗号化できないか通知の本文を開けなければ、失敗を返して中身を返さない", async () => {
+  const unavailable = new UnavailableError("unavailable", "whistleblowing_content_unavailable")
+  const { context } = await fake()
+  const input = { code: code.display(), message: null, personnel_action_ids: [] }
+  expect(
+    await followUpWhistleblowingReport(
+      { ...context, reports: { ...context.reports, reporterView: async () => unavailable } },
+      input,
+      null,
+      preparation,
+    ),
+  ).toBe("whistleblowing_content_unavailable")
+  expect(
+    await followUpWhistleblowingReport(
+      {
+        ...context,
+        messages: {
+          ...context.messages,
+          append: async () => "whistleblowing_content_unavailable" as const,
+        },
+      },
+      { ...input, message: "More details." },
+      crypto.randomUUID(),
+      preparation,
+    ),
+  ).toBe("whistleblowing_content_unavailable")
 })

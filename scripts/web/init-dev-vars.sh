@@ -17,6 +17,13 @@ if [ -f "$TARGET" ]; then
     printf '\nBETTER_AUTH_SECRET="%s"\n' "$(generate_secret)" >>"$TARGET"
     echo "$TARGET にセッション署名用の秘密値を追加した。"
   fi
+  # 通報の中身と健康の記録の暗号鍵は、用途ごとに別のランダム値にする。
+  for name in WHISTLEBLOWING_CONTENT_KEYS HEALTH_RECORD_KEYS; do
+    if ! grep -q "^$name=" "$TARGET"; then
+      printf "\n%s='{\"1\": \"%s\"}'\n" "$name" "$(generate_secret)" >>"$TARGET"
+      echo "$TARGET に $name を追加した。"
+    fi
+  done
   exit 0
 fi
 
@@ -27,6 +34,8 @@ BETTER_AUTH_SECRET="$(generate_secret)"
 PEPPER_SECRET="$(generate_secret)"
 AUDIT_HMAC_SECRET="$(generate_secret)"
 ATTACHMENT_KEKS='{"1": "$(generate_secret)"}'
+WHISTLEBLOWING_CONTENT_KEYS='{"1": "$(generate_secret)"}'
+HEALTH_RECORD_KEYS='{"1": "$(generate_secret)"}'
 COMPANY_TIME_ZONE="Asia/Tokyo"
 IDENTITY_JWKS=
 IDENTITY_AUDIENCE="https://app.base.localhost"

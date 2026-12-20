@@ -7,6 +7,7 @@ import { verifyBearer } from "@/api/http/verify-bearer"
 import {
   prepareWhistleblowingExclusion,
   prepareWhistleblowingHandler,
+  whistleblowingContentUnavailable,
   whistleblowingFailure,
 } from "@/api/http/prepare-whistleblowing-actor"
 import { whistleblowingExclusionSchema } from "@open-base/core/compliance/whistleblowing/domain/whistleblowing-command"
@@ -24,9 +25,11 @@ export const GET = factory.createHandlers(
   async (c) => {
     const { report } = c.req.valid("query")
     const handler = await prepareWhistleblowingHandler(c, "exclusions_listed", report)
-    if (!(await new WhistleblowingReportRevisionRepository(handler).readState(report)))
-      throw new HTTPException(404, { message: "whistleblowing_report_not_found" })
+    const state = await new WhistleblowingReportRevisionRepository(handler).readState(report)
+    if (state instanceof Error) whistleblowingContentUnavailable()
+    if (!state) throw new HTTPException(404, { message: "whistleblowing_report_not_found" })
     const data = await new WhistleblowingExclusionRepository(handler).list(report)
+    if (data instanceof Error) whistleblowingContentUnavailable()
     return c.json({ data })
   },
 )

@@ -39,11 +39,13 @@ export type WhistleblowingFollowUpFailure =
   | "idempotency_key_required"
   | "idempotency_key_reused"
   | "message_conflict"
+  | "whistleblowing_content_unavailable"
 
 /**
  * 確認の番号で通報の状態と通報者への通知を返し、本文か人事の発令の識別子があれば情報を足す。番号を誤った試行は
  * 時刻だけを数え、窓の中の誤りが上限に達していれば正しい番号でも断る。情報を足すときは冪等キーを求め、同じキーの
- * 再送は足した情報の番号を返し、内容が違えば拒否する。
+ * 再送は足した情報の番号を返し、内容が違えば拒否する。足す情報は暗号化して残し、暗号化できないか通知の本文を開けなければ
+ * `whistleblowing_content_unavailable` を返す。
  */
 export async function followUpWhistleblowingReport(
   c: Context,
@@ -59,6 +61,9 @@ export async function followUpWhistleblowingReport(
     await c.limit.recordFailure(preparation.nowMs)
     return "follow_up_code_invalid" as const
   }
+  // 足す前に通報の中身と通知を今の鍵で開けることを確かめ、開けなければ足さない。
+  const view = await c.reports.reporterView(report.id)
+  if (view instanceof Error) return "whistleblowing_content_unavailable" as const
   const adds = command.message !== null || command.personnel_action_ids.length > 0
   let added: { sequence: number } | null = null
   if (adds) {
@@ -68,7 +73,8 @@ export async function followUpWhistleblowingReport(
       message: command.message,
       personnel_action_ids: command.personnel_action_ids,
     }
-    const digest = await sha256Hex(JSON.stringify({ report_id: report.id, ...content }))
+    // 中身のハッシュに冪等キーを混ぜ、表を読めても中身を推し当てて確かめられないようにする。
+    const digest = await sha256Hex(JSON.stringify({ key, report_id: report.id, ...content }))
     const replayed = async () => {
       const replay = await c.reports.findReplay(keySha256, preparation.today)
       if (!replay) return null
@@ -99,7 +105,8 @@ export async function followUpWhistleblowingReport(
           ]),
         ],
       })
-      if (result === "message_conflict") return result
+      if (result === "message_conflict" || result === "whistleblowing_content_unavailable")
+        return result
       if (result === "idempotency_conflict") {
         const again = await replayed()
         if (again === null || again === "idempotency_key_reused")
@@ -114,7 +121,6 @@ export async function followUpWhistleblowingReport(
       ]),
     ])
   }
-  const view = await c.reports.reporterView(report.id)
   return {
     kind: report.kind,
     received_on: report.receivedOn,

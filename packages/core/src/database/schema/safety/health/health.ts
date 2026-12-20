@@ -27,7 +27,8 @@ export const healthDesignationRevisions = sqliteTable(
 
 /**
  * 健康診断、面接指導、ストレスチェックの実施と同意を得て受け取った結果の版。結果と意見の文は添付の識別子とハッシュ
- * だけを持つ。担当者だけが読み書きし、読み書きは閲覧の記録に残す。
+ * だけを持つ。理由、異常の所見の有無、医師の意見、就業上の措置は、表、識別子、版に結び付けて暗号化した封筒（`sealed`）
+ * に入れる。担当者だけが読み書きし、読み書きは閲覧の記録に残す。
  */
 export const healthRecordRevisions = sqliteTable(
   "health_record_revisions",

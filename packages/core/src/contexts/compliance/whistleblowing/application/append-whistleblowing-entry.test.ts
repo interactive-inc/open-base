@@ -1,4 +1,5 @@
 import { expect, test } from "vitest"
+import { UnavailableError } from "@open-base/core/lib/errors"
 import { appendWhistleblowingEntry } from "@open-base/core/compliance/whistleblowing/application/append-whistleblowing-entry"
 import type { WhistleblowingEntryEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-entry.entity"
 import type { WhistleblowingEntry } from "@open-base/core/compliance/whistleblowing/domain/whistleblowing-command"
@@ -74,4 +75,47 @@ test("無い通報、同じ識別子の記録、人でない要求、内容の�
   expect(
     await appendWhistleblowingEntry(replayed.context, { ...entry, body: "Other" }, "key", human),
   ).toBe("idempotency_key_reused")
+})
+
+test("本文を開けないか暗号化できなければ、書かずに失敗を返す", async () => {
+  const unavailable = new UnavailableError("unavailable", "whistleblowing_content_unavailable")
+  const { context, saved } = fake()
+  type Entries = Parameters<typeof appendWhistleblowingEntry>[0]["entries"]
+  const failing = (patch: Partial<Entries>) => ({
+    ...context,
+    entries: { ...context.entries, ...patch } as Entries,
+  })
+  expect(
+    await appendWhistleblowingEntry(
+      failing({ load: async () => unavailable }),
+      entryOf(),
+      "key",
+      human,
+    ),
+  ).toBe("whistleblowing_content_unavailable")
+  expect(
+    await appendWhistleblowingEntry(
+      failing({ readCorrected: async () => unavailable }),
+      entryOf({ id: crypto.randomUUID(), corrects_id: entryOf().id }),
+      "key",
+      human,
+    ),
+  ).toBe("whistleblowing_content_unavailable")
+  expect(
+    await appendWhistleblowingEntry(
+      { ...failing({}), reports: { readState: async () => unavailable } },
+      entryOf(),
+      "key",
+      human,
+    ),
+  ).toBe("whistleblowing_content_unavailable")
+  expect(saved).toEqual([])
+  expect(
+    await appendWhistleblowingEntry(
+      failing({ save: async () => "whistleblowing_content_unavailable" as const }),
+      entryOf(),
+      "key",
+      human,
+    ),
+  ).toBe("whistleblowing_content_unavailable")
 })

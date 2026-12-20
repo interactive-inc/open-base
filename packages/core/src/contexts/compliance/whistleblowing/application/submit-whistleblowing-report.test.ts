@@ -118,3 +118,26 @@ test("同じ冪等キーの同時の受け付けは先に残った方の番号�
     replayed: true,
   })
 })
+
+test("中身を暗号化できなければ受け付けず、番号を返さない", async () => {
+  const context = {
+    reports: {
+      findReplay: async () => null,
+      submit: async () => "whistleblowing_content_unavailable" as const,
+    },
+  }
+  expect(
+    await submitWhistleblowingReport(context, submissionOf(), crypto.randomUUID(), preparation),
+  ).toBe("whistleblowing_content_unavailable")
+})
+
+test("中身のハッシュは冪等キーを混ぜ、同じ中身でもキーが違えば別の値になる", async () => {
+  const { context, submitted } = fake()
+  await submitWhistleblowingReport(context, submissionOf(), crypto.randomUUID(), preparation)
+  await submitWhistleblowingReport(context, submissionOf(), crypto.randomUUID(), {
+    ...preparation,
+    newId: () => "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  })
+  expect(submitted).toHaveLength(2)
+  expect(submitted[0]!.digest).not.toBe(submitted[1]!.digest)
+})

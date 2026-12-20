@@ -10,6 +10,13 @@ export async function saveCatalogRevision(
     command: { id: string; expected_revision: number }
     key: string
     references?: readonly D1PreparedStatement[]
+    /**
+     * 同じ冪等キーで先に保存した版が、この版と同じ内容かを決める。既定は保存した文字列の一致。暗号化した項目を持つ表は、
+     * 暗号文がnonceで毎回変わるため、開いて比べる関数を渡す。
+     */
+    same?: (
+      prior: Readonly<{ record_id: string; revision: number; snapshot_json: string }>,
+    ) => Promise<boolean>
   },
 ) {
   const { db, guards, accountId, requestId, now } = context
@@ -55,7 +62,7 @@ export async function saveCatalogRevision(
     )
     const prior = result?.results[0]
     if (prior)
-      return prior.snapshot_json === snapshot
+      return (input.same ? await input.same(prior) : prior.snapshot_json === snapshot)
         ? { id: prior.record_id, revision: prior.revision }
         : "idempotency_key_reused"
     if (

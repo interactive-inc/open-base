@@ -29,6 +29,8 @@ import {
   WhistleblowingAccessEventRepository,
   type WhistleblowingHandlerContext,
 } from "@open-base/core/compliance/whistleblowing/infrastructure/repositories/whistleblowing-access-event.repository"
+import type { WhistleblowingContentContext } from "@open-base/core/compliance/whistleblowing/interface/ports/whistleblowing-content-sealer"
+import { JsonSealer } from "@open-base/core/lib/crypto/json-sealer"
 
 export type WhistleblowingPermission =
   | "whistleblowing:designation:read"
@@ -41,8 +43,27 @@ export type WhistleblowingHandlerAction = Parameters<WhistleblowingHandlerContex
 /** 冪等キーを残す日数。受け付けの応答が届かなかったときの再送に、同じ確認の番号を返せる間。 */
 const IDEMPOTENCY_DAYS = 2
 
-/** 応答に載せる失敗の理由と状態。見つからない対象は404、人や担当者の不足は403、それ以外は409。 */
+/**
+ * 通報の中身を暗号化し開く鍵。配備の `WHISTLEBLOWING_CONTENT_KEYS` から要求ごとに作る。鍵が無いか違えば、書き込みは
+ * 断られ、読み取りは失敗になり、平文を返さない。
+ */
+function contentsOf(c: Context<HonoEnv>): WhistleblowingContentContext {
+  return {
+    contents: JsonSealer.fromEnv(c.env.WHISTLEBLOWING_CONTENT_KEYS, "WHISTLEBLOWING_CONTENT_KEYS"),
+  }
+}
+
+/** 暗号化した中身を開けないか暗号化できないときの応答。鍵の設定の誤りか書き換えで、平文を返さない。 */
+export function whistleblowingContentUnavailable(): never {
+  throw new HTTPException(503, { message: "whistleblowing_content_unavailable" })
+}
+
+/**
+ * 応答に載せる失敗の理由と状態。見つからない対象は404、人や担当者の不足は403、中身を暗号化できないか開けないときは503、
+ * それ以外は409。
+ */
 export function whistleblowingFailure(result: string): never {
+  if (result === "whistleblowing_content_unavailable") whistleblowingContentUnavailable()
   const status = result.endsWith("_not_found")
     ? 404
     : result.endsWith("_human_required") ||
@@ -108,7 +129,7 @@ export function prepareWhistleblowingReporter(c: Context<HonoEnv>) {
     record: (action, reportId, records) =>
       events.prepare({ actor: "reporter", occurredOn: today, action, reportId, records }),
   }
-  return { db, intake, followUp }
+  return { db, ...contentsOf(c), intake, followUp }
 }
 
 /**
@@ -121,7 +142,10 @@ export async function prepareWhistleblowingHandler(
   c: Context<HonoEnv>,
   action: WhistleblowingHandlerAction,
   reportId: string | null = null,
-): Promise<WhistleblowingHandlerContext & { today: string; decidedByHuman: true }> {
+): Promise<
+  WhistleblowingHandlerContext &
+    WhistleblowingContentContext & { today: string; decidedByHuman: true }
+> {
   c.header("Cache-Control", "no-store")
   const session = c.var.session
   const authentication = c.var.bearerReadAuthentication
@@ -195,6 +219,7 @@ export async function prepareWhistleblowingHandler(
     throw new HTTPException(403, { message: "authorization_changed" })
   return {
     db,
+    ...contentsOf(c),
     guards: [
       ...assertions,
       companyGuard,

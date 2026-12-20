@@ -98,6 +98,14 @@ export type Bindings = {
   WHISTLEBLOWING_DESIGNATION_APPROVAL_PROCEDURE?: string
   // 通報と相談の窓口の運用の実績の概要で、これより少ない件数を伏せる下限（2から1000の整数。例: "5"）。未設定なら5。
   WHISTLEBLOWING_SUMMARY_MINIMUM_COUNT?: string
+  // 通報の中身、通報者が足した情報、担当者の版の理由、記録の本文、除外の理由を暗号化する鍵。`{"1": "<base64 32 bytes>"}`
+  // 形式で、最大の識別子が書き込みの鍵。鍵を替える間は古い識別子も残し、古い鍵で暗号化した値を読む。添付の鍵とも健康の
+  // 記録の鍵とも別の値にする。未設定か不正なら通報の受け付けと担当者の読み書きを503で断る。
+  // `wrangler secret put WHISTLEBLOWING_CONTENT_KEYS` で登録する。
+  WHISTLEBLOWING_CONTENT_KEYS?: string
+  // 健康の記録の理由、異常の所見の有無、医師の意見、就業上の措置を暗号化する鍵。形と鍵の替え方は
+  // `WHISTLEBLOWING_CONTENT_KEYS` と同じで、別の値にする。`wrangler secret put HEALTH_RECORD_KEYS` で登録する。
+  HEALTH_RECORD_KEYS?: string
   // 株主名簿で、会社が株券発行会社か（"true" か "false"）。未設定なら株券の番号を受け付けない。
   SHAREHOLDER_CERTIFICATES_ISSUED?: string
   // 請求書の交付と取消を判断する申請の手続き（`<key>@<revision>`）。未設定なら交付も取消もしない。

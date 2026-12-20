@@ -41,7 +41,8 @@ export type HealthRecordPreparation = Readonly<{
 /**
  * 担当者が健康の記録の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。受け持たない範囲の
  * 記録と無い記録は同じく見つからないとし、読んだ版が保存の時にも最新であることを同じバッチで確かめる。ストレスチェック
- * の個人の結果は、取り消していない実施の記録を指すことを同じバッチでも確かめる。
+ * の個人の結果は、取り消していない実施の記録を指すことを同じバッチでも確かめる。理由、異常の所見の有無、意見、措置を
+ * 暗号化できないか前の版を開けなければ、書かずに `health_record_content_unavailable` を返す。
  */
 export async function recordHealthRecord(
   c: Context,
@@ -53,11 +54,13 @@ export async function recordHealthRecord(
   if (!preparation.decidedByHuman) return "health_human_handler_required"
   if (!preparation.scopes.has(HEALTH_RECORD_SCOPES[command.type])) return "health_record_not_found"
   const replay = await c.records.load(command.id, key)
+  if (replay instanceof Error) return "health_record_content_unavailable"
   if (replay)
     return JSON.stringify(replay.snapshot) === JSON.stringify(command)
       ? { id: command.id, revision: replay.revision }
       : "idempotency_key_reused"
   const state = await c.records.readState(command.id)
+  if (state instanceof Error) return "health_record_content_unavailable"
   if (command.expected_revision > 0 && !state) return "health_record_not_found"
   if ((state?.revision ?? 0) !== command.expected_revision) return "catalog_write_conflict"
   const roundId = command.type === "stress_check_result" ? command.round_id : null

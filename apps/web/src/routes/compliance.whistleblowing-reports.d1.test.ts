@@ -5,6 +5,7 @@ import { SystemPrincipalSecretService } from "@open-base/core/system/identity/li
 import { FOLLOW_UP_MAX_FAILURES } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-follow-up-limit.adapter"
 import {
   accessEvents,
+  contentKeysOf,
   contents,
   designations,
   entries,
@@ -563,4 +564,186 @@ test("周知の記録は権限を持つ人の本人が版で残し、在籍す�
   )
   const listed = await ok<{ data: Array<{ id: string }> }>(notices, undefined, { as: approverA })
   expect(listed.data.map((row) => row.id)).toEqual([notice.id])
+})
+
+test("通報の中身、足した情報、版の理由、記録の本文は暗号化して残り、別の行へ移すと開けず、鍵が無いか違えば平文を返さない", async () => {
+  const settings: { WHISTLEBLOWING_CONTENT_KEYS?: string } = {
+    WHISTLEBLOWING_CONTENT_KEYS: contentKeysOf(1),
+  }
+  const { ok, failure, designate, designee, submit, rows, db } = await setup(settings)
+  const secrets = {
+    name: "Invented Reporter Name",
+    contact: "reporter@example.com",
+    subject: "Invented confidential subject",
+    body: "Invented confidential account of the matter.",
+    message: "Invented confidential follow-up.",
+    reason: "Invented confidential reason.",
+    entry: "Invented confidential investigation note.",
+  }
+  const action = crypto.randomUUID()
+  const report = await submit(
+    submissionOf({
+      identity: { type: "named", name: secrets.name, contact: secrets.contact },
+      subject: secrets.subject,
+      body: secrets.body,
+      personnel_action_ids: [action],
+    }),
+  )
+  await (await designate(designee)).acknowledge()
+  await ok(followUps, {
+    code: report.follow_up_code,
+    message: secrets.message,
+    personnel_action_ids: [],
+  })
+  await ok(
+    revisions,
+    {
+      id: report.id,
+      expected_revision: 0,
+      status: "investigating",
+      outcome: null,
+      reason: secrets.reason,
+    },
+    { as: designee, stepUp: true },
+  )
+  await ok(
+    entries,
+    {
+      id: crypto.randomUUID(),
+      expected_revision: 0,
+      report_id: report.id,
+      kind: "investigation",
+      occurred_on: report.received_on,
+      body: secrets.entry,
+      corrects_id: null,
+    },
+    { as: designee, stepUp: true },
+  )
+
+  // 表には封筒と、問い合わせが使う項目だけが残る。
+  const stored = JSON.stringify(
+    await Promise.all(
+      [
+        "whistleblowing_reports",
+        "whistleblowing_reporter_messages",
+        "whistleblowing_report_revisions",
+        "whistleblowing_entries",
+        "whistleblowing_request_keys",
+        "whistleblowing_access_events",
+      ].map(rows),
+    ),
+  )
+  for (const value of [...Object.values(secrets), action, "employee"])
+    expect(stored).not.toContain(value)
+  const [content] = await rows("whistleblowing_reports")
+  expect(Object.keys(JSON.parse(content!.content_json as string)).sort()).toEqual([
+    "identity_type",
+    "kind",
+    "sealed",
+  ])
+
+  // 同じ鍵なら担当者は元の値を読める。
+  const read = await ok<Json>(`${contents}?report=${report.id}`, undefined, {
+    as: designee,
+    stepUp: true,
+  })
+  for (const value of Object.values(secrets)) expect(JSON.stringify(read)).toContain(value)
+
+  // 別の通報の行に、この通報の封筒を写しても開けない。
+  const moved = crypto.randomUUID()
+  await db
+    .prepare(
+      "INSERT INTO whistleblowing_reports (id, received_on, follow_up_code_sha256, content_json) VALUES (?1, ?2, ?3, ?4)",
+    )
+    .bind(moved, report.received_on, "b".repeat(64), content!.content_json)
+    .run()
+  const swapped = await failure(`${contents}?report=${moved}`, undefined, {
+    as: designee,
+    stepUp: true,
+  })
+  expect(swapped).toEqual({ status: 503, message: "whistleblowing_content_unavailable" })
+  // 平文を封筒の外に置いた行は、triggerが拒否する。
+  await expect(
+    db
+      .prepare(
+        "INSERT INTO whistleblowing_reports (id, received_on, follow_up_code_sha256, content_json) VALUES (?1, ?2, ?3, ?4)",
+      )
+      .bind(
+        crypto.randomUUID(),
+        report.received_on,
+        "c".repeat(64),
+        JSON.stringify({ ...JSON.parse(content!.content_json as string), body: secrets.body }),
+      )
+      .run(),
+  ).rejects.toThrow(/whistleblowing_report_fields_invalid/u)
+
+  // 鍵が違えば、中身を返さず、版も記録も足さず、通報者の確認も断る。
+  const revisionsBefore = (await rows("whistleblowing_report_revisions")).length
+  for (const keys of [contentKeysOf(1), contentKeysOf(2), undefined, "not json"]) {
+    settings.WHISTLEBLOWING_CONTENT_KEYS = keys
+    const response = await failure(`${contents}?report=${report.id}`, undefined, {
+      as: designee,
+      stepUp: true,
+    })
+    expect(response).toEqual({ status: 503, message: "whistleblowing_content_unavailable" })
+    expect(
+      await failure(
+        revisions,
+        {
+          id: report.id,
+          expected_revision: 1,
+          status: "closed",
+          outcome: "other",
+          reason: "Closed.",
+        },
+        { as: designee, stepUp: true },
+      ),
+    ).toEqual({ status: 503, message: "whistleblowing_content_unavailable" })
+    expect(
+      await failure(followUps, {
+        code: report.follow_up_code,
+        message: null,
+        personnel_action_ids: [],
+      }),
+    ).toEqual({ status: 503, message: "whistleblowing_content_unavailable" })
+  }
+  expect((await rows("whistleblowing_report_revisions")).length).toBe(revisionsBefore)
+  // 鍵が無ければ受け付けもしない。
+  settings.WHISTLEBLOWING_CONTENT_KEYS = undefined
+  expect(await failure(submissions, submissionOf(), { key: crypto.randomUUID() })).toEqual({
+    status: 503,
+    message: "whistleblowing_content_unavailable",
+  })
+})
+
+test("鍵を替えた後も古い識別子の鍵で読め、新しい版は新しい鍵で書く", async () => {
+  const first = contentKeysOf(1)
+  const settings: { WHISTLEBLOWING_CONTENT_KEYS?: string } = { WHISTLEBLOWING_CONTENT_KEYS: first }
+  const { ok, designate, designee, submit, rows } = await setup(settings)
+  const report = await submit()
+  await (await designate(designee)).acknowledge()
+  settings.WHISTLEBLOWING_CONTENT_KEYS = JSON.stringify({
+    ...JSON.parse(first),
+    ...JSON.parse(contentKeysOf(2)),
+  })
+  const read = await ok<{ submission: Json }>(`${contents}?report=${report.id}`, undefined, {
+    as: designee,
+    stepUp: true,
+  })
+  expect(read.submission).toMatchObject({ subject: "Invented subject" })
+  await ok(
+    revisions,
+    {
+      id: report.id,
+      expected_revision: 0,
+      status: "investigating",
+      outcome: null,
+      reason: "Rotated.",
+    },
+    { as: designee, stepUp: true },
+  )
+  const [stored] = await rows("whistleblowing_reports")
+  const [revision] = await rows("whistleblowing_report_revisions")
+  expect(JSON.parse(stored!.content_json as string).sealed.kid).toBe(1)
+  expect(JSON.parse(revision!.snapshot_json as string).sealed.kid).toBe(2)
 })

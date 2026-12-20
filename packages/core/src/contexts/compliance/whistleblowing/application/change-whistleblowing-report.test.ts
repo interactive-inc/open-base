@@ -1,4 +1,5 @@
 import { expect, test } from "vitest"
+import { UnavailableError } from "@open-base/core/lib/errors"
 import { changeWhistleblowingReport } from "@open-base/core/compliance/whistleblowing/application/change-whistleblowing-report"
 import { guardOf } from "@open-base/core/compliance/whistleblowing/application/application.test-support"
 import type { WhistleblowingReportRevisionEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-report.entity"
@@ -79,4 +80,38 @@ test("受け持たない種類と無い通報は見つからないとし、古�
       human,
     ),
   ).toBe("idempotency_key_reused")
+})
+
+test("理由を開けないか暗号化できなければ、書かずに失敗を返す", async () => {
+  const unavailable = new UnavailableError("unavailable", "whistleblowing_content_unavailable")
+  const { context } = fake()
+  type Reports = Parameters<typeof changeWhistleblowingReport>[0]["reports"]
+  const failing = (patch: Partial<Reports>) => ({
+    reports: { ...context.reports, ...patch } as Reports,
+  })
+  expect(
+    await changeWhistleblowingReport(
+      failing({ load: async () => unavailable }),
+      revision,
+      "key",
+      human,
+    ),
+  ).toBe("whistleblowing_content_unavailable")
+  // 通報の中身を今の鍵で開けなければ、鍵が違うとして版を足さない。
+  expect(
+    await changeWhistleblowingReport(
+      failing({ readState: async () => unavailable }),
+      revision,
+      "key",
+      human,
+    ),
+  ).toBe("whistleblowing_content_unavailable")
+  expect(
+    await changeWhistleblowingReport(
+      failing({ save: async () => "whistleblowing_content_unavailable" as const }),
+      revision,
+      "key",
+      human,
+    ),
+  ).toBe("whistleblowing_content_unavailable")
 })

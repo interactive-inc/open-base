@@ -193,7 +193,11 @@ test("本人が申し出た除外は誰も取り消せず、根拠の食い違�
       { as: approverB, stepUp: true },
     ),
   ).toEqual({ status: 409, message: "whistleblowing_exclusion_self_declared_permanent" })
-  // 外した記録を直接書き換えても、外したままの記録を並べても、triggerが拒否する。
+  // 外した記録を直接書き換えても、外したままの記録を並べても、triggerが拒否する。封筒の形だけは整えて、triggerの判定を確かめる。
+  const plainOf = ({ reason: _, ...rest }: typeof self) => ({
+    ...rest,
+    sealed: { v: 1, kid: 1, iv: "A".repeat(16), ct: "A".repeat(24) },
+  })
   await expect(db.prepare("DELETE FROM whistleblowing_exclusion_revisions").run()).rejects.toThrow()
   await expect(
     db
@@ -206,7 +210,7 @@ test("本人が申し出た除外は誰も取り消せず、根拠の食い違�
         self.id,
         String(approverB.accountId),
         crypto.randomUUID(),
-        JSON.stringify({ ...self, expected_revision: 1, status: "lifted", reason: "Undo." }),
+        JSON.stringify({ ...plainOf(self), expected_revision: 1, status: "lifted" }),
       )
       .run(),
   ).rejects.toThrow()
@@ -222,7 +226,7 @@ test("本人が申し出た除外は誰も取り消せず、根拠の食い違�
         duplicate.id,
         String(approverB.accountId),
         crypto.randomUUID(),
-        JSON.stringify(duplicate),
+        JSON.stringify(plainOf(duplicate)),
       )
       .run(),
   ).rejects.toThrow(/whistleblowing_exclusion_exists/u)
