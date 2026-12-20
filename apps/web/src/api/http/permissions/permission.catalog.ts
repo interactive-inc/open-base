@@ -32,6 +32,7 @@ import { JOURNAL_PERMISSION_ENTRIES } from "@open-base/core/accounting/journal/d
 import { BUDGET_PERMISSION_ENTRIES } from "@open-base/core/accounting/budget/domain/catalogs/budget-permission.catalog"
 import { FIXED_ASSET_PERMISSION_ENTRIES } from "@open-base/core/accounting/fixed-asset/domain/catalogs/fixed-asset-permission.catalog"
 import { REGULATION_PERMISSION_ENTRIES } from "@open-base/core/governance/regulation/domain/catalogs/regulation-permission.catalog"
+import { SHAREHOLDER_PERMISSION_ENTRIES } from "@open-base/core/governance/shareholder/domain/catalogs/shareholder-permission.catalog"
 import { INQUIRY_PERMISSION_ENTRIES } from "@open-base/core/support/inquiry/domain/catalogs/inquiry-permission.catalog"
 import { PRIVACY_PERMISSION_ENTRIES } from "@open-base/core/compliance/privacy/domain/catalogs/privacy-permission.catalog"
 import { INCIDENT_PERMISSION_ENTRIES } from "@open-base/core/compliance/incident/domain/catalogs/incident-permission.catalog"
@@ -100,6 +101,7 @@ export const PERMISSION_CATALOG = [
   ...BUDGET_PERMISSION_ENTRIES,
   ...FIXED_ASSET_PERMISSION_ENTRIES,
   ...REGULATION_PERMISSION_ENTRIES,
+  ...SHAREHOLDER_PERMISSION_ENTRIES,
   ...INQUIRY_PERMISSION_ENTRIES,
   ...PRIVACY_PERMISSION_ENTRIES,
   ...INCIDENT_PERMISSION_ENTRIES,

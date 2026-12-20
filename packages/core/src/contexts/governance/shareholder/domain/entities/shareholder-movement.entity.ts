@@ -1,0 +1,139 @@
+import {
+  shareholderMovementCommandSchema,
+  type ShareholderMovementCommand,
+  type ShareholderMovementKind,
+  type ShareholderMovementLine,
+} from "@open-base/core/governance/shareholder/domain/shareholder-command"
+import {
+  applyMovement,
+  heldSharesByClass,
+  holdingKey,
+  holdingsOn,
+  orderMovements,
+  versionOn,
+  type StoredShareClass,
+  type StoredShareholder,
+  type StoredShareholderMovement,
+} from "@open-base/core/governance/shareholder/domain/values/shareholder-register.value"
+
+export type ShareholderMovementFailure =
+  | "shareholder_human_decision_required"
+  | "shareholder_movement_in_future"
+  | "shareholder_movement_out_of_order"
+  | "shareholder_movement_kind_invalid"
+  | "shareholder_not_found"
+  | "shareholder_not_effective"
+  | "shareholder_class_not_found"
+  | "shareholder_class_not_effective"
+  | "shareholder_certificates_not_issued"
+  | "shareholder_certificate_duplicate"
+  | "shareholder_certificate_not_held"
+  | "shareholder_holding_negative"
+  | "shareholder_class_total_mismatch"
+
+/** 異動を記録するときに読む、記録済みの名簿と要求の主体。 */
+export type ShareholderMovementContext = Readonly<{
+  today: string
+  /** 要求が人の本人から来たか。人の代理のAI、自律のAI、他のサービスは false。 */
+  decidedByHuman: boolean
+  /** 株券発行会社か。配備の設定で決める。 */
+  certificatesIssued: boolean
+  movements: readonly StoredShareholderMovement[]
+  classes: ReadonlyMap<string, readonly StoredShareClass[]>
+  shareholders: ReadonlyMap<string, readonly StoredShareholder[]>
+}>
+
+/** 異動の種類ごとの行の形。株式の数の増減の向きと、種類の数を確かめる。 */
+function fitsKind(kind: ShareholderMovementKind, lines: readonly ShareholderMovementLine[]) {
+  const increases = lines.filter((line) => line.shares > 0)
+  const decreases = lines.filter((line) => line.shares < 0)
+  const classes = new Set(lines.map((line) => line.class_id))
+  switch (kind) {
+    case "transfer":
+      return (
+        increases.length > 0 &&
+        decreases.length > 0 &&
+        [...classes].every(
+          (classId) =>
+            lines
+              .filter((line) => line.class_id === classId)
+              .reduce((sum, line) => sum + line.shares, 0) === 0,
+        )
+      )
+    case "issuance":
+      return decreases.length === 0
+    case "cancellation":
+      return increases.length === 0
+    case "split":
+      return decreases.length === 0 && classes.size === 1
+    case "consolidation":
+      return increases.length === 0 && classes.size === 1
+    case "other":
+      return true
+  }
+}
+
+/**
+ * 株式の異動の記録。人が本人のセッションで記録する。有効日は今日より後にも、記録済みの異動の最後の有効日より前にも
+ * しない。行の株主と種類は有効日に記載と版があるものに限る。当てた後に、どの株主の持株も負にならず、触れた種類の持株の
+ * 合計が有効日の発行済みの総数と一致することを確かめる。株券発行会社では、増える行の株券の番号は誰も持っていない
+ * 番号に、減る行の番号はその株主が持つ番号に限る。譲渡の承認や名義書換の可否は判定せず、決めたことの記録だけを持つ。
+ */
+export class ShareholderMovementEntity {
+  private constructor(readonly snapshot: Readonly<ShareholderMovementCommand>) {
+    Object.freeze(this)
+  }
+
+  static record(
+    input: ShareholderMovementCommand,
+    context: ShareholderMovementContext,
+  ): ShareholderMovementEntity | ShareholderMovementFailure {
+    const next = Object.freeze(shareholderMovementCommandSchema.parse(input))
+    if (!context.decidedByHuman) return "shareholder_human_decision_required"
+    if (next.effective_on > context.today) return "shareholder_movement_in_future"
+    const latest = orderMovements(context.movements).at(-1)
+    if (latest && next.effective_on < latest.effective_on)
+      return "shareholder_movement_out_of_order"
+    if (!fitsKind(next.kind, next.lines)) return "shareholder_movement_kind_invalid"
+    for (const line of next.lines) {
+      const versions = context.shareholders.get(line.shareholder_id)
+      if (!versions?.length) return "shareholder_not_found"
+      if (!versionOn(versions, next.effective_on)) return "shareholder_not_effective"
+      const classes = context.classes.get(line.class_id)
+      if (!classes?.length) return "shareholder_class_not_found"
+      if (!versionOn(classes, next.effective_on)) return "shareholder_class_not_effective"
+    }
+    const certificates = next.lines.flatMap((line) => line.certificate_numbers)
+    if (!context.certificatesIssued && certificates.length > 0)
+      return "shareholder_certificates_not_issued"
+
+    const holdings = holdingsOn(context.movements, null)
+    const issuedNumbers = new Set<string>()
+    for (const [key, holding] of holdings)
+      for (const number of holding.certificates) issuedNumbers.add(`${key.split(":")[1]}:${number}`)
+    for (const line of next.lines.filter((item) => item.shares < 0)) {
+      const held = holdings.get(holdingKey(line.shareholder_id, line.class_id))?.certificates
+      if (line.certificate_numbers.some((number) => !held?.has(number)))
+        return "shareholder_certificate_not_held"
+      for (const number of line.certificate_numbers)
+        issuedNumbers.delete(`${line.class_id}:${number}`)
+    }
+    for (const line of next.lines.filter((item) => item.shares > 0))
+      for (const number of line.certificate_numbers) {
+        const key = `${line.class_id}:${number}`
+        if (issuedNumbers.has(key)) return "shareholder_certificate_duplicate"
+        issuedNumbers.add(key)
+      }
+
+    applyMovement(holdings, next)
+    for (const line of next.lines)
+      if ((holdings.get(holdingKey(line.shareholder_id, line.class_id))?.shares ?? 0) < 0)
+        return "shareholder_holding_negative"
+    const held = heldSharesByClass(holdings)
+    for (const classId of new Set(next.lines.map((line) => line.class_id))) {
+      const version = versionOn(context.classes.get(classId) ?? [], next.effective_on)
+      if (version?.issued_shares !== held.get(classId)) return "shareholder_class_total_mismatch"
+    }
+    return new ShareholderMovementEntity(next)
+  }
+}

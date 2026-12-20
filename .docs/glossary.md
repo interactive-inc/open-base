@@ -390,6 +390,30 @@ webhook などで外部に事実を渡す接続点の定義。[[features/system/
 
 従業員が、周知を記録した確定の版を確認した日時の記録。同じ人が同じ版を一度だけ記録する。同意の代わりには使わない。[[features/governance/regulations|規程と労使協定]]
 
+## 株式の種類 - ShareClass
+
+株主名簿の株式の種類。名前と発行済みの総数を有効日とともに版で持つ。有効日は最後の異動の日より前にできない。[[features/governance/shareholder-register|株主名簿]]
+
+## 株主名簿の記載 - Shareholder
+
+株主名簿に記載した株主。個人か法人かの別と、名簿に書いたとおりの名前と住所を有効日とともに版で持つ。社外の人物や従業員と自動で結び付けない。[[features/governance/shareholder-register|株主名簿]]
+
+## 記載の結び付け - ShareholderLink
+
+株主名簿の記載と社外の人物か組織との結び付け。人が根拠とともに版で残し、記載は自分の値を持ち続ける。[[features/governance/shareholder-register|株主名簿]]
+
+## 株式の異動 - ShareholderMovement
+
+譲渡、発行、消却、分割、併合、その他による持株の増減。有効日、根拠、決めた日と決めた人と参照を持ち、追記だけで過去の異動を変えない。持株を負にせず、触れた種類の合計を有効日の発行済みの総数と一致させる。[[features/governance/shareholder-register|株主名簿]]
+
+## 閲覧と謄写の請求 - ShareholderInspection
+
+株主名簿の閲覧か謄写の請求。請求者の区分と名前、明らかにした理由、受けた日、応じたか拒んだか、拒んだ事由、応じた日を版で持つ。拒むかは判定せず、決めたことだけを記録する。[[features/governance/shareholder-register|株主名簿]]
+
+## 株券発行会社
+
+定款で株券を発行すると定めた株式会社（会社法117条7項）。株主名簿に株券の番号を記載する。配備の設定で選ぶ。[[features/governance/shareholder-register|株主名簿]]
+
 ## クライアント案件 - ClientProject
 
 受注を引き受けて進める案件と、その工数。[[features/work/client-project|クライアント案件]]

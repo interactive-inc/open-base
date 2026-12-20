@@ -23,6 +23,7 @@ export async function employedApiFixture(
     | "INQUIRY_RETENTION_DAYS"
     | "INQUIRY_HARASSMENT_ROLE"
     | "INCIDENT_GDPR_APPLIES"
+    | "SHAREHOLDER_CERTIFICATES_ISSUED"
   > = {},
 ) {
   const db = await createLocalD1Database()

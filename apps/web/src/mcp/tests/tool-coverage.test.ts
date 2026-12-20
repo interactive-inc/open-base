@@ -23,6 +23,7 @@ import { contactCases } from "@/mcp/tests/cases/contact"
 import { inquiryCases } from "@/mcp/tests/cases/inquiry"
 import { privacyCases } from "@/mcp/tests/cases/privacy"
 import { incidentCases } from "@/mcp/tests/cases/incident"
+import { shareholderCases } from "@/mcp/tests/cases/shareholder"
 import { planCases } from "@/mcp/tests/cases/plan"
 import { expect, test } from "vitest"
 import { mkdtemp, rm } from "node:fs/promises"
@@ -115,6 +116,7 @@ test("every MCP tool has a request case and states intent and step-up", async ()
       inquiryCases,
       privacyCases,
       incidentCases,
+      shareholderCases,
       planCases,
       documentCases,
       equipmentCases,

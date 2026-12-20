@@ -39,6 +39,13 @@ export const optInAppRoutePrefixes: Readonly<Record<string, ReadonlyArray<string
   budget: ["/accounting/budgets"],
   "fixed-asset": ["/accounting/fixed-assets"],
   regulation: ["/governance/regulations"],
+  shareholder: [
+    "/governance/shareholders",
+    "/governance/shareholder-classes",
+    "/governance/shareholder-movements",
+    "/governance/shareholder-register",
+    "/governance/shareholder-inspections",
+  ],
   inquiry: ["/support/inquiries"],
   privacy: [
     "/compliance/privacy-requests",

@@ -100,6 +100,13 @@ import {
   regulationRevisions,
 } from "@open-base/core/database/schema/governance/regulation/regulations"
 import {
+  shareholderClassRevisions,
+  shareholderInspectionRevisions,
+  shareholderLinkRevisions,
+  shareholderMovements,
+  shareholderRevisions,
+} from "@open-base/core/database/schema/governance/shareholder/shareholders"
+import {
   inquiryEntries,
   inquiryErasures,
   inquiryHarassmentRevisions,
@@ -365,6 +372,11 @@ export const schema = {
   regulationRevisions,
   regulationEvents,
   regulationAcknowledgments,
+  shareholderClassRevisions,
+  shareholderRevisions,
+  shareholderLinkRevisions,
+  shareholderMovements,
+  shareholderInspectionRevisions,
   inquiryRevisions,
   inquiryEntries,
   inquiryLinkRevisions,
