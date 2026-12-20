@@ -14,6 +14,8 @@ import type {
 import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
 import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
+import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
+import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 import type { CatalogQuery, CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
@@ -154,5 +156,12 @@ export class BudgetRepository {
 
   save(budget: BudgetEntity, key: string, references: readonly D1PreparedStatement[]) {
     return saveCatalogRevision(this.c, storage, { command: budget.snapshot, key, references })
+  }
+
+  /**
+   * 予算を全ての版ごと消し、消したことを同じバッチで監査に残す。確定の版が一つでもある予算は、triggerが削除を拒否する。
+   */
+  delete(command: CatalogDeletionCommand) {
+    return deleteCatalogRecord(this.c, storage, command)
   }
 }

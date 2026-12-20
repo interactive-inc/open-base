@@ -1,4 +1,5 @@
 import { expect, test } from "vitest"
+import { countAuditEvents } from "@tests/count-audit-events"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
 import { seedSystemStepUpGrant } from "@system/test/seed-system-step-up-grant.test-support"
@@ -298,7 +299,7 @@ test("確定は直前の下書きの版を本人以外が承認したときだ�
   })
 })
 
-test("確定していない予算だけを取り消し、取り消した予算には版を足さず、データベースも変更を拒否する", async () => {
+test("確定していない予算だけを取り消し、取り消した予算には版を足さず、データベースも版の書き換えを拒否する", async () => {
   const { send, register, db } = await setup()
   await register()
   const draft = budget()
@@ -318,9 +319,6 @@ test("確定していない予算だけを取り消し、取り消した予算�
   expect((await send(budget())).status).toBe(200)
   await expect(db.prepare("UPDATE budget_revisions SET recorded_at = 'x'").run()).rejects.toThrow(
     /catalog_revision_immutable/,
-  )
-  await expect(db.prepare("DELETE FROM budget_revisions").run()).rejects.toThrow(
-    /catalog_revision_retained/,
   )
   const row = await db
     .prepare("SELECT * FROM budget_revisions WHERE record_id = ? AND revision = 1")
@@ -531,4 +529,71 @@ test("予実は確定した版と締めた月の計上した仕訳だけを比�
     ).status,
   ).toBe(200)
   await expect(db.batch([heads.guard])).rejects.toThrow()
+})
+
+test("一度も確定していない予算だけを読んだ版で消せ、下書きは理由を省け、確定と補正は理由を要る", async () => {
+  const { send, register, confirm, approved, db, call, listed } = await setup()
+  await register()
+  const remove = (id: string, revision: number) =>
+    call(
+      `${budgets}/${id}?expected_revision=${revision}`,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {},
+      "DELETE",
+    )
+  const { reason: _, ...unexplained } = budget()
+  expect((await send(unexplained)).status).toBe(200)
+  expect((await send({ ...unexplained, expected_revision: 1, title: "Edited" })).status).toBe(200)
+  expect((await remove(unexplained.id, 1)).status).toBe(409)
+  const removed = await remove(unexplained.id, 2)
+  expect(removed.status).toBe(200)
+  expect(await removed.json()).toEqual({ id: unexplained.id, deleted_revisions: 2 })
+  expect((await remove(unexplained.id, 2)).status).toBe(404)
+  expect(await countAuditEvents(db, "budget.record.deleted", unexplained.id)).toBe(1)
+  // 確定は理由を要り、確定した予算は補正の下書きになっても消せない。
+  const draft = budget()
+  expect((await send(draft)).status).toBe(200)
+  const { reason: __, ...silent } = draft
+  const missing = await send({
+    ...silent,
+    expected_revision: 1,
+    change: { type: "confirmed", application_number: await approved(draft.id) },
+  })
+  expect(missing.status).toBe(409)
+  expect(await missing.text()).toContain("budget_reason_required")
+  expect((await confirm(draft, 1)).status).toBe(200)
+  const amendment = { ...silent, expected_revision: 2, title: "Amended" }
+  const unexplainedAmendment = await send(amendment)
+  expect(unexplainedAmendment.status).toBe(409)
+  expect(await unexplainedAmendment.text()).toContain("budget_reason_required")
+  expect((await send({ ...amendment, reason: "Amend" })).status).toBe(200)
+  expect(await listed(draft.id)).toMatchObject({ revision: 3, status: "draft" })
+  const retained = await remove(draft.id, 3)
+  expect(retained.status).toBe(409)
+  expect(await retained.text()).toContain("budget_confirmed_retained")
+  await expect(
+    db.prepare("DELETE FROM budget_revisions WHERE record_id = ?").bind(draft.id).run(),
+  ).rejects.toThrow(/catalog_revision_retained/)
+  expect(await countAuditEvents(db, "budget.record.deleted", draft.id)).toBe(0)
+})
+
+test("予算の変更権限が無い人は予算を消せない", async () => {
+  const reader = await employedApiFixture("/", "journal,budget", ["budget:read", "journal:read"], 0)
+  const response = await reader.call(
+    `${budgets}/${crypto.randomUUID()}?expected_revision=1`,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    {},
+    "DELETE",
+  )
+  expect(response.status).toBe(403)
 })

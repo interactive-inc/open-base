@@ -10,6 +10,8 @@ import {
 import type { ArticleCommand } from "@open-base/core/knowledge/document/domain/article-command"
 import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
+import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
+import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: documentCatalogRevisions, target: "article" }
@@ -121,5 +123,36 @@ export class ArticleRepository {
             ),
           ]
     return saveCatalogRevision(this.context, storage, { command: snapshot, key, references })
+  }
+  /** 作成した人に見える最新の版。消す前に、決定の記録かと読んだ版を確かめる。 */
+  async latest(id: string) {
+    const { db, guards } = this.context
+    const table = documentCatalogRevisions
+    const [result] = await db.batch<{ snapshot_json: string; revision: number }>([
+      toD1Statement(
+        db,
+        sql`SELECT revision,snapshot_json FROM ${table} current WHERE record_id=${id}
+ AND revision=(SELECT max(revision) FROM ${table} WHERE record_id=${id})
+ AND json_extract(current.snapshot_json,'$.owner_id')=${this.employeeId}`,
+      ),
+      ...guards,
+    ])
+    const row = result?.results[0]
+    return row
+      ? {
+          revision: row.revision,
+          snapshot: articleSnapshotSchema.parse(JSON.parse(row.snapshot_json)),
+        }
+      : null
+  }
+  /**
+   * 作成した人の資料を全ての版ごと消し、消したことを同じバッチで監査に残す。他の人の資料は無いものとして扱う。決定の記録と、
+   * 他の資料が出典に挙げる資料は、triggerが削除を拒否する。
+   */
+  delete(command: CatalogDeletionCommand) {
+    return deleteCatalogRecord(this.context, storage, {
+      ...command,
+      owner: sql`json_extract(${documentCatalogRevisions.snapshotJson},'$.owner_id')=${this.employeeId}`,
+    })
   }
 }

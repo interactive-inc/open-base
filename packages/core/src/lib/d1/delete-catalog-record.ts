@@ -27,6 +27,8 @@ export async function deleteCatalogRecord(
     references?: readonly D1PreparedStatement[]
     /** 版を消す前に同じバッチで流す文。この記録だけを指す従属の記録（確認の記録など）を消すのに使う。 */
     dependents?: readonly D1PreparedStatement[]
+    /** 版を消した後に同じバッチで流す文。版が外部キーで指す、記録の識別子だけを持つ行を消すのに使う。 */
+    trailing?: readonly D1PreparedStatement[]
   }>,
 ): Promise<
   | Readonly<{ id: string; deleted_revisions: number }>
@@ -56,6 +58,7 @@ export async function deleteCatalogRecord(
     const results = await db.batch([
       ...head,
       toD1Statement(db, sql`DELETE FROM ${table} WHERE ${table.recordId} = ${id}`),
+      ...(input.trailing ?? []),
       ...context.audit(target, id, expected, `${target}.record.deleted`),
     ])
     return { id, deleted_revisions: results[head.length]?.meta.changes ?? 0 }

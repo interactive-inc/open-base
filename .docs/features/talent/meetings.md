@@ -9,7 +9,7 @@ layer: business
 context: talent/meeting
 status: 実装済
 decision: 決定
-risk: 中
+risk: 低
 enablement: opt-in
 feature_key: meeting
 permissions:
@@ -41,11 +41,14 @@ reviewed: 2026-12-19
 - 将来の面談を予定し、日時を変更する。実施済みの面談から記録を始めることもできる。
 - 実施後に共有メモと次回の確認日を記録し、訂正する。
 - 面談を取り消す。取り消した後も以前のメモは二人の履歴に残る。
+- 作成者は面談を全ての版ごと消せる（`DELETE /api/talent/meetings/:meeting`、CLIの `base meeting delete`、MCPの `meeting_delete`）。読んだ最新の版を `expected_revision` に渡し、消したことは同じバッチで監査イベント（`meeting.record.deleted`）に残す。
 
 ## 業務の規則
 
 - 作成者だけが訂正でき、相手は変更できない。相手を途中で変えることもできない。
 - 片方だけに見せたい情報は入力しない。
+- 変更の理由は省ける。書いたときは版に残す。
+- 危険度は低とする。面談の予定と共有メモは二人が業務を進めるための記録で、誤っても訂正すれば済み、評価や人事の判断の証拠ではない（[[decisions/013-low-value-records-are-loose|危険度の低い記録の判断]]）。以前は中としていたが、統制を厳しく保つ記録の種類のどれにも当たらないので下げた。健康やハラスメントの相談は面談の記録に残さない。
 
 ## 法令と保守
 

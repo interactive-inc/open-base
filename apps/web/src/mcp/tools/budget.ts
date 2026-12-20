@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { jsonResult, readOnly, segment, write } from "@/mcp/lib/api-tool"
+import { destructive, jsonResult, readOnly, segment, write } from "@/mcp/lib/api-tool"
 import { apiRequest } from "@/mcp/lib/api-client"
 import { budgetCommandSchema } from "@open-base/core/accounting/budget/domain/budget-command"
 import { BUDGET_MONTH_PATTERN } from "@open-base/core/accounting/budget/domain/values/budget-month.value"
@@ -26,7 +26,7 @@ export function registerBudgetTools(server: McpServer) {
   )
   server.tool(
     "budget_save",
-    "Draft, confirm or cancel a budget only with explicit user intent. Expected revision 0 drafts it; the fiscal year (1 to 12 months) and scope never change, and one budget per scope may cover a month. Lines name an active journal account ID, a month in the fiscal year and a whole-yen amount, one line per account and month; the caller needs journal read access. Confirm only a draft revision another person approved, with its application number; this tool cannot approve. Confirming an organization budget fixes that unit's version for the day. An amendment adds a draft to a confirmed budget and the earlier confirmed revision stays in effect until the amendment is confirmed. Only a budget never confirmed can be cancelled, and cancelling is final. Retry with the same body and key.",
+    "Draft, confirm or cancel a budget only with explicit user intent. Expected revision 0 drafts it; the fiscal year (1 to 12 months) and scope never change, and one budget per scope may cover a month. Lines name an active journal account ID, a month in the fiscal year and a whole-yen amount, one line per account and month; the caller needs journal read access. Confirm only a draft revision another person approved, with its application number; this tool cannot approve. Confirming an organization budget fixes that unit's version for the day. An amendment adds a draft to a confirmed budget and the earlier confirmed revision stays in effect until the amendment is confirmed. Only a budget never confirmed can be cancelled, and cancelling is final; to remove such a budget entirely use budget_delete. The reason is optional for drafts and cancellations of a budget never confirmed, and required to confirm and for an amendment draft. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: budgetCommandSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
@@ -35,6 +35,19 @@ export function registerBudgetTools(server: McpServer) {
           method: "POST",
           json: record,
           idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+  server.tool(
+    "budget_delete",
+    "Delete a budget that was never confirmed, including a cancelled draft, with all its versions only with explicit user intent. A budget with any confirmed revision is refused and stays as recorded. An application request already submitted for a deleted draft stays in the approvals and cannot confirm it. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
+    { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
+    destructive,
+    async ({ id, expected_revision }) =>
+      jsonResult(
+        await apiRequest(`/accounting/budgets/${segment(id)}`, {
+          method: "DELETE",
+          query: { expected_revision },
         }),
       ),
   )

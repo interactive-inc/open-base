@@ -7,7 +7,7 @@ import { SystemHTTPException } from "@/lib/system/errors"
 import { AccessTokenService } from "@open-base/core/system/identity/lib/auth/access-token-service"
 import { SYSTEM_ACCESS_TOKEN_PROFILE } from "@open-base/core/system/identity/lib/auth/system-access-token-profile"
 import { POST as CREATE, GET as LIST } from "@/routes/work.tasks"
-import { GET as DETAIL } from "@/routes/work.tasks.$task"
+import { GET as DETAIL, DELETE as REMOVE } from "@/routes/work.tasks.$task"
 import { GET as HISTORY } from "@/routes/work.tasks.$task.history"
 import { GET as EVIDENCE } from "@/routes/work.tasks.$task.evidence.$attachmentId"
 import { POST as ACCEPT } from "@/routes/work.tasks.$task.accept"
@@ -47,6 +47,7 @@ async function fixture() {
     .post("/work/tasks", ...CREATE)
     .get("/work/tasks", ...LIST)
     .get("/work/tasks/:task", ...DETAIL)
+    .delete("/work/tasks/:task", ...REMOVE)
     .get("/work/tasks/:task/history", ...HISTORY)
     .get("/work/tasks/:task/evidence/:attachmentId", ...EVIDENCE)
     .post("/work/tasks/:task/accept", ...ACCEPT)
@@ -552,4 +553,57 @@ test("開示監査が保存されない場合と証拠が壊れている場合�
       )
       .first<Record<string, unknown>>(),
   ).toEqual({ total: 0 })
+})
+
+test("確認を終えていない手続きだけを、責任を持つ人が再認証して読んだ版で消せる", async () => {
+  const f = await fixture()
+  const owner = "45712a13-6a79-4dff-b2b0-d518052d6101"
+  const remove = (revision: number, account = owner, headers = f.headers.get(account)) =>
+    f.request(`/work/tasks/${f.command.id}?expected_revision=${revision}`, {
+      method: "DELETE",
+      headers,
+    })
+  const deletions = () =>
+    f.db
+      .prepare(
+        "SELECT count(*) AS total FROM system_audit_events WHERE action = 'system.work.delete'",
+      )
+      .first<number>("total")
+  await f.submit()
+  // AI の担当者と、責任の無い人と、再認証の無い要求は消せない。
+  expect((await remove(3, "caf47224-b967-45fd-85b2-8d67e7bdd8c9")).status).toBe(403)
+  expect([403, 404]).toContain((await remove(3, "28689052-c77f-42e5-8f85-1b461d9f5514")).status)
+  const plain = { ...f.headers.get(owner) }
+  delete plain["x-system-step-up"]
+  expect((await remove(3, owner, plain)).status).toBe(403)
+  expect((await remove(2)).status).toBe(409)
+  const removed = await remove(3)
+  expect(removed.status).toBe(200)
+  expect(await removed.json()).toEqual({ id: f.command.id, deleted_revisions: 3 })
+  expect((await remove(3)).status).toBe(404)
+  expect(
+    await f.db.prepare("SELECT count(*) AS total FROM task_revisions").first<number>("total"),
+  ).toBe(0)
+  expect(await deletions()).toBe(1)
+})
+
+test("確認を終えた手続きは消せず、データベースも版の削除を拒否する", async () => {
+  const f = await fixture()
+  const submitted = await f.submit()
+  const approval = f.operation(3, {
+    resultId: submitted.result?.id,
+    resultDigest: submitted.result?.digest,
+  })
+  expect((await f.post(`/work/tasks/${f.command.id}/approve`, approval)).status).toBe(201)
+  const refused = await f.request(`/work/tasks/${f.command.id}?expected_revision=4`, {
+    method: "DELETE",
+    headers: f.headers.get("45712a13-6a79-4dff-b2b0-d518052d6101"),
+  })
+  expect(refused.status).toBe(409)
+  await expect(
+    f.db.prepare("DELETE FROM task_revisions WHERE work_item_id = ?").bind(f.command.id).run(),
+  ).rejects.toThrow(/work_item_approved/)
+  expect(
+    await f.db.prepare("SELECT count(*) AS total FROM task_revisions").first<number>("total"),
+  ).toBe(4)
 })

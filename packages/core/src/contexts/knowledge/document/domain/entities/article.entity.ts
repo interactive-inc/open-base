@@ -10,7 +10,7 @@ export const articleSnapshotSchema = z.strictObject({
   expected_revision: z.number().int().nonnegative(),
   owner_id: z.uuid(),
   action: articleCommandSchema.shape.action,
-  reason: z.string(),
+  reason: z.string().optional(),
   editor_id: z.uuid(),
   content: articleContentSchema,
   content_revision: z.number().int().positive(),
@@ -19,6 +19,14 @@ export const articleSnapshotSchema = z.strictObject({
   reviewer_id: z.uuid().nullable(),
 })
 export type ArticleSnapshot = z.infer<typeof articleSnapshotSchema>
+
+/**
+ * 決定の記録（`decision`）か。権限者が確定した手順を指す記録なので、ほかの資料と違い、理由を省けず、撤回を戻せず、消せない。
+ * 決定の記録は下書きを足しても別の種類に変えないので、最新の版で決まる。
+ */
+export function isDecisionArticle(content: Readonly<{ kind: string }> | undefined) {
+  return content?.kind === "decision"
+}
 
 export class ArticleEntity {
   private constructor(readonly snapshot: Readonly<ArticleSnapshot>) {}
@@ -33,14 +41,26 @@ export class ArticleEntity {
       previous
         ? previous.id !== id ||
           previous.expected_revision + 1 !== expected_revision ||
-          previous.status === "withdrawn"
+          // 撤回は、決定の記録でない資料の作成者が下書きを足して戻せる。決定の記録の撤回は戻せない。
+          (previous.status === "withdrawn" &&
+            (action !== "draft" ||
+              previous.owner_id !== employeeId ||
+              isDecisionArticle(previous.content) ||
+              isDecisionArticle(content)))
         : expected_revision !== 0
+    )
+      return null
+    if (
+      reason === undefined &&
+      (isDecisionArticle(previous?.content) || isDecisionArticle(content))
     )
       return null
     const change = { id, expected_revision, action, reason, editor_id: employeeId }
     if (action === "draft" && content) {
       if ((previous && previous.owner_id !== employeeId) || content.readers.includes(employeeId))
         return null
+      // 決定の記録は、下書きを足しても別の種類に変えない。
+      if (isDecisionArticle(previous?.content) && !isDecisionArticle(content)) return null
       if (
         previous?.content.sources.some(
           (prior) => !content.sources.some((source) => source.id === prior.id),

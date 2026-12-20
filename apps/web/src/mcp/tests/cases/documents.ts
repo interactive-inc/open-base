@@ -31,4 +31,11 @@ export const documentCases: ToolCase[] = [
     body: record,
     headers: { "idempotency-key": key },
   },
+  {
+    tool: "document_delete",
+    args: { id: record.id, expected_revision: 2 },
+    method: "DELETE",
+    path: `${path}/${record.id}`,
+    query: { expected_revision: "2" },
+  },
 ]

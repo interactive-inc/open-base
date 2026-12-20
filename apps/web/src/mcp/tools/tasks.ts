@@ -180,4 +180,20 @@ export function registerTaskTools(server: McpServer) {
       stepUpToken: step_up_token,
     }),
   })
+  registerApiTool(server, {
+    name: "tasks_delete",
+    description: `As the accountable person, delete a work item with all its revisions and evidence records, including a cancelled one. A work item whose result was approved is refused and stays as recorded, and so is one that a later work item names as its previous revision. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log. ${intentNote} ${stepUpNote}`,
+    annotations: destructive,
+    input: {
+      id: workItemId,
+      expected_revision: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+      step_up_token: stepUpToken,
+    },
+    request: ({ id, expected_revision, step_up_token }) => ({
+      path: `/work/tasks/${segment(id)}`,
+      method: "DELETE",
+      query: { expected_revision },
+      stepUpToken: step_up_token,
+    }),
+  })
 }

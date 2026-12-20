@@ -10,16 +10,11 @@ import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/c
 import type { ClientProjectCommand } from "@open-base/core/work/project/domain/client-project-command"
 import { ClientProjectError } from "@open-base/core/work/project/domain/errors"
 import { prepareSystemAuditEventAppend } from "@open-base/core/system/audit/interface/operations/prepare-system-audit-event-append"
+import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
+import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 
-type Context = Readonly<{
-  disclose: (target: string, records: readonly { id: string; revision: number }[]) => Promise<void>
-  db: D1Database
-  guards: ReadonlyArray<D1PreparedStatement>
-  accountId: string
-  employeeId: string
-  requestId: string
-  now: Date
-}>
+type Context = CatalogStorageContext & Readonly<{ employeeId: string }>
 type Query = Readonly<{
   kind: ClientProjectCommand["kind"]
   id?: string
@@ -37,7 +32,7 @@ type Row = Readonly<{
   recorded_at: string
   request_id: string
   actor_account_id: string
-  reason: string
+  reason: string | null
   actual_minutes: number | null
   baseline_minutes: number | null
 }>
@@ -130,7 +125,7 @@ export class ClientProjectRepository {
       VALUES (
         (SELECT r.id FROM ${projectRecords} r
          WHERE r.id = ${command.id} AND r.kind = ${command.kind} AND (r.kind != 'effort' OR r.employee_id = ${this.c.employeeId})),
-        ${revision}, ${this.c.accountId}, ${key}, ${command.reason}, ${this.c.now.toISOString()}, ${this.c.requestId}, ${snapshot}
+        ${revision}, ${this.c.accountId}, ${key}, ${command.reason ?? null}, ${this.c.now.toISOString()}, ${this.c.requestId}, ${snapshot}
       )
     `,
     )
@@ -166,6 +161,35 @@ export class ClientProjectRepository {
         throw new ClientProjectError(503, "client_project_write_unavailable")
       throw new ClientProjectError(409, "client_project_write_conflict")
     }
+  }
+
+  /**
+   * 案件か工数を全ての版ごと消し、記録の行も同じバッチで消して、消したことを監査に残す。工数は記録した本人のものだけを
+   * 消せ、他の人の工数と種類の違う記録は無いものとして扱う。工数が残る案件はtriggerが削除を拒否する。工程と作業報告など
+   * 他の業務からの参照は、合成側が用意した文（`references`）を同じバッチで先に流して確かめる。
+   */
+  delete(
+    kind: ClientProjectCommand["kind"],
+    command: CatalogDeletionCommand,
+    references: readonly D1PreparedStatement[] = [],
+  ) {
+    const db = this.c.db
+    return deleteCatalogRecord(
+      this.c,
+      { table: projectRevisions, target: "client_project" },
+      {
+        ...command,
+        owner: sql`EXISTS (SELECT 1 FROM ${projectRecords} record WHERE record.id = ${projectRevisions.recordId}
+          AND record.kind = ${kind} AND (record.kind <> 'effort' OR record.employee_id = ${this.c.employeeId}))`,
+        references,
+        trailing: [
+          toD1Statement(
+            db,
+            sql`DELETE FROM ${projectRecords} WHERE ${projectRecords.id} = ${command.id} AND ${projectRecords.kind} = ${kind}`,
+          ),
+        ],
+      },
+    )
   }
 
   async replay(key: string, command: ClientProjectCommand) {

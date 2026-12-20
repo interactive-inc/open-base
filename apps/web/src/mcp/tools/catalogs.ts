@@ -34,6 +34,14 @@ const deletable: Partial<Record<string, string>> = {
     "Delete an equipment unit or facility with all its versions, including loan, return, repair and retirement history. A facility that any reservation still refers to is refused: delete those reservations first. Its tag can then be reused.",
   offering:
     "Delete a product or service with all its versions. One that any inventory item, quotation, order or client project still refers to, in any version, is refused.",
+  meeting:
+    "Delete a one-on-one meeting you created with all its versions, including a cancelled one. The other participant cannot delete it, and records of other people are not found.",
+  survey:
+    "Delete a survey you created with all its versions, including a closed or cancelled one. Every response to it is deleted with it. Records of other people are not found.",
+  survey_response:
+    "Delete your own survey response with all its versions, including a withdrawn one. Records of other people are not found.",
+  document:
+    "Delete a document you own with all its versions, including a withdrawn one. Decision records are never deleted, and a document that another document cites as a source is refused until the citing document drops it or is deleted.",
 }
 
 export function registerCatalogTools(server: McpServer) {
@@ -101,7 +109,7 @@ export function registerCatalogTools(server: McpServer) {
     [
       "document",
       articleCommandSchema,
-      "company documents, minutes, decisions and sourced notes. Draft before publishing. Source permissions apply to derived notes. Verification concerns accuracy only.",
+      "company documents, minutes, decisions and sourced notes. Draft before publishing. Source permissions apply to derived notes. Verification concerns accuracy only. The reason is optional except for decision records. A withdrawn document other than a decision record can be drafted again by its owner; a decision record stays a decision and its withdrawal is final.",
     ],
     [
       "development",
@@ -111,17 +119,17 @@ export function registerCatalogTools(server: McpServer) {
     [
       "meeting",
       meetingCommandSchema,
-      "one-on-one meetings. All notes are shared with the other participant.",
+      "one-on-one meetings. All notes are shared with the other participant. Only the creator can change it. The reason is optional.",
     ],
     [
       "survey",
       surveyCommandSchema,
-      "named employee surveys. Only the author can change or close a survey.",
+      "named employee surveys. Only the author can change or close a survey. The reason is optional.",
     ],
     [
       "survey_response",
       responseCommandSchema,
-      "named survey responses. The survey author can read submitted answers.",
+      "named survey responses. The survey author can read submitted answers. The reason is optional.",
     ],
     [
       "counterparty",

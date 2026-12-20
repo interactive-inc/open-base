@@ -38,6 +38,7 @@ test("records project effort, computes forecasts, and retains corrected revision
     }
     const store = new ClientProjectRepository({
       disclose: async () => {},
+      audit: () => [],
       db: fixture.database,
       guards: [],
       accountId: person.accountId,

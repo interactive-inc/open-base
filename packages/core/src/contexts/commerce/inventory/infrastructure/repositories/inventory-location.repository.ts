@@ -12,6 +12,8 @@ import {
 import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
 import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
+import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
+import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: locations, target: "inventory_location" }
@@ -79,5 +81,13 @@ export class InventoryLocationRepository {
 
   save(location: InventoryLocationEntity, key: string, references: readonly D1PreparedStatement[]) {
     return saveCatalogRevision(this.c, storage, { command: location.snapshot, key, references })
+  }
+
+  /**
+   * 置き場を全ての版ごと消し、消したことを同じバッチで監査に残す。入出庫の増減の行か棚卸が指す置き場は、triggerが削除を
+   * 拒否する。
+   */
+  delete(command: CatalogDeletionCommand) {
+    return deleteCatalogRecord(this.c, storage, command)
   }
 }

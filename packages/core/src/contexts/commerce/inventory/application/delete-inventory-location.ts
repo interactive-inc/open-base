@@ -1,0 +1,20 @@
+import {
+  catalogDeletionCommandSchema,
+  type CatalogDeletionCommand,
+} from "@open-base/core/lib/validation/catalog-deletion.schema"
+import type { InventoryLocationRepository } from "@open-base/core/commerce/inventory/infrastructure/repositories/inventory-location.repository"
+
+type Context = Readonly<{ locations: Pick<InventoryLocationRepository, "delete"> }>
+
+/**
+ * 置き場を全ての版ごと消す。置き場は危険度の低い台帳の記録なので、閉鎖した置き場も、誤って登録した置き場も消せる。
+ * 入出庫か棚卸が指す置き場は、入出庫と棚卸を追記だけの記録として残すため消さない。
+ * 読んだ最新の版を前提にし、消したことは監査に残す。再送は無い記録として返す。
+ */
+export async function deleteInventoryLocation(c: Context, input: CatalogDeletionCommand) {
+  const result = await c.locations.delete(catalogDeletionCommandSchema.parse(input))
+  if (result === "catalog_record_unavailable") return "inventory_location_unavailable"
+  if (result === "catalog_record_referenced") return "inventory_location_referenced"
+  if (typeof result === "string") return "inventory_location_revision_conflict"
+  return result
+}

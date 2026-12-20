@@ -9,6 +9,8 @@ export class SystemWorkItemHttpError extends SystemHTTPException {
       not_found: 404,
       conflict: 409,
       unavailable: 503,
+      approved: 409,
+      referenced: 409,
     } as const
     super({
       status: statuses[error.kind],

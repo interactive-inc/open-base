@@ -1,4 +1,5 @@
 import { expect, test } from "vitest"
+import { countAuditEvents } from "@tests/count-audit-events"
 import { employedApiFixture } from "@tests/employed-api"
 
 const path = "knowledge/documents"
@@ -129,4 +130,147 @@ test("複数資料の閲覧条件を本文、検索、履歴と検証に適用�
   expect((await call(path, withdraw)).status).toBe(200)
   expect(await read(outsider, query)).toEqual([])
   expect(await read(outsider, history)).toEqual([])
+})
+
+test("作成した人だけが読んだ版で資料を消せ、撤回は戻せ、決定の記録と出典に挙がる資料は残す", async () => {
+  const { call, db, role, fixture, person } = await employedApiFixture(
+    "/",
+    "document",
+    ["document:read", "document:write"],
+    0,
+  )
+  const other = fixture.people[1]!
+  await db
+    .prepare("INSERT INTO system_role_bindings(id,account_id,role_id,created_at) VALUES(?,?,?,0)")
+    .bind(crypto.randomUUID(), other.accountId, role)
+    .run()
+  const remove = (id: string, revision: number, asPerson = person) =>
+    call(
+      `${path}/${id}?expected_revision=${revision}`,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      asPerson,
+      undefined,
+      {},
+      "DELETE",
+    )
+  const content = {
+    kind: "minutes",
+    name: "Meeting",
+    body: "Context",
+    origin: "statement",
+    attribution: "Participants",
+    subject: "Support",
+    effective_from: "2020-01-01",
+    effective_until: null,
+    readers: [other.employeeId],
+    sources: [],
+  }
+  // 理由を省いても下書き、公開、撤回ができ、撤回は下書きを足して戻せる。
+  const note = { id: crypto.randomUUID(), expected_revision: 0, action: "draft", content }
+  expect((await call(path, note)).status).toBe(200)
+  expect((await call(path, { id: note.id, expected_revision: 1, action: "publish" })).status).toBe(
+    200,
+  )
+  expect((await call(path, { id: note.id, expected_revision: 2, action: "withdraw" })).status).toBe(
+    200,
+  )
+  expect(
+    (await call(path, { ...note, expected_revision: 3 }, undefined, undefined, undefined, other))
+      .status,
+  ).toBe(409)
+  expect((await call(path, { ...note, expected_revision: 3 })).status).toBe(200)
+  // 他の資料が出典に挙げる資料は消さない。
+  expect((await call(path, { id: note.id, expected_revision: 4, action: "publish" })).status).toBe(
+    200,
+  )
+  const summary = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    action: "draft",
+    content: {
+      ...content,
+      kind: "summary",
+      origin: "inference",
+      sources: [{ id: note.id, revision: 5, locator: "p1", relation: "supports" }],
+    },
+  }
+  expect((await call(path, summary)).status).toBe(200)
+  expect((await remove(note.id, 5, other)).status).toBe(404)
+  expect((await remove(note.id, 4)).status).toBe(409)
+  const referenced = await remove(note.id, 5)
+  expect(referenced.status).toBe(409)
+  expect(await referenced.text()).toContain("article_referenced")
+  expect((await remove(summary.id, 1)).status).toBe(200)
+  expect(await countAuditEvents(db, "article.record.deleted", summary.id)).toBe(1)
+  const removed = await remove(note.id, 5)
+  expect(removed.status).toBe(200)
+  expect(await removed.json()).toEqual({ id: note.id, deleted_revisions: 5 })
+  expect((await remove(note.id, 5)).status).toBe(404)
+  expect(await countAuditEvents(db, "article.record.deleted", note.id)).toBe(1)
+  // 決定の記録は理由を省けず、種類を変えられず、撤回を戻せず、消せない。
+  const source = { ...note, id: crypto.randomUUID(), reason: "Source" }
+  expect((await call(path, source)).status).toBe(200)
+  expect(
+    (await call(path, { id: source.id, expected_revision: 1, action: "publish" })).status,
+  ).toBe(200)
+  const decision = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    action: "draft",
+    content: {
+      ...content,
+      kind: "decision",
+      sources: [{ id: source.id, revision: 2, locator: "p1", relation: "supports" }],
+    },
+  }
+  const missing = await call(path, decision)
+  expect(missing.status).toBe(409)
+  expect(await missing.text()).toContain("article_reason_required")
+  expect((await call(path, { ...decision, reason: "Decided" })).status).toBe(200)
+  expect(
+    (
+      await call(path, {
+        ...decision,
+        expected_revision: 1,
+        reason: "Change",
+        content: { ...decision.content, kind: "minutes" },
+      })
+    ).status,
+  ).toBe(409)
+  const kept = await remove(decision.id, 1)
+  expect(kept.status).toBe(409)
+  expect(await kept.text()).toContain("decision_article_retained")
+  await expect(
+    db
+      .prepare("DELETE FROM document_catalog_revisions WHERE record_id = ?")
+      .bind(decision.id)
+      .run(),
+  ).rejects.toThrow(/catalog_revision_retained/)
+  expect(
+    (await call(path, { id: decision.id, expected_revision: 1, action: "withdraw", reason: "Old" }))
+      .status,
+  ).toBe(200)
+  expect((await call(path, { ...decision, expected_revision: 2, reason: "Again" })).status).toBe(
+    409,
+  )
+  expect(await countAuditEvents(db, "article.record.deleted", decision.id)).toBe(0)
+})
+
+test("知識台帳の変更権限が無い人は資料を消せない", async () => {
+  const { call } = await employedApiFixture("/", "document", ["document:read"], 0)
+  const response = await call(
+    `${path}/${crypto.randomUUID()}?expected_revision=1`,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    {},
+    "DELETE",
+  )
+  expect(response.status).toBe(403)
 })

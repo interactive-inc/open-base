@@ -254,11 +254,12 @@ test("証拠のclaimと添付linkが成果と同時に保存され、部分成�
   ).toEqual({
     work_item_id: f.command.id,
   })
-  await expect(execSql(f.db, "DELETE FROM task_evidence")).rejects.toThrow("immutable")
   await expect(execSql(f.db, "UPDATE task_revisions SET state='completed'")).rejects.toThrow(
     "immutable",
   )
-  await expect(execSql(f.db, "DELETE FROM tasks")).rejects.toThrow("immutable")
+  // 成果を承認していない依頼は消せるが、版が指す依頼の行は版より先に消せない。
+  await expect(execSql(f.db, "DELETE FROM tasks")).rejects.toThrow(/FOREIGN KEY/)
+  await expect(execSql(f.db, "DELETE FROM task_evidence")).resolves.toBeUndefined()
 })
 
 test("現在のpermission、credential、step-upを失った主体を拒否する", async () => {

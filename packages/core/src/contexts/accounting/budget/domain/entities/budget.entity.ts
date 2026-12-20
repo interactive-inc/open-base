@@ -64,6 +64,7 @@ export type BudgetFailure =
   | "budget_approval_invalid"
   | "budget_organization_unavailable"
   | "budget_amount_out_of_range"
+  | "budget_reason_required"
 
 /** 保存した版から利用者が送った版を取り出す。再送の比較に使う。 */
 export function budgetCommandOf(snapshot: BudgetSnapshot): BudgetCommand {
@@ -82,6 +83,22 @@ export function budgetApprovalPayloadOf(snapshot: BudgetSnapshot) {
     lines: snapshot.lines.length,
     total_yen: snapshot.total_yen,
   })
+}
+
+/**
+ * 版に理由が要るか。確定の版と、確定した予算に足す補正の下書きは、承認を受けた予算を変える版なので理由を省けない。
+ * 一度も確定していない予算の下書きと取消は、危険度の低い下書きとして理由を省ける。
+ */
+export function requiresBudgetReason(previous: BudgetSnapshot | null, command: BudgetCommand) {
+  return command.change.type === "confirmed" || (previous?.confirmation ?? null) !== null
+}
+
+/**
+ * 消せる予算か。一度も確定していない予算（下書きと取り消した下書き）だけを消せる。確定した予算は、補正の下書きが
+ * 最新の版でも、確定の版を残すために消さない。
+ */
+export function isDeletableBudget(latest: BudgetSnapshot) {
+  return latest.confirmation === null && latest.status !== "confirmed"
 }
 
 /** 組織の単位を Company で確かめる版か。最初の版で今日あることを、確定の版で確定する日の版を確かめる。 */
@@ -150,6 +167,8 @@ export class BudgetEntity {
       )
       if (taken) return "budget_period_taken"
     }
+    if (next.reason === undefined && requiresBudgetReason(previous, next))
+      return "budget_reason_required"
     const { type } = next.change
     if (type !== "drafted") {
       if (previous?.status !== "draft" || contentOf(previous) !== contentOf(next))
