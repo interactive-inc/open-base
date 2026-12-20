@@ -10,6 +10,8 @@ import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisi
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
 import type { CatalogQuery, CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
+import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 
 const storage = { table: roles, target: "affiliation_role" }
 const parse = (row: { snapshot_json: string }) =>
@@ -66,5 +68,13 @@ export class AffiliationRoleRepository {
 
   save(role: AffiliationRoleEntity, key: string, references: readonly D1PreparedStatement[]) {
     return saveCatalogRevision(this.c, storage, { command: role.snapshot, key, references })
+  }
+
+  /** 所属の役割を全ての版ごと消し、消したことを同じバッチで監査に残す。別の所属の役割は無いものとして扱う。 */
+  delete(command: CatalogDeletionCommand, affiliationId: string) {
+    return deleteCatalogRecord(this.c, storage, {
+      ...command,
+      owner: sql`json_extract(${roles.snapshotJson}, '$.affiliation_id') = ${affiliationId}`,
+    })
   }
 }

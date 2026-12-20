@@ -477,6 +477,13 @@
       "when": 1700000067000,
       "tag": "0068_talent_work_records_loose",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "6",
+      "when": 1700000068000,
+      "tag": "0069_loosen_commerce_external_records",
+      "breakpoints": true
     }
   ]
 }

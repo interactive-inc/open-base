@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { jsonResult, readOnly, write } from "@/mcp/lib/api-tool"
+import { destructive, jsonResult, readOnly, segment, write } from "@/mcp/lib/api-tool"
 import { apiRequest } from "@/mcp/lib/api-client"
 import { contactCommandSchema } from "@open-base/core/external/contact/domain/contact-command"
 
@@ -33,6 +33,19 @@ export function registerContactTools(server: McpServer) {
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest(root, { method: "POST", json: record, idempotencyKey: idempotency_key }),
+      ),
+  )
+  server.tool(
+    "external_contact_delete",
+    "Delete a contact with all its versions, including a voided one. A contact that ever recorded a marketing email consent or refusal is refused to keep proof of consent; void it instead. A contact referenced by an invoice or inquiry is refused too. Addresses and numbers are not kept in the audit. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
+    { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
+    destructive,
+    async ({ id, expected_revision }) =>
+      jsonResult(
+        await apiRequest(`${root}/${segment(id)}`, {
+          method: "DELETE",
+          query: { expected_revision },
+        }),
       ),
   )
 }

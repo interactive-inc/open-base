@@ -25,7 +25,11 @@
 
 ## データベースの保護
 
-版の連番、更新と削除の拒否、人物、組織、部署の固定、取り消した所属への版、同じ人物、組織、部署の期間の重なり、異動の次の所属、役割の所属の固定と取り下げ、記録の無い所属への役割とメモ、同じ所属で同じ役割の重なりは、`0046_external_affiliations_contacts.sql` のtriggerとCHECKでも確かめる。部署の期間の包含は部署の公開操作で読んで確かめ、部署の版を保存と同じバッチで確かめる。
+版の連番、更新の拒否、人物、組織、部署の固定、取り消した所属への版、同じ人物、組織、部署の期間の重なり、異動の次の所属、役割の所属の固定と取り下げ、記録の無い所属への役割とメモ、同じ所属で同じ役割の重なりは、`0046_external_affiliations_contacts.sql` のtriggerとCHECKでも確かめる。部署の期間の包含は部署の公開操作で読んで確かめ、部署の版を保存と同じバッチで確かめる。
+
+## 削除
+
+所属、役割、メモは危険度の低い記録として、理由を省いて直せ、全ての版ごと消せる（`application/delete-affiliation`、`delete-affiliation-role`、`delete-affiliation-note`）。`0069_loosen_commerce_external_records.sql`が、役割、メモ、別の所属の異動の次として指す所属の削除をtriggerで拒否する。連絡先からの参照は合成側（`apps/web/src/api/http/prepare-affiliation-actor.ts`）が `external/contact` の `interface/queries/require-owner-unreferenced` の文を削除と同じバッチに並べて確かめる。人物、組織、部署を消すときは、`interface/queries/require-party-unreferenced` が、所属のどの版もそれを指していないことを確かめる文を返す。
 
 ## 検証
 

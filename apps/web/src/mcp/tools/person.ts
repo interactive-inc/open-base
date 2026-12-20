@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { jsonResult, readOnly, segment, write } from "@/mcp/lib/api-tool"
+import { destructive, jsonResult, readOnly, segment, write } from "@/mcp/lib/api-tool"
 import { apiRequest } from "@/mcp/lib/api-client"
 import {
   personCommandSchema,
@@ -80,6 +80,36 @@ export function registerPersonTools(server: McpServer) {
           method: "POST",
           json: record,
           idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+  server.tool(
+    "external_person_delete",
+    "Delete a person outside your company with all versions, including an inactive one, together with their external links. A person still referenced by a note, affiliation, contact, counterparty, inquiry, privacy request or provision, or shareholder link is refused: delete or re-point those first. Registering again with the same key afterwards creates a new person. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
+    { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
+    destructive,
+    async ({ id, expected_revision }) =>
+      jsonResult(
+        await apiRequest(`${root}/${segment(id)}`, {
+          method: "DELETE",
+          query: { expected_revision },
+        }),
+      ),
+  )
+  server.tool(
+    "external_person_note_delete",
+    "Delete a note on a person outside your company with all its versions, including a retracted one. A note of another person is not found. The note text is not kept in the audit. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
+    {
+      person_id: z.uuid(),
+      id: z.uuid(),
+      expected_revision: z.number().int().positive().max(2147483647),
+    },
+    destructive,
+    async ({ person_id, id, expected_revision }) =>
+      jsonResult(
+        await apiRequest(`${root}/${segment(person_id)}/notes/${segment(id)}`, {
+          method: "DELETE",
+          query: { expected_revision },
         }),
       ),
   )

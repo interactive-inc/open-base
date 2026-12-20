@@ -3,7 +3,8 @@ import { z } from "zod"
 const id = z.uuid().lowercase()
 const revision = z.number().int().min(0).max(2147483646)
 const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
-const reason = z.string().trim().min(1).max(3000)
+/** 理由。省ける。書いたときは版に残す。 */
+const reason = z.string().trim().min(1).max(3000).optional()
 
 /** 一人の人物について一度に読む所属の上限。期間の重なりと異動先の検査は人物の所属をすべて読む。 */
 export const MAX_PERSON_AFFILIATIONS = 200

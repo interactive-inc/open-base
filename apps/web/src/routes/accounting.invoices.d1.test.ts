@@ -1,4 +1,5 @@
 import { expect, test } from "vitest"
+import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
 import { recordExternalOrganization } from "@tests/external-subject"
@@ -919,6 +920,16 @@ test("送る相手の連絡先は取引先の主体の使える連絡先の版�
       )
       .run(),
   ).rejects.toThrow(/invoice_content_changed/)
+  // 請求書が指す連絡先と取引先は消せず、どの記録も指さない連絡先は消せる。
+  expect(await deleteRecord(call, `external/contacts/${billing.id}`, 2)).toMatchObject({
+    status: 409,
+    error: "contact_referenced",
+  })
+  expect(await deleteRecord(call, `external/counterparties/${customer.id}`, 1)).toMatchObject({
+    status: 409,
+    error: "counterparty_referenced",
+  })
+  expect((await deleteRecord(call, `external/contacts/${elsewhere.id}`, 1)).status).toBe(200)
   // 連絡先の機能が無効か参照の権限が無ければ、連絡先を指す請求書は作らない。
   const without = await setup({ permissions: everything })
   const forbidden = await without.send("invoices", {

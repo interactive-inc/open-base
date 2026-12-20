@@ -62,7 +62,8 @@ export const customerCommandSchema = z
     subject: counterpartySubjectSchema,
     relationships: relationships.optional(),
     status: z.enum(["active", "inactive"]),
-    reason: z.string().trim().min(1).max(3000),
+    /** 理由。省ける。書いたときは版に残す。 */
+    reason: z.string().trim().min(1).max(3000).optional(),
   })
   .refine(isSubjectOfPartyType, "subject does not match party type")
 export type CustomerCommand = z.infer<typeof customerCommandSchema>

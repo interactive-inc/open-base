@@ -16,6 +16,8 @@ import type { CatalogQuery, CatalogStorageContext } from "@open-base/core/lib/d1
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import type { ExternalLink } from "@open-base/core/lib/validation/external-link.schema"
+import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
+import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 
 const storage = { table: people, target: "person" }
 const parse = (row: { snapshot_json: string }) =>
@@ -96,7 +98,10 @@ export class PersonRepository {
     return this.c.disclose(storage.target, records)
   }
 
-  /** 人物が記録されているか。人物の版は消さないので、一度確かめれば保存の時にも残っている。 */
+  /**
+   * 人物が記録されているか。保存の前に失敗の理由を返すための読み取りで、保存の時に残っていることはメモのtriggerと、
+   * 他の業務の `requireKnownPerson` の文が確かめる。
+   */
   async exists(id: string) {
     const statement = toD1Statement(
       this.c.db,
@@ -123,5 +128,13 @@ export class PersonRepository {
       references,
       after,
     })
+  }
+
+  /**
+   * 人物を全ての版ごと消し、消したことを同じバッチで監査に残す。メモが指す人物は trigger が拒否し、他の業務からの参照は
+   * `references` で確かめる。消した版の外部リンクの写しと登録の受付は trigger が一緒に消す。
+   */
+  delete(command: CatalogDeletionCommand, references: readonly D1PreparedStatement[]) {
+    return deleteCatalogRecord(this.c, storage, { ...command, references })
   }
 }

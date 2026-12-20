@@ -71,4 +71,18 @@ export const personCases: ToolCase[] = [
     body: note,
     headers: { "idempotency-key": key },
   },
+  {
+    tool: "external_person_delete",
+    args: { id: personId, expected_revision: 1 },
+    method: "DELETE",
+    path: `/external/people/${personId}`,
+    query: { expected_revision: "1" },
+  },
+  {
+    tool: "external_person_note_delete",
+    args: { person_id: personId, id: note.id, expected_revision: 1 },
+    method: "DELETE",
+    path: `/external/people/${personId}/notes/${note.id}`,
+    query: { expected_revision: "1" },
+  },
 ]

@@ -17,7 +17,8 @@ export const opportunityCommandSchema = z
       .nullable()
       .default(null),
     loss_reason: z.string().trim().min(1).max(1000).optional(),
-    reason: z.string().trim().min(1).max(3000),
+    /** 理由。省ける。書いたときは版に残す。 */
+    reason: z.string().trim().min(1).max(3000).optional(),
   })
   .refine(
     (item) => (item.stage === "lost") === (item.loss_reason !== undefined),

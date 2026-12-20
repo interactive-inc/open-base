@@ -11,6 +11,8 @@ import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisi
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
+import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 
 const storage = { table: probabilities, target: "target_probability" }
 const parse = (row: { snapshot_json: string }) =>
@@ -85,5 +87,10 @@ export class TargetProbabilityRepository {
 
   save(probability: TargetProbabilityEntity, key: string) {
     return saveCatalogRevision(this.c, storage, { command: probability.record, key })
+  }
+
+  /** 確度を全ての版ごと消し、消したことを同じバッチで監査に残す。見込みの写しが指す確度は trigger が拒否する。 */
+  delete(command: CatalogDeletionCommand) {
+    return deleteCatalogRecord(this.c, storage, command)
   }
 }

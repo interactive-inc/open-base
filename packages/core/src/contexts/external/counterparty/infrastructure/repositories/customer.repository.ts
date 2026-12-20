@@ -11,6 +11,8 @@ import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revisio
 import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
 import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
+import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 
 const storage = { table: counterparties, target: "customer" }
 
@@ -60,5 +62,10 @@ export class CustomerRepository {
 
   save(entity: CustomerEntity, key: string, references: readonly D1PreparedStatement[]) {
     return saveCatalogRevision(this.c, storage, { command: entity.command, key, references })
+  }
+
+  /** 取引先を全ての版ごと消し、消したことを同じバッチで監査に残す。他の業務からの参照は `references` で確かめる。 */
+  delete(command: CatalogDeletionCommand, references: readonly D1PreparedStatement[]) {
+    return deleteCatalogRecord(this.c, storage, { ...command, references })
   }
 }

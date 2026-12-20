@@ -10,6 +10,8 @@ import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revisio
 import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
 import type { CatalogQuery, CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
+import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
+import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 
 const storage = { table: contacts, target: "contact" }
 const parse = (row: { snapshot_json: string }) =>
@@ -68,5 +70,13 @@ export class ContactRepository {
 
   save(contact: ContactEntity, key: string, references: readonly D1PreparedStatement[]) {
     return saveCatalogRevision(this.c, storage, { command: contact.snapshot, key, references })
+  }
+
+  /**
+   * 連絡先を全ての版ごと消し、消したことを同じバッチで監査に残す。宣伝のメールの同意か拒否を記録した連絡先は trigger が
+   * 拒否し、請求書と問い合わせからの参照は `references` で確かめる。
+   */
+  delete(command: CatalogDeletionCommand, references: readonly D1PreparedStatement[]) {
+    return deleteCatalogRecord(this.c, storage, { ...command, references })
   }
 }

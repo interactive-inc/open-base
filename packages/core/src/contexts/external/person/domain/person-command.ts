@@ -3,7 +3,8 @@ import { externalLinksSchema } from "@open-base/core/lib/validation/external-lin
 
 const id = z.uuid().lowercase()
 const revision = z.number().int().min(0).max(2147483646)
-const reason = z.string().trim().min(1).max(3000)
+/** 理由。省ける。書いたときは版に残す。 */
+const reason = z.string().trim().min(1).max(3000).optional()
 const name = z.string().trim().min(1).max(200)
 const kana = z.string().trim().min(1).max(200).nullable()
 

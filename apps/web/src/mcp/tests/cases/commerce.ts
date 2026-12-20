@@ -108,6 +108,13 @@ const purchase = {
 }
 export const commerceCases: ToolCase[] = [
   {
+    tool: "counterparty_delete",
+    args: { id: opportunity.id, expected_revision: 1 },
+    method: "DELETE",
+    path: `/external/counterparties/${opportunity.id}`,
+    query: { expected_revision: "1" },
+  },
+  {
     tool: "contract_records",
     args: { due_by: "2027-03-31" },
     method: "GET",
@@ -171,3 +178,14 @@ commerceCases.push({
   path: `/catalog/offerings/${offeringId}`,
   query: { expected_revision: "2" },
 })
+for (const [name, path, record] of [
+  ["opportunity", "/commerce/opportunities", opportunity],
+  ["activity", "/commerce/activities", activity],
+] as const)
+  commerceCases.push({
+    tool: name + "_delete",
+    args: { id: record.id, expected_revision: 1 },
+    method: "DELETE",
+    path: `${path}/${record.id}`,
+    query: { expected_revision: "1" },
+  })

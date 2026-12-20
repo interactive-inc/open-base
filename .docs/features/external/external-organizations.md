@@ -11,7 +11,7 @@ layer: business
 context: external/organization
 status: 実装済
 decision: 決定
-risk: 中
+risk: 低
 enablement: opt-in
 feature_key: organization
 permissions:
@@ -25,7 +25,7 @@ laws:
   - 個人情報保護法
   - 不正競争防止法
 retention: 導入先が定める
-reviewed: 2026-12-20
+reviewed: 2026-12-21
 ---
 
 # 社外の組織
@@ -40,6 +40,8 @@ reviewed: 2026-12-20
 - 組織の中の部署を、期間ごとの名称と親の部署で登録する。改称と親の付け替えは新しい期間で、統合と廃止は最後の期間の終了日と終わり方で記録する。
 - ある日の組織図を、その日に存在する部署の名称と親で読む。既定の日は会社の時間帯の今日。
 - 組織と部署にメモを残し、訂正し、取り下げる。
+- 誤って作った組織、部署、メモや要らなくなったものを、全ての版ごと消す。登録、訂正、メモの理由は省け、書いたときは版に残す（[[decisions/013-low-value-records-are-loose|判断の記録]]）。
+- APIは `DELETE /api/external/organizations/:organization`、`DELETE /api/external/organizations/:organization/departments/:department`、`DELETE /api/external/organizations/:organization/notes/:note`（`expected_revision` に読んだ最新の版）。CLIは `base organization delete`、`delete-department`、`delete-note`、MCPは `external_organization_delete`、`external_organization_department_delete`、`external_organization_note_delete`。
 
 ## 業務の規則
 
@@ -57,7 +59,14 @@ reviewed: 2026-12-20
 - メモの対象の組織と部署は最初の版から変えない。取り下げたメモには版を足さない。
 - メモを読むにはメモの参照の権限が要り、書くにはメモを読む権限も要る。閲覧したメモの識別子と版を監査に残し、本文は監査に含めない。監査を記録できなければ内容を返さない。
 - 組織と部署の閲覧も識別子と版を監査に残す。名称、検索語、外部リンクは監査に含めない。登録で版を足さずに返した組織と、別々に見つかった組織も閲覧として残す。
-- 版、部署の組織の固定、親と統合先が同じ組織にあること、取り下げたメモの扱い、外部リンクの形と一意は、ドメインとtriggerの両方で確かめる。版の更新と削除もtriggerが拒否する。
+- 版、部署の組織の固定、親と統合先が同じ組織にあること、取り下げたメモの扱い、外部リンクの形と一意は、ドメインとtriggerの両方で確かめる。版の更新はtriggerが拒否する。
+- 消すときは読んだ最新の版を前提にし、消したことを同じバッチで監査（`organization.record.deleted`、`organization_department.record.deleted`、`organization_note.record.deleted`）に残す。監査には識別子と版だけを残す。成功した後の再送は404を返す。部署とメモは経路の組織のものに限り、別の組織の経路では無い記録として扱う。
+- 部署かメモ、所属、連絡先、取引先の主体、問い合わせ、個人データの請求、株主のどれかの版が指す組織は `organization_referenced` で消さない。別の部署のどれかの版が親か統合先として指す部署と、メモ、所属、連絡先が指す部署は `department_referenced` で消さない。同じ業務の記録はtriggerが、他の業務の記録は削除と同じバッチの検査が確かめる。
+- 組織を消すと、その版の外部リンクの写しと登録の受付も一緒に消える。同じ外部リンクを別の組織が持てるようになり、同じ再送の鍵で登録し直すと新しい組織を作る。
+
+## 危険度
+
+危険度は低にした。組織、部署、メモは、社外の組織を自社がどう把握しているかの記録で、誤っても訂正すれば済み、社外への約束を含まない。取引条件と送る宛先は[[customers|取引先]]と[[contacts|社外の連絡先]]が持ち、そちらは中のまま残す。閲覧した識別子と版を開示の前に監査へ残し、監査に名称や検索語を入れない扱いは続ける。
 
 ## 法令と保守
 

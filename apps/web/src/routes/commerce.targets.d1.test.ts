@@ -1,4 +1,6 @@
 import { expect, test } from "vitest"
+import { countAuditEvents } from "@tests/count-audit-events"
+import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
 import { prepareReview } from "@tests/prepare-review"
 import { readForecastOpportunities } from "@open-base/core/commerce/opportunity/interface/queries/read-forecast-opportunities"
@@ -440,6 +442,11 @@ test("見通しは商談の金額に確度を掛けた見込みと、期間に�
       difference_yen: 190 - 380520,
     }),
   ])
+  // 見込みの写しが指す商談は消せない。
+  expect(await deleteRecord(call, `commerce/opportunities/${negotiating.id}`, 4)).toMatchObject({
+    status: 409,
+    error: "opportunity_referenced",
+  })
 
   // 読んだ商談と受注の版は監査に残る。
   const audited = await db
@@ -459,6 +466,63 @@ test("見通しは商談の金額に確度を掛けた見込みと、期間に�
   expect((await as(owner, `${targets}/${personal.id}/outlook`)).status).toBe(409)
   // 前提の受注の機能が無ければ、目標の機能も無効になる。
   expect((await call(outlookPath, undefined, undefined, "target,opportunity")).status).toBe(404)
+})
+
+test("目標、確度、見込みの写しは理由を省いて書けて、管理する人だけが消せ、目標を消すと写しも消える", async () => {
+  const { as, call, read, db, period, owner, member } = await setup(["target:read", "target:write"])
+  const remove = (who: Person, path: string, revision: number) =>
+    deleteRecord(call, path, revision, who as never)
+  const { reason: _reason, ...goal } = target(period, owner.employeeId, {
+    visibility: { viewer_ids: [member.employeeId] },
+  })
+  expect((await as(owner, targets, goal)).status).toBe(200)
+  const { reason: _r1, ...rates } = probability(period)
+  expect((await as(owner, probabilities, rates)).status).toBe(200)
+  const snapshotOf = () => ({ id: crypto.randomUUID(), target_id: goal.id, target_revision: 1 })
+  const first = snapshotOf()
+  expect((await as(owner, snapshots, first)).status).toBe(200)
+
+  // 閲覧者は目標も写しも消せず、無い記録として扱う。
+  expect(await remove(member, `${targets}/${goal.id}`, 1)).toMatchObject({
+    status: 404,
+    error: "target_unavailable",
+  })
+  expect((await remove(member, `${snapshots}/${first.id}`, 1)).status).toBe(404)
+  expect(await remove(owner, `${probabilities}/${rates.id}`, 1)).toMatchObject({
+    status: 409,
+    error: "target_probability_referenced",
+  })
+  expect(await remove(owner, `${snapshots}/${first.id}`, 2)).toMatchObject({
+    status: 409,
+    error: "target_snapshot_revision_conflict",
+  })
+  expect(await remove(owner, `${snapshots}/${first.id}`, 1)).toMatchObject({
+    status: 200,
+    body: { id: first.id, deleted_revisions: 1 },
+  })
+  const second = snapshotOf()
+  expect((await as(owner, snapshots, second)).status).toBe(200)
+  expect(await remove(owner, `${targets}/${goal.id}`, 2)).toMatchObject({
+    status: 409,
+    error: "target_revision_conflict",
+  })
+  expect(await remove(owner, `${targets}/${goal.id}`, 1)).toMatchObject({
+    status: 200,
+    body: { id: goal.id, deleted_revisions: 1 },
+  })
+  expect(await read(owner, `${snapshots}?target_id=${goal.id}`)).toEqual([])
+  expect((await remove(owner, `${probabilities}/${rates.id}`, 1)).status).toBe(200)
+  expect(await countAuditEvents(db, "target.record.deleted", goal.id)).toBe(1)
+  expect(await countAuditEvents(db, "target_snapshot.record.deleted", first.id)).toBe(1)
+  expect(await countAuditEvents(db, "target_probability.record.deleted", rates.id)).toBe(1)
+})
+
+test("目標を消す権限が無ければ断る", async () => {
+  const { call, member } = await setup(["target:read"])
+  for (const path of [targets, probabilities, snapshots])
+    expect(
+      (await deleteRecord(call, `${path}/${crypto.randomUUID()}`, 1, member as never)).status,
+    ).toBe(403)
 })
 
 test("商談と受注の公開操作の文は、読んだ後に版が足されたらバッチを取り消す", async () => {
@@ -552,9 +616,6 @@ test("データベースも目標の対象と期間の付け替え、写しの�
       .bind(goal.id)
       .run(),
   ).rejects.toThrow(/immutable/)
-  await expect(
-    db.prepare("DELETE FROM target_revisions WHERE record_id = ?").bind(goal.id).run(),
-  ).rejects.toThrow(/retained/)
   const snapshot = (revision: number) => ({
     id: crypto.randomUUID(),
     expected_revision: 0,
@@ -585,6 +646,10 @@ test("データベースも目標の対象と期間の付け替え、写しの�
       .run()
   await expect(record(snapshot(2))).rejects.toThrow(/target_unavailable/)
   await record(snapshot(1))
+  // 目標は消せるが、見込みの写しが指している間は消せない。
+  await expect(
+    db.prepare("DELETE FROM target_revisions WHERE record_id = ?").bind(goal.id).run(),
+  ).rejects.toThrow(/retained/)
   await insert({ ...amend, amount_yen: 2 }, 2)
   await expect(record(snapshot(1))).rejects.toThrow(/target_unavailable/)
 })

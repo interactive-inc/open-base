@@ -11,6 +11,9 @@ base affiliation roles --affiliation <uuid> [--id <uuid> --history true --offset
 base affiliation role --affiliation <uuid> --data <role.json> --idempotency-key <uuid>
 base affiliation notes --affiliation <uuid> [--id <uuid> --history true --offset <n> --limit <n>]   所属へのメモ
 base affiliation note --affiliation <uuid> --data <note.json> --idempotency-key <uuid>
+base affiliation delete --id <uuid> --expected-revision <n>                              所属を全ての版ごと削除（役割、メモ、異動元、連絡先が指す所属は削除しない）
+base affiliation delete-role --affiliation <uuid> --id <uuid> --expected-revision <n>    役割を全ての版ごと削除
+base affiliation delete-note --affiliation <uuid> --id <uuid> --expected-revision <n>    メモを全ての版ごと削除
 
 社外の人物が、どの組織のどの部署に、どの役職で、いつからいつまでいたかを記録します。期間は開始日を含み終了日を
 含みません。同じ人物、組織、部署の期間は重ねられません。異動は次の所属を先に記録し、この所属を ending transferred
@@ -25,6 +28,7 @@ export default factory.createHandlers(
       help: z.string().optional(),
       data: z.string().min(1).optional(),
       "idempotency-key": z.uuid().optional(),
+      "expected-revision": z.coerce.number().int().positive().max(2147483647).optional(),
       affiliation: z.uuid().optional(),
       person_id: z.uuid().optional(),
       organization_id: z.uuid().optional(),
@@ -37,7 +41,13 @@ export default factory.createHandlers(
     }),
   ),
   async (c) => {
-    const { data, "idempotency-key": key, help: showHelp, ...flags } = c.req.valid("json")
+    const {
+      data,
+      "idempotency-key": key,
+      "expected-revision": expected,
+      help: showHelp,
+      ...flags
+    } = c.req.valid("json")
     const operation = c.req.param("operation")
     const names = Object.keys(flags)
     const only = (...allowed: string[]) => names.every((name) => allowed.includes(name))
@@ -54,6 +64,17 @@ export default factory.createHandlers(
           idempotencyKey: key,
         }),
       )
+    const remove = async (target: string) =>
+      // 見ていた版を渡し、その間に変わっていればAPIが断る。
+      print(await api(target, { method: "DELETE", query: { expected_revision: expected } }))
+    const deletes = !data && !key && expected !== undefined && query.id !== undefined
+    if (operation === "delete" && deletes && names.length === 1)
+      return remove(`/external/affiliations/${encodeURIComponent(query.id!)}`)
+    if (operation === "delete-role" && affiliation && deletes && names.length === 2)
+      return remove(`${path("roles")}/${encodeURIComponent(query.id!)}`)
+    if (operation === "delete-note" && affiliation && deletes && names.length === 2)
+      return remove(`${path("notes")}/${encodeURIComponent(query.id!)}`)
+    if (expected !== undefined) throw new UsageError(help)
     const reads = !data && !key
     const writes = Boolean(data && key)
     if (

@@ -7,7 +7,8 @@
 - `target_revisions` に目標の版を追記する。登録（register）、変更（amend）、取消（cancel）を `action` で区別する。対象（会社全体、組織、担当者）、期間、受注額の目標、責任者、結び付ける会社目標、閲覧の範囲を持ち、登録した人（`created_by`）、対象、期間は版を足しても変えない。同じ対象と期間の有効な目標は一つだけで、triggerも二つ目を拒否する。
 - `target_probability_revisions` に期間の確度の版を追記する。定義（define）と改定（revise）を区別し、期間は変えない。一つの期間に一つだけで、一意の索引が二つ目を拒否する。
 - `target_snapshot_revisions` に見込みの写しを一度だけ記録する。計算した見通しをそのまま持ち、写した目標の版が最新で有効なことをtriggerが確かめる。
-- 金額は円の整数、確度は0から100の整数の百分率。更新と削除はtriggerが拒否する。
+- 金額は円の整数、確度は0から100の整数の百分率。更新はtriggerが拒否する。
+- 目標、確度、写しは理由を省いて書け、全ての版ごと消せる（`application/delete-target`、`delete-target-probability`、`delete-target-snapshot`）。目標と写しは管理できる人だけが消せる。目標を消すときは、その目標の写しを同じバッチで先に消す。`0069_loosen_commerce_external_records.sql`のtriggerが、写しが指す目標と確度の削除を拒否する。
 
 ## 見通しの計算
 
@@ -27,6 +28,7 @@
 - 見込みは `commerce/opportunity` の `interface/queries/read-forecast-opportunities`、実績と受注した商談は `commerce/order` の `interface/queries/read-confirmed-order-totals` で読む。どちらも上限の件数を超えたことと、読んだ後に版が足されたらバッチを取り消す文を返す。受注を確定した時刻は、合成側が会社のタイムゾーンで日付に直す。
 - 対象の組織はCompanyの `open-organization-units` で、担当者、責任者、閲覧者の在籍は `open-company-employee-directory` で今日の状態を読む。
 - 会社目標は `goal/objective` の `interface/queries/require-visible-objective` の文を目標の保存と同じバッチに並べる（`apps/web/src/api/http/prepare-objective-reference.ts`）。目標を消すときは、`interface/queries/require-objective-unreferenced` の文を目標の削除と同じバッチに並べ、営業目標のどの版もその目標を指していなければ通す。
+- 商談を消すときは、`interface/queries/require-opportunity-unreferenced` が、写しのどの版も見込みか実績でその商談を数えていないことを確かめる文を返す。
 
 ## 検証
 

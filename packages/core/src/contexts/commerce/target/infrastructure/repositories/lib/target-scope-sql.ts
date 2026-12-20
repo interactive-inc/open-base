@@ -33,3 +33,8 @@ export function manageableTargetSql(targetId: string, revision: number, employee
       AND ${manages(employeeId)}`,
   )
 }
+
+/** 目標の最新の版で、記録する人が登録した人か今の責任者か。状態は問わない。写しを消せる人の条件。 */
+export function managedTargetSql(targetId: SQL, employeeId: string) {
+  return latest(targetId, manages(employeeId))
+}

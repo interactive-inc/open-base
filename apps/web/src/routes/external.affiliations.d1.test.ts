@@ -1,4 +1,6 @@
 import { expect, test } from "vitest"
+import { countAuditEvents } from "@tests/count-audit-events"
+import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
 
 const root = "affiliations"
@@ -305,4 +307,85 @@ test("決裁の流れでの役割は、記録した人、根拠、確かめた�
     message: "affiliation_voided",
   })
   expect((await call(roles, { ...approver, expected_revision: 1, role: "user" })).status).toBe(409)
+})
+
+test("所属、役割、メモは理由を省いて書けて消せ、重なりの検査は残り、指す記録が残る間は消さない", async () => {
+  const { status, failure, db, call } = await setup()
+  const remove = (path: string, revision: number) => deleteRecord(call, path, revision)
+  const { person, organization } = await seed(status)
+  const { reason: _reason, ...affiliation } = affiliationOf(person.id, organization.id)
+  expect(await status(root, affiliation)).toBe(200)
+  expect(await status(root, { ...affiliation, expected_revision: 1, title: "Director" })).toBe(200)
+  // 理由を省いても、同じ人物と組織の期間の重なりは断る。
+  expect(await failure(root, affiliationOf(person.id, organization.id))).toMatchObject({
+    status: 409,
+  })
+  const roles = `${root}/${affiliation.id}/roles`
+  const notes = `${root}/${affiliation.id}/notes`
+  const role = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    affiliation_id: affiliation.id,
+    role: "approver",
+    evidence: "business_card",
+    checked_on: "2026-04-10",
+    status: "active",
+  }
+  const note = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    affiliation_id: affiliation.id,
+    body: "Prefers a morning call",
+    status: "active",
+  }
+  expect(await status(roles, role)).toBe(200)
+  expect(await status(notes, note)).toBe(200)
+
+  const path = `${root}/${affiliation.id}`
+  expect(await remove(path, 2)).toMatchObject({ status: 409, error: "affiliation_referenced" })
+  expect(await remove(`people/${person.id}`, 1)).toMatchObject({
+    status: 409,
+    error: "person_referenced",
+  })
+  expect(await remove(`organizations/${organization.id}`, 1)).toMatchObject({
+    status: 409,
+    error: "organization_referenced",
+  })
+  // 別の所属の経路からは無い記録として扱う。
+  const other = crypto.randomUUID()
+  expect((await remove(`${root}/${other}/roles/${role.id}`, 1)).status).toBe(404)
+  expect((await remove(`${root}/${other}/notes/${note.id}`, 1)).status).toBe(404)
+  expect(await remove(`${roles}/${role.id}`, 2)).toMatchObject({
+    status: 409,
+    error: "affiliation_role_revision_conflict",
+  })
+  expect((await remove(`${roles}/${role.id}`, 1)).status).toBe(200)
+  expect((await remove(`${notes}/${note.id}`, 1)).status).toBe(200)
+  expect(await remove(path, 1)).toMatchObject({
+    status: 409,
+    error: "affiliation_revision_conflict",
+  })
+  expect(await remove(path, 2)).toMatchObject({
+    status: 200,
+    body: { id: affiliation.id, deleted_revisions: 2 },
+  })
+  expect((await remove(path, 2)).status).toBe(404)
+  // 所属が消えれば、人物と組織も消せる。
+  expect((await remove(`people/${person.id}`, 1)).status).toBe(200)
+  expect((await remove(`organizations/${organization.id}`, 1)).status).toBe(200)
+  expect(await countAuditEvents(db, "affiliation.record.deleted", affiliation.id)).toBe(1)
+  expect(await countAuditEvents(db, "affiliation_role.record.deleted", role.id)).toBe(1)
+  expect(await countAuditEvents(db, "affiliation_note.record.deleted", note.id)).toBe(1)
+})
+
+test("所属を消す権限が無ければ断る", async () => {
+  const { call } = await setup(["affiliation:read", "affiliation:note:read"])
+  const id = crypto.randomUUID()
+  expect((await deleteRecord(call, `${root}/${id}`, 1)).status).toBe(403)
+  expect((await deleteRecord(call, `${root}/${id}/roles/${crypto.randomUUID()}`, 1)).status).toBe(
+    403,
+  )
+  expect((await deleteRecord(call, `${root}/${id}/notes/${crypto.randomUUID()}`, 1)).status).toBe(
+    403,
+  )
 })
