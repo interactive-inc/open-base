@@ -25,6 +25,7 @@
 - 仕訳と帳簿。経理の担当者が勘定科目を版で定義し、仕訳を下書きして、本人以外の承認を受けた版を計上する。月と年度の締めと解除も承認を受けて確定し、計上した仕訳は取消の仕訳と新しい仕訳で訂正する。請求、経費、固定資産からは元の記録の識別子と版を付けた下書きだけを受け、元の記録は書き換えない。税額は消費税の公開操作で計算した結果を版に固定し、取引先は識別子と版を参照として持つ。
 - 請求と入金。経理の担当者が請求書を下書きし、下書きを記録した人と異なる人の承認を受けた版を交付する。交付した請求書は承認を受けた取消と修正した請求書の交付、返還の請求書で直し、入金を記録して交付した請求書と消し込む。受注の明細、契約の版と期間、取引先の識別子と版は参照として持ち、発行者の登録番号と税額は消費税の公開操作の結果を版に固定する。仕訳には元の記録の識別子と版を付けた下書きだけを渡し、受注、契約、取引先、仕訳を書き換えない。
 - 経費精算。在籍する従業員が立て替えた経費を証憑とともに下書きし、下書きを記録した人と異なる人の承認を受けた版を承認する。承認した経費は承認を受けた取消と新しい申請で直し、本人以外が払い戻した事実を記録する。証憑はSystemの添付の内容のハッシュと名前を版に固定し、支払先の登録、税額、控除の割合は消費税の公開操作の結果を版に固定する。取引先は識別子と版を参照として持ち、仕訳には元の記録の識別子と版を付けた下書きだけを渡す。精算金は送らない。
+- ソフトウェアの契約。担当者がサービス、契約の単位、席数、更新日を版で記録し、在籍する従業員に席を割り当て、回収した日と担当者を記録する。契約の台帳の識別子と版は参照として持ち、契約の台帳とCompanyの台帳を書き換えない。在籍しなくなった従業員の割当は一覧で示し、自動では回収しない。
 - 消費税。担当者が自社と取引先の課税事業者か、登録番号と登録の期間、登録を確かめた日と方法を版で記録する。税率と経過措置は施行日付きの規則の版としてコードで持ち、請求と仕訳には取引の日付で選んだ税率、税率ごとの税額、控除できる割合と、当てた規則の版を計算の結果として渡す。計算の結果を保存するのは請求と仕訳で、取引先の台帳は書き換えない。
 
 受注と案件では一件の数え方が変わる。案件を作った後も営業が合意した数量は変わらず、案件の取消で変わるのは残りの割り当てられる数だけ。
@@ -69,7 +70,7 @@
 ### 支える
 
 - goal。予定。objective。会社の目標と指標。Companyの人と組織の正本とは分け、業務の分類として持つ。
-- asset。equipment、booking。個体の状態と貸与先、施設ごとの時間枠と予約者。licenseを加える予定。
+- asset。equipment、booking、license。個体の状態と貸与先、施設ごとの時間枠と予約者、ソフトウェアの契約の席数と従業員への割当と回収。
 - knowledge。document。文書の版と閲覧者、引用した原資料、照合の結果。announcement。会社から従業員への告知の版、掲載した日に固定した対象者、確認と未確認の人に知らせた記録。
 - app。collection。現場で定義するアプリ、項目と参照、レコード、公開版、アクセスの範囲。
 
@@ -81,8 +82,8 @@
 
 利用者から見える名前もcontextの名前にそろえた。旧名は受け付けない。
 
-- 機能のキー（`ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` の値）はcontextの名前。`development`、`meeting`、`survey`、`recognition`、`recruitment`、`review`、`shift`、`schedule`、`leave`、`counterparty`、`contact`、`offering`、`opportunity`、`activity`、`quotation`、`order`、`contract`、`purchase`、`project`、`routine`、`journal`、`tax`、`invoice`、`expense`、`equipment`、`booking`、`document`、`announcement`、`collection`。記録の作成に別のcontextが欠かせない機能は、前提の機能が無効なら無効になる。対応は `apps/web/src/api/http/features/feature-route-registry.ts` が持つ。
-- 権限のキーの接頭辞はcontextの名前。`review:`、`project:`、`routine:`、`collection:`、`document:`、`announcement:`、`counterparty:`、`equipment:`。調査の回答は `survey_response:`。付与済みのロールは `0028_context_permission_keys.sql` が書き換えた。
+- 機能のキー（`ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` の値）はcontextの名前。`development`、`meeting`、`survey`、`recognition`、`recruitment`、`review`、`shift`、`schedule`、`leave`、`counterparty`、`contact`、`offering`、`opportunity`、`activity`、`quotation`、`order`、`contract`、`purchase`、`project`、`routine`、`journal`、`tax`、`invoice`、`expense`、`equipment`、`booking`、`license`、`document`、`announcement`、`collection`。記録の作成に別のcontextが欠かせない機能は、前提の機能が無効なら無効になる。対応は `apps/web/src/api/http/features/feature-route-registry.ts` が持つ。
+- 権限のキーの接頭辞はcontextの名前。`review:`、`project:`、`routine:`、`collection:`、`document:`、`announcement:`、`counterparty:`、`equipment:`、`license:`。調査の回答は `survey_response:`。付与済みのロールは `0028_context_permission_keys.sql` が書き換えた。
 - CLIのコマンド名とMCPの道具の名前もcontextの名前。`base collection`、`base project`、`base routine`、`base counterparty`、`base document`、`base equipment`、`base survey-response`、`collection_search`、`project_records`、`routine_runs`、`counterparty_records`、`document_records`、`equipment_records`、`survey_response_records` など。
 
 次の名前は、保存済みの記録や外部との取り決めと結び付くため旧名のまま残っている。

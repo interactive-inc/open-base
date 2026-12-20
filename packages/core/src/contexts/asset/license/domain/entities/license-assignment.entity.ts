@@ -1,0 +1,97 @@
+import { z } from "zod"
+import {
+  isOrderedAssignment,
+  licenseAssignmentCommandSchema,
+  licenseAssignmentFieldsSchema,
+  type LicenseAssignmentCommand,
+} from "@open-base/core/asset/license/domain/license-command"
+import type { LicenseSnapshot } from "@open-base/core/asset/license/domain/entities/license.entity"
+
+export const licenseAssignmentSnapshotSchema = licenseAssignmentFieldsSchema
+  .extend({
+    /** 割り当てた担当者の従業員。 */
+    assigned_by: z.uuid(),
+    /** 回収した担当者の従業員。回収するまでは null。 */
+    revoked_by: z.uuid().nullable(),
+  })
+  .refine(isOrderedAssignment, "revoked before assigned")
+  .refine((value) => (value.revoked_on === null) === (value.revoked_by === null), "revocation")
+export type LicenseAssignmentSnapshot = z.infer<typeof licenseAssignmentSnapshotSchema>
+
+export type LicenseAssignmentFailure =
+  | "license_assignment_revision_conflict"
+  | "license_unavailable"
+  | "license_seats_exhausted"
+  | "license_already_assigned"
+  | "invalid_license_assignment"
+
+/** 割り当てる時点の契約と席の状況。合成側が読み、データベースのtriggerも同じ条件で確かめる。 */
+export type LicenseSeatUsage = Readonly<{
+  license: LicenseSnapshot | null
+  /** 回収していない割当の数。 */
+  assigned: number
+  /** 同じ従業員に回収していない割当があるか。 */
+  held: boolean
+}>
+
+export type LicenseAssignmentContext = Readonly<{
+  /** 会社の暦日。割り当てた日と回収した日は今日より後にできない。 */
+  today: string
+  /** 記録する担当者の従業員。 */
+  employeeId: string
+}>
+
+/**
+ * 従業員への割当。割り当てるときは契約が有効で、空いた席があり、同じ従業員に回収していない割当が無いことを確かめる。
+ * 回収は割り当てた内容を変えずに、回収した日と担当者を足す。
+ */
+export class LicenseAssignmentEntity {
+  private constructor(readonly snapshot: Readonly<LicenseAssignmentSnapshot>) {
+    Object.freeze(this)
+  }
+
+  static assign(
+    input: LicenseAssignmentCommand,
+    usage: LicenseSeatUsage,
+    context: LicenseAssignmentContext,
+  ): LicenseAssignmentEntity | LicenseAssignmentFailure {
+    const next = licenseAssignmentCommandSchema.parse(input)
+    if (next.expected_revision !== 0) return "license_assignment_revision_conflict"
+    if (next.revoked_on !== null || next.assigned_on > context.today)
+      return "invalid_license_assignment"
+    if (usage.license?.status !== "active" || usage.license.id !== next.license_id)
+      return "license_unavailable"
+    if (usage.held) return "license_already_assigned"
+    if (usage.assigned >= usage.license.seats) return "license_seats_exhausted"
+    return new LicenseAssignmentEntity(
+      Object.freeze({ ...next, assigned_by: context.employeeId, revoked_by: null }),
+    )
+  }
+
+  static revoke(
+    previous: LicenseAssignmentSnapshot | null,
+    input: LicenseAssignmentCommand,
+    context: LicenseAssignmentContext,
+  ): LicenseAssignmentEntity | LicenseAssignmentFailure {
+    const next = licenseAssignmentCommandSchema.parse(input)
+    if (!previous || previous.expected_revision + 1 !== next.expected_revision)
+      return "license_assignment_revision_conflict"
+    if (
+      previous.revoked_on !== null ||
+      previous.id !== next.id ||
+      previous.license_id !== next.license_id ||
+      previous.employee_id !== next.employee_id ||
+      previous.assigned_on !== next.assigned_on ||
+      next.revoked_on === null ||
+      next.revoked_on > context.today
+    )
+      return "invalid_license_assignment"
+    return new LicenseAssignmentEntity(
+      Object.freeze({
+        ...next,
+        assigned_by: previous.assigned_by,
+        revoked_by: context.employeeId,
+      }),
+    )
+  }
+}

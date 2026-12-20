@@ -294,6 +294,14 @@ webhook などで外部に事実を渡す接続点の定義。[[features/system/
 
 会議室などの予約。[[features/asset/facility-bookings|施設予約]]
 
+## ソフトウェアの契約 - License
+
+会社が契約するソフトウェアとサービスの席数、更新日、担当者。[[features/asset/licenses|ソフトウェアの契約と割当]]
+
+## 席の割当 - LicenseAssignment
+
+ソフトウェアの契約の一席を従業員に割り当てた記録。回収した日と担当者を足して閉じる。[[features/asset/licenses|ソフトウェアの契約と割当]]
+
 ## 記事 - Article
 
 社内の知識の記事。[[features/knowledge/knowledge|知識管理]]

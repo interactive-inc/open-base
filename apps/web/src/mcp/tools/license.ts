@@ -1,0 +1,70 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
+import { z } from "zod"
+import { jsonResult, readOnly, write } from "@/mcp/lib/api-tool"
+import { apiRequest } from "@/mcp/lib/api-client"
+import {
+  licenseAssignmentCommandSchema,
+  licenseCommandSchema,
+} from "@open-base/core/asset/license/domain/license-command"
+
+/** ソフトウェアの契約と割当。外部のサービスのアカウントは作らず止めない。 */
+export function registerLicenseTools(server: McpServer) {
+  server.tool(
+    "license_records",
+    "List software and service subscriptions with their seats, unit, renewal date, owner and the number of seats currently assigned. Set renews_by to list subscriptions not yet ended whose renewal date is on or before that date. Set history with an ID to read every version.",
+    {
+      id: z.uuid().optional(),
+      search: z.string().trim().min(1).max(200).optional(),
+      history: z.boolean().optional(),
+      renews_by: z.iso.date().optional(),
+      offset: z.number().int().min(0).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+    },
+    readOnly,
+    async (query) => jsonResult(await apiRequest("/asset/licenses", { query })),
+  )
+  server.tool(
+    "license_save",
+    "Register, amend or end a software subscription only with explicit user intent. Expected revision 0 registers it. The owner must be an active employee. A referenced contract must be active today with the given counterparty. Seats cannot go below the seats currently assigned, and a subscription can only be ended after every assignment is revoked. Ending is final. This tool never creates or disables accounts in the external service. Retry with the same body and key.",
+    { idempotency_key: z.uuid(), record: licenseCommandSchema },
+    { ...write, idempotentHint: true },
+    async ({ idempotency_key, record }) =>
+      jsonResult(
+        await apiRequest("/asset/licenses", {
+          method: "POST",
+          json: record,
+          idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+  server.tool(
+    "license_assignment_records",
+    "List seat assignments of subscriptions to employees. Filter by license_id or employee_id, and set active to list only assignments not yet revoked. Each unrevoked assignment shows holder_employment, active or inactive on as_of (default today), so assignments of employees who left, are on leave, or are scheduled to be by that date can be found. Inactive assignments are never revoked automatically.",
+    {
+      id: z.uuid().optional(),
+      license_id: z.uuid().optional(),
+      employee_id: z.uuid().optional(),
+      active: z.boolean().optional(),
+      as_of: z.iso.date().optional(),
+      history: z.boolean().optional(),
+      offset: z.number().int().min(0).optional(),
+      limit: z.number().int().min(1).max(100).optional(),
+    },
+    readOnly,
+    async (query) => jsonResult(await apiRequest("/asset/licenses/assignments", { query })),
+  )
+  server.tool(
+    "license_assignment_save",
+    "Assign a seat of an active subscription to an active employee, or revoke an assignment, only with explicit user intent. Expected revision 0 assigns, with an assignment date not after today; expected revision 1 revokes with the revocation date, keeping the assignment unchanged. Assignments beyond the seats or a second unrevoked assignment for the same employee are rejected. This tool never creates or disables accounts in the external service. Retry with the same body and key.",
+    { idempotency_key: z.uuid(), record: licenseAssignmentCommandSchema },
+    { ...write, idempotentHint: true },
+    async ({ idempotency_key, record }) =>
+      jsonResult(
+        await apiRequest("/asset/licenses/assignments", {
+          method: "POST",
+          json: record,
+          idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+}

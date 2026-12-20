@@ -89,7 +89,7 @@ flowchart BT
 - `scripts/web/check-operation-risk.ts` は生成した操作の一覧と危険度のカタログを照合し、宣言の欠け、機能の Front Matter の `risk` との不一致、routeの再認証、承認、人の判断と宣言の不一致を失敗にする。段階に応じた統制は生成したappのroute登録が共通の判定で強制し、高以上の書き込みと拒否を `system_operation_controls` に追記する。
 - `packages/core/src/database/schema.ts` が物理定義を合成する。テーブル間の関連は `database/relations` に置く。外部キーを追加するためにコンテキスト間の依存を増やさない。現在は一つのDBで制約を保証する。個別の配備や削除にはデータ移行と復旧の設計が別途必要になる。
 
-HTTPの先頭は分類を表す。`scripts/web/ownership.ts` が分類とリソース名からルートの担当を決める。複数の業務を合成するルートは別に登録する。従業員一覧は `/api/company/employees`、評価は `/api/talent/reviews` を使う。`asset/equipment` は備品と施設の利用状態、`asset/booking` は施設の時間枠を所有する。予約の重複は予約側、施設の利用可否は備品側が検査する。Webで保存時の検査を組み合わせる。
+HTTPの先頭は分類を表す。`scripts/web/ownership.ts` が分類とリソース名からルートの担当を決める。複数の業務を合成するルートは別に登録する。従業員一覧は `/api/company/employees`、評価は `/api/talent/reviews` を使う。`asset/equipment` は備品と施設の利用状態、`asset/booking` は施設の時間枠を所有する。予約の重複は予約側、施設の利用可否は備品側が検査する。Webで保存時の検査を組み合わせる。`asset/license` はソフトウェアの契約の席数と、従業員への割当と回収の版を所有する。席数を超える割当と同じ従業員への重複はドメインとtriggerの両方で拒否し、担当者と割り当てる従業員の在籍はCompanyの名簿で、参照する契約の版は契約の台帳の公開操作で、Webが版の追記と同じバッチに並べて確かめる。
 
 `attendance/shift` は一回の勤務とその訂正、`attendance/schedule` は予定と残業申請、`attendance/leave` は休暇の届出と取得を所有する。勤務実績と予定はSystemが検証した承認の申請番号と本文を自分の対象版に照合する。休暇の届出には承認を求めない。
 

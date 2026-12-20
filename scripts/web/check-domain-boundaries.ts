@@ -98,6 +98,7 @@ const dependencies: Record<string, readonly string[]> = {
   "attendance/shift": ["system/workflow"],
   "asset/equipment": [],
   "asset/booking": [],
+  "asset/license": [],
   "talent/recognition": [],
   "talent/recruitment": ["system/workflow"],
   "commerce/order": [],

@@ -260,6 +260,13 @@
       "when": 1700000036000,
       "tag": "0037_announcements",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "6",
+      "when": 1700000037000,
+      "tag": "0038_licenses",
+      "breakpoints": true
     }
   ]
 }

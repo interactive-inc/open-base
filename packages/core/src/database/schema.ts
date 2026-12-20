@@ -40,6 +40,10 @@ import { scheduleCatalogRevisions } from "@open-base/core/database/schema/attend
 import { shiftCatalogRevisions } from "@open-base/core/database/schema/attendance/shift/shifts"
 import { equipmentCatalogRevisions } from "@open-base/core/database/schema/asset/equipment/equipment"
 import { bookingCatalogRevisions } from "@open-base/core/database/schema/asset/booking/bookings"
+import {
+  licenseAssignmentRevisions,
+  licenseRevisions,
+} from "@open-base/core/database/schema/asset/license/licenses"
 import { recognitionCatalogRevisions } from "@open-base/core/database/schema/talent/recognition/recognition"
 import { orderCatalogRevisions } from "@open-base/core/database/schema/commerce/order/orders"
 import { contractCatalogRevisions } from "@open-base/core/database/schema/commerce/contract/contracts"
@@ -262,6 +266,8 @@ export const schema = {
   shiftCatalogRevisions,
   equipmentCatalogRevisions,
   bookingCatalogRevisions,
+  licenseRevisions,
+  licenseAssignmentRevisions,
   recognitionCatalogRevisions,
   orderCatalogRevisions,
   contractCatalogRevisions,
