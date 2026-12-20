@@ -46,7 +46,8 @@ export const announcementCommandSchema = z.strictObject({
   change: z.strictObject({
     type: z.enum(["drafted", "revised", "published", "amended", "withdrawn"]),
   }),
-  reason: z.string().trim().min(1).max(1000),
+  /** 変えた理由。告知は危険度が低いので省ける。書いたときは版に残す。 */
+  reason: z.string().trim().min(1).max(1000).optional(),
 })
 export type AnnouncementCommand = z.infer<typeof announcementCommandSchema>
 
@@ -59,6 +60,7 @@ export type AcknowledgmentCommand = z.infer<typeof acknowledgmentCommandSchema>
 /** 未確認の人への通知。本文の版を指定し、版が変わっていれば送らない。 */
 export const reminderCommandSchema = z.strictObject({
   revision: z.number().int().min(1).max(2147483647),
-  reason: z.string().trim().min(1).max(1000),
+  /** 知らせる理由。省ける。書いたときは通知の記録に残す。 */
+  reason: z.string().trim().min(1).max(1000).optional(),
 })
 export type ReminderCommand = z.infer<typeof reminderCommandSchema>

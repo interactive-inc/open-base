@@ -1,4 +1,5 @@
 import { expect, test } from "vitest"
+import { countAuditEvents } from "@tests/count-audit-events"
 import { employedApiFixture } from "@tests/employed-api"
 import { ObjectiveRepository } from "@open-base/core/goal/objective/infrastructure/repositories/objective.repository"
 
@@ -303,7 +304,7 @@ test("閉じた目標には指標も実績値も足せず、上位の目標は�
   ).toBe(409)
 })
 
-test("参照、変更、記録の権限を分け、版の更新と削除と古い指標の版への記録はデータベースが拒否する", async () => {
+test("参照、変更、記録の権限を分け、版の更新と参照が残る記録の削除と古い指標の版への記録はデータベースが拒否する", async () => {
   const reader = await setup(["objective:read"])
   const goal = objective(reader.unit, reader.member.employeeId, {
     visibility: { organization: false, viewer_ids: [] },
@@ -342,10 +343,13 @@ test("参照、変更、記録の権限を分け、版の更新と削除と古�
     "objective_revisions",
     "objective_indicator_revisions",
     "objective_measurement_revisions",
-  ]) {
+  ])
     await expect(db.prepare(`UPDATE ${table} SET recorded_at = 'x'`).run()).rejects.toThrow()
-    await expect(db.prepare(`DELETE FROM ${table}`).run()).rejects.toThrow()
-  }
+  // 指標が残る目標と、実績値が残る指標は消せない。
+  for (const table of ["objective_revisions", "objective_indicator_revisions"])
+    await expect(db.prepare(`DELETE FROM ${table}`).run()).rejects.toThrow(
+      /catalog_revision_retained/,
+    )
   const row = await db
     .prepare("SELECT actor_account_id, snapshot_json FROM objective_measurement_revisions LIMIT 1")
     .first<{ actor_account_id: string; snapshot_json: string }>()
@@ -367,7 +371,7 @@ test("参照、変更、記録の権限を分け、版の更新と削除と古�
 })
 
 test("案件から上位の目標を参照するときは、目標の参照権限と閲覧の範囲を保存と同じバッチで確かめる", async () => {
-  const { subjectOf, as, grant, db, unit, owner } = await setup(
+  const { subjectOf, as, call, grant, db, unit, owner } = await setup(
     ["objective:read"],
     "objective,project,counterparty,organization",
   )
@@ -425,4 +429,105 @@ test("案件から上位の目標を参照するときは、目標の参照権�
   ).toBe(200)
   const other = { ...project, id: crypto.randomUUID() }
   expect((await as(owner, "work/projects", other)).status).toBe(409)
+  // 案件が指す目標は、閉じた後も消せない。
+  const removed = await call(
+    `${objectives}/${goal.id}?expected_revision=2`,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    owner as never,
+    undefined,
+    {},
+    "DELETE",
+  )
+  expect(removed.status).toBe(409)
+  expect(await removed.text()).toContain("objective_referenced")
+})
+
+test("目標、指標、実績値は理由を省いて記録でき、参照が残らなければ読んだ版で消せ、消したことを監査に残す", async () => {
+  const { as, call, read, db, unit, owner, member, other } = await setup()
+  const remove = (who: Person, path: string, revision: number) =>
+    call(
+      `${path}?expected_revision=${revision}`,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      who as never,
+      undefined,
+      {},
+      "DELETE",
+    )
+  const expectRefused = async (response: Response, code: string) => {
+    expect(response.status).toBe(409)
+    expect(await response.text()).toContain(code)
+  }
+  const { reason: _goalReason, ...goal } = objective(unit, owner.employeeId, {
+    visibility: { organization: false, viewer_ids: [member.employeeId] },
+  })
+  expect((await as(owner, objectives, goal)).status).toBe(200)
+  const { reason: _childReason, ...child } = objective(unit, owner.employeeId, {
+    level: "organization",
+    parent: { id: goal.id, revision: 1 },
+  })
+  expect((await as(owner, objectives, child)).status).toBe(200)
+  const { reason: _kpiReason, ...kpi } = indicator(goal.id)
+  expect((await as(owner, indicators, kpi)).status).toBe(200)
+  const { reason: _valueReason, ...value } = measurement(kpi.id, 1)
+  expect((await as(member, measurements, value)).status).toBe(200)
+
+  // 閲覧できない人には無い記録、閲覧者には管理者が要ると返す。
+  expect((await remove(other, `${objectives}/${goal.id}`, 1)).status).toBe(404)
+  await expectRefused(
+    await remove(member, `${objectives}/${goal.id}`, 1),
+    "objective_manager_required",
+  )
+  await expectRefused(
+    await remove(owner, `${objectives}/${goal.id}`, 2),
+    "objective_revision_conflict",
+  )
+  // 上位に置く目標、指標、実績値が残る記録は消さない。
+  await expectRefused(await remove(owner, `${objectives}/${goal.id}`, 1), "objective_referenced")
+  await expectRefused(
+    await remove(owner, `${indicators}/${kpi.id}`, 1),
+    "objective_indicator_referenced",
+  )
+  expect(await countAuditEvents(db, "objective.record.deleted", goal.id)).toBe(0)
+
+  // 記録した人は実績値を消せる。再送は無い記録として返す。
+  expect((await remove(other, `${measurements}/${value.id}`, 1)).status).toBe(404)
+  expect((await remove(member, `${measurements}/${value.id}`, 1)).status).toBe(200)
+  expect((await remove(member, `${measurements}/${value.id}`, 1)).status).toBe(404)
+  expect((await remove(owner, `${indicators}/${kpi.id}`, 1)).status).toBe(200)
+  expect((await remove(owner, `${objectives}/${child.id}`, 1)).status).toBe(200)
+  const removed = await remove(owner, `${objectives}/${goal.id}`, 1)
+  expect(removed.status).toBe(200)
+  expect(await removed.json()).toEqual({ id: goal.id, deleted_revisions: 1 })
+  expect(await read(owner, `${objectives}?id=${goal.id}&history=true`)).toEqual([])
+  for (const [action, id] of [
+    ["objective_measurement.record.deleted", value.id],
+    ["objective_indicator.record.deleted", kpi.id],
+    ["objective.record.deleted", child.id],
+    ["objective.record.deleted", goal.id],
+  ] as const)
+    expect(await countAuditEvents(db, action, id)).toBe(1)
+})
+
+test("目標の変更権限が無い人は目標と指標を消せず、記録の権限が無い人は実績値を消せない", async () => {
+  const { call, member } = await setup(["objective:read"])
+  for (const path of [objectives, indicators, measurements]) {
+    const response = await call(
+      `${path}/${crypto.randomUUID()}?expected_revision=1`,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      member as never,
+      undefined,
+      {},
+      "DELETE",
+    )
+    expect(response.status).toBe(403)
+  }
 })

@@ -1,4 +1,5 @@
 import { test, expect } from "vitest"
+import { countAuditEvents } from "@tests/count-audit-events"
 import { employedApiFixture } from "@tests/employed-api"
 
 test("称賛の枠は競合時も守られ、贈り手だけが取り消せる", async () => {
@@ -56,4 +57,66 @@ test("称賛の枠は競合時も守られ、贈り手だけが取り消せる",
   expect((await call(path, cancel, key)).status).toBe(200)
   expect((await call(path, { ...gift, id: crypto.randomUUID(), points: 100 })).status).toBe(200)
   expect((await call(path, { ...gift, id: crypto.randomUUID(), points: 1 })).status).toBe(409)
+})
+
+test("送った人だけが読んだ版で称賛を消せ、消した点は枠に戻り、消したことを監査に残す", async () => {
+  const { fixture, db, role, call } = await employedApiFixture(
+    "/",
+    "recognition",
+    ["recognition:read", "recognition:write"],
+    0,
+  )
+  const recipient = fixture.people[1]!
+  await db
+    .prepare("INSERT INTO system_role_bindings(id,account_id,role_id,created_at) VALUES(?,?,?,0)")
+    .bind(crypto.randomUUID(), recipient.accountId, role)
+    .run()
+  const path = "talent/recognition"
+  const remove = (id: string, revision: number, asPerson = fixture.people[0]!) =>
+    call(
+      `${path}/${id}?expected_revision=${revision}`,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      asPerson,
+      undefined,
+      {},
+      "DELETE",
+    )
+  // 理由を省いても送れる。
+  const gift = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    status: "given",
+    recipient_id: recipient.employeeId,
+    message: "Thank you",
+    points: 100,
+  }
+  expect((await call(path, gift)).status).toBe(200)
+  expect((await call(path, { ...gift, id: crypto.randomUUID(), points: 1 })).status).toBe(409)
+  expect((await remove(gift.id, 1, recipient)).status).toBe(404)
+  expect((await remove(gift.id, 2)).status).toBe(409)
+  const removed = await remove(gift.id, 1)
+  expect(removed.status).toBe(200)
+  expect(await removed.json()).toEqual({ id: gift.id, deleted_revisions: 1 })
+  expect((await remove(gift.id, 1)).status).toBe(404)
+  expect(await countAuditEvents(db, "recognition.record.deleted", gift.id)).toBe(1)
+  expect((await call(path, { ...gift, id: crypto.randomUUID() })).status).toBe(200)
+})
+
+test("称賛の変更権限が無い人は消せない", async () => {
+  const { call } = await employedApiFixture("/", "recognition", ["recognition:read"], 0)
+  const response = await call(
+    `talent/recognition/${crypto.randomUUID()}?expected_revision=1`,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    {},
+    "DELETE",
+  )
+  expect(response.status).toBe(403)
 })

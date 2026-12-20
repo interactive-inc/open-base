@@ -5,3 +5,5 @@
 案件の版には顧客・商品の参照元と受注明細の割当、貢献する上位の目標の識別子と版を残す。参照先の選択と検査は Web が組み立てる。案件の変更規則は `ClientProjectEntity`、再送と参照検査の順序は `saveClientProject`、保存時の競合検出と監査はリポジトリが担当する。[配備設定と操作](../../../../../../.docs/features/work/client-project.md)
 
 他の業務が案件に記録を足すときは、`interface/queries/read-open-project` で状態を読み、`interface/queries/require-open-project` の文を保存と同じバッチに並べる。案件の最新の版が予定か進行中でなければ取り消す。いまは `work/plan` が使う。
+
+目標を消すときは、`interface/queries/require-objective-unreferenced` の文を目標の削除と同じバッチに並べる。案件のどの版もその目標を指していなければ通す（`apps/web/src/api/http/prepare-objective-actor.ts`）。

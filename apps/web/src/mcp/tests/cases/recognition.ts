@@ -27,4 +27,11 @@ export const recognitionCases: ToolCase[] = [
     body: record,
     headers: { "idempotency-key": key },
   },
+  {
+    tool: "recognition_delete",
+    args: { id: record.id, expected_revision: 1 },
+    method: "DELETE",
+    path: `${path}/${record.id}`,
+    query: { expected_revision: "1" },
+  },
 ]

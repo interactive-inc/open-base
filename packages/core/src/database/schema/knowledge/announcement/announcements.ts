@@ -57,7 +57,7 @@ export const announcementAcknowledgments = sqliteTable(
   ],
 )
 
-/** 未確認の人に知らせた記録。知らせた相手と理由を残す。 */
+/** 未確認の人に知らせた記録。知らせた相手と、書いたときは理由を残す。 */
 export const announcementReminders = sqliteTable(
   "announcement_reminders",
   {
@@ -70,7 +70,7 @@ export const announcementReminders = sqliteTable(
     requestId: text("request_id").notNull(),
     idempotencyKey: text("idempotency_key").notNull(),
     sentAt: text("sent_at").notNull(),
-    reason: text("reason").notNull(),
+    reason: text("reason"),
     recipientsJson: text("recipients_json").notNull(),
   },
   (t) => [

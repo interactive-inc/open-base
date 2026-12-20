@@ -9,7 +9,8 @@ const help = `base announcement list [--id <uuid> --search <text> --history true
 base announcement save --data <announcement.json> --idempotency-key <uuid>   告知の下書き・訂正・掲載・掲載後の訂正・取り下げ
 base announcement acknowledgments --id <uuid>                                対象者ごとの確認と、未確認の人に知らせた記録
 base announcement acknowledge --id <uuid> --revision <n> --idempotency-key <uuid>
-base announcement remind --id <uuid> --revision <n> --reason <text> --idempotency-key <uuid>
+base announcement remind --id <uuid> --revision <n> [--reason <text>] --idempotency-key <uuid>
+base announcement delete --id <uuid> --expected-revision <n>                 告知を確認と通知の記録ごと全ての版で削除
 
 掲載すると、その日に在籍する対象者を版に固定して通知します。確認するのは最新の本文の版です。`
 
@@ -22,6 +23,7 @@ export default factory.createHandlers(
       help: z.string().optional(),
       data: z.string().min(1).optional(),
       "idempotency-key": z.uuid().optional(),
+      "expected-revision": z.coerce.number().int().positive().max(2147483647).optional(),
       id: z.uuid().optional(),
       search: z.string().min(1).max(200).optional(),
       history: z.enum(["true", "false"]).optional(),
@@ -33,7 +35,13 @@ export default factory.createHandlers(
     }),
   ),
   async (c) => {
-    const { data, "idempotency-key": key, help: showHelp, ...flags } = c.req.valid("json")
+    const {
+      data,
+      "idempotency-key": key,
+      "expected-revision": expected,
+      help: showHelp,
+      ...flags
+    } = c.req.valid("json")
     const operation = c.req.param("operation")
     const names = Object.keys(flags)
     const only = (...allowed: string[]) => names.every((name) => allowed.includes(name))
@@ -42,6 +50,14 @@ export default factory.createHandlers(
     const { id, revision, reason } = flags
     const path = (resource: string) =>
       `/knowledge/announcements/${encodeURIComponent(id ?? "")}/${resource}`
+    if (operation === "delete" && id && expected !== undefined && !data && !key && only("id"))
+      return print(
+        await api(`/knowledge/announcements/${encodeURIComponent(id)}`, {
+          method: "DELETE",
+          query: { expected_revision: expected },
+        }),
+      )
+    if (expected !== undefined) throw new UsageError(help)
     if (operation === "list" && !data && !key && names.every((name) => filters.includes(name)))
       return print(await api("/knowledge/announcements", { query: flags }))
     if (operation === "save" && data && key && names.length === 0)
@@ -66,7 +82,6 @@ export default factory.createHandlers(
       operation === "remind" &&
       id &&
       revision &&
-      reason &&
       key &&
       !data &&
       only("id", "revision", "reason")
@@ -74,7 +89,7 @@ export default factory.createHandlers(
       return print(
         await api(path("reminders"), {
           method: "POST",
-          json: { revision, reason },
+          json: reason === undefined ? { revision } : { revision, reason },
           idempotencyKey: key,
         }),
       )

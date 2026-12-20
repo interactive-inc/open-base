@@ -90,4 +90,17 @@ export const objectiveCases: ToolCase[] = [
     body: measurement,
     headers: { "idempotency-key": key },
   },
+  ...(
+    [
+      ["objective_delete", "/goal/objectives", id],
+      ["objective_indicator_delete", "/goal/objectives/indicators", indicatorId],
+      ["objective_measurement_delete", "/goal/objectives/measurements", measurement.id],
+    ] as const
+  ).map(([tool, path, target]) => ({
+    tool,
+    args: { id: target, expected_revision: 2 },
+    method: "DELETE" as const,
+    path: `${path}/${target}`,
+    query: { expected_revision: "2" },
+  })),
 ]

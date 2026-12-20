@@ -67,6 +67,22 @@ test("CLI lists and saves objectives, indicators and measurements with an idempo
       (await run(["objective", "measurement", "save", "--data", file, "--idempotency-key", key]))
         .code,
     ).toBe(0)
+    for (const resource of [[], ["indicator"], ["measurement"]])
+      expect(
+        (
+          await run([
+            "objective",
+            ...resource,
+            "delete",
+            "--id",
+            objective,
+            "--expected-revision",
+            "2",
+          ])
+        ).code,
+      ).toBe(0)
+    // 削除には見ていた版が要る。
+    expect((await run(["objective", "delete", "--id", objective])).code).not.toBe(0)
     // 書き込みには冪等キーが要り、一覧はそれぞれの絞り込みだけを受ける。
     expect((await run(["objective", "save", "--data", file])).code).not.toBe(0)
     expect((await run(["objective", "list", "--from", "2027-04-01"])).code).not.toBe(0)
@@ -94,6 +110,13 @@ test("CLI lists and saves objectives, indicators and measurements with an idempo
         body: null,
       },
       { method: "POST", path: `${paths}/measurements`, query: "", key, body: record },
+      ...["", "/indicators", "/measurements"].map((resource) => ({
+        method: "DELETE",
+        path: `${paths}${resource}/${objective}`,
+        query: "?expected_revision=2",
+        key: null,
+        body: null,
+      })),
     ])
   } finally {
     await server.stop()

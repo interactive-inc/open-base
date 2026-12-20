@@ -181,3 +181,15 @@ test("題名の制御文字と、対象の重複を拒否する", () => {
   ])
     expect(announcementCommandSchema.safeParse({ ...drafted, ...invalid }).success).toBe(false)
 })
+
+test("理由は省け、取り下げの版に前の版の理由を引き継がない", () => {
+  const draft = apply(null, drafted).snapshot
+  const { reason: _reason, ...withoutReason } = drafted
+  const withdrawn = apply(draft, {
+    ...withoutReason,
+    expected_revision: 1,
+    change: { type: "withdrawn" },
+  }).snapshot
+  expect(withdrawn.status).toBe("withdrawn")
+  expect(withdrawn).not.toHaveProperty("reason")
+})

@@ -41,7 +41,7 @@ export async function remindAnnouncement(
   if (prior)
     return prior.announcement_id === id &&
       prior.revision === command.revision &&
-      prior.reason === command.reason
+      prior.reason === (command.reason ?? null)
       ? prior
       : "idempotency_key_reused"
   const latest = await store.announcements.latest(id)
@@ -63,7 +63,7 @@ export async function remindAnnouncement(
       id: reminderId,
       announcement_id: id,
       revision: command.revision,
-      reason: command.reason,
+      reason: command.reason ?? null,
       recipients,
     },
     {

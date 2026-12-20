@@ -60,7 +60,7 @@ apps/web/src/lib/<context>/
 - `asset/license` はソフトウェアの契約の席数と、従業員への割当と回収の版を所有する。担当者と割り当てる従業員の在籍はCompanyの名簿、参照する契約の版は契約の台帳の公開操作を合成側が呼び、同じバッチで照合する。
 - `commerce/inventory` は在庫の品目と置き場の版、入出庫、棚卸の版を所有する。品目が指す商品、入庫が指す購買、出庫が指す受注は合成側が各所有者の公開操作で確かめ、その文を同じバッチに並べる。他のcontextへは `interface/queries/read-on-hand-quantities` で数量だけを渡す。
 - `commerce/target` は期間の営業目標、段階ごとの確度、見込みの写しの版を所有する。見込みは商談の `interface/queries/read-forecast-opportunities`、実績は受注の `interface/queries/read-confirmed-order-totals` を合成側が呼んで渡し、見通しはドメインの純粋な関数で計算する。対象の組織と担当者、責任者、閲覧者はCompanyの公開操作、会社目標は目標の公開操作で確かめる。
-- `goal/objective` は会社と組織の目標、指標の定義と目標値、実績値の版と閲覧の範囲を所有する。担当の組織、責任者、閲覧者、読む人の主務の組織はCompanyの公開操作を合成側が呼んで渡す。他のcontextが上位の目標を参照するときは `interface/queries/require-visible-objective` の文を、参照する側の保存と同じバッチに並べる。
+- `goal/objective` は会社と組織の目標、指標の定義と目標値、実績値の版と閲覧の範囲を所有する。担当の組織、責任者、閲覧者、読む人の主務の組織はCompanyの公開操作を合成側が呼んで渡す。他のcontextが上位の目標を参照するときは `interface/queries/require-visible-objective` の文を、参照する側の保存と同じバッチに並べる。目標を消すときは、参照する側の `interface/queries/require-objective-unreferenced` の文を合成側が削除と同じバッチに並べる。
 - `knowledge/announcement` は社内告知の版、掲載した日に固定した対象者、確認と未確認の人に知らせた記録を所有する。対象者はCompanyの名簿とアカウントの対応、通知はSystemの通知の公開操作を合成側が呼び、同じバッチに並べる。
 - 人材、勤怠、資産、知識、現場アプリ、会計を含む[分類と所有者の一覧](../../../.docs/contexts.md)で、変更する事実の正本を確認する。
 

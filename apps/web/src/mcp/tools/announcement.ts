@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { jsonResult, readOnly, segment, write } from "@/mcp/lib/api-tool"
+import { destructive, jsonResult, readOnly, segment, write } from "@/mcp/lib/api-tool"
 import { apiRequest } from "@/mcp/lib/api-client"
 import {
   acknowledgmentCommandSchema,
@@ -29,7 +29,7 @@ export function registerAnnouncementTools(server: McpServer) {
   )
   server.tool(
     "announcement_save",
-    "Draft, revise, publish, amend or withdraw a company announcement only with explicit user intent. Publishing starts the display today, fixes the recipients from today's active employees and primary organization units, and notifies them. After publishing only the title, body and end date can be amended; changing the title or body asks recipients to acknowledge again and notifies those who already did. Withdrawing is final. Retry with the same body and key.",
+    "Draft, revise, publish, amend or withdraw a company announcement only with explicit user intent. Publishing starts the display today, fixes the recipients from today's active employees and primary organization units, and notifies them. After publishing only the title, body and end date can be amended; changing the title or body asks recipients to acknowledge again and notifies those who already did. Withdrawing is final; to remove an announcement entirely use announcement_delete. The reason is optional. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: announcementCommandSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
@@ -64,7 +64,7 @@ export function registerAnnouncementTools(server: McpServer) {
   )
   server.tool(
     "announcement_remind",
-    "Notify recipients who have not acknowledged the latest content version of an announcement on display, only with explicit user intent. Give the content version and the reason. Retry with the same body and key; a retry never sends twice.",
+    "Notify recipients who have not acknowledged the latest content version of an announcement on display, only with explicit user intent. Give the content version and, optionally, the reason. Retry with the same body and key; a retry never sends twice.",
     { idempotency_key: z.uuid(), id: z.uuid(), record: reminderCommandSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, id, record }) =>
@@ -73,6 +73,19 @@ export function registerAnnouncementTools(server: McpServer) {
           method: "POST",
           json: record,
           idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+  server.tool(
+    "announcement_delete",
+    "Delete a company announcement with all its versions, its acknowledgments and its reminder records, only with explicit user intent. Drafts, announcements on display and withdrawn ones can be deleted. Notifications already delivered stay with their recipients. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
+    { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
+    destructive,
+    async ({ id, expected_revision }) =>
+      jsonResult(
+        await apiRequest(`/knowledge/announcements/${segment(id)}`, {
+          method: "DELETE",
+          query: { expected_revision },
         }),
       ),
   )

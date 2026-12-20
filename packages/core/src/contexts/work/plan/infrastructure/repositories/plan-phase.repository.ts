@@ -3,6 +3,7 @@ import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
 import { planPhaseRevisions as phases } from "@open-base/core/database/schema/work/plan/plans"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import type { CatalogQuery, CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
+import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
 import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -176,29 +177,12 @@ export class PlanPhaseRepository {
    * `plan_phase_referenced` を返す。
    */
   async delete(phase: PlanPhaseVersion, references: readonly D1PreparedStatement[]) {
-    const { db, guards } = this.c
-    const id = phase.snapshot.id
-    const head = [
-      ...guards,
-      ...references,
-      batchGuard(
-        db,
-        sql`(SELECT max(${phases.revision}) FROM ${phases} WHERE ${phases.recordId} = ${id}) = ${phase.revision}`,
-      ),
-    ]
-    try {
-      const results = await db.batch([
-        ...head,
-        toD1Statement(db, sql`DELETE FROM ${phases} WHERE ${phases.recordId} = ${id}`),
-        ...this.c.audit(storage.target, id, phase.revision, `${storage.target}.record.deleted`),
-      ])
-      return { id, deleted_revisions: results[head.length]?.meta.changes ?? 0 }
-    } catch (error) {
-      if (error instanceof Error && /malformed JSON/i.test(error.message))
-        return "reference_unavailable" as const
-      if (error instanceof Error && /plan_phase_referenced/.test(error.message))
-        return "plan_phase_referenced" as const
-      throw error
-    }
+    const result = await deleteCatalogRecord(this.c, storage, {
+      id: phase.snapshot.id,
+      expected_revision: phase.revision,
+      references,
+    })
+    if (result === "catalog_record_referenced") return "plan_phase_referenced" as const
+    return typeof result === "string" ? ("reference_unavailable" as const) : result
   }
 }

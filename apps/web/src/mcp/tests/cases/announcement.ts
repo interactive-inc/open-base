@@ -52,4 +52,11 @@ export const announcementCases: ToolCase[] = [
     body: { revision: 2, reason: "Due this week" },
     headers: { "idempotency-key": key },
   },
+  {
+    tool: "announcement_delete",
+    args: { id, expected_revision: 3 },
+    method: "DELETE",
+    path: `/knowledge/announcements/${id}`,
+    query: { expected_revision: "3" },
+  },
 ]

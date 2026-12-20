@@ -25,7 +25,7 @@ laws:
   - 次世代育成支援対策推進法
   - 育児介護休業法
 retention: 導入先が定める
-reviewed: 2026-12-20
+reviewed: 2026-12-21
 ---
 
 # 会社目標と指標
@@ -35,14 +35,15 @@ reviewed: 2026-12-20
 ## できること
 
 - 期間を区切って会社と組織の目標を立て、担当の組織と責任者を決める。組織の目標は、上位の会社か組織の目標を版で指して階層にできる。
-- 目標の題名、説明、期間、担当の組織、責任者、上位の目標、閲覧の範囲を変更の版として足し、期間を終えた目標を閉じ、要らなくなった目標を取り消す。各版に理由を残す。
+- 目標の題名、説明、期間、担当の組織、責任者、上位の目標、閲覧の範囲を変更の版として足し、期間を終えた目標を閉じ、要らなくなった目標を取り消す。理由は省け、書いたときは版に残す。
 - 目標ごとに、定義、単位、測り方、小数点以下の桁数、目標値を持つ指標を設定し、改定の版で足し、使わなくなった指標を廃止する。
 - 指標に実績値を、実績の時点、記録した人、根拠の参照先、出所とともに記録し、訂正と取消を版で足す。
 - 実績値を、記録した時点の指標の定義と目標値とともに一覧する。指標か目標、実績の時点の範囲で絞る。
 - 期間に指定の日を含む目標、担当の組織、上位の目標で目標を絞り、一件の版を履歴で見る。
 - [[client-project|クライアント案件]]から上位の目標を版で参照する。
+- 要らなくなった目標、指標、実績値を全ての版ごと消す。目標は危険度の低い記録なので、取消や廃止の版を残すだけでなく片付けられる（[[decisions/013-low-value-records-are-loose|判断の記録]]）。
 
-APIは `/api/goal/objectives`、`/api/goal/objectives/indicators`、`/api/goal/objectives/measurements`、CLIは `base objective`、`base objective indicator`、`base objective measurement`、MCPは `objective_records`、`objective_save`、`objective_indicator_records`、`objective_indicator_save`、`objective_measurement_records`、`objective_measurement_save` を使う。期間で絞るときは目標の一覧の `active_on` に、実績の時点で絞るときは実績値の一覧の `from` と `to` に日付を指定する。
+APIは `/api/goal/objectives`、`/api/goal/objectives/:objective`（削除）、`/api/goal/objectives/indicators`、`/api/goal/objectives/indicators/:indicator`（削除）、`/api/goal/objectives/measurements`、`/api/goal/objectives/measurements/:measurement`（削除）、CLIは `base objective`、`base objective indicator`、`base objective measurement`、MCPは `objective_records`、`objective_save`、`objective_delete`、`objective_indicator_records`、`objective_indicator_save`、`objective_indicator_delete`、`objective_measurement_records`、`objective_measurement_save`、`objective_measurement_delete` を使う。期間で絞るときは目標の一覧の `active_on` に、実績の時点で絞るときは実績値の一覧の `from` と `to` に日付を指定する。
 
 ## 業務の規則
 
@@ -55,7 +56,8 @@ APIは `/api/goal/objectives`、`/api/goal/objectives/indicators`、`/api/goal/o
 - 実績値は、記録するときの指標の最新の版を指す。期間中に定義を変えても、変更前の実績値は当時の版を指し続け、一覧では当時の定義、単位、桁数、目標値を付けて返す。訂正と取消は指標の版を変えず、定義を改定した後に前の版を指す新しい記録は拒否する。
 - 実績値の記録と訂正は、実績値の記録の権限（`objective:record`）を持ち、目標の閲覧の範囲に入る人ができ、版ごとに記録した人を残す。実績の時点は今日より後にできない。取り消した実績値には版を足さない。閉じた目標と取り消した目標の実績値は記録も訂正もできない。
 - 実績値は根拠の参照先を必ず持つ。別の業務や外部から取り込んだ値は、出所と取り込んだ時点を `source` に残す。
-- 目標、指標、実績値の版は追記だけで、データベースも上書きと削除を拒否する。指標の版と実績値の指す版の対応、目標が有効なこと、指標の最新の版への記録はtriggerも確かめる。同じ再送の鍵の書き込みは一度だけ記録し、内容が違えば拒否する。古い版を前提にした書き込みは競合として拒否する。
+- 目標、指標、実績値の版は追記で変え、データベースも上書きを拒否する。指標の版と実績値の指す版の対応、目標が有効なこと、指標の最新の版への記録はtriggerも確かめる。同じ再送の鍵の書き込みは一度だけ記録し、内容が違えば拒否する。古い版を前提にした書き込みは競合として拒否する。
+- 目標、指標、実績値は全ての版ごと消せる。削除は読んだ最新の版を前提にし、消したことを同じバッチで監査に残す。目標と指標を消せるのは目標の登録した人と今の責任者で、閉じた目標と取り消した目標、廃止した指標も消せる。実績値を消せるのは、最新の版を記録した人と目標を管理できる人。最新の版で上位に置く目標、指標、実績値が残る目標と、実績値が残る指標は消さず、データベースのtriggerも拒否する。[[client-project|クライアント案件]]か[[sales-targets|営業目標]]のどれかの版が指す目標は、それぞれの公開操作が削除と同じバッチで確かめて断る。
 - 読んだ版と保存した版を監査に残す。実績値に付けて返した指標の版も残す。監査を記録できなければ内容を返さず、保存も取り消す。
 - [[client-project|クライアント案件]]が上位の目標を参照するときは、目標の機能が有効で、記録する人が目標の参照権限（`objective:read`）を持ち、指定の版があり、最新の版が有効で、その人の閲覧の範囲に入ることを、目標の公開操作で案件の保存と同じバッチで確かめる。参照を変えない案件の変更は、目標を閉じた後もできる。
 

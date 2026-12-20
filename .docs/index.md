@@ -62,6 +62,7 @@
 - [[decisions/010-audit-split|呼び出しと閲覧の監査を業務のD1から分ける]]（提案）
 - [[decisions/011-external-links|社外の組織と人物を外部リンクで照合し、名前とメールアドレスの似方では統合しない]]
 - [[decisions/012-work-records-are-correctable|工程と作業報告、業務の実行履歴は改善のための記録として消せるようにする]]
+- [[decisions/013-low-value-records-are-loose|危険度の低い記録は、理由を省いて直せ、消せるようにする]]
 
 ## 機能の候補
 

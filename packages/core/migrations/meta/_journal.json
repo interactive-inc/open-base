@@ -456,6 +456,13 @@
       "when": 1700000064000,
       "tag": "0065_work_records_correctable",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "6",
+      "when": 1700000065000,
+      "tag": "0066_low_value_records_loose",
+      "breakpoints": true
     }
   ]
 }

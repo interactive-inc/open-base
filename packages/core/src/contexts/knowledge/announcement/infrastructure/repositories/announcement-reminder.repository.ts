@@ -18,7 +18,7 @@ export type AnnouncementReminder = Readonly<{
   id: string
   announcement_id: string
   revision: number
-  reason: string
+  reason: string | null
   sent_at: string
   recipients: readonly AnnouncementRecipient[]
 }>
@@ -27,7 +27,7 @@ type Row = Readonly<{
   id: string
   announcement_id: string
   content_revision: number
-  reason: string
+  reason: string | null
   sent_at: string
   recipients_json: string
   actor_account_id: string
@@ -174,5 +174,13 @@ export class AnnouncementReminderRepository {
         return "announcement_changed"
       throw error
     }
+  }
+
+  /** 告知を消すときに、その告知に送った通知の記録を全て消す文。告知の削除と同じバッチに並べる。 */
+  prepareDelete(announcementId: string) {
+    return toD1Statement(
+      this.c.db,
+      sql`DELETE FROM ${table} WHERE ${table.announcementId} = ${announcementId}`,
+    )
   }
 }
