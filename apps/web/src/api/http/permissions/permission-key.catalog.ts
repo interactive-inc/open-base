@@ -2,6 +2,7 @@ import { REVIEW_PERMISSION_KEYS } from "@open-base/core/talent/review/domain/cat
 import { COLLECTION_PERMISSION_KEYS } from "@open-base/core/app/collection/domain/catalogs/collection-permission.catalog"
 import { ROUTINE_PERMISSION_KEYS } from "@open-base/core/work/routine/domain/catalogs/routine-permission.catalog"
 import { PROJECT_PERMISSION_KEYS } from "@open-base/core/work/project/domain/catalogs/project-permission.catalog"
+import { PLAN_PERMISSION_KEYS } from "@open-base/core/work/plan/domain/catalogs/plan-permission.catalog"
 import { COUNTERPARTY_PERMISSION_KEYS } from "@open-base/core/party/counterparty/domain/catalogs/counterparty-permission.catalog"
 import { CONTACT_PERMISSION_KEYS } from "@open-base/core/party/contact/domain/catalogs/contact-permission.catalog"
 import { SURVEY_RESPONSE_PERMISSION_KEYS } from "@open-base/core/talent/survey/domain/catalogs/survey-response-permission.catalog"
@@ -45,6 +46,7 @@ export const PERMISSION_KEYS = [
   ...COLLECTION_PERMISSION_KEYS,
   ...ROUTINE_PERMISSION_KEYS,
   ...PROJECT_PERMISSION_KEYS,
+  ...PLAN_PERMISSION_KEYS,
   ...COUNTERPARTY_PERMISSION_KEYS,
   ...CONTACT_PERMISSION_KEYS,
   ...SURVEY_RESPONSE_PERMISSION_KEYS,
@@ -87,6 +89,7 @@ export const PERMISSION_KEYS_BY_CONTEXT = {
   collection: COLLECTION_PERMISSION_KEYS,
   routine: ROUTINE_PERMISSION_KEYS,
   project: PROJECT_PERMISSION_KEYS,
+  plan: PLAN_PERMISSION_KEYS,
   counterparty: COUNTERPARTY_PERMISSION_KEYS,
   contact: CONTACT_PERMISSION_KEYS,
   survey: [...SURVEY_PERMISSION_KEYS, ...SURVEY_RESPONSE_PERMISSION_KEYS],

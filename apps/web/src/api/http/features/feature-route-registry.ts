@@ -22,6 +22,7 @@ export const optInAppRoutePrefixes: Readonly<Record<string, ReadonlyArray<string
   purchase: ["/commerce/purchases"],
   target: ["/commerce/targets"],
   project: ["/work/projects"],
+  plan: ["/work/plans"],
   routine: ["/work/routines"],
   equipment: ["/asset/equipment"],
   booking: ["/asset/bookings"],
@@ -54,4 +55,5 @@ export const featurePrerequisites: Readonly<Record<string, ReadonlyArray<string>
   invoice: ["counterparty", "tax"],
   expense: ["tax"],
   booking: ["equipment"],
+  plan: ["project"],
 }

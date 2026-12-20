@@ -1,0 +1,10 @@
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
+import { openProjectSql } from "@open-base/core/work/project/infrastructure/repositories/lib/open-project-sql"
+
+/**
+ * 他の業務が案件に記録を足すときに、保存と同じバッチで案件を検査する。案件の最新の版が予定か進行中でなければ全体を
+ * 取り消す。読んだ後に案件が完了や取消になっても、締めた案件には書き込ませない。
+ */
+export function requireOpenProject(db: D1Database, projectId: string) {
+  return batchGuard(db, openProjectSql(projectId))
+}

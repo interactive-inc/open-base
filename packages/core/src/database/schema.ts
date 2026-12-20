@@ -89,6 +89,10 @@ import {
   projectRevisions,
 } from "@open-base/core/database/schema/work/project/projects"
 import {
+  planPhaseRevisions,
+  planReportRevisions,
+} from "@open-base/core/database/schema/work/plan/plans"
+import {
   routineDefinitions,
   routineRuns,
 } from "@open-base/core/database/schema/work/routine/routines"
@@ -308,6 +312,8 @@ export const schema = {
   opportunityCatalogRevisions,
   projectRecords,
   projectRevisions,
+  planPhaseRevisions,
+  planReportRevisions,
   routineDefinitions,
   routineRuns,
   employmentPeriodVersions,

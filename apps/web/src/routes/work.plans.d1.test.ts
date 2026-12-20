@@ -1,0 +1,461 @@
+import { expect, test } from "vitest"
+import { employedApiFixture } from "@tests/employed-api"
+import { savePlanPhase } from "@open-base/core/work/plan/application/save-plan-phase"
+import type { PlanPhaseCommand } from "@open-base/core/work/plan/domain/plan-command"
+import { PlanPhaseRepository } from "@open-base/core/work/plan/infrastructure/repositories/plan-phase.repository"
+import { requireOpenProject } from "@open-base/core/work/project/interface/queries/require-open-project"
+
+const phases = "work/plans/phases"
+const reports = "work/plans/reports"
+const projects = "work/projects"
+const features = "plan,project,counterparty"
+const all = ["plan:read", "plan:write", "plan:report"]
+
+type Json = Record<string, unknown>
+type Person = Readonly<{ employeeId: string; accountId: string }>
+
+/** 一人目に全ての権限と案件の権限を、残りの人に `others` の権限を付け、進行中の案件を一つ作る。 */
+async function setup(others: string[] = all) {
+  const api = await employedApiFixture(
+    "/",
+    features,
+    [...all, "project:read", "project:write", "counterparty:read", "counterparty:write"],
+    0,
+  )
+  const { db, fixture, call } = api
+  const role = crypto.randomUUID()
+  await db.batch([
+    db
+      .prepare(
+        "INSERT INTO system_iam_roles(id,key,kind,name,created_at,updated_at) VALUES(?,'custom:member','custom','Member',0,0)",
+      )
+      .bind(role),
+    ...others.map((key) =>
+      db
+        .prepare("INSERT INTO system_iam_role_permissions(role_id,permission_key) VALUES(?,?)")
+        .bind(role, key),
+    ),
+    ...fixture.people
+      .slice(1)
+      .map((person) =>
+        db
+          .prepare(
+            "INSERT INTO system_role_bindings(id,account_id,role_id,created_at) VALUES(?,?,?,0)",
+          )
+          .bind(crypto.randomUUID(), person.accountId, role),
+      ),
+  ])
+  const as = (who: Person, path: string, record?: unknown, key?: string, enabled?: string) =>
+    call(path, record, key, enabled, undefined, who as never)
+  const read = async (who: Person, path: string) => {
+    const response = await as(who, path)
+    expect(response.status).toBe(200)
+    return ((await response.json()) as { data: Json[] }).data
+  }
+  const message = async (response: Response) => {
+    expect(response.status).toBe(409)
+    return (await response.json()) as { error?: { message?: string }; message?: string }
+  }
+  const [owner, member, other] = fixture.people as unknown as [Person, Person, Person]
+  const customer = {
+    id: crypto.randomUUID(),
+    name: "Example Customer",
+    status: "active",
+    relationships: [{ role: "customer", starts_on: null, ends_on: null }],
+    expected_revision: 0,
+    reason: "Register",
+  }
+  expect((await as(owner, "party/counterparties", customer)).status).toBe(200)
+  const project = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    kind: "project",
+    name: "Website renewal",
+    customer_id: customer.id,
+    offering_id: null,
+    owner_employee_id: owner.employeeId,
+    description: "",
+    status: "active",
+    starts_on: null,
+    due_on: null,
+    planned_minutes: null,
+    remaining_minutes: null,
+    reason: "Start",
+  }
+  expect((await as(owner, projects, project)).status).toBe(200)
+  return { ...api, as, read, message, owner, member, other, project }
+}
+
+function phase(projectId: string, extra: Json = {}) {
+  return {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    project_id: projectId,
+    parent_id: null,
+    kind: "phase",
+    name: "Design",
+    description: "",
+    assignee_id: null,
+    starts_on: "2020-04-01",
+    ends_on: "2020-04-30",
+    depends_on: [] as string[],
+    progress: "not_started",
+    action: "register",
+    reason: "Plan",
+    ...extra,
+  }
+}
+
+function report(phaseId: string, extra: Json = {}) {
+  return {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    phase_id: phaseId,
+    reported_on: "2020-04-02",
+    minutes: 240,
+    work: "Drafted the screen list",
+    issues: "Waiting for the logo files",
+    action: "record",
+    reason: "Daily report",
+    ...extra,
+  }
+}
+
+/**
+ * HTTP を通さずに工程の保存を呼ぶための部品。案件が開いているかの事前の読み取りは常に真を返し、保存と同じバッチの検査
+ * だけで締めた案件を拒否することを確かめる。
+ */
+function direct(db: D1Database, owner: Person) {
+  const repository = new PlanPhaseRepository({
+    db,
+    guards: [],
+    accountId: owner.accountId,
+    requestId: crypto.randomUUID(),
+    now: new Date(),
+    disclose: async () => {},
+    audit: () => [],
+  })
+  const preparation = {
+    employeeId: owner.employeeId,
+    today: "2020-04-01",
+    areActiveEmployees: async () => true,
+    isOpenProject: async () => true,
+    requireOpenProject: (projectId: string) => requireOpenProject(db, projectId),
+  }
+  return { repository, preparation }
+}
+
+const revise = (record: Json, revision: number, extra: Json = {}) => ({
+  ...record,
+  expected_revision: revision,
+  action: "revise",
+  reason: "Replan",
+  ...extra,
+})
+
+test("工程と節目の当初の予定と現在の予定を比べ、遅れの影響を後の工程と親の工程へたどる", async () => {
+  const { as, read, owner, project } = await setup()
+  const design = phase(project.id)
+  const screens = phase(project.id, { parent_id: design.id, name: "Screens" })
+  const build = phase(project.id, {
+    name: "Build",
+    starts_on: "2020-05-01",
+    ends_on: "2020-06-30",
+    depends_on: [design.id],
+  })
+  const launch = phase(project.id, {
+    kind: "milestone",
+    name: "Launch",
+    starts_on: "2020-07-01",
+    ends_on: "2020-07-01",
+    depends_on: [build.id],
+  })
+  const dropped = phase(project.id, { name: "Dropped", depends_on: [design.id] })
+  for (const record of [design, screens, build, launch, dropped])
+    expect((await as(owner, phases, record)).status).toBe(200)
+  // 節目は一日で、子を持たない。木は3段まで。
+  expect(
+    (await as(owner, phases, phase(project.id, { kind: "milestone", ends_on: "2020-04-02" })))
+      .status,
+  ).toBe(400)
+  expect((await as(owner, phases, phase(project.id, { parent_id: launch.id }))).status).toBe(409)
+  const wireframes = phase(project.id, { parent_id: screens.id, name: "Wireframes" })
+  expect((await as(owner, phases, wireframes)).status).toBe(200)
+  const deeper = await as(owner, phases, phase(project.id, { parent_id: wireframes.id }))
+  expect(deeper.status).toBe(409)
+  expect(await deeper.text()).toContain("plan_hierarchy_too_deep")
+  expect(
+    (await as(owner, phases, { ...dropped, expected_revision: 1, action: "cancel" })).status,
+  ).toBe(200)
+
+  const delayed = revise(design, 1, { ends_on: "2020-05-10" })
+  expect((await as(owner, phases, delayed)).status).toBe(200)
+  const [current] = await read(owner, `${phases}?id=${design.id}`)
+  expect(current).toMatchObject({
+    revision: 2,
+    ends_on: "2020-05-10",
+    baseline: { starts_on: "2020-04-01", ends_on: "2020-04-30" },
+    start_variance_days: 0,
+    end_variance_days: 10,
+  })
+  expect(
+    (await read(owner, `${phases}?id=${design.id}&history=true`)).map((row) => row.revision),
+  ).toEqual([2, 1])
+  expect((await read(owner, `${phases}?parent_id=${design.id}`)).map((row) => row.id)).toEqual([
+    screens.id,
+  ])
+
+  const impact = await as(owner, `${phases}/${wireframes.id}/impact`)
+  expect(impact.status).toBe(200)
+  const body = (await impact.json()) as { affected: Json[] }
+  // 取り消した工程は数えず、遅れを伝えない。
+  expect(body.affected.map((row) => [row.id, row.distance, row.relation])).toEqual([
+    [screens.id, 1, "parent"],
+    [design.id, 2, "parent"],
+    [build.id, 3, "dependency"],
+    [launch.id, 4, "dependency"],
+  ])
+  expect((await as(owner, `${phases}/${crypto.randomUUID()}/impact`)).status).toBe(404)
+})
+
+test("依存の循環はドメインとデータベースの両方で拒否し、取り消した工程を新しく前に置かない", async () => {
+  const { as, db, owner, project } = await setup()
+  const first = phase(project.id)
+  const second = phase(project.id, { depends_on: [first.id] })
+  const third = phase(project.id, { depends_on: [second.id] })
+  for (const record of [first, second, third])
+    expect((await as(owner, phases, record)).status).toBe(200)
+  const cycle = await as(owner, phases, revise(first, 1, { depends_on: [third.id] }))
+  expect(cycle.status).toBe(409)
+  expect(await cycle.text()).toContain("plan_dependency_cycle")
+  expect((await as(owner, phases, revise(first, 1, { depends_on: [first.id] }))).status).toBe(400)
+  // 無い工程は前に置けない。
+  expect(
+    (await as(owner, phases, revise(first, 1, { depends_on: [crypto.randomUUID()] }))).status,
+  ).toBe(409)
+
+  // API を通さない書込みでも、データベースが循環を拒否する。
+  const snapshot = {
+    ...revise(first, 1, { depends_on: [third.id] }),
+    depth: 1,
+    status: "active",
+  }
+  await expect(
+    db
+      .prepare(
+        "INSERT INTO plan_phase_revisions(record_id,revision,actor_account_id,request_id,idempotency_key,recorded_at,snapshot_json) VALUES(?,2,?,?,?,?,?)",
+      )
+      .bind(
+        first.id,
+        owner.accountId,
+        crypto.randomUUID(),
+        crypto.randomUUID(),
+        new Date().toISOString(),
+        JSON.stringify(snapshot),
+      )
+      .run(),
+  ).rejects.toThrow(/plan_dependency_cycle/)
+
+  // 取り消した工程に依存していた工程は記録を残し、その依存のまま変更できるが、新しくは前に置けない。
+  expect(
+    (await as(owner, phases, { ...second, expected_revision: 1, action: "cancel", reason: "Drop" }))
+      .status,
+  ).toBe(200)
+  expect((await as(owner, phases, revise(third, 1, { name: "Renamed" }))).status).toBe(200)
+  const unavailable = await as(owner, phases, phase(project.id, { depends_on: [second.id] }))
+  expect(unavailable.status).toBe(409)
+  expect(await unavailable.text()).toContain("plan_dependency_unavailable")
+  expect((await as(owner, phases, revise(second, 2, {}))).status).toBe(409)
+})
+
+test("同時に逆向きの依存を足すと、一方だけが保存される", async () => {
+  const { as, read, owner, project } = await setup()
+  const left = phase(project.id, { name: "Left" })
+  const right = phase(project.id, { name: "Right" })
+  for (const record of [left, right]) expect((await as(owner, phases, record)).status).toBe(200)
+  const racing = [
+    revise(left, 1, { depends_on: [right.id] }),
+    revise(right, 1, { depends_on: [left.id] }),
+  ]
+  const raced = await Promise.all(racing.map((body) => as(owner, phases, body)))
+  expect(raced.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 409])
+  expect(await raced.find((response) => response.status === 409)!.text()).toContain(
+    "plan_dependency_cycle",
+  )
+  const rows = await read(owner, `${phases}?project_id=${project.id}`)
+  expect(rows.filter((row) => (row.depends_on as string[]).length > 0)).toHaveLength(1)
+})
+
+test("両方が循環の無い依存の図を読んだ後に保存しても、データベースが後の保存を取り消す", async () => {
+  const { as, db, owner, project } = await setup()
+  const left = phase(project.id, { name: "Left" })
+  const right = phase(project.id, { name: "Right" })
+  for (const record of [left, right]) expect((await as(owner, phases, record)).status).toBe(200)
+  const { repository, preparation } = direct(db, owner)
+  // 二つの保存は、どちらも相手の依存を読み終えるまで保存を待つ。
+  let release: () => void = () => {}
+  const barrier = new Promise<void>((resolve) => {
+    let waiting = 2
+    release = () => {
+      waiting -= 1
+      if (waiting === 0) resolve()
+    }
+  })
+  const phasesPort = {
+    load: repository.load.bind(repository),
+    graph: async (projectId: string) => {
+      const graph = await repository.graph(projectId)
+      release()
+      return graph
+    },
+    save: async (...args: Parameters<PlanPhaseRepository["save"]>) => {
+      await barrier
+      return repository.save(...args)
+    },
+  }
+  const results = await Promise.all(
+    [revise(left, 1, { depends_on: [right.id] }), revise(right, 1, { depends_on: [left.id] })].map(
+      (command) =>
+        savePlanPhase(
+          { phases: phasesPort },
+          command as PlanPhaseCommand,
+          crypto.randomUUID(),
+          preparation,
+        ),
+    ),
+  )
+  expect(results.filter((result) => typeof result === "object")).toHaveLength(1)
+  expect(results.filter((result) => typeof result === "string")).toEqual(["plan_dependency_cycle"])
+})
+
+test("作業報告は工程の担当者が今日までの日に一件だけ記録し、本人だけが訂正し、工数を書き換えない", async () => {
+  const { as, read, owner, member, other, project } = await setup()
+  const unknown = await as(owner, phases, phase(project.id, { assignee_id: crypto.randomUUID() }))
+  expect(unknown.status).toBe(409)
+  expect(await unknown.text()).toContain("plan_assignee_unavailable")
+  const work = phase(project.id, { assignee_id: member.employeeId })
+  expect((await as(owner, phases, work)).status).toBe(200)
+
+  const daily = report(work.id)
+  const notAssigned = await as(other, reports, daily)
+  expect(notAssigned.status).toBe(409)
+  expect(await notAssigned.text()).toContain("plan_reporter_not_assigned")
+  expect((await as(member, reports, { ...daily, reported_on: "2999-01-01" })).status).toBe(409)
+  const key = crypto.randomUUID()
+  expect((await as(member, reports, daily, key)).status).toBe(200)
+  // 同じ鍵の再送は同じ版を返し、内容を変えた再送は拒否する。
+  expect(await (await as(member, reports, daily, key)).json()).toEqual({
+    id: daily.id,
+    revision: 1,
+  })
+  expect((await as(member, reports, { ...daily, minutes: 60 }, key)).status).toBe(409)
+  const duplicate = await as(member, reports, { ...daily, id: crypto.randomUUID() })
+  expect(duplicate.status).toBe(409)
+  expect(await duplicate.text()).toContain("plan_report_duplicate")
+
+  const corrected = { ...daily, expected_revision: 1, action: "correct", minutes: 300 }
+  expect((await as(other, reports, corrected)).status).toBe(409)
+  expect((await as(member, reports, { ...corrected, reported_on: "2020-04-03" })).status).toBe(409)
+  expect((await as(member, reports, corrected)).status).toBe(200)
+  const voided = { ...corrected, expected_revision: 2, action: "void", reason: "Wrong phase" }
+  expect((await as(member, reports, { ...voided, work: "Other" })).status).toBe(409)
+  expect((await as(member, reports, voided)).status).toBe(200)
+  expect((await as(member, reports, { ...voided, expected_revision: 3 })).status).toBe(409)
+  // 取り消した後は、同じ日にもう一度記録できる。
+  expect((await as(member, reports, { ...daily, id: crypto.randomUUID() })).status).toBe(200)
+
+  const listed = await read(owner, `${reports}?phase_id=${work.id}&from=2020-04-01&to=2020-04-30`)
+  expect(listed).toHaveLength(2)
+  expect(listed[0]).toMatchObject({ project_id: project.id, reporter_id: member.employeeId })
+  expect(await read(owner, `${reports}?reporter_id=${other.employeeId}`)).toEqual([])
+  // 報告の時間は案件の実績に数えない。
+  const [current] = await read(owner, `${projects}?kind=project&id=${project.id}`)
+  expect(current).toMatchObject({ actual_minutes: 0 })
+
+  // 担当を外れた人は新しく記録できない。
+  expect((await as(owner, phases, revise(work, 1, { assignee_id: other.employeeId }))).status).toBe(
+    200,
+  )
+  expect((await as(member, reports, report(work.id, { reported_on: "2020-04-05" }))).status).toBe(
+    409,
+  )
+  expect((await as(other, reports, report(work.id, { reported_on: "2020-04-05" }))).status).toBe(
+    200,
+  )
+})
+
+test("完了した案件には工程も作業報告も足せず、読んだ後に締めても保存を取り消す", async () => {
+  const { as, db, read, owner, project } = await setup()
+  const work = phase(project.id, { assignee_id: owner.employeeId })
+  expect((await as(owner, phases, work)).status).toBe(200)
+  const daily = report(work.id)
+  expect((await as(owner, reports, daily)).status).toBe(200)
+  const completed = { ...project, expected_revision: 1, status: "completed", reason: "Done" }
+  expect((await as(owner, projects, completed)).status).toBe(200)
+
+  for (const response of [
+    await as(owner, phases, phase(project.id)),
+    await as(owner, phases, revise(work, 1, { progress: "done" })),
+    await as(owner, reports, report(work.id, { reported_on: "2020-04-03" })),
+    await as(owner, reports, { ...daily, expected_revision: 1, action: "correct", minutes: 1 }),
+  ]) {
+    expect(response.status).toBe(409)
+    expect(await response.text()).toContain("plan_project_unavailable")
+  }
+  // 締めた後も記録は読める。
+  expect(await read(owner, `${phases}?project_id=${project.id}`)).toHaveLength(1)
+  expect(await read(owner, `${reports}?project_id=${project.id}`)).toHaveLength(1)
+  // 無い案件にも作れない。
+  expect((await as(owner, phases, phase(crypto.randomUUID()))).status).toBe(409)
+  // 読んだ後に案件が締められても、保存と同じバッチの検査が取り消す。
+  const { repository, preparation } = direct(db, owner)
+  expect(
+    await savePlanPhase(
+      { phases: repository },
+      phase(project.id) as PlanPhaseCommand,
+      crypto.randomUUID(),
+      preparation,
+    ),
+  ).toBe("plan_project_unavailable")
+})
+
+test("参照、管理、記録の権限と前提の機能を分け、版の更新と削除はデータベースが拒否する", async () => {
+  const { as, db, owner, member, project } = await setup(["plan:read"])
+  const work = phase(project.id, { assignee_id: member.employeeId })
+  expect((await as(member, phases, work)).status).toBe(403)
+  expect((await as(owner, phases, work)).status).toBe(200)
+  expect((await as(member, `${phases}?project_id=${project.id}`)).status).toBe(200)
+  expect((await as(member, reports, report(work.id))).status).toBe(403)
+  // 案件の機能が無効なら、工程の機能も無効になる。
+  expect((await as(owner, phases, undefined, undefined, "plan,counterparty")).status).toBe(404)
+  expect((await as(owner, phases, undefined, undefined, "project,counterparty")).status).toBe(404)
+
+  const parent = phase(project.id, { name: "Parent" })
+  expect((await as(owner, phases, parent)).status).toBe(200)
+  const child = phase(project.id, { parent_id: parent.id, name: "Child" })
+  expect((await as(owner, phases, child)).status).toBe(200)
+  const busy = await as(owner, phases, { ...parent, expected_revision: 1, action: "cancel" })
+  expect(busy.status).toBe(409)
+  expect(await busy.text()).toContain("plan_phase_has_children")
+  // 案件、親、種類は変えられない。
+  expect((await as(owner, phases, revise(child, 1, { parent_id: null }))).status).toBe(409)
+  expect(
+    (await as(owner, phases, revise(child, 1, { project_id: crypto.randomUUID() }))).status,
+  ).toBe(409)
+
+  await expect(
+    db
+      .prepare("UPDATE plan_phase_revisions SET recorded_at = 'x' WHERE record_id = ?")
+      .bind(work.id)
+      .run(),
+  ).rejects.toThrow(/catalog_revision_immutable/)
+  await expect(
+    db.prepare("DELETE FROM plan_phase_revisions WHERE record_id = ?").bind(work.id).run(),
+  ).rejects.toThrow(/catalog_revision_retained/)
+  const audit = await db
+    .prepare(
+      "SELECT count(*) AS count FROM system_audit_events WHERE action = 'plan_phase.records.read'",
+    )
+    .first<number>("count")
+  expect(audit).toBeGreaterThan(0)
+})

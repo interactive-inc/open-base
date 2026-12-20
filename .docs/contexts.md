@@ -19,6 +19,7 @@
 - 承認。指定された判断者が、その回の申請を審査する。判断の結果と証跡を渡す。
 - 受注。受注の担当者が、承認済みの提示条件と顧客の回答を照合して記録する。引き渡せる明細と数量を渡す。
 - 案件。案件の担当者が、どの明細の何個を担当するかを登録する。割り当ての残りと取消を渡す。
+- 工程と作業報告。計画を立てる人が案件を工程と節目に分け、予定、担当者、依存を版で記録し、各工程の担当者が日々の作業を報告する。案件からは予定か進行中かだけを読み、案件の版と工数を書き換えない。担当者はCompanyで確かめ、Companyの台帳を書き換えない。
 - 契約。契約の担当者が、締結した条件と期間を版で記録し、変更、更新、解約を新しい版として足す。取引先の識別子と版、原本の添付は参照として持ち、取引先の台帳と添付を書き換えない。
 - 購買。依頼した人が依頼の内容を記録して承認に回し、発注の担当者が承認を受けた依頼の版を明示事項とともに発注として固定する。受領、検査、協議、支払いを済ませた事実を版として足す。取引先と契約の識別子と版は参照として持ち、承認の結果はSystemの判断を使う。
 - 採用。求人の選考に関わる従業員が、候補者の受付、評価、段階の進行、不採用を記録し、内定の案はSystemで案を記録した人と異なる人の承認を受けてから内定にする。承諾した候補者は、会社の台帳に登録した従業員の識別子を一度だけ記録して引き渡す。従業員台帳には書き込まず、Companyからは在籍と従業員の有無だけを読む。選考を終えた候補者は求人ごとの期限で消去し、事実と識別子だけを残す。
@@ -57,7 +58,7 @@
 
 ### 届ける
 
-- work。project、task、routine。何を引き受け、誰がどう実行し、何を記録したか。routineは繰り返す業務の定義と実行の記録。planを加える予定。
+- work。project、plan、task、routine。何を引き受け、誰がどう実行し、何を記録したか。planは案件の工程と節目、依存、当初の予定、担当者の日々の作業報告。routineは繰り返す業務の定義と実行の記録。
 - support。予定。inquiry。社外からの問い合わせと対応の履歴。取引先の台帳と分け、顧客対応の記録として持つ。
 
 ### お金
@@ -84,9 +85,9 @@
 
 利用者から見える名前もcontextの名前にそろえた。旧名は受け付けない。
 
-- 機能のキー（`ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` の値）はcontextの名前。`development`、`meeting`、`survey`、`recognition`、`recruitment`、`review`、`shift`、`schedule`、`leave`、`counterparty`、`contact`、`offering`、`opportunity`、`activity`、`quotation`、`order`、`contract`、`purchase`、`target`、`project`、`routine`、`journal`、`tax`、`invoice`、`expense`、`equipment`、`booking`、`license`、`objective`、`document`、`announcement`、`collection`。記録の作成に別のcontextが欠かせない機能は、前提の機能が無効なら無効になる。対応は `apps/web/src/api/http/features/feature-route-registry.ts` が持つ。
-- 権限のキーの接頭辞はcontextの名前。`review:`、`project:`、`routine:`、`collection:`、`document:`、`announcement:`、`counterparty:`、`equipment:`、`license:`、`objective:`、`target:`。調査の回答は `survey_response:`。付与済みのロールは `0028_context_permission_keys.sql` が書き換えた。
-- CLIのコマンド名とMCPの道具の名前もcontextの名前。`base collection`、`base project`、`base routine`、`base counterparty`、`base document`、`base equipment`、`base survey-response`、`collection_search`、`project_records`、`routine_runs`、`counterparty_records`、`document_records`、`equipment_records`、`survey_response_records` など。
+- 機能のキー（`ENABLED_OPT_IN_APPS` と `DISABLED_DEFAULT_APPS` の値）はcontextの名前。`development`、`meeting`、`survey`、`recognition`、`recruitment`、`review`、`shift`、`schedule`、`leave`、`counterparty`、`contact`、`offering`、`opportunity`、`activity`、`quotation`、`order`、`contract`、`purchase`、`target`、`project`、`plan`、`routine`、`journal`、`tax`、`invoice`、`expense`、`equipment`、`booking`、`license`、`objective`、`document`、`announcement`、`collection`。記録の作成に別のcontextが欠かせない機能は、前提の機能が無効なら無効になる。対応は `apps/web/src/api/http/features/feature-route-registry.ts` が持つ。
+- 権限のキーの接頭辞はcontextの名前。`review:`、`project:`、`plan:`、`routine:`、`collection:`、`document:`、`announcement:`、`counterparty:`、`equipment:`、`license:`、`objective:`、`target:`。調査の回答は `survey_response:`。付与済みのロールは `0028_context_permission_keys.sql` が書き換えた。
+- CLIのコマンド名とMCPの道具の名前もcontextの名前。`base collection`、`base project`、`base plan`、`base routine`、`base counterparty`、`base document`、`base equipment`、`base survey-response`、`collection_search`、`project_records`、`plan_phase_records`、`routine_runs`、`counterparty_records`、`document_records`、`equipment_records`、`survey_response_records` など。
 
 次の名前は、保存済みの記録や外部との取り決めと結び付くため旧名のまま残っている。
 

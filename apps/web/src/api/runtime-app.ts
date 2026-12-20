@@ -219,22 +219,25 @@ const route185: RouteModuleLoader = () => import("@/routes/talent.reviews.sheets
 const route183: RouteModuleLoader = () => import("@/routes/talent.reviews.sheets.$sheet.commands")
 const route184: RouteModuleLoader = () => import("@/routes/talent.reviews.sheets.$sheet.history")
 const route187: RouteModuleLoader = () => import("@/routes/talent.surveys")
-const route188: RouteModuleLoader = () => import("@/routes/work.projects")
-const route190: RouteModuleLoader = () => import("@/routes/work.routines.definitions")
-const route189: RouteModuleLoader = () => import("@/routes/work.routines.definitions.$slug")
-const route191: RouteModuleLoader = () => import("@/routes/work.routines.runs")
-const route203: RouteModuleLoader = () => import("@/routes/work.tasks")
-const route202: RouteModuleLoader = () => import("@/routes/work.tasks.$task")
-const route192: RouteModuleLoader = () => import("@/routes/work.tasks.$task.accept")
-const route193: RouteModuleLoader = () => import("@/routes/work.tasks.$task.approve")
-const route194: RouteModuleLoader = () => import("@/routes/work.tasks.$task.cancel")
-const route195: RouteModuleLoader = () => import("@/routes/work.tasks.$task.evidence.$attachmentId")
-const route198: RouteModuleLoader = () => import("@/routes/work.tasks.$task.handovers")
-const route196: RouteModuleLoader = () => import("@/routes/work.tasks.$task.handovers.accept")
-const route197: RouteModuleLoader = () => import("@/routes/work.tasks.$task.handovers.decline")
-const route199: RouteModuleLoader = () => import("@/routes/work.tasks.$task.history")
-const route200: RouteModuleLoader = () => import("@/routes/work.tasks.$task.results")
-const route201: RouteModuleLoader = () => import("@/routes/work.tasks.$task.return")
+const route189: RouteModuleLoader = () => import("@/routes/work.plans.phases")
+const route188: RouteModuleLoader = () => import("@/routes/work.plans.phases.$phase.impact")
+const route190: RouteModuleLoader = () => import("@/routes/work.plans.reports")
+const route191: RouteModuleLoader = () => import("@/routes/work.projects")
+const route193: RouteModuleLoader = () => import("@/routes/work.routines.definitions")
+const route192: RouteModuleLoader = () => import("@/routes/work.routines.definitions.$slug")
+const route194: RouteModuleLoader = () => import("@/routes/work.routines.runs")
+const route206: RouteModuleLoader = () => import("@/routes/work.tasks")
+const route205: RouteModuleLoader = () => import("@/routes/work.tasks.$task")
+const route195: RouteModuleLoader = () => import("@/routes/work.tasks.$task.accept")
+const route196: RouteModuleLoader = () => import("@/routes/work.tasks.$task.approve")
+const route197: RouteModuleLoader = () => import("@/routes/work.tasks.$task.cancel")
+const route198: RouteModuleLoader = () => import("@/routes/work.tasks.$task.evidence.$attachmentId")
+const route201: RouteModuleLoader = () => import("@/routes/work.tasks.$task.handovers")
+const route199: RouteModuleLoader = () => import("@/routes/work.tasks.$task.handovers.accept")
+const route200: RouteModuleLoader = () => import("@/routes/work.tasks.$task.handovers.decline")
+const route202: RouteModuleLoader = () => import("@/routes/work.tasks.$task.history")
+const route203: RouteModuleLoader = () => import("@/routes/work.tasks.$task.results")
+const route204: RouteModuleLoader = () => import("@/routes/work.tasks.$task.return")
 
 const ROUTES: ReadonlyArray<readonly [RouteMethod, string, RouteModuleLoader]> = [
   ["GET", "/accounting/expenses", route0],
@@ -507,26 +510,31 @@ const ROUTES: ReadonlyArray<readonly [RouteMethod, string, RouteModuleLoader]> =
   ["GET", "/talent/reviews/sheets/:sheet/history", route184],
   ["GET", "/talent/surveys", route187],
   ["POST", "/talent/surveys", route187],
-  ["GET", "/work/projects", route188],
-  ["POST", "/work/projects", route188],
-  ["GET", "/work/routines/definitions", route190],
-  ["POST", "/work/routines/definitions", route190],
-  ["DELETE", "/work/routines/definitions/:slug", route189],
-  ["GET", "/work/routines/runs", route191],
-  ["POST", "/work/routines/runs", route191],
-  ["GET", "/work/tasks", route203],
-  ["POST", "/work/tasks", route203],
-  ["GET", "/work/tasks/:task", route202],
-  ["POST", "/work/tasks/:task/accept", route192],
-  ["POST", "/work/tasks/:task/approve", route193],
-  ["POST", "/work/tasks/:task/cancel", route194],
-  ["GET", "/work/tasks/:task/evidence/:attachmentId", route195],
-  ["POST", "/work/tasks/:task/handovers", route198],
-  ["POST", "/work/tasks/:task/handovers/accept", route196],
-  ["POST", "/work/tasks/:task/handovers/decline", route197],
-  ["GET", "/work/tasks/:task/history", route199],
-  ["POST", "/work/tasks/:task/results", route200],
-  ["POST", "/work/tasks/:task/return", route201],
+  ["GET", "/work/plans/phases", route189],
+  ["POST", "/work/plans/phases", route189],
+  ["GET", "/work/plans/phases/:phase/impact", route188],
+  ["GET", "/work/plans/reports", route190],
+  ["POST", "/work/plans/reports", route190],
+  ["GET", "/work/projects", route191],
+  ["POST", "/work/projects", route191],
+  ["GET", "/work/routines/definitions", route193],
+  ["POST", "/work/routines/definitions", route193],
+  ["DELETE", "/work/routines/definitions/:slug", route192],
+  ["GET", "/work/routines/runs", route194],
+  ["POST", "/work/routines/runs", route194],
+  ["GET", "/work/tasks", route206],
+  ["POST", "/work/tasks", route206],
+  ["GET", "/work/tasks/:task", route205],
+  ["POST", "/work/tasks/:task/accept", route195],
+  ["POST", "/work/tasks/:task/approve", route196],
+  ["POST", "/work/tasks/:task/cancel", route197],
+  ["GET", "/work/tasks/:task/evidence/:attachmentId", route198],
+  ["POST", "/work/tasks/:task/handovers", route201],
+  ["POST", "/work/tasks/:task/handovers/accept", route199],
+  ["POST", "/work/tasks/:task/handovers/decline", route200],
+  ["GET", "/work/tasks/:task/history", route202],
+  ["POST", "/work/tasks/:task/results", route203],
+  ["POST", "/work/tasks/:task/return", route204],
 ]
 
 export function createRuntimeApp() {

@@ -254,6 +254,26 @@ webhook などで外部に事実を渡す接続点の定義。[[features/system/
 
 受注を引き受けて進める案件と、その工数。[[features/work/client-project|クライアント案件]]
 
+## 工程 - PlanPhase
+
+案件を分けた作業の単位。予定の開始日と終了日、担当者、前に終える工程、進み具合を版で持つ。親の工程の下に置ける。[[features/work/project-plans|工程と依存]]
+
+## 節目 - PlanPhase（milestone）
+
+案件の中で日付を確かめる一日の点。工程と同じ表に種類で区別して持ち、依存を持てるが子を持たない。[[features/work/project-plans|工程と依存]]
+
+## 依存 - PlanPhase.depends_on
+
+工程の前に終える工程。終了から開始への前後関係だけを持ち、循環させない。[[features/work/project-plans|工程と依存]]
+
+## 当初の予定 - Baseline
+
+工程の最初の版の開始日と終了日。現在の予定との差を日数で示す。[[features/work/project-plans|工程と依存]]
+
+## 作業報告 - PlanReport
+
+工程の担当者が日ごとに書く作業の内容、課題、作業した時間。案件の工数と勤務時間には数えない。[[features/work/project-plans|工程と依存]]
+
 ## 作業依頼 - SystemWorkItem
 
 一件の依頼と、引き受け、結果の提出、承認、引き継ぎ。[[features/work/tasks|作業依頼]]
