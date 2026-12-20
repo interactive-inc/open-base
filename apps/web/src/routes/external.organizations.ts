@@ -4,7 +4,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
+import { linkedCatalogQuerySchema } from "@/api/http/linked-catalog-query.schema"
 import {
   organizationFailure,
   prepareOrganizationActor,
@@ -15,10 +15,10 @@ import { OrganizationRepository } from "@open-base/core/external/organization/in
 
 const factory = createFactory<HonoEnv>()
 
-// @authorization permission - 在籍と社外の組織の参照権限を検査し、読んだ組織の識別子と版を監査に残す
+// @authorization permission - 在籍と社外の組織の参照権限を検査し、外部リンクで引くときも読んだ組織の識別子と版だけを監査に残す
 export const GET = factory.createHandlers(
   verifyBearer,
-  zValidator("query", catalogQuerySchema),
+  zValidator("query", linkedCatalogQuerySchema),
   async (c) => {
     const actor = await prepareOrganizationActor(c, "organization:read")
     const query = c.req.valid("query")

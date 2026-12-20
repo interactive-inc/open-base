@@ -5,7 +5,12 @@ import { apiRequest } from "@/mcp/lib/api-client"
 import {
   personCommandSchema,
   personNoteCommandSchema,
+  personRegistrationSchema,
 } from "@open-base/core/external/person/domain/person-command"
+import {
+  externalLinkIdSchema,
+  externalLinkKindSchema,
+} from "@open-base/core/lib/validation/external-link.schema"
 
 const root = "/external/people"
 const page = {
@@ -15,23 +20,45 @@ const page = {
   limit: z.number().int().min(1).max(100).optional(),
 }
 
-/** 社外の人物と人物へのメモ。個人情報として扱い、同名でも統合せず、社内の人とも自動で結び付けない。 */
+/**
+ * 社外の人物と人物へのメモ。個人情報として扱い、同名でも統合せず、社内の人とも自動で結び付けない。別のシステムの ID は
+ * 外部リンクとして持ち、外部リンクの一致だけで人物を引き、登録する。
+ */
 export function registerPersonTools(server: McpServer) {
   server.tool(
     "external_person_records",
-    "List people outside your company with name, optional kana reading and status. Search matches the name or the reading. Reads record the person IDs and revisions in the audit, never names or search words. Set history with an ID to read every version.",
-    { ...page, search: z.string().trim().min(1).max(200).optional() },
+    "List people outside your company with name, optional kana reading, aliases, external links and status. Search matches the name, the reading or an alias. Set link_kind and link_id together to find the person whose latest version holds that external link (an ID in another system; email IDs match case-insensitively). Reads record the person IDs and revisions in the audit, never names, search words or links. Set history with an ID to read every version.",
+    {
+      ...page,
+      search: z.string().trim().min(1).max(200).optional(),
+      link_kind: externalLinkKindSchema.optional(),
+      link_id: externalLinkIdSchema.optional(),
+    },
     readOnly,
     async (query) => jsonResult(await apiRequest(root, { query })),
   )
   server.tool(
     "external_person_save",
-    "Register or correct a person outside your company only with explicit user intent. Expected revision 0 registers them. Never merge people because names or email addresses match, and never link them to employees automatically. Retry with the same body and key.",
+    "Register or correct a person outside your company only with explicit user intent. Expected revision 0 registers them. Links are kind and ID pairs naming the same person in another system; no other person may hold the same link. Omit aliases or links to keep the previous version's values, or send an empty list to remove them all. Never merge people because names or email addresses match, and never link them to employees automatically. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: personCommandSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest(root, { method: "POST", json: record, idempotencyKey: idempotency_key }),
+      ),
+  )
+  server.tool(
+    "external_person_register",
+    "Find or register a person outside your company by external links only with explicit user intent. If exactly one person's latest version holds any of the links, add the missing links and the given name and aliases as aliases, without changing their name, reading or status; nothing is added when nothing is missing. If none holds them, create one. If the links belong to different people, nothing is written and their IDs are returned so the user can decide. An email address matches only when sent as a link of kind email; names never match on their own. Retry with the same body and key.",
+    { idempotency_key: z.uuid(), registration: personRegistrationSchema },
+    { ...write, idempotentHint: true },
+    async ({ idempotency_key, registration }) =>
+      jsonResult(
+        await apiRequest(`${root}/registrations`, {
+          method: "POST",
+          json: registration,
+          idempotencyKey: idempotency_key,
+        }),
       ),
   )
   server.tool(

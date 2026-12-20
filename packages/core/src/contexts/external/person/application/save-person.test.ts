@@ -28,11 +28,13 @@ const note: PersonNoteCommand = {
 function people(state: {
   latest?: PersonCommand
   replay?: { snapshot: PersonCommand; revision: number }
+  holders?: PersonCommand[]
 }) {
   const saved: PersonEntity[] = []
   const context = {
     people: {
       load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
+      findByLinks: async () => state.holders ?? [],
       save: async (entity: PersonEntity) => {
         saved.push(entity)
         return { id: entity.snapshot.id, revision: entity.snapshot.expected_revision + 1 }
@@ -88,4 +90,17 @@ test("メモの最初の版では人物の記録を確かめ、訂正では確�
     ),
   ).toEqual({ id: note.id, revision: 2 })
   expect(asked).toHaveLength(2)
+})
+
+test("別の人物の最新の版が持つ外部リンクは持てず、省いた別名と外部リンクは前の版から引き継ぐ", async () => {
+  const mail = { kind: "email", id: "you@example.com" }
+  const other = { ...person, id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", links: [mail] }
+  const taken = people({ holders: [other] })
+  expect(await savePerson(taken.context, { ...person, links: [mail] }, "key")).toBe(
+    "person_link_taken",
+  )
+  expect(taken.saved).toEqual([])
+  const own = people({ latest: { ...person, aliases: ["A. Example"], links: [mail] } })
+  await savePerson(own.context, { ...person, expected_revision: 1, kana: "Arekkusu" }, "key")
+  expect(own.saved[0]?.snapshot).toMatchObject({ aliases: ["A. Example"], links: [mail] })
 })

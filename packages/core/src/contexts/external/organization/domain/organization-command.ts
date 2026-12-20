@@ -1,5 +1,6 @@
 import { z } from "zod"
 import { isCorporateNumber } from "@open-base/core/external/organization/domain/values/corporate-number.value"
+import { externalLinksSchema } from "@open-base/core/lib/validation/external-link.schema"
 
 const id = z.uuid().lowercase()
 const revision = z.number().int().min(0).max(2147483646)
@@ -13,19 +14,26 @@ export const MAX_ORGANIZATION_DEPARTMENTS = 500
 export const MAX_DEPARTMENT_PERIODS = 100
 /** メモの本文の上限の文字数。 */
 export const MAX_NOTE_BODY = 10000
+/** 一つの組織が持てる別名の上限。 */
+export const MAX_ORGANIZATION_ALIASES = 20
+
+const aliases = z
+  .array(name)
+  .max(MAX_ORGANIZATION_ALIASES)
+  .refine((items) => new Set(items).size === items.length, "duplicate aliases")
 
 /**
  * 社外の法人か団体の版。法人番号は任意で、13桁で検査用数字が合うものだけを受け付ける。別の組織が使っている
- * 法人番号は持てない。同名や別名の一致だけで組織を統合しない。
+ * 法人番号は持てない。外部リンクは別のシステムで同じ組織を指す種類と ID の組で、別の組織の最新の版が持つ外部リンクは
+ * 持てない。外部リンクを省いた版は前の版の外部リンクを引き継ぎ、空の並びを渡すとすべて外す。同名や別名の一致だけで
+ * 組織を統合しない。
  */
 export const organizationCommandSchema = z.strictObject({
   id,
   expected_revision: revision,
   name,
-  aliases: z
-    .array(name)
-    .max(20)
-    .refine((items) => new Set(items).size === items.length, "duplicate aliases"),
+  aliases,
+  links: externalLinksSchema.optional(),
   corporate_number: z.string().refine(isCorporateNumber, "invalid corporate number").nullable(),
   status: z.enum(["active", "inactive"]),
   reason,
@@ -104,3 +112,16 @@ export const organizationNoteCommandSchema = z.strictObject({
   reason,
 })
 export type OrganizationNoteCommand = z.infer<typeof organizationNoteCommandSchema>
+
+/**
+ * 外部リンクで組織を探し、無ければ作る登録。渡した外部リンクのどれかを最新の版に持つ組織があれば、足りない外部リンク
+ * と、渡した名称を含む別名を足す。名称、法人番号、状態は変えない。照合は外部リンクの種類と ID の完全一致だけで、
+ * 名称や別名の一致では照合しない。
+ */
+export const organizationRegistrationSchema = z.strictObject({
+  name,
+  aliases: aliases.default([]),
+  links: externalLinksSchema.min(1),
+  reason,
+})
+export type OrganizationRegistration = z.infer<typeof organizationRegistrationSchema>

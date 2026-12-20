@@ -83,3 +83,58 @@ test("メモの対象は変えず、取り下げたメモには版を足さな�
     "organization_note_retracted",
   )
 })
+
+test("外部リンクを省いた版は前の版の外部リンクを引き継ぎ、空の並びで外し、新しい外部リンクだけを確かめ直す", () => {
+  const crm = { kind: "crm-account", id: "A-1" }
+  const page = { kind: "doc-page", id: "p-1" }
+  const first = OrganizationEntity.change(null, organizationOf({ links: [crm] }))
+  if (typeof first === "string") throw new Error(first)
+  expect(first.claimedLinks(null)).toEqual([crm])
+  const renamed = OrganizationEntity.change(
+    first.snapshot,
+    organizationOf({ expected_revision: 1, name: "Renamed" }),
+  )
+  if (typeof renamed === "string") throw new Error(renamed)
+  expect(renamed.snapshot.links).toEqual([crm])
+  const linked = OrganizationEntity.change(
+    renamed.snapshot,
+    organizationOf({ expected_revision: 2, links: [crm, page] }),
+  )
+  if (typeof linked === "string") throw new Error(linked)
+  expect(linked.claimedLinks(renamed.snapshot)).toEqual([page])
+  const cleared = OrganizationEntity.change(
+    linked.snapshot,
+    organizationOf({ expected_revision: 3, links: [] }),
+  )
+  if (typeof cleared === "string") throw new Error(cleared)
+  expect(cleared.snapshot.links).toEqual([])
+  expect(OrganizationEntity.isSameRequest(first.snapshot, organizationOf())).toBe(true)
+  expect(OrganizationEntity.isSameRequest(first.snapshot, organizationOf({ links: [] }))).toBe(
+    false,
+  )
+})
+
+test("登録は名称を別名から除いて作り、名称の一致では足さず、足すものが無ければ版を足さない", () => {
+  const crm = { kind: "crm-account", id: "A-1" }
+  const registration = {
+    name: "Example",
+    aliases: ["Example", "Ex"],
+    links: [crm],
+    reason: "Import",
+  }
+  expect(OrganizationEntity.register(organizationId, registration).snapshot).toMatchObject({
+    name: "Example",
+    aliases: ["Ex"],
+    links: [crm],
+  })
+  const current = organizationOf({ name: "Example", aliases: ["Ex"], links: [crm] })
+  expect(OrganizationEntity.absorb(current, registration)).toBeNull()
+  const absorbed = OrganizationEntity.absorb(organizationOf(), registration)
+  if (absorbed === null || typeof absorbed === "string") throw new Error("not absorbed")
+  expect(absorbed.snapshot).toMatchObject({
+    name: "Example Holdings",
+    aliases: ["Example", "Ex"],
+    links: [crm],
+    expected_revision: 1,
+  })
+})

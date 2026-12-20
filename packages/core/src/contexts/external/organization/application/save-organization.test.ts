@@ -2,7 +2,10 @@ import { expect, test } from "vitest"
 import { saveOrganization } from "@open-base/core/external/organization/application/save-organization"
 import type { OrganizationEntity } from "@open-base/core/external/organization/domain/entities/organization.entity"
 import type { OrganizationCommand } from "@open-base/core/external/organization/domain/organization-command"
-import { organizationOf } from "@open-base/core/external/organization/domain/organization.test-support"
+import {
+  organizationOf,
+  otherOrganizationId,
+} from "@open-base/core/external/organization/domain/organization.test-support"
 
 const guard = { name: "corporate-number" } as unknown as D1PreparedStatement
 
@@ -11,6 +14,7 @@ function fake(
     latest?: OrganizationCommand
     replay?: { snapshot: OrganizationCommand; revision: number }
     taken?: boolean
+    holders?: OrganizationCommand[]
   } = {},
 ) {
   const saved: Array<{
@@ -22,6 +26,7 @@ function fake(
       load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
       isCorporateNumberTaken: async () => state.taken ?? false,
       requireCorporateNumberFree: () => guard,
+      findByLinks: async () => state.holders ?? [],
       save: async (
         organization: OrganizationEntity,
         _key: string,
@@ -81,5 +86,35 @@ test("読んだ版と違う版の上には足さない", async () => {
   const { context } = fake({ latest: organizationOf() })
   expect(await saveOrganization(context, organizationOf(), "key")).toBe(
     "organization_revision_conflict",
+  )
+})
+
+test("別の組織の最新の版が持つ外部リンクは持てず、前の版から引き継いだ外部リンクは確かめ直さない", async () => {
+  const link = { kind: "crm-account", id: "A-1" }
+  const other = organizationOf({ id: otherOrganizationId, links: [link] })
+  const taken = fake({ holders: [other] })
+  expect(await saveOrganization(taken.context, organizationOf({ links: [link] }), "key")).toBe(
+    "organization_link_taken",
+  )
+  expect(taken.saved).toEqual([])
+  const own = fake({ latest: organizationOf({ links: [link] }), holders: [other] })
+  await saveOrganization(
+    own.context,
+    organizationOf({ expected_revision: 1, name: "Renamed" }),
+    "key",
+  )
+  expect(own.saved[0]?.organization.snapshot.links).toEqual([link])
+})
+
+test("外部リンクを省いた再送は、保存した版が引き継いだ外部リンクと比べる", async () => {
+  const link = { kind: "crm-account", id: "A-1" }
+  const replay = { snapshot: organizationOf({ links: [link] }), revision: 1 }
+  const { context } = fake({ replay })
+  expect(await saveOrganization(context, organizationOf(), "key")).toEqual({
+    id: organizationOf().id,
+    revision: 1,
+  })
+  expect(await saveOrganization(context, organizationOf({ links: [] }), "key")).toBe(
+    "idempotency_key_reused",
   )
 })

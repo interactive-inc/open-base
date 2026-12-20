@@ -6,7 +6,12 @@ import {
   departmentCommandSchema,
   organizationNoteCommandSchema,
   organizationCommandSchema,
+  organizationRegistrationSchema,
 } from "@open-base/core/external/organization/domain/organization-command"
+import {
+  externalLinkIdSchema,
+  externalLinkKindSchema,
+} from "@open-base/core/lib/validation/external-link.schema"
 
 const root = "/external/organizations"
 const path = (id: string, resource: string) => `${root}/${segment(id)}/${resource}`
@@ -19,24 +24,43 @@ const page = {
 
 /**
  * 社外の組織、部署の木、組織と部署へのメモ。自社が把握した情報で、社内の組織図や判断資格とは別に持つ。名称や
- * 法人番号の一致で組織を統合しない。
+ * 法人番号の一致で組織を統合しない。別のシステムの ID は外部リンクとして持ち、外部リンクの一致だけで組織を引き、登録する。
  */
 export function registerOrganizationTools(server: McpServer) {
   server.tool(
     "external_organization_records",
-    "List external organizations (companies, agencies, associations outside your company) with name, aliases, optional corporate number and status. These are not your company's own organization units. Search matches the name, an alias or the exact corporate number; set history with an ID to read every version.",
-    { ...page, search: z.string().trim().min(1).max(200).optional() },
+    "List external organizations (companies, agencies, associations outside your company) with name, aliases, external links, optional corporate number and status. These are not your company's own organization units. Search matches the name, an alias or the exact corporate number; set history with an ID to read every version. Set link_kind and link_id together to find the organization whose latest version holds that external link (an ID in another system).",
+    {
+      ...page,
+      search: z.string().trim().min(1).max(200).optional(),
+      link_kind: externalLinkKindSchema.optional(),
+      link_id: externalLinkIdSchema.optional(),
+    },
     readOnly,
     async (query) => jsonResult(await apiRequest(root, { query })),
   )
   server.tool(
     "external_organization_save",
-    "Register or correct an external organization only with explicit user intent. Expected revision 0 registers it. A corporate number must be 13 digits with a valid check digit and not belong to another organization. Never merge organizations because their names match. Retry with the same body and key.",
+    "Register or correct an external organization only with explicit user intent. Expected revision 0 registers it. A corporate number must be 13 digits with a valid check digit and not belong to another organization. Links are kind and ID pairs naming the same organization in another system; no other organization may hold the same link. Omit links to keep the previous version's links, or send an empty list to remove them all. Never merge organizations because their names match. Retry with the same body and key.",
     { idempotency_key: z.uuid(), record: organizationCommandSchema },
     { ...write, idempotentHint: true },
     async ({ idempotency_key, record }) =>
       jsonResult(
         await apiRequest(root, { method: "POST", json: record, idempotencyKey: idempotency_key }),
+      ),
+  )
+  server.tool(
+    "external_organization_register",
+    "Find or register an external organization by its external links only with explicit user intent. If exactly one organization's latest version holds any of the links, add the missing links and the given name and aliases as aliases, without changing its name, corporate number or status; nothing is added when nothing is missing. If none holds them, create one. If the links belong to different organizations, nothing is written and their IDs are returned so the user can decide. Names never match on their own. Retry with the same body and key.",
+    { idempotency_key: z.uuid(), registration: organizationRegistrationSchema },
+    { ...write, idempotentHint: true },
+    async ({ idempotency_key, registration }) =>
+      jsonResult(
+        await apiRequest(`${root}/registrations`, {
+          method: "POST",
+          json: registration,
+          idempotencyKey: idempotency_key,
+        }),
       ),
   )
   server.tool(
