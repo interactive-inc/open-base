@@ -59,6 +59,7 @@
 - [[decisions/007-agent-and-device|エージェントと端末をSystemのcontextとして持つ]]（提案）
 - [[decisions/008-declarative-pages|画面を宣言の定義として持ち、表示のパッケージとして配る]]（提案）
 - [[decisions/009-calculation-under-risk-control|計算と判定を規則の版と危険度の統制の下で持つ]]（提案）
+- [[decisions/010-audit-split|呼び出しと閲覧の監査を業務のD1から分ける]]（提案）
 
 ## 機能の候補
 
