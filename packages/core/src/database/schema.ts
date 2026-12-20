@@ -76,6 +76,13 @@ import {
 import { contractCatalogRevisions } from "@open-base/core/database/schema/commerce/contract/contracts"
 import { purchaseCatalogRevisions } from "@open-base/core/database/schema/commerce/purchase/purchases"
 import {
+  inventoryEntries,
+  inventoryItemRevisions,
+  inventoryLocationRevisions,
+  inventoryMovements,
+  inventoryStocktakeRevisions,
+} from "@open-base/core/database/schema/commerce/inventory/inventory"
+import {
   recruitmentApplicationRevisions,
   recruitmentErasures,
   recruitmentPostingRevisions,
@@ -379,6 +386,11 @@ export const schema = {
   targetSnapshotRevisions,
   contractCatalogRevisions,
   purchaseCatalogRevisions,
+  inventoryLocationRevisions,
+  inventoryItemRevisions,
+  inventoryMovements,
+  inventoryStocktakeRevisions,
+  inventoryEntries,
   recruitmentPostingRevisions,
   recruitmentApplicationRevisions,
   recruitmentErasures,

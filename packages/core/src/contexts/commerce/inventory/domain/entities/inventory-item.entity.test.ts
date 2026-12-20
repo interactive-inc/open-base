@@ -1,0 +1,84 @@
+import { expect, test } from "vitest"
+import { InventoryItemEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-item.entity"
+import {
+  issueOf,
+  itemOf,
+  locationOf,
+  nextId,
+  receiptOf,
+} from "@open-base/core/commerce/inventory/domain/inventory.test-support"
+import { entriesOf } from "@open-base/core/commerce/inventory/domain/values/inventory-ledger.value"
+
+test("負の在庫の扱いは既定で拒み、商品の識別子と単位は最初の版から変えない", () => {
+  const item = itemOf()
+  const { negative_on_hand: _, ...input } = item
+  const created = InventoryItemEntity.change(null, input, { entries: [] })
+  if (typeof created === "string") throw new Error(created)
+  expect(created.snapshot.negative_on_hand).toBe("reject")
+  const next = { ...item, expected_revision: 1, effective_on: "2027-02-01" }
+  expect(InventoryItemEntity.change(item, { ...next, unit: "gram" }, { entries: [] })).toBe(
+    "inventory_item_identity_fixed",
+  )
+  expect(
+    InventoryItemEntity.change(
+      item,
+      { ...next, offering: { id: nextId(), revision: 1 } },
+      { entries: [] },
+    ),
+  ).toBe("inventory_item_identity_fixed")
+  expect(
+    InventoryItemEntity.change(
+      item,
+      { ...next, offering: { ...item.offering, revision: 2 } },
+      { entries: [] },
+    ),
+  ).toBeInstanceOf(InventoryItemEntity)
+  expect(
+    InventoryItemEntity.change(item, { ...next, effective_on: "2026-12-01" }, { entries: [] }),
+  ).toBe("inventory_item_effective_backward")
+})
+
+test("負の在庫が記録されている品目は拒む扱いに戻せず、入庫のある日から後は取扱終了にできない", () => {
+  const main = locationOf()
+  const item = itemOf({ negative_on_hand: "allow" })
+  const negative = entriesOf(
+    issueOf(main.id, "2027-01-05", [{ item_id: item.id, quantity: 2 }]),
+    "a",
+  )
+  const refill = entriesOf(
+    receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 2 }]),
+    "b",
+  )
+  const next = {
+    ...item,
+    expected_revision: 1,
+    negative_on_hand: "reject" as const,
+    effective_on: "2027-02-01",
+  }
+  expect(InventoryItemEntity.change(item, next, { entries: negative })).toBe(
+    "inventory_on_hand_negative",
+  )
+  expect(InventoryItemEntity.change(item, next, { entries: [...negative, ...refill] })).toBe(
+    "inventory_on_hand_negative",
+  )
+  const received = entriesOf(
+    receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 2 }]),
+    "c",
+  )
+  const ended = {
+    ...item,
+    expected_revision: 1,
+    status: "discontinued" as const,
+    effective_on: "2027-01-10",
+  }
+  expect(InventoryItemEntity.change(item, ended, { entries: received })).toBe(
+    "inventory_item_received_after_discontinued",
+  )
+  expect(
+    InventoryItemEntity.change(
+      item,
+      { ...ended, effective_on: "2027-01-11" },
+      { entries: received },
+    ),
+  ).toBeInstanceOf(InventoryItemEntity)
+})

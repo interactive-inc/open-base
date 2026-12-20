@@ -393,6 +393,13 @@
       "when": 1700000055000,
       "tag": "0056_invoice_contacts",
       "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "6",
+      "when": 1700000056000,
+      "tag": "0057_inventory",
+      "breakpoints": true
     }
   ]
 }

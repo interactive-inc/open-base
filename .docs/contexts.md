@@ -55,7 +55,7 @@
 
 ### 売る・買う
 
-- commerce。opportunity、activity、quotation、order、contract、purchase、target。見込み客の商談化と失注・再開、営業活動の記録と取消、見積の版と提示条件、受注と取消、取引先との契約の版と更新・解約の期限、購買と外注の依頼・発注・受領・検収と支払期日、期間の営業目標と確度の版、見込みの写しと達成の見通し。
+- commerce。opportunity、activity、quotation、order、contract、purchase、inventory、target。見込み客の商談化と失注・再開、営業活動の記録と取消、見積の版と提示条件、受注と取消、取引先との契約の版と更新・解約の期限、購買と外注の依頼・発注・受領・検収と支払期日、期間の営業目標と確度の版、見込みの写しと達成の見通し、在庫の品目と置き場の版、入出庫、棚卸の版。
 
 ### 届ける
 

@@ -1,0 +1,83 @@
+import { expect, test } from "vitest"
+import { InventoryItemEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-item.entity"
+import { InventoryLocationEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-location.entity"
+import { InventoryMovementEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-movement.entity"
+import {
+  issueOf,
+  itemOf,
+  ledgerOf,
+  locationOf,
+  receiptOf,
+  transferOf,
+} from "@open-base/core/commerce/inventory/domain/inventory.test-support"
+import { readOnHandQuantities } from "@open-base/core/commerce/inventory/interface/queries/read-on-hand-quantities"
+import { setupInventory } from "@open-base/core/commerce/inventory/test/inventory-d1.test-support"
+
+const key = () => crypto.randomUUID()
+
+/** 検査を通した入出庫をRepositoryで保存する。 */
+function saver(c: Awaited<ReturnType<typeof setupInventory>>, ledger: ReturnType<typeof ledgerOf>) {
+  return async (movement: Parameters<typeof InventoryMovementEntity.record>[0]) => {
+    const entity = InventoryMovementEntity.record(movement, { ...ledger, entries: [] })
+    if (typeof entity === "string") throw new Error(entity)
+    expect(await c.movements.save(entity, key(), [])).toEqual({ id: movement.id, revision: 1 })
+  }
+}
+
+test("増減を範囲で読み、ある日の在庫を返し、公開の読み取りは数量だけを返す", async () => {
+  const c = await setupInventory()
+  const item = itemOf({ negative_on_hand: "allow" })
+  const other = itemOf({ negative_on_hand: "allow" })
+  const main = locationOf()
+  const shop = locationOf()
+  for (const value of [item, other]) {
+    const entity = InventoryItemEntity.change(null, value, { entries: [] })
+    if (typeof entity === "string") throw new Error(entity)
+    await c.items.save(entity, key(), [])
+  }
+  for (const value of [main, shop]) {
+    const entity = InventoryLocationEntity.change(null, value, { entries: [] })
+    if (typeof entity === "string") throw new Error(entity)
+    await c.locations.save(entity, key(), [])
+  }
+  const save = saver(c, ledgerOf({ items: [item, other], locations: [main, shop] }))
+  await save(
+    receiptOf(main.id, "2027-01-10", [
+      { item_id: item.id, quantity: 6 },
+      { item_id: other.id, quantity: 2 },
+    ]),
+  )
+  await save(transferOf(main.id, shop.id, "2027-01-11", [{ item_id: item.id, quantity: 2 }]))
+  await save(issueOf(shop.id, "2027-01-12", [{ item_id: other.id, quantity: 1 }]))
+
+  const pair = await c.entries.readEntries({ pairs: [{ item_id: item.id, location_id: main.id }] })
+  expect(pair.map((entry) => [entry.kind, entry.quantity])).toEqual([
+    ["receipt", 6],
+    ["transfer", -2],
+  ])
+  expect(await c.entries.readEntries({ pairs: [] })).toEqual([])
+  expect(await c.entries.readEntries({})).toEqual([])
+  expect(
+    (await c.entries.readEntries({ location_id: shop.id })).map((entry) => entry.quantity),
+  ).toEqual([2, -1])
+
+  expect(await c.entries.readOnHand({ as_of: "2027-01-12" })).toEqual(
+    [
+      { item_id: item.id, location_id: main.id, quantity: 4 },
+      { item_id: item.id, location_id: shop.id, quantity: 2 },
+      { item_id: other.id, location_id: main.id, quantity: 2 },
+      { item_id: other.id, location_id: shop.id, quantity: -1 },
+    ].toSorted((left, right) =>
+      `${left.item_id}${left.location_id}`.localeCompare(`${right.item_id}${right.location_id}`),
+    ),
+  )
+  expect(
+    await readOnHandQuantities(
+      { db: c.db, guards: [] },
+      { item_ids: [item.id], as_of: "2027-01-10" },
+    ),
+  ).toEqual([{ item_id: item.id, location_id: main.id, quantity: 6 }])
+  expect(
+    await readOnHandQuantities({ db: c.db, guards: [] }, { item_ids: [], as_of: "2027-01-10" }),
+  ).toEqual([])
+})

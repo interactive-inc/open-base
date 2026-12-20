@@ -1,0 +1,116 @@
+import {
+  inventoryStocktakeCommandSchema,
+  type InventoryMovementCommand,
+  type InventoryStocktakeCommand,
+} from "@open-base/core/commerce/inventory/domain/inventory-command"
+import {
+  InventoryMovementEntity,
+  type InventoryMovementContext,
+  type InventoryMovementFailure,
+} from "@open-base/core/commerce/inventory/domain/entities/inventory-movement.entity"
+import {
+  balanceKey,
+  countedBy,
+  onHandOn,
+  versionOn,
+} from "@open-base/core/commerce/inventory/domain/values/inventory-ledger.value"
+
+export type InventoryStocktakeFailure =
+  | InventoryMovementFailure
+  | "inventory_stocktake_revision_conflict"
+  | "inventory_stocktake_identity_fixed"
+  | "inventory_stocktake_fixed"
+  | "inventory_stocktake_duplicate"
+  | "inventory_stocktake_in_future"
+  | "inventory_stocktake_superseded"
+  | "inventory_stocktake_adjustment_reused"
+
+/** 棚卸を確かめるときに読む記録。`entries` は置き場の記録済みのすべての増減、`stocktakes` は置き場のすべての棚卸。 */
+export type InventoryStocktakeContext = InventoryMovementContext
+
+/**
+ * 置き場と日ごとの棚卸の版。置き場と数えた日は最初の版から変えず、同じ置き場と日の棚卸は一つだけ。確定した棚卸には
+ * 確定の版だけを足す。確定する版は、数えた日が今日より後でなく、同じ置き場で後の日に確定した棚卸が無いときだけ足せる。
+ * 数えた日の終わりの帳簿の数と数えた数との差を、棚卸の差異の調整として作る。差が無ければ調整を作らない。確定した後は
+ * 数えた日までの増減を締め、訂正の版の調整だけを受け付ける。
+ */
+export class InventoryStocktakeEntity {
+  private constructor(
+    readonly snapshot: Readonly<InventoryStocktakeCommand>,
+    readonly adjustment: InventoryMovementEntity | null,
+  ) {
+    Object.freeze(this)
+  }
+
+  static change(
+    previous: InventoryStocktakeCommand | null,
+    input: InventoryStocktakeCommand,
+    context: InventoryStocktakeContext,
+  ): InventoryStocktakeEntity | InventoryStocktakeFailure {
+    const next = Object.freeze(inventoryStocktakeCommandSchema.parse(input))
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+      return "inventory_stocktake_revision_conflict"
+    if (
+      previous &&
+      (previous.location_id !== next.location_id || previous.counted_on !== next.counted_on)
+    )
+      return "inventory_stocktake_identity_fixed"
+    if (previous?.status === "fixed" && next.status !== "fixed") return "inventory_stocktake_fixed"
+    if (
+      !previous &&
+      [...context.stocktakes.values()].some((versions) =>
+        versions.some(
+          (version) =>
+            version.id !== next.id &&
+            version.location_id === next.location_id &&
+            version.counted_on === next.counted_on,
+        ),
+      )
+    )
+      return "inventory_stocktake_duplicate"
+    const locations = context.locations.get(next.location_id)
+    if (!locations?.length) return "inventory_location_not_found"
+    if (versionOn(locations, next.counted_on)?.status !== "active")
+      return "inventory_location_not_active"
+    for (const line of next.lines) {
+      const items = context.items.get(line.item_id)
+      if (!items?.length) return "inventory_item_not_found"
+      if (!versionOn(items, next.counted_on)) return "inventory_item_not_effective"
+      if (items[0]?.unit !== line.unit) return "inventory_unit_mismatch"
+    }
+    if (next.status === "counting") return new InventoryStocktakeEntity(next, null)
+
+    if (next.counted_on > context.today) return "inventory_stocktake_in_future"
+    if (countedBy(context.stocktakes, next.location_id, next.counted_on, next.id))
+      return "inventory_stocktake_superseded"
+    if (previous?.adjustment_id === next.adjustment_id)
+      return "inventory_stocktake_adjustment_reused"
+    const book = onHandOn(
+      context.entries.filter((entry) => entry.location_id === next.location_id),
+      next.counted_on,
+    )
+    const lines = next.lines.flatMap((line) => {
+      const difference =
+        line.counted_quantity - (book.get(balanceKey(line.item_id, next.location_id)) ?? 0)
+      return difference === 0
+        ? []
+        : [{ item_id: line.item_id, quantity: difference, unit: line.unit }]
+    })
+    if (lines.length === 0) return new InventoryStocktakeEntity(next, null)
+    const command: InventoryMovementCommand = {
+      id: next.adjustment_id ?? "",
+      expected_revision: 0,
+      kind: "adjustment",
+      location_id: next.location_id,
+      cause: "count_difference",
+      stocktake: { id: next.id, revision: next.expected_revision + 1 },
+      effective_on: next.counted_on,
+      reason: next.reason,
+      evidence: [],
+      lines,
+    }
+    const adjustment = InventoryMovementEntity.fromStocktake(command, context)
+    if (typeof adjustment === "string") return adjustment
+    return new InventoryStocktakeEntity(next, adjustment)
+  }
+}

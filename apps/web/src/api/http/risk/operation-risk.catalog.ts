@@ -29,6 +29,7 @@ export const FEATURE_SLUGS = [
   "identity",
   "incidents",
   "inquiries",
+  "inventory",
   "invoicing",
   "journals",
   "knowledge",

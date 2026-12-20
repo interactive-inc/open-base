@@ -1,0 +1,40 @@
+import { expect, test } from "vitest"
+import { InventoryLocationEntity } from "@open-base/core/commerce/inventory/domain/entities/inventory-location.entity"
+import {
+  issueOf,
+  itemOf,
+  locationOf,
+  receiptOf,
+} from "@open-base/core/commerce/inventory/domain/inventory.test-support"
+import { entriesOf } from "@open-base/core/commerce/inventory/domain/values/inventory-ledger.value"
+
+test("在庫が残る置き場と、閉鎖する日から後に増減のある置き場は閉鎖できない", () => {
+  const item = itemOf()
+  const main = locationOf()
+  const receipt = entriesOf(
+    receiptOf(main.id, "2027-01-10", [{ item_id: item.id, quantity: 3 }]),
+    "a",
+  )
+  const issue = entriesOf(issueOf(main.id, "2027-01-20", [{ item_id: item.id, quantity: 3 }]), "b")
+  const close = (effectiveOn: string) => ({
+    ...main,
+    expected_revision: 1,
+    status: "closed" as const,
+    effective_on: effectiveOn,
+  })
+  expect(InventoryLocationEntity.change(main, close("2027-01-15"), { entries: receipt })).toBe(
+    "inventory_location_not_empty",
+  )
+  expect(
+    InventoryLocationEntity.change(main, close("2027-01-15"), { entries: [...receipt, ...issue] }),
+  ).toBe("inventory_location_not_empty")
+  expect(
+    InventoryLocationEntity.change(main, close("2027-01-21"), { entries: [...receipt, ...issue] }),
+  ).toBeInstanceOf(InventoryLocationEntity)
+  expect(InventoryLocationEntity.change(main, close("2026-12-31"), { entries: [] })).toBe(
+    "inventory_location_effective_backward",
+  )
+  expect(InventoryLocationEntity.change(null, close("2027-01-21"), { entries: [] })).toBe(
+    "inventory_location_revision_conflict",
+  )
+})
