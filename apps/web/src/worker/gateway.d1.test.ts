@@ -217,6 +217,43 @@ test("デバイス承認を経たCLIセッションをAPIとMCPで照合し、�
   )
   const result = (await viaTool.json()) as { result: { content: { text: string }[] } }
   expect(JSON.parse(result.result.content[0].text)).toEqual(await direct.json())
+  // 通報と相談の受け付けは、サインイン済みの資格を付けて送られても読まず、業務へ渡さない。
+  const audited = async () =>
+    (await DB.prepare("SELECT count(*) AS total FROM system_audit_events").first<{
+      total: number
+    }>())!.total
+  const auditBefore = await audited()
+  const submitted = await gateway.fetch(
+    new Request(origin + "/api/compliance/whistleblowing-submissions", {
+      method: "POST",
+      headers: {
+        origin,
+        authorization,
+        cookie,
+        "content-type": "application/json",
+        "idempotency-key": crypto.randomUUID(),
+        "x-request-id": "external-request",
+      },
+      body: JSON.stringify({
+        kind: "other",
+        identity: { type: "anonymous" },
+        relationship: null,
+        subject: "Invented subject",
+        body: "An invented account.",
+        personnel_action_ids: [],
+        sensitive_information_consent: false,
+      }),
+    }),
+    { ...env, ENABLED_OPT_IN_APPS: "whistleblowing" },
+    ctx,
+  )
+  expect(submitted.status).toBe(200)
+  expect(submitted.headers.get("x-request-id")).toBeNull()
+  const stored = JSON.stringify(
+    (await DB.prepare("SELECT * FROM whistleblowing_reports").all()).results,
+  )
+  expect(stored).not.toContain(account.accountId)
+  expect(await audited()).toBe(auditBefore)
   await DB.prepare(
     "UPDATE system_accounts SET token_version=token_version+1,updated_at=?1 WHERE id=?2",
   )

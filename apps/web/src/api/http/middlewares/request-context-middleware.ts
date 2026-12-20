@@ -1,5 +1,6 @@
 import { logOperation } from "@/lib/http/operation-log"
 import { factory } from "@/api/http/factory"
+import { isAnonymousApiPath } from "@/api/http/anonymous-routes"
 
 const externalRequestIdPattern = /^[A-Za-z0-9._:/-]{1,128}$/
 
@@ -8,6 +9,17 @@ function toExternalRequestId(value: string | undefined): string | null {
 }
 
 export const requestContextMiddleware = factory.createMiddleware(async (c, next) => {
+  // 通報と相談の受け付けと確認は、IPアドレスも外部の要求の識別子も読まず、要求の記録を残さない。
+  if (isAnonymousApiPath(c.req.path)) {
+    c.set("auditContext", {
+      requestId: crypto.randomUUID(),
+      clientName: "api",
+      clientIp: null,
+      externalRequestId: null,
+    })
+    await next()
+    return
+  }
   const clientHeader = c.req.header("X-Open-Base-Client")
   const clientName = clientHeader === "web" || clientHeader === "cli" ? clientHeader : "api"
   const requestId = crypto.randomUUID()

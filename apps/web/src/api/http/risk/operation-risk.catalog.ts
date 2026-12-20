@@ -81,6 +81,7 @@ export type OperationRiskVariant = Readonly<{
  * - `read` は POST でも状態を変えない操作（検索、計算、書き出し）。GET は常に読み取り。
  * - `stepUp` は段階が重大でなくても直前の再認証を求める。
  * - `selfAuthenticating` は操作そのものが資格情報を検証する（サインイン、再認証、復旧）。
+ * - `humanOnly` は読み取りも含めて人の本人のセッションだけに許し、AIと他のサービスを拒否する。
  * - `variants` は本文の値で段階を上げる。一致した中で最も高い段階を当て、本文を評価できなければ
  *   宣言した中で最も高い段階を当てる。
  */
@@ -92,6 +93,7 @@ export type OperationRiskEntry = Readonly<{
   approval?: true
   decision?: true
   selfAuthenticating?: true
+  humanOnly?: true
   variants?: ReadonlyArray<OperationRiskVariant>
 }>
 
@@ -551,6 +553,53 @@ export const operationRiskCatalog = {
   "POST /compliance/incidents/:incident/judgments": { feature: "incidents", level: "high" },
   "POST /compliance/incidents/:incident/reminders": { feature: "incidents", level: "medium" },
   "POST /compliance/incidents/:incident/reports": { feature: "incidents", level: "high" },
+  "POST /compliance/whistleblowing-submissions": { feature: "whistleblowing", level: "medium" },
+  "POST /compliance/whistleblowing-follow-ups": { feature: "whistleblowing", level: "medium" },
+  "GET /compliance/whistleblowing-reports": {
+    feature: "whistleblowing",
+    level: "high",
+    humanOnly: true,
+  },
+  "GET /compliance/whistleblowing-report-contents": {
+    feature: "whistleblowing",
+    level: "critical",
+    stepUp: true,
+    humanOnly: true,
+  },
+  "POST /compliance/whistleblowing-report-revisions": {
+    feature: "whistleblowing",
+    level: "high",
+    stepUp: true,
+    humanOnly: true,
+  },
+  "POST /compliance/whistleblowing-entries": {
+    feature: "whistleblowing",
+    level: "high",
+    stepUp: true,
+    humanOnly: true,
+  },
+  "GET /compliance/whistleblowing-access-events": {
+    feature: "whistleblowing",
+    level: "high",
+    stepUp: true,
+    humanOnly: true,
+  },
+  "GET /compliance/whistleblowing-designations": { feature: "whistleblowing", level: "medium" },
+  "POST /compliance/whistleblowing-designations": {
+    feature: "whistleblowing",
+    level: "critical",
+    humanOnly: true,
+    variants: [
+      { match: { "change.type": ["designated", "released"] }, level: "critical", approval: true },
+    ],
+  },
+  "GET /compliance/whistleblowing-handlers": { feature: "whistleblowing", level: "medium" },
+  "GET /compliance/whistleblowing-notices": { feature: "whistleblowing", level: "medium" },
+  "POST /compliance/whistleblowing-notices": {
+    feature: "whistleblowing",
+    level: "high",
+    humanOnly: true,
+  },
   "GET /system/accounts": { feature: "identity", level: "medium" },
   "POST /system/accounts": { feature: "identity", level: "critical" },
   "GET /system/accounts/:accountId": { feature: "identity", level: "medium" },

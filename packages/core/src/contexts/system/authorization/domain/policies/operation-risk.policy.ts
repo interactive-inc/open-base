@@ -17,7 +17,8 @@ const STEP_UP_CAPABLE = new Set<OperationPrincipalKind>(["human", "delegated_age
 /**
  * 宣言した危険度と主体の種類から、操作の入口で当てる統制を決める。
  *
- * - 読むだけの操作は主体を制限しない。返す範囲と開示の監査は各業務が持つ。
+ * - 人の本人に限る操作は、読み取りも含めて人の本人のセッション以外を拒否する。
+ * - それ以外の読むだけの操作は主体を制限しない。返す範囲と開示の監査は各業務が持つ。
  * - 認証の前に到達できるのは `public` の入口だけ。それ以外で主体が無ければ拒否する。
  * - 資格を検証する操作そのもの（サインイン、再認証、復旧）はAIに実行させない。
  * - 重大は直前の再認証を求める。機械の主体は再認証できないため拒否する。
@@ -30,6 +31,8 @@ export function planOperationControls(
   principal: OperationPrincipalKind,
   entry: OperationEntry,
 ): OperationControlPlan {
+  if (declaration.humanOnly === true && principal !== "human")
+    return { kind: "denied", reason: "human_only" }
   if (!declaration.write)
     return { kind: "allowed", stepUp: declaration.stepUp, approval: false, record: false }
   if (principal === "anonymous" && entry !== "public")

@@ -52,10 +52,16 @@ export type OperationRiskDeclaration = Readonly<{
    * それ以外の主体には記録せずに画面のURLを返すため、共通の入口では主体で拒否しない。
    */
   decision: boolean
+  /**
+   * 人の本人のセッションだけが行える操作。読み取りも含め、人の代理のAI、自律のAI、他のサービス、匿名の主体を拒否する。
+   * 権限やロールでは緩められない。
+   */
+  humanOnly?: boolean
 }>
 
 export type OperationDenialReason =
   | "authentication_required"
+  | "human_only"
   | "agent_forbidden"
   | "step_up_unavailable"
   | "self_authentication_forbidden"

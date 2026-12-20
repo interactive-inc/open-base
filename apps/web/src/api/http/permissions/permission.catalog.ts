@@ -37,6 +37,7 @@ import { RESOLUTION_PERMISSION_ENTRIES } from "@open-base/core/governance/resolu
 import { INQUIRY_PERMISSION_ENTRIES } from "@open-base/core/support/inquiry/domain/catalogs/inquiry-permission.catalog"
 import { PRIVACY_PERMISSION_ENTRIES } from "@open-base/core/compliance/privacy/domain/catalogs/privacy-permission.catalog"
 import { INCIDENT_PERMISSION_ENTRIES } from "@open-base/core/compliance/incident/domain/catalogs/incident-permission.catalog"
+import { WHISTLEBLOWING_PERMISSION_ENTRIES } from "@open-base/core/compliance/whistleblowing/domain/catalogs/whistleblowing-permission.catalog"
 import { INVOICE_PERMISSION_ENTRIES } from "@open-base/core/accounting/invoice/domain/catalogs/invoice-permission.catalog"
 import { EXPENSE_PERMISSION_ENTRIES } from "@open-base/core/accounting/expense/domain/catalogs/expense-permission.catalog"
 import { QUOTATION_PERMISSION_ENTRIES } from "@open-base/core/commerce/quotation/domain/catalogs/quotation-permission.catalog"
@@ -107,6 +108,7 @@ export const PERMISSION_CATALOG = [
   ...INQUIRY_PERMISSION_ENTRIES,
   ...PRIVACY_PERMISSION_ENTRIES,
   ...INCIDENT_PERMISSION_ENTRIES,
+  ...WHISTLEBLOWING_PERMISSION_ENTRIES,
   ...INVOICE_PERMISSION_ENTRIES,
   ...EXPENSE_PERMISSION_ENTRIES,
   ...QUOTATION_PERMISSION_ENTRIES,

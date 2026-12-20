@@ -16,6 +16,7 @@ describe("resolveOperationRisk", () => {
       approval: false,
       selfAuthenticating: false,
       decision: false,
+      humanOnly: false,
     })
   })
 

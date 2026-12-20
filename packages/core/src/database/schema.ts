@@ -137,6 +137,17 @@ import {
   incidentRevisions,
 } from "@open-base/core/database/schema/compliance/incident/incidents"
 import {
+  whistleblowingAccessEvents,
+  whistleblowingDesignationRevisions,
+  whistleblowingEntries,
+  whistleblowingFollowUpFailures,
+  whistleblowingNoticeRevisions,
+  whistleblowingReportRevisions,
+  whistleblowingReporterMessages,
+  whistleblowingReports,
+  whistleblowingRequestKeys,
+} from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
+import {
   invoiceAllocations,
   invoiceIssues,
   invoicePaymentRevisions,
@@ -409,6 +420,15 @@ export const schema = {
   incidentEntries,
   incidentJudgmentRevisions,
   incidentReports,
+  whistleblowingReports,
+  whistleblowingRequestKeys,
+  whistleblowingReporterMessages,
+  whistleblowingReportRevisions,
+  whistleblowingEntries,
+  whistleblowingDesignationRevisions,
+  whistleblowingNoticeRevisions,
+  whistleblowingAccessEvents,
+  whistleblowingFollowUpFailures,
   invoiceRevisions,
   invoiceIssues,
   invoicePaymentRevisions,

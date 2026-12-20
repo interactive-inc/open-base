@@ -8,6 +8,7 @@ import { checkAccess, isLocal, type Environment } from "./access"
 import { authentication, withSession } from "./session"
 import { remote } from "./remote"
 import { humanPage } from "./human"
+import { isAnonymousApiPath, withoutCredentials } from "@/api/http/anonymous-routes"
 
 const api = createRuntimeApp()
 async function dispatch(request: Request, env: Environment, execution?: ExecutionContext) {
@@ -91,9 +92,13 @@ gateway.use("*", async (c, next) => {
 gateway.on(["GET", "POST"], "/api/auth/*", (c) =>
   authentication(c.req.raw, c.env).handler(c.req.raw),
 )
-gateway.all("/api/*", async (c) =>
-  dispatch(c.req.raw, await withSession(c.req.raw, c.env, false), c.executionCtx),
-)
+gateway.all("/api/*", async (c) => {
+  // 通報と相談の受け付けと確認は、送った人を特定しないためにセッションを読まず、資格情報を業務へ渡さない。
+  if (isAnonymousApiPath(new URL(c.req.url).pathname.slice(4)))
+    return dispatch(withoutCredentials(c.req.raw), c.env, c.executionCtx)
+  return dispatch(c.req.raw, await withSession(c.req.raw, c.env, false), c.executionCtx)
+})
+
 for (const path of ["/mcp", "/connector"]) {
   gateway.all(path, bodyLimit({ maxSize: 1_000_000 }), (c) => {
     return remote(

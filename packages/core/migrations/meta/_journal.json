@@ -358,6 +358,13 @@
       "when": 1700000050000,
       "tag": "0051_resolutions",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "6",
+      "when": 1700000051000,
+      "tag": "0052_whistleblowing",
+      "breakpoints": true
     }
   ]
 }

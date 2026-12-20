@@ -19,6 +19,7 @@ import contactHandler from "@/app/contact/route"
 import inquiryHandler from "@/app/inquiry/route"
 import privacyHandler from "@/app/privacy/route"
 import incidentHandler from "@/app/incident/route"
+import whistleblowingHandler from "@/app/whistleblowing/route"
 import invoiceHandler from "@/app/invoice/route"
 import expenseHandler from "@/app/expense/route"
 import announcementHandler from "@/app/announcement/route"
@@ -209,6 +210,7 @@ routes.post("/contact/:operation?", ...contactHandler)
 routes.post("/inquiry/:operation?", ...inquiryHandler)
 routes.post("/privacy/:operation?", ...privacyHandler)
 routes.post("/incident/:operation?", ...incidentHandler)
+routes.post("/whistleblowing/:operation?", ...whistleblowingHandler)
 routes.post("/survey-response/:operation?", ...catalogRoute("survey-response"))
 routes.post("/survey/:operation?", ...catalogRoute("survey"))
 routes.post("/meeting/:operation?", ...catalogRoute("meeting"))

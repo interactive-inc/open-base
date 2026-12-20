@@ -90,6 +90,9 @@ export type Bindings = {
   PRIVACY_REQUEST_APPROVAL_PROCEDURE?: string
   // 事故と漏えいの記録で、GDPRの72時間の通知の期限も示すか（"true" か "false"）。未設定なら示さない。
   INCIDENT_GDPR_APPLIES?: string
+  // 通報と相談の窓口の担当者を指定し解除する案を判断する申請の手続き（`<key>@<revision>`）。
+  // 未設定なら担当者を指定も解除もできない。
+  WHISTLEBLOWING_DESIGNATION_APPROVAL_PROCEDURE?: string
   // 株主名簿で、会社が株券発行会社か（"true" か "false"）。未設定なら株券の番号を受け付けない。
   SHAREHOLDER_CERTIFICATES_ISSUED?: string
   // 請求書の交付と取消を判断する申請の手続き（`<key>@<revision>`）。未設定なら交付も取消もしない。

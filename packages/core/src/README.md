@@ -54,6 +54,7 @@ apps/web/src/lib/<context>/
 - `governance/shareholder` は株式の種類の版、株主名簿の記載と社外の人物か組織との結び付けの版、株式の異動、閲覧と謄写の請求の版を所有する。結び付ける相手はexternalの公開操作を合成側が呼び、同じバッチに並べる。持株と種類の合計はドメインの純粋な関数で求め、記載は社外の人物や従業員と自動で結び付けない。社外の人物か組織に結び付いた記載は `interface/queries/read-shareholders-linked-to` で他のcontextへ渡す。
 - `compliance/privacy` は個人情報の請求、本人確認、対応の記録、第三者提供と受領の記録、保有個人データの公表事項を所有する。請求者と本人はexternalの公開操作とCompanyの名簿、承認はSystemの公開操作、開示の書き出しと消去は問い合わせとSystemの公開操作を合成側が呼び、他の業務の正本を書き換えない。
 - `compliance/incident` は事故と漏えいの版、対応の経過、報告の要否の判定の版、報告と通知を送った記録を所有する。発見者はSystemの主体、担当者はCompanyの名簿とアカウントの対応、担当者への通知はSystemの通知の公開操作を合成側が呼ぶ。影響を受けた記録は参照だけを持ち、他の業務の記録を読まない。
+- `compliance/whistleblowing` は通報と相談、担当者の状態の版と記録、通報の監査、担当者の指定と周知の記録を所有する。担当者の在籍とアカウント、承認、要求の主体は合成側がCompanyとSystemの公開操作で確かめて渡し、通報の中身を他の業務へ渡さない。
 - `asset/license` はソフトウェアの契約の席数と、従業員への割当と回収の版を所有する。担当者と割り当てる従業員の在籍はCompanyの名簿、参照する契約の版は契約の台帳の公開操作を合成側が呼び、同じバッチで照合する。
 - `commerce/target` は期間の営業目標、段階ごとの確度、見込みの写しの版を所有する。見込みは商談の `interface/queries/read-forecast-opportunities`、実績は受注の `interface/queries/read-confirmed-order-totals` を合成側が呼んで渡し、見通しはドメインの純粋な関数で計算する。対象の組織と担当者、責任者、閲覧者はCompanyの公開操作、会社目標は目標の公開操作で確かめる。
 - `goal/objective` は会社と組織の目標、指標の定義と目標値、実績値の版と閲覧の範囲を所有する。担当の組織、責任者、閲覧者、読む人の主務の組織はCompanyの公開操作を合成側が呼んで渡す。他のcontextが上位の目標を参照するときは `interface/queries/require-visible-objective` の文を、参照する側の保存と同じバッチに並べる。

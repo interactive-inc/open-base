@@ -123,4 +123,29 @@ describe("planOperationControls", () => {
       record: false,
     })
   })
+
+  test("人の本人に限る操作は、読み取りも含めて人の本人のセッション以外を拒否する", () => {
+    const read = { ...write("high"), write: false, humanOnly: true }
+    for (const declaration of [read, write("critical", { humanOnly: true })])
+      for (const principal of [
+        "delegated_agent",
+        "autonomous_agent",
+        "service",
+        "anonymous",
+      ] as const)
+        expect(plan(declaration, principal, "session")).toEqual({
+          kind: "denied",
+          reason: "human_only",
+        })
+    expect(plan(read, "human")).toEqual({
+      kind: "allowed",
+      stepUp: false,
+      approval: false,
+      record: false,
+    })
+    expect(plan(write("critical", { humanOnly: true }), "human")).toMatchObject({
+      kind: "allowed",
+      stepUp: true,
+    })
+  })
 })

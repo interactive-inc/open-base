@@ -52,5 +52,6 @@ export function resolveOperationRisk(
     approval,
     selfAuthenticating: entry.selfAuthenticating === true,
     decision,
+    humanOnly: entry.humanOnly === true,
   }
 }
