@@ -11,7 +11,7 @@ layer: business
 context: external/affiliation
 status: 実装済
 decision: 決定
-risk: 中
+risk: 低
 enablement: opt-in
 feature_key: affiliation
 permissions:
@@ -27,7 +27,7 @@ laws:
   - 公益通報者保護法
   - 不正競争防止法
 retention: 導入先が定める
-reviewed: 2026-12-20
+reviewed: 2026-12-21
 ---
 
 # 社外の所属
@@ -41,6 +41,8 @@ reviewed: 2026-12-20
 - 退職、異動、不明の終わり方を、所属の終了日とともに記録する。異動は次の所属を指す。
 - 所属に、起案、決裁、影響、利用者の役割を、根拠（名刺、本人の申告、推測、面談、文書、その他）と確かめた日とともに付け、取り下げる。
 - 所属にメモを残し、訂正し、取り下げる。
+- 誤って作った所属、役割、メモや要らなくなったものを、全ての版ごと消す。登録、訂正、役割、メモの理由は省け、書いたときは版に残す（[[decisions/013-low-value-records-are-loose|判断の記録]]）。
+- APIは `DELETE /api/external/affiliations/:affiliation`、`DELETE /api/external/affiliations/:affiliation/roles/:role`、`DELETE /api/external/affiliations/:affiliation/notes/:note`（`expected_revision` に読んだ最新の版）。CLIは `base affiliation delete`、`delete-role`、`delete-note`、MCPは `external_affiliation_delete`、`external_affiliation_role_delete`、`external_affiliation_note_delete`。
 
 ## 業務の規則
 
@@ -52,7 +54,14 @@ reviewed: 2026-12-20
 - 所属を読むには、所属の参照の権限に加えて、人物と組織の参照の権限が要る。人物と組織の機能が無効なら所属の機能も使えない。
 - 閲覧した識別子と版を監査に残す。役職名、メモの本文、検索語は監査に含めない。監査を記録できなければ内容を返さない。
 - メモは個人情報として扱う。読むにはメモの参照の権限が要り、書くにはメモを読む権限も要る。
-- 版、主体の固定、期間の重なり、異動の次の所属、役割の重なりは、ドメインとtriggerの両方で確かめる。
+- 版、主体の固定、期間の重なり、異動の次の所属、役割の重なりは、ドメインとtriggerの両方で確かめる。理由を省いた版にも同じ確かめを掛ける。
+- 消すときは読んだ最新の版を前提にし、消したことを同じバッチで監査（`affiliation.record.deleted`、`affiliation_role.record.deleted`、`affiliation_note.record.deleted`）に残す。監査には識別子と版だけを残す。成功した後の再送は404を返す。役割とメモは経路の所属のものに限る。
+- 役割かメモ、異動元の所属、連絡先のどれかの版が指す所属は `affiliation_referenced` で消さない。同じ業務の記録はtriggerが、連絡先は削除と同じバッチの検査が確かめる。
+- 所属のどれかの版が指す人物、組織、部署は、人物と組織の側で消さない。
+
+## 危険度
+
+危険度は低にした。所属と役割の見立ては自社が把握した情報で、誤っても訂正すれば済み、社外への約束を含まない。閲覧した識別子と版を開示の前に監査へ残し、監査に役職名や検索語を入れない扱いは、個人情報として続ける。
 
 ## 法令と保守
 

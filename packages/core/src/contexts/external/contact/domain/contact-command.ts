@@ -3,7 +3,8 @@ import { z } from "zod"
 const id = z.uuid().lowercase()
 const revision = z.number().int().min(0).max(2147483646)
 const date = z.iso.date().refine((value) => value >= "1900-01-01", "date out of range")
-const reason = z.string().trim().min(1).max(3000)
+/** 理由。省ける。書いたときは版に残す。 */
+const reason = z.string().trim().min(1).max(3000).optional()
 
 /** 連絡先の持ち主。社外の人物、所属、組織、組織の部署のどれか一つ。最初の版から変えない。 */
 export const contactOwnerSchema = z.discriminatedUnion("type", [

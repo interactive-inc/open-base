@@ -17,7 +17,11 @@
 
 ## データベースの保護
 
-版の連番と更新と削除の拒否は `0009_customer.sql` と `0025_context_table_names.sql`、新しい版が主体を持つこと、主体の固定、一つの主体を二つの取引先から指さないことは `0046_external_affiliations_contacts.sql` のtriggerでも確かめる。
+版の連番と更新の拒否は `0009_customer.sql` と `0025_context_table_names.sql`、新しい版が主体を持つこと、主体の固定、一つの主体を二つの取引先から指さないことは `0046_external_affiliations_contacts.sql` のtriggerでも確かめる。
+
+## 削除
+
+取引先は理由を省いて直せ、どの記録も指していなければ全ての版ごと消せる（`application/delete-customer`）。商談、見積、受注、契約、購買、請求と入金、経費、仕訳、消費税の区分、案件、ライセンス、拡張の記録、問い合わせからの参照は、合成側（`apps/web/src/api/http/prepare-counterparty-actor.ts`）が各所有者の `interface/queries/require-counterparty-unreferenced` などの文を削除と同じバッチに並べて確かめる（`counterparty_referenced`）。人物と組織を消すときは、`interface/queries/require-subject-unreferenced` が、取引先のどの版もそれを主体にしていないことを確かめる文を返す。
 
 ## 検証
 

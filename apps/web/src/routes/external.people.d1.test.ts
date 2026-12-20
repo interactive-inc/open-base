@@ -1,4 +1,6 @@
 import { expect, test } from "vitest"
+import { countAuditEvents } from "@tests/count-audit-events"
+import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
 
 type Json = Record<string, unknown>
@@ -107,4 +109,127 @@ test("人物へのメモは読む権限を絞り、本文を監査に入れず�
   const failed = await call(notes)
   expect(failed.status).toBe(503)
   expect(await failed.text()).not.toContain("planned move")
+})
+
+test("人物は理由を省いて直せ、メモと他の業務の参照が無くなってから読んだ版で外部リンクごと消せる", async () => {
+  const { db, call } = await employedApiFixture("/external/", "person,organization,affiliation", [
+    "person:read",
+    "person:write",
+    "person:note:read",
+    "person:note:write",
+    "organization:read",
+    "organization:write",
+    "affiliation:read",
+    "affiliation:write",
+  ])
+  const status = async (path: string, body?: unknown) => (await call(path, body)).status
+  const remove = (path: string, revision: number) => deleteRecord(call, path, revision)
+  const { reason: _reason, ...alex } = personOf({ links: [{ kind: "crm", id: "A-1" }] })
+  expect(await status("people", alex)).toBe(200)
+  expect(await status("people", { ...alex, expected_revision: 1, status: "inactive" })).toBe(200)
+  const note = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    person_id: alex.id,
+    body: "Prefers mornings.",
+    status: "active",
+  }
+  expect(await status(`people/${alex.id}/notes`, note)).toBe(200)
+  // メモが指す人物は消さない。
+  expect(await remove(`people/${alex.id}`, 2)).toMatchObject({
+    status: 409,
+    error: "person_referenced",
+  })
+  // 別の人物のメモとしては消せず、古い版でも消さない。
+  expect((await remove(`people/${crypto.randomUUID()}/notes/${note.id}`, 1)).status).toBe(404)
+  expect((await remove(`people/${alex.id}/notes/${note.id}`, 2)).status).toBe(409)
+  expect(await remove(`people/${alex.id}/notes/${note.id}`, 1)).toMatchObject({
+    status: 200,
+    body: { id: note.id, deleted_revisions: 1 },
+  })
+  // 他の業務（所属）が指す人物も消さない。
+  const organization = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    name: "Example Holdings",
+    aliases: [],
+    corporate_number: null,
+    status: "active",
+  }
+  expect(await status("organizations", organization)).toBe(200)
+  const affiliation = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    person_id: alex.id,
+    organization_id: organization.id,
+    department_id: null,
+    title: "Manager",
+    starts_on: "2026-04-01",
+    ends_on: null,
+    ending: null,
+    status: "active",
+  }
+  expect(await status("affiliations", affiliation)).toBe(200)
+  expect(await remove(`people/${alex.id}`, 2)).toMatchObject({
+    status: 409,
+    error: "person_referenced",
+  })
+  expect((await remove(`affiliations/${affiliation.id}`, 1)).status).toBe(200)
+  expect(await remove(`people/${alex.id}`, 1)).toMatchObject({
+    status: 409,
+    error: "person_revision_conflict",
+  })
+  expect(await remove(`people/${alex.id}`, 2)).toMatchObject({
+    status: 200,
+    body: { id: alex.id, deleted_revisions: 2 },
+  })
+  expect((await remove(`people/${alex.id}`, 2)).status).toBe(404)
+  expect(await countAuditEvents(db, "person.record.deleted", alex.id)).toBe(1)
+  expect(await countAuditEvents(db, "person_note.record.deleted", note.id)).toBe(1)
+  // 外部リンクの写しも消え、同じ外部リンクを別の人物が持てる。
+  expect(
+    await db
+      .prepare("SELECT count(*) AS n FROM person_links WHERE person_id=?")
+      .bind(alex.id)
+      .first("n"),
+  ).toBe(0)
+  expect(await status("people", personOf({ links: [{ kind: "crm", id: "A-1" }] }))).toBe(200)
+})
+
+test("登録した人物を消すと受付も消え、同じ冪等キーの登録は新しい人物を作る", async () => {
+  const { db, call } = await employedApiFixture("/external/", "person", [
+    "person:read",
+    "person:write",
+  ])
+  const key = crypto.randomUUID()
+  const registration = { name: "Alex Example", links: [{ kind: "email", id: "you@example.com" }] }
+  const created = (await (await call("people/registrations", registration, key)).json()) as {
+    id: string
+  }
+  expect((await deleteRecord(call, `people/${created.id}`, 1)).status).toBe(200)
+  expect(
+    await db
+      .prepare("SELECT count(*) AS n FROM person_registration_receipts WHERE person_id=?")
+      .bind(created.id)
+      .first("n"),
+  ).toBe(0)
+  // 受付は版と一緒にしか消せない。
+  const again = (await (await call("people/registrations", registration, key)).json()) as {
+    id: string
+    outcome: string
+  }
+  expect(again).toMatchObject({ outcome: "created" })
+  expect(again.id).not.toBe(created.id)
+  await expect(
+    db.prepare("DELETE FROM person_registration_receipts WHERE person_id=?").bind(again.id).run(),
+  ).rejects.toThrow(/catalog_revision_retained/)
+})
+
+test("人物の変更の権限が無い人は人物を、メモの変更の権限が無い人はメモを消せない", async () => {
+  const { call } = await employedApiFixture("/external/", "person", ["person:read"])
+  const id = crypto.randomUUID()
+  expect((await deleteRecord(call, `people/${id}`, 1)).status).toBe(403)
+  expect((await deleteRecord(call, `people/${id}/notes/${crypto.randomUUID()}`, 1)).status).toBe(
+    403,
+  )
 })

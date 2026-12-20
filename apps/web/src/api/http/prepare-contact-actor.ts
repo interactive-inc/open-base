@@ -11,12 +11,16 @@ import { requireKnownOrganization } from "@open-base/core/external/organization/
 import { readDepartmentPeriods } from "@open-base/core/external/organization/interface/queries/read-department-periods"
 import { requireKnownDepartment } from "@open-base/core/external/organization/interface/queries/require-known-department"
 import { isKnownAffiliation } from "@open-base/core/external/affiliation/interface/queries/read-known-affiliation"
+import type { ContactDeletionPreparation } from "@open-base/core/external/contact/application/delete-contact"
+import { requireContactUnreferenced } from "@open-base/core/accounting/invoice/interface/queries/require-contact-unreferenced"
+import { requireExternalUnreferenced } from "@open-base/core/support/inquiry/interface/queries/require-external-unreferenced"
 import { requireKnownAffiliation } from "@open-base/core/external/affiliation/interface/queries/require-known-affiliation"
 
 /**
  * 連絡先の主体。在籍と権限をSystemとCompanyで確かめる。連絡先の持ち主は人物、所属、組織、部署なので、連絡先の参照の
  * 権限に加えて、人物、組織、所属の参照の権限を求める。持ち主は各所有者の公開操作で読み、同じ条件の文を保存と同じ
- * バッチに並べる。
+ * バッチに並べる。連絡先を消すときは、請求書と問い合わせの公開の文で、どの版もその連絡先を指していないことを削除と同じ
+ * バッチで確かめる。
  */
 export async function prepareContactActor(
   c: Context<HonoEnv>,
@@ -58,7 +62,13 @@ export async function prepareContactActor(
       }
     },
   }
-  return { ...actor, owners }
+  const deletion: ContactDeletionPreparation = {
+    unreferenced: (id) => [
+      requireContactUnreferenced(actor.db, id),
+      requireExternalUnreferenced(actor.db, { type: "contact", id }),
+    ],
+  }
+  return { ...actor, owners, deletion }
 }
 
 /** 業務の失敗を応答の状態に写す。見つからない対象は404、それ以外は409にする。 */

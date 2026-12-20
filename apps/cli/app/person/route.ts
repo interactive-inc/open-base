@@ -11,6 +11,8 @@ base person save --data <person.json> --idempotency-key <uuid>                  
 base person register --data <registration.json> --idempotency-key <uuid>               外部リンクで探し、無ければ作る
 base person notes --person <uuid> [--id <uuid> --history true --offset <n> --limit <n>]   人物へのメモ
 base person note --person <uuid> --data <note.json> --idempotency-key <uuid>
+base person delete --id <uuid> --expected-revision <n>                                 人物を全ての版ごと削除（メモや他の業務の記録が指す人物は削除しない）
+base person delete-note --person <uuid> --id <uuid> --expected-revision <n>              メモを全ての版ごと削除
 
 社外の人物は同名でも統合せず、社内の人とも自動で結び付けません。メモは個人情報で、読むと識別子と版が監査に
 残ります。外部リンクは別のシステムで同じ人物を指す種類と ID の組です。登録は外部リンクの一致だけで人物を探し、
@@ -25,6 +27,7 @@ export default factory.createHandlers(
       help: z.string().optional(),
       data: z.string().min(1).optional(),
       "idempotency-key": z.uuid().optional(),
+      "expected-revision": z.coerce.number().int().positive().max(2147483647).optional(),
       person: z.uuid().optional(),
       id: z.uuid().optional(),
       search: z.string().min(1).max(200).optional(),
@@ -36,7 +39,13 @@ export default factory.createHandlers(
     }),
   ),
   async (c) => {
-    const { data, "idempotency-key": key, help: showHelp, ...flags } = c.req.valid("json")
+    const {
+      data,
+      "idempotency-key": key,
+      "expected-revision": expected,
+      help: showHelp,
+      ...flags
+    } = c.req.valid("json")
     const operation = c.req.param("operation")
     const names = Object.keys(flags)
     const only = (...allowed: string[]) => names.every((name) => allowed.includes(name))
@@ -52,6 +61,15 @@ export default factory.createHandlers(
           idempotencyKey: key,
         }),
       )
+    const remove = async (target: string) =>
+      // 見ていた版を渡し、その間に変わっていればAPIが断る。
+      print(await api(target, { method: "DELETE", query: { expected_revision: expected } }))
+    const deletes = !data && !key && expected !== undefined && query.id !== undefined
+    if (operation === "delete" && deletes && names.length === 1)
+      return remove(`/external/people/${encodeURIComponent(query.id!)}`)
+    if (operation === "delete-note" && person && deletes && names.length === 2)
+      return remove(`${notes}/${encodeURIComponent(query.id!)}`)
+    if (expected !== undefined) throw new UsageError(help)
     const reads = !data && !key
     const writes = Boolean(data && key)
     if (operation === "list" && reads && only(...page, "search", "link_kind", "link_id"))

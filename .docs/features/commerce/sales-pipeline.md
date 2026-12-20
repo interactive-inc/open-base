@@ -28,7 +28,7 @@ laws:
   - 特定商取引法
   - 特定電子メール法
 retention: 導入先が定める
-reviewed: 2026-12-20
+reviewed: 2026-12-21
 ---
 
 # 商談と営業活動
@@ -41,6 +41,8 @@ reviewed: 2026-12-20
 - 取引先を決めて商談化し、交渉に進める。
 - 失注を理由とともに記録し、後から商談として再開する。取消は終わりの状態。
 - 営業活動を商談ごとに記録し、商談とは別に訂正・取消をする。
+- 誤って記録した商談と営業活動を、全ての版ごと消す。商談と活動の版の理由は省け、書いたときは版に残す。失注の理由（`loss_reason`）は業務の項目として、失注の版に引き続き要る（[[decisions/013-low-value-records-are-loose|判断の記録]]）。
+- APIは `DELETE /api/commerce/opportunities/:opportunity` と `DELETE /api/commerce/activities/:activity`（`expected_revision` に読んだ最新の版）。CLIは `base opportunity delete` と `base activity delete`、MCPは `opportunity_delete` と `activity_delete`。
 
 ## 業務の規則
 
@@ -49,6 +51,8 @@ reviewed: 2026-12-20
 - 見込みの金額（`amount_yen`）は円の整数で、版ごとに直せる。[[sales-targets|営業目標と予測]]は、この額に段階ごとの確度を掛けて見込みを数える。
 - 失注または取消の後は活動を新しく記録できない。過去の活動の訂正と取消はできる。活動を別の商談へ付け替えることはできない。
 - 商談の閲覧では取引先の識別子だけが見え、名称や連絡先は取引先の台帳で別に認可する。
+- 消すときは読んだ最新の版を前提にし、消したことを同じバッチで監査（`opportunity.record.deleted`、`activity.record.deleted`）に残す。成功した後の再送は404を返す。
+- 営業活動、見積、受注、[[sales-targets|営業目標]]の見込みの写しのどれかの版が指す商談は、削除と同じバッチの検査で `opportunity_referenced` で消さない。商談が指す取引先は、取引先の側で消さない。
 
 ## 法令と保守
 

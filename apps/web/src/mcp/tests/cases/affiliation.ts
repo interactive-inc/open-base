@@ -80,4 +80,25 @@ export const affiliationCases: ToolCase[] = [
     body: note,
     headers: { "idempotency-key": key },
   },
+  {
+    tool: "external_affiliation_delete",
+    args: { id: affiliationId, expected_revision: 1 },
+    method: "DELETE",
+    path: `/external/affiliations/${affiliationId}`,
+    query: { expected_revision: "1" },
+  },
+  {
+    tool: "external_affiliation_role_delete",
+    args: { affiliation_id: affiliationId, id: role.id, expected_revision: 1 },
+    method: "DELETE",
+    path: `/external/affiliations/${affiliationId}/roles/${role.id}`,
+    query: { expected_revision: "1" },
+  },
+  {
+    tool: "external_affiliation_note_delete",
+    args: { affiliation_id: affiliationId, id: note.id, expected_revision: 1 },
+    method: "DELETE",
+    path: `/external/affiliations/${affiliationId}/notes/${note.id}`,
+    query: { expected_revision: "1" },
+  },
 ]

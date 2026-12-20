@@ -1,6 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { jsonResult, readOnly, segment, write } from "@/mcp/lib/api-tool"
+import { destructive, jsonResult, readOnly, segment, write } from "@/mcp/lib/api-tool"
 import { apiRequest } from "@/mcp/lib/api-client"
 import {
   affiliationCommandSchema,
@@ -86,6 +86,53 @@ export function registerAffiliationTools(server: McpServer) {
           method: "POST",
           json: record,
           idempotencyKey: idempotency_key,
+        }),
+      ),
+  )
+  server.tool(
+    "external_affiliation_delete",
+    "Delete an affiliation with all its versions, including an ended or voided one. One still referenced by a role, note, contact or as the transfer target of another affiliation is refused: delete those first. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
+    { id: z.uuid(), expected_revision: z.number().int().positive().max(2147483647) },
+    destructive,
+    async ({ id, expected_revision }) =>
+      jsonResult(
+        await apiRequest(`${root}/${segment(id)}`, {
+          method: "DELETE",
+          query: { expected_revision },
+        }),
+      ),
+  )
+  server.tool(
+    "external_affiliation_role_delete",
+    "Delete a role of an affiliation with all its versions, including a retracted one; the role can then be recorded again. A role of another affiliation is not found. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
+    {
+      affiliation_id: z.uuid(),
+      id: z.uuid(),
+      expected_revision: z.number().int().positive().max(2147483647),
+    },
+    destructive,
+    async ({ affiliation_id, id, expected_revision }) =>
+      jsonResult(
+        await apiRequest(path(affiliation_id, `roles/${segment(id)}`), {
+          method: "DELETE",
+          query: { expected_revision },
+        }),
+      ),
+  )
+  server.tool(
+    "external_affiliation_note_delete",
+    "Delete a note on an affiliation with all its versions, including a retracted one. A note of another affiliation is not found. The note text is not kept in the audit. Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404. The deletion is kept in the audit log.",
+    {
+      affiliation_id: z.uuid(),
+      id: z.uuid(),
+      expected_revision: z.number().int().positive().max(2147483647),
+    },
+    destructive,
+    async ({ affiliation_id, id, expected_revision }) =>
+      jsonResult(
+        await apiRequest(path(affiliation_id, `notes/${segment(id)}`), {
+          method: "DELETE",
+          query: { expected_revision },
         }),
       ),
   )

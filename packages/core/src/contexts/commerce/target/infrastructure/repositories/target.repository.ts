@@ -15,6 +15,8 @@ import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisi
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
+import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 
 const storage = { table: targets, target: "target" }
 const parse = (row: { snapshot_json: string }) =>
@@ -99,5 +101,22 @@ export class TargetRepository {
 
   save(target: TargetEntity, key: string, references: readonly D1PreparedStatement[]) {
     return saveCatalogRevision(this.c, storage, { command: target.record, key, references })
+  }
+
+  /**
+   * 目標を全ての版ごと消し、消したことを同じバッチで監査に残す。最新の版の登録した人か今の責任者だけが消せ、他の人の
+   * 目標は無いものとして扱う。`dependents` はこの目標にしか意味を持たない記録（見込みの写し）を消す文。
+   */
+  delete(
+    command: CatalogDeletionCommand,
+    employeeId: string,
+    dependents: readonly D1PreparedStatement[],
+  ) {
+    return deleteCatalogRecord(this.c, storage, {
+      ...command,
+      owner: sql`(json_extract(${targets.snapshotJson}, '$.created_by') = ${employeeId}
+        OR json_extract(${targets.snapshotJson}, '$.owner_id') = ${employeeId})`,
+      dependents,
+    })
   }
 }

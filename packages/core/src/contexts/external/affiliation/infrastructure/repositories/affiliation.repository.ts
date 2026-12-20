@@ -12,6 +12,8 @@ import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisi
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
 import type { CatalogQuery, CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
+import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 
 const storage = { table: affiliations, target: "affiliation" }
 const parse = (row: { snapshot_json: string }) =>
@@ -109,5 +111,13 @@ export class AffiliationRepository {
       key,
       references,
     })
+  }
+
+  /**
+   * 所属を全ての版ごと消し、消したことを同じバッチで監査に残す。役割とメモが指す所属と、別の所属が異動先として指す所属は
+   * trigger が拒否し、連絡先からの参照は `references` で確かめる。
+   */
+  delete(command: CatalogDeletionCommand, references: readonly D1PreparedStatement[]) {
+    return deleteCatalogRecord(this.c, storage, { ...command, references })
   }
 }

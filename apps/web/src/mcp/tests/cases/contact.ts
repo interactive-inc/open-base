@@ -34,4 +34,11 @@ export const contactCases: ToolCase[] = [
     body: contact,
     headers: { "idempotency-key": key },
   },
+  {
+    tool: "external_contact_delete",
+    args: { id: contact.id, expected_revision: 1 },
+    method: "DELETE",
+    path: `/external/contacts/${contact.id}`,
+    query: { expected_revision: "1" },
+  },
 ]

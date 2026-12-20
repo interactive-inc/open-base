@@ -22,7 +22,7 @@ import { opportunityCommandSchema } from "@open-base/core/commerce/opportunity/d
 import { customerCommandSchema } from "@open-base/core/external/counterparty/domain/customer-command"
 import { offeringCommandSchema } from "@open-base/core/catalog/offering/domain/offering-command"
 
-/** 危険度が低く、全ての版ごと消せる台帳と、消せる人。 */
+/** 全ての版ごと消せる台帳と、消せる人と記録。 */
 const deletable: Partial<Record<string, string>> = {
   recognition:
     "Delete a peer recognition you sent, including a cancelled one, with all its versions. Its points return to the month's allowance. Records of other people are not found.",
@@ -42,6 +42,11 @@ const deletable: Partial<Record<string, string>> = {
     "Delete your own survey response with all its versions, including a withdrawn one. Records of other people are not found.",
   document:
     "Delete a document you own with all its versions, including a withdrawn one. Decision records are never deleted, and a document that another document cites as a source is refused until the citing document drops it or is deleted.",
+  opportunity:
+    "Delete a lead or opportunity with all its versions, including a lost or cancelled one. One that any activity, quotation, order or sales target snapshot still refers to, in any version, is refused.",
+  activity: "Delete a sales activity with all its versions, including a void one.",
+  counterparty:
+    "Delete a counterparty with all its versions. One that any opportunity, quotation, order, contract, purchase, invoice, payment, expense, journal entry, tax profile, client project, license, inquiry or extension field still refers to, in any version, is refused; set it inactive instead. Its subject can then be used by another counterparty.",
 }
 
 export function registerCatalogTools(server: McpServer) {
@@ -54,7 +59,7 @@ export function registerCatalogTools(server: McpServer) {
     [
       "activity",
       activityCommandSchema,
-      "sales activities tied to an open lead or opportunity. Void a mistaken activity instead of deleting it",
+      "sales activities tied to an open lead or opportunity. Void an activity to keep it, or delete a mistaken one",
     ],
     [
       "quotation",

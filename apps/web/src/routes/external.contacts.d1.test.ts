@@ -1,4 +1,6 @@
 import { expect, test } from "vitest"
+import { countAuditEvents } from "@tests/count-audit-events"
+import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
 
 const features = "person,organization,affiliation,contact"
@@ -249,4 +251,67 @@ test("宣伝のメールの同意と拒否は日付と根拠とともに残し�
     { consent, refusal },
     { consent, refusal: null },
   ])
+})
+
+test("連絡先は理由を省いて直せて消せ、宣伝のメールの同意か拒否を記録した連絡先は消さずに取り消す", async () => {
+  const { status, failure, call, db } = await setup([...readers, "contact:read", "contact:write"])
+  const remove = (path: string, revision: number) => deleteRecord(call, path, revision)
+  const { person, affiliation } = await seed(status)
+  const { reason: _reason, ...contact } = contactOf({ type: "person", person_id: person.id })
+  expect(await status("contacts", contact)).toBe(200)
+  const moved = {
+    ...contact,
+    expected_revision: 1,
+    channel: { type: "email", address: "me@example.com" },
+  }
+  expect(await status("contacts", moved)).toBe(200)
+  // 持ち主の人物は、連絡先が指す間は消せない。
+  expect(await remove(`people/${person.id}`, 1)).toMatchObject({
+    status: 409,
+    error: "person_referenced",
+  })
+  expect(await remove(`contacts/${contact.id}`, 1)).toMatchObject({
+    status: 409,
+    error: "contact_revision_conflict",
+  })
+  expect(await remove(`contacts/${contact.id}`, 2)).toMatchObject({
+    status: 200,
+    body: { id: contact.id, deleted_revisions: 2 },
+  })
+  expect((await remove(`contacts/${contact.id}`, 2)).status).toBe(404)
+  expect(await countAuditEvents(db, "contact.record.deleted", contact.id)).toBe(1)
+  const deleted = await db
+    .prepare(
+      "SELECT coalesce(metadata_json,'') || coalesce(before_json,'') AS detail FROM system_audit_events WHERE action='contact.record.deleted' AND target_id=?",
+    )
+    .bind(contact.id)
+    .first<string>("detail")
+  expect(deleted).not.toContain("example.com")
+
+  // 同意を記録した後に拒否へ変えた連絡先も、取消にしても、同意の証拠として残す。
+  const consent = { on: "2026-05-01", evidence: { kind: "form", reference: "signup-0001" } }
+  const subscribed = contactOf(
+    { type: "affiliation", affiliation_id: affiliation.id },
+    { marketing_email: { consent, refusal: null } },
+  )
+  expect(await status("contacts", subscribed)).toBe(200)
+  const voided = { ...subscribed, expected_revision: 1, status: "voided" }
+  expect(await status("contacts", voided)).toBe(200)
+  expect(await remove(`contacts/${subscribed.id}`, 2)).toMatchObject({
+    status: 409,
+    error: "contact_consent_retained",
+  })
+  expect(
+    await failure("contacts", { ...voided, expected_revision: 2, marketing_email: null }),
+  ).toMatchObject({
+    status: 409,
+  })
+  await expect(
+    db.prepare("DELETE FROM contact_revisions WHERE record_id=?").bind(subscribed.id).run(),
+  ).rejects.toThrow(/contact_consent_retained/)
+})
+
+test("連絡先を消す権限が無ければ断る", async () => {
+  const { call } = await setup([...readers, "contact:read"])
+  expect((await deleteRecord(call, `contacts/${crypto.randomUUID()}`, 1)).status).toBe(403)
 })

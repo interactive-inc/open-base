@@ -9,6 +9,8 @@ import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revisio
 import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
 import type { CatalogQuery, CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
+import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
+import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 
 const storage = { table: notes, target: "affiliation_note" }
 const parse = (row: { snapshot_json: string }) =>
@@ -46,5 +48,13 @@ export class AffiliationNoteRepository {
 
   save(note: AffiliationNoteEntity, key: string, references: readonly D1PreparedStatement[]) {
     return saveCatalogRevision(this.c, storage, { command: note.snapshot, key, references })
+  }
+
+  /** 所属のメモを全ての版ごと消し、消したことを同じバッチで監査に残す。別の所属のメモは無いものとして扱う。 */
+  delete(command: CatalogDeletionCommand, affiliationId: string) {
+    return deleteCatalogRecord(this.c, storage, {
+      ...command,
+      owner: sql`json_extract(${notes.snapshotJson}, '$.affiliation_id') = ${affiliationId}`,
+    })
   }
 }

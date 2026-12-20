@@ -30,7 +30,11 @@
 
 ## データベースの保護
 
-版の連番、更新と削除の拒否、持ち主と手段の種類の固定、取り消した連絡先への版、宣伝のメールの同意と拒否の削除と日の後退、旧い表への追記は、`0046_external_affiliations_contacts.sql` のtriggerとCHECKでも確かめる。
+版の連番、更新の拒否、持ち主と手段の種類の固定、取り消した連絡先への版、宣伝のメールの同意と拒否の削除と日の後退、旧い表への追記は、`0046_external_affiliations_contacts.sql` のtriggerとCHECKでも確かめる。
+
+## 削除
+
+連絡先の中身は、理由を省いて直せ、全ての版ごと消せる（`application/delete-contact`）。宣伝のメールの同意か拒否をどれかの版に持つ連絡先は、同意を証する記録として消さず（`contact_consent_retained`）、`0069_loosen_commerce_external_records.sql`のtriggerも削除を拒否する。同意と拒否は後の版でも外せないので、そうした連絡先は取消で残す。請求書と問い合わせからの参照は、合成側（`apps/web/src/api/http/prepare-contact-actor.ts`）が `accounting/invoice` と `support/inquiry` の `interface/queries` の文を削除と同じバッチに並べて確かめる（`contact_referenced`）。旧い社外担当者の表と、承認の申請の本文に写した連絡先は参照として数えない。人物、所属、組織、部署を消すときは、`interface/queries/require-owner-unreferenced` が、連絡先のどの版もそれを持ち主にしていないことを確かめる文を返す。
 
 ## 検証
 

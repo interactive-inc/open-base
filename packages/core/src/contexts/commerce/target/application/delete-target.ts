@@ -1,0 +1,27 @@
+import {
+  catalogDeletionCommandSchema,
+  type CatalogDeletionCommand,
+} from "@open-base/core/lib/validation/catalog-deletion.schema"
+import type { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
+import type { TargetSnapshotRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target-snapshot.repository"
+
+type Context = Readonly<{
+  targets: Pick<TargetRepository, "delete">
+  snapshots: Pick<TargetSnapshotRepository, "prepareDeleteForTarget">
+}>
+
+/**
+ * 営業目標を全ての版ごと消す。目標は危険度の低い記録なので、取り消した目標も誤って登録した目標も消せ、同じ対象と期間に
+ * 目標を登録し直せる。見込みの写しはその目標にしか意味を持たないので同じバッチで消す。消せるのは最新の版の登録した人か
+ * 今の責任者で、他の人の目標は無い目標として扱う。読んだ最新の版を前提にし、消したことは監査に残す。再送は無い目標と
+ * して返す。
+ */
+export async function deleteTarget(c: Context, input: CatalogDeletionCommand, employeeId: string) {
+  const command = catalogDeletionCommandSchema.parse(input)
+  const result = await c.targets.delete(command, employeeId, [
+    c.snapshots.prepareDeleteForTarget(command.id),
+  ])
+  if (result === "catalog_record_unavailable") return "target_unavailable"
+  if (typeof result === "string") return "target_revision_conflict"
+  return result
+}

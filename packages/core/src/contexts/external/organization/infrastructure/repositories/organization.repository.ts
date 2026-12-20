@@ -16,6 +16,8 @@ import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revisio
 import type { CatalogQuery, CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { ExternalLink } from "@open-base/core/lib/validation/external-link.schema"
+import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
+import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 
 const storage = { table: organizations, target: "organization" }
 const parse = (row: { snapshot_json: string }) =>
@@ -100,7 +102,10 @@ export class OrganizationRepository {
     return this.c.disclose(storage.target, records)
   }
 
-  /** 組織が記録されているか。組織の版は消さないので、一度確かめれば保存の時にも残っている。 */
+  /**
+   * 組織が記録されているか。保存の前に失敗の理由を返すための読み取りで、保存の時に残っていることは部署とメモのtrigger
+   * と、他の業務の `requireKnownOrganization` の文が確かめる。
+   */
   async exists(id: string) {
     const statement = toD1Statement(
       this.c.db,
@@ -160,5 +165,13 @@ export class OrganizationRepository {
       references,
       after,
     })
+  }
+
+  /**
+   * 組織を全ての版ごと消し、消したことを同じバッチで監査に残す。部署とメモが指す組織は trigger が拒否し、他の業務からの
+   * 参照は `references` で確かめる。消した版の外部リンクの写しと登録の受付は trigger が一緒に消す。
+   */
+  delete(command: CatalogDeletionCommand, references: readonly D1PreparedStatement[]) {
+    return deleteCatalogRecord(this.c, storage, { ...command, references })
   }
 }

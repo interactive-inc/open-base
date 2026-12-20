@@ -105,4 +105,25 @@ export const organizationCases: ToolCase[] = [
     body: note,
     headers: { "idempotency-key": key },
   },
+  {
+    tool: "external_organization_delete",
+    args: { id: organizationId, expected_revision: 1 },
+    method: "DELETE",
+    path: `${root}/${organizationId}`,
+    query: { expected_revision: "1" },
+  },
+  {
+    tool: "external_organization_department_delete",
+    args: { organization_id: organizationId, id: departmentId, expected_revision: 1 },
+    method: "DELETE",
+    path: `${root}/${organizationId}/departments/${departmentId}`,
+    query: { expected_revision: "1" },
+  },
+  {
+    tool: "external_organization_note_delete",
+    args: { organization_id: organizationId, id: note.id, expected_revision: 1 },
+    method: "DELETE",
+    path: `${root}/${organizationId}/notes/${note.id}`,
+    query: { expected_revision: "1" },
+  },
 ]

@@ -12,8 +12,17 @@ import type { HonoEnv } from "@/bindings"
 import { prepareEmployedActor } from "@/api/http/prepare-employed-actor"
 import { requireOpenOpportunity } from "@open-base/core/commerce/opportunity/interface/queries/require-open-opportunity"
 import { requireActiveCustomer } from "@open-base/core/external/counterparty/interface/queries/require-active-customer"
+import type { OpportunityDeletionPreparation } from "@open-base/core/commerce/opportunity/application/delete-opportunity"
+import { requireOpportunityUnreferenced as requireUnreferencedByActivities } from "@open-base/core/commerce/activity/interface/queries/require-opportunity-unreferenced"
+import { requireOpportunityUnreferenced as requireUnreferencedByQuotations } from "@open-base/core/commerce/quotation/interface/queries/require-opportunity-unreferenced"
+import { requireOpportunityUnreferenced as requireUnreferencedByOrders } from "@open-base/core/commerce/order/interface/queries/require-opportunity-unreferenced"
+import { requireOpportunityUnreferenced as requireUnreferencedBySnapshots } from "@open-base/core/commerce/target/interface/queries/require-opportunity-unreferenced"
 import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
 
+/**
+ * 商談、営業活動、見積、受注の主体。商談を消すときは、営業活動、見積、受注、営業目標の見込みの写しの公開の文で、どれも
+ * その商談を指していないことを削除と同じバッチで確かめる。
+ */
 export async function prepareCommerceActor(
   c: Context<HonoEnv>,
   permission: `${"opportunity" | "activity" | "quotation" | "order"}:${"read" | "write"}`,
@@ -58,5 +67,13 @@ export async function prepareCommerceActor(
     requireApproval: (order: OrderCommand) =>
       prepareOrderApproval(actor, c.env.SALES_QUOTATION_PROCEDURE, order, requireQuotation),
     requireOpportunity: (id: string) => requireOpenOpportunity(actor.db, id),
+    opportunityDeletion: {
+      unreferenced: (id) => [
+        requireUnreferencedByActivities(actor.db, id),
+        requireUnreferencedByQuotations(actor.db, id),
+        requireUnreferencedByOrders(actor.db, id),
+        requireUnreferencedBySnapshots(actor.db, id),
+      ],
+    } satisfies OpportunityDeletionPreparation,
   }
 }

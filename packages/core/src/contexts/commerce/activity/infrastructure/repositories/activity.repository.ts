@@ -9,6 +9,8 @@ import type { ActivityEntity } from "@open-base/core/commerce/activity/domain/en
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
 import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
 import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
+import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 
 const storage = { table: activityCatalogRevisions, target: "activity" }
 export class ActivityRepository {
@@ -30,5 +32,10 @@ export class ActivityRepository {
   }
   save(entity: ActivityEntity, key: string, references: readonly D1PreparedStatement[]) {
     return saveCatalogRevision(this.c, storage, { command: entity.command, key, references })
+  }
+
+  /** 営業活動を全ての版ごと消し、消したことを同じバッチで監査に残す。 */
+  delete(command: CatalogDeletionCommand) {
+    return deleteCatalogRecord(this.c, storage, command)
   }
 }

@@ -22,7 +22,11 @@
 
 ## データベースの保護
 
-版の連番、更新と削除の拒否、メモの人物の固定と取り下げ、記録の無い人物へのメモは、`0045_external_organizations_people.sql` のtriggerとCHECKでも確かめる。
+版の連番、更新の拒否、メモの人物の固定と取り下げ、記録の無い人物へのメモは、`0045_external_organizations_people.sql` のtriggerとCHECKでも確かめる。
+
+## 削除
+
+人物とメモは危険度の低い記録として、理由を省いて直せ、全ての版ごと消せる（`application/delete-person`、`application/delete-person-note`、共通の処理は `lib/d1/delete-catalog-record`）。`0069_loosen_commerce_external_records.sql`が、メモが指す人物の削除をtriggerで拒否し、消した版の外部リンクの写し（`person_links`）と登録の受付（`person_registration_receipts`）を版と一緒に消すtriggerを足した。受付だけを消すことは、指す版が残る間は拒否する。所属、連絡先、取引先、問い合わせ、個人データの請求、株主からの参照は、それぞれの所有者の `interface/queries/require-*-unreferenced` の文を合成側（`apps/web/src/api/http/prepare-person-actor.ts`）が削除と同じバッチに並べて確かめる。
 
 ## 他の所有者から指すこと
 

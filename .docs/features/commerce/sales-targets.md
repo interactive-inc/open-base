@@ -22,7 +22,7 @@ settings:
   - COMPANY_TIME_ZONE
 laws: []
 retention: 導入先が定める
-reviewed: 2026-12-20
+reviewed: 2026-12-21
 ---
 
 # 営業目標と予測
@@ -31,12 +31,13 @@ reviewed: 2026-12-20
 
 ## できること
 
-- 期間、組織、担当者ごとに受注額の目標を円の整数で立て、責任者と閲覧者を決める。目標の金額、題名、責任者、閲覧者、結び付ける[[company-goals|会社目標]]を変更の版として足し、要らなくなった目標を取り消す。各版に理由を残す。
+- 期間、組織、担当者ごとに受注額の目標を円の整数で立て、責任者と閲覧者を決める。目標の金額、題名、責任者、閲覧者、結び付ける[[company-goals|会社目標]]を変更の版として足し、要らなくなった目標を取り消す。理由は省け、書いたときは版に残す。
 - 期間ごとに、見込み、商談化、交渉中の段階の確度を0から100の整数の百分率で定義し、改定の版で足す。
 - 会社全体の目標について、商談の段階と成約予定日から期間の受注見込みを集計し、期間に確定した受注の実績と合わせた達成の見通しを示す。
 - 期間の途中で見込みの写しを取り、後の実績と比べる。見通しを読むと、取った写しの見通しを今の実績と比べた結果も返す。
+- 誤って立てた目標、確度、写しを全ての版ごと消す。目標を消すと、その目標の写しも一緒に消える（[[decisions/013-low-value-records-are-loose|判断の記録]]）。
 
-APIは `/api/commerce/targets`、`/api/commerce/targets/probabilities`、`/api/commerce/targets/snapshots`、`/api/commerce/targets/:target/outlook`、CLIは `base target`、`base target probability`、`base target snapshot`、`base target outlook`、MCPは `target_records`、`target_save`、`target_probability_records`、`target_probability_save`、`target_outlook`、`target_snapshot_records`、`target_snapshot_save` を使う。期間で絞るときは目標と確度の一覧の `active_on` に日付を指定する。
+APIは `/api/commerce/targets`、`/api/commerce/targets/probabilities`、`/api/commerce/targets/snapshots`、`/api/commerce/targets/:target/outlook`、消すときは `DELETE /api/commerce/targets/:target`、`DELETE /api/commerce/targets/probabilities/:probability`、`DELETE /api/commerce/targets/snapshots/:snapshot`（`expected_revision` に読んだ最新の版）を使う。CLIは `base target`、`base target probability`、`base target snapshot`、`base target outlook`（どれも `delete` を持つ）、MCPは `target_records`、`target_save`、`target_delete`、`target_probability_records`、`target_probability_save`、`target_probability_delete`、`target_outlook`、`target_snapshot_records`、`target_snapshot_save`、`target_snapshot_delete` を使う。期間で絞るときは目標と確度の一覧の `active_on` に日付を指定する。
 
 ## 業務の規則
 
@@ -52,7 +53,8 @@ APIは `/api/commerce/targets`、`/api/commerce/targets/probabilities`、`/api/c
 - 写しを取れるのは、有効な目標を管理できる人が目標の最新の版を指定したときだけ。写しは計算した見通しをそのまま一度だけ記録し、版を足さない。後で商談、受注、目標、確度を直しても写しは変わらない。読んだ後に目標か確度の版が変わるか、商談か受注の版が一つでも足されたら、保存のバッチ全体を取り消し、再試行できる。
 - 写しと今の実績の比較は、写しに残した値だけを使い、今の実績から写しの時点の見通しを引いた額を返す。新しい写しから20件まで比べる。
 - 会社目標と結び付けるときは、会社目標の機能が有効で、記録する人が目標の参照権限（`objective:read`）を持ち、指定の版があり、最新の版が有効で、その人の閲覧の範囲に入ることを、会社目標の公開操作で目標の保存と同じバッチで確かめる。
-- 目標、確度、写しの版は追記だけで、データベースも上書きと削除を拒否する。対象と期間の付け替え、確度の期間の付け替え、目標の最新の版でない写しはtriggerも拒否する。同じ再送の鍵の書き込みは一度だけ記録し、内容が違えば拒否する。古い版を前提にした書き込みは競合として拒否する。
+- 目標と写しを消せるのは、目標を管理できる人（登録した人と今の責任者）だけで、他の人には無い記録として404を返す。確度は目標の変更の権限で消せるが、どれかの写しが使った確度は `target_probability_referenced` で消さない。見込みの写しが指す目標は、データベースも削除を拒否し、目標を消す操作は同じバッチで先に写しを消す。消したことは同じバッチで監査（`target.record.deleted`、`target_probability.record.deleted`、`target_snapshot.record.deleted`）に残す。
+- 目標、確度、写しの版は追記だけで、データベースも上書きを拒否する。対象と期間の付け替え、確度の期間の付け替え、目標の最新の版でない写しはtriggerも拒否する。同じ再送の鍵の書き込みは一度だけ記録し、内容が違えば拒否する。古い版を前提にした書き込みは競合として拒否する。
 
 ## 法令と保守
 

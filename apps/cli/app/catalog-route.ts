@@ -20,7 +20,7 @@ const flagsSchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).optional(),
 })
 
-/** 危険度が低く、全ての版ごと消せる台帳と、削除の説明。 */
+/** 全ての版ごと消せる台帳と、削除の説明。 */
 const deletable: Partial<Record<string, string>> = {
   recognition: "自分の記録を全ての版ごと削除",
   development: "自分の記録を全ての版ごと削除",
@@ -31,6 +31,10 @@ const deletable: Partial<Record<string, string>> = {
   "survey-response": "自分の回答を全ての版ごと削除",
   document: "自分の資料を全ての版ごと削除（決定の記録と、出典に挙がる資料は削除しない）",
   offering: "商品・サービスを全ての版ごと削除（在庫・見積・受注・案件が指す商品は削除しない）",
+  activity: "営業活動を全ての版ごと削除",
+  opportunity: "商談を全ての版ごと削除（活動・見積・受注・見込みの写しが指す商談は削除しない）",
+  counterparty:
+    "取引先を全ての版ごと削除（商談・見積・受注・契約・購買・請求・経費・仕訳・案件などが指す取引先は削除しない）",
 }
 
 export function catalogRoute(

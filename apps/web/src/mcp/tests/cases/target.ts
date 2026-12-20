@@ -84,4 +84,25 @@ export const targetCases: ToolCase[] = [
     body: snapshot,
     headers: { "idempotency-key": key },
   },
+  {
+    tool: "target_delete",
+    args: { id: target.id, expected_revision: 1 },
+    method: "DELETE",
+    path: `/commerce/targets/${target.id}`,
+    query: { expected_revision: "1" },
+  },
+  {
+    tool: "target_probability_delete",
+    args: { id: probability.id, expected_revision: 1 },
+    method: "DELETE",
+    path: `/commerce/targets/probabilities/${probability.id}`,
+    query: { expected_revision: "1" },
+  },
+  {
+    tool: "target_snapshot_delete",
+    args: { id: snapshot.id, expected_revision: 1 },
+    method: "DELETE",
+    path: `/commerce/targets/snapshots/${snapshot.id}`,
+    query: { expected_revision: "1" },
+  },
 ]

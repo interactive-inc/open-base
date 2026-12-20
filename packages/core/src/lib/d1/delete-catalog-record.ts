@@ -55,13 +55,18 @@ export async function deleteCatalogRecord(
     ...(input.dependents ?? []),
   ]
   try {
-    const results = await db.batch([
+    // 消す版の数は削除の前に数える。削除の件数には、triggerが一緒に消した写しの行も入ることがある。
+    const results = await db.batch<{ revisions?: number }>([
       ...head,
+      toD1Statement(
+        db,
+        sql`SELECT count(*) AS revisions FROM ${table} WHERE ${table.recordId} = ${id}`,
+      ),
       toD1Statement(db, sql`DELETE FROM ${table} WHERE ${table.recordId} = ${id}`),
       ...(input.trailing ?? []),
       ...context.audit(target, id, expected, `${target}.record.deleted`),
     ])
-    return { id, deleted_revisions: results[head.length]?.meta.changes ?? 0 }
+    return { id, deleted_revisions: results[head.length]?.results[0]?.revisions ?? 0 }
   } catch (error) {
     if (!(error instanceof Error)) throw error
     const [result] = await db.batch<{ revision: number; owned: number }>([

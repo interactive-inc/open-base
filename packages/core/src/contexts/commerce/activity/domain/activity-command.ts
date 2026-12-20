@@ -9,6 +9,7 @@ export const activityCommandSchema = z.strictObject({
   occurred_at: z.iso.datetime({ offset: true }),
   notes: z.string().trim().min(1).max(3000),
   status: z.enum(["recorded", "void"]),
-  reason: z.string().trim().min(1).max(3000),
+  /** 理由。省ける。書いたときは版に残す。 */
+  reason: z.string().trim().min(1).max(3000).optional(),
 })
 export type ActivityCommand = z.infer<typeof activityCommandSchema>

@@ -5,12 +5,17 @@ import {
   type TargetSnapshotEntity,
   type TargetSnapshotRecord,
 } from "@open-base/core/commerce/target/domain/entities/target-snapshot.entity"
-import { visibleTargetSql } from "@open-base/core/commerce/target/infrastructure/repositories/lib/target-scope-sql"
+import {
+  managedTargetSql,
+  visibleTargetSql,
+} from "@open-base/core/commerce/target/infrastructure/repositories/lib/target-scope-sql"
 import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
 import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
+import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
 
 const storage = { table: snapshots, target: "target_snapshot" }
 const parse = (row: { snapshot_json: string }) =>
@@ -70,5 +75,27 @@ export class TargetSnapshotRepository {
 
   save(snapshot: TargetSnapshotEntity, key: string, references: readonly D1PreparedStatement[]) {
     return saveCatalogRevision(this.c, storage, { command: snapshot.record, key, references })
+  }
+
+  /**
+   * 見込みの写しを消し、消したことを同じバッチで監査に残す。写した目標の最新の版の登録した人か今の責任者だけが消せ、他の
+   * 人の写しは無いものとして扱う。
+   */
+  delete(command: CatalogDeletionCommand, employeeId: string) {
+    return deleteCatalogRecord(this.c, storage, {
+      ...command,
+      owner: managedTargetSql(
+        sql`json_extract(${snapshots.snapshotJson}, '$.target_id')`,
+        employeeId,
+      ),
+    })
+  }
+
+  /** 目標を消すときに、その目標の写しを全て消す文。目標の削除と同じバッチに並べる。 */
+  prepareDeleteForTarget(targetId: string) {
+    return toD1Statement(
+      this.c.db,
+      sql`DELETE FROM ${snapshots} WHERE json_extract(${snapshots.snapshotJson}, '$.target_id') = ${targetId}`,
+    )
   }
 }

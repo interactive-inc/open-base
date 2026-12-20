@@ -9,6 +9,8 @@ import { requireKnownPerson } from "@open-base/core/external/person/interface/qu
 import { isKnownOrganization } from "@open-base/core/external/organization/interface/queries/read-known-organization"
 import { requireKnownOrganization } from "@open-base/core/external/organization/interface/queries/require-known-organization"
 import { readDepartmentPeriods } from "@open-base/core/external/organization/interface/queries/read-department-periods"
+import type { AffiliationDeletionPreparation } from "@open-base/core/external/affiliation/application/delete-affiliation"
+import { requireOwnerUnreferenced } from "@open-base/core/external/contact/interface/queries/require-owner-unreferenced"
 import { requireDepartmentRevision } from "@open-base/core/external/organization/interface/queries/require-department-revision"
 
 export type AffiliationPermission =
@@ -21,6 +23,7 @@ export type AffiliationPermission =
  * 所属の主体。在籍と権限をSystemとCompanyで確かめる。所属は人物と組織を指すので、所属の参照の権限に加えて人物と
  * 組織の参照の権限を求め、個人情報のメモの書き込みにはメモを読む権限も求める。人物と組織と部署は各所有者の公開操作で
  * 読み、同じ条件の文を保存と同じバッチに並べる。人物と組織の機能が無効なら、前提の機能の検査で所属の機能も無効になる。
+ * 所属を消すときは、連絡先の公開の文で、どの版もその所属を持ち主にしていないことを削除と同じバッチで確かめる。
  */
 export async function prepareAffiliationActor(
   c: Context<HonoEnv>,
@@ -51,7 +54,10 @@ export async function prepareAffiliationActor(
     requireDepartmentRevision: (organizationId, departmentId, revision) =>
       requireDepartmentRevision(actor.db, organizationId, departmentId, revision),
   }
-  return { ...actor, today, references }
+  const deletion: AffiliationDeletionPreparation = {
+    unreferenced: (id) => [requireOwnerUnreferenced(actor.db, { type: "affiliation", id })],
+  }
+  return { ...actor, today, references, deletion }
 }
 
 /** 業務の失敗を応答の状態に写す。見つからない対象は404、それ以外は409にする。 */

@@ -1,4 +1,6 @@
 import { expect, test } from "vitest"
+import { countAuditEvents } from "@tests/count-audit-events"
+import { deleteRecord } from "@tests/delete-record"
 import { employedApiFixture } from "@tests/employed-api"
 import { OrganizationDepartmentRepository } from "@open-base/core/external/organization/infrastructure/repositories/organization-department.repository"
 
@@ -226,12 +228,13 @@ test("部署の木は循環、親の期間からのはみ出し、別の組織�
   await expect(insert(departmentOf(missing, [period("2027-04-01", null)]))).rejects.toThrow(
     /organization_not_found/,
   )
+  // 部署は消せるが、別の部署が親として指す部署は消せない。
   await expect(
     db
       .prepare("DELETE FROM organization_department_revisions WHERE record_id=?")
-      .bind(sales.id)
+      .bind(headquarters.id)
       .run(),
-  ).rejects.toThrow(/catalog_revision_retained/)
+  ).rejects.toThrow(/catalog_revision_retained:department_referenced/)
 })
 
 test("読んだ部署の木が保存までに変われば、保存のバッチ全体を取り消す", async () => {
@@ -307,4 +310,79 @@ test("メモは本文を監査に入れず、読んだ識別子と版を残し�
   const failed = await call(notes(id))
   expect(failed.status).toBe(503)
   expect(await failed.text()).not.toContain("purchasing manager")
+})
+
+test("組織、部署、メモは理由を省いて書けて消せ、指す記録が残る間と古い版では断る", async () => {
+  const { db, call, status } = await setup()
+  const remove = (path: string, revision: number) => deleteRecord(call, path, revision)
+  const { reason: _reason, ...organization } = organizationOf()
+  const other = organizationOf()
+  expect(await status(root, organization)).toBe(200)
+  expect(await status(root, other)).toBe(200)
+  const id = organization.id
+  const { reason: _r1, ...headquarters } = departmentOf(id, [
+    period("2027-04-01", null, { name: "Headquarters" }),
+  ])
+  const sales = departmentOf(id, [
+    period("2027-04-01", null, { name: "Sales", parent_id: headquarters.id }),
+  ])
+  expect(await status(departments(id), headquarters)).toBe(200)
+  expect(await status(departments(id), sales)).toBe(200)
+  const note = {
+    id: crypto.randomUUID(),
+    expected_revision: 0,
+    organization_id: id,
+    department_id: sales.id,
+    body: "Prefers a short call before a visit.",
+    status: "active",
+  }
+  expect(await status(notes(id), note)).toBe(200)
+
+  // 部署・メモ・組織は、それを指す記録が残る間は消せない。
+  const department = (department: string) => `${departments(id)}/${department}`
+  expect(await remove(department(headquarters.id), 1)).toMatchObject({
+    status: 409,
+    error: "department_referenced",
+  })
+  expect(await remove(department(sales.id), 1)).toMatchObject({
+    status: 409,
+    error: "department_referenced",
+  })
+  expect(await remove(`${root}/${id}`, 1)).toMatchObject({
+    status: 409,
+    error: "organization_referenced",
+  })
+  // 別の組織の経路からは無い記録として扱う。
+  expect((await remove(`${departments(other.id)}/${sales.id}`, 1)).status).toBe(404)
+  expect((await remove(`${notes(other.id)}/${note.id}`, 1)).status).toBe(404)
+  expect(await remove(`${notes(id)}/${note.id}`, 2)).toMatchObject({
+    status: 409,
+    error: "organization_note_revision_conflict",
+  })
+
+  expect((await remove(`${notes(id)}/${note.id}`, 1)).status).toBe(200)
+  expect(await remove(department(sales.id), 1)).toMatchObject({
+    status: 200,
+    body: { id: sales.id, deleted_revisions: 1 },
+  })
+  expect((await remove(department(headquarters.id), 1)).status).toBe(200)
+  expect(await remove(`${root}/${id}`, 1)).toMatchObject({
+    status: 200,
+    body: { id, deleted_revisions: 1 },
+  })
+  expect((await remove(`${root}/${id}`, 1)).status).toBe(404)
+  expect(await countAuditEvents(db, "organization.record.deleted", id)).toBe(1)
+  expect(await countAuditEvents(db, "organization_department.record.deleted", sales.id)).toBe(1)
+  expect(await countAuditEvents(db, "organization_note.record.deleted", note.id)).toBe(1)
+})
+
+test("組織を消す権限が無ければ断る", async () => {
+  const { call, status } = await setup(["organization:read", "organization:note:read"])
+  const id = crypto.randomUUID()
+  expect(await status(root)).toBe(200)
+  expect((await deleteRecord(call, `${root}/${id}`, 1)).status).toBe(403)
+  expect((await deleteRecord(call, `${departments(id)}/${crypto.randomUUID()}`, 1)).status).toBe(
+    403,
+  )
+  expect((await deleteRecord(call, `${notes(id)}/${crypto.randomUUID()}`, 1)).status).toBe(403)
 })

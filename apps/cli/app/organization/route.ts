@@ -14,6 +14,9 @@ base organization department --organization <uuid> --data <department.json> --id
 base organization chart --organization <uuid> [--on <yyyy-mm-dd>]                           ある日の部署の木
 base organization notes --organization <uuid> [--department_id <uuid> --id <uuid> --history true --offset <n> --limit <n>]
 base organization note --organization <uuid> --data <note.json> --idempotency-key <uuid>
+base organization delete --id <uuid> --expected-revision <n>                               組織を全ての版ごと削除（部署、メモ、他の業務の記録が指す組織は削除しない）
+base organization delete-department --organization <uuid> --id <uuid> --expected-revision <n>   部署を全ての版ごと削除（親や統合先、メモ、所属、連絡先が指す部署は削除しない）
+base organization delete-note --organization <uuid> --id <uuid> --expected-revision <n>         メモを全ての版ごと削除
 
 社外の組織は社内の組織図とは別に持ちます。部署の期間は開始日を含み終了日を含みません。改称と親の付け替えは
 新しい期間で、統合と廃止は最後の期間の終了日と ending で記録します。メモを読むと識別子と版が監査に残ります。
@@ -29,6 +32,7 @@ export default factory.createHandlers(
       help: z.string().optional(),
       data: z.string().min(1).optional(),
       "idempotency-key": z.uuid().optional(),
+      "expected-revision": z.coerce.number().int().positive().max(2147483647).optional(),
       organization: z.uuid().optional(),
       department_id: z.uuid().optional(),
       id: z.uuid().optional(),
@@ -42,7 +46,13 @@ export default factory.createHandlers(
     }),
   ),
   async (c) => {
-    const { data, "idempotency-key": key, help: showHelp, ...flags } = c.req.valid("json")
+    const {
+      data,
+      "idempotency-key": key,
+      "expected-revision": expected,
+      help: showHelp,
+      ...flags
+    } = c.req.valid("json")
     const operation = c.req.param("operation")
     const names = Object.keys(flags)
     const only = (...allowed: string[]) => names.every((name) => allowed.includes(name))
@@ -59,6 +69,17 @@ export default factory.createHandlers(
           idempotencyKey: key,
         }),
       )
+    const remove = async (target: string) =>
+      // 見ていた版を渡し、その間に変わっていればAPIが断る。
+      print(await api(target, { method: "DELETE", query: { expected_revision: expected } }))
+    const deletes = !data && !key && expected !== undefined && query.id !== undefined
+    if (operation === "delete" && deletes && names.length === 1)
+      return remove(`/external/organizations/${encodeURIComponent(query.id!)}`)
+    if (operation === "delete-department" && organization && deletes && names.length === 2)
+      return remove(`${path("departments")}/${encodeURIComponent(query.id!)}`)
+    if (operation === "delete-note" && organization && deletes && names.length === 2)
+      return remove(`${path("notes")}/${encodeURIComponent(query.id!)}`)
+    if (expected !== undefined) throw new UsageError(help)
     const reads = !data && !key
     const writes = Boolean(data && key)
     if (operation === "list" && reads && only(...page, "search", "link_kind", "link_id"))
