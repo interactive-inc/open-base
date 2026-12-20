@@ -1,6 +1,9 @@
-import { eq, sql } from "drizzle-orm"
+import { and, asc, eq, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
-import { personRevisions as people } from "@open-base/core/database/schema/external/person/people"
+import {
+  personLinks as links,
+  personRevisions as people,
+} from "@open-base/core/database/schema/external/person/people"
 import {
   personCommandSchema,
   type PersonCommand,
@@ -11,6 +14,8 @@ import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisi
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
 import type { CatalogQuery, CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
+import type { ExternalLink } from "@open-base/core/lib/validation/external-link.schema"
 
 const storage = { table: people, target: "person" }
 const parse = (row: { snapshot_json: string }) =>
@@ -19,14 +24,24 @@ const parse = (row: { snapshot_json: string }) =>
 export class PersonRepository {
   constructor(private readonly c: CatalogStorageContext) {}
 
-  /** 検索語は氏名と読みに一致させる。読んだ識別子と版だけを監査に残し、氏名と検索語は残さない。 */
-  list(query: CatalogQuery) {
+  /**
+   * 検索語は氏名、読み、別名に一致させる。外部リンクを渡すと、最新の版がその外部リンクを持つ人物だけを返す。読んだ識別子
+   * と版だけを監査に残し、氏名、検索語、外部リンクは残さない。
+   */
+  list(query: CatalogQuery & { link?: ExternalLink }) {
+    const { link } = query
     return readCatalogRevisions<PersonCommand>(
       this.c,
       {
         ...storage,
+        scope: link
+          ? sql`current.record_id IN ${new QueryBuilder()
+              .select({ id: links.personId })
+              .from(links)
+              .where(and(eq(links.kind, link.kind), eq(links.externalId, link.id)))}`
+          : undefined,
         predicate: (search) =>
-          sql`instr(lower(coalesce(json_extract(current.snapshot_json, '$.kana'), '')), lower(${search})) > 0`,
+          sql`(instr(lower(coalesce(json_extract(current.snapshot_json, '$.kana'), '')), lower(${search})) > 0 OR EXISTS (SELECT 1 FROM json_each(current.snapshot_json, '$.aliases') alias WHERE instr(lower(alias.value), lower(${search})) > 0))`,
       },
       query,
     )
@@ -44,6 +59,43 @@ export class PersonRepository {
     }
   }
 
+  /** 渡した外部リンクのどれかを最新の版に持つ人物の最新の版。一つの外部リンクは一人の人物にだけ属する。 */
+  async findByLinks(wanted: readonly ExternalLink[]) {
+    if (wanted.length === 0) return []
+    const statement = toD1Statement(
+      this.c.db,
+      new QueryBuilder()
+        .selectDistinct({ snapshot_json: people.snapshotJson })
+        .from(links)
+        .innerJoin(
+          people,
+          and(eq(people.recordId, links.personId), eq(people.revision, links.revision)),
+        )
+        .where(
+          sql`(${links.kind}, ${links.externalId}) IN (SELECT json_extract(wanted.value, '$.kind'), json_extract(wanted.value, '$.id') FROM json_each(${JSON.stringify(wanted)}) wanted)`,
+        )
+        .orderBy(asc(people.recordId)),
+    )
+    const [result] = await this.c.db.batch<{ snapshot_json: string }>([statement, ...this.c.guards])
+    return (result?.results ?? []).map(parse)
+  }
+
+  /** 人物の最新の版が読んだ版のままであることを、保存と同じバッチで確かめる文。 */
+  requireLatestRevision(id: string, revision: number) {
+    return batchGuard(
+      this.c.db,
+      sql`${revision} = (${new QueryBuilder()
+        .select({ revision: sql<number>`max(${people.revision})` })
+        .from(people)
+        .where(eq(people.recordId, id))})`,
+    )
+  }
+
+  /** 保存せずに返す人物の識別子と版を監査に残す。氏名と外部リンクは残さない。 */
+  disclose(records: ReadonlyArray<{ id: string; revision: number }>) {
+    return this.c.disclose(storage.target, records)
+  }
+
   /** 人物が記録されているか。人物の版は消さないので、一度確かめれば保存の時にも残っている。 */
   async exists(id: string) {
     const statement = toD1Statement(
@@ -58,7 +110,18 @@ export class PersonRepository {
     return (result?.results.length ?? 0) > 0
   }
 
-  save(person: PersonEntity, key: string, references: readonly D1PreparedStatement[]) {
-    return saveCatalogRevision(this.c, storage, { command: person.snapshot, key, references })
+  /** 版を一つ足す。`after` は版を記録した後に同じバッチで流す文（足した版を指す登録の受付など）。 */
+  save(
+    person: PersonEntity,
+    key: string,
+    references: readonly D1PreparedStatement[],
+    after: readonly D1PreparedStatement[] = [],
+  ) {
+    return saveCatalogRevision(this.c, storage, {
+      command: person.snapshot,
+      key,
+      references,
+      after,
+    })
   }
 }

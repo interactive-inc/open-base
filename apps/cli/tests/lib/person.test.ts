@@ -41,6 +41,12 @@ test("CLI saves external people and their notes", async () => {
     await writeFile(file, JSON.stringify(record))
     expect((await run(["person", "list", "--search", "Alex"])).code).toBe(0)
     expect((await run(["person", "save", "--data", file, "--idempotency-key", key])).code).toBe(0)
+    expect(
+      (await run(["person", "list", "--link_kind", "email", "--link_id", "you@example.com"])).code,
+    ).toBe(0)
+    expect((await run(["person", "register", "--data", file, "--idempotency-key", key])).code).toBe(
+      0,
+    )
     expect((await run(["person", "notes", "--person", id])).code).toBe(0)
     expect(
       (await run(["person", "note", "--person", id, "--data", file, "--idempotency-key", key]))
@@ -54,6 +60,14 @@ test("CLI saves external people and their notes", async () => {
     expect(requests).toEqual([
       { method: "GET", path: root, query: "?search=Alex", key: null, body: null },
       { method: "POST", path: root, query: "", key, body: record },
+      {
+        method: "GET",
+        path: root,
+        query: "?link_kind=email&link_id=you%40example.com",
+        key: null,
+        body: null,
+      },
+      { method: "POST", path: `${root}/registrations`, query: "", key, body: record },
       { method: "GET", path: `${root}/${id}/notes`, query: "", key: null, body: null },
       { method: "POST", path: `${root}/${id}/notes`, query: "", key, body: record },
     ])

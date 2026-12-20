@@ -168,7 +168,7 @@ webhook などで外部に事実を渡す接続点の定義。[[features/system/
 
 ## 社外の組織 - OrganizationEntity
 
-自社の外の法人や団体。取引が無くても持てる。自社が把握した情報で、社内の組織とは別に持つ。`external/organization`。[[features/external/external-organizations|社外の組織]]
+自社の外の法人や団体。取引が無くても持てる。名称、別名、法人番号、外部リンク、状態を持つ。自社が把握した情報で、社内の組織とは別に持つ。`external/organization`。[[features/external/external-organizations|社外の組織]]
 
 ## 法人番号 - CorporateNumber
 
@@ -184,7 +184,15 @@ webhook などで外部に事実を渡す接続点の定義。[[features/system/
 
 ## 社外の人物 - PersonEntity
 
-自社の外の人。氏名と読みと状態を持ち、同名でも統合しない。社内の人（Person）とは別の記録。`external/person`。[[features/external/external-people|社外の人物]]
+自社の外の人。氏名と読み、別名、外部リンク、状態を持ち、同名でも統合しない。社内の人（Person）とは別の記録。`external/person`。[[features/external/external-people|社外の人物]]
+
+## 外部リンク - ExternalLink
+
+別のシステムで同じ社外の組織か人物を指す、種類と ID の組。種類は小文字の英字、数字、ハイフンの自由な文字列。同じ記録かは種類と ID の完全一致だけで決め、種類 `email` の ID だけを小文字にそろえる。一つの外部リンクは最新の版がそれを持つ一つの記録にだけ属する。[[decisions/011-external-links|判断]]
+
+## 登録 - OrganizationRegistration
+
+外部リンクで社外の組織か人物（`PersonRegistration`）を探し、無ければ作る操作。見つけた一つの記録には足りない外部リンクと別名だけを足し、別々の記録が見つかれば何も書かない。名前やメールアドレスの似方では照合しない。
 
 ## 社外の所属 - AffiliationEntity
 

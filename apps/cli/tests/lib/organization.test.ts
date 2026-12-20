@@ -44,6 +44,12 @@ test("CLI saves external organizations, departments and notes and reads the char
     expect(
       (await run(["organization", "save", "--data", file, "--idempotency-key", key])).code,
     ).toBe(0)
+    expect(
+      (await run(["organization", "list", "--link_kind", "crm-account", "--link_id", "A-1"])).code,
+    ).toBe(0)
+    expect(
+      (await run(["organization", "register", "--data", file, "--idempotency-key", key])).code,
+    ).toBe(0)
     expect((await run(["organization", "departments", "--organization", id])).code).toBe(0)
     expect(
       (
@@ -91,6 +97,14 @@ test("CLI saves external organizations, departments and notes and reads the char
     expect(requests).toEqual([
       { method: "GET", path: root, query: "?search=Example", key: null, body: null },
       { method: "POST", path: root, query: "", key, body: record },
+      {
+        method: "GET",
+        path: root,
+        query: "?link_kind=crm-account&link_id=A-1",
+        key: null,
+        body: null,
+      },
+      { method: "POST", path: `${root}/registrations`, query: "", key, body: record },
       { method: "GET", path: `${root}/${id}/departments`, query: "", key: null, body: null },
       { method: "POST", path: `${root}/${id}/departments`, query: "", key, body: record },
       {

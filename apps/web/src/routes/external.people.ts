@@ -4,7 +4,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
+import { linkedCatalogQuerySchema } from "@/api/http/linked-catalog-query.schema"
 import { personFailure, preparePersonActor } from "@/api/http/prepare-person-actor"
 import { personCommandSchema } from "@open-base/core/external/person/domain/person-command"
 import { savePerson } from "@open-base/core/external/person/application/save-person"
@@ -12,10 +12,10 @@ import { PersonRepository } from "@open-base/core/external/person/infrastructure
 
 const factory = createFactory<HonoEnv>()
 
-// @authorization permission - 在籍と社外の人物の参照権限を検査し、読んだ人物の識別子と版だけを監査に残し、氏名と検索語は残さない
+// @authorization permission - 在籍と社外の人物の参照権限を検査し、読んだ人物の識別子と版だけを監査に残し、氏名、検索語、外部リンクは残さない
 export const GET = factory.createHandlers(
   verifyBearer,
-  zValidator("query", catalogQuerySchema),
+  zValidator("query", linkedCatalogQuerySchema),
   async (c) => {
     const actor = await preparePersonActor(c, "person:read")
     const query = c.req.valid("query")

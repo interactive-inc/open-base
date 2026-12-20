@@ -54,3 +54,34 @@ test("メモの人物は変えず、取り下げたメモには版を足さな�
     "person_note_retracted",
   )
 })
+
+test("人物の別名と外部リンクは省くと引き継ぎ、登録は氏名と読みを変えずに足りない分だけを足す", () => {
+  const mail = { kind: "email", id: "you@example.com" }
+  const first = PersonEntity.change(null, { ...person, aliases: ["A. Example"], links: [mail] })
+  if (typeof first === "string") throw new Error(first)
+  const next = PersonEntity.change(first.snapshot, { ...person, expected_revision: 1 })
+  if (typeof next === "string") throw new Error(next)
+  expect(next.snapshot).toMatchObject({ aliases: ["A. Example"], links: [mail] })
+  expect(PersonEntity.isSameRequest(first.snapshot, { ...person, aliases: ["A. Example"] })).toBe(
+    true,
+  )
+  const registration = {
+    name: "Alex Example",
+    kana: "Other",
+    aliases: ["A. Example"],
+    links: [mail],
+    reason: "Import",
+  }
+  expect(PersonEntity.absorb(next.snapshot, registration)).toBeNull()
+  const absorbed = PersonEntity.absorb(next.snapshot, {
+    ...registration,
+    name: "Alexander Example",
+  })
+  if (absorbed === null || typeof absorbed === "string") throw new Error("not absorbed")
+  expect(absorbed.snapshot).toMatchObject({
+    name: "Alex Example",
+    kana: null,
+    aliases: ["A. Example", "Alexander Example"],
+    expected_revision: 2,
+  })
+})

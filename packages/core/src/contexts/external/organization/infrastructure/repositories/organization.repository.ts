@@ -1,6 +1,9 @@
-import { and, eq, ne, sql } from "drizzle-orm"
+import { and, asc, eq, ne, sql } from "drizzle-orm"
 import { QueryBuilder, alias } from "drizzle-orm/sqlite-core"
-import { organizationRevisions as organizations } from "@open-base/core/database/schema/external/organization/organizations"
+import {
+  organizationLinks as links,
+  organizationRevisions as organizations,
+} from "@open-base/core/database/schema/external/organization/organizations"
 import {
   organizationCommandSchema,
   type OrganizationCommand,
@@ -12,6 +15,7 @@ import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisi
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
 import type { CatalogQuery, CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import type { ExternalLink } from "@open-base/core/lib/validation/external-link.schema"
 
 const storage = { table: organizations, target: "organization" }
 const parse = (row: { snapshot_json: string }) =>
@@ -20,12 +24,22 @@ const parse = (row: { snapshot_json: string }) =>
 export class OrganizationRepository {
   constructor(private readonly c: CatalogStorageContext) {}
 
-  /** 検索語は名称、別名、法人番号に一致させる。読んだ識別子と版を監査に残す。 */
-  list(query: CatalogQuery) {
+  /**
+   * 検索語は名称、別名、法人番号に一致させる。外部リンクを渡すと、最新の版がその外部リンクを持つ組織だけを返す。読んだ
+   * 識別子と版を監査に残し、外部リンクは残さない。
+   */
+  list(query: CatalogQuery & { link?: ExternalLink }) {
+    const { link } = query
     return readCatalogRevisions<OrganizationCommand>(
       this.c,
       {
         ...storage,
+        scope: link
+          ? sql`current.record_id IN ${new QueryBuilder()
+              .select({ id: links.organizationId })
+              .from(links)
+              .where(and(eq(links.kind, link.kind), eq(links.externalId, link.id)))}`
+          : undefined,
         predicate: (search) =>
           sql`(EXISTS (SELECT 1 FROM json_each(current.snapshot_json, '$.aliases') alias WHERE instr(lower(alias.value), lower(${search})) > 0) OR json_extract(current.snapshot_json, '$.corporate_number') = ${search})`,
       },
@@ -44,6 +58,46 @@ export class OrganizationRepository {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
     }
+  }
+
+  /** 渡した外部リンクのどれかを最新の版に持つ組織の最新の版。一つの外部リンクは一つの組織にだけ属する。 */
+  async findByLinks(wanted: readonly ExternalLink[]) {
+    if (wanted.length === 0) return []
+    const statement = toD1Statement(
+      this.c.db,
+      new QueryBuilder()
+        .selectDistinct({ snapshot_json: organizations.snapshotJson })
+        .from(links)
+        .innerJoin(
+          organizations,
+          and(
+            eq(organizations.recordId, links.organizationId),
+            eq(organizations.revision, links.revision),
+          ),
+        )
+        .where(
+          sql`(${links.kind}, ${links.externalId}) IN (SELECT json_extract(wanted.value, '$.kind'), json_extract(wanted.value, '$.id') FROM json_each(${JSON.stringify(wanted)}) wanted)`,
+        )
+        .orderBy(asc(organizations.recordId)),
+    )
+    const [result] = await this.c.db.batch<{ snapshot_json: string }>([statement, ...this.c.guards])
+    return (result?.results ?? []).map(parse)
+  }
+
+  /** 組織の最新の版が読んだ版のままであることを、保存と同じバッチで確かめる文。 */
+  requireLatestRevision(id: string, revision: number) {
+    return batchGuard(
+      this.c.db,
+      sql`${revision} = (${new QueryBuilder()
+        .select({ revision: sql<number>`max(${organizations.revision})` })
+        .from(organizations)
+        .where(eq(organizations.recordId, id))})`,
+    )
+  }
+
+  /** 保存せずに返す組織の識別子と版を監査に残す。外部リンクは残さない。 */
+  disclose(records: ReadonlyArray<{ id: string; revision: number }>) {
+    return this.c.disclose(storage.target, records)
   }
 
   /** 組織が記録されているか。組織の版は消さないので、一度確かめれば保存の時にも残っている。 */
@@ -93,11 +147,18 @@ export class OrganizationRepository {
       )
   }
 
-  save(organization: OrganizationEntity, key: string, references: readonly D1PreparedStatement[]) {
+  /** 版を一つ足す。`after` は版を記録した後に同じバッチで流す文（足した版を指す登録の受付など）。 */
+  save(
+    organization: OrganizationEntity,
+    key: string,
+    references: readonly D1PreparedStatement[],
+    after: readonly D1PreparedStatement[] = [],
+  ) {
     return saveCatalogRevision(this.c, storage, {
       command: organization.snapshot,
       key,
       references,
+      after,
     })
   }
 }

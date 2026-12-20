@@ -4,9 +4,18 @@
 
 ## 版と記録
 
-- `organization_revisions` に組織の版を追記する。名称、別名、任意の法人番号、状態（`active`、`inactive`）を持つ。法人番号は `domain/values/corporate-number.value` が検査用数字で確かめ、別の組織の最新の版が持つ番号は読んで確かめてから、保存と同じバッチでも確かめる。
+- `organization_revisions` に組織の版を追記する。名称、別名、外部リンク（`links`）、任意の法人番号、状態（`active`、`inactive`）を持つ。法人番号は `domain/values/corporate-number.value` が検査用数字で確かめ、別の組織の最新の版が持つ番号は読んで確かめてから、保存と同じバッチでも確かめる。
 - `organization_department_revisions` に部署の版を追記する。組織（`organization_id`）は最初の版から変えない。期間（`periods`）は開始日を含み終了日を含まない半開区間で、隙間なく続き、最後の期間だけが終了日を省ける。期間ごとに名称と親の部署を持ち、改称と親の付け替えは新しい期間で表す。終わり方（`ending`）は廃止（`closed`）か統合（`merged`、`into_id`）で、最後の期間に終了日があるときだけ持つ。
 - `organization_note_revisions` に組織か部署へのメモの版を追記する。対象は最初の版から変えず、取り下げ（`retracted`）たメモには版を足さない。
+
+## 外部リンクと登録
+
+外部リンクは別のシステムで同じ組織を指す種類と ID の組で、形は `lib/validation/external-link.schema` が決める。版の `links` に持ち、省いた版は前の版の外部リンクを引き継ぐ。`links` を持たない以前の版は外部リンクが無い版として読む。
+
+- `organization_links` は最新の版の外部リンクの写しで、種類と ID が主キー。`0063_external_links.sql` のtriggerが、版を足すたびに入れ替え、別の組織が持つ外部リンクを持つ版を拒み、最新でない版の外部リンクを置くことと消すことを拒む。保存の前には `findByLinks` で読んで `organization_link_taken` を返し、競合はtriggerが止める。
+- 一覧は `link_kind` と `link_id` を渡すと、最新の版がその外部リンクを持つ組織だけを返す。
+- `application/register-organization` は外部リンクで組織を探し、無ければ作る。照合は `findByLinks` の完全一致だけで、名称、別名、法人番号では照合しない。一つの組織が見つかれば `OrganizationEntity.absorb` が足りない外部リンクと、渡した名称を含む別名を足した次の版を作り、足すものが無ければ版を足さない。二つ以上なら `organization_ambiguous` と識別子を返し、何も書かない。組織を統合しない方針との関係は `.docs/decisions/011-external-links.md`。
+- `organization_registration_receipts` に、依頼の要約（正規化した依頼の SHA-256）と結果を冪等キーごとに残す。版を足す登録は受付を版と同じバッチに並べ、版を足さない登録は照合した版が最新のままであることを `requireLatestRevision` で確かめて受付だけを残す。読んでから書くまでに別の要求が書けば、3回まで読み直す。
 
 ## 部署の木
 
@@ -18,7 +27,7 @@
 
 ## 閲覧と監査
 
-一覧と組織図は、返す前に閲覧した識別子と版を監査に残す。メモは `organization:note:read` を持つ人だけが読め、本文は監査に入れない。保存の監査も識別子と版だけを持つ。
+一覧と組織図は、返す前に閲覧した識別子と版を監査に残す。外部リンクは監査に入れない。登録で版を足さずに返した組織と、別々に見つかった組織も閲覧として残す。メモは `organization:note:read` を持つ人だけが読め、本文は監査に入れない。保存の監査も識別子と版だけを持つ。
 
 ## データベースの保護
 
@@ -30,4 +39,4 @@
 
 ## 検証
 
-命令の形、木の検査、組織図は `domain` の隣の単体試験、確かめる順序と並べる文は `application` の型付きの偽物で、権限、版の競合、冪等な再送、循環、期間の包含、別の組織の親、木の変化の検出、メモの監査とtriggerは `apps/web/src/routes/external.organizations.d1.test.ts` でローカルD1に対して確かめる。
+命令の形、木の検査、組織図は `domain` の隣の単体試験、確かめる順序と並べる文は `application` の型付きの偽物で、権限、版の競合、冪等な再送、循環、期間の包含、別の組織の親、木の変化の検出、メモの監査とtriggerは `apps/web/src/routes/external.organizations.d1.test.ts` でローカルD1に対して確かめる。外部リンクの引き継ぎ、一意、登録の作成、吸収、版を足さない受付、別々の組織、再送、権限とtriggerは `apps/web/src/routes/external.organizations.registrations.d1.test.ts` で確かめる。

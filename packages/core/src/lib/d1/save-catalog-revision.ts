@@ -17,6 +17,8 @@ export async function saveCatalogRevision(
     same?: (
       prior: Readonly<{ record_id: string; revision: number; snapshot_json: string }>,
     ) => Promise<boolean>
+    /** 版を記録した後に同じバッチで流す文。足した版を指す記録に使う。 */
+    after?: readonly D1PreparedStatement[]
   },
 ) {
   const { db, guards, accountId, requestId, now } = context
@@ -43,7 +45,13 @@ export async function saveCatalogRevision(
     )})`,
   )
   try {
-    await db.batch([...guards, ...(input.references ?? []), insert, ...audit])
+    await db.batch([
+      ...guards,
+      ...(input.references ?? []),
+      insert,
+      ...(input.after ?? []),
+      ...audit,
+    ])
     return { id: command.id, revision }
   } catch (error) {
     const replay = toD1Statement(

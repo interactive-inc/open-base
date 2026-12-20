@@ -10,6 +10,13 @@ const person = {
   status: "active",
   reason: "Exchanged cards",
 }
+const registration = {
+  name: "Alex Example",
+  kana: null,
+  aliases: [],
+  links: [{ kind: "email", id: "you@example.com" }],
+  reason: "Imported from the CRM",
+}
 const note = {
   id: crypto.randomUUID(),
   expected_revision: 0,
@@ -33,6 +40,21 @@ export const personCases: ToolCase[] = [
     method: "POST",
     path: "/external/people",
     body: person,
+    headers: { "idempotency-key": key },
+  },
+  {
+    tool: "external_person_records",
+    args: { link_kind: "email", link_id: "you@example.com" },
+    method: "GET",
+    path: "/external/people",
+    query: { link_kind: "email", link_id: "you@example.com" },
+  },
+  {
+    tool: "external_person_register",
+    args: { idempotency_key: key, registration },
+    method: "POST",
+    path: "/external/people/registrations",
+    body: registration,
     headers: { "idempotency-key": key },
   },
   {

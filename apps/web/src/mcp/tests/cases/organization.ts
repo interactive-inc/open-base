@@ -29,6 +29,12 @@ const note = {
   status: "active",
   reason: "Meeting memo",
 }
+const registration = {
+  name: "Example Holdings",
+  aliases: ["Example"],
+  links: [{ kind: "crm-account", id: "A-1" }],
+  reason: "Imported from the CRM",
+}
 const root = "/external/organizations"
 
 export const organizationCases: ToolCase[] = [
@@ -45,6 +51,21 @@ export const organizationCases: ToolCase[] = [
     method: "POST",
     path: root,
     body: organization,
+    headers: { "idempotency-key": key },
+  },
+  {
+    tool: "external_organization_records",
+    args: { link_kind: "crm-account", link_id: "A-1" },
+    method: "GET",
+    path: root,
+    query: { link_kind: "crm-account", link_id: "A-1" },
+  },
+  {
+    tool: "external_organization_register",
+    args: { idempotency_key: key, registration },
+    method: "POST",
+    path: `${root}/registrations`,
+    body: registration,
     headers: { "idempotency-key": key },
   },
   {
