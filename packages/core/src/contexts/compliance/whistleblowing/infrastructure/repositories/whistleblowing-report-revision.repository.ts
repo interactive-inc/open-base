@@ -21,6 +21,7 @@ import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revisio
 import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
 import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { excludedReportIds } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
 
 /**
  * 担当者の一覧の絞り込み。状態と種類だけで、通報者、名前、本文、部署、期間では絞らない。
@@ -65,7 +66,7 @@ export function catalogContextOf(
 }
 
 /**
- * 担当者が読む通報と、担当者が足す通報の版。受け持つ種類の通報だけを扱い、読んだ識別子と版を返す前に通報の監査に
+ * 担当者が読む通報と、担当者が足す通報の版。受け持つ種類の通報のうち、担当者が外されていない通報だけを扱い、読んだ識別子と版を返す前に通報の監査に
  * 残す。監査に残せなければ返さない。
  */
 export class WhistleblowingReportRevisionRepository {
@@ -82,6 +83,7 @@ export class WhistleblowingReportRevisionRepository {
           AS revision
       FROM ${reports} report
       WHERE json_extract(report.content_json, '$.kind') IN (SELECT value FROM json_each(${kinds}))
+        AND report.id NOT IN (${excludedReportIds(this.c.employeeId)})
     ) WHERE ${where}`
   }
 

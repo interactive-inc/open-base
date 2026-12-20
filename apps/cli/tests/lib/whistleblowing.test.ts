@@ -56,6 +56,13 @@ test("CLI reads and writes whistleblowing records as a handler and requires step
     expect((await run(write("revise", "--step-up", token))).code).toBe(0)
     expect((await run(write("append", "--step-up", token))).code).toBe(0)
     expect((await run(["whistleblowing", "access-events", "--step-up", token])).code).toBe(0)
+    expect(
+      (await run(["whistleblowing", "exclusions", "--report", id, "--step-up", token])).code,
+    ).toBe(0)
+    expect((await run(write("exclude", "--step-up", token))).code).toBe(0)
+    expect(
+      (await run(["whistleblowing", "summary", "--from-year", "2027", "--to-year", "2028"])).code,
+    ).toBe(0)
     expect((await run(["whistleblowing", "designations", "--status", "designated"])).code).toBe(0)
     expect((await run(write("designate", "--step-up", token))).code).toBe(0)
     expect((await run(["whistleblowing", "handlers"])).code).toBe(0)
@@ -65,6 +72,24 @@ test("CLI reads and writes whistleblowing records as a handler and requires step
     expect((await run(["whistleblowing", "show", "--report", id])).code).not.toBe(0)
     expect((await run(write("revise"))).code).not.toBe(0)
     expect((await run(write("designate"))).code).not.toBe(0)
+    // 除外の読み書きには再認証が要り、集計は年度の範囲だけを受け取る。
+    expect((await run(["whistleblowing", "exclusions", "--report", id])).code).not.toBe(0)
+    expect((await run(write("exclude"))).code).not.toBe(0)
+    expect((await run(["whistleblowing", "summary", "--from-year", "2027"])).code).not.toBe(0)
+    expect(
+      (
+        await run([
+          "whistleblowing",
+          "summary",
+          "--from-year",
+          "2027",
+          "--to-year",
+          "2028",
+          "--kind",
+          "other",
+        ])
+      ).code,
+    ).not.toBe(0)
     expect((await run(["whistleblowing", "reports", "--search", "Example"])).code).not.toBe(0)
     expect((await run(["whistleblowing", "reports", "--status", "designated"])).code).not.toBe(0)
     expect((await run(["whistleblowing", "submit", "--data", file])).code).not.toBe(0)
@@ -101,6 +126,27 @@ test("CLI reads and writes whistleblowing records as a handler and requires step
         path: `${root}/whistleblowing-access-events`,
         query: "",
         stepUp: token,
+      },
+      {
+        ...base,
+        method: "GET",
+        path: `${root}/whistleblowing-exclusions`,
+        query: `?report=${id}`,
+        stepUp: token,
+      },
+      {
+        method: "POST",
+        path: `${root}/whistleblowing-exclusions`,
+        query: "",
+        key,
+        stepUp: token,
+        body: record,
+      },
+      {
+        ...base,
+        method: "GET",
+        path: `${root}/whistleblowing-summaries`,
+        query: "?from_year=2027&to_year=2028",
       },
       {
         ...base,

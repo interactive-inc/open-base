@@ -69,6 +69,8 @@ export const optInAppRoutePrefixes: Readonly<Record<string, ReadonlyArray<string
     "/compliance/whistleblowing-designations",
     "/compliance/whistleblowing-handlers",
     "/compliance/whistleblowing-notices",
+    "/compliance/whistleblowing-exclusions",
+    "/compliance/whistleblowing-summaries",
   ],
   incident: ["/compliance/incidents", "/compliance/incident-deadlines"],
   invoice: ["/accounting/invoices"],

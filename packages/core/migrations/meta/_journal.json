@@ -365,6 +365,13 @@
       "when": 1700000051000,
       "tag": "0052_whistleblowing",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "6",
+      "when": 1700000053000,
+      "tag": "0054_whistleblowing_exclusions",
+      "breakpoints": true
     }
   ]
 }

@@ -10,6 +10,9 @@ base whistleblowing show --report <uuid> --step-up <token>                      
 base whistleblowing revise --data <revision.json> --idempotency-key <uuid> --step-up <token>   状態の版を足す
 base whistleblowing append --data <entry.json> --idempotency-key <uuid> --step-up <token>      調査の経過・是正の措置・通報者への通知
 base whistleblowing access-events --step-up <token> [--report <uuid> --offset <n> --limit <n>] 通報の監査
+base whistleblowing exclusions --report <uuid> --step-up <token>                     通報から担当者を外した記録
+base whistleblowing exclude --data <exclusion.json> --idempotency-key <uuid> --step-up <token>  担当者を外す・外したことを取り消す
+base whistleblowing summary --from-year <yyyy> --to-year <yyyy>                      年度ごとの件数（小さな件数は伏せる）
 base whistleblowing designations [--id <uuid> --status <status> --history true --offset <n> --limit <n>]
 base whistleblowing designate --data <designation.json> --idempotency-key <uuid> --step-up <token>  指定の案・指定・受諾・解除
 base whistleblowing handlers                                                         今の担当者と受け持つ種類
@@ -19,7 +22,11 @@ base whistleblowing notice --data <notice.json> --idempotency-key <uuid>        
 通報の中身に触れられるのは、指定を受けて本人が受諾した担当者の人の本人のセッションだけです。ロール、権限、管理者、
 AI、機械用資格情報では読めず、拒否は通報の監査に残ります。中身の読み取りと書き込み、指定の変更には base step-up で
 発行したトークンを --step-up に渡します。通報と相談の受け付けと確認の番号での確認はこのCLIでは行いません。サインインの
-資格を持つ道具から送らないよう、導入先が用意する受け付けの画面から送ってください。`
+資格を持つ道具から送らないよう、導入先が用意する受け付けの画面から送ってください。
+
+通報から外された担当者は、その通報を一覧でも中身でも監査でも読めず、外されたことも自分では取り消せません。自分を
+外すと申し出た除外は誰も取り消せません。年度ごとの件数は、下限（既定は5件）より少ない件数と、差から求まる件数を
+伏せます。`
 
 const page = ["offset", "limit"]
 const REPORT_STATUSES: ReadonlySet<string> = new Set(["received", "investigating", "closed"])
@@ -60,6 +67,8 @@ export default factory.createHandlers(
         ])
         .optional(),
       history: z.enum(["true", "false"]).optional(),
+      "from-year": z.coerce.number().int().min(2000).max(2100).optional(),
+      "to-year": z.coerce.number().int().min(2000).max(2100).optional(),
       offset: z.coerce.number().int().min(0).optional(),
       limit: z.coerce.number().int().min(1).max(100).optional(),
     }),
@@ -119,6 +128,23 @@ export default factory.createHandlers(
       only(...page, "id", "status", "history")
     )
       return print(await api(`${root}/whistleblowing-designations`, { query }))
+    if (operation === "exclusions" && reads && stepUp && query.report && only("report"))
+      return print(await api(`${root}/whistleblowing-exclusions`, { query, stepUpToken: stepUp }))
+    if (operation === "exclude" && writes && stepUp)
+      return write("whistleblowing-exclusions", stepUp)
+    if (
+      operation === "summary" &&
+      reads &&
+      !stepUp &&
+      query["from-year"] !== undefined &&
+      query["to-year"] !== undefined &&
+      only("from-year", "to-year")
+    )
+      return print(
+        await api(`${root}/whistleblowing-summaries`, {
+          query: { from_year: query["from-year"], to_year: query["to-year"] },
+        }),
+      )
     if (operation === "designate" && writes && stepUp)
       return write("whistleblowing-designations", stepUp)
     if (operation === "handlers" && reads && !stepUp && names.length === 0)

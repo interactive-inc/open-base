@@ -3,6 +3,7 @@ import { gateway } from "./worker/gateway"
 import type { Environment } from "./worker/access"
 import { runScheduledAttachmentPurge } from "@/api/scheduled/run-attachment-purge"
 import { runScheduledAttachmentReconciliation } from "@/api/scheduled/run-attachment-reconciliation"
+import { runScheduledWhistleblowingIntakeNotice } from "@/api/scheduled/run-whistleblowing-intake-notice"
 import {
   executeServiceBindingRequest,
   type ServiceBindingRequestInput,
@@ -87,12 +88,19 @@ async function scheduled(controller: ScheduledController, env: Environment) {
     await Promise.all([remindReviews(env), monitorArchive(env, "deliver")])
     return
   }
-  const run =
-    controller.cron === "17 * * * *"
-      ? runScheduledAttachmentPurge
-      : controller.cron === "47 * * * *"
-        ? runScheduledAttachmentReconciliation
-        : null
+  if (controller.cron === "17 * * * *") {
+    // 通報の新しい受付の知らせは、添付の掃除と同じ毎時の起動で送る。受け付けた時刻と通知の時刻を切り離すため、
+    // 前の日までの受付だけを知らせる。
+    const clock = () => new Date()
+    const [purged, noticed] = await Promise.all([
+      runScheduledAttachmentPurge({ env, clock }),
+      runScheduledWhistleblowingIntakeNotice({ env, clock }),
+    ])
+    if (purged instanceof Error) throw purged
+    if (noticed instanceof Error) throw noticed
+    return
+  }
+  const run = controller.cron === "47 * * * *" ? runScheduledAttachmentReconciliation : null
   if (!run) throw new Error("Unknown schedule")
   const result = await run({ env, clock: () => new Date() })
   if (result instanceof Error) throw result

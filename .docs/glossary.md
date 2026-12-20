@@ -258,6 +258,10 @@ webhook などで外部に事実を渡す接続点の定義。[[features/system/
 
 通報の中身と通報者を特定させる情報に触れる人。指定の案、Systemの承認、指定された本人の受諾を経て決まり、ロールや権限では与えられない。担当者の指定は `WhistleblowingDesignationEntity` の版で持つ。
 
+## 通報からの除外 - WhistleblowingExclusionEntity
+
+事案に関係する担当者を通報ごとに外す記録。本人の申し出か、ほかの担当者の記録で、外された担当者はその通報に触れられない。本人の申し出は取り消せない。
+
 ## 通報の監査 - WhistleblowingAccessEvent
 
 担当者の読み書きと拒否、通報者の受け付けと確認の記録。Systemの監査と別の表に識別子と版だけで残し、担当者だけが読む。

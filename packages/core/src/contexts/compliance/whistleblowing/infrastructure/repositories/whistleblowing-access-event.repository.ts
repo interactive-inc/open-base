@@ -5,10 +5,18 @@ import {
   whistleblowingReports as reports,
 } from "@open-base/core/database/schema/compliance/whistleblowing/whistleblowing"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { excludedReportIds } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
 
 /** 監査に残す記録の参照。識別子と版だけで、中身を持たない。 */
 export type WhistleblowingRecordReference = Readonly<{
-  type: "report" | "report_revision" | "entry" | "reporter_message" | "access_event"
+  type:
+    | "report"
+    | "report_revision"
+    | "entry"
+    | "reporter_message"
+    | "access_event"
+    | "exclusion"
+    | "employee"
   id: string
   revision: number
 }>
@@ -22,6 +30,16 @@ export type WhistleblowingAccessAction =
   | "revised"
   | "entry_appended"
   | "audit_read"
+  | "excluded"
+  | "exclusion_lifted"
+  | "exclusions_listed"
+  | "summary_read"
+
+/** 担当者が残す操作の種類。 */
+export type WhistleblowingHandlerAction = Exclude<
+  WhistleblowingAccessAction,
+  "submitted" | "followed_up" | "message_added"
+>
 
 /**
  * 監査の一行。通報者の行は日だけを持ち、アカウント、要求の識別子、時刻を持たない。担当者と担当者でない人の行は
@@ -41,7 +59,7 @@ export type WhistleblowingAccessEvent =
       requestId: string
       occurredAt: Date
       occurredOn: string
-      action: Exclude<WhistleblowingAccessAction, "submitted" | "followed_up" | "message_added">
+      action: WhistleblowingHandlerAction
       outcome: "succeeded" | "denied"
       reportId: string | null
       records: ReadonlyArray<WhistleblowingRecordReference>
@@ -49,17 +67,19 @@ export type WhistleblowingAccessEvent =
 
 /**
  * 担当者の読み書きの文脈。合成側が担当者であることを確かめてから作る。`guards` は資格と指定が保存の時にも変わって
- * いないことを確かめる文、`kinds` は受け持つ種類、`record` は監査の一行を足す文を作る。
+ * いないこと（通報を指す要求ではその通報から外されていないことも）を確かめる文、`employeeId` は担当者の従業員で、
+ * 外された通報を除くのに使う。`kinds` は受け持つ種類、`record` は監査の一行を足す文を作る。
  */
 export type WhistleblowingHandlerContext = Readonly<{
   db: D1Database
   guards: ReadonlyArray<D1PreparedStatement>
   accountId: string
+  employeeId: string
   requestId: string
   now: Date
   kinds: ReadonlyArray<string>
   record: (
-    action: "listed" | "read" | "revised" | "entry_appended" | "audit_read",
+    action: WhistleblowingHandlerAction,
     reportId: string | null,
     records: ReadonlyArray<WhistleblowingRecordReference>,
   ) => D1PreparedStatement
@@ -110,7 +130,7 @@ export class WhistleblowingAccessEventRepository {
   }
 
   /**
-   * 担当者が監査を日の新しい順に読む。受け持つ種類の通報と、通報を指さない行だけを返す。通報で絞れるが、人や部署や
+   * 担当者が監査を日の新しい順に読む。受け持つ種類の通報のうち外されていない通報の行と、通報を指さない行だけを返す。通報で絞れるが、人や部署や
    * 期間では絞らない。返す前に、読んだ行の識別子を同じ表に残し、残せなければ返さない。
    */
   async list(query: WhistleblowingAccessEventQuery, handler: WhistleblowingHandlerContext) {
@@ -118,6 +138,7 @@ export class WhistleblowingAccessEventRepository {
       sql`(${events.reportId} IS NULL OR ${events.reportId} IN (
         SELECT id FROM ${reports}
         WHERE json_extract(content_json, '$.kind') IN (SELECT value FROM json_each(${JSON.stringify(handler.kinds)}))
+          AND id NOT IN (${excludedReportIds(handler.employeeId)})
       ))`,
     ]
     if (query.reportId !== undefined) conditions.push(eq(events.reportId, query.reportId))

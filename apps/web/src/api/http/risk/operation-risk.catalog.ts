@@ -584,6 +584,23 @@ export const operationRiskCatalog = {
     stepUp: true,
     humanOnly: true,
   },
+  "GET /compliance/whistleblowing-exclusions": {
+    feature: "whistleblowing",
+    level: "high",
+    stepUp: true,
+    humanOnly: true,
+  },
+  "POST /compliance/whistleblowing-exclusions": {
+    feature: "whistleblowing",
+    level: "high",
+    stepUp: true,
+    humanOnly: true,
+  },
+  "GET /compliance/whistleblowing-summaries": {
+    feature: "whistleblowing",
+    level: "high",
+    humanOnly: true,
+  },
   "GET /compliance/whistleblowing-designations": { feature: "whistleblowing", level: "medium" },
   "POST /compliance/whistleblowing-designations": {
     feature: "whistleblowing",

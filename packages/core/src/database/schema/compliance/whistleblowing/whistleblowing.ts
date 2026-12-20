@@ -110,6 +110,23 @@ export const whistleblowingNoticeRevisions = sqliteTable(
 )
 
 /**
+ * 通報ごとに担当者を外す記録の版（利益相反の排除）。外された担当者はその通報を読み書きできない。理由は担当者だけが
+ * 読み、通報の監査には識別子と版だけを残す。
+ */
+export const whistleblowingExclusionRevisions = sqliteTable(
+  "whistleblowing_exclusion_revisions",
+  revisionColumns(),
+  (t) => [
+    primaryKey({ columns: [t.recordId, t.revision] }),
+    unique().on(t.actorAccountId, t.idempotencyKey),
+    index("whistleblowing_exclusion_report").on(
+      sql`json_extract(${t.snapshotJson}, '$.report_id')`,
+      sql`json_extract(${t.snapshotJson}, '$.employee_id')`,
+    ),
+  ],
+)
+
+/**
  * 通報の記録への読み書きと拒否の監査。Systemの監査とは別に持ち、担当者だけが読む。識別子と版だけを持ち、中身は
  * 持たない。通報者の行はアカウント、要求の識別子、時刻を持たず、日だけを持つ。
  */

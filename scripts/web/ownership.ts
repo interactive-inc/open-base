@@ -168,6 +168,8 @@ const routes: Readonly<Record<string, readonly string[]>> = {
     "whistleblowing-designations",
     "whistleblowing-handlers",
     "whistleblowing-notices",
+    "whistleblowing-exclusions",
+    "whistleblowing-summaries",
   ],
   "talent/recognition": ["recognition"],
   "talent/recruitment": ["recruitments"],

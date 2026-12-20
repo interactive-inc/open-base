@@ -17,8 +17,14 @@ import { verifyApprovedSubmission } from "@open-base/core/system/workflow/interf
 import { resolveWhistleblowingHandler } from "@open-base/core/compliance/whistleblowing/domain/policies/resolve-whistleblowing-handler.policy"
 import type { WhistleblowingDesignationPreparation } from "@open-base/core/compliance/whistleblowing/application/save-whistleblowing-designation"
 import type { WhistleblowingIntakePreparation } from "@open-base/core/compliance/whistleblowing/application/submit-whistleblowing-report"
+import type { WhistleblowingExclusionPreparation } from "@open-base/core/compliance/whistleblowing/application/save-whistleblowing-exclusion"
+import { parseWhistleblowingSummaryMinimum } from "@open-base/core/compliance/whistleblowing/domain/policies/suppress-whistleblowing-summary.policy"
+import { readCompanyOrganizationProfile } from "@/lib/company/operations/read-company-organization-profile"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { restoreCalendarDate } from "@open-base/core/company/kernel/domain/definitions/restore-calendar-date.definition"
 import type { WhistleblowingFollowUpPreparation } from "@open-base/core/compliance/whistleblowing/application/follow-up-whistleblowing-report"
 import { WhistleblowingDesignationReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-designation-read.adapter"
+import { WhistleblowingExclusionReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
 import {
   WhistleblowingAccessEventRepository,
   type WhistleblowingHandlerContext,
@@ -41,7 +47,8 @@ export function whistleblowingFailure(result: string): never {
     ? 404
     : result.endsWith("_human_required") ||
         result === "whistleblowing_human_handler_required" ||
-        result === "whistleblowing_designation_acknowledger_mismatch"
+        result === "whistleblowing_designation_acknowledger_mismatch" ||
+        result === "whistleblowing_exclusion_self_lift"
       ? 403
       : result === "follow_up_limited"
         ? 429
@@ -107,7 +114,8 @@ export function prepareWhistleblowingReporter(c: Context<HonoEnv>) {
 /**
  * 担当者の読み書きの文脈。通常の権限の外にある拒否で、ロール、技術的な権限、管理者、監査の閲覧、例外の権限を
  * 根拠にしない。人の本人のサインインのセッションで、今日在籍し、受諾して解除していない指定を持つ従業員だけを
- * 通す。資格と指定が読み書きの時にも変わっていないことを同じバッチで確かめる。拒否は通報の監査に残す。
+ * 通す。通報を指す要求は、担当者がその通報から外されていないことも求める。資格、指定、除外が読み書きの時にも
+ * 変わっていないことを同じバッチで確かめる。拒否は通報の監査に残す。評価できなければ拒否する。
  */
 export async function prepareWhistleblowingHandler(
   c: Context<HonoEnv>,
@@ -124,11 +132,14 @@ export async function prepareWhistleblowingHandler(
     throw new HTTPException(403, { message: "human_session_required" })
   const today = businessDateOf(c, now)
   const events = new WhistleblowingAccessEventRepository({ db })
-  const deny = async (): Promise<never> => {
+  const deny = async (
+    actor: "other" | "handler" = "other",
+    message = "whistleblowing_handler_required",
+  ): Promise<never> => {
     try {
       await events
         .prepare({
-          actor: "other",
+          actor,
           accountId: session.accountId,
           requestId,
           occurredAt: now,
@@ -142,7 +153,9 @@ export async function prepareWhistleblowingHandler(
     } catch {
       throw new HTTPException(503, { message: "whistleblowing_audit_unavailable" })
     }
-    throw new HTTPException(403, { message: "whistleblowing_handler_required" })
+    throw new HTTPException(message === "whistleblowing_handler_required" ? 403 : 404, {
+      message,
+    })
   }
   const proof = await prepareSystemReadAuthorization({ database: db, authentication, at: now })
   if (proof instanceof Error) throw new HTTPException(503, { message: "authorization_unavailable" })
@@ -166,14 +179,30 @@ export async function prepareWhistleblowingHandler(
     activeEmployee,
     designations: activeEmployee ? await designations.latestFor(employee.id) : [],
   })
-  if (grant === "whistleblowing_handler_required") return deny()
+  if (grant === "whistleblowing_handler_required" || employee === undefined) return deny()
+  const employeeId = String(employee.id)
+  // 通報を指す要求は、担当者がその通報から外されていれば、無い通報と同じく見つからないとし、拒否を残す。
+  // 外されたことが読み書きの間に記録されたときは、同じバッチの文が読み書きを取り消す。
+  const exclusions = new WhistleblowingExclusionReadAdapter({ db })
+  if (reportId !== null) {
+    const excluded = await exclusions.isExcluded(reportId, employeeId).catch(() => null)
+    if (excluded === null)
+      throw new HTTPException(503, { message: "whistleblowing_exclusion_unavailable" })
+    if (excluded) return deny("handler", "whistleblowing_report_not_found")
+  }
   const assertions = proof.assertions(now)
   if (assertions instanceof Error)
     throw new HTTPException(403, { message: "authorization_changed" })
   return {
     db,
-    guards: [...assertions, companyGuard, designations.requireEffective(grant.designationIds)],
+    guards: [
+      ...assertions,
+      companyGuard,
+      designations.requireEffective(grant.designationIds),
+      ...(reportId === null ? [] : [exclusions.requireNotExcluded(reportId, employeeId)]),
+    ],
     accountId: session.accountId,
+    employeeId,
     requestId,
     now,
     today,
@@ -340,4 +369,47 @@ async function prepareActiveEmployee(c: Context<HonoEnv>) {
       return prepareSystemAuditEventAppend({ database, event })
     },
   }
+}
+
+/**
+ * 通報ごとに担当者を外す記録の準備。外す従業員が、取り下げも解除もしていない指定（案を含む）を持つかを指定の版で
+ * 確かめる。まだ受諾していない人や案の段階の人も、受諾する前に外しておけるようにするため。
+ */
+export function prepareWhistleblowingExclusion(
+  handler: Awaited<ReturnType<typeof prepareWhistleblowingHandler>>,
+): WhistleblowingExclusionPreparation {
+  const designations = new WhistleblowingDesignationReadAdapter(handler)
+  return {
+    actorEmployeeId: handler.employeeId,
+    decidedByHuman: handler.decidedByHuman,
+    isDesignated: async (employeeId) =>
+      (await designations.latestFor(employeeId)).some((designation) =>
+        OPEN_DESIGNATION_STATUSES.has(designation.status),
+      ),
+  }
+}
+
+/** 終わっていない指定の状態。 */
+const OPEN_DESIGNATION_STATUSES: ReadonlySet<string> = new Set([
+  "proposed",
+  "designated",
+  "release_proposed",
+])
+
+/**
+ * 運用の実績の概要の設定。件数を伏せる下限は `WHISTLEBLOWING_SUMMARY_MINIMUM_COUNT`、年度の始まりの月は
+ * Companyの法人プロフィールの今日の版から読み、定めが無ければ1月とする。下限の設定が壊れていれば集計を断る。
+ */
+export async function prepareWhistleblowingSummary(c: Context<HonoEnv>, today: string) {
+  const minimum = parseWhistleblowingSummaryMinimum(c.env.WHISTLEBLOWING_SUMMARY_MINIMUM_COUNT)
+  if (minimum instanceof Error)
+    throw new HTTPException(503, { message: "whistleblowing_summary_configuration_invalid" })
+  const profile = await readCompanyOrganizationProfile({
+    database: c.env.DB,
+    organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+    effectiveOn: restoreCalendarDate(today),
+  })
+  if (profile instanceof Error)
+    throw new HTTPException(503, { message: "company_profile_unavailable" })
+  return { minimum, startMonth: profile?.fiscalYearStartMonth ?? 1 }
 }
