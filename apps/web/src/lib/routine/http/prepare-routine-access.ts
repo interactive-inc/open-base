@@ -29,6 +29,7 @@ export async function prepareRoutineAccess(c: Context<HonoEnv>, permission: stri
       targetId: string,
       revision: number,
       action = "work_execution.recorded",
+      details: Readonly<Record<string, unknown>> = {},
     ) {
       const event = createAuditEvent({
         actorAccountId: authentication.accountId,
@@ -40,7 +41,11 @@ export async function prepareRoutineAccess(c: Context<HonoEnv>, permission: stri
         authorizationJson: JSON.stringify({ permission }),
         beforeJson: null,
         afterJson: null,
-        metadataJson: JSON.stringify({ revision, request_id: c.var.auditContext.requestId }),
+        metadataJson: JSON.stringify({
+          ...details,
+          revision,
+          request_id: c.var.auditContext.requestId,
+        }),
         occurredAt: now,
       })
       if (event instanceof Error) throw new HTTPException(503)

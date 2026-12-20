@@ -73,10 +73,10 @@ export async function prepareEmployedActor(c: Context<HonoEnv>, permission: stri
         throw new HTTPException(503, { message: "disclosure_unavailable" })
       }
     },
-    audit: (target: string, id: string, revision: number) => {
+    audit: (target: string, id: string, revision: number, action = `${target}.record.saved`) => {
       const event = createAuditEvent({
         actorAccountId: actor.accountId,
-        action: `${target}.record.saved`,
+        action,
         targetType: target,
         targetId: id,
         outcome: "succeeded",

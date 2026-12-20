@@ -80,3 +80,13 @@ export const planReportCommandSchema = z.strictObject({
   reason,
 })
 export type PlanReportCommand = z.infer<typeof planReportCommandSchema>
+
+/**
+ * 工程か作業報告を全ての版ごと消す命令。`expected_revision` は読んだ最新の版で、間に版が足されていれば消さない。
+ * 消すのは改善のための記録を片付けるためで、消したことは監査に残す。
+ */
+export const planDeletionCommandSchema = z.strictObject({
+  id,
+  expected_revision: z.number().int().min(1).max(2147483647),
+})
+export type PlanDeletionCommand = z.infer<typeof planDeletionCommandSchema>

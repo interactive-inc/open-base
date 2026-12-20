@@ -51,6 +51,14 @@ test("CLI lists and saves phases and reports with an idempotency key and reads t
     expect(
       (await run(["plan", "report", "save", "--data", file, "--idempotency-key", key])).code,
     ).toBe(0)
+    expect(
+      (await run(["plan", "phase", "delete", "--id", phase, "--expected-revision", "2"])).code,
+    ).toBe(0)
+    expect(
+      (await run(["plan", "report", "delete", "--id", phase, "--expected-revision", "1"])).code,
+    ).toBe(0)
+    // 削除には見ていた版が要る。
+    expect((await run(["plan", "phase", "delete", "--id", phase])).code).not.toBe(0)
     // 書き込みには冪等キーが要り、一覧はそれぞれの絞り込みだけを受ける。
     expect((await run(["plan", "phase", "save", "--data", file])).code).not.toBe(0)
     expect((await run(["plan", "phase", "list", "--from", "2027-04-01"])).code).not.toBe(0)
@@ -75,6 +83,20 @@ test("CLI lists and saves phases and reports with an idempotency key and reads t
         body: null,
       },
       { method: "POST", path: `${paths}/reports`, query: "", key, body: record },
+      {
+        method: "DELETE",
+        path: `${paths}/phases/${phase}`,
+        query: "?expected_revision=2",
+        key: null,
+        body: null,
+      },
+      {
+        method: "DELETE",
+        path: `${paths}/reports/${phase}`,
+        query: "?expected_revision=1",
+        key: null,
+        body: null,
+      },
     ])
   } finally {
     await server.stop()

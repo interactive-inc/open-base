@@ -25,8 +25,9 @@ export type PlanReportPreparation = Readonly<{
 
 /**
  * 作業報告の版を一つ足す。同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否する。記録は工程の今の担当者が今日まで
- * の日について、同じ工程と日に一件だけ行う。訂正と取消は報告した本人だけが行う。案件は予定か進行中に限り、担当と案件の
- * 状態を保存と同じバッチで確かめる。報告の時間は案件の工数に足さない。
+ * の日について、同じ工程と日に一件だけ行う。訂正と取消は報告した本人だけが行う。訂正で別の工程へ移すときは、記録と同じく
+ * 移す先の担当と同じ日の重複を確かめる。案件は予定か進行中に限り、担当と案件の状態を保存と同じバッチで確かめる。報告の
+ * 時間は案件の工数に足さない。
  */
 export async function savePlanReport(
   c: Context,
@@ -48,7 +49,7 @@ export async function savePlanReport(
       : "idempotency_key_reused"
   }
   if (command.expected_revision > 0 && !latest) return "plan_report_revision_conflict"
-  const phase = await c.phases.latest(latest?.phase_id ?? command.phase_id)
+  const phase = await c.phases.latest(command.phase_id)
   if (!phase) return "plan_phase_unavailable"
   const report = PlanReportEntity.change(latest, command, {
     employeeId: preparation.employeeId,
@@ -59,7 +60,7 @@ export async function savePlanReport(
   const projectId = report.snapshot.project_id
   if (!(await preparation.isOpenProject(projectId))) return "plan_project_unavailable"
   const references = [preparation.requireOpenProject(projectId)]
-  if (!latest) {
+  if (!latest || latest.phase_id !== command.phase_id) {
     if (await c.reports.hasRecorded(command.phase_id, preparation.employeeId, command.reported_on))
       return "plan_report_duplicate"
     references.push(c.phases.requireAssigned(command.phase_id, preparation.employeeId))

@@ -64,6 +64,7 @@ const coveredElsewhere = new Set([
   "routine_definitions",
   "routine_save_definition",
   "routine_delete_definition",
+  "routine_delete_run",
   "routine_runs",
   "project_records",
   "project_save",

@@ -162,11 +162,25 @@ test("MCP exposes foundation tools and rejects business paths and traversal", as
       arguments: { slug: "example-follow-up", expected_revision: 1 },
     })
     expect(deleted.isError).not.toBe(true)
-    expect(requests.slice(-4)).toEqual([
+    const cascaded = await client.callTool({
+      name: "routine_delete_definition",
+      arguments: { slug: "example-follow-up", expected_revision: 1, with_runs: true },
+    })
+    expect(cascaded.isError).not.toBe(true)
+    const runId = crypto.randomUUID()
+    const reporter = crypto.randomUUID()
+    const removed = await client.callTool({
+      name: "routine_delete_run",
+      arguments: { run_id: runId, reporter_account_id: reporter },
+    })
+    expect(removed.isError).not.toBe(true)
+    expect(requests.slice(-6)).toEqual([
       "/api/work/routines/definitions",
       "/api/work/routines/runs",
       "/api/work/routines/runs",
       "/api/work/routines/definitions/example-follow-up",
+      "/api/work/routines/definitions/example-follow-up",
+      `/api/work/routines/runs/${runId}`,
     ])
   } finally {
     await client.close()

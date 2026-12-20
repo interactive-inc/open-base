@@ -68,4 +68,18 @@ export const planCases: ToolCase[] = [
     body: report,
     headers: { "idempotency-key": key },
   },
+  {
+    tool: "plan_phase_delete",
+    args: { phase_id: phaseId, expected_revision: 2 },
+    method: "DELETE",
+    path: `/work/plans/phases/${phaseId}`,
+    query: { expected_revision: "2" },
+  },
+  {
+    tool: "plan_report_delete",
+    args: { report_id: report.id, expected_revision: 1 },
+    method: "DELETE",
+    path: `/work/plans/reports/${report.id}`,
+    query: { expected_revision: "1" },
+  },
 ]

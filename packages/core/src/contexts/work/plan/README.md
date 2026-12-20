@@ -9,8 +9,14 @@
 ## 版と記録
 
 - `plan_phase_revisions` に工程と節目の版を追記する。登録（register）、変更（revise）、取消（cancel）を `action` で区別する。案件、親、種類、段（`depth`）は版を足しても変えず、取り消した工程には版を足さない。
-- `plan_report_revisions` に作業報告の版を追記する。記録（record）、訂正（correct）、取消（void）を区別し、工程、案件、報告した人（`reporter_id`）、報告の日を版を足しても変えない。
-- 更新と削除はtriggerが拒否する。
+- `plan_report_revisions` に作業報告の版を追記する。記録（record）、訂正（correct）、取消（void）を区別し、案件、報告した人（`reporter_id`）、報告の日を版を足しても変えない。訂正は報告を同じ案件の別の工程へ移せ、移す先には記録と同じく担当と同じ日の重複を確かめる。取消は工程を変えない。
+- 版の更新はtriggerが拒否する。工程と作業報告は改善のための記録なので、全ての版ごと消せる（[判断の記録](../../../../../../.docs/decisions/012-work-records-are-correctable.md)）。消したことは削除と同じバッチで監査に残し、読んだ最新の版も同じバッチで確かめる。
+
+## 削除
+
+- 工程は `application/delete-plan-phase`、作業報告は `application/delete-plan-report` が消す。工程は工程の管理の権限で、作業報告は報告した本人だけが消せる。完了か取消になった案件の記録は消せない。
+- 子の工程（取り消したものも含む）、最新の版で前に置く工程、最新の版で指す作業報告が残る工程は消さず、`plan_phase_has_children`、`plan_phase_has_dependents`、`plan_phase_has_reports` を返す。まとめて消さないのは、一つの操作で他の人の報告まで消えないようにするため。判定は `domain/policies/plan-phase-deletion.policy` が持ち、`plan_phase_no_delete` のtriggerも同じ条件で拒否する。
+- 作業報告の古い版は、移す前の工程を指したまま残る。参照の判定には最新の版だけを使う。
 
 ## 依存の循環
 
@@ -27,4 +33,4 @@
 
 ## 検証
 
-版の遷移は `domain` の隣の単体試験、確かめる順序と並べる文は `application` の型付きの偽物で、締めた案件、依存の循環と同時の追加、作業報告の担当と重複、権限、triggerは `apps/web/src/routes/work.plans.d1.test.ts` でローカルD1に対して確かめる。
+版の遷移と削除の判定は `domain` の隣の単体試験、確かめる順序と並べる文は `application` の型付きの偽物で、締めた案件、依存の循環と同時の追加、作業報告の担当と重複と移動、削除と監査、権限、triggerは `apps/web/src/routes/work.plans.d1.test.ts` でローカルD1に対して確かめる。

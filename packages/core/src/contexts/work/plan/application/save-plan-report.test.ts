@@ -130,3 +130,35 @@ test("訂正は担当を確かめ直さず、案件が開いていることだ�
     await savePlanReport(others.context, correction, crypto.randomUUID(), others.preparation),
   ).toBe("plan_report_revision_conflict")
 })
+
+test("訂正で工程を移すときは、記録と同じく移す先の担当と同じ日の重複を確かめる", async () => {
+  const latest: PlanReportSnapshot = {
+    ...command,
+    project_id: phase.project_id,
+    reporter_id: employeeId,
+    status: "recorded",
+  }
+  const target = { ...phase, id: crypto.randomUUID() }
+  const move = {
+    ...command,
+    expected_revision: 1,
+    action: "correct" as const,
+    phase_id: target.id,
+    reason: "Wrong phase",
+  }
+  const ok = fake({ latest, phase: target })
+  expect(await savePlanReport(ok.context, move, crypto.randomUUID(), ok.preparation)).toEqual({
+    id: command.id,
+    revision: 2,
+  })
+  expect(ok.saved[0]!.references).toEqual([open, assigned])
+  expect(ok.saved[0]!.report.snapshot.phase_id).toBe(target.id)
+  const duplicate = fake({ latest, phase: target, recorded: true })
+  expect(
+    await savePlanReport(duplicate.context, move, crypto.randomUUID(), duplicate.preparation),
+  ).toBe("plan_report_duplicate")
+  const elsewhere = fake({ latest, phase: { ...target, project_id: crypto.randomUUID() } })
+  expect(
+    await savePlanReport(elsewhere.context, move, crypto.randomUUID(), elsewhere.preparation),
+  ).toBe("invalid_plan_report_transition")
+})

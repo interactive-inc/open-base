@@ -73,21 +73,44 @@ export function registerRoutineTools(server: McpServer) {
     "routine_delete_definition",
     {
       description:
-        "Delete a work definition with all its revisions. Only definitions without recorded runs can be deleted; retire one that has runs instead. Requires explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again.",
+        "Delete a work definition with all its revisions. A definition with recorded runs is refused unless with_runs is true, which deletes its runs too; otherwise retire it. Requires explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. The deletion and the number of deleted runs are kept in the audit log.",
       inputSchema: {
         slug: workSlug,
         expected_revision: z.number().int().positive().max(2147483647),
+        with_runs: z.boolean().optional(),
       },
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
     },
-    async ({ slug, expected_revision }) => ({
+    async ({ slug, expected_revision, with_runs }) => ({
       content: [
         {
           type: "text" as const,
           text: JSON.stringify(
             await apiRequest(`/work/routines/definitions/${encodeURIComponent(slug)}`, {
               method: "DELETE",
-              query: { expected_revision },
+              query: { expected_revision, ...(with_runs ? { with_runs: "true" } : {}) },
+            }),
+          ),
+        },
+      ],
+    }),
+  )
+  server.registerTool(
+    "routine_delete_run",
+    {
+      description:
+        "Delete one reported execution, identified by its ID and reporter_account_id from routine_runs. A run that a later run corrects is refused; delete the correction first. Requires explicit user intent. The deletion is kept in the audit log.",
+      inputSchema: { run_id: z.uuid(), reporter_account_id: z.uuid() },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false },
+    },
+    async ({ run_id, reporter_account_id }) => ({
+      content: [
+        {
+          type: "text" as const,
+          text: JSON.stringify(
+            await apiRequest(`/work/routines/runs/${encodeURIComponent(run_id)}`, {
+              method: "DELETE",
+              query: { reporter_account_id },
             }),
           ),
         },
