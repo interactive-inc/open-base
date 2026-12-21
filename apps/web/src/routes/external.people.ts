@@ -27,7 +27,7 @@ export const GET = factory.createHandlers(
   },
 )
 
-// @authorization permission - 在籍と社外の人物の参照と変更の権限を検査し、同名でも統合せずに版を足す
+// @authorization permission - 在籍と社外の人物の参照と変更の権限を検査し、同名でも統合せずに版を足す。社内の人のメールアドレスは持たせない
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", personCommandSchema),
@@ -36,7 +36,11 @@ export const POST = factory.createHandlers(
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
     const actor = await preparePersonActor(c, "person:write")
-    const result = await savePerson({ people: new PersonRepository(actor) }, command, key.data)
+    const result = await savePerson(
+      { people: new PersonRepository(actor), staff: actor.staff },
+      command,
+      key.data,
+    )
     if (typeof result === "string") personFailure(result)
     return c.json(result)
   },

@@ -371,3 +371,56 @@ test("期間作成が確定して応答だけ失敗しても、資格喪失後�
     spy.mockRestore()
   }
 })
+
+test("同じ冪等キーの再送は今もシートを読める人にだけ前の結果を返し、読めなくなった人にはシートが無いと答える", async () => {
+  const fixture = await reviewHttpFixture()
+  const submit = { operation: "submit_goals" as const, expected_revision: 1, reason: "提出" }
+  const submitKey = crypto.randomUUID()
+  const submitted = await fixture.change(0, submit, submitKey)
+  expect(await fixture.change(0, submit, submitKey)).toEqual(submitted)
+  const decision = {
+    operation: "decide" as const,
+    action: "approve" as const,
+    target: await fixture.target(),
+    expected_revision: 2,
+    reason: "確認",
+  }
+  const decisionKey = crypto.randomUUID()
+  const decided = await fixture.change(1, decision, decisionKey)
+  expect(await fixture.change(1, decision, decisionKey)).toEqual(decided)
+  // 判断の権限は残っても、シートを読めなくなった判断者には前の結果を返さない。
+  await permissions(fixture, 1, ["review:decide"])
+  await expect(fixture.change(1, decision, decisionKey)).rejects.toMatchObject({
+    status: 404,
+    code: "sheet_not_found",
+  })
+  // 本人も、変更の権限だけが残って読めなくなれば同じく答える。
+  await permissions(fixture, 0, ["review:write"])
+  await expect(fixture.change(0, submit, submitKey)).rejects.toMatchObject({
+    status: 404,
+    code: "sheet_not_found",
+  })
+  await permissions(fixture, 0, ["review:read", "review:write"])
+  expect(await fixture.change(0, submit, submitKey)).toEqual(submitted)
+})
+
+test("シートを作った要求の再送も、今もシートを読めるときだけ前の結果を返す", async () => {
+  const fixture = await reviewHttpFixture()
+  // 期間ごとに一人一枚なので、まだシートの無い人で作る。
+  const context = fixture.context(3)
+  const input = { id: crypto.randomUUID(), cycle_id: fixture.cycle.id, goals: [fixture.goal] }
+  const command = await fixture.command("create_sheet", input, input.id)
+  const create = () =>
+    new CreateReviewSheet({
+      repository: new ReviewSheetRepository(context),
+      cycles: new ReviewCycleRepository(context),
+      access: new ReviewAccessAdapter(context),
+      accountId: context.actor.accountId,
+      employeeId: context.actor.employeeId,
+      now: context.now,
+    }).run(input, command)
+  const created = await create()
+  expect(await create()).toEqual(created)
+  await permissions(fixture, 3, ["review:write"])
+  await expect(create()).rejects.toMatchObject({ status: 404, code: "sheet_not_found" })
+})

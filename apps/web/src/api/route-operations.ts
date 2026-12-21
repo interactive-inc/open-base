@@ -425,6 +425,7 @@ export const routeOperations = {
   "GET /work/routines/definitions": "permission",
   "POST /work/routines/definitions": "permission",
   "DELETE /work/routines/definitions/:slug": "permission",
+  "POST /work/routines/definitions/:slug/replacement": "permission",
   "GET /work/routines/runs": "permission",
   "POST /work/routines/runs": "permission",
   "DELETE /work/routines/runs/:run": "permission",

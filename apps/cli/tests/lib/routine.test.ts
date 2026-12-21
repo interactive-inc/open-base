@@ -98,3 +98,44 @@ test("CLI sends definition updates and execution filters to their respective API
     await rm(directory, { recursive: true, force: true })
   }
 }, 30_000)
+
+test("CLI sends a definition replacement with both revisions and refuses it without them", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "routine-cli-"))
+  const requests: Array<{ method: string; path: string; body: unknown }> = []
+  const server = await serveTestHttp({
+    port: 0,
+    async fetch(request) {
+      requests.push({
+        method: request.method,
+        path: new URL(request.url).pathname,
+        body: request.method === "POST" ? await request.json() : null,
+      })
+      return Response.json({ moved_runs: 0 })
+    },
+  })
+  const run = createCliTestClient({
+    entry: resolve(import.meta.dirname, "../../index.ts"),
+    baseUrl: server.url.toString(),
+    configDirectory: directory,
+  })
+  try {
+    const replace = ["routine", "definitions", "replace", "--slug", "example-old"]
+    const revisions = ["--expected-revision", "2", "--target-expected-revision", "3"]
+    expect((await run([...replace, ...revisions, "--target-slug", "example-new"])).code).toBe(0)
+    // 移す先か、どちらかの版を渡さない置き換えは、APIへ送らずに断る。
+    expect((await run([...replace, ...revisions])).code).not.toBe(0)
+    expect(
+      (await run([...replace, "--expected-revision", "2", "--target-slug", "example-new"])).code,
+    ).not.toBe(0)
+    expect(requests).toEqual([
+      {
+        method: "POST",
+        path: "/api/work/routines/definitions/example-old/replacement",
+        body: { expected_revision: 2, target_slug: "example-new", target_expected_revision: 3 },
+      },
+    ])
+  } finally {
+    await server.stop()
+    await rm(directory, { recursive: true, force: true })
+  }
+}, 30_000)

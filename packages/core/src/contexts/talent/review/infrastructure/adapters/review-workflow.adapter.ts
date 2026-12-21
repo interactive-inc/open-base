@@ -173,10 +173,13 @@ export class ReviewWorkflowAdapter {
     if (started instanceof Error) {
       const replay = await repo.replay(command)
       if (replay !== null) {
-        const current = await repo.find(sheet.data.id)
-        if (current === null) throw new ReviewError(404, "sheet_not_found")
-        const read = await new ReviewAccessAdapter(this.c).read(current)
-        await repo.verify([...read.guards, repo.guard(current.data.id, current.data.revision)])
+        const read = await new ReviewAccessAdapter(this.c).revealReplay(
+          await repo.find(sheet.data.id),
+        )
+        await repo.verify([
+          ...read.guards,
+          repo.guard(read.sheet.data.id, read.sheet.data.revision),
+        ])
         return replay
       }
       throw new ReviewError(409, "review_submission_conflict")
@@ -274,10 +277,13 @@ export class ReviewWorkflowAdapter {
     if (result instanceof Error) {
       const replay = await repo.replay(command)
       if (replay !== null) {
-        const current = await repo.find(sheet.data.id)
-        if (current === null) throw new ReviewError(404, "sheet_not_found")
-        const read = await new ReviewAccessAdapter(this.c).read(current)
-        await repo.verify([...read.guards, repo.guard(current.data.id, current.data.revision)])
+        const read = await new ReviewAccessAdapter(this.c).revealReplay(
+          await repo.find(sheet.data.id),
+        )
+        await repo.verify([
+          ...read.guards,
+          repo.guard(read.sheet.data.id, read.sheet.data.revision),
+        ])
         return replay
       }
       throw new ReviewError(409, "review_decision_conflict")
@@ -297,7 +303,12 @@ export class ReviewWorkflowAdapter {
       !["goals_pending", "evaluation_pending"].includes(sheet.data.status) ||
       sheet.data.approval === null
     )
-      return repo.save(next, sheet.data.revision, command, guards)
+      return repo.save(next, sheet.data.revision, command, guards, async () => {
+        const read = await new ReviewAccessAdapter(this.c).revealReplay(
+          await repo.find(sheet.data.id),
+        )
+        return read.guards
+      })
     const writer = openSystemWorkflow({
       ...this.c,
       cancelGuards: [...guards, repo.guard(sheet.data.id, sheet.data.revision)],
@@ -311,10 +322,13 @@ export class ReviewWorkflowAdapter {
     if (result !== true) {
       const replay = await repo.replay(command)
       if (replay !== null) {
-        const current = await repo.find(sheet.data.id)
-        if (current === null) throw new ReviewError(404, "sheet_not_found")
-        const read = await new ReviewAccessAdapter(this.c).read(current)
-        await repo.verify([...read.guards, repo.guard(current.data.id, current.data.revision)])
+        const read = await new ReviewAccessAdapter(this.c).revealReplay(
+          await repo.find(sheet.data.id),
+        )
+        await repo.verify([
+          ...read.guards,
+          repo.guard(read.sheet.data.id, read.sheet.data.revision),
+        ])
         return replay
       }
       throw new ReviewError(409, "review_cancellation_conflict")

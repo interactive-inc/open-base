@@ -285,3 +285,143 @@ test("実行履歴は訂正として参照されていなければ一件ずつ�
       .map((id) => ({ action: "work_execution.run_deleted", target_id: id, runs: null })),
   ])
 }, 60_000)
+
+test("業務定義を別の定義へ置き換えると、実行履歴を移す先の最新の版へ移して元の定義を消し、報告した内容は変えない", async () => {
+  const fixture = await createGovernanceTaskTestContext(await createLocalD1Database())
+  const owner = fixture.people[0]
+  if (!owner) throw new Error("owner fixture unavailable")
+  const database = fixture.database
+  const audits: unknown[][] = []
+  const repository = new WorkExecutionRepository({
+    database,
+    accountId: owner.accountId,
+    machine: false,
+    now: new Date(),
+    guards: [],
+    audit: (...args) => {
+      audits.push(args)
+      return []
+    },
+  })
+  const define = (slug: string) =>
+    definitionInput.parse({
+      slug,
+      expected_revision: 0,
+      name: "Work",
+      description: "",
+      owner_employee_id: owner.employeeId,
+      status: "active",
+      reason: "Register work",
+    })
+  const old = define("example-old")
+  const target = define("example-new")
+  const retired = define("example-retired")
+  await repository.saveDefinition(old)
+  await repository.saveDefinition({
+    ...old,
+    expected_revision: 1,
+    name: "Old work",
+    reason: "Rename",
+  })
+  const created = await repository.saveDefinition(target)
+  await repository.saveDefinition({
+    ...target,
+    expected_revision: 1,
+    name: "New",
+    reason: "Rename",
+  })
+  await repository.saveDefinition(retired)
+  await repository.saveDefinition({
+    ...retired,
+    expected_revision: 1,
+    status: "retired",
+    reason: "Retire",
+  })
+  const run = (extra: Record<string, unknown> = {}) =>
+    executionInput.parse({
+      id: crypto.randomUUID(),
+      slug: old.slug,
+      definition_revision: 2,
+      started_at: "2026-11-04T00:00:00.000Z",
+      finished_at: "2026-11-04T00:01:00.000Z",
+      outcome: "failed",
+      summary: "Wrong input",
+      ...extra,
+    })
+  const original = run()
+  const correction = run({ corrects_id: original.id, outcome: "succeeded", summary: "Fixed" })
+  const first = await repository.record(original)
+  await repository.record(correction)
+  const recorded = audits.length
+
+  // 同じ定義どうし、移す先が無いか利用停止の定義、読んだ後に変わった版は断り、何も変えない。
+  await expect(repository.replaceDefinition(old.slug, 2, old.slug, 2)).rejects.toThrow(
+    "work_execution_replace_same_definition",
+  )
+  await expect(repository.replaceDefinition(old.slug, 2, "example-missing", 1)).rejects.toThrow(
+    "work_execution_replace_target_not_found",
+  )
+  await expect(repository.replaceDefinition(old.slug, 2, retired.slug, 2)).rejects.toThrow(
+    "work_execution_replace_target_retired",
+  )
+  await expect(repository.replaceDefinition(old.slug, 1, target.slug, 2)).rejects.toThrow(
+    "work_execution_conflict",
+  )
+  await expect(repository.replaceDefinition(old.slug, 2, target.slug, 1)).rejects.toThrow(
+    "work_execution_conflict",
+  )
+  expect(await repository.replaceDefinition("example-missing", 1, target.slug, 2)).toBeNull()
+  expect(await repository.executions({ slug: old.slug, limit: 10, offset: 0 })).toHaveLength(2)
+  expect(audits).toHaveLength(recorded)
+
+  expect(await repository.replaceDefinition(old.slug, 2, target.slug, 2)).toEqual({
+    slug: old.slug,
+    replaced_by: target.slug,
+    replaced_by_revision: 2,
+    moved_runs: 2,
+    deleted_revisions: 2,
+  })
+  expect(audits.at(-1)).toEqual([
+    "work_definition",
+    old.slug,
+    2,
+    "work_execution.definition_replaced",
+    { replaced_by: target.slug, replaced_by_revision: 2, moved_runs: 2 },
+  ])
+  expect(await repository.definitions({ slug: old.slug, limit: 10, offset: 0 })).toEqual([])
+  const moved = await repository.executions({ slug: target.slug, limit: 10, offset: 0 })
+  expect(moved).toHaveLength(2)
+  // 移した実行は移す先の定義に付くが、報告した定義と版はそのまま残る。
+  for (const row of moved)
+    expect(row).toMatchObject({ definition_id: created.id, slug: old.slug, definition_revision: 2 })
+  const filed = await database
+    .prepare("SELECT DISTINCT definition_revision FROM routine_runs")
+    .all<{ definition_revision: number }>()
+  expect(filed.results).toEqual([{ definition_revision: 2 }])
+  // 再送は報告した時と同じ答えを返し、移した実行の訂正は移す先の定義で記録できる。
+  expect(await repository.record(original)).toEqual(first)
+  await repository.record({
+    ...run({ corrects_id: correction.id, summary: "Fixed again" }),
+    slug: target.slug,
+  })
+  expect(await repository.executions({ slug: target.slug, limit: 10, offset: 0 })).toHaveLength(3)
+  // 元の定義の名前は新しい定義として登録し直せる。
+  expect(await repository.saveDefinition(old)).toMatchObject({ revision: 1 })
+
+  // 実行の書き換えは、利用中の別の定義の最新の版へ付け替えることだけを受け付ける。
+  const change = (assignment: string) =>
+    database.prepare(`UPDATE routine_runs SET ${assignment} WHERE id = ?`).bind(original.id).run()
+  await expect(change("received_at = 'x'")).rejects.toThrow("work_execution_run_immutable")
+  await expect(change("snapshot_json = '{}'")).rejects.toThrow("work_execution_run_immutable")
+  await expect(
+    change(
+      `definition_id = (SELECT id FROM routine_definitions WHERE slug = '${retired.slug}' AND revision = 2), definition_revision = 2`,
+    ),
+  ).rejects.toThrow("work_execution_run_immutable")
+  await expect(
+    change(
+      `definition_id = (SELECT id FROM routine_definitions WHERE slug = '${old.slug}'), definition_revision = 1`,
+    ),
+  ).resolves.toBeDefined()
+  await expect(change("definition_revision = 2")).rejects.toThrow()
+}, 60_000)

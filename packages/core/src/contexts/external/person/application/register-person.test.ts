@@ -28,8 +28,16 @@ const registrationOf = (extra: Partial<PersonRegistration> = {}): PersonRegistra
   ...extra,
 })
 
-function fake(state: { matches?: PersonCommand[]; receipt?: PersonRegistrationEntity } = {}) {
+function fake(
+  state: {
+    matches?: PersonCommand[]
+    receipt?: PersonRegistrationEntity
+    internal?: string[]
+  } = {},
+) {
   const saved: PersonEntity[] = []
+  const checked: string[][] = []
+  const guarded: string[][] = []
   const receipts: PersonRegistrationEntity[] = []
   const prepared: PersonRegistrationEntity[] = []
   const context = {
@@ -54,9 +62,19 @@ function fake(state: { matches?: PersonCommand[]; receipt?: PersonRegistrationEn
         return receipt.result
       },
     },
+    staff: {
+      includesAny: async (emails: readonly string[]) => {
+        checked.push([...emails])
+        return emails.some((email) => state.internal?.includes(email))
+      },
+      requireNone: (emails: readonly string[]) => {
+        guarded.push([...emails])
+        return {} as D1PreparedStatement
+      },
+    },
     newId: () => newId,
   }
-  return { context, saved, receipts, prepared }
+  return { context, saved, receipts, prepared, checked, guarded }
 }
 
 test("外部リンクを持つ人物が無ければ、読みを含めて最初の版を作る", async () => {
@@ -126,4 +144,37 @@ test("同じ冪等キーの再送は受付の結果を返し、内容が違え�
   expect(await registerPerson(replayed.context, registrationOf({ kana: "Other" }), "key")).toBe(
     "idempotency_key_reused",
   )
+})
+
+test("社内の人のメールアドレスで作るか足す登録は何も書かずに拒否し、通すときは同じバッチでも確かめる", async () => {
+  const staff = { kind: "email", id: "staff@example.com" }
+  const created = fake({ internal: [staff.id] })
+  expect(await registerPerson(created.context, registrationOf({ links: [staff] }), "key")).toBe(
+    "person_internal_email",
+  )
+  expect(created.saved).toEqual([])
+  expect(created.prepared).toEqual([])
+  const current = { ...person, links: [crm] }
+  const absorbed = fake({ matches: [current], internal: [staff.id] })
+  expect(
+    await registerPerson(absorbed.context, registrationOf({ links: [crm, staff] }), "key"),
+  ).toBe("person_internal_email")
+  expect(absorbed.saved).toEqual([])
+  // 社外のメールアドレスは通し、新しく持たせるものだけを保存と同じバッチで確かめる。
+  const allowed = fake({ matches: [current], internal: [staff.id] })
+  expect(
+    await registerPerson(allowed.context, registrationOf({ links: [crm, mail] }), "key"),
+  ).toEqual({ id: person.id, revision: 2, outcome: "updated" })
+  expect(allowed.checked).toEqual([[mail.id]])
+  expect(allowed.guarded).toEqual([[mail.id]])
+  // 足すものが無い登録は版を足さないので確かめない。
+  const unchanged = fake({ matches: [{ ...person, links: [mail] }], internal: [mail.id] })
+  expect(await registerPerson(unchanged.context, registrationOf(), "key")).toMatchObject({
+    outcome: "unchanged",
+  })
+  expect(unchanged.checked).toEqual([])
+  // 読んだ後に社内の人のものになれば、同じバッチの確かめが拒否する。
+  const raced = fake()
+  raced.context.people.save = async () => "reference_unavailable" as never
+  expect(await registerPerson(raced.context, registrationOf(), "key")).toBe("person_internal_email")
 })

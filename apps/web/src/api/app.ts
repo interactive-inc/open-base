@@ -291,22 +291,23 @@ import * as route294 from "@/routes/work.plans.reports"
 import * as route293 from "@/routes/work.plans.reports.$report"
 import * as route296 from "@/routes/work.projects"
 import * as route295 from "@/routes/work.projects.$record"
-import * as route298 from "@/routes/work.routines.definitions"
-import * as route297 from "@/routes/work.routines.definitions.$slug"
-import * as route300 from "@/routes/work.routines.runs"
-import * as route299 from "@/routes/work.routines.runs.$run"
-import * as route312 from "@/routes/work.tasks"
-import * as route311 from "@/routes/work.tasks.$task"
-import * as route301 from "@/routes/work.tasks.$task.accept"
-import * as route302 from "@/routes/work.tasks.$task.approve"
-import * as route303 from "@/routes/work.tasks.$task.cancel"
-import * as route304 from "@/routes/work.tasks.$task.evidence.$attachmentId"
-import * as route307 from "@/routes/work.tasks.$task.handovers"
-import * as route305 from "@/routes/work.tasks.$task.handovers.accept"
-import * as route306 from "@/routes/work.tasks.$task.handovers.decline"
-import * as route308 from "@/routes/work.tasks.$task.history"
-import * as route309 from "@/routes/work.tasks.$task.results"
-import * as route310 from "@/routes/work.tasks.$task.return"
+import * as route299 from "@/routes/work.routines.definitions"
+import * as route298 from "@/routes/work.routines.definitions.$slug"
+import * as route297 from "@/routes/work.routines.definitions.$slug.replacement"
+import * as route301 from "@/routes/work.routines.runs"
+import * as route300 from "@/routes/work.routines.runs.$run"
+import * as route313 from "@/routes/work.tasks"
+import * as route312 from "@/routes/work.tasks.$task"
+import * as route302 from "@/routes/work.tasks.$task.accept"
+import * as route303 from "@/routes/work.tasks.$task.approve"
+import * as route304 from "@/routes/work.tasks.$task.cancel"
+import * as route305 from "@/routes/work.tasks.$task.evidence.$attachmentId"
+import * as route308 from "@/routes/work.tasks.$task.handovers"
+import * as route306 from "@/routes/work.tasks.$task.handovers.accept"
+import * as route307 from "@/routes/work.tasks.$task.handovers.decline"
+import * as route309 from "@/routes/work.tasks.$task.history"
+import * as route310 from "@/routes/work.tasks.$task.results"
+import * as route311 from "@/routes/work.tasks.$task.return"
 
 const routePart0 = createRouteApp()
   .get("/accounting/budgets", ...route2.GET)
@@ -810,26 +811,27 @@ const routePart34 = createRouteApp()
   .get("/work/projects", ...route296.GET)
   .post("/work/projects", ...route296.POST)
   .delete("/work/projects/:record", ...route295.DELETE)
-  .get("/work/routines/definitions", ...route298.GET)
-  .post("/work/routines/definitions", ...route298.POST)
-  .delete("/work/routines/definitions/:slug", ...route297.DELETE)
-  .get("/work/routines/runs", ...route300.GET)
-  .post("/work/routines/runs", ...route300.POST)
-  .delete("/work/routines/runs/:run", ...route299.DELETE)
-  .get("/work/tasks", ...route312.GET)
-  .post("/work/tasks", ...route312.POST)
-  .get("/work/tasks/:task", ...route311.GET)
-  .delete("/work/tasks/:task", ...route311.DELETE)
-  .post("/work/tasks/:task/accept", ...route301.POST)
-  .post("/work/tasks/:task/approve", ...route302.POST)
-  .post("/work/tasks/:task/cancel", ...route303.POST)
-  .get("/work/tasks/:task/evidence/:attachmentId", ...route304.GET)
-  .post("/work/tasks/:task/handovers", ...route307.POST)
-  .post("/work/tasks/:task/handovers/accept", ...route305.POST)
-  .post("/work/tasks/:task/handovers/decline", ...route306.POST)
-  .get("/work/tasks/:task/history", ...route308.GET)
-  .post("/work/tasks/:task/results", ...route309.POST)
-  .post("/work/tasks/:task/return", ...route310.POST)
+  .get("/work/routines/definitions", ...route299.GET)
+  .post("/work/routines/definitions", ...route299.POST)
+  .delete("/work/routines/definitions/:slug", ...route298.DELETE)
+  .post("/work/routines/definitions/:slug/replacement", ...route297.POST)
+  .get("/work/routines/runs", ...route301.GET)
+  .post("/work/routines/runs", ...route301.POST)
+  .delete("/work/routines/runs/:run", ...route300.DELETE)
+  .get("/work/tasks", ...route313.GET)
+  .post("/work/tasks", ...route313.POST)
+  .get("/work/tasks/:task", ...route312.GET)
+  .delete("/work/tasks/:task", ...route312.DELETE)
+  .post("/work/tasks/:task/accept", ...route302.POST)
+  .post("/work/tasks/:task/approve", ...route303.POST)
+  .post("/work/tasks/:task/cancel", ...route304.POST)
+  .get("/work/tasks/:task/evidence/:attachmentId", ...route305.GET)
+  .post("/work/tasks/:task/handovers", ...route308.POST)
+  .post("/work/tasks/:task/handovers/accept", ...route306.POST)
+  .post("/work/tasks/:task/handovers/decline", ...route307.POST)
+  .get("/work/tasks/:task/history", ...route309.GET)
+  .post("/work/tasks/:task/results", ...route310.POST)
+  .post("/work/tasks/:task/return", ...route311.POST)
 
 export const app = createAppBase()
   .route("/", routePart0)

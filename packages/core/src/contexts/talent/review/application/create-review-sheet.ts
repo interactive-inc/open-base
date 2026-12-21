@@ -9,13 +9,14 @@ import type { ReviewCycleRepository } from "@open-base/core/talent/review/infras
 import type { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 
 type Context = Readonly<{
-  repository: Pick<ReviewSheetRepository, "save">
+  repository: Pick<ReviewSheetRepository, "find" | "save">
   cycles: Pick<ReviewCycleRepository, "find">
-  access: Pick<ReviewAccessAdapter, "prepare">
+  access: Pick<ReviewAccessAdapter, "prepare" | "revealReplay">
   accountId: string
   employeeId: string
   now: () => Date
 }>
+/** 本人のシートを作る。同じ冪等キーの再送は、今もそのシートを読めるときだけ前の結果を返す。 */
 export class CreateReviewSheet {
   constructor(private readonly c: Context) {}
   async run(input: { id: string; cycle_id: string; goals: ReviewGoal[] }, command: ReviewCommand) {
@@ -33,6 +34,9 @@ export class CreateReviewSheet {
       },
       this.c.now().toISOString(),
     )
-    return this.c.repository.save(sheet, 0, command, access.guards)
+    return this.c.repository.save(sheet, 0, command, access.guards, async () => {
+      const read = await this.c.access.revealReplay(await this.c.repository.find(input.id))
+      return read.guards
+    })
   }
 }
