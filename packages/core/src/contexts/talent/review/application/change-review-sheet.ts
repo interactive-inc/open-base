@@ -8,12 +8,15 @@ import { ReviewError } from "@open-base/core/talent/review/domain/errors"
 type Context = Readonly<{
   repository: Pick<ReviewSheetRepository, "find" | "replay" | "save" | "verify" | "guard">
   workflow: Pick<ReviewWorkflowAdapter, "submit" | "decide" | "cancel">
-  access: Pick<ReviewAccessAdapter, "prepare" | "read">
+  access: Pick<ReviewAccessAdapter, "prepare" | "revealReplay">
   accountId: string
   now: () => Date
 }>
 
-/** 業務の状態遷移を検証し、承認時のtransactionをSystemへの接続portへ渡す。 */
+/**
+ * 業務の状態遷移を検証し、承認時のtransactionをSystemへの接続portへ渡す。同じ冪等キーの再送は、呼んだ人が今もシートを
+ * 読めることを確かめてから前の結果を返し、読めなければシートが無いものとして答える。
+ */
 export class ChangeReviewSheet {
   constructor(private readonly c: Context) {}
   async run(id: string, input: ReviewSheetCommandInput, command: ReviewCommand) {
@@ -26,13 +29,15 @@ export class ChangeReviewSheet {
       throw new ReviewError(403, "sheet_owner_required")
     const replay = await this.c.repository.replay(command)
     if (replay !== null) {
-      const read = await this.c.access.read(sheet)
+      const read = await this.c.access.revealReplay(sheet)
       await this.c.repository.verify([
         ...read.guards,
         this.c.repository.guard(sheet.data.id, sheet.data.revision),
       ])
       return replay
     }
+    const reveal = async () =>
+      (await this.c.access.revealReplay(await this.c.repository.find(id))).guards
     if (sheet.data.revision !== input.expected_revision)
       throw new ReviewError(409, "review_revision_conflict")
     const at = this.c.now().toISOString()
@@ -43,6 +48,7 @@ export class ChangeReviewSheet {
           input.expected_revision,
           command,
           access.guards,
+          reveal,
         )
       case "reopen_goals":
         return this.c.repository.save(
@@ -50,6 +56,7 @@ export class ChangeReviewSheet {
           input.expected_revision,
           command,
           access.guards,
+          reveal,
         )
       case "self_evaluate":
         return this.c.repository.save(
@@ -57,6 +64,7 @@ export class ChangeReviewSheet {
           input.expected_revision,
           command,
           access.guards,
+          reveal,
         )
       case "submit_goals":
         return this.c.workflow.submit(sheet, "goals", command, access.guards)

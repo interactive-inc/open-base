@@ -12,7 +12,7 @@ import { PersonRepository } from "@open-base/core/external/person/infrastructure
 
 const factory = createFactory<HonoEnv>()
 
-// @authorization permission - 在籍と社外の人物の参照と変更の権限を検査し、外部リンクの一致だけで人物を探し、氏名やメールアドレスの似方では統合しない
+// @authorization permission - 在籍と社外の人物の参照と変更の権限を検査し、外部リンクの一致だけで人物を探し、氏名やメールアドレスの似方では統合しない。社内の人のメールアドレスでは作らず足さない
 export const POST = factory.createHandlers(
   verifyBearer,
   zValidator("json", personRegistrationSchema),
@@ -25,6 +25,7 @@ export const POST = factory.createHandlers(
       {
         people: new PersonRepository(actor),
         registrations: new PersonRegistrationRepository(actor),
+        staff: actor.staff,
         newId: () => crypto.randomUUID(),
       },
       registration,

@@ -5,3 +5,7 @@
 提出は内容の変更不能な版とSystem案件を同じtransactionで作る。判断はCompanyで現在の資格を再検査し、Systemの判断と評価の状態・履歴を同じtransactionで保存する。管理権限を評価者の資格の代用にしない。
 
 画面は追加しない。HTTP APIとMCPを提供する。変更には期待版、冪等キー、理由を要求し、確定後は変更しない。評価値は運用上の記録であり、給与・処遇の計算や自動決定を行わない。
+
+## 再送
+
+同じ冪等キーの再送は前の結果（シートの中身）を返すので、返す前に呼んだ人が今もそのシートを読めるかを `ReviewAccessAdapter.revealReplay` で確かめ、読めなければ `404 sheet_not_found` で答える。前に送ったときに読めても、閲覧の権限、在籍、判断の資格、委任を失った後の再送には中身を渡さない。シートの作成、目標と自己評価の保存、提出、判断、取消のどの再送も同じで、保存の途中で別の要求が先に書いた場合の再送も含む。確かめた文は前の結果を返すのと同じバッチで流す。試験は `application/change-review-sheet.test.ts`、`infrastructure/adapters/review-access.adapter.test.ts` と `apps/web/src/lib/review/test/review-authorization.integration.d1.test.ts`。

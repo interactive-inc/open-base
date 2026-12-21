@@ -78,3 +78,26 @@ test("同じ冪等キーの再送は記録済みの消去を返し、違う依�
   )
   expect([...replayed.saved, ...erased.saved, ...hidden.saved]).toEqual([])
 })
+
+test("再送と消去済みの答えも、今その問い合わせを見られる人にだけ返す", async () => {
+  const replayed = fake({ replay: record, current: { escalated: true } })
+  expect(await eraseInquiry(replayed.context, command, "key", replayed.preparation)).toBe(
+    "inquiry_not_found",
+  )
+  expect(
+    await eraseInquiry(replayed.context, command, "key", {
+      ...replayed.preparation,
+      canReadEscalated: true,
+    }),
+  ).toEqual(record)
+  const erased = fake({ erased: record, current: { escalated: true } })
+  expect(await eraseInquiry(erased.context, command, "other", erased.preparation)).toBe(
+    "inquiry_not_found",
+  )
+  expect(
+    await eraseInquiry(erased.context, command, "other", {
+      ...erased.preparation,
+      canReadEscalated: true,
+    }),
+  ).toBe("inquiry_erased")
+})

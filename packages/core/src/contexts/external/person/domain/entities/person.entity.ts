@@ -13,6 +13,7 @@ export type PersonFailure =
   | "person_revision_conflict"
   | "invalid_person_transition"
   | "person_registration_limit_exceeded"
+  | "person_internal_email"
 
 /** 別名と外部リンクを省いた版に、前の版の値を引き継ぐ。項目の並びは命令の形にそろえる。 */
 const carry = (command: PersonCommand, previous: PersonCommand | null) =>
@@ -108,5 +109,20 @@ export class PersonEntity {
   /** 別の人物と重ならないかを確かめる外部リンク。前の版が持つ外部リンクは確かめ直さない。 */
   claimedLinks(previous: PersonCommand | null): ExternalLink[] {
     return (this.snapshot.links ?? []).filter((link) => !includesLink(previous?.links ?? [], link))
+  }
+
+  /**
+   * 社内の人のものでないことを確かめるメールアドレス。新しく持たせる種類 `email` の外部リンクの ID で、小文字にそろって
+   * いる。前の版が持つメールアドレスは確かめ直さないので、後から社内の人のものになっても、人物を直すことと外すことはできる。
+   */
+  claimedEmails(previous: PersonCommand | null): string[] {
+    return this.claimedLinks(previous)
+      .filter((link) => link.kind === "email")
+      .map((link) => link.id)
+  }
+
+  /** 社内の人のメールアドレスを持たせる版は、社外の人物として記録しない。 */
+  refuseInternalEmail(internal: boolean): PersonEntity | PersonFailure {
+    return internal ? "person_internal_email" : this
   }
 }

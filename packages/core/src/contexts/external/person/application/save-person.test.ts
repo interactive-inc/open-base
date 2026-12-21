@@ -29,8 +29,10 @@ function people(state: {
   latest?: PersonCommand
   replay?: { snapshot: PersonCommand; revision: number }
   holders?: PersonCommand[]
+  internal?: string[]
 }) {
   const saved: PersonEntity[] = []
+  const guarded: string[][] = []
   const context = {
     people: {
       load: async () => ({ replay: state.replay ?? null, latest: state.latest ?? null }),
@@ -40,8 +42,16 @@ function people(state: {
         return { id: entity.snapshot.id, revision: entity.snapshot.expected_revision + 1 }
       },
     },
+    staff: {
+      includesAny: async (emails: readonly string[]) =>
+        emails.some((email) => state.internal?.includes(email)),
+      requireNone: (emails: readonly string[]) => {
+        guarded.push([...emails])
+        return {} as D1PreparedStatement
+      },
+    },
   }
-  return { context, saved }
+  return { context, saved, guarded }
 }
 
 test("人物の版を足し、再送は保存済みの版を返し、内容が違えば拒否する", async () => {
@@ -103,4 +113,36 @@ test("別の人物の最新の版が持つ外部リンクは持てず、省い�
   const own = people({ latest: { ...person, aliases: ["A. Example"], links: [mail] } })
   await savePerson(own.context, { ...person, expected_revision: 1, kana: "Arekkusu" }, "key")
   expect(own.saved[0]?.snapshot).toMatchObject({ aliases: ["A. Example"], links: [mail] })
+})
+
+test("新しく持たせるメールアドレスが社内の人のものなら拒否し、通すときは保存と同じバッチでも確かめる", async () => {
+  const staff = { kind: "email", id: "staff@example.com" }
+  const crm = { kind: "crm-contact", id: "C-1" }
+  const refused = people({ internal: ["staff@example.com"] })
+  expect(await savePerson(refused.context, { ...person, links: [staff] }, "key")).toBe(
+    "person_internal_email",
+  )
+  expect(refused.saved).toEqual([])
+  const allowed = people({ internal: ["staff@example.com"] })
+  const outside = { kind: "email", id: "you@example.com" }
+  expect(await savePerson(allowed.context, { ...person, links: [outside, crm] }, "key")).toEqual({
+    id: person.id,
+    revision: 1,
+  })
+  expect(allowed.guarded).toEqual([["you@example.com"]])
+  // メールアドレスを持たせない版は確かめない。前の版が持つメールアドレスも確かめ直さない。
+  const plain = people({ internal: ["staff@example.com"] })
+  await savePerson(plain.context, { ...person, links: [crm] }, "key")
+  expect(plain.guarded).toEqual([])
+  const held = people({ latest: { ...person, links: [staff] }, internal: ["staff@example.com"] })
+  expect(
+    await savePerson(held.context, { ...person, expected_revision: 1, status: "inactive" }, "key"),
+  ).toEqual({ id: person.id, revision: 2 })
+  expect(held.guarded).toEqual([])
+  // 読んだ後に社内の人のものになれば、同じバッチの確かめが拒否する。
+  const raced = people({})
+  raced.context.people.save = async () => "reference_unavailable" as never
+  expect(await savePerson(raced.context, { ...person, links: [outside] }, "key")).toBe(
+    "person_internal_email",
+  )
 })
