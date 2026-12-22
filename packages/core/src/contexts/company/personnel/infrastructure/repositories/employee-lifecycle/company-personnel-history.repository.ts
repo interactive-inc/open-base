@@ -1,6 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { personnelActions } from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
 import { sql } from "drizzle-orm"
 import { CompanyPersonnelEventEntity } from "@open-base/core/company/personnel/domain/entities/company-personnel-event.entity"
 import {
@@ -85,16 +84,16 @@ export class CompanyPersonnelHistoryRepository {
           .parse(
             await toD1Statement(
               this.c.env.DB,
-              sql`SELECT COALESCE(MAX(rowid), 0) AS anchor FROM ${personnelActions}`,
+              sql`SELECT COALESCE(MAX(rowid), 0) AS anchor FROM company_personnel_actions`,
             ).first<number>("anchor"),
           )
       const rows = await toD1Statement(
         this.c.env.DB,
         sql`
         SELECT action.*, action.rowid AS sequence,
-          (SELECT correction.id FROM ${personnelActions} correction
+          (SELECT correction.id FROM company_personnel_actions correction
            WHERE correction.corrects_action_id = action.id AND correction.rowid <= ${anchor}) AS corrected_by_action_id
-        FROM ${personnelActions} action
+        FROM company_personnel_actions action
         WHERE action.rowid <= ${anchor} AND (${cursor?.before ?? null} IS NULL OR action.rowid < ${cursor?.before ?? null})
           AND (${input.employeeId} IS NULL OR action.employee_id = ${input.employeeId})
           AND (${input.id} IS NULL OR action.id = ${input.id})

@@ -1,7 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { personnelActions } from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
 
 export type RegisteredEmployeeByOperation = Readonly<{
   kind: string
@@ -27,7 +26,7 @@ export class FindRegisteredEmployeeByOperationAdapter {
                 json_extract(employee.attributes_json, '$.employeeCode') AS employee_code,
                 json_extract(person.attributes_json, '$.officialName') AS official_name,
                 link.account_id
-           FROM ${personnelActions} AS action
+           FROM company_personnel_actions AS action
            JOIN company_resource_revisions AS employee ON employee.resource_type = 'employee'
              AND employee.resource_id = action.employee_id
              AND employee.command_id = 'initial-workforce:' || action.id

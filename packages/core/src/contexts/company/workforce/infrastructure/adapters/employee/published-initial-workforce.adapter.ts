@@ -36,7 +36,9 @@ type Props = Readonly<{
 }>
 
 export type PublishedInitialWorkforce = Readonly<{
-  /** 公開 resource と、人、従業員、Account との対応の投影。発令の行より前に置く。 */
+  /** 公開した変更。Account との対応を渡した呼び出し側が、その投影を準備するために使う。 */
+  change: CompanyChangeValue
+  /** 公開 resource と、人と従業員の投影。発令の行より前に置く。 */
   identityStatements: ReadonlyArray<D1PreparedStatement>
   /** 雇用の投影。発令の行の後、雇用を参照する期間の書込みより前に置く。 */
   employmentStatements: ReadonlyArray<D1PreparedStatement>
@@ -74,7 +76,7 @@ export class PublishedInitialWorkforceAdapter {
     if (identity instanceof Error) return identity
     const employment = change.resources.find((resource) => resource.type === "employment")
     if (employment === undefined) return new Error("initial employment resource is missing")
-    const employmentStatements = await new OpenCompanyEmploymentResourceProjection(this.c).prepare({
+    const employmentProjection = await new OpenCompanyEmploymentResourceProjection(this.c).prepare({
       resource: employment,
       stagedHistory: [employment],
       change,
@@ -82,11 +84,12 @@ export class PublishedInitialWorkforceAdapter {
       revisionOffset: 0,
       recordedBy: { actionId: props.actionId, businessDate: props.businessDate },
     })
-    if (employmentStatements instanceof Error) return employmentStatements
+    if (employmentProjection instanceof Error) return employmentProjection
 
     return {
+      change,
       identityStatements: [...journal.statements, ...identity],
-      employmentStatements,
+      employmentStatements: employmentProjection.statements,
       commitStatements: [
         toD1Statement(
           this.c.env.DB,

@@ -11,13 +11,10 @@ import { personnelPeriodStatements } from "@open-base/core/company/personnel/inf
 import { createCompanySystemAuditEvent } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/lib/create-company-system-audit-event"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { assignmentChanges } from "@open-base/core/database/statements/company/organization/assignment-changes"
+import { lifecycleChanges } from "@open-base/core/database/statements/company/employment/lifecycle-changes"
 import { stableLifecycleJson } from "@open-base/core/company/personnel/lib/lifecycle-json"
 import { sql } from "drizzle-orm"
-import {
-  employeeLifecycleRevisions,
-  personnelActions,
-  lifecycleOutbox,
-} from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
+import { lifecycleOutbox } from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
 
@@ -211,14 +208,18 @@ function buildPersonnelActionStatements(
   statements.push(
     toD1Statement(
       db,
-      sql`INSERT OR IGNORE INTO ${employeeLifecycleRevisions}
-           (employee_id, revision, updated_at) VALUES (${props.action.employeeId}, 0, ${props.action.recordedAt})`,
+      lifecycleChanges.ensureRevision({
+        employeeId: props.action.employeeId,
+        updatedAt: props.action.recordedAt,
+      }),
     ),
     toD1Statement(
       db,
-      sql`UPDATE ${employeeLifecycleRevisions}
-         SET revision = revision + 1, updated_at = ${props.action.recordedAt}
-         WHERE employee_id = ${props.action.employeeId} AND revision = ${props.revisions.employeeRevision}`,
+      lifecycleChanges.advanceRevision({
+        employeeId: props.action.employeeId,
+        updatedAt: props.action.recordedAt,
+        expectedRevision: props.revisions.employeeRevision,
+      }),
     ),
     abortWhenPreviousStatementChangedNoRows(db),
   )
@@ -226,11 +227,21 @@ function buildPersonnelActionStatements(
   statements.push(
     toD1Statement(
       db,
-      sql`INSERT INTO ${personnelActions}
-           (id, employee_id, kind, event_on, recorded_at, recorded_by_account_id,
-            requested_by_employee_id, source_type, source_application_id,
-            corrects_action_id, operation_id, payload_fingerprint, summary_json)
-         VALUES (${props.action.id}, ${props.action.employeeId}, ${props.action.kind}, ${props.action.eventOn}, ${props.action.recordedAt}, ${props.action.recordedByAccountId}, ${props.action.requestedByEmployeeId}, ${props.action.sourceType}, ${props.action.sourceApplicationId}, ${props.action.correctsActionId}, ${props.action.operationId}, ${props.action.payloadFingerprint}, ${stableLifecycleJson(props.action.summary)})`,
+      lifecycleChanges.recordAction({
+        actionId: props.action.id,
+        employeeId: props.action.employeeId,
+        kind: props.action.kind,
+        eventOn: props.action.eventOn,
+        recordedAt: props.action.recordedAt,
+        recordedByAccountId: props.action.recordedByAccountId,
+        requestedByEmployeeId: props.action.requestedByEmployeeId,
+        sourceType: props.action.sourceType,
+        sourceApplicationId: props.action.sourceApplicationId,
+        correctsActionId: props.action.correctsActionId,
+        operationId: props.action.operationId,
+        payloadFingerprint: props.action.payloadFingerprint,
+        summaryJson: stableLifecycleJson(props.action.summary),
+      }),
     ),
     abortWhenPreviousStatementChangedNoRows(db),
     // 訂正では元の発令を戻し終えてから新しい雇用を開く。同じ従業員の有効な雇用を並べない。

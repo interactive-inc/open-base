@@ -3,6 +3,7 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 import { workforceChanges } from "@open-base/core/database/statements/company/workforce/workforce-changes"
 import { OpenPublishedInitialWorkforce } from "@open-base/core/company/workforce/interface/operations/open-published-initial-workforce"
+import { OpenCompanyAccountResourceProjection } from "@open-base/core/company/profile/interface/operations/open-company-account-resource-projection"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import { OpenCompanyEmploymentResourceHistory } from "@open-base/core/company/employment/interface/operations/open-company-employment-resource-history"
 import type { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
@@ -122,8 +123,15 @@ export class CompanyEmploymentJournalAdapter {
             return new CompanyUnexpectedError("公開Companyの初期記録を準備できません", {
               cause: published,
             })
+          const accounts = new OpenCompanyAccountResourceProjection(this.c).prepare(
+            published.change,
+          )
+          if (accounts instanceof Error)
+            return new CompanyUnexpectedError("Accountとの対応を準備できません", {
+              cause: accounts,
+            })
           return {
-            identityStatements: published.identityStatements,
+            identityStatements: [...published.identityStatements, ...accounts],
             openingEmploymentStatements: published.employmentStatements,
             projectedEmploymentIds: [period.employmentId],
             statements: published.commitStatements,

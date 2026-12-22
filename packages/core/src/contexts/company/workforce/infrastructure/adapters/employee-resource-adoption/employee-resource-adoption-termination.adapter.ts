@@ -2,7 +2,7 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 import { employmentChanges } from "@open-base/core/database/statements/company/employment/employment-changes"
-import { lifecycleChanges } from "@open-base/core/database/statements/company/personnel/lifecycle-changes"
+import { lifecycleChanges } from "@open-base/core/database/statements/company/employment/lifecycle-changes"
 
 /** 確認済みの初期期間の補正を、人事発令と新しい期間版として接続と同時に保存する。 */
 export class EmployeeResourceAdoptionTerminationAdapter {

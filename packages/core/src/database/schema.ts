@@ -226,6 +226,8 @@ import {
   personnelActions,
   employeeStatusPeriodVersions,
   employeeLifecycleRevisions,
+} from "@open-base/core/database/schema/company/employment/employee-lifecycle"
+import {
   personnelActionRequests,
   lifecycleOutbox,
 } from "@open-base/core/database/schema/company/personnel/employee-lifecycle"

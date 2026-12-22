@@ -1,4 +1,4 @@
-import { personnelActionKindSchema } from "@open-base/core/company/personnel/lib/lifecycle-types"
+import { personnelActionKindSchema } from "@open-base/core/company/employment/lib/personnel-action-kind"
 import { personnelActionSummarySchema } from "@open-base/core/company/personnel/lib/personnel-action-summary"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { CompanyValidationError } from "@open-base/core/company/kernel/domain/errors"

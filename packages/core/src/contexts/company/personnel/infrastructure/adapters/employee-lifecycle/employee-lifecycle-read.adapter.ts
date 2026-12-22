@@ -1,6 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { employeeLifecycleRevisions } from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
 import { sql } from "drizzle-orm"
 import { CompanyEmploymentStateSql } from "@open-base/core/company/employment/interface/queries/company-employment-state-sql"
 import {
@@ -85,7 +84,7 @@ export class EmployeeLifecycleReadAdapter {
                       COALESCE((SELECT revision FROM company_organization_lifecycle_states WHERE id = 1), 0)
                         AS organization_revision
                FROM current_employees AS employee
-               LEFT JOIN ${employeeLifecycleRevisions} AS revision
+               LEFT JOIN company_employee_lifecycle_revisions AS revision
                  ON revision.employee_id = employee.id
                WHERE employee.id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
         ).all<EmployeeRow>(),

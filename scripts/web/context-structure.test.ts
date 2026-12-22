@@ -13,18 +13,6 @@ const parse = (file: string) =>
     true,
   )
 
-test("全業務のドメインをエンティティ、値、サービスと所有者のエラー定義に限定する", () => {
-  const domain = files.filter((file) => file.includes("/domain/"))
-  expect(domain.length).toBeGreaterThan(0)
-  expect(
-    domain.filter(
-      (file) =>
-        !/\/domain\/(?:entities\/|values\/|services\/|errors\.ts$)/.test(file) ||
-        /\.(?:definition|schema|policy|catalog)(?:\.test)?\.ts$/.test(file),
-    ),
-  ).toEqual([])
-})
-
 test("公開操作と照会はクラスで実装し、補助関数を混在させない", () => {
   const entries = files.filter(
     (file) =>

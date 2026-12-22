@@ -3,7 +3,7 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { employees } from "@open-base/core/database/schema/company/workforce/employee"
 import { companyWorkforceResourceBindings } from "@open-base/core/database/schema/company/workforce/resource-bindings"
 import { sql } from "drizzle-orm"
-import { profileChanges } from "@open-base/core/database/statements/company/profile/profile-changes"
+import { workforceChanges } from "@open-base/core/database/statements/company/workforce/workforce-changes"
 import { OpenCompanyEmploymentResourceProjection } from "@open-base/core/company/employment/interface/operations/open-company-employment-resource-projection"
 import { isCanonicalEmployeeText } from "@open-base/core/company/kernel/lib/employee-text"
 import type { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
@@ -12,7 +12,12 @@ import { CompanyResourceValidationError } from "@open-base/core/company/kernel/d
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
-/** 公開Company resourceと業務の人・雇用を、同じcommandのtransactionへ接続する。 */
+/**
+ * 公開Company resourceと業務の人・雇用を、同じcommandのtransactionへ接続する。
+ *
+ * Accountとの対応と表示名はProfileが所有する。人かAccountとの対応を含む変更では、呼び出し側が
+ * OpenCompanyAccountResourceProjection の文をこの投影の後に置く。
+ */
 export class CompanyWorkforceResourceProjectionAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
@@ -67,7 +72,22 @@ export class CompanyWorkforceResourceProjectionAdapter {
             : { actionId: recordedBy.actionId, businessDate: recordedBy.businessDate },
       })
       if (prepared instanceof Error) return prepared
-      statements.push(...prepared)
+      statements.push(...prepared.statements)
+      // 人事発令は公開履歴を書いた後に同じbindingを自分で進める。版を参照するので先には書けない。
+      if (recordedBy === undefined)
+        statements.push(
+          toD1Statement(
+            this.c.env.DB,
+            workforceChanges.bindEmployment({
+              resourceId: resource.id,
+              organizationId: resource.organizationId,
+              employeeId,
+              resourceRevision: resource.revision,
+              lifecycleRevision: prepared.lifecycleRevision,
+              lastActionId: prepared.actionId,
+            }),
+          ),
+        )
       revisions.set(employeeId, (revisions.get(employeeId) ?? 0) + 1)
     }
     for (const employeeId of revisions.keys()) {
@@ -84,7 +104,7 @@ export class CompanyWorkforceResourceProjectionAdapter {
   }
 
   /**
-   * 人、従業員、Accountとの対応だけを投影する。雇用の投影の前に発令の行を挟む呼び出し側が使う。
+   * 人と従業員だけを投影する。雇用の投影の前に発令の行を挟む呼び出し側が使う。
    * 新しい従業員の binding は改訂番号 0 で作る。
    */
   async prepareIdentity(
@@ -135,57 +155,6 @@ export class CompanyWorkforceResourceProjectionAdapter {
       if (prepared instanceof Error) return prepared
       statements.push(...prepared)
     }
-    // 対応は従業員を参照するため、従業員の投影の後に置く。
-    const linkStatements = this.accountEmployeeLinkStatements(change)
-    if (linkStatements instanceof Error) return linkStatements
-    statements.push(...linkStatements)
-    return statements
-  }
-
-  /**
-   * 公開したAccountと従業員の対応を、既存業務が読む対応表へ投影する。
-   *
-   * 対応表は更新と削除を拒否するので挿入だけを行う。同じ対が既にあれば何もせず、Accountか従業員が
-   * 別の相手と対応済みなら、推測で上書きせずbatch全体を中断する。終了と取消は対応表へ反映しない。
-   */
-  private accountEmployeeLinkStatements(
-    change: CompanyChangeValue,
-  ): ReadonlyArray<D1PreparedStatement> | Error {
-    const statements: D1PreparedStatement[] = []
-    const finalLinks = new Map<string, ResourceRevisionValue>()
-    for (const resource of change.resources) {
-      if (resource.type === "account-employee-link") finalLinks.set(resource.id, resource)
-    }
-    for (const resource of finalLinks.values()) {
-      if (resource.organizationId !== COMPANY_DEFAULT_ORGANIZATION_ID)
-        return new CompanyResourceValidationError("invalid_resource")
-      const accountId = resource.readText("accountId")
-      const employeeId = resource.readText("employeeId")
-      if (accountId === null || employeeId === null)
-        return new CompanyResourceValidationError("invalid_resource")
-      // 終了・取消済みの既存の対応は保全し、新しい対応は保存時点でも未削除のAccountだけに作る。
-      const historical = resource.state === "void" || resource.effectiveTo !== null
-      statements.push(
-        toD1Statement(
-          this.c.env.DB,
-          sql`SELECT CASE WHEN EXISTS (
-          SELECT 1 FROM system_accounts WHERE id = ${accountId} AND closed_at IS NULL
-        ) OR (${Number(historical)} = 1 AND EXISTS (
-          SELECT 1 FROM company_account_employee_links WHERE account_id = ${accountId} AND employee_id = ${employeeId}
-        )) THEN 1 ELSE json_extract('{}', 'company account link account is closed') END AS ok`,
-        ),
-      )
-      if (historical) continue
-      statements.push(
-        toD1Statement(this.c.env.DB, profileChanges.linkEmployee({ accountId, employeeId })),
-        toD1Statement(
-          this.c.env.DB,
-          sql`SELECT CASE WHEN EXISTS (
-          SELECT 1 FROM company_account_employee_links WHERE account_id = ${accountId} AND employee_id = ${employeeId})
-          THEN 1 ELSE json_extract('', '$') END AS ok`,
-        ),
-      )
-    }
     return statements
   }
 
@@ -229,15 +198,6 @@ export class CompanyWorkforceResourceProjectionAdapter {
         WHERE binding.resource_type = 'employee' AND binding.organization_id = ${resource.organizationId}
           AND json_extract(employee.attributes_json, '$.personId') = ${resource.id}
       )`,
-      ),
-      toD1Statement(
-        this.c.env.DB,
-        profileChanges.renameAccountProfile({
-          displayName: resource.readText("officialName"),
-          updatedAt: recordedAt,
-          organizationId: resource.organizationId,
-          personId: resource.id,
-        }),
       ),
     ]
   }

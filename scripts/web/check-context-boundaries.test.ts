@@ -1,7 +1,8 @@
 import { inspectImports, inspectWebSourceAlias } from "./check-context-boundaries"
 import { checkApiCompositionRoutes } from "./check-api-composition-routes"
 import { toCoreSourceSpecifier } from "./core-specifier"
-import { domains } from "./ownership"
+import { inspectDependencies } from "./check-domain-boundaries"
+import { domains, owners } from "./ownership"
 import corePackage from "../../packages/core/package.json"
 import { inspectSystemSource } from "./check-system-context-boundary"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
@@ -47,9 +48,7 @@ test("webとscriptsはwebのsrcに無い別名でcoreを参照できない", () 
 test("package名で書いた参照にもcore内の別名と同じ境界を適用する", () => {
   const journal = "company/revision/interface/operations/open-company-resource-journal"
   for (const specifier of ["@/contexts/" + journal, "@open-base/core/" + journal]) {
-    expect(
-      inspectImports("x.ts", `import "${specifier}"`, "company/personnel", false),
-    ).toContainEqual({
+    expect(inspectImports("x.ts", `import "${specifier}"`, "company/personnel")).toContainEqual({
       file: "x.ts",
       reason: "台帳への書き込みは業務の検証を通してください: " + specifier,
     })
@@ -58,38 +57,38 @@ test("package名で書いた参照にもcore内の別名と同じ境界を適用
   const internal = "company/workforce/infrastructure/repositories/employee.repository"
   for (const specifier of ["@/contexts/" + internal, "@open-base/core/" + internal]) {
     expect(
-      inspectImports("x.ts", `import "${specifier}"`, "talent/review", false).map(
-        ({ reason }) => reason,
-      ),
+      inspectImports("x.ts", `import "${specifier}"`, "talent/review").map(({ reason }) => reason),
     ).toEqual(["会社の内部実装への依存: " + specifier])
   }
 
-  expect(inspectImports("x.ts", 'import "@open-base/core/database/schema"', "api", false)).toEqual(
-    [],
-  )
+  expect(inspectImports("x.ts", 'import "@open-base/core/database/schema"', "api")).toEqual([])
   for (const specifier of ["@/database/schema", "@open-base/core/database/schema"]) {
-    expect(inspectImports("x.ts", `import "${specifier}"`, "work/task", false)).toEqual([
+    expect(inspectImports("x.ts", `import "${specifier}"`, "work/task")).toEqual([
       { file: "x.ts", reason: "所有元の公開操作を使ってください: " + specifier },
     ])
   }
-  expect(inspectImports("x.ts", 'import "@/database/schema"', "api", false)).toHaveLength(1)
+  expect(inspectImports("x.ts", 'import "@/database/schema"', "api")).toHaveLength(1)
 })
 
-test("Systemはpackage名で書いても下位コンテキストと全体schemaへ依存できない", () => {
+test("Systemのwebはpackage名で書いても下位コンテキスト、全体schema、実行環境へ依存できない", () => {
   const reasons = (specifier: string) =>
-    inspectSystemSource("src/lib/system/example.ts", `import "${specifier}"`).map(
+    inspectImports("src/lib/system/example.ts", `import "${specifier}"`, "system").map(
       ({ reason }) => reason,
     )
 
   expect(reasons("@open-base/core/system/identity/interface/operations/read")).toEqual([])
   expect(reasons("@open-base/core/database/schema/system/identity/user")).toEqual([])
   expect(reasons("@open-base/core/lib/errors")).toEqual([])
-  expect(reasons("@open-base/core/company/workforce/interface/queries/directory")).toContain(
-    "System から下位コンテキストへ依存しています: @open-base/core/company/workforce/interface/queries/directory",
-  )
-  expect(reasons("@open-base/core/database/schema")).toEqual([
-    "System から API root へ依存しています: @open-base/core/database/schema",
+  for (const specifier of [
+    "@open-base/core/company/workforce/interface/queries/directory",
+    "@open-base/core/database/schema",
+    "@open-base/core/database/schema/company/workforce/employee",
+    "@/bindings",
+    "@/api/app",
+    "@/routes/company.employees",
+    "./example",
   ])
+    expect(reasons(specifier), specifier).toHaveLength(1)
 })
 
 test("境界の検査が使う分類の一覧はcoreのexportsと一致する", () => {
@@ -100,13 +99,10 @@ test("境界の検査が使う分類の一覧はcoreのexportsと一致する", 
 })
 
 test("Systemはどの業務の分類にもpackage名で依存できない", () => {
-  for (const area of domains.filter((name) => name !== "system")) {
-    const specifier = `@open-base/core/${area}/example/interface/queries/read`
-    expect(
-      inspectSystemSource("src/lib/system/example.ts", `import "${specifier}"`).map(
-        ({ reason }) => reason,
-      ),
-    ).toContain(`System から下位コンテキストへ依存しています: ${specifier}`)
+  for (const owner of owners.filter((name) => !name.startsWith("system/"))) {
+    const source = `import "@open-base/core/${owner}/interface/queries/read"`
+    expect(inspectDependencies("system/identity/application/example.ts", source)).toHaveLength(1)
+    expect(inspectImports("src/lib/system/example.ts", source, "system")).toHaveLength(1)
   }
 })
 
@@ -203,6 +199,6 @@ test("Systemのpackage名による参照は製品の識別子として扱わず�
 test("Companyの公開済みの語彙だけをHTTP合成に許可する", () => {
   const shared = 'import "@open-base/core/company/kernel/lib/workforce-id"'
   const internal = 'import "@open-base/core/company/kernel/lib/workforce-id-private"'
-  expect(inspectImports("x.ts", shared, "api", false)).toEqual([])
-  expect(inspectImports("x.ts", internal, "api", false)).toHaveLength(1)
+  expect(inspectImports("x.ts", shared, "api")).toEqual([])
+  expect(inspectImports("x.ts", internal, "api")).toHaveLength(1)
 })

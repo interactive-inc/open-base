@@ -4,7 +4,8 @@ import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
-import { InitialEmploymentActionAdapter } from "@open-base/core/company/employment/infrastructure/adapters/employee/initial-employment-action.adapter"
+import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
+import { lifecycleChanges } from "@open-base/core/database/statements/company/employment/lifecycle-changes"
 import { PublishedInitialWorkforceAdapter } from "@open-base/core/company/workforce/infrastructure/adapters/employee/published-initial-workforce.adapter"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { COMPANY_TEST_MIGRATIONS_DIR } from "@/lib/company/test/migrations-directory.test-support"
@@ -60,21 +61,39 @@ async function rows(database: D1Database) {
 
 async function published() {
   const database = await createLocalD1Database({ schema: schemaSql })
-  const action = await new InitialEmploymentActionAdapter(createContext(database)).prepare(item)
-  if (action instanceof Error) throw action
+  const actionId = "f3b1c5a7-2d4e-4f60-8a9b-1c2d3e4f5a6b"
+  const recordedAt = Math.floor(item.occurredAt.getTime() / 1000)
   const workforce = await new PublishedInitialWorkforceAdapter(createContext(database)).prepare({
     ...item,
     commandId: `initial-workforce:${item.operationId}`,
     recordedAt: item.occurredAt.getTime(),
     expectedOrganizationRevision: 0,
-    actionId: action.actionId,
+    actionId,
     businessDate: "2026-08-01",
     lifecycleRevision: 0,
   })
   if (workforce instanceof Error) throw workforce
   await database.batch([
     ...workforce.identityStatements,
-    ...action.statements,
+    toD1Statement(
+      database,
+      lifecycleChanges.recordBootstrapAction({
+        actionId,
+        employeeId: item.employeeId,
+        eventOn: item.effectiveOn,
+        recordedAt,
+        recordedByAccountId: item.actorAccountId,
+        payloadFingerprint: "0".repeat(64),
+        summaryJson: "{}",
+      }),
+    ),
+    toD1Statement(
+      database,
+      lifecycleChanges.initializeBootstrapRevision({
+        employeeId: item.employeeId,
+        updatedAt: recordedAt,
+      }),
+    ),
     ...workforce.employmentStatements,
     ...workforce.commitStatements,
   ])
@@ -84,13 +103,4 @@ async function published() {
 // 置き換え前の、表を先に書く経路と同じ行を書くことを確かめてから、その行を固定した。
 test("公開 resource を正本とする初回雇用が書く行を固定する", async () => {
   expect((await published()).rows).toMatchSnapshot()
-}, 30_000)
-
-test("同じ従業員の 2 回目の初回雇用は、発令を重ねず全体を中断する", async () => {
-  const { database, rows: first } = await published()
-  const action = await new InitialEmploymentActionAdapter(createContext(database)).prepare(item)
-  if (action instanceof Error) throw action
-
-  await expect(database.batch([...action.statements])).rejects.toThrow()
-  expect(await rows(database)).toEqual(first)
 }, 30_000)

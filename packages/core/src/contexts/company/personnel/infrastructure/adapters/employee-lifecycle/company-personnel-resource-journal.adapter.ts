@@ -155,8 +155,8 @@ export class CompanyPersonnelResourceJournalAdapter {
             resource.effectiveTo === null &&
             resource.readText("status") !== "TERMINATED"
           )
-            openingEmploymentStatements.push(...projection)
-          else closing.push(...projection)
+            openingEmploymentStatements.push(...projection.statements)
+          else closing.push(...projection.statements)
         }
         // 雇用を閉じる投影は、子の期間を閉じた後、会社版を確定する前に置く。確定時の検査は
         // 配属が雇用期間に収まることを照合する。

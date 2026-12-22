@@ -2,8 +2,7 @@ import { type LifecycleVersionMutation } from "@open-base/core/company/kernel/do
 import { type PersonnelActionProjection } from "@open-base/core/company/personnel/domain/services/project-personnel-action.service"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { employmentChanges } from "@open-base/core/database/statements/company/employment/employment-changes"
-import { sql } from "drizzle-orm"
-import { employeeStatusPeriodVersions } from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
+import { lifecycleChanges } from "@open-base/core/database/statements/company/employment/lifecycle-changes"
 import { assignmentChanges } from "@open-base/core/database/statements/company/organization/assignment-changes"
 import { workforceResponsibilityType } from "@open-base/core/company/workforce/lib/workforce-responsibility-type"
 
@@ -86,10 +85,18 @@ function mutationStatements(
       return [
         toD1Statement(
           db,
-          sql`INSERT INTO ${employeeStatusPeriodVersions}
-             (period_id, revision, employment_period_id, employee_id, status,
-              starts_on, ends_on, is_void, recorded_by_action_id, recorded_at)
-             VALUES (${period.periodId}, ${period.revision}, ${period.employmentPeriodId}, ${period.employeeId}, ${period.status}, ${period.startsOn}, ${period.endsOn}, ${period.isVoid ? 1 : 0}, ${period.recordedByActionId}, ${period.recordedAt})`,
+          lifecycleChanges.appendEmployeeStatus({
+            periodId: period.periodId,
+            revision: period.revision,
+            employmentPeriodId: period.employmentPeriodId,
+            employeeId: period.employeeId,
+            status: period.status,
+            startsOn: period.startsOn,
+            endsOn: period.endsOn,
+            isVoid: period.isVoid ? 1 : 0,
+            recordedByActionId: period.recordedByActionId,
+            recordedAt: period.recordedAt,
+          }),
         ),
         toD1Statement(
           db,

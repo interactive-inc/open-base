@@ -1,9 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import {
-  employeeLifecycleRevisions,
-  personnelActions,
-} from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
 import { sql } from "drizzle-orm"
 import {
   CompanyPersonnelEventEntity,
@@ -41,7 +37,7 @@ export type CompanyEmploymentEffectSnapshot = Readonly<{
 const selectEvent = sql`SELECT action.rowid AS sequence, action.id, action.employee_id, action.kind,
  action.event_on, action.recorded_at, action.payload_fingerprint, action.corrects_action_id, action.summary_json,
  (SELECT correction.id FROM company_personnel_actions correction WHERE correction.corrects_action_id = action.id) AS corrected_by_action_id
- FROM ${personnelActions} action`
+ FROM company_personnel_actions action`
 
 /** 追記済み人事発令を読み、雇用効果の保存直前に同じ履歴版を照合する。 */
 export class CompanyPersonnelEventRepository {
@@ -101,7 +97,7 @@ export class CompanyPersonnelEventRepository {
     try {
       const employeeRevision = await toD1Statement(
         this.c.env.DB,
-        sql`SELECT revision FROM ${employeeLifecycleRevisions} WHERE employee_id = ${event.employeeId}`,
+        sql`SELECT revision FROM company_employee_lifecycle_revisions WHERE employee_id = ${event.employeeId}`,
       ).first<number>("revision")
       if (employeeRevision === null) return this.unavailable()
       const effect = event.employmentEffect()
@@ -158,9 +154,9 @@ export class CompanyPersonnelEventRepository {
     return toD1Statement(
       this.c.env.DB,
       sql`SELECT CASE WHEN EXISTS (
-      SELECT 1 FROM ${personnelActions} action JOIN ${employeeLifecycleRevisions} employee ON employee.employee_id = action.employee_id
+      SELECT 1 FROM company_personnel_actions action JOIN company_employee_lifecycle_revisions employee ON employee.employee_id = action.employee_id
       WHERE action.id = ${snapshot.event.id} AND action.employee_id = ${snapshot.event.employeeId} AND action.payload_fingerprint = ${snapshot.event.fingerprint} AND employee.revision = ${snapshot.employeeRevision}
-        AND (SELECT correction.id FROM ${personnelActions} correction WHERE correction.corrects_action_id = action.id) IS ${snapshot.event.correctedByActionId}
+        AND (SELECT correction.id FROM company_personnel_actions correction WHERE correction.corrects_action_id = action.id) IS ${snapshot.event.correctedByActionId}
         AND (${snapshot.period?.period_id ?? null} IS NULL OR (SELECT max(revision) FROM company_employment_period_versions WHERE period_id = ${snapshot.period?.period_id ?? null}) = ${snapshot.period?.revision ?? null})
       ) THEN 1 ELSE json_extract('{}', 'company_personnel_event_changed') END AS ok`,
     )

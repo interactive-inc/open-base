@@ -1,5 +1,5 @@
 import { inspectTableReferences } from "./check-table-ownership-isolation"
-import { inspectDependencies } from "./check-domain-boundaries"
+import { inspectDependencies, inspectDomainPlacement } from "./check-domain-boundaries"
 import { expect, test } from "vitest"
 
 test("評価は台帳の公開操作を使い、従業員の実体と永続化には触れない", () => {
@@ -214,20 +214,30 @@ test("package名で書いた参照もcore内の別名と同じ所有境界で判
 test("業務の値と入力を検証ライブラリ別のディレクトリに集めない", () => {
   for (const folder of ["schemas", "catalogs", "definitions", "policies"]) {
     expect(
-      inspectDependencies("accounting/budget/domain/" + folder + "/example.ts", ""),
+      inspectDomainPlacement("accounting/budget/domain/" + folder + "/example.ts"),
     ).toHaveLength(1)
   }
   expect(
-    inspectDependencies("accounting/budget/domain/values/example.definition.ts", ""),
+    inspectDomainPlacement("accounting/budget/domain/values/example.definition.ts"),
   ).toHaveLength(1)
-  expect(inspectDependencies("accounting/budget/domain/values/example.value.ts", "")).toEqual([])
-  expect(inspectDependencies("accounting/budget/application/commands/example.ts", "")).toEqual([])
+  expect(inspectDomainPlacement("accounting/budget/domain/values/example.value.ts")).toEqual([])
+  expect(inspectDomainPlacement("accounting/budget/application/commands/example.ts")).toEqual([])
 })
 
 test("計算ライブラリは同じ業務の台帳や保存処理にも依存しない", () => {
   const file = "accounting/tax/lib/consumption-tax/example.ts"
-  expect(inspectDependencies(file, 'import "./tax-rate.rule"')).toEqual([])
-  expect(inspectDependencies(file, 'import "../../domain/entities/example.entity"')).toHaveLength(1)
+  expect(
+    inspectDependencies(
+      file,
+      'import "@open-base/core/accounting/tax/lib/consumption-tax/tax-rate.rule"',
+    ),
+  ).toEqual([])
+  expect(
+    inspectDependencies(
+      file,
+      'import "@open-base/core/accounting/tax/domain/entities/example.entity"',
+    ),
+  ).toHaveLength(1)
   expect(
     inspectDependencies(file, 'import "@open-base/core/accounting/tax/application/example"'),
   ).toHaveLength(1)
@@ -240,5 +250,39 @@ test("公開ライブラリでも所有者間の依存方向を守り、内部�
   expect(inspectDependencies("system/identity/application/example.ts", shared)).toHaveLength(1)
   expect(
     inspectDependencies(company, 'import "@open-base/core/company/kernel/lib/internal"'),
+  ).toHaveLength(1)
+})
+
+test("相対importと、行き先を確かめられない動的importを拒否する", () => {
+  const file = "work/task/application/example.ts"
+  expect(inspectDependencies(file, 'import "./other"')).toHaveLength(1)
+  expect(inspectDependencies(file, "await import(path)")).toHaveLength(1)
+})
+
+test("業務のlibに置いた部品は保存処理と公開操作の実体に依存せず、公開境界の型だけを使える", () => {
+  const file = "company/workforce/lib/iam/example.ts"
+  for (const source of [
+    'import "@open-base/core/company/workforce/infrastructure/adapters/example.adapter"',
+    'import "@open-base/core/company/workforce/interface/queries/read"',
+    'import { read } from "@open-base/core/company/workforce/interface/ports/read"',
+    'import "drizzle-orm"',
+    'import "hono"',
+  ])
+    expect(inspectDependencies(file, source), source).toHaveLength(1)
+  expect(
+    inspectDependencies(
+      file,
+      'import type { Read } from "@open-base/core/company/workforce/interface/ports/read"',
+    ),
+  ).toEqual([])
+})
+
+test("他の業務は、公開したCompanyの語彙だけを使える", () => {
+  const file = "talent/review/application/example.ts"
+  expect(
+    inspectDependencies(file, 'import "@open-base/core/company/kernel/lib/workforce-id"'),
+  ).toEqual([])
+  expect(
+    inspectDependencies(file, 'import "@open-base/core/company/kernel/lib/employee-text"'),
   ).toHaveLength(1)
 })

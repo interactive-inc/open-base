@@ -28,6 +28,7 @@ import type {
   ExternalIdentityImportEntity,
   ExternalIdentityImportItem,
 } from "@open-base/core/company/profile/domain/entities/external-identity-import.entity"
+import { CompanyAccountResourceProjectionAdapter } from "@open-base/core/company/profile/infrastructure/adapters/account-profile/company-account-resource-projection.adapter"
 import { CompanyChangeValue } from "@open-base/core/company/revision/domain/values/company-change.value"
 import type { ResourceRevisionInput } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
@@ -161,9 +162,12 @@ export class ExternalIdentityImportRepository {
           journal.fingerprint,
         )
         if (projection instanceof Error) return { kind: "unavailable", cause: projection }
+        const accounts = new CompanyAccountResourceProjectionAdapter(this.c).prepare(change)
+        if (accounts instanceof Error) return { kind: "unavailable", cause: accounts }
         statements.push(
           ...journal.statements,
           ...projection,
+          ...accounts,
           ...prepared.flatMap((item) => item.after),
           ...authorization,
           journal.commit,

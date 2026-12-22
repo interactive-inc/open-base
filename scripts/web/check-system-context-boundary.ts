@@ -1,4 +1,4 @@
-import { httpOwners, owners, contextsRoot, composed, domains } from "./ownership"
+import { owners, contextsRoot, composed } from "./ownership"
 import { toCoreSourceSpecifier } from "./core-specifier"
 import { globSync } from "node:fs"
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
@@ -43,16 +43,6 @@ const PRODUCT_NEUTRAL_SYSTEM_SOURCE_PATHS = new Set([
 const FORBIDDEN_VOCABULARY =
   /\b(announcements?|billing|care|chats?|company|companies|departments?|employees?|employments?|expenses?|facilities|facility|human\s+resources?|leaves?|org|organizations?|personnel|residents?|ringi|shifts?|staff|thanks|tweets?|twit|workforces?)\b/i
 const PRODUCT_MARKER = /^[a-z][a-z0-9.-]*$/
-const RETIRED_LAYER_MODULE =
-  /^@\/(?:api\/)?(domain|application|infrastructure|interface\/converters)(?:\/(.*))?$/
-const GLOBAL_SCHEMA_MODULE = /^@\/database\/schema(?:$|\/(?!system\/))/
-const RETIRED_SCHEMA_MODULE = /^@\/schema(?:\/|$)/
-const API_ROOT_MODULE =
-  /^@\/(?:api\/(?:context(?:-module\.registry)?|help-assets|index)|configuration|database|iam|navigation|API composition)(?:\/|$)/
-const COMPOSITION_MODULE = /^@\/(?:api\/)?composition(?:\/|$)/
-const CONTEXT_MODULE = new RegExp(
-  `^@\\/contexts\\/(${domains.join("|")})\\/[^/]+\\/(?:application|permissions|domain|infrastructure|interface|lib)(?:\\/|$)`,
-)
 export type SystemBoundaryViolation = Readonly<{
   file: string
   reason: string
@@ -143,102 +133,10 @@ function inspectSystemCapabilityLayout(): SystemBoundaryViolation[] {
   return violations
 }
 
-function getModuleSpecifier(node: ts.Node): string | null | Error {
-  if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
-    const moduleSpecifier = node.moduleSpecifier
-
-    return moduleSpecifier !== undefined && ts.isStringLiteralLike(moduleSpecifier)
-      ? moduleSpecifier.text
-      : null
-  }
-
-  if (ts.isImportEqualsDeclaration(node)) {
-    const moduleReference = node.moduleReference
-
-    return ts.isExternalModuleReference(moduleReference) &&
-      moduleReference.expression !== undefined &&
-      ts.isStringLiteralLike(moduleReference.expression)
-      ? moduleReference.expression.text
-      : null
-  }
-
-  if (ts.isImportTypeNode(node)) {
-    return ts.isLiteralTypeNode(node.argument) && ts.isStringLiteralLike(node.argument.literal)
-      ? node.argument.literal.text
-      : new Error("System の型 import 先を静的に確認できません")
-  }
-
-  if (!ts.isCallExpression(node)) {
-    return null
-  }
-
-  const isDynamicImport = node.expression.kind === ts.SyntaxKind.ImportKeyword
-  const isRequire = ts.isIdentifier(node.expression) && node.expression.text === "require"
-
-  if (!isDynamicImport && !isRequire) {
-    return null
-  }
-
-  const moduleSpecifier = node.arguments[0]
-
-  return moduleSpecifier !== undefined && ts.isStringLiteralLike(moduleSpecifier)
-    ? moduleSpecifier.text
-    : new Error("System の動的依存先を静的に確認できません")
-}
-
-function inspectModuleSpecifier(file: string, specifier: string): SystemBoundaryViolation[] {
-  // webからのcoreのpackage名による参照も、core内の `@/...` と同じ規則で判定する。
-  const moduleSpecifier = toCoreSourceSpecifier(specifier)
-
-  if (moduleSpecifier.startsWith("./") || moduleSpecifier.startsWith("../")) {
-    return [{ file, reason: "System の依存境界を迂回する相対 import があります" }]
-  }
-
-  if (
-    API_ROOT_MODULE.test(moduleSpecifier) &&
-    !/^@\/database\/(schema|statements)\/system\//.test(moduleSpecifier)
-  ) {
-    return [{ file, reason: `System から API root へ依存しています: ${specifier}` }]
-  }
-
-  if (moduleSpecifier === "@/bindings") {
-    return [{ file, reason: "System から製品全体の実行時 Context へ依存しています: @/bindings" }]
-  }
-
-  if (COMPOSITION_MODULE.test(moduleSpecifier)) {
-    return [{ file, reason: `System から composition へ依存しています: ${specifier}` }]
-  }
-
-  if (GLOBAL_SCHEMA_MODULE.test(moduleSpecifier)) {
-    return [{ file, reason: `System から全体DB schema合成へ依存しています: ${specifier}` }]
-  }
-
-  const contextModule =
-    moduleSpecifier.match(CONTEXT_MODULE) ??
-    moduleSpecifier.match(/^@\/routes\/([\w-]+)(?:\.|$)/) ??
-    moduleSpecifier.match(/^@\/lib\/([^/]+)\//)
-
-  if (contextModule !== null) {
-    const contextName = contextModule[1] ?? ""
-
-    if (moduleSpecifier.startsWith("@/lib/") && !httpOwners[contextName]) return []
-    return contextName === "system"
-      ? []
-      : [{ file, reason: `System から下位コンテキストへ依存しています: ${specifier}` }]
-  }
-
-  if (RETIRED_SCHEMA_MODULE.test(moduleSpecifier)) {
-    return [{ file, reason: `System から廃止済みschema rootへ依存しています: ${specifier}` }]
-  }
-
-  if (RETIRED_LAYER_MODULE.test(moduleSpecifier)) {
-    return [{ file, reason: `System から廃止済みlayer-first rootへ依存しています: ${specifier}` }]
-  }
-
-  return []
-}
-
-/** System 実装1ファイルに、下位コンテキストの語彙または依存が混入していないか調べる。 */
+/**
+ * System 実装1ファイルに、下位コンテキストの語彙と製品の識別子が混入していないか調べる。
+ * 依存方向は core を check-domain-boundaries、webを check-context-boundaries が調べる。
+ */
 export function inspectSystemSource(
   file: string,
   source: string,
@@ -276,14 +174,6 @@ export function inspectSystemSource(
 
     if (forbiddenProductMarker === undefined && matchedProductMarker !== undefined) {
       forbiddenProductMarker = matchedProductMarker
-    }
-
-    const moduleSpecifier = getModuleSpecifier(node)
-
-    if (moduleSpecifier instanceof Error) {
-      violations.push({ file, reason: moduleSpecifier.message })
-    } else if (moduleSpecifier !== null) {
-      violations.push(...inspectModuleSpecifier(file, moduleSpecifier))
     }
 
     ts.forEachChild(node, visit)
@@ -415,5 +305,5 @@ if (import.meta.main) {
     process.exit(1)
   }
 
-  console.log("System context の依存境界を確認しました")
+  console.log("System context に会社と製品の語彙が無いことを確認しました")
 }

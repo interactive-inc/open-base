@@ -1,6 +1,6 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { OrganizationReceiptsAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/organization-receipts.adapter"
-import { lifecycleChanges } from "@open-base/core/database/statements/company/personnel/lifecycle-changes"
+import { lifecycleChanges } from "@open-base/core/database/statements/company/employment/lifecycle-changes"
 import { profileChanges } from "@open-base/core/database/statements/company/profile/profile-changes"
 import { OpenPublishedInitialWorkforce } from "@open-base/core/company/workforce/interface/operations/open-published-initial-workforce"
 import type { CompanyBootstrapEntity } from "@open-base/core/company/organization/domain/entities/company-bootstrap.entity"

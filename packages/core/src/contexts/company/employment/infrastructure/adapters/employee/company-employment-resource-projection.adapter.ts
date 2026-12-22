@@ -4,8 +4,7 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { employments } from "@open-base/core/database/schema/company/employment/employment"
 import { employmentPeriodVersions } from "@open-base/core/database/schema/company/employment/employment-periods"
 import { sql } from "drizzle-orm"
-import { workforceChanges } from "@open-base/core/database/statements/company/workforce/workforce-changes"
-import { lifecycleChanges } from "@open-base/core/database/statements/company/personnel/lifecycle-changes"
+import { lifecycleChanges } from "@open-base/core/database/statements/company/employment/lifecycle-changes"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 import {
   CompanyEmploymentResourceHistoryAdapter,
@@ -53,13 +52,21 @@ type Props = Readonly<{
   recordedBy?: Readonly<{ actionId: string; businessDate: string }>
 }>
 
+export type CompanyEmploymentResourceProjection = Readonly<{
+  statements: ReadonlyArray<D1PreparedStatement>
+  /** 期間の記録元の発令。 */
+  actionId: string
+  /** 投影の後の従業員の改訂番号。公開 resource との対応を進める呼び出し側が使う。 */
+  lifecycleRevision: number
+}>
+
 /** 雇用resourceの変更を、所有者とEmployee revisionを固定して期間履歴へ反映する。 */
 export class CompanyEmploymentResourceProjectionAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
-  async prepare(props: Props): Promise<ReadonlyArray<D1PreparedStatement> | Error> {
+  async prepare(props: Props): Promise<CompanyEmploymentResourceProjection | Error> {
     const resource = props.resource
     const firstStaged = props.stagedHistory[0]
     if (firstStaged === undefined || props.stagedHistory.at(-1) !== resource)
@@ -230,7 +237,7 @@ export class CompanyEmploymentResourceProjectionAdapter {
       statements.push(
         toD1Statement(
           this.c.env.DB,
-          lifecycleChanges.advanceEmploymentRevision({
+          lifecycleChanges.advanceRevision({
             updatedAt: recordedAt,
             employeeId: timeline.employeeId,
             expectedRevision,
@@ -241,13 +248,16 @@ export class CompanyEmploymentResourceProjectionAdapter {
       statements.push(
         toD1Statement(
           this.c.env.DB,
-          lifecycleChanges.recordEmploymentAction({
+          lifecycleChanges.recordAction({
             actionId,
             employeeId: timeline.employeeId,
             kind: actionKind,
             eventOn: resource.effectiveFrom,
             recordedAt,
             recordedByAccountId: props.change.actorAccountId,
+            requestedByEmployeeId: null,
+            sourceType: "system",
+            sourceApplicationId: null,
             correctsActionId: null,
             operationId: `resource:${props.fingerprint}:${props.change.resources.indexOf(resource)}`,
             payloadFingerprint: props.fingerprint,
@@ -331,23 +341,7 @@ export class CompanyEmploymentResourceProjectionAdapter {
     })
     if (statusStatements instanceof Error) return statusStatements
     statements.push(...statusStatements)
-    // 人事発令は公開履歴を書いた後に同じbindingを自分で進める。版を参照するので先には書けない。
-    if (props.recordedBy === undefined) {
-      statements.push(
-        toD1Statement(
-          this.c.env.DB,
-          workforceChanges.bindEmployment({
-            resourceId: resource.id,
-            organizationId: resource.organizationId,
-            employeeId: timeline.employeeId,
-            resourceRevision: resource.revision,
-            lifecycleRevision: expectedRevision + 1,
-            lastActionId: actionId,
-          }),
-        ),
-      )
-    }
-    return statements
+    return { statements, actionId, lifecycleRevision: expectedRevision + 1 }
   }
 
   private async statusStatements(

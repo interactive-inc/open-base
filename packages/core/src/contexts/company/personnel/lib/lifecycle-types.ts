@@ -2,30 +2,9 @@ import { personnelPositionReferenceSchema } from "@open-base/core/company/person
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { z } from "zod"
 
-export type PersonnelActionKind = z.infer<typeof personnelActionKindSchema>
-
 export type LifecycleErrorCode = z.infer<typeof lifecycleErrorCodeSchema>
 
 export type PersonnelActionInput = z.infer<typeof personnelActionInputSchema>
-
-export const personnelActionKindSchema = z.enum([
-  "hire",
-  "rehire",
-  "primary_assignment_started",
-  "transferred",
-  "concurrent_assignment_started",
-  "assignment_ended",
-  "position_changed",
-  "manager_changed",
-  "department_responsibility_started",
-  "department_responsibility_ended",
-  "leave_started",
-  "returned",
-  "retired",
-  "corrected",
-  "initial_state",
-  "employment_revised",
-])
 
 export const LIFECYCLE_ERROR_CODES = [
   "lifecycle_action_required",

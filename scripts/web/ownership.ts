@@ -41,6 +41,21 @@ export const httpOwners: Readonly<Record<string, string>> = {
   collection: "app/collection",
 }
 
+/** 他の業務とHTTP合成から参照できるCompanyの語彙と純粋な検証・変換。 */
+export const sharedCompanyLibraries: ReadonlySet<string> = new Set([
+  "company/audit/lib/audit-csv",
+  "company/audit/lib/audit-cursor",
+  "company/employment/lib/employment-status",
+  "company/kernel/lib/company-organization-identity",
+  "company/kernel/lib/opaque-workforce-id",
+  "company/kernel/lib/workforce-id",
+  "company/kernel/lib/workforce-id-validation",
+  "company/organization/lib/company-procedure-workflow",
+  "company/personnel/lib/lifecycle-types",
+  "company/workforce/lib/employee-identity",
+  "company/workforce/lib/iam/company-permission-key",
+])
+
 const routes: Readonly<Record<string, readonly string[]>> = {
   "company/employment": ["employment-start-corrections", "employments"],
   "company/audit": ["audit-event-exports", "audit-events"],

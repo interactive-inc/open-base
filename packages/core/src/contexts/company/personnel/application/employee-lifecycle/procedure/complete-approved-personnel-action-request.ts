@@ -3,7 +3,7 @@ import type { PersonnelActionProjection } from "@open-base/core/company/personne
 import type { DirectPersonnelActionCommand } from "@open-base/core/company/personnel/domain/values/direct-personnel-action-command.value"
 import type { PersonnelActionSummary } from "@open-base/core/company/personnel/lib/personnel-action-summary"
 import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
-import type { PersonnelActionKind } from "@open-base/core/company/personnel/lib/lifecycle-types"
+import type { PersonnelActionKind } from "@open-base/core/company/employment/lib/personnel-action-kind"
 import type { PersonnelActionRequestRecord } from "@open-base/core/company/personnel/domain/values/personnel-action-request-record.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"

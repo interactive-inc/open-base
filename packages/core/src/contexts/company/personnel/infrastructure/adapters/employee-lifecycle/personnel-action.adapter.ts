@@ -1,9 +1,5 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import {
-  employeeStatusPeriodVersions,
-  personnelActions,
-} from "@open-base/core/database/schema/company/personnel/employee-lifecycle"
 import { sql } from "drizzle-orm"
 import { workforceResponsibilityType } from "@open-base/core/company/workforce/lib/workforce-responsibility-type"
 import type {
@@ -17,7 +13,7 @@ import {
   type PersonnelActionSummary,
   personnelActionSummarySchema,
 } from "@open-base/core/company/personnel/lib/personnel-action-summary"
-import type { PersonnelActionKind } from "@open-base/core/company/personnel/lib/lifecycle-types"
+import type { PersonnelActionKind } from "@open-base/core/company/employment/lib/personnel-action-kind"
 import {
   CompanyOperationError,
   CompanyUnexpectedError,
@@ -241,7 +237,7 @@ export class PersonnelActionAdapter {
         (await toD1Statement(
           this.c.env.DB,
           sql`SELECT COALESCE(MAX(rowid), 0) AS max_row_id
-             FROM ${personnelActions}
+             FROM company_personnel_actions
              WHERE employee_id = ${props.employeeId}
                AND (${props.from} IS NULL OR event_on >= ${props.from})
                AND (${props.to} IS NULL OR event_on <= ${props.to})`,
@@ -266,11 +262,11 @@ export class PersonnelActionAdapter {
         this.c.env.DB,
         sql`SELECT action.rowid AS action_row_id, ${qualifiedActionColumns},
                 EXISTS (
-                  SELECT 1 FROM ${personnelActions} AS correction
+                  SELECT 1 FROM company_personnel_actions AS correction
                   WHERE correction.corrects_action_id = action.id
                     AND correction.rowid <= ${props.anchorRowId}
                 ) AS is_corrected
-           FROM ${personnelActions} AS action
+           FROM company_personnel_actions AS action
            WHERE action.employee_id = ${props.employeeId}
              AND (${props.from} IS NULL OR action.event_on >= ${props.from})
              AND (${props.to} IS NULL OR action.event_on <= ${props.to})
@@ -303,7 +299,7 @@ export class PersonnelActionAdapter {
     try {
       const row = await toD1Statement(
         this.c.env.DB,
-        sql`SELECT ${selectedActionColumns} FROM ${personnelActions} WHERE ${sql.identifier(column)} = ${value}`,
+        sql`SELECT ${selectedActionColumns} FROM company_personnel_actions WHERE ${sql.identifier(column)} = ${value}`,
       ).first<PersonnelActionRow>()
 
       return row === null ? null : toAction(row)
@@ -317,7 +313,7 @@ export class PersonnelActionAdapter {
       return (
         ((await toD1Statement(
           this.c.env.DB,
-          sql`SELECT COUNT(*) AS count FROM ${personnelActions} WHERE corrects_action_id = ${actionId}`,
+          sql`SELECT COUNT(*) AS count FROM company_personnel_actions WHERE corrects_action_id = ${actionId}`,
         ).first<number>("count")) ?? 0) > 0
       )
     } catch (cause) {
@@ -344,9 +340,9 @@ export class PersonnelActionAdapter {
           db,
           sql`SELECT period_id, revision, employment_period_id, employee_id, status,
                     starts_on, ends_on, is_void, recorded_by_action_id, recorded_at
-             FROM ${employeeStatusPeriodVersions}
+             FROM company_employee_status_period_versions
              WHERE period_id IN (
-               SELECT period_id FROM ${employeeStatusPeriodVersions} WHERE recorded_by_action_id = ${actionId}
+               SELECT period_id FROM company_employee_status_period_versions WHERE recorded_by_action_id = ${actionId}
              ) ORDER BY period_id, revision`,
         ).all<StatusVersionRow>(),
         toD1Statement(

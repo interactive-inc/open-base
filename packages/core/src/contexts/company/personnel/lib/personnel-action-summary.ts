@@ -1,4 +1,4 @@
-import { personnelActionKindSchema } from "@open-base/core/company/personnel/lib/lifecycle-types"
+import { personnelActionKindSchema } from "@open-base/core/company/employment/lib/personnel-action-kind"
 import { z } from "zod"
 
 export type PersonnelActionSummary = z.infer<typeof personnelActionSummarySchema>
