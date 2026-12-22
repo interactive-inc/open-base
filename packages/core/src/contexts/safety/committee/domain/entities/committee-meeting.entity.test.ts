@@ -6,8 +6,7 @@ import {
   meetingOf,
   physician,
   today,
-} from "@open-base/core/safety/committee/domain/committee.test-support"
-import { committeeMeetingRetainUntil } from "@open-base/core/safety/committee/domain/catalogs/committee-retention-rule.catalog"
+} from "@open-base/core/safety/committee/test/committee.test-support"
 
 const context = { today, committee: committeeOf() }
 
@@ -85,8 +84,4 @@ test("取り消した記録には版を足さず、委員会は変えない", ()
       context,
     ),
   ).toBe("committee_meeting_committee_fixed")
-})
-
-test("議事の記録は最後の版を記録した日から3年残す", () => {
-  expect(committeeMeetingRetainUntil("2027-04-10")).toBe("2030-04-10")
 })

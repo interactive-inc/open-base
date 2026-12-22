@@ -1,7 +1,9 @@
+import { type HealthRecord } from "@open-base/core/safety/health/lib/health-record-rules"
+import { type HealthScope } from "@open-base/core/safety/health/lib/health-designation-rules"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { recordHealthRecord } from "@open-base/core/safety/health/application/record-health-record"
-import type { HealthRecord, HealthScope } from "@open-base/core/safety/health/domain/health-command"
+import { RecordHealthRecord } from "@open-base/core/safety/health/application/record-health-record"
 import {
   checkupOf,
   interviewOf,
@@ -9,13 +11,13 @@ import {
   roundOf,
   today,
   worker,
-} from "@open-base/core/safety/health/domain/health.test-support"
+} from "@open-base/core/safety/health/test/health.test-support"
 import {
   HealthAccessEventRepository,
   type HealthHandlerContext,
 } from "@open-base/core/safety/health/infrastructure/repositories/health-access-event.repository"
 import { HealthRecordRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-record.repository"
-import { openHealthErasure } from "@open-base/core/safety/health/interface/operations/open-health-erasure"
+import { HealthErasure } from "@open-base/core/safety/health/interface/operations/open-health-erasure"
 import { JsonSealer, sealRecord } from "@open-base/core/lib/crypto/json-sealer"
 import { toBase64 } from "@open-base/core/lib/crypto/to-base64"
 
@@ -38,7 +40,7 @@ async function setup(keys = keysOf(1)) {
     )
     .bind(accountId)
     .run()
-  const events = new HealthAccessEventRepository({ db })
+  const events = new HealthAccessEventRepository(createContext(db))
   const handler = (
     scopes: HealthScope[],
     sealer = contents,
@@ -72,12 +74,14 @@ async function setup(keys = keysOf(1)) {
     checkWorkingTime: async () => [],
   }
   const record = (input: HealthRecord, context = all) =>
-    recordHealthRecord(
-      { records: new HealthRecordRepository(context) },
-      input,
-      crypto.randomUUID(),
-      preparation,
-    )
+    new RecordHealthRecord(createContext(db), {
+      access: context,
+      recordsRepository: new HealthRecordRepository(createContext(context.db)),
+      ...preparation,
+    }).execute({
+      ...input,
+      key: crypto.randomUUID(),
+    })
   const rows = async (sql: string, ...values: unknown[]) =>
     (
       await db
@@ -120,13 +124,13 @@ async function setup(keys = keysOf(1)) {
 test("記録と読み取りを閲覧の記録に識別子と版だけで残し、中身と原本を写さない", async () => {
   const { record, all, rows } = await setup()
   expect(await record(checkupOf())).toEqual({ id: checkupOf().id, revision: 1 })
-  const repository = new HealthRecordRepository(all)
-  const listed = await repository.list({ type: "checkup", offset: 0, limit: 10 })
+  const repository = new HealthRecordRepository(createContext(all.db))
+  const listed = await repository.list({ type: "checkup", offset: 0, limit: 10 }, all)
   expect(listed).toEqual([
     expect.objectContaining({ id: checkupOf().id, employee_id: worker, kind: "periodic" }),
   ])
   expect(listed[0]).not.toHaveProperty("result")
-  const read = await repository.read(checkupOf().id)
+  const read = await repository.read(checkupOf().id, all)
   if (read instanceof Error) throw read
   expect(read?.versions).toHaveLength(1)
   const events = await rows(
@@ -144,12 +148,14 @@ test("記録と読み取りを閲覧の記録に識別子と版だけで残し�
 })
 
 test("受け持たない範囲の記録は一覧に出ず、読んでも無い記録と同じく null", async () => {
-  const { record, handler } = await setup()
+  const { db, record, handler } = await setup()
   await record(checkupOf())
-  const other = new HealthRecordRepository(handler(["stress_check"]))
-  expect(await other.read(checkupOf().id)).toBeNull()
-  expect(await other.list({ type: "checkup", offset: 0, limit: 10 })).toEqual([])
-  expect(await other.readState(checkupOf().id)).toBeNull()
+  const other = new HealthRecordRepository(createContext(db))
+  expect(await other.read(checkupOf().id, handler(["stress_check"]))).toBeNull()
+  expect(
+    await other.list({ type: "checkup", offset: 0, limit: 10 }, handler(["stress_check"])),
+  ).toEqual([])
+  expect(await other.readState(checkupOf().id, handler(["stress_check"]))).toBeNull()
 })
 
 test("同意を得た結果は取り消していない実施の記録を指し、取り消した後は記録できない", async () => {
@@ -209,8 +215,7 @@ test("保存の期間を過ぎた記録だけを消し、消した記録には�
   const old = checkupOf({ id: crypto.randomUUID(), recorded_on: "2020-04-01" })
   await insert(old, 1)
   await record(checkupOf())
-  const erasure = openHealthErasure({
-    db,
+  const erasure = new HealthErasure(createContext(db), {
     guards: [],
     accountId,
     requestId: "request-2",
@@ -271,7 +276,7 @@ test("担当者は受け持つ範囲の閲覧の記録を読み、読んだこ�
   const { record, all, handler, rows } = await setup()
   await record(checkupOf())
   await record(roundOf())
-  const events = new HealthAccessEventRepository({ db: all.db })
+  const events = new HealthAccessEventRepository(createContext(all.db))
   const checkupOnly = await events.list({ offset: 0, limit: 10 }, handler(["checkup"]))
   expect(checkupOnly.map((event) => event.scope)).toEqual(["checkup"])
   expect(
@@ -342,18 +347,18 @@ test("ほかの行の封筒を移した版は開けず、読み取りも書き�
     )
     .bind(second.id, accountId, crypto.randomUUID(), JSON.stringify(moved))
     .run()
-  const repository = new HealthRecordRepository(all)
-  const read = await repository.read(second.id)
+  const repository = new HealthRecordRepository(createContext(all.db))
+  const read = await repository.read(second.id, all)
   expect(read).toBeInstanceOf(Error)
   expect((read as Error & { code?: string }).code).toBe("health_record_content_unavailable")
   expect(JSON.stringify(read)).not.toContain("abnormal")
-  expect(await repository.readState(second.id)).toBeInstanceOf(Error)
+  expect(await repository.readState(second.id, all)).toBeInstanceOf(Error)
   // 動かしていない記録は読める。
-  expect(await repository.read(first.id)).toMatchObject({ id: first.id, revision: 1 })
+  expect(await repository.read(first.id, all)).toMatchObject({ id: first.id, revision: 1 })
 })
 
 test("鍵が無いか違えば、書き込みを断り、読み取りは平文を返さず失敗を返す", async () => {
-  const { record, handler, rows, preparation } = await setup()
+  const { db, record, handler, rows, preparation } = await setup()
   const checkup = checkupOf({ abnormal_finding: true })
   await record(checkup)
   const before = await rows("SELECT count(*) AS total FROM health_access_events")
@@ -362,33 +367,32 @@ test("鍵が無いか違えば、書き込みを断り、読み取りは平文�
     JsonSealer.fromEnv(keysOf(1), "HEALTH_RECORD_KEYS"),
     JsonSealer.fromEnv(keysOf(2), "HEALTH_RECORD_KEYS"),
   ]) {
-    const repository = new HealthRecordRepository(
-      handler(["checkup", "interview", "stress_check"], sealer),
-    )
-    expect(await repository.read(checkup.id)).toBeInstanceOf(Error)
+    const repository = new HealthRecordRepository(createContext(db))
     expect(
-      await recordHealthRecord(
-        { records: repository },
-        { ...checkup, expected_revision: 1, reason: "Changed." },
-        crypto.randomUUID(),
-        preparation,
-      ),
+      await repository.read(checkup.id, handler(["checkup", "interview", "stress_check"], sealer)),
+    ).toBeInstanceOf(Error)
+    expect(
+      await new RecordHealthRecord(createContext(db), {
+        access: handler(["checkup", "interview", "stress_check"], sealer),
+        recordsRepository: repository,
+        ...preparation,
+      }).execute({
+        ...checkup,
+        expected_revision: 1,
+        reason: "Changed.",
+        key: crypto.randomUUID(),
+      }),
     ).toBe("health_record_content_unavailable")
   }
   // 開けなかった読み取りは閲覧の記録に残さない。
   expect(await rows("SELECT count(*) AS total FROM health_access_events")).toEqual(before)
   // 鍵が無ければ、新しい記録も書かない。形の正しい別の鍵は今の鍵と見分けられないので、新しい記録はその鍵で書かれる。
   expect(
-    await recordHealthRecord(
-      {
-        records: new HealthRecordRepository(
-          handler(["checkup"], JsonSealer.fromEnv(undefined, "HEALTH_RECORD_KEYS")),
-        ),
-      },
-      checkupOf({ id: crypto.randomUUID() }),
-      crypto.randomUUID(),
-      preparation,
-    ),
+    await new RecordHealthRecord(createContext(db), {
+      access: handler(["checkup"], JsonSealer.fromEnv(undefined, "HEALTH_RECORD_KEYS")),
+      recordsRepository: new HealthRecordRepository(createContext(db)),
+      ...preparation,
+    }).execute({ ...checkupOf({ id: crypto.randomUUID() }), key: crypto.randomUUID() }),
   ).toBe("health_record_content_unavailable")
   expect(await rows("SELECT count(*) AS total FROM health_record_revisions")).toEqual([
     { total: 1 },
@@ -397,22 +401,28 @@ test("鍵が無いか違えば、書き込みを断り、読み取りは平文�
 
 test("鍵を替えた後も古い識別子の鍵で読め、新しい版は新しい鍵で書く", async () => {
   const old = keysOf(1)
-  const { record, handler, rows, preparation } = await setup(old)
+  const { db, record, handler, rows, preparation } = await setup(old)
   const checkup = checkupOf()
   await record(checkup)
   const rotated = JsonSealer.fromEnv(
     JSON.stringify({ ...JSON.parse(old), ...JSON.parse(keysOf(2)) }),
     "HEALTH_RECORD_KEYS",
   )
-  const repository = new HealthRecordRepository(handler(["checkup"], rotated))
-  expect(await repository.read(checkup.id)).toMatchObject({ revision: 1 })
+  const repository = new HealthRecordRepository(createContext(db))
+  expect(await repository.read(checkup.id, handler(["checkup"], rotated))).toMatchObject({
+    revision: 1,
+  })
   expect(
-    await recordHealthRecord(
-      { records: repository },
-      { ...checkup, expected_revision: 1, reason: "Rotated." },
-      crypto.randomUUID(),
-      preparation,
-    ),
+    await new RecordHealthRecord(createContext(db), {
+      access: handler(["checkup"], rotated),
+      recordsRepository: repository,
+      ...preparation,
+    }).execute({
+      ...checkup,
+      expected_revision: 1,
+      reason: "Rotated.",
+      key: crypto.randomUUID(),
+    }),
   ).toEqual({ id: checkup.id, revision: 2 })
   const kids = (
     await rows(

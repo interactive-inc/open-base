@@ -1,13 +1,13 @@
 import { expect, test } from "vitest"
 import { HealthDesignationEntity } from "@open-base/core/safety/health/domain/entities/health-designation.entity"
-import { healthApprovalPayloadOf } from "@open-base/core/safety/health/domain/health-approval"
+import { healthApprovalRules } from "@open-base/core/safety/health/lib/health-approval-rules"
 import {
   approvalOf,
   designationOf,
   designationStateOf,
   designee,
   today,
-} from "@open-base/core/safety/health/domain/health.test-support"
+} from "@open-base/core/safety/health/test/health.test-support"
 
 const context = {
   today,
@@ -35,7 +35,7 @@ test("指定は案を書いた版の申請の承認を求め、本文が違え�
   expect(HealthDesignationEntity.change(proposed, designated, context)).toBe(
     "health_designation_approval_required",
   )
-  const payload = healthApprovalPayloadOf(designationOf(), 1)!
+  const payload = healthApprovalRules.healthApprovalPayloadOf(designationOf(), 1)!
   expect(
     HealthDesignationEntity.change(proposed, designated, {
       ...context,

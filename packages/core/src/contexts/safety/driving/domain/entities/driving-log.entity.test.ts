@@ -5,7 +5,7 @@ import {
   logOf,
   now,
   today,
-} from "@open-base/core/safety/driving/domain/driving.test-support"
+} from "@open-base/core/safety/driving/test/driving.test-support"
 
 const context = { today, now }
 

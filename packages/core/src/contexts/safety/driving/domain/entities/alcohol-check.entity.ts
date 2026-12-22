@@ -1,8 +1,5 @@
-import {
-  alcoholCheckSchema,
-  type AlcoholCheck,
-  type AlcoholDetector,
-} from "@open-base/core/safety/driving/domain/driving-command"
+import type { AlcoholDetectorChangeValue } from "@open-base/core/safety/driving/domain/values/alcohol-detector-change.value"
+import { AlcoholCheckChangeValue } from "@open-base/core/safety/driving/domain/values/alcohol-check-change.value"
 
 export type AlcoholCheckFailure =
   | "alcohol_check_first_revision_invalid"
@@ -12,6 +9,27 @@ export type AlcoholCheckFailure =
   | "alcohol_check_in_future"
   | "alcohol_check_date_invalid"
   | "alcohol_detector_not_found"
+type AlcoholCheckObservation = {
+  method: "other" | "in_person" | "video" | "voice"
+  note: string | null
+}
+type AlcoholCheckDetector = { detector_id: string; result: "present" | "absent" } | null
+
+type Props = Readonly<{
+  id: string
+  baseRevision: number
+  phase: "before" | "after"
+  driverEmployeeId: string
+  checkerEmployeeId: string
+  vehicleId: string
+  checkedAt: string
+  observation: AlcoholCheckObservation
+  detector: AlcoholCheckDetector
+  instruction: string | null
+  recordedOn: string
+  status: "recorded" | "voided"
+  reason: string | null
+}>
 
 /**
  * 酒気帯びの有無の確認の版。最初の版は理由を持たず、二つ目からの版は理由を持つ。段階と運転者は変えず、取り消した記録には
@@ -19,16 +37,43 @@ export type AlcoholCheckFailure =
  * 検知器の結果から運転してよいかは判定せず、確認した人が運転者と同じでも拒まない。
  */
 export class AlcoholCheckEntity {
-  private constructor(readonly snapshot: Readonly<AlcoholCheck>) {
+  readonly id
+  readonly baseRevision
+  readonly phase
+  readonly driverEmployeeId
+  readonly checkerEmployeeId
+  readonly vehicleId
+  readonly checkedAt
+  readonly observation
+  readonly detector
+  readonly instruction
+  readonly recordedOn
+  readonly status
+  readonly reason
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.baseRevision = props.baseRevision
+    this.phase = props.phase
+    this.driverEmployeeId = props.driverEmployeeId
+    this.checkerEmployeeId = props.checkerEmployeeId
+    this.vehicleId = props.vehicleId
+    this.checkedAt = props.checkedAt
+    this.observation = props.observation
+    this.detector = props.detector
+    this.instruction = props.instruction
+    this.recordedOn = props.recordedOn
+    this.status = props.status
+    this.reason = props.reason
     Object.freeze(this)
   }
 
   static change(
-    previous: AlcoholCheck | null,
-    input: AlcoholCheck,
-    context: Readonly<{ today: string; now: Date; detector: AlcoholDetector | null }>,
+    previous: AlcoholCheckChangeValue | null,
+    input: AlcoholCheckChangeValue,
+    context: Readonly<{ today: string; now: Date; detector: AlcoholDetectorChangeValue | null }>,
   ): AlcoholCheckEntity | AlcoholCheckFailure {
-    const next = Object.freeze(alcoholCheckSchema.parse(input))
+    const next = new AlcoholCheckChangeValue(input)
     if (!previous && (next.status !== "recorded" || next.reason !== null))
       return "alcohol_check_first_revision_invalid"
     if (previous && next.reason === null) return "alcohol_check_reason_required"
@@ -42,6 +87,20 @@ export class AlcoholCheckEntity {
     if (Date.parse(next.checked_at) > context.now.getTime()) return "alcohol_check_in_future"
     if (next.detector && context.detector?.id !== next.detector.detector_id)
       return "alcohol_detector_not_found"
-    return new AlcoholCheckEntity(next)
+    return new AlcoholCheckEntity({
+      id: next.id,
+      baseRevision: next.expected_revision,
+      phase: next.phase,
+      driverEmployeeId: next.driver_employee_id,
+      checkerEmployeeId: next.checker_employee_id,
+      vehicleId: next.vehicle_id,
+      checkedAt: next.checked_at,
+      observation: next.observation,
+      detector: next.detector,
+      instruction: next.instruction,
+      recordedOn: next.recorded_on,
+      status: next.status,
+      reason: next.reason,
+    })
   }
 }

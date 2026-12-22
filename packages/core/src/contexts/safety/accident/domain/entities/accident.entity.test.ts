@@ -5,7 +5,7 @@ import {
   accidentOf,
   reportOf,
   today,
-} from "@open-base/core/safety/accident/domain/accident.test-support"
+} from "@open-base/core/safety/accident/test/accident.test-support"
 
 test("災害は従業員を変えず、発生は今日より後にせず、休業の日数は休業にだけ持つ", () => {
   expect(AccidentEntity.change(null, accidentOf(), { today })).toBeInstanceOf(AccidentEntity)

@@ -1,12 +1,8 @@
 import {
-  accidentReportSchema,
-  type Accident,
+  AccidentChangeValue,
   type AccidentReport,
-} from "@open-base/core/safety/accident/domain/accident-command"
-import {
-  accidentOccurredOn,
-  accidentQuarterOf,
-} from "@open-base/core/safety/accident/domain/values/accident-report-due.value"
+} from "@open-base/core/safety/accident/domain/values/accident-change.value"
+import { AccidentReportDue } from "@open-base/core/safety/accident/lib/reporting/accident-report-due"
 
 export type AccidentReportFailure =
   | "accident_report_first_revision_invalid"
@@ -18,22 +14,59 @@ export type AccidentReportFailure =
   | "accident_report_in_future"
   | "accident_report_date_invalid"
 
+type Props = Readonly<{
+  id: string
+  baseRevision: number
+  kind: "without_delay" | "quarterly"
+  accidentIds: string[]
+  quarter: { year: number; quarter: number } | null
+  submittedOn: string
+  reference: string
+  document: { attachment_id: string; sha256: string } | null
+  recordedOn: string
+  status: "recorded" | "voided"
+  reason: string | null
+}>
+
 /**
  * 労働者死傷病報告を出した記録の版。区分と指す災害は最初の版から変えない。最初の版が指す災害は取り消していない記録で、四半期の
  * 報告はその四半期に起きた災害だけを指す。出した日は会社の今日より後にせず、災害の発生より前にしない。取り消した記録には
  * 版を足さない。報告の要否と出し方が法令に合うかは判定しない。
  */
 export class AccidentReportEntity {
-  private constructor(readonly snapshot: Readonly<AccidentReport>) {
+  readonly id
+  readonly baseRevision
+  readonly kind
+  readonly accidentIds
+  readonly quarter
+  readonly submittedOn
+  readonly reference
+  readonly document
+  readonly recordedOn
+  readonly status
+  readonly reason
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.baseRevision = props.baseRevision
+    this.kind = props.kind
+    this.accidentIds = props.accidentIds
+    this.quarter = props.quarter
+    this.submittedOn = props.submittedOn
+    this.reference = props.reference
+    this.document = props.document
+    this.recordedOn = props.recordedOn
+    this.status = props.status
+    this.reason = props.reason
     Object.freeze(this)
   }
 
   static change(
     previous: AccidentReport | null,
     input: AccidentReport,
-    context: Readonly<{ today: string; accidents: ReadonlyArray<Accident> }>,
+    context: Readonly<{ today: string; accidents: ReadonlyArray<AccidentChangeValue> }>,
   ): AccidentReportEntity | AccidentReportFailure {
-    const next = Object.freeze(accidentReportSchema.parse(input))
+    const next = Object.freeze(AccidentChangeValue.accidentReportSchema.parse(input))
     if (!previous && (next.status !== "recorded" || next.reason !== null))
       return "accident_report_first_revision_invalid"
     if (previous && next.reason === null) return "accident_report_reason_required"
@@ -50,10 +83,11 @@ export class AccidentReportEntity {
     if (referenced.some((accident) => !accident || (!previous && accident.status !== "recorded")))
       return "accident_not_found"
     if (next.quarter) {
-      const { year, quarter } = next.quarter
+      const year = next.quarter.year
+      const quarter = next.quarter.quarter
       if (
         referenced.some((accident) => {
-          const of = accidentQuarterOf(accident!)
+          const of = AccidentReportDue.accidentQuarterOf(accident!)
           return of.year !== year || of.quarter !== quarter
         })
       )
@@ -61,8 +95,24 @@ export class AccidentReportEntity {
     }
     if (next.recorded_on !== context.today) return "accident_report_date_invalid"
     if (next.submitted_on > context.today) return "accident_report_in_future"
-    if (referenced.some((accident) => accidentOccurredOn(accident!) > next.submitted_on))
+    if (
+      referenced.some(
+        (accident) => AccidentReportDue.accidentOccurredOn(accident!) > next.submitted_on,
+      )
+    )
       return "accident_report_date_invalid"
-    return new AccidentReportEntity(next)
+    return new AccidentReportEntity({
+      id: next.id,
+      baseRevision: next.expected_revision,
+      kind: next.kind,
+      accidentIds: next.accident_ids,
+      quarter: next.quarter,
+      submittedOn: next.submitted_on,
+      reference: next.reference,
+      document: next.document,
+      recordedOn: next.recorded_on,
+      status: next.status,
+      reason: next.reason,
+    })
   }
 }

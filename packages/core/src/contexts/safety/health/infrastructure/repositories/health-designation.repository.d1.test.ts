@@ -1,13 +1,14 @@
+import { withRevisionAccess, createContext } from "@open-base/core/lib/database/execution-context"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { saveHealthDesignation } from "@open-base/core/safety/health/application/save-health-designation"
-import { healthApprovalPayloadOf } from "@open-base/core/safety/health/domain/health-approval"
+import { RecordHealthDesignation } from "@open-base/core/safety/health/application/record-health-designation"
+import { healthApprovalRules } from "@open-base/core/safety/health/lib/health-approval-rules"
 import {
   approvalOf,
   designationOf,
   designee,
   today,
-} from "@open-base/core/safety/health/domain/health.test-support"
+} from "@open-base/core/safety/health/test/health.test-support"
 import { HealthDesignationRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-designation.repository"
 
 async function setup() {
@@ -20,30 +21,40 @@ async function setup() {
     .bind(accountId)
     .run()
   const audited: Array<[string, string, number]> = []
-  const designations = new HealthDesignationRepository({
-    db,
-    guards: [],
-    accountId,
-    requestId: "request-1",
-    now: new Date("2027-04-10T01:00:00Z"),
-    disclose: async () => {},
-    audit: (target, id, revision) => {
-      audited.push([target, id, revision])
-      return []
-    },
-  })
+  const designations = new HealthDesignationRepository(
+    withRevisionAccess(createContext(db), {
+      guards: [],
+      accountId,
+      requestId: "request-1",
+      now: new Date("2027-04-10T01:00:00Z"),
+      disclose: async () => {},
+      audit: (target, id, revision) => {
+        audited.push([target, id, revision])
+        return []
+      },
+    }),
+  )
   const preparation = {
     today,
     actorEmployeeId: designee,
     decidedByHuman: true,
     checkEmployee: async () => [],
     authorize: async (number: number) => ({
-      approval: approvalOf(healthApprovalPayloadOf(designationOf(), 1)!, number),
+      approval: approvalOf(
+        healthApprovalRules.healthApprovalPayloadOf(designationOf(), 1)!,
+        number,
+      ),
       guard: db.prepare("SELECT 1"),
     }),
   }
-  const save = (input: Parameters<typeof saveHealthDesignation>[1]) =>
-    saveHealthDesignation({ designations }, input, crypto.randomUUID(), preparation)
+  const save = (input: Omit<Parameters<RecordHealthDesignation["execute"]>[0], "key">) =>
+    new RecordHealthDesignation(createContext(db), {
+      designationsRepository: designations,
+      ...preparation,
+    }).execute({
+      ...input,
+      key: crypto.randomUUID(),
+    })
   return { db, designations, save, audited }
 }
 

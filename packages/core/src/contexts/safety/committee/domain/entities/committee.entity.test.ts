@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 import { CommitteeEntity } from "@open-base/core/safety/committee/domain/entities/committee.entity"
-import { chair, committeeOf } from "@open-base/core/safety/committee/domain/committee.test-support"
+import { chair, committeeOf } from "@open-base/core/safety/committee/test/committee.test-support"
 
 test("設置の版は理由を持たず、議長は一人", () => {
   expect(CommitteeEntity.change(null, committeeOf())).toBeInstanceOf(CommitteeEntity)

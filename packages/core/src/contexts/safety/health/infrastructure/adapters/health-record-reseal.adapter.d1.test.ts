@@ -1,14 +1,15 @@
+import { type HealthScope } from "@open-base/core/safety/health/lib/health-designation-rules"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { recordHealthRecord } from "@open-base/core/safety/health/application/record-health-record"
-import type { HealthScope } from "@open-base/core/safety/health/domain/health-command"
-import { checkupOf, today } from "@open-base/core/safety/health/domain/health.test-support"
+import { RecordHealthRecord } from "@open-base/core/safety/health/application/record-health-record"
+import { checkupOf, today } from "@open-base/core/safety/health/test/health.test-support"
 import {
   HealthAccessEventRepository,
   type HealthHandlerContext,
 } from "@open-base/core/safety/health/infrastructure/repositories/health-access-event.repository"
 import { HealthRecordRepository } from "@open-base/core/safety/health/infrastructure/repositories/health-record.repository"
-import { openHealthRecordReseal } from "@open-base/core/safety/health/interface/operations/open-health-record-reseal"
+import { HealthRecordReseal } from "@open-base/core/safety/health/interface/operations/open-health-record-reseal"
 import { JsonSealer, type JsonSealerPort } from "@open-base/core/lib/crypto/json-sealer"
 import { toBase64 } from "@open-base/core/lib/crypto/to-base64"
 import { UnavailableError } from "@open-base/core/lib/errors"
@@ -25,6 +26,7 @@ async function setup() {
     current: JsonSealer.fromEnv(JSON.stringify({ "2": keys["2"] }), NAME),
   }
   const db = await createLocalD1Database()
+  const execution = createContext(db)
   const accountId = crypto.randomUUID()
   await db
     .prepare(
@@ -32,7 +34,7 @@ async function setup() {
     )
     .bind(accountId)
     .run()
-  const events = new HealthAccessEventRepository({ db })
+  const events = new HealthAccessEventRepository(execution)
   const now = new Date("2027-04-10T01:00:00Z")
   const handler = (
     contents: JsonSealerPort,
@@ -67,21 +69,25 @@ async function setup() {
   const ids = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()].sort()
   for (const id of ids)
     expect(
-      await recordHealthRecord(
-        { records: new HealthRecordRepository(handler(sealers.old)) },
-        checkupOf({ id, reason: null, abnormal_finding: true }),
-        crypto.randomUUID(),
-        preparation,
-      ),
+      await new RecordHealthRecord(execution, {
+        access: handler(sealers.old),
+        recordsRepository: new HealthRecordRepository(execution),
+        ...preparation,
+      }).execute({
+        ...checkupOf({ id, reason: null, abnormal_finding: true }),
+        key: crypto.randomUUID(),
+      }),
     ).toEqual({ id, revision: 1 })
   // 二つ目の版も古い鍵で書く。
   expect(
-    await recordHealthRecord(
-      { records: new HealthRecordRepository(handler(sealers.old)) },
-      checkupOf({ id: ids[0]!, expected_revision: 1, reason: "Invented correction." }),
-      crypto.randomUUID(),
-      preparation,
-    ),
+    await new RecordHealthRecord(execution, {
+      access: handler(sealers.old),
+      recordsRepository: new HealthRecordRepository(execution),
+      ...preparation,
+    }).execute({
+      ...checkupOf({ id: ids[0]!, expected_revision: 1, reason: "Invented correction." }),
+      key: crypto.randomUUID(),
+    }),
   ).toEqual({ id: ids[0]!, revision: 2 })
   const rows = async (sql: string, ...values: unknown[]) =>
     (
@@ -91,7 +97,7 @@ async function setup() {
         .all<Record<string, unknown>>()
     ).results
   const actor = { accountId, requestId: "reseal-1", now, decidedByHuman: true }
-  return { db, ids, sealers, handler, rows, actor }
+  return { db, execution, ids, sealers, handler, rows, actor }
 }
 
 const resealedEvents = (rows: (sql: string) => Promise<Record<string, unknown>[]>) =>
@@ -101,8 +107,8 @@ const resealedEvents = (rows: (sql: string) => Promise<Record<string, unknown>[]
   )
 
 test("古い鍵の版を今の鍵で暗号化し直し、古い鍵を外しても読め、数が0になれば呼び直しても何も書かない", async () => {
-  const { db, ids, sealers, handler, rows, actor } = await setup()
-  const reseal = openHealthRecordReseal({ db, contents: sealers.rotated })
+  const { execution, ids, sealers, handler, rows, actor } = await setup()
+  const reseal = new HealthRecordReseal(execution, sealers.rotated)
   expect(await reseal.count(1)).toEqual([{ table: "health_record_revisions", rows: 4 }])
   expect(await reseal.count(2)).toEqual([{ table: "health_record_revisions", rows: 0 }])
   const before = await rows(
@@ -148,11 +154,12 @@ test("古い鍵の版を今の鍵で暗号化し直し、古い鍵を外して�
   expect(after.map((row) => plainOf(row).kid)).toEqual([2, 2, 2, 2])
 
   // 古い鍵を外した一覧でも、すべての版を元の値で読める。
-  const repository = new HealthRecordRepository(handler(sealers.current))
-  const read = await repository.read(ids[0]!)
+  const repository = new HealthRecordRepository(execution)
+  const read = await repository.read(ids[0]!, handler(sealers.current))
   if (read instanceof Error || read === null) throw new Error("read failed")
   expect(read.versions.map((version) => version.reason)).toEqual(["Invented correction.", null])
-  for (const id of ids.slice(1)) expect(await repository.read(id)).toMatchObject({ revision: 1 })
+  for (const id of ids.slice(1))
+    expect(await repository.read(id, handler(sealers.current))).toMatchObject({ revision: 1 })
 
   // 閲覧の記録には鍵の識別子と行の数だけが残る。同じ時刻に並ぶため、行の数の順に比べる。
   const events = (await resealedEvents(rows)).toSorted(
@@ -176,7 +183,7 @@ test("古い鍵の版を今の鍵で暗号化し直し、古い鍵を外して�
 })
 
 test("暗号化し直した値が元の値と違うか、元の鍵が無ければ、何も書かず閲覧の記録も残さない", async () => {
-  const { db, sealers, rows, actor } = await setup()
+  const { execution, sealers, rows, actor } = await setup()
   const altered: JsonSealerPort = {
     open: (envelope, binding) => sealers.rotated.open(envelope, binding),
     seal: (value, binding) =>
@@ -185,18 +192,18 @@ test("暗号化し直した値が元の値と違うか、元の鍵が無けれ�
   const before = await rows(
     "SELECT snapshot_json FROM health_record_revisions ORDER BY record_id, revision",
   )
-  const mismatch = await openHealthRecordReseal({ db, contents: altered }).reseal(
+  const mismatch = await new HealthRecordReseal(execution, altered).reseal(
     { fromKeyId: 1, limit: 10 },
     actor,
   )
   expect(mismatch).toBeInstanceOf(UnavailableError)
   expect((mismatch as UnavailableError).code).toBe("sealed_json_reseal_mismatch")
-  const missing = await openHealthRecordReseal({ db, contents: sealers.current }).reseal(
+  const missing = await new HealthRecordReseal(execution, sealers.current).reseal(
     { fromKeyId: 1, limit: 10 },
     actor,
   )
   expect((missing as UnavailableError).code).toBe("sealed_json_key_unknown")
-  const notNewer = await openHealthRecordReseal({ db, contents: sealers.old }).reseal(
+  const notNewer = await new HealthRecordReseal(execution, sealers.old).reseal(
     { fromKeyId: 1, limit: 10 },
     actor,
   )
@@ -207,7 +214,7 @@ test("暗号化し直した値が元の値と違うか、元の鍵が無けれ�
   expect(await resealedEvents(rows)).toEqual([])
   // 人の本人でなければ暗号化し直さない。
   expect(
-    await openHealthRecordReseal({ db, contents: sealers.rotated }).reseal(
+    await new HealthRecordReseal(execution, sealers.rotated).reseal(
       { fromKeyId: 1, limit: 10 },
       { ...actor, decidedByHuman: false },
     ),

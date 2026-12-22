@@ -1,10 +1,12 @@
+import { repositoryFake } from "@open-base/core/lib/database/context.test-support"
+import { withRevisionAccess, createContext } from "@open-base/core/lib/database/execution-context"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { recordAlcoholCheck } from "@open-base/core/safety/driving/application/record-alcohol-check"
-import { recordDetectorMaintenance } from "@open-base/core/safety/driving/application/record-detector-maintenance"
-import { recordDrivingLog } from "@open-base/core/safety/driving/application/record-driving-log"
-import { saveAlcoholDetector } from "@open-base/core/safety/driving/application/save-alcohol-detector"
-import { saveDrivingManager } from "@open-base/core/safety/driving/application/save-driving-manager"
+import { RecordAlcoholCheck } from "@open-base/core/safety/driving/application/record-alcohol-check"
+import { RecordDetectorMaintenance } from "@open-base/core/safety/driving/application/record-detector-maintenance"
+import { RecordDrivingLog } from "@open-base/core/safety/driving/application/record-driving-log"
+import { RecordAlcoholDetector } from "@open-base/core/safety/driving/application/record-alcohol-detector"
+import { RecordDrivingManager } from "@open-base/core/safety/driving/application/record-driving-manager"
 import {
   checkOf,
   detectorOf,
@@ -13,7 +15,7 @@ import {
   managerOf,
   now,
   today,
-} from "@open-base/core/safety/driving/domain/driving.test-support"
+} from "@open-base/core/safety/driving/test/driving.test-support"
 import { AlcoholCheckRepository } from "@open-base/core/safety/driving/infrastructure/repositories/alcohol-check.repository"
 import { AlcoholDetectorRepository } from "@open-base/core/safety/driving/infrastructure/repositories/alcohol-detector.repository"
 import { DetectorMaintenanceRepository } from "@open-base/core/safety/driving/infrastructure/repositories/detector-maintenance.repository"
@@ -51,11 +53,19 @@ async function setup() {
     db,
     disclosed,
     preparation,
-    managers: new DrivingManagerRepository(context),
-    detectors: new AlcoholDetectorRepository(context),
-    maintenances: new DetectorMaintenanceRepository(context),
-    checks: new AlcoholCheckRepository(context),
-    logs: new DrivingLogRepository(context),
+    managers: new DrivingManagerRepository(withRevisionAccess(createContext(context.db), context)),
+    detectorsRepository: new AlcoholDetectorRepository(
+      withRevisionAccess(createContext(context.db), context),
+    ),
+    maintenancesRepository: new DetectorMaintenanceRepository(
+      withRevisionAccess(createContext(context.db), context),
+    ),
+    checksRepository: new AlcoholCheckRepository(
+      withRevisionAccess(createContext(context.db), context),
+    ),
+    logsRepository: new DrivingLogRepository(
+      withRevisionAccess(createContext(context.db), context),
+    ),
   }
 }
 
@@ -73,32 +83,63 @@ test("選任、検知器と点検、酒気帯びの確認、日誌を版で残�
   const s = await setup()
   const key = crypto.randomUUID()
   expect(
-    await saveDrivingManager({ managers: s.managers }, managerOf(), key, s.preparation),
+    await new RecordDrivingManager(createContext(s.db), {
+      managersRepository: s.managers,
+      ...s.preparation,
+    }).execute({
+      ...managerOf(),
+      key,
+    }),
   ).toEqual({ id: managerOf().id, revision: 1 })
   expect(
-    await saveDrivingManager({ managers: s.managers }, managerOf(), key, s.preparation),
+    await new RecordDrivingManager(createContext(s.db), {
+      managersRepository: s.managers,
+      ...s.preparation,
+    }).execute({
+      ...managerOf(),
+      key,
+    }),
   ).toEqual({ id: managerOf().id, revision: 1 })
-  await saveAlcoholDetector({ detectors: s.detectors }, detectorOf(), crypto.randomUUID())
+  await new RecordAlcoholDetector(createContext(s.db), {
+    detectorsRepository: s.detectorsRepository,
+  }).execute({
+    ...detectorOf(),
+    key: crypto.randomUUID(),
+  })
   expect(
-    await recordDetectorMaintenance(s, maintenanceOf(), crypto.randomUUID(), s.preparation),
+    await new RecordDetectorMaintenance(createContext(s.db), {
+      ...s,
+      ...s.preparation,
+    }).execute({
+      ...maintenanceOf(),
+      key: crypto.randomUUID(),
+    }),
   ).toEqual({ id: maintenanceOf().id, revision: 1 })
-  expect(await recordAlcoholCheck(s, checkOf(), crypto.randomUUID(), s.preparation)).toEqual({
+  expect(
+    await new RecordAlcoholCheck(createContext(s.db), { ...s, ...s.preparation }).execute({
+      ...checkOf(),
+      key: crypto.randomUUID(),
+    }),
+  ).toEqual({
     id: checkOf().id,
     revision: 1,
   })
   expect(
-    await recordAlcoholCheck(
-      s,
-      checkOf({ phase: "after", id: crypto.randomUUID(), detector: null }),
-      crypto.randomUUID(),
-      s.preparation,
-    ),
+    await new RecordAlcoholCheck(createContext(s.db), { ...s, ...s.preparation }).execute({
+      ...checkOf({ phase: "after", id: crypto.randomUUID(), detector: null }),
+      key: crypto.randomUUID(),
+    }),
   ).toEqual(expect.objectContaining({ revision: 1 }))
-  expect(await recordDrivingLog(s, logOf(), crypto.randomUUID(), s.preparation)).toEqual({
+  expect(
+    await new RecordDrivingLog(createContext(s.db), { ...s, ...s.preparation }).execute({
+      ...logOf(),
+      key: crypto.randomUUID(),
+    }),
+  ).toEqual({
     id: logOf().id,
     revision: 1,
   })
-  const checks = await s.checks.list({
+  const checks = await s.checksRepository.list({
     driverEmployeeId: checkOf().driver_employee_id,
     history: false,
     offset: 0,
@@ -106,30 +147,44 @@ test("選任、検知器と点検、酒気帯びの確認、日誌を版で残�
   })
   expect(checks).toHaveLength(2)
   expect(
-    await s.logs.list({ vehicleId: logOf().vehicle_id, history: false, offset: 0, limit: 10 }),
+    await s.logsRepository.list({
+      vehicleId: logOf().vehicle_id,
+      history: false,
+      offset: 0,
+      limit: 10,
+    }),
   ).toEqual([expect.objectContaining({ id: logOf().id, distance_km: 42.5 })])
   expect(s.disclosed).toEqual(["driving_alcohol_check", "driving_log"])
 })
 
 test("読んだ版が保存の前に変わっていれば、訂正を取り消して競合にする", async () => {
   const s = await setup()
-  await saveAlcoholDetector({ detectors: s.detectors }, detectorOf(), crypto.randomUUID())
-  await recordAlcoholCheck(s, checkOf(), crypto.randomUUID(), s.preparation)
+  await new RecordAlcoholDetector(createContext(s.db), {
+    detectorsRepository: s.detectorsRepository,
+  }).execute({
+    ...detectorOf(),
+    key: crypto.randomUUID(),
+  })
+  await new RecordAlcoholCheck(createContext(s.db), { ...s, ...s.preparation }).execute({
+    ...checkOf(),
+    key: crypto.randomUUID(),
+  })
   const stale = {
-    detectors: s.detectors,
-    checks: {
-      load: s.checks.load.bind(s.checks),
-      save: s.checks.save.bind(s.checks),
-      requireRevision: (id: string) => s.checks.requireRevision(id, 0),
-    },
+    detectorsRepository: s.detectorsRepository,
+    checksRepository: repositoryFake(
+      AlcoholCheckRepository,
+      { requireRevision: (id: string) => s.checksRepository.requireRevision(id, 0) },
+      s.checksRepository,
+    ),
   }
   expect(
-    await recordAlcoholCheck(
-      stale,
-      checkOf({ expected_revision: 1, instruction: "Rest.", reason: "Added." }),
-      crypto.randomUUID(),
-      s.preparation,
-    ),
+    await new RecordAlcoholCheck(createContext(s.db), {
+      ...stale,
+      ...s.preparation,
+    }).execute({
+      ...checkOf({ expected_revision: 1, instruction: "Rest.", reason: "Added." }),
+      key: crypto.randomUUID(),
+    }),
   ).toBe("reference_unavailable")
 })
 

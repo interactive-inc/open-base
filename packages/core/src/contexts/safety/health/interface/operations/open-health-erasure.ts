@@ -1,8 +1,12 @@
-import type { HealthErasureCommand } from "@open-base/core/safety/health/domain/health-command"
-import { eraseExpiredHealthRecords } from "@open-base/core/safety/health/application/erase-expired-health-records"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import {
+  healthErasureCommandSchema,
+  type HealthErasureCommand,
+} from "@open-base/core/safety/health/interface/health-erasure-command"
+import { EraseExpiredHealthRecords } from "@open-base/core/safety/health/application/erase-expired-health-records"
 import {
   HealthErasureRepository,
-  type HealthErasureContext,
+  type HealthErasureAccess,
 } from "@open-base/core/safety/health/infrastructure/repositories/health-erasure.repository"
 
 /**
@@ -11,12 +15,20 @@ import {
  * よる消せない理由、どちらも無ければ消すものが無かったとする。業務context同士は依存しないため、写し方は合成側が持つ。
  * 同じ従業員について何度呼んでも、消した記録は二度と見つからず、残した記録だけを数え直す。
  */
-export function openHealthErasure(c: HealthErasureContext) {
-  const erasures = new HealthErasureRepository(c)
-  return {
-    erase: (
-      command: HealthErasureCommand,
-      context: Readonly<{ today: string; decidedByHuman: boolean }>,
-    ) => eraseExpiredHealthRecords({ erasures }, command, context),
+export class HealthErasure {
+  private readonly operation: EraseExpiredHealthRecords
+  constructor(c: Context, access: HealthErasureAccess) {
+    this.operation = new EraseExpiredHealthRecords(c, {
+      access,
+      erasuresRepository: new HealthErasureRepository(c),
+    })
+    Object.freeze(this)
+  }
+
+  erase(
+    command: HealthErasureCommand,
+    context: Readonly<{ today: string; decidedByHuman: boolean }>,
+  ) {
+    return this.operation.execute({ ...healthErasureCommandSchema.parse(command), context })
   }
 }

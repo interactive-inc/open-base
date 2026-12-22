@@ -1,6 +1,6 @@
+import { type HealthRecord } from "@open-base/core/safety/health/lib/health-record-rules"
 import { expect, test } from "vitest"
 import { HealthRecordEntity } from "@open-base/core/safety/health/domain/entities/health-record.entity"
-import type { HealthRecord } from "@open-base/core/safety/health/domain/health-command"
 import {
   checkupOf,
   documentOf,
@@ -8,7 +8,7 @@ import {
   resultOf,
   roundOf,
   today,
-} from "@open-base/core/safety/health/domain/health.test-support"
+} from "@open-base/core/safety/health/test/health.test-support"
 
 const context = { today, decidedByHuman: true, roundExists: true }
 const change = (record: HealthRecord, previous: HealthRecord | null = null, patch = {}) =>

@@ -1,11 +1,11 @@
-import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import {
-  healthDesignationSchema,
+  healthDesignationRules,
   type HealthDesignation,
   type HealthDesignationChange,
   type HealthDesignationStatus,
-} from "@open-base/core/safety/health/domain/health-command"
-import { healthApprovalPayloadOf } from "@open-base/core/safety/health/domain/health-approval"
+} from "@open-base/core/safety/health/lib/health-designation-rules"
+import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import { healthApprovalRules } from "@open-base/core/safety/health/lib/health-approval-rules"
 
 export type HealthDesignationFailure =
   | "health_designation_human_required"
@@ -45,13 +45,44 @@ export function isEffectiveHealthDesignation(
   return designation.status === "designated" && designation.acknowledged_on !== null
 }
 
+type Props = Readonly<{
+  id: string
+  baseRevision: number
+  employeeId: string
+  role: "occupational_physician" | "health_supervisor" | "personnel_staff" | "other_staff"
+  scopes: ("checkup" | "interview" | "stress_check")[]
+  status: "proposed" | "withdrawn" | "designated" | "released"
+  acknowledgedOn: string | null
+  change: HealthDesignationChange
+  reason: string
+}>
+
 /**
  * 健康の情報の担当者の指定の版。案を書き、Systemの申請で案を書いた人とも代理とも異なる人の承認を受けて指定し、指定
  * された本人が受諾してはじめて担当者になる。解除は読める人を減らすだけなので承認を求めない。指定する従業員、立場、
  * 受け持つ範囲は最初の版から変えない。どの版も人の本人だけが記録する。
  */
 export class HealthDesignationEntity {
-  private constructor(readonly snapshot: Readonly<HealthDesignation>) {
+  readonly id
+  readonly baseRevision
+  readonly employeeId
+  readonly role
+  readonly scopes
+  readonly status
+  readonly acknowledgedOn
+  readonly change
+  readonly reason
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.baseRevision = props.baseRevision
+    this.employeeId = props.employeeId
+    this.role = props.role
+    this.scopes = props.scopes
+    this.status = props.status
+    this.acknowledgedOn = props.acknowledgedOn
+    this.change = props.change
+    this.reason = props.reason
     Object.freeze(this)
   }
 
@@ -65,7 +96,7 @@ export class HealthDesignationEntity {
       approval: ApprovedSubmission | null
     }>,
   ): HealthDesignationEntity | HealthDesignationFailure {
-    const next = Object.freeze(healthDesignationSchema.parse(input))
+    const next = Object.freeze(healthDesignationRules.healthDesignationSchema.parse(input))
     if (!context.decidedByHuman) return "health_designation_human_required"
     const previous = current?.designation ?? null
     const transition = TRANSITIONS[next.change.type]
@@ -91,11 +122,23 @@ export class HealthDesignationEntity {
       return "health_designation_acknowledger_mismatch"
     if (next.change.type === "designated") {
       const payload =
-        previous && current ? healthApprovalPayloadOf(previous, current.revision) : null
+        previous && current
+          ? healthApprovalRules.healthApprovalPayloadOf(previous, current.revision)
+          : null
       if (!context.approval || !payload) return "health_designation_approval_required"
       if (!context.approval.matches(next.change.application_number, payload))
         return "health_designation_approval_mismatch"
     }
-    return new HealthDesignationEntity(next)
+    return new HealthDesignationEntity({
+      id: next.id,
+      baseRevision: next.expected_revision,
+      employeeId: next.employee_id,
+      role: next.role,
+      scopes: next.scopes,
+      status: next.status,
+      acknowledgedOn: next.acknowledged_on,
+      change: next.change,
+      reason: next.reason,
+    })
   }
 }

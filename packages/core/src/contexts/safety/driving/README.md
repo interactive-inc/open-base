@@ -4,7 +4,7 @@
 
 ## 入口
 
-HTTP、CLI、MCPの入口はまだ持たない。合成側はこのcontextのapplicationとrepositoryを組み立てて使う。各applicationの `Preparation` の型が合成側に求める確認を示す。
+HTTP、CLI、MCPの入口はまだ持たない。合成側はこのcontextのapplicationとrepositoryを組み立てて使う。各applicationの `Deps` の型が合成側に求める確認を示す。
 
 ## 記録
 
@@ -14,7 +14,7 @@ HTTP、CLI、MCPの入口はまだ持たない。合成側はこのcontextのapp
 - `driving_alcohol_check_revisions` は運転の前か後か、運転者、確認した人、車両、日時、目視等の確認の方法、検知器と結果（検知した、しなかった）、指示した内容を持つ。結果から運転してよいかは判定しない。検知器を用いなかったときもその事実を残す。
 - `driving_log_revisions` は運転者、車両、運転の開始と終了の日時、書かれたときだけの運転した距離を持つ。
 - 誰の何の記録か（段階、運転者、指す検知器）は最初の版から変えず、二つ目からの版は理由を持ち、取り消した記録には版を足さない。どれもtriggerでも確かめ、更新と削除を拒否する。
-- 保存の期間は `domain/catalogs/driving-retention-rule.catalog`、選任が要る台数と届出の期限は `domain/catalogs/driving-manager-rule.catalog` が規則の版で持つ。台数の規則は判定に使わない。消去の操作はまだ持たない。
+- 保存の期間は `lib/retention/driving-retention.rule`、選任が要る台数と届出の期限は `lib/manager/driving-manager.rule` が規則の版で持つ。台数の規則は判定に使わない。消去の操作はまだ持たない。
 - 読み書きはSystemの監査に識別子と版を残す。
 - 社用車を消すときは、`interface/queries/require-vehicle-unreferenced` の文を合成側が削除と同じバッチに並べ、確認と日誌のどれかの版が車両を指していれば取り消す。このcontextの記録は追記だけのまま変えない。
 

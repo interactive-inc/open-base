@@ -1,13 +1,15 @@
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
+import { withRevisionAccess, createContext } from "@open-base/core/lib/database/execution-context"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { saveAccident } from "@open-base/core/safety/accident/application/save-accident"
-import { recordAccidentReport } from "@open-base/core/safety/accident/application/record-accident-report"
+import { RecordAccident } from "@open-base/core/safety/accident/application/record-accident"
+import { RecordAccidentReport } from "@open-base/core/safety/accident/application/record-accident-report"
 import {
   accidentId,
   accidentOf,
   reportOf,
   today,
-} from "@open-base/core/safety/accident/domain/accident.test-support"
+} from "@open-base/core/safety/accident/test/accident.test-support"
 import { AccidentRepository } from "@open-base/core/safety/accident/infrastructure/repositories/accident.repository"
 import { AccidentReportRepository } from "@open-base/core/safety/accident/infrastructure/repositories/accident-report.repository"
 
@@ -29,22 +31,37 @@ async function setup() {
     disclose: async () => {},
     audit: () => [],
   }
-  const accidents = new AccidentRepository(context)
-  const reports = new AccidentReportRepository(context)
+  const accidents = new AccidentRepository(withRevisionAccess(createContext(context.db), context))
+  const reports = new AccidentReportRepository(
+    withRevisionAccess(createContext(context.db), context),
+  )
   const preparation = { today, checkEmployee: async () => [] }
   return { db, accidents, reports, preparation }
 }
 
 test("災害と、出した報告の日と参照を版で残し、災害で報告を絞れる", async () => {
   const { accidents, reports, preparation } = await setup()
-  expect(await saveAccident({ accidents }, accidentOf(), crypto.randomUUID(), preparation)).toEqual(
-    {
-      id: accidentId,
-      revision: 1,
-    },
-  )
   expect(
-    await recordAccidentReport({ accidents, reports }, reportOf(), crypto.randomUUID(), { today }),
+    await new RecordAccident(unitContext, {
+      accidentsRepository: accidents,
+      ...preparation,
+    }).execute({
+      ...accidentOf(),
+      key: crypto.randomUUID(),
+    }),
+  ).toEqual({
+    id: accidentId,
+    revision: 1,
+  })
+  expect(
+    await new RecordAccidentReport(unitContext, {
+      accidentsRepository: accidents,
+      reportsRepository: reports,
+    }).execute({
+      ...reportOf(),
+      key: crypto.randomUUID(),
+      context: { today },
+    }),
   ).toEqual({ id: reportOf().id, revision: 1 })
   const listed = await reports.list({ accidentId, history: false, offset: 0, limit: 10 })
   expect(listed).toEqual([
@@ -58,35 +75,79 @@ test("災害と、出した報告の日と参照を版で残し、災害で報�
 test("同じ冪等キーの再送は同じ版を返し、内容が違えば拒否する", async () => {
   const { accidents, preparation } = await setup()
   const key = crypto.randomUUID()
-  await saveAccident({ accidents }, accidentOf(), key, preparation)
-  expect(await saveAccident({ accidents }, accidentOf(), key, preparation)).toEqual({
+  await new RecordAccident(unitContext, { accidentsRepository: accidents, ...preparation }).execute(
+    {
+      ...accidentOf(),
+      key,
+    },
+  )
+  expect(
+    await new RecordAccident(unitContext, {
+      accidentsRepository: accidents,
+      ...preparation,
+    }).execute({
+      ...accidentOf(),
+      key,
+    }),
+  ).toEqual({
     id: accidentId,
     revision: 1,
   })
   expect(
-    await saveAccident({ accidents }, accidentOf({ place: "Elsewhere" }), key, preparation),
+    await new RecordAccident(unitContext, {
+      accidentsRepository: accidents,
+      ...preparation,
+    }).execute({
+      ...accidentOf({ place: "Elsewhere" }),
+      key,
+    }),
   ).toBe("idempotency_key_reused")
 })
 
 test("報告の記録の後に災害の版が変わっていれば、報告の記録を取り消して競合にする", async () => {
   const { accidents, reports, preparation } = await setup()
-  await saveAccident({ accidents }, accidentOf(), crypto.randomUUID(), preparation)
-  const stale = {
-    accidents: {
-      readStates: accidents.readStates.bind(accidents),
-      requireRevision: (id: string) => accidents.requireRevision(id, 0),
+  await new RecordAccident(unitContext, { accidentsRepository: accidents, ...preparation }).execute(
+    {
+      ...accidentOf(),
+      key: crypto.randomUUID(),
     },
-    reports,
-  }
-  expect(await recordAccidentReport(stale, reportOf(), crypto.randomUUID(), { today })).toBe(
-    "reference_unavailable",
   )
+  const stale = {
+    accidentsRepository: repositoryFake(
+      AccidentRepository,
+      { requireRevision: (id: string) => accidents.requireRevision(id, 0) },
+      accidents,
+    ),
+    reportsRepository: reports,
+  }
+  expect(
+    await new RecordAccidentReport(unitContext, stale).execute({
+      ...reportOf(),
+      key: crypto.randomUUID(),
+      context: { today },
+    }),
+  ).toBe("reference_unavailable")
 })
 
 test("triggerは取り消した災害を指す報告、指す災害の変更、更新と削除を拒否する", async () => {
   const { db, accidents, reports, preparation } = await setup()
-  await saveAccident({ accidents }, accidentOf(), crypto.randomUUID(), preparation)
-  await recordAccidentReport({ accidents, reports }, reportOf(), crypto.randomUUID(), { today })
+  await new RecordAccident(createContext(db), {
+    accidentsRepository: accidents,
+    ...preparation,
+  }).execute({
+    ...accidentOf(),
+    key: crypto.randomUUID(),
+  })
+  await new RecordAccidentReport(createContext(db), {
+    accidentsRepository: accidents,
+    reportsRepository: reports,
+  }).execute({
+    ...reportOf(),
+    key: crypto.randomUUID(),
+    context: {
+      today,
+    },
+  })
   const insert = (table: string, recordId: string, revision: number, snapshot: object) =>
     db
       .prepare(

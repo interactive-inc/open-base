@@ -1,9 +1,11 @@
+import { type HealthScope } from "@open-base/core/safety/health/lib/health-designation-rules"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { and, desc, eq, isNull, or, sql, type SQL } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { healthAccessEvents as events } from "@open-base/core/database/schema/safety/health/health"
-import type { HealthScope } from "@open-base/core/safety/health/domain/health-command"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { ResealSummary } from "@open-base/core/lib/d1/reseal-sealed-rows"
+import type { ResealSummary } from "@open-base/core/lib/crypto/reseal"
 
 /** 閲覧の記録に残す記録の参照。識別子と版だけで、中身を持たない。 */
 export type HealthRecordReference = Readonly<{
@@ -81,7 +83,7 @@ export type HealthAccessEventQuery = Readonly<{
  * だけで、読んだことも同じ表に残す。
  */
 export class HealthAccessEventRepository {
-  constructor(private readonly c: Readonly<{ db: D1Database }>) {}
+  constructor(private readonly c: Context) {}
 
   /** 一行を足す文。業務の保存と同じバッチに並べるか、拒否なら単独で実行する。 */
   prepare(event: HealthAccessEvent): D1PreparedStatement {
@@ -95,10 +97,10 @@ export class HealthAccessEventRepository {
       })),
     )
     return toD1Statement(
-      this.c.db,
+      this.c.env.DB,
       sql`INSERT INTO ${events} (id, actor_account_id, request_id, occurred_at, action, outcome, scope,
         subject_employee_id, records_json, from_key_id, to_key_id, resealed_rows)
-        VALUES (${crypto.randomUUID()}, ${event.accountId}, ${event.requestId},
+        VALUES (${this.c.var.uuid()}, ${event.accountId}, ${event.requestId},
         ${event.occurredAt.toISOString()}, ${event.action}, ${accessed?.outcome ?? "succeeded"},
         ${accessed?.scope ?? null}, ${accessed?.subjectEmployeeId ?? null}, ${records},
         ${reseal?.fromKeyId ?? null}, ${reseal?.toKeyId ?? null}, ${reseal?.rows ?? null})`,
@@ -118,48 +120,50 @@ export class HealthAccessEventRepository {
     ]
     if (query.subjectEmployeeId !== undefined)
       conditions.push(eq(events.subjectEmployeeId, query.subjectEmployeeId))
-    const [result] = await this.c.db.batch<{
-      id: string
-      actor_account_id: string
-      request_id: string
-      occurred_at: string
-      action: string
-      outcome: string
-      scope: string | null
-      subject_employee_id: string | null
-      records_json: string
-      from_key_id: number | null
-      to_key_id: number | null
-      resealed_rows: number | null
-    }>([
-      toD1Statement(
-        this.c.db,
-        new QueryBuilder()
-          .select({
-            id: events.id,
-            actor_account_id: events.actorAccountId,
-            request_id: events.requestId,
-            occurred_at: events.occurredAt,
-            action: events.action,
-            outcome: events.outcome,
-            scope: events.scope,
-            subject_employee_id: events.subjectEmployeeId,
-            records_json: events.recordsJson,
-            from_key_id: events.fromKeyId,
-            to_key_id: events.toKeyId,
-            resealed_rows: events.resealedRows,
-          })
-          .from(events)
-          .where(and(...conditions))
-          .orderBy(desc(events.occurredAt), events.id)
-          .limit(query.limit)
-          .offset(query.offset),
-      ),
-      ...handler.guards,
-    ])
+    const result = (
+      await this.c.env.DB.batch<{
+        id: string
+        actor_account_id: string
+        request_id: string
+        occurred_at: string
+        action: string
+        outcome: string
+        scope: string | null
+        subject_employee_id: string | null
+        records_json: string
+        from_key_id: number | null
+        to_key_id: number | null
+        resealed_rows: number | null
+      }>([
+        toD1Statement(
+          this.c.env.DB,
+          new QueryBuilder()
+            .select({
+              id: events.id,
+              actor_account_id: events.actorAccountId,
+              request_id: events.requestId,
+              occurred_at: events.occurredAt,
+              action: events.action,
+              outcome: events.outcome,
+              scope: events.scope,
+              subject_employee_id: events.subjectEmployeeId,
+              records_json: events.recordsJson,
+              from_key_id: events.fromKeyId,
+              to_key_id: events.toKeyId,
+              resealed_rows: events.resealedRows,
+            })
+            .from(events)
+            .where(and(...conditions))
+            .orderBy(desc(events.occurredAt), events.id)
+            .limit(query.limit)
+            .offset(query.offset),
+        ),
+        ...handler.guards,
+      ])
+    )[0]
     if (!result) throw new Error("health_audit_unavailable")
     const rows = result.results
-    await this.c.db.batch([
+    await this.c.env.DB.batch([
       ...handler.guards,
       handler.record(
         "audit_read",
@@ -168,9 +172,9 @@ export class HealthAccessEventRepository {
         rows.map((row) => ({ type: "access_event" as const, id: row.id, revision: 1 })),
       ),
     ])
-    return rows.map(({ records_json, ...row }) => ({
-      ...row,
-      records: JSON.parse(records_json) as HealthRecordReference[],
+    return rows.map((source) => ({
+      ...omitKeys(source, ["records_json"]),
+      records: JSON.parse(source.records_json) as HealthRecordReference[],
     }))
   }
 }

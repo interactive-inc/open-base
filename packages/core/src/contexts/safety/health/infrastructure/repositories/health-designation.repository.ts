@@ -1,25 +1,23 @@
-import { sql, type SQL } from "drizzle-orm"
-import { healthDesignationRevisions as designations } from "@open-base/core/database/schema/safety/health/health"
 import {
-  healthDesignationSchema,
+  healthDesignationRules,
   type HealthDesignation,
   type HealthDesignationStatus,
-} from "@open-base/core/safety/health/domain/health-command"
+} from "@open-base/core/safety/health/lib/health-designation-rules"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
+import { sql, type SQL } from "drizzle-orm"
+import { healthDesignationRevisions as designations } from "@open-base/core/database/schema/safety/health/health"
 import type {
   HealthDesignationEntity,
   HealthDesignationState,
 } from "@open-base/core/safety/health/domain/entities/health-designation.entity"
-import { healthApprovalPayloadOf } from "@open-base/core/safety/health/domain/health-approval"
+import { healthApprovalRules } from "@open-base/core/safety/health/lib/health-approval-rules"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: designations, target: "health_designation" }
 const parse = (row: { snapshot_json: string }) =>
-  healthDesignationSchema.parse(JSON.parse(row.snapshot_json))
+  healthDesignationRules.healthDesignationSchema.parse(JSON.parse(row.snapshot_json))
 
 export type HealthDesignationQuery = Readonly<{
   id?: string
@@ -34,13 +32,13 @@ export type HealthDesignationQuery = Readonly<{
  * 含まない。
  */
 export class HealthDesignationRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /** 指定の版を一覧する。案の版には申請に回す本文を添える。読んだ識別子と版をSystemの監査に残す。 */
   async list(query: HealthDesignationQuery) {
-    const { status, ...page } = query
-    const rows = await readCatalogRevisions<HealthDesignation>(
-      this.c,
+    const status = query.status
+    const page = omitKeys(query, ["status"])
+    const rows = await this.c.var.revisions.read<HealthDesignation>(
       {
         ...storage,
         predicate: () => sql`0`,
@@ -53,16 +51,18 @@ export class HealthDesignationRepository {
     )
     return rows.map((row) => ({
       ...row,
-      approval_payload: healthApprovalPayloadOf(row, row.revision),
+      approval_payload: healthApprovalRules.healthApprovalPayloadOf(row, row.revision),
     }))
   }
 
   async load(id: string, key: string) {
-    const { replay } = await loadCatalogRevision(this.c, designations, {
-      id,
-      key,
-      compare: "latest",
-    })
+    const replay = (
+      await this.c.var.revisions.load(designations, {
+        id,
+        key,
+        compare: "latest",
+      })
+    ).replay
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       state: await this.readState(id),
@@ -71,19 +71,21 @@ export class HealthDesignationRepository {
 
   /** 指定の最新の版と、その版を記録した人と時刻。記録が無ければ null。 */
   async readState(id: string): Promise<HealthDesignationState | null> {
-    const [rows] = await this.c.db.batch<{
-      revision: number
-      recorded_at: string
-      actor_account_id: string
-      snapshot_json: string
-    }>([
-      toD1Statement(
-        this.c.db,
-        sql`SELECT revision, recorded_at, actor_account_id, snapshot_json FROM ${designations}
+    const rows = (
+      await this.c.env.DB.batch<{
+        revision: number
+        recorded_at: string
+        actor_account_id: string
+        snapshot_json: string
+      }>([
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT revision, recorded_at, actor_account_id, snapshot_json FROM ${designations}
           WHERE record_id = ${id} ORDER BY revision DESC LIMIT 1`,
-      ),
-      ...this.c.guards,
-    ])
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     const row = rows?.results[0]
     if (!row) return null
     return {
@@ -96,17 +98,19 @@ export class HealthDesignationRepository {
 
   /** 同じ従業員に、取り下げも解除もしていない指定があるか。 */
   async hasOpenFor(employeeId: string) {
-    const [rows] = await this.c.db.batch<{ id: string }>([
-      toD1Statement(this.c.db, openFor(employeeId)),
-      ...this.c.guards,
-    ])
+    const rows = (
+      await this.c.env.DB.batch<{ id: string }>([
+        toD1Statement(this.c.env.DB, openFor(employeeId)),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     return (rows?.results.length ?? 0) > 0
   }
 
   /** 読んだ版が保存の時にも最新であることを、保存と同じバッチで確かめる文。 */
   requireRevision(id: string, revision: number) {
     return batchGuard(
-      this.c.db,
+      this.c.env.DB,
       sql`(SELECT max(${designations.revision}) FROM ${designations}
         WHERE ${designations.recordId} = ${id}) = ${revision}`,
     )
@@ -117,11 +121,18 @@ export class HealthDesignationRepository {
     key: string,
     references: readonly D1PreparedStatement[],
   ) {
-    return saveCatalogRevision(this.c, storage, {
-      command: designation.snapshot,
-      key,
-      references,
-    })
+    const command = {
+      id: designation.id,
+      expected_revision: designation.baseRevision,
+      employee_id: designation.employeeId,
+      role: designation.role,
+      scopes: designation.scopes,
+      status: designation.status,
+      acknowledged_on: designation.acknowledgedOn,
+      change: designation.change,
+      reason: designation.reason,
+    }
+    return this.c.var.revisions.save(storage, { command, key, references })
   }
 }
 

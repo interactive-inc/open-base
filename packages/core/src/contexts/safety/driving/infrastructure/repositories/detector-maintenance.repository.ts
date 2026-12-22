@@ -1,24 +1,19 @@
+import { DetectorMaintenanceChangeValue } from "@open-base/core/safety/driving/domain/values/detector-maintenance-change.value"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { sql } from "drizzle-orm"
 import { drivingDetectorMaintenanceRevisions as records } from "@open-base/core/database/schema/safety/driving/driving"
-import {
-  detectorMaintenanceSchema,
-  type DetectorMaintenance,
-} from "@open-base/core/safety/driving/domain/driving-command"
 import type { DetectorMaintenanceEntity } from "@open-base/core/safety/driving/domain/entities/detector-maintenance.entity"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: records, target: "driving_detector_maintenance" }
 const parse = (row: { snapshot_json: string }) =>
-  detectorMaintenanceSchema.parse(JSON.parse(row.snapshot_json))
+  DetectorMaintenanceChangeValue.schema.parse(JSON.parse(row.snapshot_json))
 
 /** 検知器の点検と手入れの版。読んだ識別子と版をSystemの監査に残す。 */
 export class DetectorMaintenanceRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /** 最新の版か、一つの記録のすべての版を一覧する。`detector_id` で絞れる。本文では検索しない。 */
   list(
@@ -30,9 +25,9 @@ export class DetectorMaintenanceRepository {
       limit: number
     }>,
   ) {
-    const { detectorId: filter, ...page } = query
-    return readCatalogRevisions<DetectorMaintenance>(
-      this.c,
+    const filter = query.detectorId
+    const page = omitKeys(query, ["detectorId"])
+    return this.c.var.revisions.read<DetectorMaintenanceChangeValue>(
       {
         ...storage,
         predicate: () => sql`0`,
@@ -46,7 +41,7 @@ export class DetectorMaintenanceRepository {
   }
 
   async load(id: string, key: string) {
-    const { replay } = await loadCatalogRevision(this.c, records, { id, key, compare: "latest" })
+    const replay = (await this.c.var.revisions.load(records, { id, key, compare: "latest" })).replay
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       state: await this.readState(id),
@@ -55,14 +50,16 @@ export class DetectorMaintenanceRepository {
 
   /** 最新の版。記録が無ければ null。 */
   async readState(id: string) {
-    const [rows] = await this.c.db.batch<{ revision: number; snapshot_json: string }>([
-      toD1Statement(
-        this.c.db,
-        sql`SELECT revision, snapshot_json FROM ${records}
+    const rows = (
+      await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT revision, snapshot_json FROM ${records}
           WHERE record_id = ${id} ORDER BY revision DESC LIMIT 1`,
-      ),
-      ...this.c.guards,
-    ])
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     const row = rows?.results[0]
     return row ? { maintenance: parse(row), revision: row.revision } : null
   }
@@ -70,13 +67,26 @@ export class DetectorMaintenanceRepository {
   /** 読んだ版が保存の時にも最新であることを、保存と同じバッチで確かめる文。 */
   requireRevision(id: string, revision: number) {
     return batchGuard(
-      this.c.db,
+      this.c.env.DB,
       sql`(SELECT max(${records.revision}) FROM ${records}
         WHERE ${records.recordId} = ${id}) = ${revision}`,
     )
   }
 
   save(record: DetectorMaintenanceEntity, key: string, references: readonly D1PreparedStatement[]) {
-    return saveCatalogRevision(this.c, storage, { command: record.snapshot, key, references })
+    const command = {
+      id: record.id,
+      expected_revision: record.baseRevision,
+      detector_id: record.detectorId,
+      performed_on: record.performedOn,
+      performer_employee_id: record.performerEmployeeId,
+      kind: record.kind,
+      result: record.result,
+      note: record.note,
+      recorded_on: record.recordedOn,
+      status: record.status,
+      reason: record.reason,
+    }
+    return this.c.var.revisions.save(storage, { command, key, references })
   }
 }

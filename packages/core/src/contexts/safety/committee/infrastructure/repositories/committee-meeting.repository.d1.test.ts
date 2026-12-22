@@ -1,13 +1,15 @@
+import { repositoryFake, unitContext } from "@open-base/core/lib/database/context.test-support"
+import { withRevisionAccess, createContext } from "@open-base/core/lib/database/execution-context"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { saveCommittee } from "@open-base/core/safety/committee/application/save-committee"
-import { saveCommitteeMeeting } from "@open-base/core/safety/committee/application/save-committee-meeting"
+import { RecordCommittee } from "@open-base/core/safety/committee/application/record-committee"
+import { RecordCommitteeMeeting } from "@open-base/core/safety/committee/application/record-committee-meeting"
 import {
   committeeId,
   committeeOf,
   meetingOf,
   today,
-} from "@open-base/core/safety/committee/domain/committee.test-support"
+} from "@open-base/core/safety/committee/test/committee.test-support"
 import { CommitteeRepository } from "@open-base/core/safety/committee/infrastructure/repositories/committee.repository"
 import { CommitteeMeetingRepository } from "@open-base/core/safety/committee/infrastructure/repositories/committee-meeting.repository"
 
@@ -32,8 +34,10 @@ async function setup() {
     },
     audit: () => [],
   }
-  const committees = new CommitteeRepository(context)
-  const meetings = new CommitteeMeetingRepository(context)
+  const committees = new CommitteeRepository(withRevisionAccess(createContext(context.db), context))
+  const meetings = new CommitteeMeetingRepository(
+    withRevisionAccess(createContext(context.db), context),
+  )
   const checkEmployees = async () => []
   return { db, committees, meetings, disclosed, checkEmployees }
 }
@@ -41,11 +45,24 @@ async function setup() {
 test("委員会と開催の記録を版で残し、一覧の読み取りを監査に渡す", async () => {
   const { committees, meetings, disclosed, checkEmployees } = await setup()
   expect(
-    await saveCommittee({ committees }, committeeOf(), crypto.randomUUID(), { checkEmployees }),
+    await new RecordCommittee(unitContext, {
+      committeesRepository: committees,
+      checkEmployees,
+    }).execute({
+      ...committeeOf(),
+      key: crypto.randomUUID(),
+    }),
   ).toEqual({ id: committeeId, revision: 1 })
   expect(
-    await saveCommitteeMeeting({ committees, meetings }, meetingOf(), crypto.randomUUID(), {
-      today,
+    await new RecordCommitteeMeeting(unitContext, {
+      committeesRepository: committees,
+      meetingsRepository: meetings,
+    }).execute({
+      ...meetingOf(),
+      key: crypto.randomUUID(),
+      context: {
+        today,
+      },
     }),
   ).toEqual({ id: meetingOf().id, revision: 1 })
   const listed = await meetings.list({ committeeId, history: false, offset: 0, limit: 10 })
@@ -55,22 +72,39 @@ test("委員会と開催の記録を版で残し、一覧の読み取りを監�
 
 test("読んだ委員会の版が保存の前に変わっていれば、開催の記録を取り消して競合にする", async () => {
   const { committees, meetings, checkEmployees } = await setup()
-  await saveCommittee({ committees }, committeeOf(), crypto.randomUUID(), { checkEmployees })
+  await new RecordCommittee(unitContext, {
+    committeesRepository: committees,
+    checkEmployees,
+  }).execute({
+    ...committeeOf(),
+    key: crypto.randomUUID(),
+  })
   const stale = {
-    committees: {
-      readState: committees.readState.bind(committees),
-      requireRevision: (id: string) => committees.requireRevision(id, 0),
-    },
-    meetings,
+    committeesRepository: repositoryFake(
+      CommitteeRepository,
+      { requireRevision: (id: string) => committees.requireRevision(id, 0) },
+      committees,
+    ),
+    meetingsRepository: meetings,
   }
-  expect(await saveCommitteeMeeting(stale, meetingOf(), crypto.randomUUID(), { today })).toBe(
-    "reference_unavailable",
-  )
+  expect(
+    await new RecordCommitteeMeeting(unitContext, stale).execute({
+      ...meetingOf(),
+      key: crypto.randomUUID(),
+      context: { today },
+    }),
+  ).toBe("reference_unavailable")
 })
 
 test("triggerは議長の無い構成、解散した委員会への開催、更新と削除を拒否する", async () => {
   const { db, committees, checkEmployees } = await setup()
-  await saveCommittee({ committees }, committeeOf(), crypto.randomUUID(), { checkEmployees })
+  await new RecordCommittee(createContext(db), {
+    committeesRepository: committees,
+    checkEmployees,
+  }).execute({
+    ...committeeOf(),
+    key: crypto.randomUUID(),
+  })
   const insert = (table: string, recordId: string, revision: number, snapshot: object) =>
     db
       .prepare(

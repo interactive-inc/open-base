@@ -8,9 +8,9 @@ HTTP、CLI、MCPの入口はまだ持たない。合成側はこのcontextのapp
 
 ## 担当者
 
-- `domain/policies/resolve-health-handler.policy` が担当者かを決める。人の本人で、機械用資格情報でなく、在籍し、受諾して解除していない指定を持つことだけを見て、権限の一覧を受け取らない。人の代理のAI、自律のAI、他のサービスは、読み取りも含めて通さない。
+- `domain/services/resolve-health-handler.service` が担当者かを決める。人の本人で、機械用資格情報でなく、在籍し、受諾して解除していない指定を持つことだけを見て、権限の一覧を受け取らない。人の代理のAI、自律のAI、他のサービスは、読み取りも含めて通さない。
 - 担当者の文脈（`HealthHandlerContext`）は、資格と指定を確かめる文、受け持つ範囲、閲覧の記録の一行を作る関数を持つ。読み取りは閲覧の記録を残してから返し、書き込みは同じバッチで残す。
-- `health_designation_revisions` は指定の版。案、取り下げ、承認を受けた指定、本人の受諾、解除で進み、従業員、立場、受け持つ範囲は最初の版から変えない。承認の本文は `domain/health-approval` が案を書いた版から作る。解除は読める人を減らすだけなので承認を求めない。指定の読み書きはSystemの監査に残す。
+- `health_designation_revisions` は指定の版。案、取り下げ、承認を受けた指定、本人の受諾、解除で進み、従業員、立場、受け持つ範囲は最初の版から変えない。承認の本文は `lib/health-approval-rules` が案を書いた版から作る。解除は読める人を減らすだけなので承認を求めない。指定の読み書きはSystemの監査に残す。
 
 ## 健康の記録
 
@@ -45,7 +45,7 @@ HTTP、CLI、MCPの入口はまだ持たない。合成側はこのcontextのapp
 
 ## 保存と消去
 
-- `domain/catalogs/health-retention-rule.catalog` が種類ごとの保存の年数を条文とともに規則の版で持ち、`domain/values/health-retention.value` が最後の版を記録した日から保存の最後の日を求める。実施の記録は期間を当てない。
+- `lib/retention/health-retention.rule` が種類ごとの保存の年数を条文とともに規則の版で持ち、`lib/retention/health-retention` が最後の版を記録した日から保存の最後の日を求める。実施の記録は期間を当てない。
 - `interface/operations/open-health-erasure` は個人情報の請求の消去から呼ばれ、保存の最後の日を過ぎた記録だけを消す。消去の行（`health_erasures`）と記録の版の削除を一つのバッチで行い、消去の行の無い削除と、期間の中の記録の消去の行はtriggerが拒否する。消した記録には版を足せない。添付の原本の消去はSystemの添付の消去に合成側が渡す。
 
 ## データベースの保護

@@ -1,24 +1,19 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { sql } from "drizzle-orm"
 import { accidentRevisions as accidents } from "@open-base/core/database/schema/safety/accident/accidents"
-import {
-  accidentSchema,
-  type Accident,
-} from "@open-base/core/safety/accident/domain/accident-command"
+import { AccidentChangeValue } from "@open-base/core/safety/accident/domain/values/accident-change.value"
 import type { AccidentEntity } from "@open-base/core/safety/accident/domain/entities/accident.entity"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const storage = { table: accidents, target: "accident" }
 const parse = (row: { snapshot_json: string }) =>
-  accidentSchema.parse(JSON.parse(row.snapshot_json))
+  AccidentChangeValue.schema.parse(JSON.parse(row.snapshot_json))
 
 /** 労働災害の記録の版。読んだ識別子と版をSystemの監査に残す。 */
 export class AccidentRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /** 最新の版か、一つの記録のすべての版を一覧する。従業員で絞れる。状況の文では検索しない。 */
   list(
@@ -30,9 +25,9 @@ export class AccidentRepository {
       limit: number
     }>,
   ) {
-    const { employeeId, ...page } = query
-    return readCatalogRevisions<Accident>(
-      this.c,
+    const employeeId = query.employeeId
+    const page = omitKeys(query, ["employeeId"])
+    return this.c.var.revisions.read<AccidentChangeValue>(
       {
         ...storage,
         predicate: () => sql`0`,
@@ -46,7 +41,8 @@ export class AccidentRepository {
   }
 
   async load(id: string, key: string) {
-    const { replay } = await loadCatalogRevision(this.c, accidents, { id, key, compare: "latest" })
+    const replay = (await this.c.var.revisions.load(accidents, { id, key, compare: "latest" }))
+      .replay
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       state: await this.readState(id),
@@ -54,35 +50,51 @@ export class AccidentRepository {
   }
 
   async readState(id: string) {
-    const [state] = await this.readStates([id])
+    const state = (await this.readStates([id]))[0]
     return state ?? null
   }
 
   /** 指した記録の最新の版。無い記録は返さない。 */
   async readStates(ids: readonly string[]) {
-    const [rows] = await this.c.db.batch<{ revision: number; snapshot_json: string }>([
-      toD1Statement(
-        this.c.db,
-        sql`SELECT current.revision AS revision, current.snapshot_json AS snapshot_json
+    const rows = (
+      await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
+        toD1Statement(
+          this.c.env.DB,
+          sql`SELECT current.revision AS revision, current.snapshot_json AS snapshot_json
           FROM ${accidents} current
           WHERE current.record_id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))
             AND current.revision = (SELECT max(latest.revision) FROM ${accidents} latest
               WHERE latest.record_id = current.record_id)`,
-      ),
-      ...this.c.guards,
-    ])
+        ),
+        ...this.c.var.revisions.access.guards,
+      ])
+    )[0]
     return (rows?.results ?? []).map((row) => ({ accident: parse(row), revision: row.revision }))
   }
 
   requireRevision(id: string, revision: number) {
     return batchGuard(
-      this.c.db,
+      this.c.env.DB,
       sql`(SELECT max(${accidents.revision}) FROM ${accidents}
         WHERE ${accidents.recordId} = ${id}) = ${revision}`,
     )
   }
 
   save(accident: AccidentEntity, key: string, references: readonly D1PreparedStatement[]) {
-    return saveCatalogRevision(this.c, storage, { command: accident.snapshot, key, references })
+    const command = {
+      id: accident.id,
+      expected_revision: accident.baseRevision,
+      employee_id: accident.employeeId,
+      occurred_at: accident.occurredAt,
+      place: accident.place,
+      circumstances: accident.circumstances,
+      outcome: accident.outcome,
+      absence_days: accident.absenceDays,
+      document: accident.document,
+      recorded_on: accident.recordedOn,
+      status: accident.status,
+      reason: accident.reason,
+    }
+    return this.c.var.revisions.save(storage, { command, key, references })
   }
 }

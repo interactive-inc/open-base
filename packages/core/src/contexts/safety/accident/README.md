@@ -10,7 +10,7 @@ HTTP、CLI、MCPの入口はまだ持たない。合成側はこのcontextのapp
 
 - `accident_revisions` は従業員、発生の日時、場所、状況、結果（死亡、休業、休業なし）、休業の日数、原本を持つ。傷病の名称と部位は原本にだけ持つ。従業員は変えず、取り消した記録には版を足さない。
 - `accident_report_revisions` は報告の区分（遅滞なく、四半期）、指す災害、四半期、出した日、受け付けの参照、原本を持つ。報告そのものは作らず、出さない。最初の版は取り消していない災害を指し、四半期の報告はその四半期の災害だけを指す。指す災害の読んだ版は保存と同じバッチで確かめる。
-- `domain/values/accident-report-due.value` が、記録した結果と休業の日数から出し方の目安と四半期の期限の日を、`domain/catalogs/accident-report-rule.catalog` の規則の版で示す。労働災害に当たるか、休業の日数の数え方は判定しない。
+- `lib/reporting/accident-report-due` が、記録した結果と休業の日数から出し方の目安と四半期の期限の日を、`lib/reporting/accident-report.rule` の規則の版で示す。労働災害に当たるか、休業の日数の数え方は判定しない。
 - 読み書きはSystemの監査に識別子と版を残す。
 
 ## 検証

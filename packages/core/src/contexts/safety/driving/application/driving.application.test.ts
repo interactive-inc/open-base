@@ -1,15 +1,23 @@
+import type { DetectorMaintenanceChangeValue } from "@open-base/core/safety/driving/domain/values/detector-maintenance-change.value"
+import type { AlcoholDetectorChangeValue } from "@open-base/core/safety/driving/domain/values/alcohol-detector-change.value"
+import type { DrivingLogChangeValue } from "@open-base/core/safety/driving/domain/values/driving-log-change.value"
+import type { AlcoholCheckChangeValue } from "@open-base/core/safety/driving/domain/values/alcohol-check-change.value"
+import type { DrivingManagerChangeValue } from "@open-base/core/safety/driving/domain/values/driving-manager-change.value"
+import {
+  fakeWriteEffect,
+  repositoryFake,
+  unitContext,
+} from "@open-base/core/lib/database/context.test-support"
+import { AlcoholCheckRepository } from "@open-base/core/safety/driving/infrastructure/repositories/alcohol-check.repository"
+import { AlcoholDetectorRepository } from "@open-base/core/safety/driving/infrastructure/repositories/alcohol-detector.repository"
+import { DetectorMaintenanceRepository } from "@open-base/core/safety/driving/infrastructure/repositories/detector-maintenance.repository"
+import { DrivingLogRepository } from "@open-base/core/safety/driving/infrastructure/repositories/driving-log.repository"
+import { DrivingManagerRepository } from "@open-base/core/safety/driving/infrastructure/repositories/driving-manager.repository"
 import { expect, test } from "vitest"
-import { recordAlcoholCheck } from "@open-base/core/safety/driving/application/record-alcohol-check"
-import { recordDetectorMaintenance } from "@open-base/core/safety/driving/application/record-detector-maintenance"
-import { recordDrivingLog } from "@open-base/core/safety/driving/application/record-driving-log"
-import { saveDrivingManager } from "@open-base/core/safety/driving/application/save-driving-manager"
-import type {
-  AlcoholCheck,
-  AlcoholDetector,
-  DetectorMaintenance,
-  DrivingLog,
-  DrivingManager,
-} from "@open-base/core/safety/driving/domain/driving-command"
+import { RecordAlcoholCheck } from "@open-base/core/safety/driving/application/record-alcohol-check"
+import { RecordDetectorMaintenance } from "@open-base/core/safety/driving/application/record-detector-maintenance"
+import { RecordDrivingLog } from "@open-base/core/safety/driving/application/record-driving-log"
+import { RecordDrivingManager } from "@open-base/core/safety/driving/application/record-driving-manager"
 import {
   checkOf,
   checker,
@@ -21,15 +29,15 @@ import {
   now,
   today,
   vehicleId,
-} from "@open-base/core/safety/driving/domain/driving.test-support"
+} from "@open-base/core/safety/driving/test/driving.test-support"
 
-const guardOf = (name: string) => ({ name }) as unknown as D1PreparedStatement
+const guardOf = (name: string) => fakeWriteEffect({ name })
 
 function port<Snapshot extends { id: string; expected_revision: number }, Key extends string>(
   key: Key,
   state: { current?: Snapshot; replay?: Snapshot } = {},
 ) {
-  const saved: Array<readonly D1PreparedStatement[]> = []
+  const saved: Array<readonly object[]> = []
   return {
     saved,
     load: async () => ({
@@ -40,17 +48,17 @@ function port<Snapshot extends { id: string; expected_revision: number }, Key ex
     }),
     requireRevision: (id: string, revision: number) => guardOf(`${key}:${id}:${revision}`),
     save: async (
-      entity: { snapshot: Snapshot },
+      entity: { id: string; baseRevision: number },
       _key: string,
-      references: readonly D1PreparedStatement[],
+      references: readonly object[],
     ) => {
       saved.push(references)
-      return { id: entity.snapshot.id, revision: entity.snapshot.expected_revision + 1 }
+      return { id: entity.id, revision: entity.baseRevision + 1 }
     },
   }
 }
 
-const detectors = (detector: AlcoholDetector | null = detectorOf()) => ({
+const detectors = (detector: Readonly<AlcoholDetectorChangeValue> | null = detectorOf()) => ({
   readState: async () => (detector ? { detector, revision: 1 } : null),
 })
 
@@ -66,96 +74,140 @@ const preparation = {
 }
 
 test("酒気帯びの確認は運転者、確認した人、車両を同じバッチで確かめる", async () => {
-  const checks = port<AlcoholCheck, "check">("check")
+  const checks = port<AlcoholCheckChangeValue, "check">("check")
   expect(
-    await recordAlcoholCheck({ checks, detectors: detectors() }, checkOf(), "key", preparation),
+    await new RecordAlcoholCheck(unitContext, {
+      checksRepository: repositoryFake(AlcoholCheckRepository, checks),
+      detectorsRepository: repositoryFake(AlcoholDetectorRepository, detectors()),
+      ...preparation,
+    }).execute({
+      ...checkOf(),
+      key: "key",
+    }),
   ).toEqual({ id: checkOf().id, revision: 1 })
   expect(checks.saved[0]).toEqual([
     guardOf(`employees:${driver},${checker}`),
     guardOf(`vehicle:${vehicleId}`),
   ])
-  const corrected = port<AlcoholCheck, "check">("check", { current: checkOf() })
-  await recordAlcoholCheck(
-    { checks: corrected, detectors: detectors() },
-    checkOf({ expected_revision: 1, instruction: "Rest first.", reason: "Added instruction." }),
-    "key",
-    preparation,
-  )
+  const corrected = port<AlcoholCheckChangeValue, "check">("check", { current: checkOf() })
+  await new RecordAlcoholCheck(unitContext, {
+    checksRepository: repositoryFake(AlcoholCheckRepository, corrected),
+    detectorsRepository: repositoryFake(AlcoholDetectorRepository, detectors()),
+    ...preparation,
+  }).execute({
+    ...checkOf({
+      expected_revision: 1,
+      instruction: "Rest first.",
+      reason: "Added instruction.",
+    }),
+    key: "key",
+  })
   expect(corrected.saved[0]?.at(-1)).toEqual(guardOf(`check:${checkOf().id}:1`))
 })
 
 test("台帳に無い車両、名簿にいない従業員、無い検知器は拒否する", async () => {
-  const checks = port<AlcoholCheck, "check">("check")
+  const checks = port<AlcoholCheckChangeValue, "check">("check")
   expect(
-    await recordAlcoholCheck({ checks, detectors: detectors() }, checkOf(), "key", {
+    await new RecordAlcoholCheck(unitContext, {
+      checksRepository: repositoryFake(AlcoholCheckRepository, checks),
+      detectorsRepository: repositoryFake(AlcoholDetectorRepository, detectors()),
       ...preparation,
       checkVehicle: async () => "vehicle_not_found" as const,
-    }),
+    }).execute({ ...checkOf(), key: "key" }),
   ).toBe("vehicle_not_found")
   expect(
-    await recordAlcoholCheck({ checks, detectors: detectors() }, checkOf(), "key", {
+    await new RecordAlcoholCheck(unitContext, {
+      checksRepository: repositoryFake(AlcoholCheckRepository, checks),
+      detectorsRepository: repositoryFake(AlcoholDetectorRepository, detectors()),
       ...preparation,
       checkEmployees: async () => "employee_not_found" as const,
-    }),
+    }).execute({ ...checkOf(), key: "key" }),
   ).toBe("employee_not_found")
   expect(
-    await recordAlcoholCheck({ checks, detectors: detectors(null) }, checkOf(), "key", preparation),
+    await new RecordAlcoholCheck(unitContext, {
+      checksRepository: repositoryFake(AlcoholCheckRepository, checks),
+      detectorsRepository: repositoryFake(AlcoholDetectorRepository, detectors(null)),
+      ...preparation,
+    }).execute({
+      ...checkOf(),
+      key: "key",
+    }),
   ).toBe("alcohol_detector_not_found")
   expect(checks.saved).toEqual([])
 })
 
 test("同じ冪等キーの再送は保存済みの版を返し、内容が違えば拒否し、古い版は競合にする", async () => {
-  const replay = port<DrivingLog, "log">("log", { replay: logOf() })
-  expect(await recordDrivingLog({ logs: replay }, logOf(), "key", preparation)).toEqual({
+  const replay = port<DrivingLogChangeValue, "log">("log", { replay: logOf() })
+  expect(
+    await new RecordDrivingLog(unitContext, {
+      logsRepository: repositoryFake(DrivingLogRepository, replay),
+      ...preparation,
+    }).execute({
+      ...logOf(),
+      key: "key",
+    }),
+  ).toEqual({
     id: logOf().id,
     revision: 1,
   })
   expect(
-    await recordDrivingLog({ logs: replay }, logOf({ distance_km: 1 }), "key", preparation),
+    await new RecordDrivingLog(unitContext, {
+      logsRepository: repositoryFake(DrivingLogRepository, replay),
+      ...preparation,
+    }).execute({
+      ...logOf({ distance_km: 1 }),
+      key: "key",
+    }),
   ).toBe("idempotency_key_reused")
   expect(
-    await recordDrivingLog(
-      { logs: port<DrivingLog, "log">("log", { current: logOf() }) },
-      logOf(),
-      "key",
-      preparation,
-    ),
+    await new RecordDrivingLog(unitContext, {
+      logsRepository: repositoryFake(
+        DrivingLogRepository,
+        port<DrivingLogChangeValue, "log">("log", { current: logOf() }),
+      ),
+      ...preparation,
+    }).execute({ ...logOf(), key: "key" }),
   ).toBe("catalog_write_conflict")
 })
 
 test("選任は最初の版で従業員を確かめ、訂正では読んだ版を確かめる", async () => {
   asked.length = 0
-  const managers = port<DrivingManager, "manager">("manager")
-  await saveDrivingManager({ managers }, managerOf(), "key", preparation)
+  const managers = port<DrivingManagerChangeValue, "manager">("manager")
+  await new RecordDrivingManager(unitContext, {
+    managersRepository: repositoryFake(DrivingManagerRepository, managers),
+    ...preparation,
+  }).execute({
+    ...managerOf(),
+    key: "key",
+  })
   expect(asked).toEqual([[checker]])
-  const later = port<DrivingManager, "manager">("manager", { current: managerOf() })
-  await saveDrivingManager(
-    { managers: later },
-    managerOf({ expected_revision: 1, ends_on: "2027-04-30", reason: "Rotation." }),
-    "key",
-    preparation,
-  )
+  const later = port<DrivingManagerChangeValue, "manager">("manager", { current: managerOf() })
+  await new RecordDrivingManager(unitContext, {
+    managersRepository: repositoryFake(DrivingManagerRepository, later),
+    ...preparation,
+  }).execute({
+    ...managerOf({ expected_revision: 1, ends_on: "2027-04-30", reason: "Rotation." }),
+    key: "key",
+  })
   expect(later.saved[0]).toEqual([guardOf(`manager:${managerOf().id}:1`)])
   expect(asked).toEqual([[checker]])
 })
 
 test("点検は台帳にある検知器を指し、行った従業員を確かめる", async () => {
-  const maintenances = port<DetectorMaintenance, "maintenance">("maintenance")
+  const maintenances = port<DetectorMaintenanceChangeValue, "maintenance">("maintenance")
   expect(
-    await recordDetectorMaintenance(
-      { detectors: detectors(), maintenances },
-      maintenanceOf(),
-      "key",
-      preparation,
-    ),
+    await new RecordDetectorMaintenance(unitContext, {
+      detectorsRepository: repositoryFake(AlcoholDetectorRepository, detectors()),
+      maintenancesRepository: repositoryFake(DetectorMaintenanceRepository, maintenances),
+      ...preparation,
+    }).execute({ ...maintenanceOf(), key: "key" }),
   ).toEqual({ id: maintenanceOf().id, revision: 1 })
   expect(maintenances.saved[0]).toEqual([guardOf(`employees:${checker}`)])
   expect(
-    await recordDetectorMaintenance(
-      { detectors: detectors(null), maintenances },
-      maintenanceOf(),
-      "key",
-      preparation,
-    ),
+    await new RecordDetectorMaintenance(unitContext, {
+      detectorsRepository: repositoryFake(AlcoholDetectorRepository, detectors(null)),
+      maintenancesRepository: repositoryFake(DetectorMaintenanceRepository, maintenances),
+      ...preparation,
+    }).execute({ ...maintenanceOf(), key: "key" }),
   ).toBe("alcohol_detector_not_found")
 })

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest"
 import { DrivingManagerEntity } from "@open-base/core/safety/driving/domain/entities/driving-manager.entity"
-import { managerOf, today } from "@open-base/core/safety/driving/domain/driving.test-support"
+import { managerOf, today } from "@open-base/core/safety/driving/test/driving.test-support"
 
 const context = { today }
 
