@@ -8,7 +8,7 @@ import {
   targetInputSchema,
   targetProbabilityInputSchema,
   targetSnapshotInputSchema,
-} from "@open-base/core/commerce/target/interface/target-input"
+} from "@/api/http/commerce/target-input"
 
 const page = {
   id: z.uuid().optional(),

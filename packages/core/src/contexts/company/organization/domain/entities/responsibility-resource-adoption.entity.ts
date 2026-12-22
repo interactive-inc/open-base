@@ -52,7 +52,7 @@ const schema = z
   .readonly()
 type Props = z.infer<typeof schema>
 export type ResponsibilityResourceAdoptionInput = Omit<Props, "actorAccountId" | "recordedAt">
-export type AdoptedResponsibility = Readonly<{
+type AdoptedResponsibility = Readonly<{
   resource: ResourceRevisionValue
   period: OrgResponsibilityPeriod
 }>

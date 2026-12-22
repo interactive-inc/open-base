@@ -18,7 +18,7 @@ type RuleVersion = Readonly<{
  * `excludes_non_core_lending` が true の版は、貸付け（主要な事業として行われるものを除く。）の用に供した
  * 資産を外す。主要な事業として行われる貸付けにあたるかは導入先が判断する。
  */
-export type SmallAssetRuleVersion = RuleVersion &
+type SmallAssetRuleVersion = RuleVersion &
   Readonly<{
     immediate_below_yen: number
     lump_sum_below_yen: number
@@ -30,7 +30,7 @@ export type SmallAssetRuleVersion = RuleVersion &
  * 事業年度ごとに `annual_cap_yen` まで一度に損金にできる。事業年度が1年未満なら上限を月割りにする。
  * 中小企業者等にあたるか、特例を使うかは導入先が判断する。
  */
-export type SmeSmallAssetRuleVersion = RuleVersion &
+type SmeSmallAssetRuleVersion = RuleVersion &
   Readonly<{ below_yen: number; annual_cap_yen: number; excludes_non_core_lending: boolean }>
 
 /**
@@ -44,7 +44,7 @@ export type DecliningRate = Readonly<{
 }>
 
 /** 償却の方法の版。定額法の償却率は耐用年数から導き、200%定率法は表の率を使う。 */
-export type DepreciationRuleVersion = RuleVersion &
+type DepreciationRuleVersion = RuleVersion &
   Readonly<{
     method: "straight_line" | "declining_balance"
     /** 備忘価額。最後の年度に帳簿価額をこの額まで残す。 */

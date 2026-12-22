@@ -6,7 +6,7 @@ import {
 import { type PrivacyRequestStatus } from "@open-base/core/compliance/privacy/domain/values/privacy-request.value"
 import { privacyTransitionRules } from "@open-base/core/compliance/privacy/lib/privacy-transition-rules"
 
-export type PrivacyVerificationContext = Readonly<{
+type PrivacyVerificationContext = Readonly<{
   status: PrivacyRequestStatus
   hasAgent: boolean
   now: Date

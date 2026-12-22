@@ -5,8 +5,8 @@ import { jsonResult } from "@/mcp/lib/json-result"
 import { readOnly, write } from "@/mcp/lib/api-tool"
 import { segment } from "@/mcp/lib/segment"
 import { apiRequest } from "@/mcp/lib/api-request"
-import { fixedAssetInputSchema } from "@open-base/core/accounting/fixed-asset/interface/fixed-asset-input"
-import { fixedAssetRunInputSchema } from "@open-base/core/accounting/fixed-asset/interface/fixed-asset-run-input"
+import { fixedAssetInputSchema } from "@/api/http/accounting/fixed-asset-input"
+import { fixedAssetRunInputSchema } from "@/api/http/accounting/fixed-asset-run-input"
 import { fixedAssetMonthRules } from "@open-base/core/accounting/fixed-asset/lib/depreciation/fixed-asset-month-rules"
 
 /**

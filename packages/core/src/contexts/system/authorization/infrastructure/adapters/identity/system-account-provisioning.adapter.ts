@@ -20,7 +20,7 @@ import { identitySubjectSchema } from "@open-base/core/system/identity/lib/authe
 import type { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
 import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-authorization.adapter"
 
-export type PreparedSystemAccountProvisioning = Readonly<{
+type PreparedSystemAccountProvisioning = Readonly<{
   accountId: AccountId
   identityId: IdentityId
   accountStatement: D1PreparedStatement

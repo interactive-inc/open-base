@@ -2,7 +2,7 @@ import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/
 import type { WorkforcePeriodVersion } from "@open-base/core/company/workforce/lib/workforce-schedule"
 import type { OrganizationUnitId } from "@open-base/core/company/kernel/lib/workforce-id"
 
-export type OrganizationUnitKind = (typeof organizationUnitKinds)[number]
+type OrganizationUnitKind = (typeof organizationUnitKinds)[number]
 
 /**
  * OrgUnit identity に対する有効期間付きの名称・分類・親子関係。

@@ -5,7 +5,7 @@ import { shareholderLinkRevisions as links } from "@open-base/core/database/sche
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /** 探す相手。社外の人物か組織。 */
-export type ShareholderLinkedSubject =
+type ShareholderLinkedSubject =
   | Readonly<{ type: "person"; person_id: string }>
   | Readonly<{ type: "organization"; organization_id: string }>
 

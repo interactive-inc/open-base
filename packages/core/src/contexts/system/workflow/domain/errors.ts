@@ -1,6 +1,6 @@
 import { DomainError } from "@open-base/core/lib/errors"
 
-export type InvalidSystemProposalCode =
+type InvalidSystemProposalCode =
   | "digest_mismatch"
   | "invalid_chronology"
   | "invalid_json"
@@ -23,7 +23,7 @@ export const invalidSystemWorkflowReasons = Object.freeze([
   "proposal_digest_mismatch",
 ] as const)
 
-export type InvalidSystemWorkflowReason = (typeof invalidSystemWorkflowReasons)[number]
+type InvalidSystemWorkflowReason = (typeof invalidSystemWorkflowReasons)[number]
 
 export class InvalidSystemProposalError extends DomainError {
   readonly code: InvalidSystemProposalCode

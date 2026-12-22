@@ -17,7 +17,7 @@ type ResetProps = Readonly<{
   additionalStatements?: ReadonlyArray<D1PreparedStatement>
 }>
 
-export type SystemPasswordResetMutation = "reset" | "not_found" | "forbidden"
+type SystemPasswordResetMutation = "reset" | "not_found" | "forbidden"
 
 /** password credential変更とAccountEntity Session失効を同じSystem transactionで保存する。 */
 export class SystemPasswordResetAdapter {

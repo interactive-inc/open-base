@@ -45,7 +45,7 @@ export type EmploymentPeriod = WorkforcePeriodVersion &
     employeeId: EmployeeId
   }>
 
-export type EmploymentStatusPeriod = WorkforcePeriodVersion &
+type EmploymentStatusPeriod = WorkforcePeriodVersion &
   Readonly<{
     employmentId: EmploymentId
     employeeId: EmployeeId

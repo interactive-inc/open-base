@@ -15,7 +15,7 @@ import {
   type AnnouncementRecipient,
 } from "@open-base/core/knowledge/announcement/domain/values/announcement-change.value"
 
-export type AnnouncementReminder = Readonly<{
+type AnnouncementReminder = Readonly<{
   id: string
   announcement_id: string
   revision: number

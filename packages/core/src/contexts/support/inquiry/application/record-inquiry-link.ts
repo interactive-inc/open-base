@@ -16,7 +16,7 @@ type Deps = Readonly<{
   InquiryLinkReferences<WriteEffect>
 
 /** 結び付け先を確かめた結果。保存と同じバッチで同じ条件を確かめる文と、組織の法人番号を持つ。 */
-export type InquiryLinkTarget<Effect extends object> = Readonly<{
+type InquiryLinkTarget<Effect extends object> = Readonly<{
   statements: readonly Effect[]
   corporateNumber: string | null
 }>

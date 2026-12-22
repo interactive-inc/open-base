@@ -163,7 +163,7 @@ export type Bindings = {
   API_ORIGIN?: string
 }
 
-export type RequestAuditContext = SystemRequestAudit
+type RequestAuditContext = SystemRequestAudit
 
 /** リクエストスコープの変数。database に Drizzle、session に本人（CompanySessionValue。認可判定は session.hasPermission）を載せる。 */
 export type Variables = {

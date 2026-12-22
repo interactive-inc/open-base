@@ -34,9 +34,9 @@ type Deps = Readonly<{
 
 type Props = Readonly<{ accountId: AccountId; code: string; keyMaterial: string }>
 
-export type SystemTotpActivation = Readonly<{ recoveryCodes: ReadonlyArray<string> }>
+type SystemTotpActivation = Readonly<{ recoveryCodes: ReadonlyArray<string> }>
 
-export type SystemTotpActivationRejection = Readonly<{
+type SystemTotpActivationRejection = Readonly<{
   kind: "rejected"
   reason: "not_pending" | "invalid_code" | "rate_limited"
 }>

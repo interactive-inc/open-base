@@ -27,7 +27,7 @@ type Deps = Readonly<{
 
 type Props = Readonly<{ accountId: AccountId; code: string | null; keyMaterial: string }>
 
-export type SystemTotpFactorVerification =
+type SystemTotpFactorVerification =
   | Readonly<{ kind: "not_enabled" }>
   | Readonly<{ kind: "verified"; method: "totp" | "recovery_code" }>
   | Readonly<{ kind: "rejected"; reason: "code_required" | "invalid_code" | "rate_limited" }>

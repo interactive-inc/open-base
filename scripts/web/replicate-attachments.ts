@@ -17,7 +17,7 @@ import {
 
 const zReplicationState = z.strictObject({ replicatedUntil: z.iso.datetime() })
 
-export type ReplicationResult = Readonly<{ copied: number; skipped: number; since: Date | null }>
+type ReplicationResult = Readonly<{ copied: number; skipped: number; since: Date | null }>
 
 export async function replicateAttachments(input: {
   source: AttachmentObjectStorage

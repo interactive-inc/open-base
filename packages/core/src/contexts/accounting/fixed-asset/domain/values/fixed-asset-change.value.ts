@@ -7,8 +7,6 @@ import { z } from "zod"
 import { fixedAssetMonthRules } from "@open-base/core/accounting/fixed-asset/lib/depreciation/fixed-asset-month-rules"
 
 export type FixedAssetContent = z.infer<typeof FixedAssetChangeValue.contentSchema>
-export type FixedAssetDisposal = z.infer<typeof FixedAssetChangeValue.disposalSchema>
-export type FixedAssetChange = FixedAssetFields["change"]
 type FixedAssetFields = z.infer<typeof FixedAssetChangeValue.fieldsSchema>
 type Props = Readonly<{
   name: string

@@ -13,7 +13,7 @@ import { validateWorkforceOrganization } from "@open-base/core/company/organizat
 
 type ChangePeriod = OrganizationUnitPeriod | OrgAssignmentPeriod | OrgResponsibilityPeriod
 
-export type AppliedOrganizationWorkforceChange = Readonly<{
+type AppliedOrganizationWorkforceChange = Readonly<{
   organization: OrganizationStructureValue
   schedules: ReadonlyArray<WorkforceScheduleEntity>
 }>

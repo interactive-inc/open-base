@@ -11,7 +11,7 @@ import type {
   PersonnelActionId,
 } from "@open-base/core/company/kernel/lib/workforce-id"
 
-export type OrganizationUnitIdentity = Readonly<{
+type OrganizationUnitIdentity = Readonly<{
   id: OrganizationUnitId
   createdAt: number
 }>

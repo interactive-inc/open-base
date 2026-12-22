@@ -21,7 +21,7 @@ const erasureSchema = z.strictObject({
   actor_account_id: z.string(),
   revision: z.number().int().positive(),
 })
-export type InquiryErasureRecord = z.infer<typeof erasureSchema>
+type InquiryErasureRecord = z.infer<typeof erasureSchema>
 
 const columns = {
   inquiry_id: erasures.inquiryId,

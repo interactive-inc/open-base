@@ -4,7 +4,7 @@ import { systemTotpStepAt } from "@open-base/core/system/identity/lib/auth/syste
 /** 端末の時計のずれを前後1区間（30秒）まで許す。 */
 const ALLOWED_STEP_DRIFT = 1
 
-export type SystemTotpMatch = Readonly<{ step: number }>
+type SystemTotpMatch = Readonly<{ step: number }>
 
 /**
  * 入力されたコードが、前後1区間のどれかと一致すれば一致した区間を返す。

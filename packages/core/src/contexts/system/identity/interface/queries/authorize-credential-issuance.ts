@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 
-export type SystemCredentialIssuanceAuthorityInput = Readonly<{
+type SystemCredentialIssuanceAuthorityInput = Readonly<{
   actorAccountId: string
   accountId: string
   now: Date

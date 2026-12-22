@@ -13,7 +13,7 @@ const storage = { table: harassment, target: "inquiry_harassment" }
 const parse = (row: { snapshot_json: string }) =>
   InquiryHarassmentValue.storedInquiryHarassmentSchema.parse(JSON.parse(row.snapshot_json))
 
-export type InquiryHarassmentQuery = Omit<CatalogQuery, "search" | "id">
+type InquiryHarassmentQuery = Omit<CatalogQuery, "search" | "id">
 
 export class InquiryHarassmentRepository {
   constructor(private readonly c: Context) {}

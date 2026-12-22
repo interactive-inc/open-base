@@ -9,7 +9,7 @@ const SOURCE_ROOT = resolve(PROJECT_ROOT, "src")
 
 const BIND_PARAMETER_CAST_PATTERN = /\bcast\s*\(\s*\?/iu
 
-export type SqlBindCastViolation = Readonly<{
+type SqlBindCastViolation = Readonly<{
   file: string
   reason: string
 }>

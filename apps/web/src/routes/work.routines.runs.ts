@@ -3,7 +3,7 @@ import { ApplicationError } from "@open-base/core/lib/errors"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { executionInput, executionQuery } from "@open-base/core/work/routine/interface/work-input"
+import { executionInput, executionQuery } from "@/api/http/work/routine-input"
 import { requireRoutinePermission } from "@/lib/routine/http/require-routine-permission"
 import { WorkExecutionRepository } from "@open-base/core/work/routine/infrastructure/repositories/work.repository"
 

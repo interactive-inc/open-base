@@ -3,8 +3,8 @@ import { z } from "zod"
 import { jsonResult } from "@/mcp/lib/json-result"
 import { readOnly, write } from "@/mcp/lib/api-tool"
 import { apiRequest } from "@/mcp/lib/api-request"
-import { invoiceInputSchema } from "@open-base/core/accounting/invoice/interface/invoice-input"
-import { invoicePaymentInputSchema } from "@open-base/core/accounting/invoice/interface/invoice-payment-input"
+import { invoiceInputSchema } from "@/api/http/accounting/invoice-input"
+import { invoicePaymentInputSchema } from "@/api/http/accounting/invoice-payment-input"
 
 const catalogQuery = {
   id: z.uuid().optional(),

@@ -12,8 +12,6 @@ const schema = z
   })
   .readonly()
 type Props = z.infer<typeof schema>
-export type WorkforceConnectionCompletionInput = Pick<Props, "commandId" | "reason">
-
 /**
  * 旧会社台帳の従業員と雇用がすべて公開履歴へ接続したことの、会社ごとに一度だけの宣言。
  * 接続の完了は推測せず、この宣言があるときだけ未接続の従業員への発令を拒否へ切り替える。

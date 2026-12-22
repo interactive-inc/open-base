@@ -13,7 +13,7 @@ type Deps = Readonly<{
   ShareholderLinkReferences<WriteEffect>
 
 /** 結び付ける相手。 */
-export type ShareholderSubject = NonNullable<Props["subject"]>
+type ShareholderSubject = NonNullable<Props["subject"]>
 
 /** 合成側が社外の人物と組織の公開操作から用意する。 */
 export type ShareholderLinkReferences<Effect extends object> = Readonly<{

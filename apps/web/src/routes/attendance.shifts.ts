@@ -7,7 +7,7 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { shiftInputSchema } from "@open-base/core/attendance/shift/interface/shift-input"
+import { shiftInputSchema } from "@/api/http/attendance/shift-input"
 import { ShiftRepository } from "@open-base/core/attendance/shift/infrastructure/repositories/shift.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 

@@ -6,7 +6,7 @@ import {
 import { type InquiryStatus } from "@open-base/core/support/inquiry/lib/inquiry-fields-rules"
 
 /** 消去を判断するときに読む、問い合わせの最新の版。 */
-export type InquiryErasureTarget = Readonly<{
+type InquiryErasureTarget = Readonly<{
   revision: number
   status: InquiryStatus
   /** 最新の版を記録した会社の日付。終了した問い合わせでは、終了した日になる。 */

@@ -23,7 +23,7 @@ export type SystemPasskeyEnrollmentTarget = Readonly<{
   email: string
 }>
 
-export type SystemPasskeyEnrollmentIssue = Readonly<{
+type SystemPasskeyEnrollmentIssue = Readonly<{
   id: string
   accountId: AccountId
   identityId: IdentityId
@@ -36,7 +36,7 @@ export type SystemPasskeyEnrollmentIssue = Readonly<{
 
 type TargetRow = Readonly<{ account_id: string; identity_id: string; email: string | null }>
 
-export type PreparedSystemPasskeyEnrollment = Readonly<{
+type PreparedSystemPasskeyEnrollment = Readonly<{
   token: string
   expiresAt: Date
   statements: ReadonlyArray<D1PreparedStatement>

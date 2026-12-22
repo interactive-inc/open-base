@@ -5,7 +5,7 @@ import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import { regulationAcknowledgments as acknowledgments } from "@open-base/core/database/schema/governance/regulation/regulations"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
-export type RegulationAcknowledgment = Readonly<{
+type RegulationAcknowledgment = Readonly<{
   regulation_id: string
   revision: number
   employee_id: string

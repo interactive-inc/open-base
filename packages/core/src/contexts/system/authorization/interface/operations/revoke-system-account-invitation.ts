@@ -2,11 +2,7 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
-export type SystemAccountInvitationRevocationResult =
-  | "revoked"
-  | "not_found"
-  | "used"
-  | "already_revoked"
+type SystemAccountInvitationRevocationResult = "revoked" | "not_found" | "used" | "already_revoked"
 
 type Props = Readonly<{ id: string; writtenAt: Date }>
 

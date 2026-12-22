@@ -8,7 +8,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { CommerceReferences } from "@/api/http/commerce/commerce-references"
-import { opportunityInputSchema } from "@open-base/core/commerce/opportunity/interface/opportunity-input"
+import { opportunityInputSchema } from "@/api/http/commerce/opportunity-input"
 import { OpportunityRepository } from "@open-base/core/commerce/opportunity/infrastructure/repositories/opportunity.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 

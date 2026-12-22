@@ -10,7 +10,7 @@ import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce
 import { RecordAsset } from "@open-base/core/asset/equipment/application/record-asset"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { assetInputSchema } from "@open-base/core/asset/equipment/interface/asset-input"
+import { assetInputSchema } from "@/api/http/asset/asset-input"
 import { AssetRepository } from "@open-base/core/asset/equipment/infrastructure/repositories/asset.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 

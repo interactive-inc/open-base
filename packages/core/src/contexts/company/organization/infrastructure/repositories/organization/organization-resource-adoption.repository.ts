@@ -31,7 +31,7 @@ import {
 } from "@open-base/core/database/schema/company/organization/resources"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
-export type OrganizationResourceAdoptionResult = Readonly<{
+type OrganizationResourceAdoptionResult = Readonly<{
   organizationUnitId: string
   organizationRevision: number
   replayed: boolean

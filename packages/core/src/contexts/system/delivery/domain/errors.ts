@@ -1,6 +1,6 @@
 import { DomainError } from "@open-base/core/lib/errors"
 
-export type InvalidSystemDeliveryReason =
+type InvalidSystemDeliveryReason =
   | "invalid_shape"
   | "invalid_transition"
   | "lease_mismatch"

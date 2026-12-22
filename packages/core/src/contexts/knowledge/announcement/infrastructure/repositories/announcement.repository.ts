@@ -20,7 +20,7 @@ const parse = (row: { snapshot_json: string }) =>
   announcementSnapshotSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 一覧を読む人。告知を管理する人はすべての版を読み、それ以外は自分が対象者の掲載中の告知だけを読む。 */
-export type AnnouncementViewer = Readonly<{ employeeId: string; manages: boolean; today: string }>
+type AnnouncementViewer = Readonly<{ employeeId: string; manages: boolean; today: string }>
 
 export class AnnouncementRepository {
   constructor(private readonly c: Context) {}

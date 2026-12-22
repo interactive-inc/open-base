@@ -5,7 +5,7 @@ import type { AccountId } from "@open-base/core/system/identity/lib/authenticati
 import { and, eq, sql } from "drizzle-orm"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
-export type CompanyAccountProfile = Readonly<{
+type CompanyAccountProfile = Readonly<{
   /** 会社の正本から解決した表示名。projection を渡さないとき、または解決できなければ null。 */
   name: string | null
   /** Account に保存している表示名。改名の対象はこの値。 */

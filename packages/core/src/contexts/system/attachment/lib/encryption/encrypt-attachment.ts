@@ -8,7 +8,7 @@ import {
   ATTACHMENT_IV_BYTE_LENGTH,
 } from "@open-base/core/system/attachment/lib/encryption/attachment-key-material"
 
-export type EncryptedAttachment = Readonly<{
+type EncryptedAttachment = Readonly<{
   ciphertext: AttachmentBytes
   contentIv: string
   wrappedDek: string

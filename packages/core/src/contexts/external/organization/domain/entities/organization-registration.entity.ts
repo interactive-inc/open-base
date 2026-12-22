@@ -3,7 +3,7 @@ import { ConflictError } from "@open-base/core/lib/errors"
 /** 登録の結果。新しく作った（created）、版を足した（updated）、足すものが無く版を足さなかった（unchanged）。 */
 export type OrganizationRegistrationOutcome = "created" | "updated" | "unchanged"
 
-export type OrganizationRegistrationResult = Readonly<{
+type OrganizationRegistrationResult = Readonly<{
   id: string
   revision: number
   outcome: OrganizationRegistrationOutcome

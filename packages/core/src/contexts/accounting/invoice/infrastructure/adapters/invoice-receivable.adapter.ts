@@ -10,7 +10,7 @@ import type { InvoiceReceivableTarget } from "@open-base/core/accounting/invoice
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /** 売掛金の一覧。`overdue_on` を指定すると、その日より前が支払期日で残りのある請求書だけを返す。 */
-export type InvoiceReceivableQuery = Readonly<{
+type InvoiceReceivableQuery = Readonly<{
   counterparty_id?: string
   overdue_on?: string
   offset: number

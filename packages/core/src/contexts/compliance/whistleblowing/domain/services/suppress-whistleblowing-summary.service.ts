@@ -7,7 +7,7 @@ export type WhistleblowingSummaryCounts = Readonly<{
 }>
 
 /** 示す件数。伏せた件数は null。 */
-export type WhistleblowingSummaryBucket = Readonly<{
+type WhistleblowingSummaryBucket = Readonly<{
   received: number | null
   in_progress: number | null
   closed: number | null

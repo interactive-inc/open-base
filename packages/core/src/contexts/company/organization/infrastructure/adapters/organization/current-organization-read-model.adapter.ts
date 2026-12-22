@@ -14,7 +14,7 @@ import { ReadOrganizationWorkforceState } from "@open-base/core/company/organiza
 import { CompanyUnavailableError } from "@open-base/core/company/kernel/domain/errors"
 import { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
 
-export type CurrentOrganizationAssignment = {
+type CurrentOrganizationAssignment = {
   departmentCode: string
   position: string | null
   managerEmployeeCode: string | null
@@ -23,7 +23,7 @@ export type CurrentOrganizationAssignment = {
   assignmentType: "primary" | "concurrent"
 }
 
-export type CurrentOrganizationEmployee = {
+type CurrentOrganizationEmployee = {
   id: EmployeeId
   code: string
   name: string
@@ -37,7 +37,7 @@ export type CurrentOrganizationEmployee = {
   assignments: ReadonlyArray<CurrentOrganizationAssignment>
 }
 
-export type CurrentOrganizationDepartment = {
+type CurrentOrganizationDepartment = {
   id: OrganizationUnitId
   code: string
   name: string
@@ -45,7 +45,7 @@ export type CurrentOrganizationDepartment = {
   order: number
 }
 
-export type CurrentOrganizationReadModel = {
+type CurrentOrganizationReadModel = {
   source: "lifecycle"
   asOf: string
   organizationRevision: number

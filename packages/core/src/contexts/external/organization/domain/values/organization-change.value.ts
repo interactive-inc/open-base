@@ -6,7 +6,7 @@ import {
 } from "@open-base/core/lib/validation/external-link.schema"
 
 export type DepartmentPeriod = z.infer<typeof OrganizationChangeValue.departmentPeriodSchema>
-export type DepartmentEnding = z.infer<typeof OrganizationChangeValue.departmentEndingSchema>
+type DepartmentEnding = z.infer<typeof OrganizationChangeValue.departmentEndingSchema>
 export type DepartmentCommand = z.infer<typeof OrganizationChangeValue.departmentCommandSchema>
 export type OrganizationNoteCommand = z.infer<
   typeof OrganizationChangeValue.organizationNoteCommandSchema

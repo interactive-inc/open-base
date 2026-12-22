@@ -17,7 +17,7 @@ import {
 type GroupKind = "taxable" | "zero_rated" | "exempt" | "out_of_scope"
 
 /** 税率ごと（課税でない明細は区分ごと）に合計した対価と、一回だけ端数処理した税額。 */
-export type InvoiceTaxGroup = Readonly<{
+type InvoiceTaxGroup = Readonly<{
   kind: GroupKind
   reduced: boolean
   rate: TaxRatio | null
@@ -32,7 +32,7 @@ export type InvoiceTaxGroup = Readonly<{
 }>
 
 /** 明細ごとに当てた税率と根拠の日付。請求書と仕訳に写し、後から根拠を辿れるようにする。 */
-export type InvoiceTaxLine = Readonly<
+type InvoiceTaxLine = Readonly<
   Pick<TaxLine, "category" | "taxed_on" | "date_basis" | "transitional"> & {
     index: number
     rule_version: string
@@ -41,7 +41,7 @@ export type InvoiceTaxLine = Readonly<
   }
 >
 
-export type InvoiceTaxResult = Readonly<{
+type InvoiceTaxResult = Readonly<{
   currency: "JPY"
   price_basis: InvoiceTaxInput["price_basis"]
   rounding: TaxRounding

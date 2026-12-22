@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { SystemBatchJobStatus } from "@open-base/core/system/delivery/lib/batch/system-batch-job-status"
 
-export type SystemBatchJobView = Readonly<{
+type SystemBatchJobView = Readonly<{
   id: string
   name: string
   status: SystemBatchJobStatus

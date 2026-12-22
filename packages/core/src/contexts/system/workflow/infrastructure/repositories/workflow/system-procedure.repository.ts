@@ -22,7 +22,7 @@ type ProcedureRow = Readonly<{
   created_at: number
 }>
 
-export type SystemProcedureList = Readonly<{
+type SystemProcedureList = Readonly<{
   definitions: ReadonlyArray<ProcedureDefinitionEntity>
   total: number
 }>

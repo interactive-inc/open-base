@@ -1,8 +1,6 @@
 import { z } from "zod"
 import { whistleblowingFieldsRules } from "@open-base/core/compliance/whistleblowing/lib/whistleblowing-fields-rules"
 
-export type WhistleblowingFollowUp = z.infer<typeof schema>
-
 /** 確認の番号の文字列。形を確かめるのは値の側で、ここでは長さだけを見る。 */
 const followUpCodeInputSchema = z.string().min(1).max(100)
 

@@ -44,7 +44,7 @@ type Props = Readonly<{
 
 export type StartSystemProcedureCommand = Props
 
-export type StartedSystemProcedure = Readonly<{
+type StartedSystemProcedure = Readonly<{
   number: number
   proposal: ProposalEntity
   workflowCase: SystemCaseEntity

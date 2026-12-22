@@ -1,7 +1,7 @@
 import type { CompanyCapability } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import type { CompanyPermissionKey } from "@open-base/core/company/workforce/lib/iam/company-permission-key"
 
-export type CompanyActorGrants = Readonly<{
+type CompanyActorGrants = Readonly<{
   capabilities: ReadonlyArray<CompanyCapability>
   permissions: ReadonlyArray<CompanyPermissionKey>
 }>

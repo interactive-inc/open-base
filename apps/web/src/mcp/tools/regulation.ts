@@ -4,9 +4,9 @@ import { jsonResult } from "@/mcp/lib/json-result"
 import { readOnly, write } from "@/mcp/lib/api-tool"
 import { segment } from "@/mcp/lib/segment"
 import { apiRequest } from "@/mcp/lib/api-request"
-import { regulationAcknowledgmentCommandSchema } from "@open-base/core/governance/regulation/interface/regulation-acknowledgment.schema"
+import { regulationAcknowledgmentCommandSchema } from "@/api/http/governance/regulation-acknowledgment.schema"
 import { RegulationChangeValue } from "@open-base/core/governance/regulation/domain/values/regulation-change.value"
-import { regulationEventCommandSchema } from "@open-base/core/governance/regulation/interface/regulation-event.schema"
+import { regulationEventCommandSchema } from "@/api/http/governance/regulation-event.schema"
 
 const path = (id: string, resource: string) => `/governance/regulations/${segment(id)}/${resource}`
 

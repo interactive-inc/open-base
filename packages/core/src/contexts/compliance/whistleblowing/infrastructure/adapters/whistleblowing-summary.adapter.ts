@@ -10,7 +10,7 @@ import type { WhistleblowingHandlerContext } from "@open-base/core/compliance/wh
 import { WhistleblowingExclusionReadAdapter } from "@open-base/core/compliance/whistleblowing/infrastructure/adapters/whistleblowing-exclusion-read.adapter"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
-export type WhistleblowingSummaryQuery = Readonly<{
+type WhistleblowingSummaryQuery = Readonly<{
   fromYear: number
   toYear: number
   /** 会社の年度の始まりの月。 */

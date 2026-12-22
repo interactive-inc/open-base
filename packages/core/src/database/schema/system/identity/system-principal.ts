@@ -1,7 +1,6 @@
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
 import { systemConnectors } from "@open-base/core/database/schema/system/integration/system-integration"
 import { sql } from "drizzle-orm"
-import type { InferSelectModel } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 
 export const systemPrincipals = sqliteTable(
@@ -36,8 +35,6 @@ export const systemPrincipals = sqliteTable(
     check("system_principals_chronology", sql`${table.updatedAt} >= ${table.createdAt}`),
   ],
 )
-
-export type SystemPrincipalRow = InferSelectModel<typeof systemPrincipals>
 
 export const systemMachineCredentials = sqliteTable(
   "system_machine_credentials",
@@ -75,8 +72,6 @@ export const systemMachineCredentials = sqliteTable(
   ],
 )
 
-export type SystemMachineCredentialRow = InferSelectModel<typeof systemMachineCredentials>
-
 export const systemStepUpGrants = sqliteTable(
   "system_step_up_grants",
   {
@@ -109,8 +104,6 @@ export const systemStepUpGrants = sqliteTable(
     ),
   ],
 )
-
-export type SystemStepUpGrantRow = InferSelectModel<typeof systemStepUpGrants>
 
 export const systemPrincipalSchema = {
   systemPrincipals,

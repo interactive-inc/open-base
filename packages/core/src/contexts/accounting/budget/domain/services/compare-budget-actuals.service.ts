@@ -14,7 +14,7 @@ export type BudgetJournalAccount = Readonly<{
 }>
 
 /** 科目と月ごとの、計上した仕訳の明細の借方と貸方の合計。円の整数。 */
-export type BudgetJournalTotal = Readonly<{
+type BudgetJournalTotal = Readonly<{
   account_id: string
   month: string
   debit_yen: number
@@ -31,17 +31,12 @@ export type BudgetJournalFacts = Readonly<{
   last_posting_number: number | null
 }>
 
-export type BudgetVarianceInput = Readonly<{
+type BudgetVarianceInput = Readonly<{
   budget: Readonly<{ revision: number; snapshot: BudgetSnapshot }>
   journal: BudgetJournalFacts
   /** 仕訳を読んだ時刻。 */
   asOf: string
 }>
-
-export type BudgetVariance = Exclude<
-  ReturnType<CompareBudgetActualsService["compareBudgetActuals"]>,
-  string
->
 
 export class CompareBudgetActualsService {
   private static readonly LIMIT = BigInt(Number.MAX_SAFE_INTEGER)

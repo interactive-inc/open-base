@@ -43,7 +43,7 @@ const PRODUCT_NEUTRAL_SYSTEM_SOURCE_PATHS = new Set([
 const FORBIDDEN_VOCABULARY =
   /\b(announcements?|billing|care|chats?|company|companies|departments?|employees?|employments?|expenses?|facilities|facility|human\s+resources?|leaves?|org|organizations?|personnel|residents?|ringi|shifts?|staff|thanks|tweets?|twit|workforces?)\b/i
 const PRODUCT_MARKER = /^[a-z][a-z0-9.-]*$/
-export type SystemBoundaryViolation = Readonly<{
+type SystemBoundaryViolation = Readonly<{
   file: string
   reason: string
 }>

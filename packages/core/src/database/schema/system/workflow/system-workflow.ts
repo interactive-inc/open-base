@@ -1,6 +1,5 @@
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
 import { sql } from "drizzle-orm"
-import type { InferSelectModel } from "drizzle-orm"
 import {
   check,
   foreignKey,
@@ -57,8 +56,6 @@ export const systemCases = sqliteTable(
     check("system_cases_chronology", sql`${table.updatedAt} >= ${table.createdAt}`),
   ],
 )
-
-export type SystemCaseRow = InferSelectModel<typeof systemCases>
 
 /** 候補者、quorum、対象digestを開始時点で固定したSystem判断Task。 */
 export const systemDecisionTasks = sqliteTable(
@@ -133,8 +130,6 @@ export const systemDecisionTasks = sqliteTable(
     ),
   ],
 )
-
-export type SystemDecisionTaskRow = InferSelectModel<typeof systemDecisionTasks>
 
 /** Companyなど所有contextが解決した候補Principalの変更不能なSystem snapshot。 */
 export const systemDecisionTaskCandidates = sqliteTable(
@@ -213,8 +208,6 @@ export const systemDecisionTaskCandidates = sqliteTable(
   ],
 )
 
-export type SystemDecisionTaskCandidateRow = InferSelectModel<typeof systemDecisionTaskCandidates>
-
 /** 申請者・対象者など、判断候補へ含めてはならないPrincipalのsnapshot。 */
 export const systemDecisionTaskExclusions = sqliteTable(
   "system_decision_task_exclusions",
@@ -253,8 +246,6 @@ export const systemDecisionTaskExclusions = sqliteTable(
     ),
   ],
 )
-
-export type SystemDecisionTaskExclusionRow = InferSelectModel<typeof systemDecisionTaskExclusions>
 
 /** Principal間の限定代理。会社上の責任または権限そのものは移転しない。 */
 export const systemDelegations = sqliteTable(
@@ -309,8 +300,6 @@ export const systemDelegations = sqliteTable(
     ),
   ],
 )
-
-export type SystemDelegationRow = InferSelectModel<typeof systemDelegations>
 
 /** 特定taskと提案digestへ人間が行ったappend-onlyな判断証明。 */
 export const systemHumanAttestations = sqliteTable(
@@ -383,8 +372,6 @@ export const systemHumanAttestations = sqliteTable(
   ],
 )
 
-export type SystemHumanAttestationRow = InferSelectModel<typeof systemHumanAttestations>
-
 /** 承認済み提案digestへだけ使用できる期限付き一回実行許可。 */
 export const systemExecutionAuthorizations = sqliteTable(
   "system_execution_authorizations",
@@ -430,8 +417,6 @@ export const systemExecutionAuthorizations = sqliteTable(
     ),
   ],
 )
-
-export type SystemExecutionAuthorizationRow = InferSelectModel<typeof systemExecutionAuthorizations>
 
 export const systemWorkflowSchema = {
   systemCases,

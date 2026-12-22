@@ -1,7 +1,5 @@
 import { z } from "zod"
 
-export type HealthDocument = z.infer<typeof healthDocumentSchema>
-
 const id = z.uuid().lowercase()
 
 const revision = z.number().int().min(0).max(2147483646)

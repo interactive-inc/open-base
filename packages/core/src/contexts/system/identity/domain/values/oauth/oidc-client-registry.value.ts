@@ -1,12 +1,10 @@
 import { InvalidOidcClientRegistryError } from "@open-base/core/system/identity/domain/errors"
 
-export type OidcClient = Readonly<{
+type OidcClient = Readonly<{
   id: string
   name: string
   redirectUris: ReadonlyArray<string>
 }>
-
-export type OidcClientRegistryProps = Readonly<Record<string, ReadonlyArray<OidcClient>>>
 
 type ResolveProps = Readonly<{ issuer: string; clientId: string; redirectUri: string }>
 

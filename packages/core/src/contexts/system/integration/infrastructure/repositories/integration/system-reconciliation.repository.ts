@@ -4,7 +4,7 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { ExternalAssertionEntity } from "@open-base/core/system/integration/domain/entities/external-assertion.entity"
 import type { ReconciliationRunEntity } from "@open-base/core/system/integration/domain/entities/reconciliation-run.entity"
 
-export type SystemReconciliationWriteResult =
+type SystemReconciliationWriteResult =
   | Readonly<{ kind: "written"; run: ReconciliationRunEntity }>
   | Readonly<{ kind: "conflict" }>
   | Readonly<{ kind: "unavailable"; cause: unknown }>

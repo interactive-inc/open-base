@@ -30,7 +30,7 @@ type AuthenticationRow = CredentialRow &
     connector_status: string | null
   }>
 
-export type SystemMachineAuthentication =
+type SystemMachineAuthentication =
   | Readonly<{
       kind: "authenticated"
       accountId: AccountId

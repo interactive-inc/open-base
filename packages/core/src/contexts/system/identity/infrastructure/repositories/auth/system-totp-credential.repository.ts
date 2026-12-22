@@ -20,7 +20,7 @@ type CredentialRow = Readonly<{
  * 書き込みの種類。`update` は読んだ時点の `updatedAt` と状態のままの行だけを書き換え、
  * 並行するrequestが先に同じコードや復旧コードを使っていれば batch ごと取り消す。
  */
-export type SystemTotpCredentialWrite =
+type SystemTotpCredentialWrite =
   | Readonly<{ kind: "begin"; credential: SystemTotpCredentialEntity }>
   | Readonly<{
       kind: "update"

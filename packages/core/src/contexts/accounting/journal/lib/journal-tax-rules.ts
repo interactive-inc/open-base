@@ -1,7 +1,6 @@
 import { z } from "zod"
 import { journalFieldRules } from "@open-base/core/accounting/journal/lib/journal-field-rules"
 
-export type JournalTaxSide = NonNullable<JournalTaxResult["debit"]>
 export type JournalTaxResult = z.infer<typeof resultSchema>
 
 const amount = z.number().int().min(-Number.MAX_SAFE_INTEGER).max(Number.MAX_SAFE_INTEGER)

@@ -18,9 +18,7 @@ type Props = Readonly<{
   auditContext: SystemSessionAuditContext
 }>
 
-export type RevokeSystemSessionCommand = Props
-
-export type RevokeSystemSessionResult = Readonly<{ kind: "completed" }>
+type RevokeSystemSessionResult = Readonly<{ kind: "completed" }>
 
 /** システムセッションを失効する。 */
 export class RevokeSystemSession {

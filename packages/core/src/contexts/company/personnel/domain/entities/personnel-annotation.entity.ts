@@ -11,8 +11,6 @@ const personnelAnnotationPropsSchema = z.object({
   createdAt: z.string(),
 })
 
-export type PersonnelAnnotationProps = z.infer<typeof personnelAnnotationPropsSchema>
-
 type Props = Readonly<{
   id: string
   employeeId: string

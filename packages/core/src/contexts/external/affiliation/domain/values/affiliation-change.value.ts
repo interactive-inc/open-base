@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-export type AffiliationEnding = z.infer<typeof AffiliationChangeValue.affiliationEndingSchema>
+type AffiliationEnding = z.infer<typeof AffiliationChangeValue.affiliationEndingSchema>
 export type AffiliationRoleCommand = z.infer<
   typeof AffiliationChangeValue.affiliationRoleCommandSchema
 >

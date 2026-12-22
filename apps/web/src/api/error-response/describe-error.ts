@@ -2,7 +2,7 @@ import { ApplicationError } from "@open-base/core/lib/errors"
 import { ZodError } from "zod"
 
 /** 運用のログと障害の収集先に渡す、例外の説明。本文は個人情報や入力値を含みうるので持たない。 */
-export type ErrorDescription = Readonly<{
+type ErrorDescription = Readonly<{
   name: string
   code: string | null
   detail: string | null

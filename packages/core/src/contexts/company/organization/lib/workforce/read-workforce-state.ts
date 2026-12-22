@@ -18,7 +18,7 @@ import type {
   WorkforceLifecycleReadPortResult,
 } from "@open-base/core/company/workforce/interface/ports/lifecycle-read"
 
-export type ReadWorkforceStateResult =
+type ReadWorkforceStateResult =
   | Readonly<{ kind: "found"; state: WorkforceStateProps; organizationRevision: number }>
   | Readonly<{ kind: "not_found" }>
   | Readonly<{

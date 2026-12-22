@@ -7,6 +7,7 @@ import { borrowedShapes } from "./borrowed-shapes"
 
 const packageRoot = resolve(coreRoot, "..")
 const repositoryRoot = resolve(packageRoot, "../..")
+const cliRoot = resolve(repositoryRoot, "apps/cli")
 
 /**
  * ファイルの役割と、ユースケースの失敗の返し方を検査する。
@@ -16,7 +17,7 @@ const repositoryRoot = resolve(packageRoot, "../..")
  * - クラスの引数の型と `schema` をほかのファイルから借りない。入力、引数、クラスの項目は、それぞれが自分で書く。
  * - クラスの `execute` は、同じファイルの `type Props` を `props: Props` で一つだけ受け取る。
  */
-export type StructureViolation = Readonly<{ file: string; reason: string }>
+type StructureViolation = Readonly<{ file: string; reason: string }>
 
 /** 小さなデータ変換を並べるファイル。関数ごとの直接のテストは context-structure.test.ts が求める。 */
 const isCollection = (file: string) => /^(?:errors|utils)\.ts$/.test(basename(file))
@@ -162,6 +163,73 @@ export function compareWithPending(
   ]
 }
 
+type SourceText = Readonly<{ file: string; text: string }>
+
+/**
+ * どのファイルも読み込まない型の公開を探す。公開したままにすると、意味の違う場所から形だけを借りる入口になる。
+ * 参照元には型を定義したファイルの名前（拡張子なし）で照らすので、同名のファイルがあれば見逃す側に倒れる。
+ */
+export function inspectUnusedTypes(
+  definitions: readonly SourceText[],
+  consumers: readonly SourceText[],
+): StructureViolation[] {
+  const used = new Set<string>()
+  const nameOf = (path: string) => basename(path).replace(/\.(?:tsx?|js)$/, "")
+  for (const consumer of consumers) {
+    const source = ts.createSourceFile(consumer.file, consumer.text, ts.ScriptTarget.Latest, true)
+    const visit = (node: ts.Node): void => {
+      if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
+        const bindings = node.importClause?.namedBindings
+        const from = nameOf(node.moduleSpecifier.text)
+        if (bindings && ts.isNamedImports(bindings))
+          for (const it of bindings.elements)
+            used.add(`${from}#${(it.propertyName ?? it.name).text}`)
+        else if (bindings) used.add(`${from}#*`)
+      }
+      if (
+        ts.isImportTypeNode(node) &&
+        ts.isLiteralTypeNode(node.argument) &&
+        ts.isStringLiteral(node.argument.literal)
+      )
+        used.add(`${nameOf(node.argument.literal.text)}#${node.qualifier?.getText(source) ?? "*"}`)
+      ts.forEachChild(node, visit)
+    }
+    visit(source)
+  }
+  const violations: StructureViolation[] = []
+  for (const definition of definitions) {
+    const from = nameOf(definition.file)
+    if (used.has(`${from}#*`)) continue
+    const source = ts.createSourceFile(
+      definition.file,
+      definition.text,
+      ts.ScriptTarget.Latest,
+      true,
+    )
+    for (const statement of source.statements) {
+      if (!ts.isTypeAliasDeclaration(statement) && !ts.isInterfaceDeclaration(statement)) continue
+      if (!statement.modifiers?.some((it) => it.kind === ts.SyntaxKind.ExportKeyword)) continue
+      if (used.has(`${from}#${statement.name.text}`)) continue
+      violations.push({
+        file: definition.file,
+        reason: `型 ${statement.name.text} を公開していますが、どのファイルも使っていません。export を外してください`,
+      })
+    }
+  }
+  return violations
+}
+
+/** Coreの `interface` の直下にあるファイル。公開操作は `operations`、`queries`、`ports` に置く。 */
+export function inspectInterfaceRoot(files: readonly string[]): StructureViolation[] {
+  return files
+    .filter((file) => /\/interface\/[^/]+\.ts$/.test(file.replaceAll("\\", "/")))
+    .map((file) => ({
+      file,
+      reason:
+        "interface の直下には置けません。入口の入力の形は apps/web の api/http に、公開操作は operations、queries、ports に置いてください",
+    }))
+}
+
 /** api/http 直下に置ける、どの業務にも属さない部品。業務の合成は分類のディレクトリに置く。 */
 const HTTP_ROOT_FILES = new Set([
   "catalog-heads-migration.d1.test.ts",
@@ -216,11 +284,31 @@ function main(): void {
   const program = ts.createProgram(useCases, { ...options, noEmit: true })
   const httpRoot = resolve(webRoot, "api/http")
   const shapes = [...files, ...productionFiles("routes/**/*.ts", webRoot).filter(selected)]
+  const read = (file: string): SourceText => ({ file, text: readFileSync(file, "utf8") })
+  const typed = [
+    ...shapes,
+    ...productionFiles("database/**/*.ts", coreRoot).filter(selected),
+    ...productionFiles("{app,lib}/**/*.ts", cliRoot).filter(selected),
+  ]
+    .filter((file) => file !== resolve(webRoot, "api/app.ts"))
+    .map(read)
+  const consumers = [
+    ...globSync("**/*.ts", { cwd: coreRoot }).map((file) => resolve(coreRoot, file)),
+    ...globSync("{src,tests}/**/*.{ts,tsx}", { cwd: resolve(webRoot, "..") }).map((file) =>
+      resolve(webRoot, "..", file),
+    ),
+    ...globSync("{app,lib,tests}/**/*.ts", { cwd: cliRoot }).map((file) => resolve(cliRoot, file)),
+    ...globSync("*.ts", { cwd: import.meta.dirname }).map((file) =>
+      resolve(import.meta.dirname, file),
+    ),
+  ].map(read)
   const violations = [
     ...compareWithPending(
       shapes.flatMap((file) => inspectBorrowedShapes(file, readFileSync(file, "utf8"))),
       new Set([...borrowedShapes].map((file) => resolve(repositoryRoot, file)).filter(selected)),
     ),
+    ...inspectUnusedTypes(typed, consumers),
+    ...inspectInterfaceRoot(files),
     ...inspectHttpRoot(globSync("*.ts", { cwd: httpRoot }).map((file) => resolve(httpRoot, file))),
     ...files.flatMap((file) => inspectSingleRole(file, readFileSync(file, "utf8"))),
     ...files.flatMap((file) => inspectExecuteProps(file, readFileSync(file, "utf8"))),

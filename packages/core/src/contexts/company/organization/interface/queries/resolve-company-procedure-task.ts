@@ -12,7 +12,7 @@ import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 
-export type CompanyProcedureApplicant = Readonly<{
+type CompanyProcedureApplicant = Readonly<{
   employeeId: EmployeeId
   employeeCode: string | null
   employmentStatus: string | null
@@ -22,7 +22,7 @@ export type CompanyProcedureApplicant = Readonly<{
   positionTitle: string | null
 }>
 
-export type ResolvedCompanyProcedureTask = Readonly<{
+type ResolvedCompanyProcedureTask = Readonly<{
   key: string
   name: string
   rejectionBehavior: "reject" | "return"

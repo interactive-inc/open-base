@@ -4,7 +4,7 @@ import { type WhistleblowingKind } from "@open-base/core/compliance/whistleblowi
 import { WhistleblowingDesignationEntity } from "@open-base/core/compliance/whistleblowing/domain/entities/whistleblowing-designation.entity"
 
 /** 要求の主体について、合成側が認証の結果とCompanyの名簿から確かめた事実。 */
-export type WhistleblowingRequester = Readonly<{
+type WhistleblowingRequester = Readonly<{
   /** 人の本人のサインインのセッションで、MCPや自動接続を経由していないか。 */
   human: boolean
   /** 機械用資格情報で認証したか。 */
@@ -18,7 +18,7 @@ export type WhistleblowingRequester = Readonly<{
 }>
 
 /** 担当者として通報の中身を読み書きできる範囲。 */
-export type WhistleblowingHandlerGrant = Readonly<{
+type WhistleblowingHandlerGrant = Readonly<{
   kinds: ReadonlySet<WhistleblowingKind>
   designationIds: ReadonlyArray<string>
 }>

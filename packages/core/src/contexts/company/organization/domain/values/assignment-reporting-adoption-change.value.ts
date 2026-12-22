@@ -8,7 +8,7 @@ import { companyId } from "@open-base/core/company/kernel/lib/company-id"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
 
-export type AssignmentReportingAdoptionScope = Readonly<{
+type AssignmentReportingAdoptionScope = Readonly<{
   resourceId: string
   employeeId: string
   employmentId: string

@@ -27,7 +27,7 @@ export type LicenseSeatUsage = Readonly<{
   held: boolean
 }>
 
-export type LicenseAssignmentContext = Readonly<{
+type LicenseAssignmentContext = Readonly<{
   /** 会社の暦日。割り当てた日と回収した日は今日より後にできない。 */
   today: string
   /** 記録する担当者の従業員。 */

@@ -1,4 +1,3 @@
-import type { InferSelectModel } from "drizzle-orm"
 import { sql } from "drizzle-orm"
 import { check, integer, sqliteTable } from "drizzle-orm/sqlite-core"
 
@@ -14,5 +13,3 @@ export const organizationLifecycleState = sqliteTable(
     check("organization_lifecycle_state_revision", sql`${table.revision} >= 0`),
   ],
 )
-
-export type OrganizationLifecycleStateRow = InferSelectModel<typeof organizationLifecycleState>

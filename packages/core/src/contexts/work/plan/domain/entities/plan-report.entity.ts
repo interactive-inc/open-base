@@ -12,7 +12,7 @@ export const planReportSnapshotSchema = PlanReportChangeValue.schema.extend({
 })
 export type PlanReportSnapshot = z.infer<typeof planReportSnapshotSchema>
 
-export type PlanReportChangeContext = Readonly<{
+type PlanReportChangeContext = Readonly<{
   /** 記録する人の従業員。 */
   employeeId: string
   /** 会社の今日の日付。 */

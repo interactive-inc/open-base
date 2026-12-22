@@ -5,7 +5,7 @@ import {
 } from "@open-base/core/compliance/whistleblowing/domain/values/whistleblowing-entry.value"
 
 /** 訂正する記録を読んだ結果。 */
-export type WhistleblowingCorrection = Readonly<{
+type WhistleblowingCorrection = Readonly<{
   /** 訂正する記録。訂正でなければ null、見つからなければ undefined。 */
   corrected: WhistleblowingEntry | null | undefined
   /** 訂正する記録を、すでに別の記録が訂正しているか。 */

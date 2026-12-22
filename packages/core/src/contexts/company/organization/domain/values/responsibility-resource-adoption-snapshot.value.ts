@@ -57,7 +57,7 @@ const schema = z
       .readonly(),
   })
   .readonly()
-export type ResponsibilityResourceAdoptionSnapshot = z.infer<typeof schema>
+type ResponsibilityResourceAdoptionSnapshot = z.infer<typeof schema>
 type Props = Readonly<{
   value: ResponsibilityResourceAdoptionSnapshot
   digest: string

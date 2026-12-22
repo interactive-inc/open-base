@@ -40,7 +40,7 @@ async function sealSubmission(
 }
 
 /** 同じ冪等キーで受け付けた要求。 */
-export type WhistleblowingReplay = Readonly<{
+type WhistleblowingReplay = Readonly<{
   reportId: string
   receivedOn: string
   digest: string
@@ -51,7 +51,7 @@ export type WhistleblowingReplay = Readonly<{
 }>
 
 /** 確認の番号で見つけた通報。通報者に返すのは状態と通知だけ。 */
-export type WhistleblowingReportHandle = Readonly<{
+type WhistleblowingReportHandle = Readonly<{
   id: string
   kind: WhistleblowingKind
   receivedOn: string

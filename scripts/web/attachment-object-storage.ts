@@ -8,7 +8,7 @@ import {
 /** 添付本体のobject key。Systemは `att/{uuid}` だけを作り、ファイル名を含めない。 */
 export const ATTACHMENT_OBJECT_KEY = /^att\/[0-9A-Za-z-]{1,128}$/
 
-export type AttachmentObjectSummary = Readonly<{ key: string; lastModified: Date | null }>
+type AttachmentObjectSummary = Readonly<{ key: string; lastModified: Date | null }>
 
 /** 運用scriptが使うS3互換storageの最小操作。製品は特定のvendorを前提にしない。 */
 export type AttachmentObjectStorage = Readonly<{

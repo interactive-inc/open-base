@@ -73,7 +73,7 @@ type Props = Readonly<{ email: string; now: Date }> &
 
 export type BootstrapSystemRootCommand = Props
 
-export type BootstrapSystemRootResult =
+type BootstrapSystemRootResult =
   | SystemRootBootstrapAdapterResult
   | Readonly<{
       kind: "invalid_input"

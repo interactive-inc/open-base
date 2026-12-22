@@ -1,5 +1,5 @@
 /** 締める単位。暦の月か、月の初日に始まり月の末日に終わる1か月から12か月の事業年度。 */
-export type JournalPeriod =
+type JournalPeriod =
   | Readonly<{ type: "month"; month: string }>
   | Readonly<{ type: "year"; starts_on: string; ends_on: string }>
 

@@ -3,7 +3,7 @@ import {
   type RetentionTarget,
 } from "@open-base/core/safety/health/lib/retention/health-retention.rule"
 
-export type HealthCheckupKind = (typeof HealthRetention.HEALTH_CHECKUP_KINDS)[number]
+type HealthCheckupKind = (typeof HealthRetention.HEALTH_CHECKUP_KINDS)[number]
 
 export class HealthRetention {
   private constructor() {}

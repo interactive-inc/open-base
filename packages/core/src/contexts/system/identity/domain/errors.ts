@@ -9,7 +9,7 @@ export const invalidAccountReasons = Object.freeze([
   "update_before_creation",
 ] as const)
 
-export type InvalidAccountReason = (typeof invalidAccountReasons)[number]
+type InvalidAccountReason = (typeof invalidAccountReasons)[number]
 
 export const invalidSessionReasons = Object.freeze([
   "authentication_after_creation",
@@ -28,7 +28,7 @@ export const invalidSessionReasons = Object.freeze([
   "transition_before_last_update",
 ] as const)
 
-export type InvalidSessionReason = (typeof invalidSessionReasons)[number]
+type InvalidSessionReason = (typeof invalidSessionReasons)[number]
 
 export type SystemCapabilityActivationProblem = Readonly<{
   code:
@@ -51,25 +51,25 @@ export const invalidIdentityBindingReasons = Object.freeze([
   "revoked_identity_activation",
 ] as const)
 
-export type InvalidIdentityBindingReason = (typeof invalidIdentityBindingReasons)[number]
+type InvalidIdentityBindingReason = (typeof invalidIdentityBindingReasons)[number]
 
 export type InvalidSystemPasswordReason = "password_too_long" | "password_too_short"
 
-export type InvalidSystemAccessTokenSecretReason = "missing" | "placeholder" | "too_short"
+type InvalidSystemAccessTokenSecretReason = "missing" | "placeholder" | "too_short"
 
-export type InvalidSystemPrincipalReason =
+type InvalidSystemPrincipalReason =
   | "invalid_shape"
   | "invalid_subject"
   | "invalid_transition"
   | "update_before_creation"
   | "update_before_last_update"
 
-export type InvalidSystemTotpCredentialReason =
+type InvalidSystemTotpCredentialReason =
   | "invalid_shape"
   | "invalid_transition"
   | "update_before_creation"
 
-export type InvalidSystemTotpLoginChallengeReason = "invalid_shape" | "expiry_before_creation"
+type InvalidSystemTotpLoginChallengeReason = "invalid_shape" | "expiry_before_creation"
 
 export class InvalidAccountError extends DomainError {
   readonly code = "invalid_account" as const

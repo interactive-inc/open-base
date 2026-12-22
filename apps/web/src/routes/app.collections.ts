@@ -5,7 +5,7 @@ import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { collectionAuthorization } from "@/lib/collection/http/collection-authorization"
-import { appInputSchema } from "@open-base/core/app/collection/interface/app-input"
+import { appInputSchema } from "@/api/http/app/app-input"
 import { AppRepository } from "@open-base/core/app/collection/infrastructure/repositories/app.repository"
 import { ChangeApp } from "@open-base/core/app/collection/application/change-app"
 

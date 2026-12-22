@@ -4,7 +4,7 @@ import { grantFields } from "@open-base/core/app/collection/lib/grant-fields"
 import { inspectApp } from "@open-base/core/app/collection/interface/queries/app-inspect"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { registerApiTool, destructive, readOnly } from "@/mcp/lib/api-tool"
-import { appInputSchema } from "@open-base/core/app/collection/interface/app-input"
+import { appInputSchema } from "@/api/http/app/app-input"
 import { appSearch } from "@open-base/core/app/collection/interface/queries/app-search"
 
 export function registerCollectionTools(server: McpServer) {

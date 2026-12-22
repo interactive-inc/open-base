@@ -7,7 +7,7 @@ export type AccountEmployeeLinkQuery =
   | Readonly<{ kind: "by_account"; accountId: SystemAccountId; asOf?: CalendarDate }>
   | Readonly<{ kind: "by_employee"; employeeId: EmployeeId; asOf?: CalendarDate }>
 
-export type AccountEmployeeLinkRecord = Readonly<{
+type AccountEmployeeLinkRecord = Readonly<{
   link: AccountEmployeeLink
 }>
 

@@ -25,7 +25,7 @@ export type ObjectiveMeasurementDefinition = Readonly<{
   latestRevision: number | null
 }>
 
-export type ObjectiveMeasurementContext = Readonly<{
+type ObjectiveMeasurementContext = Readonly<{
   /** 会社の暦日。実績の時点は今日より後にできない。 */
   today: string
   /** 記録する人の従業員。 */

@@ -17,7 +17,7 @@ import { and, eq, sql } from "drizzle-orm"
 
 const accountSessionService = new AccountSessionService()
 
-export type SystemAccessTokenState =
+type SystemAccessTokenState =
   | Readonly<{
       kind: "accepted"
       account: AccountEntity

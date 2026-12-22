@@ -10,7 +10,7 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 const date = z.string().refine(CalendarDateValue.isValid)
 
-export type CompanyAssignmentResourceHistoryEntry = ResourceRevisionInput &
+type CompanyAssignmentResourceHistoryEntry = ResourceRevisionInput &
   Readonly<{ correctsRevision: number | null }>
 
 /** 公開所属の全revisionを同じ属性・日付契約で復元する。 */

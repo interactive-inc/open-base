@@ -15,7 +15,7 @@ export const objectiveSnapshotSchema = ObjectiveChangeValue.objectiveFieldsSchem
   .refine(ObjectiveChangeValue.isWellFormedObjective, "invalid objective")
 export type ObjectiveSnapshot = z.infer<typeof objectiveSnapshotSchema>
 
-export type ObjectiveChangeContext = Readonly<{
+type ObjectiveChangeContext = Readonly<{
   /** 記録する人の従業員。 */
   employeeId: string
 }>

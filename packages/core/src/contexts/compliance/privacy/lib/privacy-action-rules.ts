@@ -8,7 +8,7 @@ export type PrivacyDisclosureSource = (typeof PRIVACY_DISCLOSURE_SOURCES)[number
 
 export type PrivacyDisclosureReference = z.infer<typeof privacyDisclosureReferenceSchema>
 
-export type PrivacyErasureCommand = z.infer<typeof privacyErasureCommandSchema>
+type PrivacyErasureCommand = z.infer<typeof privacyErasureCommandSchema>
 
 export type PrivacyErasureTarget = PrivacyErasureCommand["target"]
 

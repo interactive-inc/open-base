@@ -23,7 +23,6 @@ type Props = Readonly<{
   reason?: string | undefined
 }>
 export type TargetCommand = Props
-export type TargetRates = { lead: number; qualified: number; negotiating: number }
 export type TargetProbabilityCommand = {
   id: string
   expected_revision: number

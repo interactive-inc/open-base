@@ -15,7 +15,7 @@ import {
 } from "@open-base/core/governance/resolution/lib/written-resolution-state-rules"
 
 /** 意思表示を記録するときに読む、提案の最新の版、記録した意思表示、今の時刻、要求の主体。 */
-export type WrittenConsentContext = Readonly<{
+type WrittenConsentContext = Readonly<{
   proposal: WrittenResolutionVersion | null
   consents: ReadonlyArray<StoredWrittenConsent>
   now: Date

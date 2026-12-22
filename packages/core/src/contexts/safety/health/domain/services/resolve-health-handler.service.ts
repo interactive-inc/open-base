@@ -6,7 +6,7 @@ import {
 import { HealthDesignationEntity } from "@open-base/core/safety/health/domain/entities/health-designation.entity"
 
 /** 要求の主体について、合成側が認証の結果とCompanyの名簿から確かめた事実。 */
-export type HealthRequester = Readonly<{
+type HealthRequester = Readonly<{
   /** 人の本人のサインインのセッションで、MCPや自動接続を経由していないか。 */
   human: boolean
   /** 機械用資格情報で認証したか。 */
@@ -20,7 +20,7 @@ export type HealthRequester = Readonly<{
 }>
 
 /** 担当者として健康の記録を読み書きできる範囲。 */
-export type HealthHandlerGrant = Readonly<{
+type HealthHandlerGrant = Readonly<{
   scopes: ReadonlySet<HealthScope>
   designationIds: ReadonlyArray<string>
 }>

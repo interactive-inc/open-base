@@ -59,7 +59,7 @@ const TYPE_HEAVY_ROUTE_PREFIXES = [
 ] as const
 type Method = (typeof METHODS)[number]
 
-export type RouteRegistration = {
+type RouteRegistration = {
   /** "@/interface/routes/employees/$code/route" */
   module: string
   /** "/employees/:code" */

@@ -23,7 +23,6 @@ type Props = Readonly<{
   nextTask: SystemDecisionTaskBundle | null
 }>
 
-export type RejectSystemTaskCommand = Props
 type Deps = Readonly<{ writer: SystemWorkflowWriter }>
 
 /** Systemタスクを却下する。 */

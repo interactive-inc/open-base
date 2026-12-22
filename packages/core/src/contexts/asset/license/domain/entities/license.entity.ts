@@ -10,7 +10,7 @@ export const licenseSnapshotSchema = licenseChange.extend({
 export type LicenseSnapshot = z.infer<typeof licenseSnapshotSchema>
 
 /** 版を足す時点の割当の状況。合成側が読み、データベースのtriggerも同じ条件で確かめる。 */
-export type LicenseUsage = Readonly<{ assigned: number }>
+type LicenseUsage = Readonly<{ assigned: number }>
 
 const sameContract = (
   left: LicenseChangeValue["contract"],

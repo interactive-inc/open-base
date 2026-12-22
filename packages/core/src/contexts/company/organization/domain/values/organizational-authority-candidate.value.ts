@@ -29,7 +29,7 @@ export type OrganizationalAuthoritySnapshot = Readonly<{
 }>
 
 /** 一つの条件が一つの候補を導いた根拠。呼び出し側は正本ではなく証拠として保存する。 */
-export type OrganizationalAuthorityQualification = Readonly<{
+type OrganizationalAuthorityQualification = Readonly<{
   criterionIndex: number
   evidence: Readonly<Record<string, unknown>>
 }>
@@ -38,7 +38,7 @@ export type OrganizationalAuthorityQualification = Readonly<{
  * Company の資格を満たし、有効な canonical System Account と一意に対応した Employee。
  * Company 固有の Employee ID は資格証拠、Account ID は判断主体の正本を表す。
  */
-export type OrganizationalAuthorityCandidate = Readonly<{
+type OrganizationalAuthorityCandidate = Readonly<{
   employeeId: EmployeeId
   accountId: AccountId
   qualification: OrganizationalAuthorityQualification

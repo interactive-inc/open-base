@@ -22,7 +22,7 @@ export type OfficerReference = Readonly<{
 }>
 
 /** 版を固定する相手。取締役、監査役、会計参与はCompanyの役員等の任期、株主は株主名簿の記載。 */
-export type ResolutionReferences = Readonly<{
+type ResolutionReferences = Readonly<{
   officers: ReadonlyArray<OfficerReference>
   shareholders: ReadonlyArray<Readonly<{ attendee_id: string; shareholder_id: string }>>
 }>

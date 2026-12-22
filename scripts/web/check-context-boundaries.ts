@@ -51,7 +51,7 @@ const LIB_ROOT_FILES = new Set([
   "utils.ts",
   "utils.test.ts",
 ])
-export type ContextBoundaryViolation = Readonly<{
+type ContextBoundaryViolation = Readonly<{
   file: string
   reason: string
 }>

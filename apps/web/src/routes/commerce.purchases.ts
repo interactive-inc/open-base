@@ -9,7 +9,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { PurchaseReferences } from "@/api/http/commerce/purchase-references"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { purchaseInputSchema } from "@open-base/core/commerce/purchase/interface/purchase-input"
+import { purchaseInputSchema } from "@/api/http/commerce/purchase-input"
 import { RecordPurchase } from "@open-base/core/commerce/purchase/application/record-purchase"
 import { PurchaseRepository } from "@open-base/core/commerce/purchase/infrastructure/repositories/purchase.repository"
 

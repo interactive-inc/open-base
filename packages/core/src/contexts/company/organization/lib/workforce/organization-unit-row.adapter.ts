@@ -7,7 +7,7 @@ import {
 } from "@open-base/core/company/organization/lib/organization-unit"
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 
-export type OrganizationUnitProjectionRow = Readonly<{
+type OrganizationUnitProjectionRow = Readonly<{
   periodId: string
   revision: number
   organizationUnitId: string

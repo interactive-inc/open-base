@@ -15,7 +15,7 @@ const storage = { table: probabilities, target: null }
 const parse = (row: { snapshot_json: string }) =>
   targetProbabilityRecordSchema.parse(JSON.parse(row.snapshot_json))
 
-export type TargetProbabilityQuery = CatalogQuery & Readonly<{ active_on?: string }>
+type TargetProbabilityQuery = CatalogQuery & Readonly<{ active_on?: string }>
 
 export class TargetProbabilityRepository {
   static revisionOf(entity: TargetProbabilityEntity) {

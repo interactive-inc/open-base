@@ -39,7 +39,7 @@ import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id
 import type { DirectPersonnelActionCommand } from "@open-base/core/company/personnel/domain/values/direct-personnel-action-command.value"
 import type { PersonnelActionPersistenceProps } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/lib/personnel-action-persistence-props"
 
-export type PreparedPersonnelActionCompletion = {
+type PreparedPersonnelActionCompletion = {
   action: PersonnelActionRecord
   persistence: PersonnelActionPersistenceProps
 }

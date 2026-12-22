@@ -30,7 +30,7 @@ function latestVerification(requestId: SQL, subject: "requester" | "agent") {
     ORDER BY v.rowid DESC LIMIT 1)`
 }
 
-export type PrivacyRequestQuery = Omit<CatalogQuery, "search"> &
+type PrivacyRequestQuery = Omit<CatalogQuery, "search"> &
   Readonly<{
     person_id?: string
     employee_id?: string
@@ -39,7 +39,7 @@ export type PrivacyRequestQuery = Omit<CatalogQuery, "search"> &
   }>
 
 /** 書き込みの前に読む、請求の最新の版と、記録した人と時刻と、本人確認の最後の結果。 */
-export type PrivacyRequestState = Readonly<{
+type PrivacyRequestState = Readonly<{
   request: PrivacyRequestChange
   revision: number
   recordedAt: string

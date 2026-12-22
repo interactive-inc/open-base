@@ -11,7 +11,7 @@ import {
 import { AccountChangeValue } from "@open-base/core/accounting/journal/domain/values/account-change.value"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
-export type JournalLedgerQuery = Readonly<{
+type JournalLedgerQuery = Readonly<{
   account_code: string
   sub_account_code?: string
   counterparty_id?: string
@@ -21,7 +21,7 @@ export type JournalLedgerQuery = Readonly<{
   limit: number
 }>
 
-export type JournalTrialBalanceQuery = Readonly<{ from: string; to: string }>
+type JournalTrialBalanceQuery = Readonly<{ from: string; to: string }>
 
 type AccountRow = { record_id: string; revision: number; snapshot_json: string }
 type LedgerRow = {

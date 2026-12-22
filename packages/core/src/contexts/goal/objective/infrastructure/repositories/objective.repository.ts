@@ -22,11 +22,11 @@ const storage = { table: objectives, target: null }
 const parse = (row: { snapshot_json: string }) =>
   objectiveSnapshotSchema.parse(JSON.parse(row.snapshot_json))
 
-export type ObjectiveQuery = CatalogQuery &
+type ObjectiveQuery = CatalogQuery &
   Readonly<{ organization_id?: string; parent_id?: string; active_on?: string }>
 
 /** 上位の目標をたどった一段。`revision` はたどった時点の最新の版。 */
-export type ObjectiveAncestor = Readonly<{ revision: number; snapshot: ObjectiveSnapshot }>
+type ObjectiveAncestor = Readonly<{ revision: number; snapshot: ObjectiveSnapshot }>
 
 export class ObjectiveRepository {
   constructor(private readonly c: Context) {}

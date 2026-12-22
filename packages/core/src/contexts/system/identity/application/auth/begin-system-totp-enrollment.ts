@@ -19,9 +19,9 @@ type Props = Readonly<{
   accountName: string
 }>
 
-export type SystemTotpEnrollment = Readonly<{ secret: string; keyUri: string }>
+type SystemTotpEnrollment = Readonly<{ secret: string; keyUri: string }>
 
-export type SystemTotpEnrollmentRejection = Readonly<{
+type SystemTotpEnrollmentRejection = Readonly<{
   kind: "rejected"
   reason: "already_enabled"
 }>

@@ -28,7 +28,7 @@ const TABLE_WRITE_PATTERN =
 const TABLE_REFERENCE_PATTERN =
   /\b(?:from|join|into|update|references|table(?:\s+if\s+(?:not\s+)?exists)?)\s+["`]?([a-z][a-z0-9_]*)/giu
 
-export type TableOwnershipViolation = Readonly<{
+type TableOwnershipViolation = Readonly<{
   file: string
   reason: string
 }>

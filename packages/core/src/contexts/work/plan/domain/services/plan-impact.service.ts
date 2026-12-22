@@ -8,9 +8,9 @@ export type PlanImpactNode = Readonly<{
 }>
 
 /** 遅れが伝わる関係。`dependency` は前の工程が遅れた後の工程、`parent` は子の工程が遅れた親の工程。 */
-export type PlanImpactRelation = "dependency" | "parent"
+type PlanImpactRelation = "dependency" | "parent"
 
-export type PlanImpact = Readonly<{
+type PlanImpact = Readonly<{
   id: string
   /** 遅れた工程から数えた段数。 */
   distance: number

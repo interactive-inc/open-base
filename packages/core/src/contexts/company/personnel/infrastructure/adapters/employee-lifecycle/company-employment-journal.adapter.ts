@@ -24,7 +24,7 @@ const bindingRow = z.object({
   resource_revision: z.number().int().positive(),
   lifecycle_revision: z.number().int().nonnegative(),
 })
-export type PreparedCompanyEmploymentJournal = Readonly<{
+type PreparedCompanyEmploymentJournal = Readonly<{
   statements: ReadonlyArray<D1PreparedStatement>
   bindings: ReadonlyArray<D1PreparedStatement>
   resources: ReadonlyArray<ResourceRevisionValue>

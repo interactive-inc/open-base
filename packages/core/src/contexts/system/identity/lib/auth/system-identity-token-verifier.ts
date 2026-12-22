@@ -14,7 +14,7 @@ const claimsSchema = z.object({
   jti: z.string().min(1),
 })
 
-export type SystemIdentityTokenClaims = z.infer<typeof claimsSchema>
+type SystemIdentityTokenClaims = z.infer<typeof claimsSchema>
 
 type Props = Readonly<{
   /**

@@ -11,7 +11,7 @@ import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /** 読む増減の範囲。品目と置き場の組の一覧、品目、置き場のどれかで絞る。 */
-export type InventoryEntryFilter = Readonly<{
+type InventoryEntryFilter = Readonly<{
   pairs?: ReadonlyArray<Readonly<{ item_id: string; location_id: string }>>
   item_id?: string
   location_id?: string

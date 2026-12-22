@@ -31,7 +31,7 @@ const propsSchema = z
 
 type Props = z.output<typeof propsSchema>
 
-export type IdentityBindingState = "active" | "pending" | "revoked"
+type IdentityBindingState = "active" | "pending" | "revoked"
 
 /**
  * Accountとprovider subjectのlogin binding。

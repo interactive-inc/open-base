@@ -8,7 +8,7 @@ import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { CommerceReferences } from "@/api/http/commerce/commerce-references"
-import { quotationInputSchema } from "@open-base/core/commerce/quotation/interface/quotation-input"
+import { quotationInputSchema } from "@/api/http/commerce/quotation-input"
 import { QuotationRepository } from "@open-base/core/commerce/quotation/infrastructure/repositories/quotation.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 

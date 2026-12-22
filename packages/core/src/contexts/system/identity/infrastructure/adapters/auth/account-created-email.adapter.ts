@@ -5,7 +5,7 @@ import { escapeHtml } from "@open-base/core/lib/utils"
 type BuildProps = Readonly<{ origin: string; token: string; email: string; senderName: string }>
 type SendProps = Readonly<{ to: string; origin: string; token: string }>
 
-export type AccountCreatedEmailContent = Readonly<{
+type AccountCreatedEmailContent = Readonly<{
   subject: string
   text: string
   html: string

@@ -8,7 +8,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { ExpenseIntegration } from "@/api/http/accounting/expense-integration"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { expenseInputSchema } from "@open-base/core/accounting/expense/interface/expense-input"
+import { expenseInputSchema } from "@/api/http/accounting/expense-input"
 import { RecordExpense } from "@open-base/core/accounting/expense/application/record-expense"
 import { ExpenseRepository } from "@open-base/core/accounting/expense/infrastructure/repositories/expense.repository"
 

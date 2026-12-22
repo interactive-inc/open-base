@@ -16,11 +16,11 @@ const parse = (row: { snapshot_json: string }) =>
   PrivacyProvisionValue.storedPrivacyProvisionSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 記録の本人。社外の人物か従業員。 */
-export type PrivacyProvisionSubject =
+type PrivacyProvisionSubject =
   | Readonly<{ type: "person"; person_id: string }>
   | Readonly<{ type: "employee"; employee_id: string }>
 
-export type PrivacyProvisionQuery = Omit<CatalogQuery, "search"> &
+type PrivacyProvisionQuery = Omit<CatalogQuery, "search"> &
   Readonly<{
     person_id?: string
     employee_id?: string

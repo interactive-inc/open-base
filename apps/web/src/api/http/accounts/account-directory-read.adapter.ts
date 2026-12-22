@@ -8,16 +8,16 @@ import { SystemIdentityCatalogRepository } from "@open-base/core/system/authoriz
 
 const QUERY_CHUNK_SIZE = 50
 
-export type AccountDirectoryStatus = "active" | "suspended" | "locked"
+type AccountDirectoryStatus = "active" | "suspended" | "locked"
 
-export type AccountDirectoryEntry = Readonly<{
+type AccountDirectoryEntry = Readonly<{
   account_id: string
   name: string
   email: string | null
   status: AccountDirectoryStatus
 }>
 
-export type AccountDirectoryPage = Readonly<{
+type AccountDirectoryPage = Readonly<{
   accounts: ReadonlyArray<AccountDirectoryEntry>
   total: number
 }>

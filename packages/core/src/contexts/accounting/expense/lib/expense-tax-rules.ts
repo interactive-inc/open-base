@@ -1,7 +1,6 @@
 import { z } from "zod"
 import { expenseFieldRules } from "@open-base/core/accounting/expense/lib/expense-field-rules"
 
-export type ExpenseTaxGroup = ExpenseTaxResult["groups"][number]
 export type ExpenseTaxResult = z.infer<typeof resultSchema>
 export type ExpenseSupplier = z.infer<typeof supplierSchema>
 export type ExpenseDeduction = z.infer<typeof deductionSchema>

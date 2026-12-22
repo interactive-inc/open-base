@@ -1,7 +1,7 @@
 import type { PermissionValue } from "@open-base/core/system/authorization/domain/values/iam/permission.value"
 import { SystemPermission } from "@open-base/core/system/authorization/lib/access/system-permission"
 
-export type SystemAuthorityEvidence = Readonly<{
+type SystemAuthorityEvidence = Readonly<{
   context: string
   kind: string
   id: string
@@ -25,7 +25,7 @@ export type SystemAccessPolicyInput = Readonly<{
   separationOfDutiesSatisfied: boolean
 }>
 
-export type SystemAccessPolicyReason =
+type SystemAccessPolicyReason =
   | "allowed"
   | "authority_required"
   | "field_denied"
@@ -36,7 +36,7 @@ export type SystemAccessPolicyReason =
   | "scope_denied"
   | "separation_of_duties_denied"
 
-export type SystemAccessPolicyDecision = Readonly<{
+type SystemAccessPolicyDecision = Readonly<{
   allowed: boolean
   reason: SystemAccessPolicyReason
   authorityEvidence: SystemAuthorityEvidence | null

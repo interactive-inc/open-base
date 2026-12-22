@@ -13,7 +13,7 @@ const storage = { table: notes, target: "person_note" }
 const parse = (row: { snapshot_json: string }) =>
   PersonChangeValue.personNoteCommandSchema.parse(JSON.parse(row.snapshot_json))
 
-export type PersonNoteQuery = Omit<CatalogQuery, "search">
+type PersonNoteQuery = Omit<CatalogQuery, "search">
 
 export class PersonNoteRepository {
   constructor(private readonly c: Context) {}

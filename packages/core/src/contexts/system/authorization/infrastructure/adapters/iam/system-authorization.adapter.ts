@@ -9,12 +9,12 @@ import { SystemResourceScopeKeyService } from "@open-base/core/system/authorizat
 
 const systemResourceScopeKeyService = new SystemResourceScopeKeyService()
 
-export type SystemAuthorizationGraph = Readonly<{
+type SystemAuthorizationGraph = Readonly<{
   roles: ReadonlyArray<IamRoleEntity>
   bindings: ReadonlyArray<RoleBindingEntity>
 }>
 
-export type ResolvedSystemAuthorization = Readonly<{
+type ResolvedSystemAuthorization = Readonly<{
   permissionKeys: ReadonlySet<string>
   scopedPermissionKeys: ReadonlyMap<string, ReadonlySet<string>>
   roleKeys: ReadonlyArray<string>

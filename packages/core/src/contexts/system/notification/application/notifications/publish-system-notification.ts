@@ -12,16 +12,14 @@ type Props = Readonly<{
   deliveries: NotificationDeliveryBatchValue
 }>
 
-export type PublishSystemNotificationCommand = Props
-
-export type PublishSystemNotificationRejection =
+type PublishSystemNotificationRejection =
   | "already_read"
   | "delivery_before_message"
   | "empty_deliveries"
   | "invalid_shape"
   | "message_mismatch"
 
-export type PublishSystemNotificationResult =
+type PublishSystemNotificationResult =
   | Readonly<{ kind: "published" }>
   | Readonly<{ kind: "rejected"; reason: PublishSystemNotificationRejection }>
 

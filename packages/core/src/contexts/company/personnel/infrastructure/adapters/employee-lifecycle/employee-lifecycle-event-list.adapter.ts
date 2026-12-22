@@ -14,7 +14,7 @@ import {
   type PersonnelActionListRecord,
 } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action.adapter"
 
-export type EmployeeLifecycleEvent = PersonnelActionListRecord & {
+type EmployeeLifecycleEvent = PersonnelActionListRecord & {
   displayStatus: "correction" | "corrected" | "scheduled" | "confirmed"
 }
 

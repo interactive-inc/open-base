@@ -30,7 +30,7 @@ import {
 import { companyBootstrapReceipts } from "@open-base/core/database/schema/company/organization/receipts"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
-export type CompanyBootstrapResult = Readonly<{
+type CompanyBootstrapResult = Readonly<{
   employeeId: string
   organizationRevision: number
   replayed: boolean

@@ -16,7 +16,7 @@ const NEXT: Readonly<Record<InquiryLinkStatus, ReadonlyArray<InquiryLinkStatus>>
 }
 
 /** 確定を判断する材料。人の確認かは合成側が要求の主体から決め、法人番号は組織の公開操作で読む。 */
-export type InquiryLinkEvidence = Readonly<{
+type InquiryLinkEvidence = Readonly<{
   /** 要求が人の本人から来たか。人の代理のAI、自律のAI、他のサービスは false。 */
   confirmedByHuman: boolean
   /** 結び付け先の組織の法人番号。組織でない、または法人番号の無い組織は null。 */

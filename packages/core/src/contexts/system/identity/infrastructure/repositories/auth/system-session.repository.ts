@@ -22,13 +22,13 @@ import { SystemAccountRepository } from "@open-base/core/system/identity/infrast
 
 const accountSessionService = new AccountSessionService()
 
-export type RevokeSessionFamilyProps = Readonly<{
+type RevokeSessionFamilyProps = Readonly<{
   familyId: SessionFamilyId
   revokedAt: Date
   audit: SystemAuditEventProps
 }>
 
-export type SystemSessionAuthentication =
+type SystemSessionAuthentication =
   | Readonly<{
       kind: "authenticated"
       accountId: AccountId

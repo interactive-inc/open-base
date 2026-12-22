@@ -15,7 +15,7 @@ import {
 } from "@open-base/core/system/identity/lib/authentication/identity-id"
 import { identitySubjectSchema } from "@open-base/core/system/identity/lib/authentication/identity-subject"
 
-export type IdentityAttachmentBatch = Readonly<{
+type IdentityAttachmentBatch = Readonly<{
   identityId: IdentityId
   statements: ReadonlyArray<D1PreparedStatement>
 }>

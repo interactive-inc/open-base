@@ -1,5 +1,4 @@
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
-import type { InferSelectModel } from "drizzle-orm"
 import { sql } from "drizzle-orm"
 import { check, integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core"
 
@@ -28,5 +27,3 @@ export const employmentPeriodVersions = sqliteTable(
     ),
   ],
 )
-
-export type EmploymentPeriodVersionRow = InferSelectModel<typeof employmentPeriodVersions>

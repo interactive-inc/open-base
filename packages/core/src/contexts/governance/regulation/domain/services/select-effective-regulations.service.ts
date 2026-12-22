@@ -1,7 +1,7 @@
 import type { RegulationSnapshot } from "@open-base/core/governance/regulation/domain/entities/regulation.entity"
 
 /** 確定の版と、指定の日までに記録した取り消していない周知の最初の日。 */
-export type EstablishedRegulationVersion = Readonly<{
+type EstablishedRegulationVersion = Readonly<{
   revision: number
   snapshot: RegulationSnapshot
   /** 指定の日までの周知の最初の日。周知の記録が無ければ null。 */
@@ -9,7 +9,7 @@ export type EstablishedRegulationVersion = Readonly<{
 }>
 
 /** ある日に有効で、周知を記録した版。他の機能へはこの形で渡し、使った版を記録させる。 */
-export type EffectiveRegulation = Readonly<{
+type EffectiveRegulation = Readonly<{
   regulation_id: string
   revision: number
   version: number
@@ -25,7 +25,7 @@ export type EffectiveRegulation = Readonly<{
 }>
 
 /** ある日に有効な版はあるが、その日までに周知を記録していない規程。他の機能へは渡さない。 */
-export type WithheldRegulation = Readonly<{
+type WithheldRegulation = Readonly<{
   regulation_id: string
   revision: number
   version: number

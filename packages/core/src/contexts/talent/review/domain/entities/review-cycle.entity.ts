@@ -16,8 +16,6 @@ export const cycleSchema = z.strictObject({
   created_by_account_id: z.uuid(),
   created_at: z.iso.datetime(),
 })
-export type ReviewCycleData = z.infer<typeof cycleSchema>
-
 type Props = Readonly<{
   id: string
   name: string

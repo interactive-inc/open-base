@@ -52,5 +52,3 @@ export async function createClient(baseUrlOverride?: string | null) {
 
   return hc<AppType>(apiBaseUrl(baseUrl), { headers, fetch: toFetchOrThrow() })
 }
-
-export type Client = Awaited<ReturnType<typeof createClient>>

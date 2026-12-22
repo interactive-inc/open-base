@@ -21,7 +21,7 @@ const resolutionReferencesService = new ResolutionReferencesService()
 export type MeetingVersion = Readonly<{ revision: number; snapshot: StoredMeetingCommand }>
 
 /** 会議の版を足すときに合成側が用意する、会社の今日と、出席者ごとに固定した会議の日の版。 */
-export type MeetingContext = Readonly<{ today: string; frozen: FrozenReferences }>
+type MeetingContext = Readonly<{ today: string; frozen: FrozenReferences }>
 
 type Props = Readonly<{
   frozen: FrozenReferences

@@ -8,7 +8,7 @@ import type { MinutesVersion } from "@open-base/core/governance/resolution/domai
 import { minutesSignaturesRules } from "@open-base/core/governance/resolution/lib/minutes-signatures-rules"
 
 /** 署名を記録するときに読む、議事録の最新の版、その版が指す会議の版、今の時刻。 */
-export type MinutesSignatureContext = Readonly<{
+type MinutesSignatureContext = Readonly<{
   minutes: MinutesVersion | null
   /** 議事録の最新の版が固定した会議の版。 */
   meeting: MeetingVersion | null

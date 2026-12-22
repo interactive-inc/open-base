@@ -15,7 +15,7 @@ export type CompanyHTTPExceptionStatus =
   | 502
   | 503
 
-export type CompanyHTTPExceptionProps = Readonly<{
+type CompanyHTTPExceptionProps = Readonly<{
   status: CompanyHTTPExceptionStatus
   code: string
   detail: string

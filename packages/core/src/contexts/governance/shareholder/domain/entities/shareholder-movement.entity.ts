@@ -18,7 +18,7 @@ import {
 } from "@open-base/core/governance/shareholder/lib/shareholder-register-rules"
 
 /** 異動を記録するときに読む、記録済みの名簿と要求の主体。 */
-export type ShareholderMovementContext = Readonly<{
+type ShareholderMovementContext = Readonly<{
   today: string
   /** 要求が人の本人から来たか。人の代理のAI、自律のAI、他のサービスは false。 */
   decidedByHuman: boolean

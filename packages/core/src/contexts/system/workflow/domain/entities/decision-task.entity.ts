@@ -34,7 +34,7 @@ const propsSchema = z
 
 type Props = z.output<typeof propsSchema>
 
-export type DecisionTaskOutcome = "pending" | "approved" | "rejected" | "returned"
+type DecisionTaskOutcome = "pending" | "approved" | "rejected" | "returned"
 
 /** 判断候補、除外主体、quorum、対象digestを開始時点で固定するSystem Task。 */
 export class DecisionTaskEntity {

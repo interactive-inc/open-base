@@ -35,7 +35,7 @@ type Props = Readonly<{
   lifecycleRevision: number
 }>
 
-export type PublishedInitialWorkforce = Readonly<{
+type PublishedInitialWorkforce = Readonly<{
   /** 公開した変更。Account との対応を渡した呼び出し側が、その投影を準備するために使う。 */
   change: CompanyChangeValue
   /** 公開 resource と、人と従業員の投影。発令の行より前に置く。 */

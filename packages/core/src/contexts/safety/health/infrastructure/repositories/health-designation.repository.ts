@@ -19,7 +19,7 @@ const storage = { table: designations, target: "health_designation" }
 const parse = (row: { snapshot_json: string }) =>
   healthDesignationRules.healthDesignationSchema.parse(JSON.parse(row.snapshot_json))
 
-export type HealthDesignationQuery = Readonly<{
+type HealthDesignationQuery = Readonly<{
   id?: string
   status?: HealthDesignationStatus
   history: boolean

@@ -25,7 +25,7 @@ export type SystemNotification = Readonly<{
   message: NotificationMessageEntity
 }>
 
-export type SystemNotificationPage = Readonly<{
+type SystemNotificationPage = Readonly<{
   items: ReadonlyArray<SystemNotification>
   total: number
 }>
@@ -46,7 +46,7 @@ export type SystemNotificationRecord = Readonly<{
   resourceScope: Readonly<{ type: string; id: string }> | null
 }>
 
-export type ListSystemNotificationsProps = Readonly<{
+type ListSystemNotificationsProps = Readonly<{
   recipientAccountId: AccountId
   read: boolean | null
   limit: number
@@ -54,7 +54,7 @@ export type ListSystemNotificationsProps = Readonly<{
   visibleDeliveryIds?: ReadonlyArray<string> | null
 }>
 
-export type MarkNotificationDeliveryReadProps = Readonly<{
+type MarkNotificationDeliveryReadProps = Readonly<{
   deliveryId: NotificationDeliveryId
   recipientAccountId: AccountId
   readAt: Date

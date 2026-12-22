@@ -5,7 +5,7 @@ import type { AccountId } from "@open-base/core/system/identity/lib/authenticati
 import { generateOpaqueToken } from "@open-base/core/system/identity/lib/auth/generate-opaque-token"
 import { systemLoginCodeHash } from "@open-base/core/system/identity/lib/auth/system-login-code-hash"
 
-export type SystemTotpLoginChallengeIssue = Readonly<{
+type SystemTotpLoginChallengeIssue = Readonly<{
   challenge: string
   expiresInSeconds: number
 }>

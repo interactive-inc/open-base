@@ -9,7 +9,7 @@ import {
 import type { CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 import { OfficerTermValue } from "@open-base/core/company/officer/domain/values/officer-term.value"
 
-export type OfficerChangeAction = "register" | "revise" | "void"
+type OfficerChangeAction = "register" | "revise" | "void"
 
 const changeAction = { register: "create", revise: "update", void: "delete" } as const
 

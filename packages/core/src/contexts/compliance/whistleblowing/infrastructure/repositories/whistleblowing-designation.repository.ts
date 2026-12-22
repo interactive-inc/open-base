@@ -21,7 +21,7 @@ const parse = (row: { snapshot_json: string }) =>
     JSON.parse(row.snapshot_json),
   )
 
-export type WhistleblowingDesignationQuery = Readonly<{
+type WhistleblowingDesignationQuery = Readonly<{
   id?: string
   status?: WhistleblowingDesignationStatus
   history: boolean

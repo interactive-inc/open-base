@@ -7,14 +7,8 @@ import {
 } from "@open-base/core/company/revision/lib/company-resource-type"
 import { isCanonicalCompanyResourceAttributes } from "@open-base/core/company/revision/lib/company-resource-attributes"
 
-export type CompanyResourceState = "active" | "void"
-export type CompanyJson =
-  | null
-  | boolean
-  | number
-  | string
-  | ReadonlyArray<CompanyJson>
-  | CompanyJsonObject
+type CompanyResourceState = "active" | "void"
+type CompanyJson = null | boolean | number | string | ReadonlyArray<CompanyJson> | CompanyJsonObject
 export type CompanyJsonObject = { readonly [key: string]: CompanyJson }
 
 export type ResourceRevisionInput = Readonly<{

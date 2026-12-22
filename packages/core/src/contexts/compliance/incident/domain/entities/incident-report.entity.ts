@@ -8,7 +8,7 @@ import {
 
 const checkIncidentCorrectionService = new CheckIncidentCorrectionService()
 
-export type IncidentReportContext = IncidentCorrection<IncidentReportChange> &
+type IncidentReportContext = IncidentCorrection<IncidentReportChange> &
   Readonly<{
     now: Date
     decidedByHuman: boolean

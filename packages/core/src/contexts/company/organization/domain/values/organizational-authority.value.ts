@@ -25,7 +25,7 @@ export type OrganizationalAuthorityCriterion =
   | Readonly<{ kind: "management_chain" }>
 
 /** 一回の資格解決で固定したCompany組織の時点。 */
-export type OrganizationalAuthoritySnapshot = Readonly<{
+type OrganizationalAuthoritySnapshot = Readonly<{
   schemaVersion: 1
   source: "lifecycle"
   asOf: CalendarDate
@@ -93,7 +93,7 @@ export type OrganizationalAuthorityEvidence =
       path: ReadonlyArray<OrganizationalAuthorityManagementEdgeEvidence>
     }>
 
-export type OrganizationalAuthorityQualification = Readonly<{
+type OrganizationalAuthorityQualification = Readonly<{
   criterionIndex: number
   evidence: OrganizationalAuthorityEvidence
 }>

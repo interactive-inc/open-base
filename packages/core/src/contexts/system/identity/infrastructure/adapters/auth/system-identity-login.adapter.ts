@@ -20,7 +20,7 @@ type Row = Readonly<{
   identity_revoked_at: unknown
 }>
 
-export type SystemIdentityLogin = Readonly<{
+type SystemIdentityLogin = Readonly<{
   account: AccountEntity
   identity: IdentityBindingEntity
 }>

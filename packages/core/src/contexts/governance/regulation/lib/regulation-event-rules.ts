@@ -19,7 +19,7 @@ export type RegulationEventCommand =
   | Readonly<{ kind: "consulted"; revision: number; occurred_on: string; note: string | null }>
   | Readonly<{ kind: "reminded"; revision: number; note: string | null }>
   | Readonly<{ kind: "retracted"; event_id: string; note: string }>
-export type RegulationEventKind = RegulationEventCommand["kind"]
+type RegulationEventKind = RegulationEventCommand["kind"]
 
 /** 保存した手続きの記録。 */
 export type RegulationEvent = Readonly<{
@@ -40,7 +40,7 @@ export type RegulationEvent = Readonly<{
 /** 足す手続きの記録。識別子と記録した時刻は保存の側が付ける。 */
 export type PlannedRegulationEvent = Omit<RegulationEvent, "recorded_at">
 
-export type RegulationEventFacts = Readonly<{
+type RegulationEventFacts = Readonly<{
   /** 最新の版。無ければ規程が無い。 */
   head: RegulationSnapshot | null
   /** 指定した版。取消では取り消す記録の版。 */

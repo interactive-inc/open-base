@@ -25,7 +25,7 @@ type RoleParts = Readonly<{
   permissionKeys: Set<string>
 }>
 
-export type SystemRoleMutation =
+type SystemRoleMutation =
   | "created"
   | "updated"
   | "deleted"

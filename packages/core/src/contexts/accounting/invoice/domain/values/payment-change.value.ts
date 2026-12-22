@@ -1,7 +1,6 @@
 import { z } from "zod"
 import { invoiceFieldRules } from "@open-base/core/accounting/invoice/lib/invoice-field-rules"
 
-export type InvoiceAllocation = z.infer<typeof PaymentChangeValue.allocationSchema>
 type InvoicePaymentFields = z.infer<typeof PaymentChangeValue.fieldsSchema>
 type Props = Readonly<{
   id: string

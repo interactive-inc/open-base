@@ -12,8 +12,8 @@ import {
 import { z } from "zod"
 
 export type AuditOutcome = z.infer<typeof CompanyAuditRecordValue.auditOutcomeSchema>
-export type AuditClientName = z.infer<typeof CompanyAuditRecordValue.auditClientNameSchema>
-export type AuditRequestContext = z.infer<typeof CompanyAuditRecordValue.auditRequestContextSchema>
+type AuditClientName = z.infer<typeof CompanyAuditRecordValue.auditClientNameSchema>
+type AuditRequestContext = z.infer<typeof CompanyAuditRecordValue.auditRequestContextSchema>
 export type AuditJsonValue = SystemJsonValue
 
 /** Company監査表へ投影するrequest文脈付きrecord。System永続化モデルとは共有しない。 */
@@ -35,7 +35,7 @@ export type CompanyAuditRecord = Readonly<{
   createdAt: number
 }>
 
-export type CompanyAuditRecordInput = Readonly<{
+type CompanyAuditRecordInput = Readonly<{
   actorAccountId: AccountId | null
   action: string
   target: Readonly<{ type: string; id: string | null }>

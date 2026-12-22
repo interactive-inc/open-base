@@ -7,7 +7,7 @@ export const invalidIamGraphReasons = Object.freeze([
   "unknown_binding_role",
 ] as const)
 
-export type InvalidIamGraphReason = (typeof invalidIamGraphReasons)[number]
+type InvalidIamGraphReason = (typeof invalidIamGraphReasons)[number]
 
 export const invalidIamRoleReasons = Object.freeze([
   "duplicate_permissions",
@@ -18,7 +18,7 @@ export const invalidIamRoleReasons = Object.freeze([
   "update_before_last_update",
 ] as const)
 
-export type InvalidIamRoleReason = (typeof invalidIamRoleReasons)[number]
+type InvalidIamRoleReason = (typeof invalidIamRoleReasons)[number]
 
 export const invalidRoleBindingReasons = Object.freeze([
   "invalid_shape",
@@ -26,7 +26,7 @@ export const invalidRoleBindingReasons = Object.freeze([
   "transition_before_last_update",
 ] as const)
 
-export type InvalidRoleBindingReason = (typeof invalidRoleBindingReasons)[number]
+type InvalidRoleBindingReason = (typeof invalidRoleBindingReasons)[number]
 
 export class InvalidIamGraphError extends DomainError {
   readonly code = "invalid_iam_graph" as const

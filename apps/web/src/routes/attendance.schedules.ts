@@ -7,7 +7,7 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { scheduleInputSchema } from "@open-base/core/attendance/schedule/interface/schedule-input"
+import { scheduleInputSchema } from "@/api/http/attendance/schedule-input"
 import { ScheduleRepository } from "@open-base/core/attendance/schedule/infrastructure/repositories/schedule.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 

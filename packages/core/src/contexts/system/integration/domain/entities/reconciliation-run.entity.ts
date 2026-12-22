@@ -21,7 +21,7 @@ const runInputSchema = z
   .strict()
 
 type ItemInput = z.output<typeof itemInputSchema>
-export type ReconciliationItem = Readonly<
+type ReconciliationItem = Readonly<
   ItemInput & { status: "matched" | "different" | "missing_local" | "missing_external" }
 >
 

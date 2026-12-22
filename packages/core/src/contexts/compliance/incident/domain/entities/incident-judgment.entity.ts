@@ -3,7 +3,7 @@ import { IncidentJudgmentChange } from "@open-base/core/compliance/incident/doma
 import type { IncidentChange } from "@open-base/core/compliance/incident/domain/values/incident-change.value"
 
 /** 判定を記録するときに読む、事故の最新の版と要求の主体。 */
-export type IncidentJudgmentContext = Readonly<{
+type IncidentJudgmentContext = Readonly<{
   now: Date
   /** 要求が人の本人から来たか。人の代理のAI、自律のAI、他のサービスは false。 */
   decidedByHuman: boolean

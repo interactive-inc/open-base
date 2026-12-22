@@ -1,5 +1,4 @@
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
-import type { InferSelectModel } from "drizzle-orm"
 import { sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
@@ -20,5 +19,3 @@ export const accountEmployeeLinks = sqliteTable(
   },
   (table) => [uniqueIndex("company_account_employee_links_employee_uniq").on(table.employeeId)],
 )
-
-export type AccountEmployeeLinkRow = InferSelectModel<typeof accountEmployeeLinks>

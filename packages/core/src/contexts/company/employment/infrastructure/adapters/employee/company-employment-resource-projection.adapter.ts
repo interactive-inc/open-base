@@ -52,7 +52,7 @@ type Props = Readonly<{
   recordedBy?: Readonly<{ actionId: string; businessDate: string }>
 }>
 
-export type CompanyEmploymentResourceProjection = Readonly<{
+type CompanyEmploymentResourceProjection = Readonly<{
   statements: ReadonlyArray<D1PreparedStatement>
   /** 期間の記録元の発令。 */
   actionId: string

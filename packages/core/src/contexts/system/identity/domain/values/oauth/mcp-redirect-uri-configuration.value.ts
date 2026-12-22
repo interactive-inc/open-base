@@ -1,6 +1,6 @@
 import { InvalidMcpRedirectUriConfigurationError } from "@open-base/core/system/identity/domain/errors"
 
-export type McpRedirectUriConfigurationProps = Readonly<{
+type McpRedirectUriConfigurationProps = Readonly<{
   productionRedirectUris: ReadonlyArray<string>
   localHostnames: ReadonlyArray<string>
   callbackPath: string

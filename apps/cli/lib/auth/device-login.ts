@@ -17,7 +17,7 @@ const zDeviceCode = z.object({
   interval: z.number().positive().optional(),
 })
 
-export type DeviceAuthorization = Readonly<{
+type DeviceAuthorization = Readonly<{
   deviceCode: string
   userCode: string
   /** ブラウザで開くURL。コードを含む。 */

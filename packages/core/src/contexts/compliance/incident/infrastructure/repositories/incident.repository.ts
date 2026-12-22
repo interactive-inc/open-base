@@ -13,7 +13,7 @@ const parse = (row: { snapshot_json: string }) =>
   IncidentChange.schema.parse(JSON.parse(row.snapshot_json))
 
 /** 一覧の絞り込み。名前や本文では検索しない。 */
-export type IncidentQuery = Readonly<{
+type IncidentQuery = Readonly<{
   id?: string
   status?: IncidentChange["status"]
   kind?: IncidentChange["kind"]
@@ -22,7 +22,7 @@ export type IncidentQuery = Readonly<{
 }>
 
 /** 書き込みの前に読む、事故の最新の版。 */
-export type IncidentState = Readonly<{
+type IncidentState = Readonly<{
   incident: IncidentChange
   revision: number
   recordedAt: string

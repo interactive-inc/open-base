@@ -15,7 +15,7 @@ const storage = { table: snapshots, target: null }
 const parse = (row: { snapshot_json: string }) =>
   targetSnapshotRecordSchema.parse(JSON.parse(row.snapshot_json))
 
-export type TargetSnapshotQuery = CatalogQuery & Readonly<{ target_id?: string }>
+type TargetSnapshotQuery = CatalogQuery & Readonly<{ target_id?: string }>
 
 /** 見通しと比べる写しの上限。新しい順に読む。 */
 export const MAX_COMPARED_SNAPSHOTS = 20

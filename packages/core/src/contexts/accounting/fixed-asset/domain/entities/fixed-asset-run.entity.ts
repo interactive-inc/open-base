@@ -22,7 +22,7 @@ const runLineSchema = depreciationLineRules.schema.extend({
   fixed_asset_revision: z.number().int().positive(),
   method: z.enum(depreciationInputRules.FIXED_ASSET_METHODS),
 })
-export type FixedAssetRunLine = z.infer<typeof runLineSchema>
+type FixedAssetRunLine = z.infer<typeof runLineSchema>
 
 const derivedSchema = z.strictObject({
   lines: z.array(runLineSchema).min(1).max(FixedAssetRunChangeValue.MAX_RUN_LINES),
@@ -47,7 +47,7 @@ export type FixedAssetRunCandidate = Readonly<{
   last: DepreciationState | null
 }>
 
-export type FixedAssetRunContext = Readonly<{
+type FixedAssetRunContext = Readonly<{
   /** 仕訳の下書きを作るときの仕訳の識別子。仕訳の勘定科目を設定していなければ null。 */
   journalEntryId: string | null
   /** この事業年度に特例で一度に損金にした取得価額の合計。 */

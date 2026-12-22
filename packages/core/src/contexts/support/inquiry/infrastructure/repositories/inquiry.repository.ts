@@ -27,7 +27,7 @@ function escalatedInquiry(record: SQL) {
       AND json_extract(escalation.snapshot_json, '$.action') = 'escalated')`
 }
 
-export type InquiryQuery = CatalogQuery &
+type InquiryQuery = CatalogQuery &
   Readonly<{
     person_id?: string
     organization_id?: string
@@ -38,7 +38,7 @@ export type InquiryQuery = CatalogQuery &
   }>
 
 /** 書き込みと閲覧の前に読む、問い合わせの最新の版と、引き上げと消去の有無。 */
-export type InquiryState = Readonly<{
+type InquiryState = Readonly<{
   inquiry: StoredInquiry
   revision: number
   recordedAt: string

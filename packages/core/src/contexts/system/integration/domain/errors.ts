@@ -1,6 +1,6 @@
 import { DomainError } from "@open-base/core/lib/errors"
 
-export type InvalidSystemIntegrationReason =
+type InvalidSystemIntegrationReason =
   | "duplicate_item"
   | "invalid_shape"
   | "invalid_transition"

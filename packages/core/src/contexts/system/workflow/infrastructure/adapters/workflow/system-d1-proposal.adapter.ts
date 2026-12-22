@@ -15,12 +15,12 @@ import type {
   SystemDecisionTaskView,
 } from "@open-base/core/system/workflow/interface/ports/task-views"
 
-export type SystemProposalList = Readonly<{
+type SystemProposalList = Readonly<{
   proposals: ReadonlyArray<SystemProposalView>
   total: number
 }>
 
-export type SystemProposalQuery = Readonly<{
+type SystemProposalQuery = Readonly<{
   findByNumber(number: number, version?: number): Promise<SystemProposalView | null | Error>
   list(
     input: Readonly<{

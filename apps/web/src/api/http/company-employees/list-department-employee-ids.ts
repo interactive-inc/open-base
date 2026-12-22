@@ -2,7 +2,7 @@ import { readCompanyCanonicalOrganizationState } from "@/lib/company/operations/
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 
-export type Props = {
+type Props = {
   c: Context
   departmentCode: string
 }

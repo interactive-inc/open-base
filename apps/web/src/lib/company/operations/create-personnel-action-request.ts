@@ -40,7 +40,7 @@ import { OpenSystemProcedures } from "@open-base/core/system/workflow/interface/
 import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
-export type CreatedPersonnelActionRequest = Readonly<{
+type CreatedPersonnelActionRequest = Readonly<{
   id: string
   applicationId: number
   targetEmployeeId: EmployeeId | null

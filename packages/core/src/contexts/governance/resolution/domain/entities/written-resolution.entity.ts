@@ -25,7 +25,7 @@ export type WrittenResolutionVersion = Readonly<{
 }>
 
 /** 提案の版を足すときに読む、会社の今日、固定した版、提案した日に有効な定款の定め、記録した意思表示。 */
-export type WrittenResolutionContext = Readonly<{
+type WrittenResolutionContext = Readonly<{
   today: string
   frozen: FrozenReferences
   /** 提案した日に有効な定款の定めの版。取締役会の提案だけが使う。 */

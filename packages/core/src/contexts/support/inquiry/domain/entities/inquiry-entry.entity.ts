@@ -8,7 +8,7 @@ import { type InquiryStatus } from "@open-base/core/support/inquiry/lib/inquiry-
 import { individualNumberRules } from "@open-base/core/support/inquiry/lib/individual-number-rules"
 
 /** 追記するときに読む、問い合わせと訂正する記録の状態。 */
-export type InquiryEntryContext = Readonly<{
+type InquiryEntryContext = Readonly<{
   status: InquiryStatus
   /** 訂正する記録。訂正でなければ null、同じ問い合わせに無ければ undefined。 */
   corrected: StoredInquiryEntry | null | undefined

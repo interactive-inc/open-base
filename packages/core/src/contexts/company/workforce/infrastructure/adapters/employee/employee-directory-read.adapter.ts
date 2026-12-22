@@ -42,11 +42,11 @@ const employeeDirectoryRow = z.object({
 })
 type EmployeeDirectoryRow = z.infer<typeof employeeDirectoryRow>
 
-export type CompanyEmployeeDirectoryPage = Readonly<{
+type CompanyEmployeeDirectoryPage = Readonly<{
   employees: ReadonlyArray<CompanyEmployeeDirectoryEntry>
   total: number
 }>
-export type CompanyAccountEmployeeDirectoryEntry = Readonly<{
+type CompanyAccountEmployeeDirectoryEntry = Readonly<{
   accountId: AccountId
   employee: CompanyEmployeeDirectoryEntry
 }>

@@ -5,7 +5,7 @@ import type { RoleBindingResource } from "@open-base/core/system/authorization/l
 const evaluateSystemAccessService = new EvaluateSystemAccessService()
 const systemResourceScopeKeyService = new SystemResourceScopeKeyService()
 
-export type SystemOperationAuthorizationContext = Readonly<{
+type SystemOperationAuthorizationContext = Readonly<{
   scopedPermissionKeys?: ReadonlyMap<string, ReadonlySet<string>>
   resource?: RoleBindingResource | null
   field?: string | null

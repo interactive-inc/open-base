@@ -5,7 +5,7 @@ import {
 } from "@open-base/core/governance/shareholder/domain/values/shareholder-inspection.value"
 
 /** 請求の版を記録するときに読む、会社の今日と要求の主体。 */
-export type ShareholderInspectionContext = Readonly<{
+type ShareholderInspectionContext = Readonly<{
   today: string
   /** 要求が人の本人から来たか。人の代理のAI、自律のAI、他のサービスは false。 */
   decidedByHuman: boolean

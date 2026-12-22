@@ -1,6 +1,6 @@
 import { DomainError } from "@open-base/core/lib/errors"
 
-export type SystemAuditJsonErrorCode = "invalid_json" | "payload_too_large"
+type SystemAuditJsonErrorCode = "invalid_json" | "payload_too_large"
 
 export function toSystemAuditJsonErrorMessage(code: SystemAuditJsonErrorCode): string {
   return code === "payload_too_large"

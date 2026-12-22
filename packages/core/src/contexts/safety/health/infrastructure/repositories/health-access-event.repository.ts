@@ -8,7 +8,7 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { ResealSummary } from "@open-base/core/lib/crypto/reseal"
 
 /** 閲覧の記録に残す記録の参照。識別子と版だけで、中身を持たない。 */
-export type HealthRecordReference = Readonly<{
+type HealthRecordReference = Readonly<{
   type:
     | "checkup"
     | "interview"
@@ -20,7 +20,7 @@ export type HealthRecordReference = Readonly<{
   revision: number
 }>
 
-export type HealthAccessAction =
+type HealthAccessAction =
   | "listed"
   | "read"
   | "recorded"
@@ -33,7 +33,7 @@ export type HealthAccessAction =
  * 閲覧の記録の一行。行った人、要求、時刻、操作、結果、範囲、対象の従業員、記録の参照だけを持つ。暗号化し直した行は、
  * 範囲、対象の従業員、記録の参照を持たず、鍵の識別子と行の数だけを持つ。
  */
-export type HealthAccessEvent =
+type HealthAccessEvent =
   | Readonly<{
       accountId: string
       requestId: string
@@ -72,7 +72,7 @@ export type HealthHandlerContext = Readonly<{
   ) => D1PreparedStatement
 }>
 
-export type HealthAccessEventQuery = Readonly<{
+type HealthAccessEventQuery = Readonly<{
   subjectEmployeeId?: string
   offset: number
   limit: number

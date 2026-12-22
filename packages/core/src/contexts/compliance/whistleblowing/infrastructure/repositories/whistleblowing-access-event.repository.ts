@@ -24,7 +24,7 @@ export type WhistleblowingRecordReference = Readonly<{
   revision: number
 }>
 
-export type WhistleblowingAccessAction =
+type WhistleblowingAccessAction =
   | "submitted"
   | "followed_up"
   | "message_added"
@@ -40,7 +40,7 @@ export type WhistleblowingAccessAction =
   | "resealed"
 
 /** 担当者が残す操作の種類。 */
-export type WhistleblowingHandlerAction = Exclude<
+type WhistleblowingHandlerAction = Exclude<
   WhistleblowingAccessAction,
   "submitted" | "followed_up" | "message_added" | "resealed"
 >
@@ -50,7 +50,7 @@ export type WhistleblowingHandlerAction = Exclude<
  * アカウント、要求の識別子、時刻を持つ。運用する人が暗号化し直した行は、通報と記録の参照を持たず、鍵の識別子と行の
  * 数だけを持つ。
  */
-export type WhistleblowingAccessEvent =
+type WhistleblowingAccessEvent =
   | Readonly<{
       actor: "reporter"
       occurredOn: string
@@ -99,7 +99,7 @@ export type WhistleblowingHandlerContext = Readonly<{
   ) => D1PreparedStatement
 }>
 
-export type WhistleblowingAccessEventQuery = Readonly<{
+type WhistleblowingAccessEventQuery = Readonly<{
   reportId?: string
   offset: number
   limit: number

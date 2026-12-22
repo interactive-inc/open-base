@@ -1,6 +1,6 @@
 import { DomainError } from "@open-base/core/lib/errors"
 
-export type OrganizationalAuthorityErrorCode =
+type OrganizationalAuthorityErrorCode =
   | "organizational_authority_snapshot_invalid"
   | "organizational_authority_employee_duplicate"
   | "organizational_authority_state_as_of_mismatch"
@@ -15,7 +15,7 @@ export type OrganizationalAuthorityErrorCode =
   | "organizational_authority_manager_cycle"
   | "organizational_authority_reporting_source_conflict"
 
-export type OrganizationChangeValidationCode =
+type OrganizationChangeValidationCode =
   | "empty_change"
   | "invalid_revision"
   | "invalid_operation"
@@ -74,7 +74,7 @@ export class UnresolvableWorkflowStepError extends DomainError {
   }
 }
 
-export type CompanyGovernanceAuthorityErrorCode =
+type CompanyGovernanceAuthorityErrorCode =
   | "governance_authority_snapshot_invalid"
   | "governance_authority_resource_ambiguous"
   | "governance_authority_reference_missing"

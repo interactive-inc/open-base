@@ -20,7 +20,7 @@ const storage = { table: measurements, target: null }
 const parse = (row: { snapshot_json: string }) =>
   objectiveMeasurementSnapshotSchema.parse(JSON.parse(row.snapshot_json))
 
-export type ObjectiveMeasurementQuery = CatalogQuery &
+type ObjectiveMeasurementQuery = CatalogQuery &
   Readonly<{ objective_id?: string; indicator_id?: string; from?: string; to?: string }>
 
 /** 実績値が指す版の指標の定義。定義を改定した後も、記録した時点の定義で読めるように実績値に付けて返す。 */

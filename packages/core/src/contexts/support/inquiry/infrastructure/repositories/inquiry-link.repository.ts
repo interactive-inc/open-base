@@ -13,7 +13,7 @@ const storage = { table: links, target: "inquiry_link" }
 const parse = (row: { snapshot_json: string }): StoredInquiryLink =>
   InquiryLinkValue.storedInquiryLinkSchema.parse(JSON.parse(row.snapshot_json))
 
-export type InquiryLinkQuery = Omit<CatalogQuery, "search">
+type InquiryLinkQuery = Omit<CatalogQuery, "search">
 
 export class InquiryLinkRepository {
   constructor(private readonly c: Context) {}

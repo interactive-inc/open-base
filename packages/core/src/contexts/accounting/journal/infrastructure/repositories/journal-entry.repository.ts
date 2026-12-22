@@ -35,7 +35,7 @@ const TRIGGER_FAILURES = [
  * 仕訳の検索。取引の日付、金額（借方の合計）、取引先を範囲で指定し、組み合わせられる。
  * 電子帳簿保存法の優良な電子帳簿の検索の要件に合わせる。
  */
-export type JournalEntryQuery = CatalogQuery &
+type JournalEntryQuery = CatalogQuery &
   Readonly<{
     from?: string
     to?: string

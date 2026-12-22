@@ -15,7 +15,7 @@ type Deps = Readonly<{
   BudgetReferences<WriteEffect>
 
 /** 予算が指す勘定科目を確かめた結果。 */
-export type BudgetAccountCheck<Effect extends object> = Readonly<{
+type BudgetAccountCheck<Effect extends object> = Readonly<{
   /** 無いか取り消した科目。 */
   unavailable: readonly string[]
   /** 読んだ科目の版が、予算の版の追記まで変わらないことを確かめる文。 */

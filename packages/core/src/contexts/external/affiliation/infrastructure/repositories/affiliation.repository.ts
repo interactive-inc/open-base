@@ -14,7 +14,7 @@ const storage = { table: affiliations, target: "affiliation" }
 const parse = (row: { snapshot_json: string }) =>
   AffiliationChangeValue.schema.parse(JSON.parse(row.snapshot_json))
 
-export type AffiliationQuery = CatalogQuery &
+type AffiliationQuery = CatalogQuery &
   Readonly<{ person_id?: string; organization_id?: string; department_id?: string }>
 
 export class AffiliationRepository {

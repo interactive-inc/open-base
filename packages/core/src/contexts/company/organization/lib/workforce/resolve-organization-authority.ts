@@ -16,7 +16,7 @@ import { type OrganizationInvariantViolation } from "@open-base/core/company/org
 import type { WorkforceInvariantViolation } from "@open-base/core/company/organization/lib/workforce-invariant"
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 
-export type ResolveOrganizationAuthorityResult =
+type ResolveOrganizationAuthorityResult =
   | Readonly<{ kind: "resolved"; resolution: OrganizationalAuthorityResolution }>
   | Readonly<{
       kind: "invalid"

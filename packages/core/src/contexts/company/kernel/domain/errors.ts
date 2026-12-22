@@ -1,7 +1,7 @@
 import { type WorkforceIdKind } from "@open-base/core/company/kernel/lib/workforce-id"
 import { DomainError } from "@open-base/core/lib/errors"
 
-export type CompanyResourceValidationCode =
+type CompanyResourceValidationCode =
   | "invalid_identifier"
   | "invalid_revision"
   | "invalid_period"

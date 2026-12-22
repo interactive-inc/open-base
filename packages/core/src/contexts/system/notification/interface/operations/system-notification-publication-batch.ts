@@ -6,7 +6,7 @@ import { SystemNotificationRepository } from "@open-base/core/system/notificatio
 
 type Reference = Readonly<{ type: string; id: string }>
 
-export type SystemNotificationPublicationInput = Readonly<{
+type SystemNotificationPublicationInput = Readonly<{
   message: Readonly<{
     id: string
     kind: string

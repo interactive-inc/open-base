@@ -9,7 +9,7 @@ export const CLI_BROWSER_CODE_PATH = "/cli/browser-code"
 
 export const CLI_BROWSER_CALLBACK_PATH = "/cli/callback"
 
-export type AuthSessionMethod = "password" | "passkey" | "oidc" | "device"
+type AuthSessionMethod = "password" | "passkey" | "oidc" | "device"
 
 /**
  * Better Authがセッションを作ったendpointから認証方式を決める。

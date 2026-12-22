@@ -1,12 +1,11 @@
-export type InventoryValuationMethod =
-  (typeof InventoryValuationRules.INVENTORY_VALUATION_METHODS)[number]
+type InventoryValuationMethod = (typeof InventoryValuationRules.INVENTORY_VALUATION_METHODS)[number]
 
 /**
  * 評価の方法の規則の版。`id` は当てる最初の日。`ends_on` は最後に当てる日で、null は終わりの定めが無いことを表す。
  * 公開した版の値は変えず、改正は新しい版を足して前の版の `ends_on` を決める。`confirmed` が false の版は、値か日付を
  * 条文で確かめていない。
  */
-export type InventoryValuationRuleVersion = Readonly<{
+type InventoryValuationRuleVersion = Readonly<{
   id: string
   starts_on: string
   ends_on: string | null

@@ -4,9 +4,6 @@ import {
   type ResolutionArticlesCommand,
 } from "@open-base/core/governance/resolution/domain/values/resolution-articles.value"
 
-/** 保存した定款の定めの版。記録の識別子は会社に一つ。 */
-export type StoredResolutionArticles = ResolutionArticlesCommand & { id: string }
-
 type Props = Readonly<{
   baseRevision: number
   boardWrittenResolution: boolean

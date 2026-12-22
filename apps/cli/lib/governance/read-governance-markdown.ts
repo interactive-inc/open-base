@@ -7,7 +7,7 @@ const MAX_DOCUMENTS = 100
 const MAX_DOCUMENT_CHARS = 300_000
 const MAX_TOTAL_CHARS = 900_000
 
-export type GovernanceMarkdownSource = {
+type GovernanceMarkdownSource = {
   source_path: string
   markdown: string
 }

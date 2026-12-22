@@ -8,7 +8,7 @@ import { EmployeeNotificationAdapter } from "@/api/http/notifications/employee-n
 import { ForbiddenError, NotFoundError, UnexpectedError } from "@open-base/core/lib/errors"
 import type { ApplicationError } from "@open-base/core/lib/errors"
 
-export type Command = {
+type Command = {
   session: CompanySessionValue
   recipientEmployeeCode: string
   kind: CompanyNotificationKind
@@ -19,7 +19,7 @@ export type Command = {
   createdAt: string
 }
 
-export type SentNotification = Readonly<{
+type SentNotification = Readonly<{
   notification: PublishedEmployeeNotification
   recipientEmployeeId: EmployeeId
 }>

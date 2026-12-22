@@ -15,7 +15,7 @@ type RotationAuditRow = Readonly<{
   occurredAtEpochMilliseconds: number
 }>
 
-export type RecordRotationOutcomeInput = Readonly<{
+type RecordRotationOutcomeInput = Readonly<{
   previous: Readonly<{
     id: string
     tokenHash: string

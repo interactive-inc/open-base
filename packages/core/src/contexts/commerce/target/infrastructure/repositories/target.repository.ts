@@ -16,7 +16,7 @@ const storage = { table: targets, target: null }
 const parse = (row: { snapshot_json: string }) =>
   targetRecordSchema.parse(JSON.parse(row.snapshot_json))
 
-export type TargetQuery = CatalogQuery &
+type TargetQuery = CatalogQuery &
   Readonly<{
     scope?: "company" | "organization" | "employee"
     organization_id?: string
@@ -25,7 +25,7 @@ export type TargetQuery = CatalogQuery &
   }>
 
 /** 目標の最新の版。 */
-export type TargetLatest = Readonly<{ revision: number; record: TargetRecord }>
+type TargetLatest = Readonly<{ revision: number; record: TargetRecord }>
 
 export class TargetRepository {
   static revisionOf(entity: TargetEntity) {

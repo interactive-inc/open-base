@@ -1,7 +1,7 @@
 import ts from "typescript"
 
-export type ModuleReference = Readonly<{ specifier: string; typeOnly: boolean }>
-export type ModuleReferences = Readonly<{
+type ModuleReference = Readonly<{ specifier: string; typeOnly: boolean }>
+type ModuleReferences = Readonly<{
   references: ReadonlyArray<ModuleReference>
   /** 参照先が文字列で書かれておらず、静的に確かめられない箇所の理由。 */
   unresolved: ReadonlyArray<string>

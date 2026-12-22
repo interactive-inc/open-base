@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { iamRoleIdSchema } from "@open-base/core/system/authorization/lib/access/iam-role"
 
-export type SystemRoleGrants = Readonly<{
+type SystemRoleGrants = Readonly<{
   resourceType: string | null
   permissionKeys: ReadonlyArray<string>
 }>

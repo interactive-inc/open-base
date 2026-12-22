@@ -4,7 +4,7 @@ import type {
 } from "@open-base/core/company/organization/lib/company-procedure-workflow"
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 
-export type WorkflowApplicant = {
+type WorkflowApplicant = {
   employeeId: EmployeeId
   employeeCode: string | null
   employmentStatus: string | null

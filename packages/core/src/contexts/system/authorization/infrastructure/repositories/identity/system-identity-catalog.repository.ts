@@ -33,14 +33,14 @@ type AccountEmailRow = Readonly<{
 
 const ACCOUNT_EMAIL_QUERY_CHUNK_SIZE = 50
 
-export type SystemIdentityCatalogView = Readonly<{
+type SystemIdentityCatalogView = Readonly<{
   binding: IdentityBindingSnapshot
   email: string | null
   isEmailVerified: boolean
   lastUsedAt: Date | null
 }>
 
-export type SystemIdentityMutation =
+type SystemIdentityMutation =
   | "created"
   | "revoked"
   | "not_found"

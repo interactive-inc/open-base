@@ -23,7 +23,7 @@ import { sql } from "drizzle-orm"
 import { companyOrganizationResourceBindings } from "@open-base/core/database/schema/company/organization/resources"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
-export type ResponsibilityResourceAdoptionResult = Readonly<{
+type ResponsibilityResourceAdoptionResult = Readonly<{
   employeeId: string
   organizationRevision: number
   adoptedPeriods: number

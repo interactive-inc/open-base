@@ -25,7 +25,7 @@ const TRIGGER_FAILURES = [
 ] as const
 
 /** 入金の検索。受け取った日の範囲、取引先、消し込んだ請求書を組み合わせる。 */
-export type InvoicePaymentQuery = CatalogQuery &
+type InvoicePaymentQuery = CatalogQuery &
   Readonly<{
     from?: string
     to?: string

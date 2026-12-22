@@ -1,4 +1,4 @@
-export type ManagementDashboardRanges = {
+type ManagementDashboardRanges = {
   /** 当月の YYYY-MM。like 'YYYY-MM%' 前方一致に使う。 */
   monthPrefix: string
   /** 直近 30 日の下限日 YYYY-MM-DD(基準日を含む 30 日前)。 */

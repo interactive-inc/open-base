@@ -1,8 +1,8 @@
 import { z } from "zod"
 import { journalFieldRules } from "@open-base/core/accounting/journal/lib/journal-field-rules"
 
-export type JournalAccountCategory = (typeof AccountChangeValue.JOURNAL_ACCOUNT_CATEGORIES)[number]
-export type JournalSide = "debit" | "credit"
+type JournalAccountCategory = (typeof AccountChangeValue.JOURNAL_ACCOUNT_CATEGORIES)[number]
+type JournalSide = "debit" | "credit"
 type JournalAccountFields = z.infer<typeof AccountChangeValue.fieldsSchema>
 type Props = Readonly<{
   id: string

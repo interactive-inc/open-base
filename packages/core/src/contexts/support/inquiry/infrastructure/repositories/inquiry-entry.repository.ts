@@ -13,7 +13,7 @@ const storage = { table: entries, target: "inquiry_entry" }
 const parse = (row: { snapshot_json: string }): StoredInquiryEntry =>
   InquiryEntryValue.storedInquiryEntrySchema.parse(JSON.parse(row.snapshot_json))
 
-export type InquiryEntryQuery = Omit<CatalogQuery, "search" | "history" | "id">
+type InquiryEntryQuery = Omit<CatalogQuery, "search" | "history" | "id">
 
 export class InquiryEntryRepository {
   constructor(private readonly c: Context) {}

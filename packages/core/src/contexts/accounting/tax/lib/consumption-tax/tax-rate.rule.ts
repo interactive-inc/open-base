@@ -1,7 +1,7 @@
 import type { TaxRatio } from "@open-base/core/accounting/tax/lib/consumption-tax/tax-ratio-rules"
 
 export type TaxCategory = (typeof TaxRateRules.TAX_CATEGORIES)[number]
-export type TaxableCategory = "standard" | "reduced_food" | "reduced_newspaper"
+type TaxableCategory = "standard" | "reduced_food" | "reduced_newspaper"
 
 /** 税率と、そのうちの国税の割合。地方消費税は差。 */
 export type TaxRate = Readonly<{ rate: TaxRatio; national: TaxRatio; reduced: boolean }>

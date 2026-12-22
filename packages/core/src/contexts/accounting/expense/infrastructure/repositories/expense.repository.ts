@@ -36,7 +36,7 @@ const TRIGGER_FAILURES = [
  * 経費と証憑の検索。電子帳簿保存法の検索の項目にあたる支払った日、金額（税込）、取引先の範囲を組み合わせ、
  * 立て替えた従業員、状態、スキャナ保存の証憑の受け取りから入力までの日数でも絞る。
  */
-export type ExpenseQuery = CatalogQuery &
+type ExpenseQuery = CatalogQuery &
   Readonly<{
     from?: string
     to?: string

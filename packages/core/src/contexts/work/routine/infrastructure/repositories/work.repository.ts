@@ -8,13 +8,59 @@ import {
 } from "@open-base/core/database/schema/work/routine/routines"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { z } from "zod"
-import type {
-  definitionInput,
-  definitionQuery,
-  executionInput,
-  executionQuery,
-} from "@open-base/core/work/routine/interface/work-input"
+
+/** 記録する業務の定義の版。 */
+type RoutineDefinition = Readonly<{
+  slug: string
+  expected_revision: number
+  name: string
+  description: string
+  tags: readonly string[]
+  agent_id: string | null
+  owner_employee_id: string
+  external_app_id: string | null
+  document_reference: string | null
+  execution_note: string
+  status: "active" | "retired"
+  reason: string
+}>
+
+/** 記録する実行。 */
+type RoutineRun = Readonly<{
+  id: string
+  slug: string
+  definition_revision: number
+  started_at: string
+  finished_at: string
+  outcome: "succeeded" | "failed" | "needs_review"
+  summary: string
+  references: readonly Readonly<{ kind: string; id: string }>[]
+  corrects_id: string | null
+  trigger: "manual" | "scheduled" | "other" | null
+  ai_assisted: boolean
+  tool_label: string | null
+}>
+
+/** 定義の一覧の絞り込み。 */
+type RoutineDefinitionFilter = Readonly<{
+  limit: number
+  offset: number
+  slug?: string
+  tag?: string
+  revision?: number
+}>
+
+/** 実行の一覧の絞り込み。 */
+type RoutineRunFilter = Readonly<{
+  limit: number
+  offset: number
+  slug?: string
+  agent_id?: string
+  tag?: string
+  reference_kind?: string
+  reference_id?: string
+  since?: string
+}>
 
 export type RoutineAccess = Readonly<{
   accountId: string
@@ -26,7 +72,7 @@ export type RoutineAccess = Readonly<{
 export class WorkExecutionRepository {
   constructor(private readonly c: Context) {}
 
-  async definitions(access: RoutineAccess, query: z.infer<typeof definitionQuery>) {
+  async definitions(access: RoutineAccess, query: RoutineDefinitionFilter) {
     const statement = toD1Statement(
       this.c.env.DB,
       sql`
@@ -41,7 +87,7 @@ export class WorkExecutionRepository {
     return this.read(access, statement)
   }
 
-  async executions(access: RoutineAccess, query: z.infer<typeof executionQuery>) {
+  async executions(access: RoutineAccess, query: RoutineRunFilter) {
     const statement = toD1Statement(
       this.c.env.DB,
       sql`
@@ -65,7 +111,7 @@ export class WorkExecutionRepository {
     return this.read(access, statement)
   }
 
-  async saveDefinition(access: RoutineAccess, input: z.infer<typeof definitionInput>) {
+  async saveDefinition(access: RoutineAccess, input: RoutineDefinition) {
     const db = this.c.env.DB
     const revision = input.expected_revision + 1
     const snapshot = JSON.stringify(input)
@@ -93,7 +139,7 @@ export class WorkExecutionRepository {
     })
   }
 
-  async record(access: RoutineAccess, input: z.infer<typeof executionInput>) {
+  async record(access: RoutineAccess, input: RoutineRun) {
     const db = this.c.env.DB
     const snapshot = JSON.stringify(input)
     const account = access.accountId

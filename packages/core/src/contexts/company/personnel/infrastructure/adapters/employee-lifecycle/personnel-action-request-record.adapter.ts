@@ -4,7 +4,7 @@ import { personnelActionRequests } from "@open-base/core/database/schema/company
 import { sql } from "drizzle-orm"
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 
-export type PersonnelActionRequestRecord = Readonly<{
+type PersonnelActionRequestRecord = Readonly<{
   id: string
   systemProposalSeriesId: string
   targetEmployeeId: string | null
@@ -20,7 +20,7 @@ export type PersonnelActionRequestRecord = Readonly<{
   createdAt: number
 }>
 
-export type PersonnelActionRequestRow = Readonly<{
+type PersonnelActionRequestRow = Readonly<{
   id: string
   application_id: number
   system_proposal_series_id: string | null

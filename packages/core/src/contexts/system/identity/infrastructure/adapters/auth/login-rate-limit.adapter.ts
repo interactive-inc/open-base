@@ -246,7 +246,7 @@ const MAX_ATTEMPTS_PER_ACCOUNT = MAX_ATTEMPTS * 2
  */
 const MAX_ATTEMPTS_PER_IP = 50
 
-export type LoginRateLimitGateResult = { limited: boolean }
+type LoginRateLimitGateResult = { limited: boolean }
 
 /**
  * ログイン専用の原子的レートリミットゲート。

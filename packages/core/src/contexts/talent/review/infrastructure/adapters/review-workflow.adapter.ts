@@ -40,7 +40,7 @@ import { ResolveCompanyProcedureTask } from "@open-base/core/company/organizatio
 import { AuthorizeCompanyProcedureDecision } from "@open-base/core/company/organization/interface/queries/authorize-company-procedure-decision"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 
-export type ReviewDecisionTarget = {
+type ReviewDecisionTarget = {
   proposal_version: number
   proposal_digest: string
   task_key: string

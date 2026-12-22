@@ -8,7 +8,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { TaxIntegration } from "@/api/http/accounting/tax-integration"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { taxProfileInputSchema } from "@open-base/core/accounting/tax/interface/tax-profile-input"
+import { taxProfileInputSchema } from "@/api/http/accounting/tax-profile-input"
 import { RecordTaxProfile } from "@open-base/core/accounting/tax/application/record-tax-profile"
 import { TaxProfileRepository } from "@open-base/core/accounting/tax/infrastructure/repositories/tax-profile.repository"
 

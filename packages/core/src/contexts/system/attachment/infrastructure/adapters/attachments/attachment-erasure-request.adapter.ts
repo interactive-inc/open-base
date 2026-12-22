@@ -14,7 +14,7 @@ import { AttachmentErasureError } from "@open-base/core/system/attachment/applic
 import { AttachmentKeyDestructionAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-key-destruction.adapter"
 import { z } from "zod"
 
-export type PreparedAttachmentErasureRequest = Readonly<{
+type PreparedAttachmentErasureRequest = Readonly<{
   body: AttachmentErasureRequestBody
   /** 申請IDを提案seriesにした汎用の提案案件。承認対象は提案本文のdigestで固定される。 */
   seriesId: string

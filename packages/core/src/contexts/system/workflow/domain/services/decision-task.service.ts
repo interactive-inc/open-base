@@ -6,7 +6,7 @@ import type { AccountId } from "@open-base/core/system/identity/lib/authenticati
 import type { ProposalDigest } from "@open-base/core/system/workflow/lib/cases/system-case-reference"
 import type { SystemDecisionTaskBundle } from "@open-base/core/system/workflow/domain/values/workflow/system-decision-task-bundle.value"
 
-export type StartSystemProcedureTaskCandidate = Readonly<{
+type StartSystemProcedureTaskCandidate = Readonly<{
   accountId: AccountId
   source: "primary" | "escalation"
   evidenceContext: string

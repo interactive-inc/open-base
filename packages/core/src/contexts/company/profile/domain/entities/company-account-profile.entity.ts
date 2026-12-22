@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-export type CompanyAccountProfileProps = Props
+type CompanyAccountProfileProps = Props
 
 type Props = Readonly<{
   organizationId: string

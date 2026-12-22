@@ -18,9 +18,7 @@ type Props = Readonly<{
   readAt: Date
 }>
 
-export type MarkSystemNotificationReadCommand = Props
-
-export type MarkSystemNotificationReadResult =
+type MarkSystemNotificationReadResult =
   | Readonly<{ kind: "marked"; delivery: NotificationDeliveryEntity }>
   | Readonly<{ kind: "not_found" }>
   | Readonly<{ kind: "rejected"; reason: InvalidNotificationDeliveryReason }>

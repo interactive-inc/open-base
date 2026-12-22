@@ -1,8 +1,6 @@
 import { z } from "zod"
 
 export type IamRoleId = z.infer<typeof iamRoleIdSchema>
-export type IamRoleKey = z.infer<typeof iamRoleKeySchema>
-
 export const iamRoleIdSchema = z.uuid().brand<"IamRoleId">()
 
 export const iamRoleKeySchema = z

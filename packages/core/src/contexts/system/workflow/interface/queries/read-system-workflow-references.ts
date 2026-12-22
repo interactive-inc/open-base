@@ -11,7 +11,7 @@ import {
   systemCaseStatusSchema,
 } from "@open-base/core/system/workflow/lib/cases/system-case"
 
-export type SystemWorkflowReference = Readonly<{
+type SystemWorkflowReference = Readonly<{
   number: number
   seriesId: string
   caseId: string

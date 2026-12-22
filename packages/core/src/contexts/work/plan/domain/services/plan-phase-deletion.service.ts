@@ -1,7 +1,7 @@
 import { ApplicationError, ConflictError } from "@open-base/core/lib/errors"
 
 /** 削除の判定に使う工程の形。最新の版の親と前の工程。 */
-export type PlanDeletionNode = Readonly<{
+type PlanDeletionNode = Readonly<{
   id: string
   parent_id: string | null
   depends_on: readonly string[]

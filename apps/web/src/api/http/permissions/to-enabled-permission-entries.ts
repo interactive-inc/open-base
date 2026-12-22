@@ -1,7 +1,7 @@
 import { PERMISSION_CATALOG } from "@/api/http/permissions/permission.catalog"
 import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled-feature-keys"
 
-export type Props = {
+type Props = {
   enabledOptInApps: string | undefined
   disabledDefaultApps: string | undefined
 }

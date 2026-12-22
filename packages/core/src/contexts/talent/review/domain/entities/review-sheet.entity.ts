@@ -57,10 +57,10 @@ export const sheetSchema = z.strictObject({
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
 })
-export type ReviewSheetData = z.infer<typeof sheetSchema>
+type ReviewSheetData = z.infer<typeof sheetSchema>
 export type ReviewGoal = z.input<typeof goalSchema>
 export type ReviewAssessment = z.infer<typeof assessmentSchema>
-export type ReviewSelfAssessment = z.infer<typeof selfAssessmentSchema>
+type ReviewSelfAssessment = z.infer<typeof selfAssessmentSchema>
 export type ReviewPhase = "goals" | "evaluation"
 
 type Props = Readonly<{

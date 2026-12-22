@@ -3,7 +3,7 @@ import { z } from "zod"
 import type { OidcConfiguration } from "./read-oidc-configuration.ts"
 import type { OidcProviderMetadata } from "./oidc-provider.ts"
 
-export type OidcIdTokenClaims = Readonly<{
+type OidcIdTokenClaims = Readonly<{
   subject: string
   /** 利用者がIdPで認証した時刻。無ければ null。 */
   authenticatedAt: Date | null

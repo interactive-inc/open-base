@@ -18,9 +18,7 @@ type Props = Readonly<{
   dismissedAt: Date
 }>
 
-export type DismissSystemNotificationCommand = Props
-
-export type DismissSystemNotificationResult =
+type DismissSystemNotificationResult =
   | Readonly<{ kind: "dismissed"; delivery: NotificationDeliveryEntity }>
   | Readonly<{ kind: "not_found" }>
   | Readonly<{ kind: "rejected"; reason: InvalidNotificationDeliveryReason }>

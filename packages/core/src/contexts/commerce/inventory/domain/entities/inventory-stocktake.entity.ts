@@ -11,7 +11,7 @@ import {
 import { inventoryLedgerRules } from "@open-base/core/commerce/inventory/lib/inventory-ledger-rules"
 
 /** 棚卸を確かめるときに読む記録。`entries` は置き場の記録済みのすべての増減、`stocktakes` は置き場のすべての棚卸。 */
-export type InventoryStocktakeContext = InventoryMovementContext
+type InventoryStocktakeContext = InventoryMovementContext
 
 type Props = Readonly<{
   id: string

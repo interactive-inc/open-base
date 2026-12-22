@@ -4,7 +4,7 @@ import { type ShareClassCommand } from "@open-base/core/governance/shareholder/d
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 
 /** 保存した版。版の番号と記録した時刻を持つ。 */
-export type StoredVersion<T> = Readonly<Omit<T, "expected_revision">> &
+type StoredVersion<T> = Readonly<Omit<T, "expected_revision">> &
   Readonly<{ revision: number; recorded_at: string }>
 
 export type StoredShareClass = StoredVersion<ShareClassCommand>
@@ -12,7 +12,7 @@ export type StoredShareholder = StoredVersion<ShareholderChangeValue>
 export type StoredShareholderMovement = StoredVersion<ShareholderMovementCommand>
 
 /** 株主と種類ごとの持株。取得した日は、持株が無い状態から最後に増えた行の取得した日。 */
-export type ShareholderHolding = Readonly<{
+type ShareholderHolding = Readonly<{
   shareholder_id: string
   class_id: string
   shares: number
@@ -21,14 +21,14 @@ export type ShareholderHolding = Readonly<{
 }>
 
 /** 異動を当てている途中の持株。株券の番号は種類の中で持つ。 */
-export type MutableHolding = {
+type MutableHolding = {
   shares: number
   acquired_on: string | null
   certificates: Set<string>
 }
 
 /** ある日の株式の種類。発行済みの総数と持株の合計、両者が一致するか。 */
-export type RegisterClass = Readonly<{
+type RegisterClass = Readonly<{
   id: string
   revision: number
   name: string
@@ -38,7 +38,7 @@ export type RegisterClass = Readonly<{
 }>
 
 /** ある日の名簿の一件。版は、その日に有効な名簿の記載の版。 */
-export type RegisterEntry = Readonly<{
+type RegisterEntry = Readonly<{
   shareholder: StoredShareholder
   holdings: readonly ShareholderHolding[]
 }>

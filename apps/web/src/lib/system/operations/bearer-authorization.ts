@@ -1,4 +1,4 @@
-export type BearerAuthorization =
+type BearerAuthorization =
   | Readonly<{ kind: "absent" }>
   | Readonly<{ kind: "malformed" }>
   | Readonly<{ kind: "token"; token: string }>

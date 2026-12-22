@@ -24,7 +24,7 @@ type DelegationRow = Readonly<{
   created_at: number
 }>
 
-export type SystemProcedureDelegationView = Readonly<{
+type SystemProcedureDelegationView = Readonly<{
   number: number
   id: string
   delegatorAccountId: AccountId

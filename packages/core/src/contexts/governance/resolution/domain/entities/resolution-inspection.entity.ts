@@ -5,7 +5,7 @@ import {
 } from "@open-base/core/governance/resolution/domain/values/resolution-inspection.value"
 
 /** 請求の版を記録するときに読む、会社の今日と要求の主体。 */
-export type ResolutionInspectionContext = Readonly<{ today: string; decidedByHuman: boolean }>
+type ResolutionInspectionContext = Readonly<{ today: string; decidedByHuman: boolean }>
 
 type Props = Readonly<{
   id: string

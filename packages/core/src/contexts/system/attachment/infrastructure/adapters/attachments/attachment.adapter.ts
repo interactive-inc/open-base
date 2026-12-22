@@ -7,7 +7,7 @@ import {
 } from "@open-base/core/database/schema/system/attachment/system-attachment"
 import { and, eq, inArray, isNull, lt, sql } from "drizzle-orm"
 
-export type NewAttachment = Readonly<{
+type NewAttachment = Readonly<{
   id: string
   ownerAccountId: string
   objectKey: string

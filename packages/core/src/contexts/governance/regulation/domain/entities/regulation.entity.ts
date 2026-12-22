@@ -18,8 +18,6 @@ const establishedSchema = z.strictObject({
   effective_from: z.iso.date(),
   effective_until: z.iso.date().nullable(),
 })
-export type RegulationEstablished = z.infer<typeof establishedSchema>
-
 const derivedSchema = z.strictObject({
   status: z.enum(["draft", "established", "cancelled"]),
   /** 最後の下書きの版を記録した人のアカウント。確定の承認は、この人以外の判断を求める。 */
@@ -76,7 +74,7 @@ function addedDocuments(previous: RegulationSnapshot | null, next: RegulationCha
   return added.length <= MAX_ADDED_DOCUMENTS ? added : null
 }
 
-export type RegulationContext = Readonly<{
+type RegulationContext = Readonly<{
   accountId: string
   /** 確定の版で、直前の下書きの版を本文にした承認。 */
   approval: ApprovedSubmission | null

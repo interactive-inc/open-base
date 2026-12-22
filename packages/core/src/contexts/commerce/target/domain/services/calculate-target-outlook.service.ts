@@ -22,7 +22,7 @@ export type OutlookOrder = Readonly<{
   confirmed_on: string
 }>
 
-export type TargetOutlookInput = Readonly<{
+type TargetOutlookInput = Readonly<{
   target: Readonly<{ revision: number; record: TargetRecord }>
   probability: Readonly<{ revision: number; record: TargetProbabilityRecord }>
   asOf: string

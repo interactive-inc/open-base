@@ -5,7 +5,6 @@ import type {
   PersonnelActionId,
 } from "@open-base/core/company/kernel/lib/workforce-id"
 import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
-import type { InferSelectModel } from "drizzle-orm"
 import { sql } from "drizzle-orm"
 import { check, integer, sqliteTable, text, uniqueIndex, unique } from "drizzle-orm/sqlite-core"
 
@@ -64,7 +63,6 @@ export const personnelActions = sqliteTable(
   ],
 )
 
-export type PersonnelActionRow = InferSelectModel<typeof personnelActions>
 /** 在籍中の状態期間。prehire / retired は雇用期間の有無から導出する。 */
 export const employeeStatusPeriodVersions = sqliteTable(
   "company_employee_status_period_versions",
@@ -97,12 +95,8 @@ export const employeeStatusPeriodVersions = sqliteTable(
   ],
 )
 
-export type EmployeeStatusPeriodVersionRow = InferSelectModel<typeof employeeStatusPeriodVersions>
-
 export const employeeLifecycleRevisions = sqliteTable("company_employee_lifecycle_revisions", {
   employeeId: text("employee_id").primaryKey().$type<EmployeeId>(),
   revision: integer("revision").notNull().default(0),
   updatedAt: integer("updated_at").notNull(),
 })
-
-export type EmployeeLifecycleRevisionRow = InferSelectModel<typeof employeeLifecycleRevisions>

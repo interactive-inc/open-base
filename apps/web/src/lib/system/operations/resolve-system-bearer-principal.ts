@@ -8,7 +8,7 @@ import {
 } from "@open-base/core/system/identity/infrastructure/adapters/auth/resolve-bearer-account.adapter"
 import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-authorization.adapter"
 
-export type SystemBearerPrincipalResolution =
+type SystemBearerPrincipalResolution =
   | Readonly<{
       kind: "authorized"
       accountId: AccountId

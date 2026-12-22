@@ -37,9 +37,7 @@ type Props = Readonly<{
   sessionFamilyId: unknown
 }>
 
-export type SystemBrowserLoginCodeRequest = Props
-
-export type SystemBrowserLoginCode = Readonly<{
+type SystemBrowserLoginCode = Readonly<{
   code: string
   expiresInSeconds: number
 }>

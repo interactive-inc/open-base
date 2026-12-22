@@ -14,7 +14,7 @@ const storage = { table: contacts, target: "contact" }
 const parse = (row: { snapshot_json: string }) =>
   ContactChangeValue.schema.parse(JSON.parse(row.snapshot_json))
 
-export type ContactQuery = CatalogQuery & Readonly<{ owner?: ContactOwner }>
+type ContactQuery = CatalogQuery & Readonly<{ owner?: ContactOwner }>
 
 /** 持ち主の種類と識別子で絞る条件。部署は組織と部署の両方で照合する。 */
 function ownedBy(owner: ContactOwner): SQL {

@@ -2,7 +2,7 @@ import { z } from "zod"
 import { FixedAssetChangeValue } from "@open-base/core/accounting/fixed-asset/domain/values/fixed-asset-change.value"
 import { fixedAssetMonthRules } from "@open-base/core/accounting/fixed-asset/lib/depreciation/fixed-asset-month-rules"
 
-export type FixedAssetJournalRole = (typeof FIXED_ASSET_JOURNAL_ROLES)[number]
+type FixedAssetJournalRole = (typeof FIXED_ASSET_JOURNAL_ROLES)[number]
 
 export type FixedAssetJournalLine = Readonly<{
   role: FixedAssetJournalRole

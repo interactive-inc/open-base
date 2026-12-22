@@ -8,9 +8,9 @@ import type { TaxDeductionInput } from "@open-base/core/accounting/tax/lib/consu
 import type { TaxRatio } from "@open-base/core/accounting/tax/lib/consumption-tax/tax-ratio-rules"
 
 /** 仕入の額（税込）のうち、同じ割合で控除する部分。 */
-export type TaxDeductionPortion = Readonly<{ inclusive_minor: number; ratio: TaxRatio }>
+type TaxDeductionPortion = Readonly<{ inclusive_minor: number; ratio: TaxRatio }>
 
-export type TaxDeductionResult = Readonly<{
+type TaxDeductionResult = Readonly<{
   rule_version: string
   cap_version: string | null
   reason: "registered" | "unregistered" | "records_missing" | "not_taxable"

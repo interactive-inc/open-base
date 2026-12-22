@@ -7,7 +7,7 @@ import { apiRequest } from "@/mcp/lib/api-request"
 import { jsonResult } from "@/mcp/lib/json-result"
 
 /** 一つのツール呼び出しが送るAPI要求。`output_path` があれば本体をファイルへ書き出す。 */
-export type ApiCall = RequestOptions & { path: string; outputPath?: string }
+type ApiCall = RequestOptions & { path: string; outputPath?: string }
 
 /** 読み取りだけのツール。 */
 export const readOnly: ToolAnnotations = {

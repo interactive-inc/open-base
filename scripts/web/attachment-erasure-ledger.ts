@@ -20,7 +20,7 @@ const zLedgerEntry = z.strictObject({
   attachmentIds: z.array(z.string().regex(ATTACHMENT_ID)).min(1).max(1000),
 })
 
-export type ErasureLedgerEntry = z.infer<typeof zLedgerEntry>
+type ErasureLedgerEntry = z.infer<typeof zLedgerEntry>
 
 const zAuditRow = z.object({
   event_id: z.string(),

@@ -17,12 +17,12 @@ import { type CompanyPermissionKey } from "@open-base/core/company/workforce/lib
 import { type CompanyResourceType } from "@open-base/core/company/revision/lib/company-resource-type"
 import { type CompanyActorValue } from "@open-base/core/company/workforce/domain/values/company-actor.value"
 
-export type OrganizationUnitIdentity = Readonly<{
+type OrganizationUnitIdentity = Readonly<{
   id: OrganizationUnitId
   createdAt: number
 }>
 
-export type EvidenceReference = Readonly<{
+type EvidenceReference = Readonly<{
   context: string
   kind: string
   id: string
@@ -64,24 +64,7 @@ export type OrganizationUnitReadPort = {
   readRevision(): Promise<OrganizationRevisionReadResult>
 }
 
-export type OrganizationChangeWriteResult =
-  | Readonly<{ ok: true; revision: number; replayed: boolean }>
-  | Readonly<{ ok: false; kind: "conflict"; actualRevision: number }>
-  | Readonly<{ ok: false; kind: "operation_conflict" }>
-  | Readonly<{ ok: false; kind: "unavailable"; cause: unknown }>
-
-export type OrganizationChangeReplayReadResult =
-  | Readonly<{ ok: true; kind: "not_found" }>
-  | Readonly<{ ok: true; kind: "replayed"; revision: number }>
-  | Readonly<{ ok: false; kind: "operation_conflict" }>
-  | Readonly<{ ok: false; kind: "unavailable"; cause: unknown }>
-
-export type OrganizationChangeWritePort = {
-  findReplay(change: OrganizationChangeSet): Promise<OrganizationChangeReplayReadResult>
-  append(change: OrganizationChangeSet): Promise<OrganizationChangeWriteResult>
-}
-
-export type OrganizationChangeServiceResult =
+type OrganizationChangeServiceResult =
   | Readonly<{ kind: "applied"; revision: number; replayed: boolean }>
   | Readonly<{ kind: "conflict"; actualRevision: number }>
   | Readonly<{ kind: "operation_conflict" }>

@@ -2,7 +2,7 @@ import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/
 import type { EmploymentStatus } from "@open-base/core/company/employment/lib/employment-status"
 import { readCompanyEmploymentsByAccounts } from "@/lib/company/operations/read-company-employments-by-accounts"
 
-export type CompanyEmploymentsByAccount = Readonly<{
+type CompanyEmploymentsByAccount = Readonly<{
   organizationRevision: number
   employeeId: string | null
   employmentIds: ReadonlyArray<string>

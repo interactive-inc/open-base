@@ -3,7 +3,7 @@ import { homedir } from "node:os"
 import { join } from "node:path"
 import { z } from "zod"
 
-export type EndpointTokens = {
+type EndpointTokens = {
   token: string | null
 }
 

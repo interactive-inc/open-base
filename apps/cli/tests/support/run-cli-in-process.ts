@@ -2,7 +2,7 @@ import { vi } from "vitest"
 import { app } from "@/app/index"
 import { toRequest } from "@/lib/router/router"
 
-export type CapturedApiRequest = {
+type CapturedApiRequest = {
   method: string
   path: string
   query: Record<string, string>

@@ -6,12 +6,12 @@ import { CompanyAccountProfileEntity } from "@open-base/core/company/profile/dom
 import { CompanyAccountNameManagedByEmployeeError } from "@open-base/core/company/profile/domain/errors"
 import { CompanyAccountProfileRenameGuardAdapter } from "@open-base/core/company/profile/infrastructure/adapters/account-profile/company-account-profile-rename-guard.adapter"
 
-export type FindCompanyAccountProfileProps = Readonly<{
+type FindCompanyAccountProfileProps = Readonly<{
   organizationId: string
   accountId: string
 }>
 
-export type CompanyAccountProfilePort = Readonly<{
+type CompanyAccountProfilePort = Readonly<{
   find: (
     props: FindCompanyAccountProfileProps,
   ) => Promise<CompanyAccountProfileEntity | null | Error>

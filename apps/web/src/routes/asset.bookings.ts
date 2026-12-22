@@ -8,7 +8,7 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { bookingInputSchema } from "@open-base/core/asset/booking/interface/booking-input"
+import { bookingInputSchema } from "@/api/http/asset/booking-input"
 import { BookingRepository } from "@open-base/core/asset/booking/infrastructure/repositories/booking.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 

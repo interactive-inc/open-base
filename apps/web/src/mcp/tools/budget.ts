@@ -4,7 +4,7 @@ import { destructive, readOnly, write } from "@/mcp/lib/api-tool"
 import { jsonResult } from "@/mcp/lib/json-result"
 import { segment } from "@/mcp/lib/segment"
 import { apiRequest } from "@/mcp/lib/api-request"
-import { budgetInputSchema } from "@open-base/core/accounting/budget/interface/budget-input"
+import { budgetInputSchema } from "@/api/http/accounting/budget-input"
 import { budgetMonthRules } from "@open-base/core/accounting/budget/lib/budget-month-rules"
 
 /** 予算の版と、確定した予算と締めた月の仕訳の実績との差。確定は承認を受けてから記録し、このツールは承認しない。 */

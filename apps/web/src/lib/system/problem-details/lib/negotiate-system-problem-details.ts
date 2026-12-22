@@ -15,9 +15,7 @@ type Props = Readonly<{
   instance?: string
 }>
 
-export type NegotiatedSystemProblemDetails = Readonly<
-  SystemProblemDetails & Record<string, unknown>
->
+type NegotiatedSystemProblemDetails = Readonly<SystemProblemDetails & Record<string, unknown>>
 
 /** 明示opt-inされた対応statusだけを安全なProblem Details本文へ変換する。 */
 export function negotiateSystemProblemDetails(props: Props): NegotiatedSystemProblemDetails | null {

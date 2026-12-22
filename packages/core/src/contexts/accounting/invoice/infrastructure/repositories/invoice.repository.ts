@@ -38,7 +38,7 @@ const TRIGGER_FAILURES = [
 ] as const
 
 /** 請求書の検索。交付の日の範囲、取引先、状態、種類を組み合わせる。 */
-export type InvoiceQuery = CatalogQuery &
+type InvoiceQuery = CatalogQuery &
   Readonly<{
     from?: string
     to?: string

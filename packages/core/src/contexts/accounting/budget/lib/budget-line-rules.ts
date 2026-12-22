@@ -1,8 +1,6 @@
 import { z } from "zod"
 import { budgetMonthRules } from "@open-base/core/accounting/budget/lib/budget-month-rules"
 
-export type BudgetLine = z.infer<typeof schema>
-
 const id = z.uuid().lowercase()
 
 const month = z.string().regex(budgetMonthRules.BUDGET_MONTH_PATTERN)

@@ -15,8 +15,8 @@ import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id
 import { zEmployeeId } from "@open-base/core/company/kernel/lib/workforce-id-validation"
 import { z } from "zod"
 
-export type AuditAction = z.infer<typeof CompanyAuditEventValue.auditActionSchema>
-export type AuditTargetType = z.infer<typeof CompanyAuditEventValue.auditTargetTypeSchema>
+type AuditAction = z.infer<typeof CompanyAuditEventValue.auditActionSchema>
+type AuditTargetType = z.infer<typeof CompanyAuditEventValue.auditTargetTypeSchema>
 
 export type AuditEventInput = Readonly<{
   actorAccountId: AccountId | null

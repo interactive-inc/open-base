@@ -11,13 +11,13 @@ import {
 } from "@open-base/core/company/employment/lib/employment-type"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 
-export type CompanyEmploymentState = Readonly<{
+type CompanyEmploymentState = Readonly<{
   employmentId: string
   status: EmploymentStatus
   employmentType: EmploymentType
 }>
 
-export type CompanyEmploymentStates = Readonly<{
+type CompanyEmploymentStates = Readonly<{
   organizationRevision: number
   items: ReadonlyArray<CompanyEmploymentState>
 }>

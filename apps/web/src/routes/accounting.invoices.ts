@@ -8,7 +8,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { InvoiceIntegration } from "@/api/http/accounting/invoice-integration"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { invoiceInputSchema } from "@open-base/core/accounting/invoice/interface/invoice-input"
+import { invoiceInputSchema } from "@/api/http/accounting/invoice-input"
 import { RecordInvoice } from "@open-base/core/accounting/invoice/application/record-invoice"
 import { InvoiceRepository } from "@open-base/core/accounting/invoice/infrastructure/repositories/invoice.repository"
 

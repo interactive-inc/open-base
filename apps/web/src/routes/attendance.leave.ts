@@ -7,7 +7,7 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { leaveInputSchema } from "@open-base/core/attendance/leave/interface/leave-input"
+import { leaveInputSchema } from "@/api/http/attendance/leave-input"
 import { LeaveRepository } from "@open-base/core/attendance/leave/infrastructure/repositories/leave.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 

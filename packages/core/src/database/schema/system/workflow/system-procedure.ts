@@ -9,7 +9,6 @@ import type { SystemCaseId } from "@open-base/core/system/workflow/lib/cases/sys
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
 import { systemCases } from "@open-base/core/database/schema/system/workflow/system-workflow"
 import { sql } from "drizzle-orm"
-import type { InferSelectModel } from "drizzle-orm"
 import {
   type AnySQLiteColumn,
   check,
@@ -50,8 +49,6 @@ export const systemProcedureDefinitions = sqliteTable(
   ],
 )
 
-export type SystemProcedureDefinitionRow = InferSelectModel<typeof systemProcedureDefinitions>
-
 /** 手続keyへ一対一で対応し、外部APIで安定参照する単調なSystem番号。 */
 export const systemProcedureNumbers = sqliteTable(
   "system_procedure_numbers",
@@ -64,8 +61,6 @@ export const systemProcedureNumbers = sqliteTable(
   },
   (table) => [uniqueIndex("system_procedure_numbers_key_uniq").on(table.procedureKey)],
 )
-
-export type SystemProcedureNumberRow = InferSelectModel<typeof systemProcedureNumbers>
 
 /** 入力schemaと判断方針を追記専用で固定したSystem手続版。 */
 export const systemProcedureDefinitionRevisions = sqliteTable(
@@ -131,10 +126,6 @@ export const systemProcedureDefinitionRevisions = sqliteTable(
   ],
 )
 
-export type SystemProcedureDefinitionRevisionRow = InferSelectModel<
-  typeof systemProcedureDefinitionRevisions
->
-
 /** 同じ提案を修正再提出しても変わらない、追記専用proposal series。 */
 export const systemProposalSeries = sqliteTable(
   "system_proposal_series",
@@ -156,8 +147,6 @@ export const systemProposalSeries = sqliteTable(
     check("system_proposal_series_id", sql`length(${table.id}) BETWEEN 1 AND 255`),
   ],
 )
-
-export type SystemProposalSeriesRow = InferSelectModel<typeof systemProposalSeries>
 
 /** 意味を解釈せずcanonical JSON、版、digestを固定したSystem提案。 */
 export const systemProposals = sqliteTable(
@@ -214,8 +203,6 @@ export const systemProposals = sqliteTable(
   ],
 )
 
-export type SystemProposalRow = InferSelectModel<typeof systemProposals>
-
 /** 外部APIへ公開でき、修正再提出でも変わらない単調なSystem提案系列番号。 */
 export const systemProposalNumbers = sqliteTable(
   "system_proposal_numbers",
@@ -228,8 +215,6 @@ export const systemProposalNumbers = sqliteTable(
   },
   (table) => [uniqueIndex("system_proposal_numbers_series_uniq").on(table.seriesId)],
 )
-
-export type SystemProposalNumberRow = InferSelectModel<typeof systemProposalNumbers>
 
 /** 提案版と、そのdigestだけを判断するSystem Caseの一対一対応。 */
 export const systemProposalCases = sqliteTable(
@@ -247,8 +232,6 @@ export const systemProposalCases = sqliteTable(
   },
   (table) => [uniqueIndex("system_proposal_cases_case_uniq").on(table.caseId)],
 )
-
-export type SystemProposalCaseRow = InferSelectModel<typeof systemProposalCases>
 
 export const systemProcedureSchema = {
   systemProcedureDefinitions,

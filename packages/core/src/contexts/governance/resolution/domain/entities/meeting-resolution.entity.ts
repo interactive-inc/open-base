@@ -19,7 +19,7 @@ export type MeetingResolutionVersion = Readonly<{
 }>
 
 /** 決議を記録するときに読む、会議の最新の版、議事録が確定しているか、要求の主体。 */
-export type MeetingResolutionContext = Readonly<{
+type MeetingResolutionContext = Readonly<{
   meeting: MeetingVersion | null
   /** 議事録の最新の版が確定しているか。確定している間は決議の版を足さない。 */
   minutesConfirmed: boolean

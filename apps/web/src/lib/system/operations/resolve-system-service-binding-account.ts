@@ -6,7 +6,7 @@ import {
 } from "@open-base/core/system/identity/infrastructure/adapters/auth/resolve-bearer-account.adapter"
 import { ResolveExternalAccessTokenAccountAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/resolve-external-access-token-account.adapter"
 
-export type SystemServiceBindingAccountResolution =
+type SystemServiceBindingAccountResolution =
   | Readonly<{
       kind: "accepted"
       accountId: AccountId

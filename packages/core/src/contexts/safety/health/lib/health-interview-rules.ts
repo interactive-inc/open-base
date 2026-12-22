@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { healthFieldsRules } from "@open-base/core/safety/health/lib/health-fields-rules"
 
-export type HealthInterviewBasis = (typeof HEALTH_INTERVIEW_BASES)[number]
+type HealthInterviewBasis = (typeof HEALTH_INTERVIEW_BASES)[number]
 
 /**
  * 面接指導の根拠。長時間の労働（66条の8）、研究開発の業務（66条の8の2）、高度プロフェッショナル制度（66条の8の4）、

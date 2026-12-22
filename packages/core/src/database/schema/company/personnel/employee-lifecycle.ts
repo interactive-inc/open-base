@@ -1,6 +1,5 @@
 import type { PersonnelActionKind } from "@open-base/core/company/employment/lib/personnel-action-kind"
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
-import type { InferSelectModel } from "drizzle-orm"
 import { sql } from "drizzle-orm"
 import { integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 
@@ -34,8 +33,6 @@ export const personnelActionRequests = sqliteTable(
   ],
 )
 
-export type PersonnelActionRequestRow = InferSelectModel<typeof personnelActionRequests>
-
 export const lifecycleOutbox = sqliteTable(
   "company_lifecycle_outbox_entries",
   {
@@ -56,5 +53,3 @@ export const lifecycleOutbox = sqliteTable(
     uniqueIndex("uq_lifecycle_outbox_action_effect").on(table.personnelActionId, table.effectType),
   ],
 )
-
-export type LifecycleOutboxRow = InferSelectModel<typeof lifecycleOutbox>

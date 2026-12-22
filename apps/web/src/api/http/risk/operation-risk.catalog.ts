@@ -67,7 +67,7 @@ export const FEATURE_SLUGS = [
   "workforce",
 ] as const
 
-export type FeatureSlug = (typeof FEATURE_SLUGS)[number]
+type FeatureSlug = (typeof FEATURE_SLUGS)[number]
 
 /** 検証済みの本文の値で段階を上げる条件。キーは `.` で区切った項目の経路、値は一致を許す値の一覧。 */
 export type OperationRiskVariant = Readonly<{

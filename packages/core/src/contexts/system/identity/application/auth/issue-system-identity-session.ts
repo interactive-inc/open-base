@@ -38,7 +38,7 @@ type Deps = Readonly<{
   loginAuditAdapter: SystemIdentityLoginAuditPort
 }>
 
-export type SystemIdentitySessionIssuance =
+type SystemIdentitySessionIssuance =
   | Readonly<{
       kind: "issued"
       accountId: string

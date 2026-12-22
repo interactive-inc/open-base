@@ -1,13 +1,19 @@
+import { z } from "zod"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import {
-  healthErasureCommandSchema,
-  type HealthErasureCommand,
-} from "@open-base/core/safety/health/interface/health-erasure-command"
 import { EraseExpiredHealthRecords } from "@open-base/core/safety/health/application/erase-expired-health-records"
 import {
   HealthErasureRepository,
   type HealthErasureAccess,
 } from "@open-base/core/safety/health/infrastructure/repositories/health-erasure.repository"
+
+const id = z.uuid().lowercase()
+
+/** 消去の引き渡しの依頼。個人情報の請求の対応の記録の識別子を根拠に持つ。 */
+const healthErasureCommandSchema = z.strictObject({
+  employee_id: id,
+  privacy_action_id: id,
+})
+type HealthErasureCommand = z.infer<typeof healthErasureCommandSchema>
 
 /**
  * 個人情報の請求の消去から健康の記録の消去を受ける公開操作。合成側（`apps/web`）が個人情報の請求の消去の対応を記録する

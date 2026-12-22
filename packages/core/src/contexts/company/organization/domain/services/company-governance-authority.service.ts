@@ -15,7 +15,7 @@ export type CompanyGovernanceAuthorityCriterion = Readonly<{
   scope: CompanyGovernanceScope | null
 }>
 
-export type CompanyCollectiveDecisionSnapshot = Readonly<{
+type CompanyCollectiveDecisionSnapshot = Readonly<{
   collectiveBodyId: string
   votingMemberCount: number
   quorumRequired: number
@@ -47,7 +47,7 @@ export type CompanyGovernanceAuthorityCandidate = Readonly<{
   qualifications: ReadonlyArray<CompanyGovernanceAuthorityQualification>
 }>
 
-export type CompanyGovernanceAuthorityExclusion = Readonly<{
+type CompanyGovernanceAuthorityExclusion = Readonly<{
   employeeId: string
   accountId: string
   reason: "subject"
@@ -64,7 +64,7 @@ export type CompanyGovernanceAuthorityResolution = Readonly<{
   exclusions: ReadonlyArray<CompanyGovernanceAuthorityExclusion>
 }>
 
-export type CompanyGovernanceAuthorityProjection = Readonly<{
+type CompanyGovernanceAuthorityProjection = Readonly<{
   asOf: CalendarDate
   organizationRevision: number
   subjectEmployeeId: string | null

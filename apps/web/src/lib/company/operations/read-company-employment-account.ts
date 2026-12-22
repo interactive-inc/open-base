@@ -3,7 +3,7 @@ import { ReadCompanyResources } from "@open-base/core/company/revision/interface
 import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 
-export type CompanyEmploymentAccount = Readonly<{
+type CompanyEmploymentAccount = Readonly<{
   organizationRevision: number
   employment: Readonly<{
     employeeId: string

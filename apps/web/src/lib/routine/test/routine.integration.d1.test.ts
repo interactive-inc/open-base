@@ -3,7 +3,7 @@ import { createContext } from "@open-base/core/lib/database/create-context"
 import { expect, test } from "vitest"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { definitionInput, executionInput } from "@open-base/core/work/routine/interface/work-input"
+import { definitionInput, executionInput } from "@/api/http/work/routine-input"
 import {
   WorkExecutionRepository,
   type RoutineAccess,

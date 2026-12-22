@@ -8,7 +8,7 @@ import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id
 
 export type CompanyCapability = (typeof CompanyActorValue.companyCapabilities)[number]
 
-export type CompanyActorProps = Readonly<{
+type CompanyActorProps = Readonly<{
   accountId: string
   employeeId: string | null
   organizationIds: ReadonlyArray<string>

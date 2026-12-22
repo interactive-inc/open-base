@@ -4,7 +4,7 @@ import { type HealthDesignation } from "@open-base/core/safety/health/lib/health
  * 担当者の指定を判断する申請の本文。案を書いた版を指すので、判断する内容が一つに決まる。`health_terms` は判断の画面に
  * 出す要約で、指定する従業員、立場、受け持つ範囲だけを載せ、健康の記録は載せない。
  */
-export type HealthApprovalPayload = Readonly<{
+type HealthApprovalPayload = Readonly<{
   health_action: "designate"
   health_designation_id: string
   health_designation_revision: number

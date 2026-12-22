@@ -16,7 +16,7 @@ import type { CompanyResourceWriteResult } from "@open-base/core/company/revisio
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 type AppendChange = (change: CompanyChangeValue) => Promise<CompanyResourceWriteResult>
-export type EmployeeProfileUpdateResult = Readonly<{
+type EmployeeProfileUpdateResult = Readonly<{
   employeeId: string
   employeeCode: string | null
   officialName: string

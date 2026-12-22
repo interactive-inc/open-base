@@ -10,7 +10,7 @@ import {
   zAccountId,
 } from "@open-base/core/system/identity/lib/authentication/account-id"
 
-export type EmployeeNotification = Readonly<{
+type EmployeeNotification = Readonly<{
   recipientEmployeeId: EmployeeId
   kind: CompanyNotificationKind
   title: string

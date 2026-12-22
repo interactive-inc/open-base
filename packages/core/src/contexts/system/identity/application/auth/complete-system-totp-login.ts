@@ -37,7 +37,7 @@ type Deps = Readonly<{
 
 type Props = Readonly<{ challenge: string; code: string; keyMaterial: string }>
 
-export type SystemTotpLoginCompletion = Readonly<{
+type SystemTotpLoginCompletion = Readonly<{
   kind: "completed"
   accountId: AccountId
   tokenVersion: number
@@ -45,7 +45,7 @@ export type SystemTotpLoginCompletion = Readonly<{
   remainingRecoveryCodes: number
 }>
 
-export type SystemTotpLoginRejection = Readonly<{
+type SystemTotpLoginRejection = Readonly<{
   kind: "rejected"
   reason: "invalid_challenge" | "invalid_code" | "rate_limited"
   accountId: AccountId | null

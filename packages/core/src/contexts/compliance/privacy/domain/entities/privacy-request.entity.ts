@@ -16,7 +16,7 @@ function isDecision(status: PrivacyRequestStatus) {
   return status !== "withdrawn" && privacyTransitionRules.isPrivacyRequestFinal(status)
 }
 
-export type PrivacyRequestDecisionContext = Readonly<{
+type PrivacyRequestDecisionContext = Readonly<{
   now: Date
   /** 請求者と、代理人がいれば代理人の、最後の本人確認が確認済みか。 */
   verified: boolean

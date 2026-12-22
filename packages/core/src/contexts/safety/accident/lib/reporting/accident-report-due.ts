@@ -1,6 +1,6 @@
 import { AccidentReportRule } from "@open-base/core/safety/accident/lib/reporting/accident-report.rule"
 
-export type AccidentOutcome = (typeof AccidentReportDue.ACCIDENT_OUTCOMES)[number]
+type AccidentOutcome = (typeof AccidentReportDue.ACCIDENT_OUTCOMES)[number]
 
 type Accident = Readonly<{
   occurred_at: string

@@ -1,6 +1,6 @@
 import { CancelSystemProcedure } from "@open-base/core/system/workflow/application/workflow/cancel-system-procedure"
 
-export type CancelSystemProcedurePort = Readonly<{
+type CancelSystemProcedurePort = Readonly<{
   readonly execute: CancelSystemProcedure["execute"]
 }>
 

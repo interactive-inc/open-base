@@ -1,4 +1,3 @@
-import type { InferSelectModel } from "drizzle-orm"
 import { sql } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text, unique } from "drizzle-orm/sqlite-core"
 import { organizationUnitKinds } from "@open-base/core/company/organization/lib/organization-unit"
@@ -66,8 +65,6 @@ export const organizationChangeOperations = sqliteTable(
   ],
 )
 
-export type OrganizationChangeOperationRow = InferSelectModel<typeof organizationChangeOperations>
-
 /** Company組織単位の安定identity。名称・code・親子関係は期間version側が所有する。 */
 export const organizationUnits = sqliteTable(
   "company_organization_units",
@@ -79,8 +76,6 @@ export const organizationUnits = sqliteTable(
   },
   (table) => [check("company_organization_units_created_at", sql`${table.createdAt} >= 0`)],
 )
-
-export type OrganizationUnitRow = InferSelectModel<typeof organizationUnits>
 
 /** OrgUnitの有効期間付き属性。既存revisionは更新・削除せず、訂正を追記する。 */
 export const organizationUnitPeriodVersions = sqliteTable(
@@ -165,10 +160,6 @@ export const organizationUnitPeriodVersions = sqliteTable(
   ],
 )
 
-export type OrganizationUnitPeriodVersionRow = InferSelectModel<
-  typeof organizationUnitPeriodVersions
->
-
 /** EmploymentとOrgUnitの主務・兼務所属。旧部署projectionから独立した正本。 */
 export const organizationAssignmentPeriodVersions = sqliteTable(
   "company_organization_assignment_period_versions",
@@ -248,10 +239,6 @@ export const organizationAssignmentPeriodVersions = sqliteTable(
   ],
 )
 
-export type OrganizationAssignmentPeriodVersionRow = InferSelectModel<
-  typeof organizationAssignmentPeriodVersions
->
-
 /** 所属とは独立した期間付き責務。保持者は同じOrgUnitへの所属を別途必要とする。 */
 export const organizationResponsibilityPeriodVersions = sqliteTable(
   "company_organization_responsibility_period_versions",
@@ -320,10 +307,6 @@ export const organizationResponsibilityPeriodVersions = sqliteTable(
     ),
   ],
 )
-
-export type OrganizationResponsibilityPeriodVersionRow = InferSelectModel<
-  typeof organizationResponsibilityPeriodVersions
->
 
 /** Company組織のrevision。旧lifecycle schemaの物理tableを共通名で公開する。 */
 export const organizationLifecycleStates = organizationLifecycleState

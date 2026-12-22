@@ -2,7 +2,7 @@
  * 議事の記録を保存する期間の規則の版。`starts_on` は施行日で、記録していなければ null（要確認）。公開した版の値は変えず、
  * 改正は新しい版を足して前の版の `ends_on` を決める。
  */
-export type CommitteeRetentionRuleVersion = Readonly<{
+type CommitteeRetentionRuleVersion = Readonly<{
   id: string
   starts_on: string | null
   ends_on: string | null

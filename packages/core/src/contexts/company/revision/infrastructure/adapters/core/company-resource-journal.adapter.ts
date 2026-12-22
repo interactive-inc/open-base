@@ -15,7 +15,7 @@ import {
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { PreparedCompanyResourceJournal } from "@open-base/core/company/revision/interface/ports/journal"
 
-export type CompanyResourceJournalStatement = BatchItem<"sqlite"> & {
+type CompanyResourceJournalStatement = BatchItem<"sqlite"> & {
   toSQL(): { sql: string; params: unknown[] }
 }
 

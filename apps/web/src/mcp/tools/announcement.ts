@@ -7,7 +7,7 @@ import { apiRequest } from "@/mcp/lib/api-request"
 import {
   acknowledgmentCommandSchema,
   reminderCommandSchema,
-} from "@open-base/core/knowledge/announcement/interface/announcement-receipt"
+} from "@/api/http/knowledge/announcement-receipt"
 import { AnnouncementChangeValue } from "@open-base/core/knowledge/announcement/domain/values/announcement-change.value"
 
 const path = (id: string, resource: "acknowledgments" | "reminders") =>

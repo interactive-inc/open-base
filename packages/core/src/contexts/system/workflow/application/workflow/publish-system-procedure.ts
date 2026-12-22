@@ -17,7 +17,6 @@ type Props = Readonly<{
   createdAt: Date
 }>
 
-export type PublishSystemProcedureCommand = Props
 type Deps = Readonly<{
   systemProcedureRepository: SystemProcedureRepository
 }>

@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 export type ContactOwner = z.infer<typeof ContactChangeValue.contactOwnerSchema>
-export type ContactChannel = z.infer<typeof ContactChangeValue.contactChannelSchema>
+type ContactChannel = z.infer<typeof ContactChangeValue.contactChannelSchema>
 export type MarketingEmail = z.infer<typeof ContactChangeValue.marketingEmailSchema>
 
 type Props = Readonly<{

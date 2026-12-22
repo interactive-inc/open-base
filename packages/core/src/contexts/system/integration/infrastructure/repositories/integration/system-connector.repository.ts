@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { SystemConnectorEntity } from "@open-base/core/system/integration/domain/entities/system-connector.entity"
 
-export type SystemConnectorWriteResult =
+type SystemConnectorWriteResult =
   | Readonly<{ kind: "created"; connector: SystemConnectorEntity }>
   | Readonly<{ kind: "replayed"; connector: SystemConnectorEntity }>
   | Readonly<{ kind: "conflict" }>

@@ -16,7 +16,7 @@ const storage = { table: regulations, target: "regulation" }
 const parse = (row: { snapshot_json: string }) =>
   regulationSnapshotSchema.parse(JSON.parse(row.snapshot_json))
 
-export type RegulationQuery = CatalogQuery &
+type RegulationQuery = CatalogQuery &
   Readonly<{
     status?: RegulationSnapshot["status"]
     kind?: RegulationKind

@@ -20,7 +20,7 @@ export type LifecycleAssignmentState = {
   endsOn: string | null
 }
 
-export type LifecycleResponsibilityState = {
+type LifecycleResponsibilityState = {
   periodId: WorkforcePeriodId
   employmentPeriodId: EmploymentId
   organizationUnitId: OrganizationUnitId

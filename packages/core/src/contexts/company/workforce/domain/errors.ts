@@ -1,6 +1,6 @@
 import { DomainError } from "@open-base/core/lib/errors"
 
-export type WorkforceStateResolutionCode =
+type WorkforceStateResolutionCode =
   | "employment_state_ambiguous"
   | "status_state_missing"
   | "status_state_ambiguous"

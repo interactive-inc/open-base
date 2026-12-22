@@ -6,7 +6,7 @@ import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import type { OrganizationUnitId } from "@open-base/core/company/kernel/lib/workforce-id"
 
-export type OrganizationUnitKind = (typeof OrganizationStructureValue.organizationUnitKinds)[number]
+type OrganizationUnitKind = (typeof OrganizationStructureValue.organizationUnitKinds)[number]
 
 /**
  * OrgUnit identity に対する有効期間付きの名称・分類・親子関係。
@@ -22,7 +22,7 @@ export type OrganizationUnitPeriod = WorkforcePeriodVersion &
   }>
 
 /** 一回のCompany組織解決で固定するOrgUnit projection。 */
-export type OrganizationUnitSnapshot = Readonly<{
+type OrganizationUnitSnapshot = Readonly<{
   revision: number
   asOf: CalendarDate
   units: ReadonlyArray<OrganizationUnitPeriod>

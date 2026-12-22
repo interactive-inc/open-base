@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SystemAuditEventQueryAdapter } from "@open-base/core/system/audit/infrastructure/adapters/audit/system-audit-event-query.adapter"
 
-export type SystemAuditEventQueryPort = Readonly<{
+type SystemAuditEventQueryPort = Readonly<{
   readonly list: SystemAuditEventQueryAdapter["list"]
 }>
 

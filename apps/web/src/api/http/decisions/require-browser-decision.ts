@@ -10,7 +10,7 @@ const decisionPagePaths = {
   review_sheet: "/decisions/reviews",
 } as const
 
-export type DecisionPageKind = keyof typeof decisionPagePaths
+type DecisionPageKind = keyof typeof decisionPagePaths
 
 /** 判断を記録せずに、判断の画面のURLを返すときの応答のcode。 */
 export const DECISION_REQUIRES_BROWSER_CODE = "decision_requires_browser"

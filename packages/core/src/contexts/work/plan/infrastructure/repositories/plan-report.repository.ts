@@ -15,12 +15,12 @@ const parse = (row: { snapshot_json: string }) =>
   planReportSnapshotSchema.parse(JSON.parse(row.snapshot_json))
 
 /** 作業報告の最新の版。`revision` は読んだ時点の最新の版。 */
-export type PlanReportVersion = Readonly<{ revision: number; snapshot: PlanReportSnapshot }>
+type PlanReportVersion = Readonly<{ revision: number; snapshot: PlanReportSnapshot }>
 
 /** 最新の版の条件。表の別名 `current` の行が、その記録の最新の版か。 */
 const latest = sql`current.revision = (SELECT max(head.revision) FROM ${reports} head WHERE head.record_id = current.record_id)`
 
-export type PlanReportQuery = CatalogQuery &
+type PlanReportQuery = CatalogQuery &
   Readonly<{
     project_id?: string
     phase_id?: string

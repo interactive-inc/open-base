@@ -1,7 +1,7 @@
 import { resolveBaseUrl } from "@/lib/config/resolve-base-url"
 import { SettingsFile } from "@/lib/config/settings-file"
 
-export type BaseConfig = {
+type BaseConfig = {
   base_url: string
   token: string | null
 }

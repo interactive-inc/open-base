@@ -51,12 +51,12 @@ import { AuditRowLoaderAdapter } from "@open-base/core/company/audit/infrastruct
 import { auditDecoding } from "@open-base/core/company/audit/infrastructure/adapters/audit/lib/audit-decoding"
 import { AuditCsvByteCounter } from "@open-base/core/company/audit/domain/services/audit-csv-byte-counter.service"
 
-export type AuditDecisionCase<TDecision extends string> = Readonly<{
+type AuditDecisionCase<TDecision extends string> = Readonly<{
   decision: TDecision
   record: AuditEventRecord
 }>
 
-export type AuditDecisionAppendFragment<TDecision extends string> = Readonly<{
+type AuditDecisionAppendFragment<TDecision extends string> = Readonly<{
   decisionId: string
   decisions: readonly TDecision[]
   statements: readonly [D1PreparedStatement, ...D1PreparedStatement[]]
@@ -90,13 +90,13 @@ export type AuditEventFilters = {
   toEpoch?: number
 }
 
-export type AuditEventSearchQuery = {
+type AuditEventSearchQuery = {
   limit: number
   cursor: string | null
   filters: AuditEventFilters
 }
 
-export type AuditEventExportQuery = { filters: AuditEventFilters }
+type AuditEventExportQuery = { filters: AuditEventFilters }
 
 export type AuditEventPage = {
   items: ReadonlyArray<AuditEventSummary>

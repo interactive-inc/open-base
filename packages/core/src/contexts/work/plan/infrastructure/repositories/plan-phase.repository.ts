@@ -21,13 +21,13 @@ const storage = { table: phases, target: null }
 const parse = (row: { snapshot_json: string }) =>
   planPhaseSnapshotSchema.parse(JSON.parse(row.snapshot_json))
 
-export type PlanPhaseQuery = CatalogQuery & Readonly<{ project_id?: string; parent_id?: string }>
+type PlanPhaseQuery = CatalogQuery & Readonly<{ project_id?: string; parent_id?: string }>
 
 /** 工程の最新の版。`revision` は読んだ時点の最新の版。 */
-export type PlanPhaseVersion = Readonly<{ revision: number; snapshot: PlanPhaseSnapshot }>
+type PlanPhaseVersion = Readonly<{ revision: number; snapshot: PlanPhaseSnapshot }>
 
 /** 案件の工程を最新の版で読んだ結果。`truncated` は上限を超えて読み切れなかったこと。 */
-export type PlanPhaseGraph = Readonly<{ phases: readonly PlanPhaseVersion[]; truncated: boolean }>
+type PlanPhaseGraph = Readonly<{ phases: readonly PlanPhaseVersion[]; truncated: boolean }>
 
 /** 最新の版の条件。表の別名 `alias` の行が、その記録の最新の版か。 */
 const latest = (name: string) =>

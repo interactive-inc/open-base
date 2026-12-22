@@ -6,7 +6,7 @@ export type HTTPErrorBodyInput = Readonly<
 
 export type HTTPErrorBody = Readonly<{ error: string; message: string } & Record<string, unknown>>
 
-export type SystemHTTPExceptionStatus =
+type SystemHTTPExceptionStatus =
   | 400
   | 401
   | 403
@@ -30,7 +30,7 @@ export type SystemHTTPExceptionProps = Readonly<{
   cause?: unknown
 }>
 
-export type SystemApplicationFailure = Readonly<{
+type SystemApplicationFailure = Readonly<{
   status: SystemHTTPExceptionStatus
   body: Readonly<{ error: string; message: string } & Record<string, unknown>>
 }>

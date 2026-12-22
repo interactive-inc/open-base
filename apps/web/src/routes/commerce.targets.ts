@@ -8,7 +8,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { TargetReferences } from "@/api/http/commerce/target-references"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { targetInputSchema } from "@open-base/core/commerce/target/interface/target-input"
+import { targetInputSchema } from "@/api/http/commerce/target-input"
 import { RecordTarget } from "@open-base/core/commerce/target/application/record-target"
 import { TargetRepository } from "@open-base/core/commerce/target/infrastructure/repositories/target.repository"
 

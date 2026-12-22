@@ -1,7 +1,7 @@
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import { ReadCanonicalOrganizationStateAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/read-canonical-organization-state.adapter"
 
-export type ActiveHeadcount = Readonly<{
+type ActiveHeadcount = Readonly<{
   total: number
   byOrganizationUnitCode: ReadonlyMap<string, number>
 }>

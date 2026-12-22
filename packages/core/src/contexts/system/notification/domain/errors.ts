@@ -6,7 +6,7 @@ export const invalidNotificationDeliveryBatchReasons = Object.freeze([
   "invalid_shape",
 ] as const)
 
-export type InvalidNotificationDeliveryBatchReason =
+type InvalidNotificationDeliveryBatchReason =
   (typeof invalidNotificationDeliveryBatchReasons)[number]
 
 export const invalidNotificationDeliveryReasons = Object.freeze([
@@ -21,7 +21,7 @@ export type InvalidNotificationDeliveryReason = (typeof invalidNotificationDeliv
 
 export const invalidNotificationMessageReasons = Object.freeze(["invalid_shape"] as const)
 
-export type InvalidNotificationMessageReason = (typeof invalidNotificationMessageReasons)[number]
+type InvalidNotificationMessageReason = (typeof invalidNotificationMessageReasons)[number]
 
 export class InvalidNotificationDeliveryBatchError extends DomainError {
   readonly code = "invalid_notification_delivery_batch" as const

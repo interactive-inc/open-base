@@ -4,7 +4,7 @@
  */
 export type FiscalYear = Readonly<{ starts_on: string; ends_on: string }>
 
-export type FiscalYearRange = Readonly<{ first: string; last: string; months: number }>
+type FiscalYearRange = Readonly<{ first: string; last: string; months: number }>
 
 /** 暦の月（`YYYY-MM`）。償却を記録する月と、年度の始まりと終わりの月に使う。 */
 const FIXED_ASSET_MONTH_PATTERN = /^(19|2\d)\d{2}-(0[1-9]|1[0-2])$/

@@ -13,7 +13,7 @@ import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/v
 import { readCompanyEmploymentPersonNames } from "@/lib/company/operations/read-company-employment-person-names"
 import { readCompanyEmploymentStartDates } from "@/lib/company/operations/read-company-employment-start-dates"
 
-export type CompanyEmploymentDirectoryItem = Readonly<{
+type CompanyEmploymentDirectoryItem = Readonly<{
   employmentId: string
   employeeId: string
   personName: string
@@ -24,7 +24,7 @@ export type CompanyEmploymentDirectoryItem = Readonly<{
   effectiveTo: CalendarDate | null
 }>
 
-export type CompanyEmploymentDirectory = Readonly<{
+type CompanyEmploymentDirectory = Readonly<{
   organizationRevision: number
   items: ReadonlyArray<CompanyEmploymentDirectoryItem>
   /** 有効な期間が無いため items から除いた雇用。呼び出し側が同じ雇用を別の経路で読み直さないために返す。 */

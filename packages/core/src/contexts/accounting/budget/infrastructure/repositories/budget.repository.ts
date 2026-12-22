@@ -18,7 +18,7 @@ const storage = { table: budgets, target: "budget" }
 const parse = (row: { snapshot_json: string }) =>
   budgetSnapshotSchema.parse(JSON.parse(row.snapshot_json))
 
-export type BudgetQuery = CatalogQuery &
+type BudgetQuery = CatalogQuery &
   Readonly<{
     status?: BudgetSnapshot["status"]
     scope?: BudgetScope["kind"]
@@ -28,7 +28,7 @@ export type BudgetQuery = CatalogQuery &
   }>
 
 /** 予算の一つの版と版の番号。 */
-export type BudgetRevision = Readonly<{ revision: number; snapshot: BudgetSnapshot }>
+type BudgetRevision = Readonly<{ revision: number; snapshot: BudgetSnapshot }>
 
 export class BudgetRepository {
   constructor(private readonly c: Context) {}

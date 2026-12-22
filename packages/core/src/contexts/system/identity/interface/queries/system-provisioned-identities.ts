@@ -19,7 +19,7 @@ const identity = z.object({
   principalKind: z.string().nullable(),
 })
 
-export type SystemProvisionedIdentity = z.output<typeof identity>
+type SystemProvisionedIdentity = z.output<typeof identity>
 
 /** 外部identityの現在版を読み、失効と同時更新を検査したprofile変更を準備する。 */
 export class SystemProvisionedIdentities {

@@ -1,4 +1,4 @@
-export type PlanSchedule = Readonly<{ starts_on: string; ends_on: string }>
+type PlanSchedule = Readonly<{ starts_on: string; ends_on: string }>
 
 export class PlanScheduleVarianceService {
   private static readonly DAY = 86_400_000

@@ -13,7 +13,7 @@ const storage = { table: notes, target: "affiliation_note" }
 const parse = (row: { snapshot_json: string }) =>
   AffiliationChangeValue.affiliationNoteCommandSchema.parse(JSON.parse(row.snapshot_json))
 
-export type AffiliationNoteQuery = Omit<CatalogQuery, "search">
+type AffiliationNoteQuery = Omit<CatalogQuery, "search">
 
 export class AffiliationNoteRepository {
   constructor(private readonly c: Context) {}

@@ -1,6 +1,6 @@
 import { DecisionTaskEntity } from "@open-base/core/system/workflow/domain/entities/decision-task.entity"
 
-export type DecisionTaskSnapshot = Readonly<Pick<DecisionTaskEntity, "evaluate">>
+type DecisionTaskSnapshot = Readonly<Pick<DecisionTaskEntity, "evaluate">>
 
 export class RestoreDecisionTaskSnapshotService {
   restore(...input: Parameters<typeof DecisionTaskEntity.create>) {

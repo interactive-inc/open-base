@@ -19,7 +19,7 @@ type Row = Readonly<{
   snapshot_json: string
 }>
 
-export type InquiryDisclosureQuery = Readonly<{ person_id: string; offset: number; limit: number }>
+type InquiryDisclosureQuery = Readonly<{ person_id: string; offset: number; limit: number }>
 
 /** 問い合わせを引き上げた事案があるか。 */
 const escalated = sql`EXISTS (SELECT 1 FROM ${harassment} escalation

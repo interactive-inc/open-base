@@ -4,7 +4,7 @@ import { type WhistleblowingDesignation } from "@open-base/core/compliance/whist
  * 担当者の指定と解除を判断する申請の本文。案を書いた版を指すので、判断する内容が一つに決まる。
  * `whistleblowing_terms` は判断の画面に出す要約で、指定する従業員と受け持つ種類だけを載せ、通報の中身は載せない。
  */
-export type WhistleblowingApprovalPayload = Readonly<{
+type WhistleblowingApprovalPayload = Readonly<{
   whistleblowing_action: "designate" | "release"
   whistleblowing_designation_id: string
   whistleblowing_designation_revision: number

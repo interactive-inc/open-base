@@ -126,7 +126,7 @@ export const wirePersonnelActionInputSchema = z.discriminatedUnion("kind", [
 ])
 
 type NonCorrectionWireInput = z.infer<typeof nonCorrectionWireSchema>
-export type WirePersonnelActionInput = z.infer<typeof wirePersonnelActionInputSchema>
+type WirePersonnelActionInput = z.infer<typeof wirePersonnelActionInputSchema>
 
 async function resolvePosition(
   repository: ReadCompanyResources,

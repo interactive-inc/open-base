@@ -1,5 +1,4 @@
 import { sql } from "drizzle-orm"
-import type { InferSelectModel } from "drizzle-orm"
 import {
   check,
   index,
@@ -34,8 +33,6 @@ export const systemConnectors = sqliteTable(
     check("system_connectors_chronology", sql`${table.updatedAt} >= ${table.createdAt}`),
   ],
 )
-
-export type SystemConnectorRow = InferSelectModel<typeof systemConnectors>
 
 export const systemIntegrationExchanges = sqliteTable(
   "system_integration_exchanges",
@@ -75,8 +72,6 @@ export const systemIntegrationExchanges = sqliteTable(
   ],
 )
 
-export type SystemIntegrationExchangeRow = InferSelectModel<typeof systemIntegrationExchanges>
-
 export const systemExternalAssertions = sqliteTable(
   "system_external_assertions",
   {
@@ -106,8 +101,6 @@ export const systemExternalAssertions = sqliteTable(
   ],
 )
 
-export type SystemExternalAssertionRow = InferSelectModel<typeof systemExternalAssertions>
-
 export const systemReconciliationRuns = sqliteTable(
   "system_reconciliation_runs",
   {
@@ -132,8 +125,6 @@ export const systemReconciliationRuns = sqliteTable(
     check("system_reconciliation_runs_id_uuid", sql.raw(uuidCheckPredicate("id"))),
   ],
 )
-
-export type SystemReconciliationRunRow = InferSelectModel<typeof systemReconciliationRuns>
 
 export const systemReconciliationItems = sqliteTable(
   "system_reconciliation_items",
@@ -162,8 +153,6 @@ export const systemReconciliationItems = sqliteTable(
     ),
   ],
 )
-
-export type SystemReconciliationItemRow = InferSelectModel<typeof systemReconciliationItems>
 
 export const systemIntegrationSchema = {
   systemConnectors,

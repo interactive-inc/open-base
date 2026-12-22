@@ -8,7 +8,7 @@ import {
 
 const checkIncidentCorrectionService = new CheckIncidentCorrectionService()
 
-export type IncidentEntryContext = IncidentCorrection<IncidentEntryChange> &
+type IncidentEntryContext = IncidentCorrection<IncidentEntryChange> &
   Readonly<{ status: IncidentChange["status"]; now: Date }>
 type IncidentEntryEvidence = { type: "audit_event" | "observability"; id: string }[]
 

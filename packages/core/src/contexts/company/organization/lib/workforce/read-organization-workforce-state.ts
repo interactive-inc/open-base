@@ -23,7 +23,7 @@ import { ValidateOrganizationUnitSnapshotService } from "@open-base/core/company
 import type { WorkforceInvariantViolation } from "@open-base/core/company/organization/lib/workforce-invariant"
 import { ValidateWorkforceSchedulesService } from "@open-base/core/company/organization/domain/services/validate-workforce-schedules.service"
 
-export type ReadOrganizationWorkforceStateResult =
+type ReadOrganizationWorkforceStateResult =
   | Readonly<{
       kind: "found"
       organization: OrganizationUnitSnapshot

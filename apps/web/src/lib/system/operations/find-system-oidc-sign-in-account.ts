@@ -6,7 +6,7 @@ import {
   zAccountId,
 } from "@open-base/core/system/identity/lib/authentication/account-id"
 
-export type SystemOidcSignInAccount = Readonly<{
+type SystemOidcSignInAccount = Readonly<{
   accountId: AccountId
   /** Identityに登録されたメールアドレス。無ければ null。 */
   email: string | null

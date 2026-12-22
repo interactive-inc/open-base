@@ -16,7 +16,7 @@ const profileAttributes = z
   })
   .strict()
 
-export type CompanyOrganizationProfile = Readonly<{
+type CompanyOrganizationProfile = Readonly<{
   name: string
   representativeName: string | null
   locale: string | null

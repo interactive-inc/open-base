@@ -1,7 +1,7 @@
 import { ConflictError } from "@open-base/core/lib/errors"
 import { InventoryValuationRules } from "@open-base/core/commerce/inventory/lib/valuation/inventory-valuation.rule"
 
-export type ValuationEntry = Readonly<{
+type ValuationEntry = Readonly<{
   movement_id: string
   line_index: number
   kind: "receipt" | "issue" | "transfer" | "adjustment"
@@ -15,7 +15,7 @@ export type ValuationEntry = Readonly<{
  * 品目の評価。数量と金額は品目のすべての置き場の合計で、移動は数えない。単価は `amount_yen / quantity` の比で返し、
  * 割り切れない単価を丸めない。`rule_version` は当てた規則の版。
  */
-export type InventoryValuation = Readonly<{
+type InventoryValuation = Readonly<{
   method: "moving_average" | "total_average"
   rule_version: string
   rule_confirmed: boolean

@@ -14,7 +14,7 @@ const storage = { table: roles, target: "affiliation_role" }
 const parse = (row: { snapshot_json: string }) =>
   AffiliationChangeValue.affiliationRoleCommandSchema.parse(JSON.parse(row.snapshot_json))
 
-export type AffiliationRoleQuery = Omit<CatalogQuery, "search">
+type AffiliationRoleQuery = Omit<CatalogQuery, "search">
 
 export class AffiliationRoleRepository {
   constructor(private readonly c: Context) {}

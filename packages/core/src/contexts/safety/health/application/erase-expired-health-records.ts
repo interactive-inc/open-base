@@ -20,7 +20,7 @@ type Deps = Readonly<{
  * 消去の結果。消した記録の数と、保存の期間の中にあって残した記録の数と、そのうち最も遅い保存の最後の日。期間の定めの
  * 無い記録は従業員を指さないので数えない。記録の識別子と中身は返さない。
  */
-export type HealthErasureResult = Readonly<{
+type HealthErasureResult = Readonly<{
   erased: number
   retained: number
   retained_until: string | null

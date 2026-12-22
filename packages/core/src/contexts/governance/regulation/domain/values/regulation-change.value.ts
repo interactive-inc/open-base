@@ -1,9 +1,7 @@
 import { z } from "zod"
 
 export type RegulationKind = z.infer<typeof RegulationChangeValue.regulationKindSchema>
-export type RegulationLimit = z.infer<typeof RegulationChangeValue.regulationLimitSchema>
 export type RegulationDocument = z.infer<typeof RegulationChangeValue.regulationDocumentSchema>
-export type RegulationRenewal = z.infer<typeof RegulationChangeValue.regulationRenewalSchema>
 type RegulationFields = z.infer<typeof RegulationChangeValue.regulationFieldsSchema>
 
 type Props = Readonly<{

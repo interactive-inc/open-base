@@ -14,7 +14,7 @@ type Bindings = (SystemD1Context & SystemExternalIdentityContext)["env"]
  * 外部access tokenを受け取る入口。HTTP APIの `api` と、同じaccountのWorkerから
  * Service Binding RPCで呼ばれる `service_binding` は、audと必須claimを分けて検証する。
  */
-export type ExternalAccessTokenPurpose = "api" | "service_binding"
+type ExternalAccessTokenPurpose = "api" | "service_binding"
 
 const serviceBindingClaimsSchema = z.object({
   sub: identitySubjectSchema,

@@ -63,18 +63,18 @@ export const AUTHORIZATION_KINDS = [
   "machine",
 ] as const
 
-export type AuthorizationKind = (typeof AUTHORIZATION_KINDS)[number]
+type AuthorizationKind = (typeof AUTHORIZATION_KINDS)[number]
 
 /** 未認証で到達してよい宣言。これらは verifyBearer が無くてよい。 */
 const UNAUTHENTICATED_KINDS = new Set<AuthorizationKind>(["public", "machine"])
 
-export type RouteViolation = {
+type RouteViolation = {
   file: string
   method: string
   reason: string
 }
 
-export type MethodDeclaration = {
+type MethodDeclaration = {
   method: string
   /** 宣言の値。宣言そのものが無ければ null。 */
   declared: string | null

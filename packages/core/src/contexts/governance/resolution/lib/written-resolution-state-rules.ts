@@ -12,7 +12,7 @@ export type StoredWrittenConsent = Omit<WrittenConsentCommand, "expected_revisio
  * 決議の省略の状態。取り下げた、監査役が異議を述べた、同意を待っている、決議があったとみなされた。決議になるのは、
  * 提案中のまま対象者の全員の同意がそろい、監査役の異議が無いときだけ。決議の日時は最後の同意が届いた日時にする。
  */
-export type WrittenResolutionState =
+type WrittenResolutionState =
   | Readonly<{ status: "withdrawn" }>
   | Readonly<{ status: "objected"; objected_by: string[] }>
   | Readonly<{ status: "pending"; missing: string[] }>

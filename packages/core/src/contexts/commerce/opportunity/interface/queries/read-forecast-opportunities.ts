@@ -13,9 +13,6 @@ const rowSchema = z.strictObject({
   amount_yen: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable(),
 })
 
-/** 見込みに数える商談の最新の版。名称と取引先は返さない。 */
-export type ForecastOpportunity = z.infer<typeof rowSchema>
-
 type Props = Readonly<{
   range: Readonly<{ from: string; to: string }>
   limit: number

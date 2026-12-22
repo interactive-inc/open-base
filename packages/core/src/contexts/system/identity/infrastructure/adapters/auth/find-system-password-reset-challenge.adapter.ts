@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import type { PasswordResetTokenHash } from "@open-base/core/system/identity/lib/authentication/password-reset-token-hash"
 
-export type SystemPasswordResetChallenge = Readonly<{
+type SystemPasswordResetChallenge = Readonly<{
   id: string
   accountId: string
   identityId: string

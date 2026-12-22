@@ -13,7 +13,7 @@ import {
 } from "@open-base/core/company/kernel/domain/errors"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
-export type WorkforceConnectionCompletion = Readonly<{
+type WorkforceConnectionCompletion = Readonly<{
   commandId: string
   actorAccountId: string
   reason: string
@@ -22,7 +22,7 @@ export type WorkforceConnectionCompletion = Readonly<{
   completedAt: number
 }>
 
-export type WorkforceConnectionStatus = Readonly<{
+type WorkforceConnectionStatus = Readonly<{
   completion: WorkforceConnectionCompletion | null
   unconnectedEmployeeCount: number
   unconnectedEmploymentCount: number

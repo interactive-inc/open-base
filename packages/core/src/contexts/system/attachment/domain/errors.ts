@@ -1,6 +1,6 @@
 import { DomainError } from "@open-base/core/lib/errors"
 
-export type SystemAttachmentErrorKind =
+type SystemAttachmentErrorKind =
   | "not_found"
   | "payload_too_large"
   | "unexpected"

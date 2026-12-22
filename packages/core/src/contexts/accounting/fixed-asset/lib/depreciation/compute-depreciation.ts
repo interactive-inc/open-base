@@ -25,7 +25,7 @@ export type DepreciationState = Readonly<{
 export type DepreciationLine = DepreciationState &
   Readonly<{ from_month: string; amount_yen: number; cost_yen: number }>
 
-export type DepreciationInput = Readonly<{
+type DepreciationInput = Readonly<{
   content: DepreciableAsset
   rule: FixedAssetRule
   last: DepreciationState | null

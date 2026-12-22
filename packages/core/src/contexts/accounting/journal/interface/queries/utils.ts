@@ -2,7 +2,7 @@ import { z } from "zod"
 import { AccountChangeValue } from "@open-base/core/accounting/journal/domain/values/account-change.value"
 
 /** 他のcontextが指す勘定科目の最新の版。補助科目と有効期間は返さない。 */
-export type JournalAccountHead = Readonly<{
+type JournalAccountHead = Readonly<{
   id: string
   revision: number
   code: string

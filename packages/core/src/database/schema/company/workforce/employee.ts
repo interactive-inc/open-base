@@ -1,5 +1,4 @@
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
-import type { InferSelectModel } from "drizzle-orm"
 import { sql } from "drizzle-orm"
 import { check, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 
@@ -42,5 +41,3 @@ export const employees = sqliteTable(
     check("company_employees_chronology", sql`${table.updatedAt} >= ${table.createdAt}`),
   ],
 )
-
-export type EmployeeRow = InferSelectModel<typeof employees>

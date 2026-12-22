@@ -9,7 +9,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { FixedAssetIntegration } from "@/api/http/accounting/fixed-asset-integration"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { fixedAssetInputSchema } from "@open-base/core/accounting/fixed-asset/interface/fixed-asset-input"
+import { fixedAssetInputSchema } from "@/api/http/accounting/fixed-asset-input"
 import { RecordFixedAsset } from "@open-base/core/accounting/fixed-asset/application/record-fixed-asset"
 import { FixedAssetRepository } from "@open-base/core/accounting/fixed-asset/infrastructure/repositories/fixed-asset.repository"
 

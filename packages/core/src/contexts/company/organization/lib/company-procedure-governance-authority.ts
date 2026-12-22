@@ -1,10 +1,6 @@
 import { z } from "zod"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
-export type CompanyProcedureGovernanceAuthority = z.infer<
-  typeof zCompanyProcedureGovernanceAuthority
->
-
 export const zCompanyProcedureGovernanceAuthority = z.strictObject({
   organization_id: z.literal(COMPANY_DEFAULT_ORGANIZATION_ID),
   responsibility_code: z.string().trim().min(1).max(255),

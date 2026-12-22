@@ -10,7 +10,7 @@ import {
 } from "@open-base/core/company/kernel/domain/errors"
 import { CompanyEmploymentStateSql } from "@open-base/core/company/employment/interface/queries/company-employment-state-sql"
 
-export type LiveEmployeeAccess = {
+type LiveEmployeeAccess = {
   status: "ACTIVE" | "ON_LEAVE"
   source: "employment"
   businessDate: string

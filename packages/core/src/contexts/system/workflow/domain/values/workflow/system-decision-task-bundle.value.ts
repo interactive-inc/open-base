@@ -2,7 +2,7 @@ import type { DecisionTaskCandidateEntity } from "@open-base/core/system/workflo
 import type { DecisionTaskEntity } from "@open-base/core/system/workflow/domain/entities/decision-task.entity"
 import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 
-export type SystemDecisionTaskExclusion = Readonly<{
+type SystemDecisionTaskExclusion = Readonly<{
   accountId: AccountId
   reason: "creator" | "subject" | "policy"
 }>

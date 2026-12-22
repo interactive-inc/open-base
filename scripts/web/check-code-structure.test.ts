@@ -5,6 +5,8 @@ import {
   compareWithPending,
   inspectBorrowedShapes,
   inspectExecuteProps,
+  inspectInterfaceRoot,
+  inspectUnusedTypes,
 } from "./check-code-structure"
 
 test("処理を二つ公開するファイルを断り、添えた型、定数、スキーマと多重定義は許す", () => {
@@ -55,6 +57,22 @@ test("executeは props: Props を一つだけ受け取る", () => {
     "props: Props, at: Date",
   ])
     expect(inspect(rejected)).toHaveLength(1)
+})
+
+test("使われていない型の公開を拒否する", () => {
+  const order = { file: "order.ts", text: "export type Order = string\ntype Hidden = number" }
+  const user = (text: string) => [{ file: "user.ts", text }]
+  expect(inspectUnusedTypes([order], user(""))).toHaveLength(1)
+  expect(inspectUnusedTypes([order], user('import type { Order } from "@/a/order"'))).toEqual([])
+  expect(inspectUnusedTypes([order], user('import type { Order } from "@/a/other"'))).toHaveLength(
+    1,
+  )
+  expect(inspectUnusedTypes([order], user('type A = import("./order").Order'))).toEqual([])
+})
+
+test("Coreのinterfaceの直下に入力の形を置かない", () => {
+  expect(inspectInterfaceRoot(["/contexts/a/b/interface/order-input.ts"])).toHaveLength(1)
+  expect(inspectInterfaceRoot(["/contexts/a/b/interface/queries/read-order.ts"])).toEqual([])
 })
 
 test("未対応の一覧は減る方向にだけ動く", () => {

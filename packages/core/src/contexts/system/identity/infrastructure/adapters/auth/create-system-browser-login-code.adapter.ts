@@ -19,7 +19,7 @@ type Origin = Readonly<{
   identityBindingId: string | null
 }>
 
-export type SystemBrowserLoginCodeCreation = "created" | "rejected"
+type SystemBrowserLoginCodeCreation = "created" | "rejected"
 
 /**
  * 発行要求の認証がまだ有効なときだけコードを保存する。

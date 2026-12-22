@@ -25,7 +25,7 @@ import { applyLifecycleMutations } from "@open-base/core/company/personnel/lib/l
 import { HalfOpenPeriod } from "@open-base/core/lib/half-open-period"
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 
-export type PersonnelActionCommand = {
+type PersonnelActionCommand = {
   actionId: string
   employeeId: EmployeeId
   recordedAt: number

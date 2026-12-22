@@ -1,5 +1,5 @@
 /** 要求の処理の中で実際に満たした統制。外部の入力値ではなく、検証した処理だけが記録する。 */
-export type RequestControl = "step_up" | "approval"
+type RequestControl = "step_up" | "approval"
 
 const satisfied = new WeakMap<object, Set<RequestControl>>()
 

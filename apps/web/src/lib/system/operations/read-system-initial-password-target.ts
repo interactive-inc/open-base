@@ -3,7 +3,7 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { readSystemAccountSnapshot } from "@/lib/system/operations/read-system-account-snapshot"
 
-export type SystemInitialPasswordTarget = Readonly<{
+type SystemInitialPasswordTarget = Readonly<{
   user: Readonly<{ id: string; disabledAt: Date | null }> | null
   identities: ReadonlyArray<
     Readonly<{ id: string; email: string | null; canReceiveEmail: boolean }>

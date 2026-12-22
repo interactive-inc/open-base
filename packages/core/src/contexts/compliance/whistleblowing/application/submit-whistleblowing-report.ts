@@ -18,7 +18,7 @@ type Deps = Readonly<{
   reportsRepository: WhistleblowingReportRepository
 }>
 
-export type WhistleblowingReceipt = Readonly<{
+type WhistleblowingReceipt = Readonly<{
   received_on: string
   /** 確認の番号。応答が届かなかったときのために、冪等キーの期限までは同じキーの再送にも同じ番号を返す。 */
   follow_up_code: string

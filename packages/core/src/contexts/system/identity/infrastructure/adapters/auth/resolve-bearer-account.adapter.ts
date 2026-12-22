@@ -19,7 +19,7 @@ import type { SystemReadAuthentication } from "@open-base/core/system/identity/l
 
 type Bindings = (SystemD1Context & SystemExternalIdentityContext & SystemJwtSecretContext)["env"]
 
-export type BearerAccountResolution =
+type BearerAccountResolution =
   | Readonly<{
       kind: "accepted"
       accountId: ReturnType<typeof zAccountId.parse>

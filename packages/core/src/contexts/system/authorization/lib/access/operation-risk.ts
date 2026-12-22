@@ -28,7 +28,7 @@ export type OperationRiskDeclaration = Readonly<{
   humanOnly?: boolean
 }>
 
-export type OperationDenialReason =
+type OperationDenialReason =
   | "authentication_required"
   | "human_only"
   | "agent_forbidden"

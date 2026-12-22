@@ -64,7 +64,7 @@ async function openRevision(
 /**
  * 担当者の一覧の絞り込み。状態と種類だけで、通報者、名前、本文、部署、期間では絞らない。
  */
-export type WhistleblowingReportQuery = Readonly<{
+type WhistleblowingReportQuery = Readonly<{
   status?: WhistleblowingStatus
   kind?: WhistleblowingKind
   offset: number
@@ -72,7 +72,7 @@ export type WhistleblowingReportQuery = Readonly<{
 }>
 
 /** 書き込みの前に読む、通報の今の状態。 */
-export type WhistleblowingReportState = Readonly<{
+type WhistleblowingReportState = Readonly<{
   kind: WhistleblowingKind
   status: WhistleblowingStatus
   revision: number

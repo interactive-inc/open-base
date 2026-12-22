@@ -19,7 +19,7 @@ export type HealthErasureAccess = Readonly<{
 }>
 
 /** 消去の候補。従業員の記録ごとの最新の版、種類、最後の版を記録した日。 */
-export type HealthErasureCandidate = Readonly<{
+type HealthErasureCandidate = Readonly<{
   id: string
   type: HealthRecordType
   revision: number
@@ -27,7 +27,7 @@ export type HealthErasureCandidate = Readonly<{
 }>
 
 /** 消す記録。保存の最後の日はドメインが規則の版で求める。 */
-export type HealthErasureTarget = HealthErasureCandidate & Readonly<{ retainUntil: string }>
+type HealthErasureTarget = HealthErasureCandidate & Readonly<{ retainUntil: string }>
 
 /**
  * 保存の期間を過ぎた健康の記録の消去。消去の行を足し、同じバッチで記録のすべての版を消す。消去の行が無い記録の削除と、

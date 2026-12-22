@@ -1,7 +1,7 @@
 import { resolveBaseUrl } from "@/lib/config/resolve-base-url"
 
 /** 判断の画面がある対象。申請は番号、評価シートはUUIDで画面を開く。 */
-export type DecisionKind = "application" | "review_sheet"
+type DecisionKind = "application" | "review_sheet"
 
 const pagePaths: Readonly<Record<DecisionKind, string>> = {
   application: "/decisions/applications",

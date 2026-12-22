@@ -1,4 +1,3 @@
-import type { InferSelectModel } from "drizzle-orm"
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { sql } from "drizzle-orm"
@@ -40,8 +39,6 @@ export const auditLogs = sqliteTable(
   ],
 )
 
-export type AuditLogRow = InferSelectModel<typeof auditLogs>
-
 /** 監査付きbatch transaction内でだけ使う排他的decision marker。 */
 export const auditBatchDecisions = sqliteTable(
   "company_audit_batch_decisions",
@@ -57,8 +54,6 @@ export const auditBatchDecisions = sqliteTable(
   ],
 )
 
-export type AuditBatchDecisionRow = InferSelectModel<typeof auditBatchDecisions>
-
 /** Company: System 監査イベントへ Employee 文脈を付与する append-only satellite。 */
 export const auditEventEmployeeContexts = sqliteTable(
   "company_audit_event_employee_contexts",
@@ -73,5 +68,3 @@ export const auditEventEmployeeContexts = sqliteTable(
     ),
   ],
 )
-
-export type AuditEventEmployeeContextRow = InferSelectModel<typeof auditEventEmployeeContexts>

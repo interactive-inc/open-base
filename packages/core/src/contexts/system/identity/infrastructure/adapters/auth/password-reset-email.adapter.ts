@@ -4,7 +4,7 @@ import type { SystemEmailContext } from "@open-base/core/system/identity/interfa
 type BuildProps = Readonly<{ origin: string; token: string; senderName: string }>
 type SendProps = Readonly<{ origin: string; token: string; to: string }>
 
-export type PasswordResetEmailContent = Readonly<{ subject: string; text: string; html: string }>
+type PasswordResetEmailContent = Readonly<{ subject: string; text: string; html: string }>
 type OperationOptions = SystemEmailContext
 
 export class PasswordResetEmailAdapter {

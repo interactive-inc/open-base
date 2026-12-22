@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { SystemOperationReceiptEntity } from "@open-base/core/system/delivery/domain/entities/system-operation-receipt.entity"
 
-export type SystemOperationReceiptKey = Readonly<{
+type SystemOperationReceiptKey = Readonly<{
   operationKey: string
   scopeKey: string
   commandId: string

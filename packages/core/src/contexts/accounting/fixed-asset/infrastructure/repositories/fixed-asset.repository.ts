@@ -22,7 +22,7 @@ const storage = { table: assets, target: "fixed_asset" }
 const parse = (row: { snapshot_json: string }) =>
   fixedAssetSnapshotSchema.parse(JSON.parse(row.snapshot_json))
 
-export type FixedAssetQuery = CatalogQuery &
+type FixedAssetQuery = CatalogQuery &
   Readonly<{
     status?: FixedAssetSnapshot["status"]
     method?: FixedAssetSnapshot["method"]

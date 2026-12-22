@@ -78,7 +78,7 @@ export type AccountEmployeeLink = Readonly<{
 }>
 
 /** 観測開始時点で明示され、雇用期間を推測せず保持する初期Workforce状態。 */
-export type WorkforceBaselineState = Readonly<{
+type WorkforceBaselineState = Readonly<{
   asOf: CalendarDate
   status: "PRE_HIRE" | "TERMINATED"
 }>

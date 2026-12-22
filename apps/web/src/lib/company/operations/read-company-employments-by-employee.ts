@@ -7,7 +7,7 @@ import {
 } from "@open-base/core/company/employment/lib/employment-status"
 import { ResourceRevisionValue } from "@open-base/core/company/revision/domain/values/resource-revision.value"
 
-export type CompanyEmploymentsByEmployee = Readonly<{
+type CompanyEmploymentsByEmployee = Readonly<{
   organizationRevision: number
   employmentIdsByEmployee: ReadonlyMap<string, ReadonlyArray<string>>
   employmentStatusesById: ReadonlyMap<string, EmploymentStatus>

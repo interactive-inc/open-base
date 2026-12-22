@@ -2,7 +2,7 @@ import type { Context } from "@open-base/core/lib/database/execution-context"
 import { systemPasswordResetChallenges } from "@open-base/core/database/schema/system/identity/system-core"
 import { and, eq, isNull, sql } from "drizzle-orm"
 
-export type InvalidateSystemPasswordResetChallengesInput = Readonly<{
+type InvalidateSystemPasswordResetChallengesInput = Readonly<{
   accountId: string
   /** 本人の変更は変更したIdentity、管理者の復旧は有効なIdentity全件を対象にする。 */
   identityId: string | undefined

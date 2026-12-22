@@ -13,7 +13,7 @@ import { AttachmentErasureRequestValue } from "@open-base/core/system/attachment
 import { AttachmentErasureError } from "@open-base/core/system/attachment/application/attachments/errors"
 import { AttachmentKeyDestructionAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-key-destruction.adapter"
 
-export type AttachmentErasureExecution = Readonly<{
+type AttachmentErasureExecution = Readonly<{
   kind: "destroyed" | "replayed"
   requestId: string
   attachmentIds: ReadonlyArray<string>

@@ -45,7 +45,7 @@ const FEATURES = resolve(ROOT, ".docs/features")
 export type CheckedOperationRiskEntry = Omit<OperationRiskEntry, "feature"> &
   Readonly<{ feature: string | null }>
 
-export type OperationRiskViolation = Readonly<{ operation: string; reason: string }>
+type OperationRiskViolation = Readonly<{ operation: string; reason: string }>
 
 export type OperationRiskInput = Readonly<{
   catalog: Readonly<Record<string, CheckedOperationRiskEntry>>

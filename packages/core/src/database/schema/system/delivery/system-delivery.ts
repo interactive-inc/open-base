@@ -1,6 +1,5 @@
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
 import { sql } from "drizzle-orm"
-import type { InferSelectModel } from "drizzle-orm"
 import { check, index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core"
 
 export const systemJobs = sqliteTable(
@@ -52,8 +51,6 @@ export const systemJobs = sqliteTable(
     ),
   ],
 )
-
-export type SystemJobRow = InferSelectModel<typeof systemJobs>
 
 export const systemOutboxMessages = sqliteTable(
   "system_outbox_messages",
@@ -112,8 +109,6 @@ export const systemOutboxMessages = sqliteTable(
   ],
 )
 
-export type SystemOutboxMessageRow = InferSelectModel<typeof systemOutboxMessages>
-
 export const systemInboxMessages = sqliteTable(
   "system_inbox_messages",
   {
@@ -135,8 +130,6 @@ export const systemInboxMessages = sqliteTable(
     ),
   ],
 )
-
-export type SystemInboxMessageRow = InferSelectModel<typeof systemInboxMessages>
 
 export const systemDeadLetters = sqliteTable(
   "system_dead_letters",
@@ -163,8 +156,6 @@ export const systemDeadLetters = sqliteTable(
     ),
   ],
 )
-
-export type SystemDeadLetterRow = InferSelectModel<typeof systemDeadLetters>
 
 export const systemDeliverySchema = {
   systemJobs,

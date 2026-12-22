@@ -7,7 +7,7 @@ import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
-import { offeringInputSchema } from "@open-base/core/catalog/offering/interface/offering-input"
+import { offeringInputSchema } from "@/api/http/catalog/offering-input"
 import { OfferingRepository } from "@open-base/core/catalog/offering/infrastructure/repositories/offering.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
 

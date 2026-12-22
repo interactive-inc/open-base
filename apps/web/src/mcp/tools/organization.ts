@@ -1,4 +1,4 @@
-import { organizationRegistrationSchema } from "@open-base/core/external/organization/interface/organization-registration.schema"
+import { organizationRegistrationSchema } from "@/api/http/external/organization-registration.schema"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { destructive, readOnly, write } from "@/mcp/lib/api-tool"

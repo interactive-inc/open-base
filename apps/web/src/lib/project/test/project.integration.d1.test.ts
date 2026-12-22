@@ -9,7 +9,7 @@ import { RecordClientProject } from "@open-base/core/work/project/application/re
 import type { ClientProjectChange } from "@open-base/core/work/project/domain/values/client-project-change.value"
 import { readOrderAllocation } from "@/api/http/commerce/read-order-allocation"
 import { CustomerChangeValue } from "@open-base/core/external/counterparty/domain/values/customer-change.value"
-import { offeringInputSchema } from "@open-base/core/catalog/offering/interface/offering-input"
+import { offeringInputSchema } from "@/api/http/catalog/offering-input"
 import { projectReferences } from "@/api/http/work/project-references"
 import { CustomerRepository } from "@open-base/core/external/counterparty/infrastructure/repositories/customer.repository"
 import { OfferingRepository } from "@open-base/core/catalog/offering/infrastructure/repositories/offering.repository"

@@ -10,7 +10,7 @@ import {
   zIdentityId,
 } from "@open-base/core/system/identity/lib/authentication/identity-id"
 
-export type SystemIdentityByEmail = Readonly<{
+type SystemIdentityByEmail = Readonly<{
   accountId: AccountId
   identityId: IdentityId
 }>

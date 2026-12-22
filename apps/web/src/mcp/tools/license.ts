@@ -4,10 +4,7 @@ import { destructive, readOnly, write } from "@/mcp/lib/api-tool"
 import { jsonResult } from "@/mcp/lib/json-result"
 import { segment } from "@/mcp/lib/segment"
 import { apiRequest } from "@/mcp/lib/api-request"
-import {
-  licenseInputSchema,
-  licenseAssignmentInputSchema,
-} from "@open-base/core/asset/license/interface/license-input"
+import { licenseInputSchema, licenseAssignmentInputSchema } from "@/api/http/asset/license-input"
 
 /** ソフトウェアの契約と割当。外部のサービスのアカウントは作らず止めない。 */
 export function registerLicenseTools(server: McpServer) {

@@ -35,9 +35,7 @@ type Props = Readonly<{
   auditContext: SystemSessionAuditContext
 }>
 
-export type RotateSystemSessionCommand = Props
-
-export type RotateSystemSessionResult =
+type RotateSystemSessionResult =
   | Readonly<{
       kind: "rotated"
       accountId: AccountId

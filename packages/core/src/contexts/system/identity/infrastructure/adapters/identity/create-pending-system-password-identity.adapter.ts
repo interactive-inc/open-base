@@ -11,7 +11,7 @@ import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/
 import { zIdentityId } from "@open-base/core/system/identity/lib/authentication/identity-id"
 import { identitySubjectSchema } from "@open-base/core/system/identity/lib/authentication/identity-subject"
 
-export type PendingSystemPasswordIdentityResult =
+type PendingSystemPasswordIdentityResult =
   | Readonly<{ identityId: string; challengeId: string }>
   | "account_not_found"
   | "duplicate"

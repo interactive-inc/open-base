@@ -1,6 +1,6 @@
 import type { TargetOutlook } from "@open-base/core/commerce/target/lib/target-outlook-rules"
 
-export type TargetSnapshotComparison = Readonly<{
+type TargetSnapshotComparison = Readonly<{
   snapshot_id: string
   /** 写しを取った時刻。 */
   as_of: string

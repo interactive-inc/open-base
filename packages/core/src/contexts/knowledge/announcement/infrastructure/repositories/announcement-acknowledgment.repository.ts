@@ -9,7 +9,7 @@ import {
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
-export type AnnouncementAcknowledgment = Readonly<{
+type AnnouncementAcknowledgment = Readonly<{
   announcement_id: string
   revision: number
   employee_id: string

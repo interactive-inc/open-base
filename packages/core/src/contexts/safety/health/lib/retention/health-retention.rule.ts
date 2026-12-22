@@ -5,7 +5,7 @@ export type RetentionTarget = "checkup" | "interview" | "stress_check_round" | "
  * 終わりの定めが無いことを表す。公開した版の値は変えず、改正は新しい版を足して前の版の `ends_on` を決める。
  * `years` が null の種類は法令の保存の期間が無く、消去の期限を示さない。
  */
-export type HealthRetentionRuleVersion = Readonly<{
+type HealthRetentionRuleVersion = Readonly<{
   id: string
   starts_on: string | null
   ends_on: string | null

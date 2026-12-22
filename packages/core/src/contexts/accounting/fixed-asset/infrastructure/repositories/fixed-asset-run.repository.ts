@@ -12,7 +12,7 @@ const storage = { table: runs, target: "fixed_asset_run" }
 const parse = (row: { snapshot_json: string }) =>
   fixedAssetRunSnapshotSchema.parse(JSON.parse(row.snapshot_json))
 
-export type FixedAssetRunQuery = CatalogQuery &
+type FixedAssetRunQuery = CatalogQuery &
   Readonly<{
     through_month?: string
     /** 事業年度の初日で絞る。 */

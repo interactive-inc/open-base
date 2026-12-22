@@ -19,7 +19,7 @@ import { organizationUnits } from "@open-base/core/database/schema/company/organ
 import { companyOrganizationResourceBindings } from "@open-base/core/database/schema/company/organization/resources"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
-export type PreparedCompanyOrganizationProjection = Readonly<{
+type PreparedCompanyOrganizationProjection = Readonly<{
   beforeWorkforce: ReadonlyArray<D1PreparedStatement>
   statements: ReadonlyArray<D1PreparedStatement>
 }>

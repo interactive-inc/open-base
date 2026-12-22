@@ -3,7 +3,7 @@
  * 無いことを表す。公開した版の値は変えず、改正は新しい版を足して前の版の `ends_on` を決める。当てる版が無い日の
  * 期限は示さない。
  */
-export type IncidentDeadlineRuleVersion = Readonly<{
+type IncidentDeadlineRuleVersion = Readonly<{
   id: string
   starts_on: string
   ends_on: string | null

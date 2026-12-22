@@ -55,7 +55,7 @@ type Failure =
   | Readonly<{ kind: "forbidden" }>
   | Readonly<{ kind: "invalid"; reason: string }>
   | Readonly<{ kind: "unavailable"; cause: unknown }>
-export type ExternalIdentityImportResult =
+type ExternalIdentityImportResult =
   | Failure
   | Readonly<{
       kind: "applied"

@@ -22,7 +22,7 @@ type BindingRow = Readonly<{
   revoked_at: unknown
 }>
 
-export type SystemRoleBindingMutation =
+type SystemRoleBindingMutation =
   | "created"
   | "revoked"
   | "not_found"

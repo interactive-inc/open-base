@@ -12,7 +12,7 @@ export type SystemTotpChangeRejection = Readonly<{
   reason: "not_enabled" | "invalid_code" | "rate_limited"
 }>
 
-export type SystemTotpFactorMatch = Readonly<{
+type SystemTotpFactorMatch = Readonly<{
   kind: "matched"
   method: SystemTotpFactorMethod
   /** 使ったコードの区間、または使った復旧コードを反映した登録。保存は呼び出し側が行う。 */

@@ -30,7 +30,7 @@ type CompletedBootstrapRow = Readonly<{
 
 const SYSTEM_ROOT_PERMISSION_KEYS = ["iam:read", "iam:write", "system:admin"] as const
 
-export type SystemRootBootstrapWrite = Readonly<{
+type SystemRootBootstrapWrite = Readonly<{
   accountId: AccountId
   identityId: IdentityId
   identitySubject: IdentitySubject
@@ -42,7 +42,7 @@ export type SystemRootBootstrapWrite = Readonly<{
   auditEvent: SystemAuditEventProps<AccountId>
 }>
 
-export type SystemRootBootstrapAdapterResult =
+type SystemRootBootstrapAdapterResult =
   | Readonly<{
       kind: "created"
       enrollment: Readonly<{ token: string; expiresAt: Date }> | null

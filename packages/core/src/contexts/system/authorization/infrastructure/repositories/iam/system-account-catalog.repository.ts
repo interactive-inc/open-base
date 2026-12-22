@@ -26,7 +26,7 @@ type RoleKeyRow = Readonly<{
   role_key: string
 }>
 
-export type SystemAccountCatalogView = Readonly<{
+type SystemAccountCatalogView = Readonly<{
   id: AccountId
   status: AccountStatus
   tokenVersion: number
@@ -35,12 +35,7 @@ export type SystemAccountCatalogView = Readonly<{
   updatedAt: Date
 }>
 
-export type SystemAccountStatusUpdate =
-  | "updated"
-  | "unchanged"
-  | "conflict"
-  | "forbidden"
-  | "last_root"
+type SystemAccountStatusUpdate = "updated" | "unchanged" | "conflict" | "forbidden" | "last_root"
 
 /** AccountEntity一覧と、失効を伴うstatus変更をCompanyなしで保存する。 */
 export class SystemAccountCatalogRepository {

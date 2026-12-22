@@ -35,7 +35,7 @@ const periodRow = z.object({
   recorded_at: z.number().int().nonnegative(),
 })
 
-export type PreparedCompanyAssignments = Readonly<{
+type PreparedCompanyAssignments = Readonly<{
   assignments: ReadonlyArray<OrgAssignmentPeriod>
   bindings: ReadonlyArray<D1PreparedStatement>
 }>

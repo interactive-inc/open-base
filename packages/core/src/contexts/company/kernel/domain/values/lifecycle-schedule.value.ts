@@ -52,25 +52,25 @@ export type LifecycleSchedule = {
   responsibilities: ReadonlyArray<OrgResponsibilityPeriod>
 }
 
-export type EmploymentVersionMutation = {
+type EmploymentVersionMutation = {
   periodType: "employment"
   before: EmploymentPeriod | null
   after: EmploymentPeriod
 }
 
-export type EmployeeStatusVersionMutation = {
+type EmployeeStatusVersionMutation = {
   periodType: "status"
   before: EmployeeStatusPeriod | null
   after: EmployeeStatusPeriod
 }
 
-export type OrgAssignmentVersionMutation = {
+type OrgAssignmentVersionMutation = {
   periodType: "assignment"
   before: OrgAssignmentPeriod | null
   after: OrgAssignmentPeriod
 }
 
-export type OrgResponsibilityVersionMutation = {
+type OrgResponsibilityVersionMutation = {
   periodType: "responsibility"
   before: OrgResponsibilityPeriod | null
   after: OrgResponsibilityPeriod

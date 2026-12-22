@@ -17,7 +17,7 @@ import { and, asc, desc, eq, gt, isNotNull, isNull, lte, or } from "drizzle-orm"
  */
 const MAX_ACCOUNT_PASSWORD_CANDIDATES = 5
 
-export type SystemPasswordCredential = Readonly<{
+type SystemPasswordCredential = Readonly<{
   account: AccountEntity
   identity: IdentityBindingEntity
   passwordHash: string
@@ -29,7 +29,7 @@ export type SystemPasswordMaterialService = Readonly<{
   verify: (password: string, passwordHash: string) => Promise<boolean | Error>
 }>
 
-export type SystemPasswordAuthentication =
+type SystemPasswordAuthentication =
   | Readonly<{
       kind: "authenticated"
       accountId: AccountId

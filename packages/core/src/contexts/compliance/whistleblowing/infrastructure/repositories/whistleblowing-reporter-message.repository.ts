@@ -12,7 +12,7 @@ import type { WhistleblowingContentSealer } from "@open-base/core/compliance/whi
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 /** 通報者が足した情報の中身。本文と、関係を申し出た人事の発令の識別子だけ。 */
-export type WhistleblowingReporterMessageContent = Readonly<{
+type WhistleblowingReporterMessageContent = Readonly<{
   message: string | null
   personnel_action_ids: ReadonlyArray<string>
 }>

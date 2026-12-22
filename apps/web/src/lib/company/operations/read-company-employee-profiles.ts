@@ -6,7 +6,7 @@ import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import { CompanyEmployeeProfileSql } from "@open-base/core/company/workforce/interface/queries/company-employee-profile-sql"
 
-export type CompanyEmployeeProfile = Readonly<{
+type CompanyEmployeeProfile = Readonly<{
   officialName: string | null
   employeeCode: string | null
 }>

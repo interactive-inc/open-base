@@ -2,8 +2,6 @@ import { personnelPositionReferenceSchema } from "@open-base/core/company/person
 import { CalendarDateValue } from "@open-base/core/company/kernel/domain/values/calendar-date.value"
 import { z } from "zod"
 
-export type LifecycleErrorCode = z.infer<typeof lifecycleErrorCodeSchema>
-
 export type PersonnelActionInput = z.infer<typeof personnelActionInputSchema>
 
 export const LIFECYCLE_ERROR_CODES = [

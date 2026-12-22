@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { IntegrationExchangeEntity } from "@open-base/core/system/integration/domain/entities/integration-exchange.entity"
 
-export type SystemIntegrationExchangeWriteResult =
+type SystemIntegrationExchangeWriteResult =
   | Readonly<{ kind: "written"; exchange: IntegrationExchangeEntity; replayed: boolean }>
   | Readonly<{ kind: "conflict" }>
   | Readonly<{ kind: "unavailable"; cause: unknown }>

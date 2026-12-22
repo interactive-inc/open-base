@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { invoiceFieldRules } from "@open-base/core/accounting/invoice/lib/invoice-field-rules"
 
-export type InvoiceTaxGroup = InvoiceTaxResult["groups"][number]
+type InvoiceTaxGroup = InvoiceTaxResult["groups"][number]
 export type InvoiceTaxResult = z.infer<typeof resultSchema>
 
 const amount = z.number().int().min(-Number.MAX_SAFE_INTEGER).max(Number.MAX_SAFE_INTEGER)

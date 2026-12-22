@@ -1,4 +1,4 @@
-import { personRegistrationSchema } from "@open-base/core/external/person/interface/person-registration.schema"
+import { personRegistrationSchema } from "@/api/http/external/person-registration.schema"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { destructive, readOnly, write } from "@/mcp/lib/api-tool"

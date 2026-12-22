@@ -1,4 +1,4 @@
-export type SystemAuditAction = (typeof SYSTEM_AUDIT_ACTIONS)[keyof typeof SYSTEM_AUDIT_ACTIONS]
+type SystemAuditAction = (typeof SYSTEM_AUDIT_ACTIONS)[keyof typeof SYSTEM_AUDIT_ACTIONS]
 
 /** Systemが自ら記録する監査actionの唯一の語彙。新しいactionはここへ追加してから使う。 */
 export const SYSTEM_AUDIT_ACTIONS = Object.freeze({

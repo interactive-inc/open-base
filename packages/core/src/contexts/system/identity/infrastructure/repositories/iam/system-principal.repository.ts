@@ -16,7 +16,7 @@ type PrincipalRow = Readonly<{
   updated_at: number
 }>
 
-export type FindSystemPrincipalProps =
+type FindSystemPrincipalProps =
   | Readonly<{ principalId: string; accountId?: never }>
   | Readonly<{ principalId?: never; accountId: string }>
 

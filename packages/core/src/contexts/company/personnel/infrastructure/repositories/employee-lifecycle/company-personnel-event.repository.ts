@@ -26,7 +26,7 @@ type Period = Readonly<{
   ends_on: string | null
   is_void: number
 }>
-export type CompanyEmploymentEffectSnapshot = Readonly<{
+type CompanyEmploymentEffectSnapshot = Readonly<{
   event: CompanyPersonnelEventEntity
   effect: CompanyEmploymentEffect | null
   status: "ready" | "future" | "superseded" | "obsolete" | "unresolved" | "unrelated"

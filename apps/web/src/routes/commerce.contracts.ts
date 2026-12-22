@@ -8,7 +8,7 @@ import { z } from "zod"
 import { verifyBearer } from "@/api/http/auth/verify-bearer"
 import { ContractReferences } from "@/api/http/commerce/contract-references"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-import { contractInputSchema } from "@open-base/core/commerce/contract/interface/contract-input"
+import { contractInputSchema } from "@/api/http/commerce/contract-input"
 import { RecordContract } from "@open-base/core/commerce/contract/application/record-contract"
 import { ContractRepository } from "@open-base/core/commerce/contract/infrastructure/repositories/contract.repository"
 

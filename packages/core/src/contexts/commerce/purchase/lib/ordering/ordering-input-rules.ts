@@ -1,4 +1,4 @@
-export type PurchaseKind = (typeof PURCHASE_KINDS)[number]
+type PurchaseKind = (typeof PURCHASE_KINDS)[number]
 export type NoticeItem = (typeof NOTICE_ITEMS)[number]
 
 export type OrderingFacts = Readonly<{

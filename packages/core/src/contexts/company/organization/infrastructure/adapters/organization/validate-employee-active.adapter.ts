@@ -6,7 +6,7 @@ import { ReadOrganizationUnits } from "@open-base/core/company/organization/inte
 import { CompanyUnavailableError } from "@open-base/core/company/kernel/domain/errors"
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 
-export type EmployeeActiveResult =
+type EmployeeActiveResult =
   | { valid: true }
   | {
       valid: false

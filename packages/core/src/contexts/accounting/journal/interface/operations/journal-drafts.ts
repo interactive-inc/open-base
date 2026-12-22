@@ -24,8 +24,6 @@ export const journalDraftSchema = EntryChangeValue.fieldsSchema
   })
   .refine(EntryChangeValue.isBalanced, "journal_entry_unbalanced")
   .refine(EntryChangeValue.isConsistent, "inconsistent journal entry")
-export type JournalDraft = z.infer<typeof journalDraftSchema>
-
 /**
  * 請求、経費、固定資産から仕訳の下書きを受ける公開操作。下書きは計上しない。計上は、仕訳の権限を
  * 持つ主体が承認を受けた後に行う。業務context同士は依存しないため、呼び出しと税額の計算は合成側

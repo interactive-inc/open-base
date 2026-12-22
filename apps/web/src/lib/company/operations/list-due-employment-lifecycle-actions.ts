@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
-export type DueEmploymentLifecycleAction = Readonly<{
+type DueEmploymentLifecycleAction = Readonly<{
   sequence: number
   actionId: string
   payloadFingerprint: string

@@ -26,7 +26,7 @@ const unrevoked = (alias: string) => {
     SELECT 1 FROM ${assignments} revoked WHERE revoked.record_id = ${held}.record_id AND revoked.revision = 2)`
 }
 
-export type LicenseAssignmentQuery = CatalogQuery &
+type LicenseAssignmentQuery = CatalogQuery &
   Readonly<{ license_id?: string; employee_id?: string; active?: boolean }>
 
 export class LicenseAssignmentRepository {

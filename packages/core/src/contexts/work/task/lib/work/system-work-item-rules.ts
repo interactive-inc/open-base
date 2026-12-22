@@ -3,8 +3,6 @@ import { systemWorkFieldsRules } from "@open-base/core/work/task/lib/work/system
 import { systemWorkActorRules } from "@open-base/core/work/task/lib/work/system-work-actor-rules"
 import { systemWorkResultRules } from "@open-base/core/work/task/lib/work/system-work-result-rules"
 
-export type SystemWorkItem = z.output<typeof schema>
-
 const schema = z
   .strictObject({
     id: z.uuid().lowercase(),

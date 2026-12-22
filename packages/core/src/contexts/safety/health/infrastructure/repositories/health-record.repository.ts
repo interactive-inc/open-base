@@ -23,13 +23,13 @@ import type {
 import { openRecord } from "@open-base/core/lib/crypto/open-record"
 import { sealRecord } from "@open-base/core/lib/crypto/seal-record"
 
-export type HealthRecordAccess = Omit<HealthHandlerContext, "db"> & HealthRecordSealContext
+type HealthRecordAccess = Omit<HealthHandlerContext, "db"> & HealthRecordSealContext
 
 /**
  * 一覧の絞り込み。種類と従業員だけで、結果、意見、措置の中身では絞らない。種類は必ず決め、閲覧の記録をその種類の範囲に
  * 残す。
  */
-export type HealthRecordQuery = Readonly<{
+type HealthRecordQuery = Readonly<{
   type: HealthRecordType
   employeeId?: string
   offset: number

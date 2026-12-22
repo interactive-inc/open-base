@@ -22,7 +22,7 @@ type OperationOptions = Readonly<{
 
 type Input = Readonly<{ chunkSize: number; maxChunks: number }>
 
-export type AttachmentReconciliationOutcome =
+type AttachmentReconciliationOutcome =
   | Readonly<{ status: "busy" }>
   | Readonly<{
       status: "completed" | "failed"

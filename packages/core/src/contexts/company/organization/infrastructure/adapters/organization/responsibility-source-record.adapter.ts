@@ -6,13 +6,13 @@ import {
 } from "@open-base/core/database/schema/company/organization/resources"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
-export type ResponsibilitySource = Readonly<{
+type ResponsibilitySource = Readonly<{
   organizationId: string
   sourceContext: string
   sourceKind: string
 }>
 
-export type ResponsibilitySourceAdoption = ResponsibilitySource &
+type ResponsibilitySourceAdoption = ResponsibilitySource &
   Readonly<{
     sourceNamespace: string
     freezeId: string
@@ -29,7 +29,7 @@ export type ResponsibilitySourceAdoption = ResponsibilitySource &
     recordedAt: number
   }>
 
-export type ResponsibilitySourceCutover = ResponsibilitySource &
+type ResponsibilitySourceCutover = ResponsibilitySource &
   Readonly<{
     sourceNamespace: string
     freezeId: string

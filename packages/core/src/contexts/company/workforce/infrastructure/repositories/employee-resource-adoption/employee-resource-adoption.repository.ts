@@ -23,7 +23,7 @@ import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/valu
 import { z } from "zod"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
-export type EmployeeResourceAdoptionResult = Readonly<{
+type EmployeeResourceAdoptionResult = Readonly<{
   employeeId: string
   organizationRevision: number
   replayed: boolean

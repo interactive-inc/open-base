@@ -23,7 +23,7 @@ type DeliveryRow = Readonly<{
   completed_at: number | null
 }>
 
-export type SystemOutboxSource = Readonly<{
+type SystemOutboxSource = Readonly<{
   topic: string
   sourceContext: string
   sourceKind: string
@@ -31,7 +31,7 @@ export type SystemOutboxSource = Readonly<{
   sourceVersion: string
 }>
 
-export type SystemDeadLetterView = Readonly<{
+type SystemDeadLetterView = Readonly<{
   id: string
   sourceType: "job" | "outbox" | "inbox"
   sourceId: string
@@ -43,7 +43,7 @@ export type SystemDeadLetterView = Readonly<{
   requeuedAt: Date | null
 }>
 
-export type SystemDeadLetterRequeueResult = Readonly<{
+type SystemDeadLetterRequeueResult = Readonly<{
   status: "created" | "replayed"
   jobId: string
 }>
@@ -53,7 +53,7 @@ type DeliveryIdentity = Pick<
   "kind" | "operationKey" | "idempotencyKey" | "payloadDigest" | "handlerKey"
 >
 
-export type SystemDeliveryCreateResult = Readonly<{
+type SystemDeliveryCreateResult = Readonly<{
   status: "created" | "replayed"
   delivery: SystemDeliveryEntity
 }>

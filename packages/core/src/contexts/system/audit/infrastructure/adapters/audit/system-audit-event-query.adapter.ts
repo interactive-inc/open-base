@@ -11,7 +11,7 @@ import { systemAuditEvents } from "@open-base/core/database/schema/system/audit/
 import { and, sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
-export type SystemAuditEventPage = Readonly<{
+type SystemAuditEventPage = Readonly<{
   events: ReadonlyArray<SystemAuditDisclosedEvent>
   total: number
   /** 続きのページに渡す境界。条件に合う行が無ければ null。 */
