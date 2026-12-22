@@ -5,8 +5,8 @@ import {
   type DashboardBusinessMetrics,
 } from "@/api/http/dashboard/dashboard-business-metrics"
 import type { Context } from "@open-base/core/lib/database/execution-context"
-import { countPendingSystemCases } from "@/lib/system/operations/count-pending-system-cases"
-import { listSystemCaseMonthlyCounts } from "@/lib/system/operations/list-system-case-monthly-counts"
+import { CountPendingSystemCasesAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/count-pending-system-cases.adapter"
+import { ListSystemCaseMonthlyCountsAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/list-system-case-monthly-counts.adapter"
 
 /**
  * System・Companyの集計と、業務contextごとのproviderの値を製品dashboard responseへ合成する。
@@ -18,10 +18,12 @@ export async function readDashboard(context: Context, now: string) {
   if (firstMonth === undefined) return new Error("dashboard month window is empty")
   const windowStartDate = new Date(`${firstMonth}-01T00:00:00Z`)
 
+  const pendingCases = new CountPendingSystemCasesAdapter(context)
+  const monthlyCases = new ListSystemCaseMonthlyCountsAdapter(context)
   const [pendingApplicationCount, applicationTrendRows, companySnapshot, providerMetrics] =
     await Promise.all([
-      countPendingSystemCases(context),
-      listSystemCaseMonthlyCounts(context, windowStartDate),
+      pendingCases.countPendingSystemCases(),
+      monthlyCases.listSystemCaseMonthlyCounts(windowStartDate),
       readCompanyCanonicalOrganizationState(context),
       Promise.resolve([] as Partial<DashboardBusinessMetrics>[]),
     ])

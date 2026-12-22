@@ -1,4 +1,4 @@
-import { readCompanyAccountEmployeeLinks } from "@/lib/company/operations/read-company-account-employee-links"
+import { ReadCompanyAccountEmployeeLinks } from "@open-base/core/company/profile/interface/queries/read-company-account-employee-links"
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
@@ -12,7 +12,8 @@ export async function resolveSystemAccountIdsForEmployees(
 ): Promise<ReadonlyArray<AccountId> | Error> {
   if (employeeIds.length === 0) return []
   try {
-    const links = await readCompanyAccountEmployeeLinks(c, { employeeIds })
+    const accountLinks = new ReadCompanyAccountEmployeeLinks(c)
+    const links = await accountLinks.findMany({ employeeIds })
     if (links instanceof Error) return links
     const accountIds: AccountId[] = []
     for (const row of links) {

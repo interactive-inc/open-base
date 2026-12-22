@@ -8,7 +8,7 @@ import { personnelActionInputSchema } from "@open-base/core/company/personnel/li
 import type { Context } from "@open-base/core/lib/database/execution-context"
 import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
 import { UnexpectedError } from "@open-base/core/lib/errors"
-import { readSystemWorkflowReferences } from "@/lib/system/operations/read-system-workflow-references"
+import { ReadSystemWorkflowReferences } from "@open-base/core/system/workflow/interface/queries/read-system-workflow-references"
 
 type Filters = Readonly<{
   targetEmployeeCode?: string
@@ -31,7 +31,8 @@ export class ListPersonnelActionRequests {
       if (rows instanceof Error) {
         return new UnexpectedError("人事変更申請の一覧を取得できません", { cause: rows })
       }
-      const workflows = await readSystemWorkflowReferences(this.c, {
+      const workflowReferences = new ReadSystemWorkflowReferences(this.c)
+      const workflows = await workflowReferences.readSystemWorkflowReferences({
         numbers: rows.map((row) => row.application_id),
         actorAccountId: session.accountId,
         includeAll: session.hasPermission("employee:lifecycle:read:all"),

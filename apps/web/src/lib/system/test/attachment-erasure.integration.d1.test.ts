@@ -22,7 +22,7 @@ import { SystemD1ProposalAdapter } from "@open-base/core/system/workflow/infrast
 import { SystemD1WorkflowAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-workflow.adapter"
 import { systemAttachmentSchema } from "@open-base/core/database/schema/system/attachment/system-attachment"
 import { systemCoreSchema } from "@open-base/core/database/schema/system/identity/system-core"
-import { executeSystemAttachmentErasure } from "@/lib/system/operations/execute-system-attachment-erasure"
+import { ExecuteAttachmentErasureAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/execute-attachment-erasure.adapter"
 import { AttachmentErasureDecisionAuditAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-erasure-decision-audit.adapter"
 import { AttachmentErasureRequestAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-erasure-request.adapter"
 import { createSystemAttachmentTestDatabase } from "@system/test/create-system-attachment-test-database.test-support"
@@ -220,7 +220,7 @@ async function createFixture() {
     if (decided instanceof Error) throw decided
   }
   const execute = async (accountId: string, number: number) =>
-    executeSystemAttachmentErasure(context, {
+    new ExecuteAttachmentErasureAdapter(context).execute({
       authentication: authentication(accountId),
       proposal: await proposal(number),
       executionGuards: [],

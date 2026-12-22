@@ -9,6 +9,7 @@ import { createMcpTestClient } from "@/mcp/tests/support/mcp-test-client"
 export type ToolCase = {
   tool: string
   args: Record<string, unknown>
+  rejectedArgs?: readonly Record<string, unknown>[]
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"
   path: string
   query?: Record<string, string | string[]>
@@ -84,6 +85,11 @@ export function testToolCases(title: string, cases: ReadonlyArray<ToolCase>) {
             ? { ...item.args, output_path: join(directory, `download-${index}`) }
             : item.args
           const before = requests.length
+          for (const invalid of item.rejectedArgs ?? []) {
+            const refused = await client.callTool({ name: item.tool, arguments: invalid })
+            expect(refused.isError, item.tool).toBe(true)
+            expect(requests.length, item.tool).toBe(before)
+          }
           const result = await client.callTool({ name: item.tool, arguments: args })
           expect({ tool: item.tool, isError: result.isError ?? false, result }).toMatchObject({
             tool: item.tool,

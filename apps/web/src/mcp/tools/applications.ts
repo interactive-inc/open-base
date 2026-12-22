@@ -1,10 +1,10 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { destructive, readOnly, registerApiTool, segment, write } from "@/mcp/lib/api-tool"
-import { entityIdSegment } from "@/mcp/lib/entity-id"
+import { positiveIntText } from "@/lib/http/validate-int-param"
 import { intentNote, numericText } from "@/mcp/lib/tool-inputs"
 
-const applicationId = entityIdSegment.describe("Application request number")
+const applicationId = positiveIntText.describe("Application request number")
 const templateCode = z
   .string()
   .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/)
@@ -23,8 +23,52 @@ const templateBody = {
 const decisionNote =
   "Approve and reject are done by a person in the browser; use decision_url for the page."
 
-/** 申請の更新・取下げ・再提出、申請書式と承認経路、承認の委任、経路の修復を扱う。判断はしない。 */
+/** 申請の参照・提出・更新・取下げ・再提出、申請書式と承認経路、承認の委任、経路の修復を扱う。判断はしない。 */
 export function registerApplicationTools(server: McpServer) {
+  registerApiTool(server, {
+    name: "application_templates_list",
+    description: "List application templates that can be submitted and their input schemas.",
+    annotations: readOnly,
+    input: { category: z.string().optional().describe("Filter by template category") },
+    request: ({ category }) => ({ path: "/company/application-templates", query: { category } }),
+  })
+  registerApiTool(server, {
+    name: "application_requests_submit",
+    description: `Submit an application request using the template's input schema. ${intentNote}`,
+    annotations: write,
+    input: { template_code: z.string().describe("Template code to submit against"), payload },
+    request: ({ template_code, payload }) => ({
+      path: "/company/application-requests",
+      method: "POST",
+      json: { template_code, payload },
+    }),
+  })
+  registerApiTool(server, {
+    name: "application_requests_mine",
+    description: "List my own application requests.",
+    annotations: readOnly,
+    input: {
+      status: z.string().optional().describe("Filter by status (e.g. pending, approved, rejected)"),
+    },
+    request: ({ status }) => ({ path: "/company/application-requests", query: { status } }),
+  })
+  registerApiTool(server, {
+    name: "application_requests_inbox",
+    description: `List application requests waiting for my approval. ${decisionNote}`,
+    annotations: readOnly,
+    input: {},
+    request: () => ({ path: "/company/application-requests/inbox" }),
+  })
+  registerApiTool(server, {
+    name: "application_requests_show",
+    description:
+      "Get an application request by number, including its payload and approval history.",
+    annotations: readOnly,
+    input: { application_id: applicationId },
+    request: ({ application_id }) => ({
+      path: `/company/application-requests/${segment(application_id)}`,
+    }),
+  })
   registerApiTool(server, {
     name: "application_requests_admin_list",
     description:
@@ -189,7 +233,7 @@ export function registerApplicationTools(server: McpServer) {
     name: "approval_delegations_revoke",
     description: `Revoke an approval delegation I created. ${intentNote}`,
     annotations: destructive,
-    input: { delegation_id: entityIdSegment.describe("Approval delegation number") },
+    input: { delegation_id: positiveIntText.describe("Approval delegation number") },
     request: ({ delegation_id }) => ({
       path: `/company/approval-delegations/${segment(delegation_id)}`,
       method: "DELETE",

@@ -1,7 +1,7 @@
 import { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
 import type { HonoEnv } from "@/bindings"
 import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
-import { resolveLiveEmployeeAccess } from "@/api/http/employees/resolve-live-employee-access"
+import { ResolveLiveEmployeeAccess } from "@open-base/core/company/workforce/interface/queries/resolve-live-employee-access"
 import { resolveCompanyAccountEmployeeLink } from "@/lib/company/operations/resolve-company-account-employee-link"
 import type { SystemAccountId } from "@open-base/core/company/kernel/lib/workforce-id"
 import { UnauthorizedError } from "@/lib/http/errors"
@@ -32,7 +32,8 @@ export const verifyBearer = createMiddleware<HonoEnv>(async (c, next) => {
   }
   if (account.kind !== "found") throw new UnauthorizedError("account not found")
 
-  const access = await resolveLiveEmployeeAccess(c, account.link.employeeId)
+  const employeeAccess = new ResolveLiveEmployeeAccess(c)
+  const access = await employeeAccess.resolveLiveEmployeeAccess(account.link.employeeId)
   if (access === null || access instanceof Error) {
     throw new UnauthorizedError("employee is unavailable")
   }

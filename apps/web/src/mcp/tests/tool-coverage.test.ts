@@ -46,11 +46,6 @@ import { createMcpTestClient } from "@/mcp/tests/support/mcp-test-client"
 
 /** 個別の試験を持つ既存のツール。 */
 const coveredElsewhere = new Set([
-  "application_templates_list",
-  "application_requests_submit",
-  "application_requests_mine",
-  "application_requests_inbox",
-  "application_requests_show",
   "attachments_upload",
   "foundation_request",
   "review_cycles_list",

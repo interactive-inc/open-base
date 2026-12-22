@@ -10,7 +10,7 @@ import { UnexpectedError } from "@open-base/core/lib/errors"
 import type { ApplicationError } from "@open-base/core/lib/errors"
 import { toManagementDashboardRanges } from "@/api/http/dashboard/management/to-management-dashboard-ranges"
 import type { AppManagementDashboard } from "@/api/http/company/response-schemas"
-import { countPendingSystemCases } from "@/lib/system/operations/count-pending-system-cases"
+import { CountPendingSystemCasesAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/count-pending-system-cases.adapter"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 /**
@@ -35,7 +35,8 @@ export class GetManagementDashboard {
     const employmentRanges = toManagementDashboardRanges(`${businessDate}T00:00:00.000Z`)
 
     try {
-      const pendingApplicationCount = await countPendingSystemCases(this.c)
+      const pendingCases = new CountPendingSystemCasesAdapter(this.c)
+      const pendingApplicationCount = await pendingCases.countPendingSystemCases()
       if (pendingApplicationCount instanceof Error) {
         return new UnexpectedError("failed to aggregate management dashboard", {
           cause: pendingApplicationCount,

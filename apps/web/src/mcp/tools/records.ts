@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
 import { destructive, readOnly, registerApiTool, segment, write } from "@/mcp/lib/api-tool"
-import { entityIdSegment } from "@/mcp/lib/entity-id"
+import { positiveIntText } from "@/lib/http/validate-int-param"
 import { intentNote, outputPath } from "@/mcp/lib/tool-inputs"
 import { preservedRecordSearchSchema } from "@open-base/core/system/record/lib/preservation/record-preservation-input"
 
@@ -36,7 +36,7 @@ export function registerRecordTools(server: McpServer) {
     name: "personal_data_erasure_execute",
     description: `Execute the erasure of an approved erasure request. Cannot be undone. Requires personal_data:erase or system:admin. ${intentNote}`,
     annotations: destructive,
-    input: { application_id: entityIdSegment.describe("Approved erasure request number") },
+    input: { application_id: positiveIntText.describe("Approved erasure request number") },
     request: ({ application_id }) => ({
       path: `/company/personal-data-erasure-requests/${segment(application_id)}/execute`,
       method: "POST",

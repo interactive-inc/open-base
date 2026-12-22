@@ -1,6 +1,6 @@
 import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
 import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
-import { readSystemAuditPageBoundarySchema } from "@/lib/system/operations/read-system-audit-page-boundary-schema"
+import { systemAuditPageBoundarySchema } from "@/lib/system/models/audit-page-boundary"
 import { AuthorizeAuditDisclosure } from "@open-base/core/system/audit/interface/queries/authorize-audit-disclosure"
 import { AuthorizeSystemAuditDisclosure } from "@open-base/core/system/audit/interface/queries/authorize-system-audit-disclosure"
 import { auditReadFailure } from "@/lib/system/audit/audit-read-failure"
@@ -38,7 +38,7 @@ export const GET = systemFactory.createHandlers(
       limit: z.coerce.number().int().min(1).max(100).default(50),
       offset: z.coerce.number().int().min(0).max(10_000).default(0),
       // 最初のページの応答の boundary を続きのページへ渡すと、その後に追記された行で位置がずれない。
-      boundary: readSystemAuditPageBoundarySchema().optional(),
+      boundary: systemAuditPageBoundarySchema.optional(),
     }),
   ),
   async (context) => {

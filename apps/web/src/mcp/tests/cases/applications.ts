@@ -10,6 +10,40 @@ const steps = [{ key: "manager", name: "Manager", approvers: [{ type: "direct_ma
 
 export const applicationCases: ReadonlyArray<ToolCase> = [
   {
+    tool: "application_templates_list",
+    args: { category: "general" },
+    method: "GET",
+    path: "/company/application-templates",
+    query: { category: "general" },
+  },
+  {
+    tool: "application_requests_submit",
+    args: { template_code: "expense", payload: { amount: 1 } },
+    method: "POST",
+    path: "/company/application-requests",
+    body: { template_code: "expense", payload: { amount: 1 } },
+  },
+  {
+    tool: "application_requests_mine",
+    args: { status: "pending" },
+    method: "GET",
+    path: "/company/application-requests",
+    query: { status: "pending" },
+  },
+  {
+    tool: "application_requests_inbox",
+    args: {},
+    method: "GET",
+    path: "/company/application-requests/inbox",
+  },
+  {
+    tool: "application_requests_show",
+    args: { application_id: "12" },
+    rejectedArgs: [{ application_id: "../admin" }, { application_id: "0x10" }],
+    method: "GET",
+    path: "/company/application-requests/12",
+  },
+  {
     tool: "application_requests_admin_list",
     args: { status: "pending", limit: 10 },
     method: "GET",
@@ -120,6 +154,7 @@ export const applicationCases: ReadonlyArray<ToolCase> = [
   {
     tool: "approval_delegations_revoke",
     args: { delegation_id: "5" },
+    rejectedArgs: [{ delegation_id: "1/approve" }, { delegation_id: "0" }],
     method: "DELETE",
     path: "/company/approval-delegations/5",
   },

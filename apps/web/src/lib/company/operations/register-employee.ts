@@ -4,9 +4,9 @@ import { InitialAccountProfileStatementAdapter } from "@open-base/core/company/p
 import { SystemAccountProvisioningAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/identity/system-account-provisioning.adapter"
 import { SystemPasskeyEnrollmentAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-passkey-enrollment.adapter"
 import { readSignInMethod } from "@/api/http/auth/sign-in-method"
-import { hashSystemPassword } from "@/lib/system/operations/hash-system-password"
+import { hashPassword } from "@open-base/core/system/identity/lib/auth/hash-password"
 import { SystemPasswordValue } from "@open-base/core/system/identity/domain/values/auth/system-password.value"
-import { findCompanyRegisteredEmployeeByOperation } from "@/lib/company/operations/find-company-registered-employee-by-operation"
+import { FindRegisteredEmployeeByOperationAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/find-registered-employee-by-operation.adapter"
 import {
   OpenCompanyEmployeeDirectory,
   type CompanyEmployeeDirectory,
@@ -24,10 +24,8 @@ import {
 import { FingerprintPersonnelActionService } from "@open-base/core/company/personnel/domain/services/fingerprint-personnel-action.service"
 import type { PersonnelActionInput } from "@open-base/core/company/personnel/lib/lifecycle-types"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
-import { hasSystemRegisteredEmail } from "@/lib/system/operations/has-system-registered-email"
-import { readSystemAccountRegistration } from "@/lib/system/operations/read-system-account-registration"
-import { openSystemRoleCatalog } from "@/lib/system/operations/open-system-role-catalog"
-import { isCompanyWriteAbortedByGuard as isAbortedByGuard } from "@/lib/company/operations/is-company-write-aborted-by-guard"
+import { OpenRoleDirectory } from "@open-base/core/system/authorization/interface/operations/open-role-directory"
+import { isAbortedByGuard } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/lib/is-aborted-by-guard"
 import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 
 /**
@@ -138,7 +136,8 @@ export class RegisterEmployee {
       return new ValidationError("この方式ではパスワードを使いません", "unexpected_password")
     if (method !== "oidc" && input.oidcSubject !== undefined)
       return new ValidationError("この方式では外部認証の主体を使いません", "unexpected_subject")
-    const roles = await openSystemRoleCatalog(this.c).findMany()
+    const roleDirectory = new OpenRoleDirectory(this.c)
+    const roles = await roleDirectory.findMany()
     if (roles instanceof Error) {
       return new UnexpectedError("System Roleを取得できません", { cause: roles })
     }
@@ -175,7 +174,7 @@ export class RegisterEmployee {
     if (replay !== null) return replay
     const [existingEmployee, existingIdentity] = await Promise.all([
       this.deps.employees.findByCode(input.action.employeeCode),
-      hasSystemRegisteredEmail(this.c, input.email),
+      this.deps.provisioning.hasRegisteredEmail(input.email),
     ])
     if (existingEmployee instanceof Error) {
       return new UnexpectedError("従業員コードを検査できません", { cause: existingEmployee })
@@ -220,7 +219,7 @@ export class RegisterEmployee {
       const pepper = this.c.env.PEPPER_SECRET
       if (pepper === undefined || pepper.length < 16)
         return new UnexpectedError("パスワード認証の設定がありません")
-      passwordHash = await hashSystemPassword(password.toString(), pepper)
+      passwordHash = await hashPassword(password.toString(), pepper)
     }
     const identity =
       method === "passkey"
@@ -341,14 +340,12 @@ export class RegisterEmployee {
     | null
   > {
     try {
-      const registered = await findCompanyRegisteredEmployeeByOperation(
-        this.c,
-        input.idempotencyKey,
-      )
+      const registrations = new FindRegisteredEmployeeByOperationAdapter(this.c)
+      const registered = await registrations.find(input.idempotencyKey)
       if (registered instanceof Error) throw registered
       if (registered === null) return null
       // 再送は登録内容だけで同じ要求かを判断する。招待tokenは再送の応答に含めない。
-      const credential = await readSystemAccountRegistration(this.c, {
+      const credential = await this.deps.provisioning.readRegistration({
         accountId: registered.accountId,
         roleKey: `company:${input.roleKey}`,
         provider: input.provider,

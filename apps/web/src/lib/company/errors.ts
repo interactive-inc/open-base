@@ -211,17 +211,6 @@ export class CompanyInvariantValidationError extends CompanyHTTPException {
   }
 }
 
-export class CompanyRetirementPeriodInvalidError extends CompanyHTTPException {
-  constructor(cause: unknown) {
-    super({
-      status: 400,
-      code: "invalid_retirement_period",
-      detail: "Retirement must leave at least one employed day",
-      cause,
-    })
-  }
-}
-
 export class CompanyIdempotencyKeyRequiredError extends CompanyHTTPException {
   constructor() {
     super({
@@ -364,17 +353,6 @@ export class CompanyRevisionConflictError extends CompanyHTTPException {
       code: "company_revision_conflict",
       detail: "Company revision has changed",
       etag,
-    })
-  }
-}
-
-export class CompanyWriteForbiddenError extends CompanyHTTPException {
-  constructor(cause: unknown) {
-    super({
-      status: 403,
-      code: "company_write_forbidden",
-      detail: "Company write capability is required",
-      cause,
     })
   }
 }

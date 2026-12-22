@@ -71,6 +71,7 @@ export const recordCases: ReadonlyArray<ToolCase> = [
   {
     tool: "personal_data_erasure_execute",
     args: { application_id: "12" },
+    rejectedArgs: [{ application_id: "1e2" }],
     method: "POST",
     path: "/company/personal-data-erasure-requests/12/execute",
   },

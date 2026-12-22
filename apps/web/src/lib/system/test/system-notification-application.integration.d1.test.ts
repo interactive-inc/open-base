@@ -9,9 +9,7 @@ import { NotificationMessageEntity } from "@open-base/core/system/notification/d
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { SystemNotificationRepository } from "@open-base/core/system/notification/infrastructure/repositories/notifications/system-notification.repository"
 import { SystemNotificationPublicationBatch } from "@open-base/core/system/notification/interface/operations/system-notification-publication-batch"
-import { listExistingSystemNotificationPublicationKeys } from "@/lib/system/operations/list-existing-system-notification-publications"
 import { listSystemNotificationRecords } from "@/lib/system/operations/list-system-notification-records"
-import { markSelectedSystemNotificationRecordsRead } from "@/lib/system/operations/mark-selected-system-notification-records-read"
 import { describe, expect, test } from "vitest"
 import { testAccountId, testLiteralId } from "@system/test/system-test-id.test-support"
 
@@ -104,9 +102,9 @@ describe("canonical System Notification Application + D1 repository", () => {
         resourceScope: { type: "care:facility", id: "f1" },
       },
     ])
+    const notifications = new SystemNotificationRepository(createContext(database))
     expect(
-      await markSelectedSystemNotificationRecordsRead({
-        database,
+      await notifications.markSelectedRecordsRead({
         recipientAccountId: owner,
         deliveryIds: ["owner-delivery", "other-delivery"],
         readAt: new Date(2000),
@@ -129,14 +127,13 @@ describe("canonical System Notification Application + D1 repository", () => {
          VALUES ('old-message', 'shift_request', '旧通知', '本文', 'high', 'shift_request:old', 1000)`,
       )
       .run()
-    const found = await listExistingSystemNotificationPublicationKeys({
-      database,
-      publicationKeys: ["shift_request:old", "shift_request:missing"],
-    })
+    const notifications = new SystemNotificationRepository(createContext(database))
+    const found = await notifications.listExistingPublicationKeys([
+      "shift_request:old",
+      "shift_request:missing",
+    ])
     expect(found).toEqual(new Set(["shift_request:old"]))
-    expect(
-      await listExistingSystemNotificationPublicationKeys({ database, publicationKeys: [""] }),
-    ).toBeInstanceOf(Error)
+    expect(await notifications.listExistingPublicationKeys([""])).toBeInstanceOf(Error)
   })
 
   test("公開操作はplainな入力を検証し、業務statementと同じbatchに参加できる", async () => {

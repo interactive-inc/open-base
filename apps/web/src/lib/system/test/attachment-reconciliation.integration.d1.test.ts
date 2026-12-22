@@ -1,6 +1,7 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
+import { AttachmentReconciliationAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-reconciliation.adapter"
 import { describe, expect, test } from "vitest"
 import { ATTACHMENT_RECONCILIATION_LEASE_MILLISECONDS } from "@open-base/core/system/attachment/lib/attachment-reconciliation"
-import { reconcileSystemAttachmentObjects } from "@/lib/system/operations/reconcile-system-attachment-objects"
 import { createSystemAttachmentTestDatabase } from "@system/test/create-system-attachment-test-database.test-support"
 import { SystemAttachmentTestBucket } from "@system/test/system-attachment-test-bucket.test-support"
 import { testAccountId, testDerivedId } from "@system/test/system-test-id.test-support"
@@ -64,11 +65,12 @@ async function createFixture(count: number) {
   }
   await db.batch(statements)
 
+  const reconciliation = new AttachmentReconciliationAdapter(createContext(db))
   const run = (
     limits = { chunkSize: 2, maxChunks: 1 },
     storage: SystemAttachmentTestBucket | R2Bucket = bucket,
   ) =>
-    reconcileSystemAttachmentObjects(
+    reconciliation.run(
       {
         env: { DB: db, ATTACHMENTS: storage as unknown as R2Bucket },
         clock: () => now,
@@ -210,8 +212,9 @@ describe("System attachment reconciliation", () => {
   test("保存先が無い配備と不正な上限では実行を記録しない", async () => {
     const f = await createFixture(1)
 
+    const reconciliation = new AttachmentReconciliationAdapter(createContext(f.db))
     expect(
-      await reconcileSystemAttachmentObjects(
+      await reconciliation.run(
         { env: { DB: f.db }, clock: () => new Date() },
         { chunkSize: 2, maxChunks: 1 },
       ),

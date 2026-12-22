@@ -6,11 +6,10 @@ import {
   UnauthorizedError,
 } from "@/lib/http/errors"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { resolveLiveEmployeeAccess } from "@/api/http/employees/resolve-live-employee-access"
-import { resolveActiveSystemAccountId } from "@/api/http/accounts/resolve-active-system-account-id"
+import { ResolveLiveEmployeeAccess } from "@open-base/core/company/workforce/interface/queries/resolve-live-employee-access"
+import { activeDelegations } from "@/api/http/approval-delegations/active-delegations"
 import { resolveCompanyAccountParticipants } from "@/api/http/accounts/resolve-company-account-participants"
 import { resolveSystemAccountIdsForEmployees } from "@/api/http/accounts/resolve-system-account-ids-for-employees"
-import { createSystemProcedureDelegationRepository } from "@/api/http/approval-delegations/create-system-procedure-delegation-repository"
 import { findEmployeeIdByCode } from "@/api/http/employees/find-employee-id-by-code"
 import { loadSystemProcedure } from "@/api/http/application-templates/lib/system-procedure-route"
 import { factory } from "@/api/http/factory"
@@ -30,9 +29,8 @@ const delegationSchema = z.object({
 export const GET = factory.createHandlers(verifyBearer, async (c) => {
   const session = c.var.session
   if (session === null) throw new UnauthorizedError()
-  const accountId = await resolveActiveSystemAccountId(c, session.accountId)
-  if (accountId instanceof Error) throw new InternalError("failed to resolve canonical actor")
-  const rows = await createSystemProcedureDelegationRepository(c).list(accountId)
+  const delegations = await activeDelegations(c, session.accountId)
+  const rows = await delegations.repository.list(delegations.accountId)
   if (rows instanceof Error) throw new InternalError("failed to list delegations")
   const participants = await resolveCompanyAccountParticipants(
     c,
@@ -69,7 +67,7 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
           ends_at: row.endsAt.toISOString(),
           cancelled_at: row.revokedAt?.toISOString() ?? null,
           created_at: row.createdAt.toISOString(),
-          can_delete: row.delegatorAccountId === accountId && row.revokedAt === null,
+          can_delete: row.delegatorAccountId === delegations.accountId && row.revokedAt === null,
         }
       }),
     },
@@ -96,7 +94,8 @@ export const POST = factory.createHandlers(
     }
     const delegateId = await findEmployeeIdByCode(c, body.delegate_employee_code)
     if (delegateId === null) throw new NotFoundError("active delegate employee not found")
-    const delegateAccess = await resolveLiveEmployeeAccess(c, delegateId)
+    const employeeAccess = new ResolveLiveEmployeeAccess(c)
+    const delegateAccess = await employeeAccess.resolveLiveEmployeeAccess(delegateId)
     if (delegateAccess instanceof ApplicationError) throw toHttpException(delegateAccess)
     if (delegateAccess === null) throw new NotFoundError("active delegate employee not found")
     if (delegateId === session.employeeId) {
@@ -110,10 +109,7 @@ export const POST = factory.createHandlers(
     if (delegateAccountId === undefined) {
       throw new NotFoundError("active delegate employee not found")
     }
-    const delegatorAccountId = await resolveActiveSystemAccountId(c, session.accountId)
-    if (delegatorAccountId instanceof Error) {
-      throw new InternalError("failed to resolve canonical delegation actor")
-    }
+    const delegations = await activeDelegations(c, session.accountId)
     let procedureKey = null
     if (body.template_code !== null) {
       const procedure = await loadSystemProcedure(c, body.template_code)
@@ -121,8 +117,8 @@ export const POST = factory.createHandlers(
       if (procedure === null) throw new NotFoundError("application template not found")
       procedureKey = procedure.key
     }
-    const created = await createSystemProcedureDelegationRepository(c).create({
-      delegatorAccountId,
+    const created = await delegations.repository.create({
+      delegatorAccountId: delegations.accountId,
       delegateAccountId,
       procedureKey,
       startsAt,

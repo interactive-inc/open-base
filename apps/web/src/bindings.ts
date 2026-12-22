@@ -195,11 +195,6 @@ export type Variables = {
   roleKeys?: ReadonlyArray<string>
 }
 
-/** 認証済み主体を読む処理が要求する Context。userId は認証境界で検証済みの AccountId。 */
-export type AuthenticatedAccountContext = Readonly<{
-  var: Readonly<{ userId: AccountId }>
-}>
-
 /** Hono の Env。new Hono<HonoEnv>() / createFactory<HonoEnv>() で使う。 */
 export type HonoEnv = {
   Bindings: Bindings

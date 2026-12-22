@@ -60,7 +60,7 @@ import { OpenSystemWorkflow } from "@open-base/core/system/workflow/interface/op
 import { SystemDecisionTargetValue } from "@open-base/core/system/workflow/domain/values/workflow/system-decision-target.value"
 import { AttachmentErasureError } from "@open-base/core/system/attachment/application/attachments/errors"
 import { AttachmentErasureRequestValue } from "@open-base/core/system/attachment/domain/values/attachments/attachment-erasure-request.value"
-import { executeSystemAttachmentErasure } from "@/lib/system/operations/execute-system-attachment-erasure"
+import { ExecuteAttachmentErasureAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/execute-attachment-erasure.adapter"
 import { AttachmentErasureDecisionAuditAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-erasure-decision-audit.adapter"
 import { AttachmentErasureRequestAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-erasure-request.adapter"
 
@@ -1098,7 +1098,8 @@ export async function executeSystemApplicationErasure(
       AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY
   )
     return new NotFoundError("erasure request not found", "application_not_found")
-  const executed = await executeSystemAttachmentErasure(c, {
+  const erasure = new ExecuteAttachmentErasureAdapter(c)
+  const executed = await erasure.execute({
     authentication,
     proposal,
     executionGuards: [],

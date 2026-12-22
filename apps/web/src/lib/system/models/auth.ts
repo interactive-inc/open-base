@@ -9,18 +9,3 @@ export const zAppMcpGrantResponse = z.object({
 export const zAppAuthAcknowledgement = z.object({
   item: z.object({ ok: z.literal(true) }),
 })
-
-/**
- * ログアウトの応答。switchedTo は残アカウントへ切り替わったときだけ true、
- * 完全ログアウト時は null。
- */
-export const zAppLogoutResponse = z.object({
-  item: z.object({
-    ok: z.literal(true),
-    switchedTo: z.literal(true).nullable(),
-  }),
-})
-
-export const zAppOidcAuthorizationResponse = z.strictObject({
-  redirect_uri: z.url(),
-})

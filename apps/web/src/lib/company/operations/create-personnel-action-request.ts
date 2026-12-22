@@ -2,9 +2,9 @@ import type { CalendarDate } from "@open-base/core/company/kernel/domain/values/
 import { PersonnelActionRequestRecordAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/personnel-action-request-record.adapter"
 import { CompanyRevisionGuardAdapter } from "@open-base/core/company/revision/infrastructure/adapters/core/company-revision-guard.adapter"
 import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
-import { loadCompanyCurrentOrganization } from "@/lib/company/operations/load-company-current-organization"
-import { resolveCompanyOrganizationAuthority } from "@/lib/company/operations/resolve-company-organization-authority"
-import { findCompanyPersonnelActionRequest } from "@/lib/company/operations/find-company-personnel-action-request"
+import { CurrentOrganizationReadModelAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/current-organization-read-model.adapter"
+import { ResolveOrganizationAuthorityAdapter } from "@open-base/core/company/organization/infrastructure/adapters/organization/resolve-organization-authority.adapter"
+import { FindPersonnelActionRequestAdapter } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/find-personnel-action-request.adapter"
 import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
 import { readCompanyOrganizationLifecycleRevision } from "@/lib/company/operations/read-company-organization-lifecycle-revision"
 import { ValidatePersonnelPositionReferenceService } from "@open-base/core/company/personnel/domain/services/validate-personnel-position-reference.service"
@@ -30,7 +30,7 @@ import {
   CompanyConflictError,
 } from "@open-base/core/company/kernel/domain/errors"
 import { GetLifecycleState } from "@/lib/company/operations/employee-lifecycle/get-lifecycle-state"
-import { createCompanySystemAuditEvent } from "@/lib/company/operations/create-company-system-audit-event"
+import { createCompanySystemAuditEvent } from "@open-base/core/company/personnel/infrastructure/adapters/employee-lifecycle/lib/create-company-system-audit-event"
 import { procedureKeySchema } from "@open-base/core/system/workflow/lib/cases/procedure-key"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 import { StartSystemProcedure } from "@open-base/core/system/workflow/application/workflow/start-system-procedure"
@@ -500,7 +500,8 @@ export class CreatePersonnelActionRequest {
   }): Promise<CreatedPersonnelActionRequest | ApplicationError | null> {
     const session = this.c.var.session
     if (session === null) return new ForbiddenError("認証が必要です", "forbidden")
-    const existing = await findCompanyPersonnelActionRequest(this.c, session, {
+    const requests = new FindPersonnelActionRequestAdapter(this.c)
+    const existing = await requests.findPersonnelActionRequest(session, {
       id: input.idempotencyKey,
     })
     if (existing instanceof CompanyConflictError)
@@ -550,7 +551,8 @@ export class CreatePersonnelActionRequest {
     const session = this.c.var.session
     if (session?.hasPermission("employee:lifecycle:read:all")) return true
     if (input.prospective) {
-      const organization = await loadCompanyCurrentOrganization(this.c)
+      const organizations = new CurrentOrganizationReadModelAdapter(this.c)
+      const organization = await organizations.loadCurrentOrganization()
       if (organization instanceof Error) {
         return new UnexpectedError("組織スコープを解決できません", { cause: organization })
       }
@@ -562,8 +564,8 @@ export class CreatePersonnelActionRequest {
     if (input.targetId === null) {
       return new ForbiddenError("対象従業員の人事変更を申請できません", "forbidden")
     }
-    const authority = await resolveCompanyOrganizationAuthority(
-      this.c,
+    const organizationAuthority = new ResolveOrganizationAuthorityAdapter(this.c)
+    const authority = await organizationAuthority.resolveOrganizationAuthority(
       input.requesterId,
       input.targetId,
     )

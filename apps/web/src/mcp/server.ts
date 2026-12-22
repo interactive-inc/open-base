@@ -40,7 +40,6 @@ import { registerResolutionTools } from "@/mcp/tools/resolution"
 import { registerPlanTools } from "@/mcp/tools/plan"
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { z } from "zod"
-import { entityIdSegment } from "@/mcp/lib/entity-id.ts"
 import { apiRequest } from "@/mcp/lib/api-client.ts"
 import { organizationId, stepUpToken } from "@/mcp/lib/tool-inputs.ts"
 
@@ -54,79 +53,6 @@ export function createToolServer(
   })
 
   const server = instrument?.(target) ?? target
-  server.tool(
-    "application_templates_list",
-    "List application templates (request forms) that can be submitted. Each template defines its input schema.",
-    {
-      category: z.string().optional().describe("Filter by template category"),
-    },
-    async (args) => {
-      const data = await apiRequest("/company/application-templates", {
-        query: { category: args.category },
-      })
-
-      return { content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] }
-    },
-  )
-
-  server.tool(
-    "application_requests_submit",
-    "Submit an application request based on a template. The payload must match the template's input schema.",
-    {
-      template_code: z.string().describe("Template code to submit against"),
-      payload: z
-        .record(z.string(), z.unknown())
-        .describe("Form values matching the template's field schema"),
-    },
-    async (args) => {
-      const data = await apiRequest("/company/application-requests", {
-        method: "POST",
-        json: { template_code: args.template_code, payload: args.payload },
-      })
-
-      return { content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] }
-    },
-  )
-
-  server.tool(
-    "application_requests_mine",
-    "List my own application requests.",
-    {
-      status: z.string().optional().describe("Filter by status (e.g. pending, approved, rejected)"),
-    },
-    async (args) => {
-      const data = await apiRequest("/company/application-requests", {
-        query: { status: args.status },
-      })
-
-      return { content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] }
-    },
-  )
-
-  server.tool(
-    "application_requests_inbox",
-    "List application requests waiting for my approval.",
-    {},
-    async () => {
-      const data = await apiRequest("/company/application-requests/inbox")
-
-      return { content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] }
-    },
-  )
-
-  server.tool(
-    "application_requests_show",
-    "Get a single application request by ID, including its payload and approval history.",
-    {
-      application_id: entityIdSegment.describe("The application request ID"),
-    },
-    async (args) => {
-      const data = await apiRequest(`/company/application-requests/${args.application_id}`)
-
-      return { content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] }
-    },
-  )
-
   if (uploadAttachment)
     server.tool(
       "attachments_upload",

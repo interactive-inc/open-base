@@ -12,9 +12,6 @@ export type ManagementDashboardBusinessMetrics = Pick<
   | "goal_done_rates"
 >
 
-/** 各業務の集計へ渡す、対象月の前方一致の条件。 */
-export type ManagementDashboardMetricInput = Readonly<{ monthLike: string }>
-
 export const EMPTY_MANAGEMENT_DASHBOARD_BUSINESS_METRICS: Readonly<ManagementDashboardBusinessMetrics> =
   Object.freeze({
     attendance_record_count: 0,

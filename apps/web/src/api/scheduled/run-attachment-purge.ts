@@ -1,6 +1,6 @@
 import { createContext } from "@open-base/core/lib/database/execution-context"
-import { openSystemAttachmentObjects } from "@/lib/system/operations/open-system-attachment-objects"
-import { openSystemAttachments } from "@/lib/system/operations/open-system-attachments"
+import { AttachmentObjectAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment-object.adapter"
+import { AttachmentAdapter } from "@open-base/core/system/attachment/infrastructure/adapters/attachments/attachment.adapter"
 import { UNLINKED_ATTACHMENT_RETENTION_MILLISECONDS } from "@open-base/core/system/attachment/lib/unlinked-attachment-retention"
 import type { Bindings } from "@/bindings"
 
@@ -28,8 +28,11 @@ export async function runScheduledAttachmentPurge(
   const now = input.clock()
   const threshold = new Date(now.getTime() - UNLINKED_ATTACHMENT_RETENTION_MILLISECONDS)
   const c = createContext(input)
-  const repository = openSystemAttachments(c)
-  const store = openSystemAttachmentObjects(c, { env: { ATTACHMENTS: input.env.ATTACHMENTS } })
+  const repository = new AttachmentAdapter(c)
+  const objects = new AttachmentObjectAdapter(c)
+  const store = objects.forStorage({
+    env: { ATTACHMENTS: input.env.ATTACHMENTS },
+  })
 
   const stale = await repository.listStaleUnlinked(threshold, PURGE_LIMIT, now)
   if (stale instanceof Error) return stale
