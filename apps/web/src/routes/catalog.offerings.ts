@@ -1,23 +1,22 @@
-import { saveOffering } from "@open-base/core/catalog/offering/application/save-offering"
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { RecordOffering } from "@open-base/core/catalog/offering/application/record-offering"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareEmployedActor } from "@/api/http/prepare-employed-actor"
-import { offeringCommandSchema } from "@open-base/core/catalog/offering/domain/offering-command"
+import { offeringInputSchema } from "@open-base/core/catalog/offering/interface/offering-input"
 import { OfferingRepository } from "@open-base/core/catalog/offering/infrastructure/repositories/offering.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-
-const factory = createFactory<HonoEnv>()
 
 // @authorization permission - 在籍と商品・サービス台帳の参照権限を検査する
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", catalogQuerySchema),
   async (c) => {
-    const repository = new OfferingRepository(await prepareEmployedActor(c, "offering:read"))
+    const repository = new OfferingRepository(
+      withRevisionAccess(c, await c.var.requireEmployedActor("offering:read")),
+    )
     const query = c.req.valid("query")
     const data = await repository.list(query)
     return c.json({
@@ -30,13 +29,19 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と商品・サービス台帳の変更権限を検査する
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", offeringCommandSchema),
+  zValidator("json", offeringInputSchema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    const repository = new OfferingRepository(await prepareEmployedActor(c, "offering:write"))
-    const result = await saveOffering(repository, command, key.data)
+    const repository = new OfferingRepository(
+      withRevisionAccess(c, await c.var.requireEmployedActor("offering:write")),
+    )
+    const recordOffering = new RecordOffering(c, { offeringRepository: repository })
+    const result = await recordOffering.execute({
+      ...command,
+      key: key.data,
+    })
     if (typeof result === "string") throw new HTTPException(409, { message: result })
     return c.json(result)
   },

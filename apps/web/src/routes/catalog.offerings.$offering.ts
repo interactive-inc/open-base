@@ -1,15 +1,13 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareEmployedActor } from "@/api/http/prepare-employed-actor"
-import { prepareOfferingUnreferenced } from "@/api/http/prepare-offering-unreferenced"
-import { deleteOffering } from "@open-base/core/catalog/offering/application/delete-offering"
+import { offeringDeletionGuards } from "@/api/http/offering-deletion-guards"
+import { DeleteOffering } from "@open-base/core/catalog/offering/application/delete-offering"
 import { OfferingRepository } from "@open-base/core/catalog/offering/infrastructure/repositories/offering.repository"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ offering: z.uuid().lowercase() })
 const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
@@ -21,14 +19,16 @@ export const DELETE = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", query),
   async (c) => {
-    const actor = await prepareEmployedActor(c, "offering:write")
+    const actor = await c.var.requireEmployedActor("offering:write")
+    const context = withRevisionAccess(c, actor)
     const { offering: id } = c.req.valid("param")
     const { expected_revision } = c.req.valid("query")
-    const result = await deleteOffering(
-      new OfferingRepository(actor),
-      { id, expected_revision },
-      prepareOfferingUnreferenced(actor.db),
-    )
+    const offeringRepository = new OfferingRepository(context)
+    const deleteOffering = new DeleteOffering(context, {
+      offeringRepository,
+      unreferenced: offeringDeletionGuards(context),
+    })
+    const result = await deleteOffering.execute({ id, expected_revision })
     if (result === "offering_unavailable") throw new HTTPException(404, { message: result })
     if (typeof result === "string") throw new HTTPException(409, { message: result })
     return c.json(result)

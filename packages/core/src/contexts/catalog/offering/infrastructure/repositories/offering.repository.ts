@@ -1,24 +1,34 @@
-import { readCatalogSnapshot } from "@open-base/core/lib/d1/read-catalog-snapshot"
+import { offeringChange } from "@open-base/core/catalog/offering/lib/offering-constraints"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { offeringCatalogRevisions } from "@open-base/core/database/schema/catalog/offering/offerings"
-import {
-  offeringCommandSchema,
-  type OfferingCommand,
-} from "@open-base/core/catalog/offering/domain/offering-command"
 import type { OfferingEntity } from "@open-base/core/catalog/offering/domain/entities/offering.entity"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import { deleteCatalogRecord } from "@open-base/core/lib/d1/delete-catalog-record"
-import type { CatalogDeletionCommand } from "@open-base/core/lib/validation/catalog-deletion.schema"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import type { CatalogStorageContext, CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
+import type { RevisionToDelete } from "@open-base/core/lib/validation/revision-to-delete"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: offeringCatalogRevisions, target: "offering" }
 export class OfferingRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  static revisionOf(entity: OfferingEntity) {
+    return {
+      id: entity.id,
+      expected_revision: entity.expectedRevision,
+      name: entity.name,
+      code: entity.code,
+      type: entity.type,
+      status: entity.status,
+      ...(entity.availableFrom === undefined ? {} : { available_from: entity.availableFrom }),
+      ...(entity.availableThrough === undefined
+        ? {}
+        : { available_through: entity.availableThrough }),
+      ...(entity.plans === undefined ? {} : { plans: entity.plans }),
+      ...(entity.reason === undefined ? {} : { reason: entity.reason }),
+    }
+  }
+
+  constructor(private readonly c: Context) {}
 
   list(query: CatalogQuery) {
-    return readCatalogRevisions<OfferingCommand>(
-      this.c,
+    return this.c.var.revisions.read<ReturnType<typeof OfferingRepository.revisionOf>>(
       {
         ...storage,
         predicate: (search) =>
@@ -29,18 +39,26 @@ export class OfferingRepository {
   }
 
   load(id: string, revision: number) {
-    return readCatalogSnapshot(this.c, offeringCatalogRevisions, { id, revision }, (value) =>
-      offeringCommandSchema.parse(value),
+    return this.c.var.revisions.snapshot(offeringCatalogRevisions, { id, revision }, (value) =>
+      offeringChange.parse(value),
     )
   }
   save(entity: OfferingEntity, key: string, references: readonly D1PreparedStatement[]) {
-    return saveCatalogRevision(this.c, storage, { command: entity.command, key, references })
+    return this.c.var.revisions.save(storage, {
+      command: OfferingRepository.revisionOf(entity),
+      key,
+      references,
+    })
   }
   /**
    * 商品・サービスを全ての版ごと消し、消したことを同じバッチで監査に残す。在庫、見積、受注、案件からの参照は
    * `references` で、削除と同じバッチで確かめる。
    */
-  delete(command: CatalogDeletionCommand, references: readonly D1PreparedStatement[]) {
-    return deleteCatalogRecord(this.c, storage, { ...command, references })
+  delete(command: RevisionToDelete, references: readonly D1PreparedStatement[]) {
+    return this.c.var.revisions.delete(storage, {
+      id: command.id,
+      expected_revision: command.expected_revision,
+      references,
+    })
   }
 }

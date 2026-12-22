@@ -1,12 +1,12 @@
 import { z } from "zod"
 
-const name = z.string().trim().min(1).max(200)
-export const offeringCommandSchema = z
+const offeringName = z.string().trim().min(1).max(200)
+export const offeringChange = z
   .strictObject({
     id: z.uuid(),
     expected_revision: z.number().int().min(0).max(2147483646),
-    name,
-    code: name,
+    name: offeringName,
+    code: offeringName,
     type: z.enum(["product", "service"]),
     available_from: z.iso.date().optional(),
     available_through: z.iso.date().optional(),
@@ -14,7 +14,7 @@ export const offeringCommandSchema = z
       .array(
         z.strictObject({
           id: z.uuid(),
-          name,
+          name: offeringName,
           prices: z
             .array(
               z.strictObject({
@@ -52,8 +52,9 @@ export const offeringCommandSchema = z
     reason: z.string().trim().min(1).max(3000).optional(),
   })
   .refine(
-    ({ available_from, available_through }) =>
-      !available_from || !available_through || available_from <= available_through,
+    (item) =>
+      !item.available_from ||
+      !item.available_through ||
+      item.available_from <= item.available_through,
     "invalid availability dates",
   )
-export type OfferingCommand = z.infer<typeof offeringCommandSchema>
