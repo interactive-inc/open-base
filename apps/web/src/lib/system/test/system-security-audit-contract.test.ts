@@ -1,9 +1,8 @@
 import { productionSources, sourceText } from "@tests/sources"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import { describe, expect, test } from "vitest"
 
-const catalogPath =
-  "packages/core/src/contexts/system/audit/domain/catalogs/audit/system-audit-action.catalog.ts"
+const catalogPath = "packages/core/src/contexts/system/audit/lib/events/system-audit-action.ts"
 
 /** 認証・IAMの成功境界に監査を必須とするSystem table。 */
 const securityTables = Object.freeze({
@@ -25,7 +24,8 @@ const callerAuditedStatementBuilders = Object.freeze([
   "packages/core/src/database/statements/system/identity/account-changes.ts",
   // 再設定リンクの失効文。パスワードの変更・再発行・管理者の再設定が、監査の行と同じ batch に入れる。
   "packages/core/src/contexts/system/identity/infrastructure/adapters/auth/invalidate-system-password-reset-challenges.adapter.ts",
-  "apps/web/src/lib/system/operations/prepare-system-password-account-registration.ts",
+  "packages/core/src/contexts/system/authorization/infrastructure/repositories/identity/system-account-invitation.repository.ts",
+  "packages/core/src/contexts/system/identity/infrastructure/repositories/auth/system-invited-account.repository.ts",
 ])
 
 function securitySources(): ReadonlyArray<Readonly<{ path: string; source: string }>> {

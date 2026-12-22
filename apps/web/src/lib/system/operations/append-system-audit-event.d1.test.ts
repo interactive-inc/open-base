@@ -1,11 +1,12 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { describe, expect, test } from "vitest"
 import { SystemAuditEventEntity } from "@open-base/core/system/audit/domain/entities/system-audit-event.entity"
 import { appendSystemAuditEvent } from "@/lib/system/operations/append-system-audit-event"
-import { prepareSystemAuditEventAppend } from "@open-base/core/system/audit/interface/operations/prepare-system-audit-event-append"
+import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
 import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
 
 function auditEvent() {
-  const event = SystemAuditEventEntity.create({
+  const event = SystemAuditEventEntity.create(crypto.randomUUID(), {
     actorAccountId: "7",
     action: "auth.session.logout",
     targetType: "account",
@@ -26,7 +27,7 @@ describe("System audit event operations", () => {
   test("呼び出し側のbatchへ追加するappend文を返す", async () => {
     const { context } = await SystemSessionTestContext.create()
     expect(
-      prepareSystemAuditEventAppend({ database: context.env.DB, event: auditEvent() }),
+      new OpenAuditWriter(createContext(context.env.DB)).prepareAppend(auditEvent()),
     ).toHaveLength(2)
   })
 

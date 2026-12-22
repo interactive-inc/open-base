@@ -1,8 +1,9 @@
 import { openCompanyAuditEvents } from "@/lib/company/operations/open-company-audit-events"
 import type { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
-import type { AuditEventInput } from "@open-base/core/company/audit/domain/definitions/company-audit-event.definition"
-import { createAuditEvent } from "@open-base/core/company/audit/domain/definitions/company-audit-event.definition"
-import type { Context } from "@/bindings"
+import type { AuditEventInput } from "@open-base/core/company/audit/domain/values/company-audit-event.value"
+import { CompanyAuditEventValue } from "@open-base/core/company/audit/domain/values/company-audit-event.value"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { Variables } from "@/bindings"
 import type { CompanyAuditEventFilters as AuditEventFilters } from "@/lib/company/operations/open-company-audit-events"
 import { toHttpException } from "@/lib/http/to-http-exception"
 import { auditUnavailable } from "@/api/http/audit/audit-unavailable"
@@ -18,7 +19,9 @@ type ManagedAuditInput = Omit<AuditEventInput, "actorAccountId" | "actorEmployee
  * 監査イベントを追記し、権限が無い場合は denied を記録したうえで 403 を投げる
  */
 export class AuditTrail {
-  constructor(private readonly c: Context) {
+  constructor(
+    private readonly c: Context & { readonly var: Pick<Variables, "session" | "auditContext"> },
+  ) {
     Object.freeze(this)
   }
 
@@ -129,7 +132,8 @@ export class AuditTrail {
   private async append(input: ManagedAuditInput): Promise<void> {
     try {
       const session = this.sessionOf()
-      const record = createAuditEvent(
+      const record = CompanyAuditEventValue.create(
+        this.c.var.uuid(),
         {
           ...input,
           actorAccountId: session.accountId,

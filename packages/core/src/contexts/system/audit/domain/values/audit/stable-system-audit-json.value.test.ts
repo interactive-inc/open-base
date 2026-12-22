@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest"
 import { SystemAuditJsonError } from "@open-base/core/system/audit/domain/errors"
-import type { SystemAuditJsonValue } from "@open-base/core/system/audit/domain/definitions/audit/system-audit-json-value.definition"
+import type { SystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/system-audit-json-value.value"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 
 function serializeStableSystemAuditJson(

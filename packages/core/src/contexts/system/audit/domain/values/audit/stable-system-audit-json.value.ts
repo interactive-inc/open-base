@@ -52,6 +52,8 @@ type AuditJsonWriter = {
 
 const textEncoder = new TextEncoder()
 
+type Props = Readonly<{ serialized: string }>
+
 /**
  * Converts an audit projection to canonical, redacted JSON for one SQL column.
  * Root null maps to SQL null; nested null remains JSON null.
@@ -371,8 +373,8 @@ export class StableSystemAuditJsonValue {
     StableSystemAuditJsonValue.writeAuditJsonChunk(writer, "}")
   }
 
-  private constructor(serialized: string) {
-    this.#serialized = serialized
+  private constructor(props: Props) {
+    this.#serialized = props.serialized
     Object.freeze(this)
   }
 
@@ -390,7 +392,7 @@ export class StableSystemAuditJsonValue {
 
       const writer: AuditJsonWriter = { byteLength: 0, chunks: [] }
       StableSystemAuditJsonValue.serializeValue(value, state, writer)
-      return new StableSystemAuditJsonValue(writer.chunks.join(""))
+      return new StableSystemAuditJsonValue({ serialized: writer.chunks.join("") })
     } catch (error) {
       return error instanceof SystemAuditJsonError
         ? error

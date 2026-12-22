@@ -1,5 +1,7 @@
 import { z } from "zod"
-import { auditDisclosureFieldSchema } from "@open-base/core/system/audit/domain/schemas/audit/system-audit-disclosure-policy.schema"
+import { auditDisclosureFieldSchema } from "@open-base/core/system/audit/lib/events/system-audit-disclosure-policy"
+
+export type SystemAuditDisclosedEvent = z.output<typeof systemAuditDisclosedEventSchema>
 
 /** 開示条件を適用した読取結果。変更不能な監査事実そのものとは区別する。 */
 export const systemAuditDisclosedEventSchema = z
@@ -22,5 +24,3 @@ export const systemAuditDisclosedEventSchema = z
     redactedFields: z.array(auditDisclosureFieldSchema).readonly(),
   })
   .readonly()
-
-export type SystemAuditDisclosedEvent = z.output<typeof systemAuditDisclosedEventSchema>

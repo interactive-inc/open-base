@@ -1,5 +1,5 @@
-import type { SystemAuditOutcome } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
-import type { auditDisclosurePolicySchema } from "@open-base/core/system/audit/domain/schemas/audit/system-audit-disclosure-policy.schema"
+import type { SystemAuditOutcome } from "@open-base/core/system/audit/lib/events/audit-event"
+import { auditDisclosurePolicySchema } from "@open-base/core/system/audit/lib/events/system-audit-disclosure-policy"
 import type { z } from "zod"
 import { sql } from "drizzle-orm"
 import type { InferSelectModel } from "drizzle-orm"

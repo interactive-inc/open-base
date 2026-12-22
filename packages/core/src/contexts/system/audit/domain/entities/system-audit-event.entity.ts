@@ -4,7 +4,22 @@ import type {
   SystemAuditOutcome,
   SystemAuditEventInput,
   SystemAuditEventProps,
-} from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
+} from "@open-base/core/system/audit/lib/events/audit-event"
+
+type Props<ActorAccountId extends SystemAuditIdentifier> = Readonly<{
+  eventId: string
+  actorAccountId: ActorAccountId | null
+  action: string
+  targetType: string
+  targetId: string | null
+  outcome: SystemAuditOutcome
+  reasonCode: string | null
+  authorizationJson: string | null
+  beforeJson: string | null
+  afterJson: string | null
+  metadataJson: string | null
+  occurredAtEpochMilliseconds: number
+}>
 
 const vocabularyPattern = /^[a-z][a-z0-9_-]*(?:[.:][a-z][a-z0-9_-]*)*$/u
 
@@ -71,7 +86,7 @@ export class SystemAuditEventEntity<
   readonly metadataJson: string | null
   readonly occurredAtEpochMilliseconds: number
 
-  private constructor(props: SystemAuditEventProps<ActorAccountId>) {
+  private constructor(props: Props<ActorAccountId>) {
     this.eventId = props.eventId
     this.actorAccountId = props.actorAccountId
     this.action = props.action
@@ -105,6 +120,7 @@ export class SystemAuditEventEntity<
   }
 
   static create<ActorAccountId extends SystemAuditIdentifier>(
+    eventId: string,
     input: SystemAuditEventInput<ActorAccountId>,
   ): SystemAuditEventEntity<ActorAccountId> | InvalidSystemAuditEventError {
     let occurredAtEpochMilliseconds: number
@@ -116,7 +132,7 @@ export class SystemAuditEventEntity<
 
     return SystemAuditEventEntity.restore({
       ...input,
-      eventId: crypto.randomUUID(),
+      eventId,
       occurredAtEpochMilliseconds,
     })
   }

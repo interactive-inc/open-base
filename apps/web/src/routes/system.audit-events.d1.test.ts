@@ -1,6 +1,8 @@
+import { systemDatabaseMiddleware } from "@system/test/system-database-middleware.test-support"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { testAccountId } from "@system/test/system-test-id.test-support"
 import { SystemAuditEventEntity } from "@open-base/core/system/audit/domain/entities/system-audit-event.entity"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
 import { createSystemSessionApplications } from "@system/test/create-system-session-applications.test-support"
 import { requireIssuedSystemSession } from "@system/test/require-issued-system-session.test-support"
@@ -43,7 +45,7 @@ describe("System Audit HTTP", () => {
       .bind(readerAccountId, occurredAt.getTime())
       .run()
 
-    const seedEvent = SystemAuditEventEntity.create({
+    const seedEvent = SystemAuditEventEntity.create(crypto.randomUUID(), {
       actorAccountId: readerAccountId,
       action: "system.session.issued",
       targetType: "system:session",
@@ -58,7 +60,9 @@ describe("System Audit HTTP", () => {
     })
     expect(seedEvent).not.toBeInstanceOf(Error)
     if (seedEvent instanceof Error) return
-    expect(await new SystemAuditEventRepository(fixture.context).append(seedEvent)).toBeUndefined()
+    expect(
+      await new SystemAuditEventRepository(createContext(fixture.context.env.DB)).append(seedEvent),
+    ).toBeUndefined()
 
     const applications = createSystemSessionApplications({
       context: fixture.context,
@@ -86,6 +90,7 @@ describe("System Audit HTTP", () => {
 
     const app = systemFactory
       .createApp()
+      .use("*", systemDatabaseMiddleware)
       .use("*", async (context, next) => {
         context.set("now", () => now)
         await next()
@@ -167,9 +172,9 @@ describe("System Audit HTTP", () => {
       .bind(readerAccountId, issuedAt.getTime())
       .run()
 
-    const repository = new SystemAuditEventRepository(fixture.context)
+    const repository = new SystemAuditEventRepository(createContext(fixture.context.env.DB))
     const append = async (props: Readonly<{ targetId: string; occurredAt: Date }>) => {
-      const event = SystemAuditEventEntity.create({
+      const event = SystemAuditEventEntity.create(crypto.randomUUID(), {
         actorAccountId: deniedAccountId,
         action: "system.record.updated",
         targetType: "system:record",
@@ -210,6 +215,7 @@ describe("System Audit HTTP", () => {
 
     const app = systemFactory
       .createApp()
+      .use("*", systemDatabaseMiddleware)
       .use("*", async (context, next) => {
         context.set("now", () => requestedAt)
         await next()

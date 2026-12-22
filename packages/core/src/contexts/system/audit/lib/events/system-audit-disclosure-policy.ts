@@ -16,6 +16,7 @@ const fields = z
   .refine((values) => new Set(values).size === values.length)
   .transform((values) => values.toSorted())
   .readonly()
+
 const labels = z
   .array(z.string().trim().min(1).max(100))
   .max(64)

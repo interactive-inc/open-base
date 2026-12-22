@@ -1,8 +1,11 @@
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { prepareSystemAuditDisclosure } from "@/lib/system/operations/prepare-system-audit-disclosure"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import { AuthorizeAuditDisclosure } from "@open-base/core/system/audit/interface/queries/authorize-audit-disclosure"
+import { AuthorizeSystemAuditDisclosure } from "@open-base/core/system/audit/interface/queries/authorize-system-audit-disclosure"
+import { auditReadFailure } from "@/lib/system/audit/audit-read-failure"
 import { systemAuditEventResponseSchema } from "@/lib/system/http/audit-disclosure-response-schemas"
 import {
+  SystemAuditDisclosureHttpError,
   SystemAuditEventNotFoundError,
   SystemAuditUnavailableError,
   SystemForbiddenError,
@@ -10,7 +13,7 @@ import {
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { SystemAuditEventQueryAdapter } from "@open-base/core/system/audit/infrastructure/adapters/audit/system-audit-event-query.adapter"
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
-import { SystemFeaturePermission } from "@open-base/core/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
+import { SystemFeaturePermission } from "@open-base/core/system/authorization/lib/access/system-feature-permission"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { zValidator } from "@hono/zod-validator"
@@ -30,7 +33,7 @@ export const GET = systemFactory.createHandlers(
       throw new SystemAuditUnavailableError()
     }
     const eventId = context.req.valid("param").eventId
-    const auditRepository = new SystemAuditEventRepository({ env: { DB: context.env.DB } })
+    const auditRepository = new SystemAuditEventRepository(context)
     const authorizationJson = StableSystemAuditJsonValue.create({
       required_permission_keys: [SystemFeaturePermission.AUDIT_READ.key],
       purpose: context.req.valid("query").purpose ?? null,
@@ -42,7 +45,7 @@ export const GET = systemFactory.createHandlers(
       !context.var.permissions.has("system:admin") &&
       !context.var.permissions.has(SystemFeaturePermission.AUDIT_READ.key)
     ) {
-      const deniedAudit = createAuditEvent({
+      const deniedAudit = createAuditEvent(context.var.uuid(), {
         actorAccountId: context.var.userId,
         action: SYSTEM_AUDIT_ACTIONS.systemAuditDetail,
         targetType: "system:audit-event",
@@ -64,21 +67,32 @@ export const GET = systemFactory.createHandlers(
       throw new SystemForbiddenError()
     }
 
-    const disclosure = await prepareSystemAuditDisclosure(context, {
+    const disclosureAdapter = new AuthorizeSystemAuditDisclosure(context)
+    const authorizeDisclosure = new AuthorizeAuditDisclosure(
+      context,
+      disclosureAdapter,
+      auditRepository,
+    )
+    const disclosure = await authorizeDisclosure.execute({
+      accountId: context.var.userId,
+      tokenVersion: context.var.accountTokenVersion,
+      sessionFamilyId: context.var.accountSessionFamilyId ?? null,
       permission: SystemFeaturePermission.AUDIT_READ.key,
       purpose: context.req.valid("query").purpose ?? null,
       now,
       action: SYSTEM_AUDIT_ACTIONS.systemAuditDetail,
       targetId: eventId,
     })
-    const event = await new SystemAuditEventQueryAdapter({
-      env: { DB: context.env.DB },
-    }).findById(eventId, disclosure)
+    if (disclosure instanceof Error || typeof disclosure === "string")
+      throw new SystemAuditDisclosureHttpError(auditReadFailure(disclosure))
+
+    const systemAuditEventQueryAdapter = new SystemAuditEventQueryAdapter(context)
+    const event = await systemAuditEventQueryAdapter.findById(eventId, disclosure)
     if (event instanceof Error) {
       throw new SystemAuditUnavailableError()
     }
     const outcome = event === null ? "denied" : "succeeded"
-    const readAudit = createAuditEvent({
+    const readAudit = createAuditEvent(context.var.uuid(), {
       actorAccountId: context.var.userId,
       action: SYSTEM_AUDIT_ACTIONS.systemAuditDetail,
       targetType: "system:audit-event",

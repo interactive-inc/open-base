@@ -1,24 +1,19 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
 import {
   DENIED_AUDIT_WINDOW_MILLISECONDS,
   DENIED_AUDIT_LIMIT_PER_WINDOW,
-} from "@open-base/core/system/audit/domain/definitions/audit/denied-audit-limit.definition"
-
-type PrepareSystemAuditAppendInvariantAdapterContext = D1Database
-type Context = PrepareSystemAuditAppendInvariantAdapterContext
+} from "@open-base/core/system/audit/lib/denied-audit-limit"
 
 /** 保存行の完全一致、または拒否専用の上限による省略をtransaction内で検証する。 */
-export class PrepareSystemAuditAppendInvariantAdapter {
+export class SystemAuditAppendInvariantAdapter {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
 
-  prepareSystemAuditAppendInvariant(
-    record: SystemAuditEventProps,
-    allowLimitedDenial = false,
-  ): D1PreparedStatement {
+  build(record: SystemAuditEventProps, allowLimitedDenial = false): D1PreparedStatement {
     const limitedDenial = allowLimitedDenial
       ? sql`OR (
          NOT EXISTS (SELECT 1 FROM system_audit_events WHERE event_id = ${record.eventId})
@@ -28,7 +23,7 @@ export class PrepareSystemAuditAppendInvariantAdapter {
        )`
       : sql``
     return toD1Statement(
-      this.c,
+      this.c.env.DB,
       sql`SELECT CASE WHEN EXISTS (
          SELECT 1
          FROM system_audit_events

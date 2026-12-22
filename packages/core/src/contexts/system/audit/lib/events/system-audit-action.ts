@@ -1,3 +1,5 @@
+export type SystemAuditAction = (typeof SYSTEM_AUDIT_ACTIONS)[keyof typeof SYSTEM_AUDIT_ACTIONS]
+
 /** Systemが自ら記録する監査actionの唯一の語彙。新しいactionはここへ追加してから使う。 */
 export const SYSTEM_AUDIT_ACTIONS = Object.freeze({
   authPasskeyEnrollmentCompleted: "auth.passkey_enrollment.completed",
@@ -105,8 +107,6 @@ export const SYSTEM_AUDIT_ACTIONS = Object.freeze({
   systemWorkReturn: "system.work.return",
   systemWorkSubmit: "system.work.submit",
 } as const)
-
-export type SystemAuditAction = (typeof SYSTEM_AUDIT_ACTIONS)[keyof typeof SYSTEM_AUDIT_ACTIONS]
 
 /** 監査操作の表示名。操作の追加時は日本語名も必ず定義する。 */
 export const SYSTEM_AUDIT_ACTION_LABELS: Readonly<Record<SystemAuditAction, string>> =

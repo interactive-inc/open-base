@@ -1,3 +1,4 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { SystemAuditEventEntity } from "@open-base/core/system/audit/domain/entities/system-audit-event.entity"
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
@@ -7,7 +8,7 @@ import { describe, expect, test } from "vitest"
 describe("SystemAuditEventRepository", () => {
   test("appends an AccountEntity-scoped event to the standalone System table", async () => {
     const { context, database } = await SystemSessionTestContext.create()
-    const record = SystemAuditEventEntity.create({
+    const record = SystemAuditEventEntity.create(crypto.randomUUID(), {
       actorAccountId: "7",
       action: "auth.session.logout",
       targetType: "account",
@@ -21,7 +22,9 @@ describe("SystemAuditEventRepository", () => {
       occurredAt: new Date("2026-01-01T00:00:00.123Z"),
     })
     if (record instanceof Error) throw record
-    expect(await new SystemAuditEventRepository(context).append(record)).toBeUndefined()
+    expect(
+      await new SystemAuditEventRepository(createContext(context.env.DB)).append(record),
+    ).toBeUndefined()
 
     const stored = await database
       .prepare(`SELECT event_id, actor_account_id, occurred_at
@@ -47,7 +50,7 @@ describe("SystemAuditEventRepository", () => {
 
   test("fails closed when the audit insert is silently ignored", async () => {
     const { context, database } = await SystemSessionTestContext.create()
-    const record = SystemAuditEventEntity.create({
+    const record = SystemAuditEventEntity.create(crypto.randomUUID(), {
       actorAccountId: "7",
       action: "auth.session.logout",
       targetType: "account",
@@ -73,7 +76,9 @@ describe("SystemAuditEventRepository", () => {
     `,
     )
 
-    expect(await new SystemAuditEventRepository(context).append(record)).toBeInstanceOf(Error)
+    expect(
+      await new SystemAuditEventRepository(createContext(context.env.DB)).append(record),
+    ).toBeInstanceOf(Error)
     expect(
       await database
         .prepare("SELECT COUNT(*) AS count FROM system_audit_events WHERE event_id = ?1")

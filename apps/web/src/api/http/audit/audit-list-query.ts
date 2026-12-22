@@ -1,9 +1,9 @@
-import { auditOutcomeSchema } from "@open-base/core/company/audit/domain/definitions/company-audit-record.definition"
+import { CompanyAuditRecordValue } from "@open-base/core/company/audit/domain/values/company-audit-record.value"
 import type { CompanyAuditEventFilters as AuditEventFilters } from "@/lib/company/operations/open-company-audit-events"
 import { parseExactSecond } from "@/api/http/audit/parse-exact-second"
-import { AuditCursor } from "@open-base/core/company/audit/domain/definitions/audit-cursor.definition"
+import { AUDIT_CURSOR_MAX_LENGTH } from "@open-base/core/company/audit/lib/audit-cursor"
 import { ValidationError } from "@open-base/core/lib/errors"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 
 type Props = {
   limit: number
@@ -86,7 +86,8 @@ export class AuditListQuery {
       const targetId = optionalBoundedString(values, "target_id", 512, true)
       if (targetId !== undefined) filters.targetId = targetId
       const outcome = values.get("outcome")
-      if (outcome !== undefined) filters.outcome = auditOutcomeSchema.parse(outcome)
+      if (outcome !== undefined)
+        filters.outcome = CompanyAuditRecordValue.auditOutcomeSchema.parse(outcome)
       const from = values.get("from")
       if (from !== undefined) filters.fromEpoch = parseExactSecond(from)
       const to = values.get("to")
@@ -105,7 +106,7 @@ export class AuditListQuery {
       }
       const limit = rawLimit === undefined ? 50 : Number(rawLimit)
       const cursor = values.get("cursor")
-      if (cursor !== undefined && cursor.length > AuditCursor.MAX_LENGTH) {
+      if (cursor !== undefined && cursor.length > AUDIT_CURSOR_MAX_LENGTH) {
         throw new Error("audit cursor is outside its length bound")
       }
 

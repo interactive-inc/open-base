@@ -1,10 +1,10 @@
-import type { AuditEventDetail } from "@open-base/core/company/audit/domain/definitions/company-audit-event.definition"
+import type { AuditEventDetail } from "@open-base/core/company/audit/domain/values/company-audit-event.value"
 import { PayloadTooLargeError } from "@open-base/core/lib/errors"
 import {
   AUDIT_CSV_HEADER,
   AUDIT_CSV_MAX_BYTES,
-  toAuditCsvRow,
-} from "@open-base/core/company/audit/domain/definitions/to-audit-csv-row.definition"
+  auditCsvRow,
+} from "@open-base/core/company/audit/lib/audit-csv"
 
 const UTF8_ENCODER = new TextEncoder()
 
@@ -14,7 +14,7 @@ export function toAuditCsv(rows: ReadonlyArray<AuditEventDetail>): string {
   let byteLength = UTF8_ENCODER.encode(AUDIT_CSV_HEADER).byteLength
 
   for (const row of rows) {
-    const encoded = toAuditCsvRow(row)
+    const encoded = auditCsvRow(row)
     byteLength += UTF8_ENCODER.encode(encoded).byteLength
     if (byteLength > AUDIT_CSV_MAX_BYTES) {
       throw new PayloadTooLargeError("audit export is too large", "audit_export_too_large")

@@ -1,9 +1,9 @@
-import { auditOutcomeSchema } from "@open-base/core/company/audit/domain/definitions/company-audit-record.definition"
+import { CompanyAuditRecordValue } from "@open-base/core/company/audit/domain/values/company-audit-record.value"
 import type { CompanyAuditEventFilters as AuditEventFilters } from "@/lib/company/operations/open-company-audit-events"
 import { parseExactSecond } from "@/api/http/audit/parse-exact-second"
 import { ValidationError } from "@open-base/core/lib/errors"
 import { z } from "zod"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 
 type Props = { filters: AuditEventFilters }
 
@@ -15,7 +15,7 @@ const exportRangeSchema = z.strictObject({
   action: z.string().min(1).max(200).optional(),
   target_type: z.string().min(1).max(200).optional(),
   target_id: z.string().max(512).optional(),
-  outcome: auditOutcomeSchema.optional(),
+  outcome: CompanyAuditRecordValue.auditOutcomeSchema.optional(),
   from: z.string(),
   to: z.string(),
 })

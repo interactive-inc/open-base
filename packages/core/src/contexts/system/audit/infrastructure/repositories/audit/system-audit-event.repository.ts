@@ -1,15 +1,13 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { SystemAuditEventEntity } from "@open-base/core/system/audit/domain/entities/system-audit-event.entity"
-import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
-import { PrepareSystemAuditAppendInvariantAdapter } from "@open-base/core/system/audit/infrastructure/adapters/audit/prepare-system-audit-append-invariant.adapter"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SystemAuditAppendInvariantAdapter } from "@open-base/core/system/audit/infrastructure/adapters/audit/system-audit-append-invariant.adapter"
 import {
   DENIED_AUDIT_WINDOW_MILLISECONDS,
   DENIED_AUDIT_LIMIT_PER_WINDOW,
-} from "@open-base/core/system/audit/domain/definitions/audit/denied-audit-limit.definition"
-
-type Context = SystemD1Context
+} from "@open-base/core/system/audit/lib/denied-audit-limit"
 
 /** 上位コンテキストを持たないSystem監査イベントのappend専用repository。 */
 export class SystemAuditEventRepository {
@@ -29,12 +27,7 @@ export class SystemAuditEventRepository {
          VALUES (${record.eventId}, ${record.actorAccountId}, ${record.action}, ${record.targetType}, ${record.targetId}, ${record.outcome}, ${record.reasonCode}, ${record.authorizationJson}, ${record.beforeJson}, ${record.afterJson}, ${record.metadataJson}, ${record.occurredAtEpochMilliseconds})`,
     )
 
-    return Object.freeze([
-      insert,
-      new PrepareSystemAuditAppendInvariantAdapter(database).prepareSystemAuditAppendInvariant(
-        record,
-      ),
-    ])
+    return Object.freeze([insert, new SystemAuditAppendInvariantAdapter(this.c).build(record)])
   }
 
   async append(
@@ -85,10 +78,7 @@ export class SystemAuditEventRepository {
       )
       const results = await database.batch([
         insert,
-        new PrepareSystemAuditAppendInvariantAdapter(database).prepareSystemAuditAppendInvariant(
-          record,
-          true,
-        ),
+        new SystemAuditAppendInvariantAdapter(this.c).build(record, true),
       ])
       if (results.length !== 2 || results.some((result) => !result.success))
         return new Error("audit append did not succeed")

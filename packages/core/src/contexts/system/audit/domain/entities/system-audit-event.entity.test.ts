@@ -1,10 +1,10 @@
 import { SystemAuditEventEntity } from "@open-base/core/system/audit/domain/entities/system-audit-event.entity"
-import type { SystemAuditEventInput } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
+import type { SystemAuditEventInput } from "@open-base/core/system/audit/lib/events/audit-event"
 import { describe, expect, test } from "vitest"
 
 describe("SystemAuditEventEntity.create", () => {
   test("creates an immutable storage-independent event for a string AccountEntity ID", () => {
-    const event = SystemAuditEventEntity.create({
+    const event = SystemAuditEventEntity.create(crypto.randomUUID(), {
       actorAccountId: "d5858208-e680-4db8-a05d-8bf4f900c24e",
       action: "auth.session.logout",
       targetType: "account",
@@ -37,7 +37,7 @@ describe("SystemAuditEventEntity.create", () => {
   test.each(["account-7", null])(
     "accepts opaque and anonymous AccountEntity actors: %p",
     (actorAccountId) => {
-      const event = SystemAuditEventEntity.create({
+      const event = SystemAuditEventEntity.create(crypto.randomUUID(), {
         actorAccountId,
         action: "auth.session.logout",
         targetType: "account",
@@ -85,6 +85,6 @@ describe("SystemAuditEventEntity.create", () => {
     } satisfies SystemAuditEventInput
     Object.defineProperty(input, property, { value })
 
-    expect(SystemAuditEventEntity.create(input)).toBeInstanceOf(Error)
+    expect(SystemAuditEventEntity.create(crypto.randomUUID(), input)).toBeInstanceOf(Error)
   })
 })

@@ -2,7 +2,7 @@ import {
   openCompanyAuditEvents,
   type CompanyAuditEvents,
 } from "@/lib/company/operations/open-company-audit-events"
-import type { Context } from "@/bindings"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 
 export type CompanyAuditExportRows = Awaited<ReturnType<CompanyAuditEvents["export"]>>
 

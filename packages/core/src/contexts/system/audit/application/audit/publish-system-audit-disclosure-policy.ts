@@ -1,50 +1,89 @@
-import { SystemAuditDisclosurePolicyEntity } from "@open-base/core/system/audit/domain/entities/system-audit-disclosure-policy.entity"
-import { auditDisclosureCommandSchema } from "@open-base/core/system/audit/domain/schemas/audit/system-audit-disclosure-policy.schema"
-import { SystemAuditDisclosureError } from "@open-base/core/system/audit/domain/errors"
 import type { SystemAuditDisclosurePolicyRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-disclosure-policy.repository"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
+import { SystemAuditDisclosurePolicyEntity } from "@open-base/core/system/audit/domain/entities/system-audit-disclosure-policy.entity"
+import { SystemAuditDisclosureError } from "@open-base/core/system/audit/domain/errors"
 
-type Context = Readonly<{ repository: SystemAuditDisclosurePolicyRepository }>
+type Deps = Readonly<{
+  systemAuditDisclosurePolicyRepository: SystemAuditDisclosurePolicyRepository
+  authorization: Parameters<SystemAuditDisclosurePolicyRepository["withAuthorization"]>[0]
+}>
+
+type Props = Readonly<{
+  scope: string
+  commandId: string
+  expectedRevision: number
+  enabled: boolean
+  allowedFields: readonly string[]
+  allowedTargetTypes: readonly string[] | null
+  allowedPurposes: readonly string[] | null
+  expiresAt: string | null
+  reason: string
+  actorAccountId: string
+
+  now: Date
+}>
 
 /** 開示条件を期待版と再送キーに結び付けて公開する。 */
 export class PublishSystemAuditDisclosurePolicy {
-  constructor(private readonly c: Context) {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
     Object.freeze(this)
   }
 
-  async execute(input: unknown, now: Date) {
-    const command = auditDisclosureCommandSchema.safeParse(input)
-    if (!command.success || !Number.isSafeInteger(now.getTime()) || now.getTime() < 0)
-      return new SystemAuditDisclosureError("invalid")
-    const existing = await this.c.repository.findCommand(command.data.commandId)
+  async execute(props: Props) {
+    const command = SystemAuditDisclosurePolicyEntity.preparePublication(
+      omitKeys(props, ["now"]),
+      props.now,
+    )
+    if (command instanceof Error) return command
+    const existing = await this.deps.systemAuditDisclosurePolicyRepository.findCommand(
+      this.deps.authorization,
+      command.commandId,
+    )
     if (existing instanceof Error) return existing
     if (existing !== null)
-      return existing.matches(command.data)
+      return existing.matches(command)
         ? { policy: existing, replayed: true }
         : new SystemAuditDisclosureError("conflict")
-    const before = await this.c.repository.findCurrent(command.data.scope)
+    const before = await this.deps.systemAuditDisclosurePolicyRepository.findCurrent(
+      this.deps.authorization,
+      command.scope,
+    )
     if (before instanceof Error) return before
-    if ((before?.snapshot.revision ?? 0) !== command.data.expectedRevision) {
-      const raced = await this.c.repository.findCommand(command.data.commandId)
+    if ((before?.revision ?? 0) !== command.expectedRevision) {
+      const raced = await this.deps.systemAuditDisclosurePolicyRepository.findCommand(
+        this.deps.authorization,
+        command.commandId,
+      )
       if (raced instanceof Error) return raced
-      return raced !== null && raced.matches(command.data)
+      return raced !== null && raced.matches(command)
         ? { policy: raced, replayed: true }
         : new SystemAuditDisclosureError("conflict")
     }
-    const { expectedRevision, ...props } = command.data
+    const expectedRevision = command.expectedRevision
+    const policyFields = omitKeys(command, ["expectedRevision"])
     const policy = SystemAuditDisclosurePolicyEntity.create({
-      ...props,
+      ...policyFields,
       revision: expectedRevision + 1,
-      recordedAt: now.toISOString(),
-      auditEventId: crypto.randomUUID(),
+      recordedAt: props.now.toISOString(),
+      auditEventId: this.c.var.uuid(),
     })
     if (policy instanceof Error) return policy
-    const result = await this.c.repository.append(policy, before)
+    const result = await this.deps.systemAuditDisclosurePolicyRepository.append(
+      this.deps.authorization,
+      policy,
+      before,
+    )
     if (result === undefined) return { policy, replayed: false }
     if (result.kind !== "conflict") return result
-    const raced = await this.c.repository.findCommand(command.data.commandId)
+    const raced = await this.deps.systemAuditDisclosurePolicyRepository.findCommand(
+      this.deps.authorization,
+      command.commandId,
+    )
     if (raced instanceof Error) return raced
-    return raced !== null && raced.matches(command.data)
-      ? { policy: raced, replayed: true }
-      : result
+    return raced !== null && raced.matches(command) ? { policy: raced, replayed: true } : result
   }
 }

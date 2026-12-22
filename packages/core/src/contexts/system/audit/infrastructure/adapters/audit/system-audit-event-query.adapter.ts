@@ -1,15 +1,14 @@
-import type { SystemAuditOutcome } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { SystemAuditOutcome } from "@open-base/core/system/audit/lib/events/audit-event"
 import {
-  systemAuditDisclosedEventSchema,
   type SystemAuditDisclosedEvent,
-} from "@open-base/core/system/audit/domain/schemas/audit/system-audit-disclosed-event.schema"
+  systemAuditDisclosedEventSchema,
+} from "@open-base/core/system/audit/lib/events/system-audit-disclosed-event"
 import { SystemAuditPageBoundaryValue } from "@open-base/core/system/audit/domain/values/audit/system-audit-page-boundary.value"
 import { SystemAuditDisclosureSqlAdapter } from "@open-base/core/system/audit/infrastructure/adapters/audit/system-audit-disclosure-sql.adapter"
 import type { PreparedSystemAuditDisclosure } from "@open-base/core/system/audit/interface/ports/audit-disclosure"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 import { systemAuditEvents } from "@open-base/core/database/schema/system/audit/audit"
 import { and, sql, type SQL } from "drizzle-orm"
-import { drizzle } from "drizzle-orm/d1"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
 export type SystemAuditEventPage = Readonly<{
@@ -31,7 +30,6 @@ type ListQuery = Readonly<{
   /** 渡すと、並び順でこの境界より後の行を返さず件数にも含めない。 */
   boundary: SystemAuditPageBoundaryValue | null
 }>
-type Context = SystemD1Context
 
 /**
  * 開示条件を射影・検索・件数に適用し、同じtransactionで資格と設定版を再検査する。
@@ -55,7 +53,7 @@ export class SystemAuditEventQueryAdapter {
       query.offset < 0
     )
       return new Error("invalid audit pagination")
-    const fields = new SystemAuditDisclosureSqlAdapter(disclosure)
+    const fields = new SystemAuditDisclosureSqlAdapter(this.c).forDisclosure(disclosure)
     const conditions = [fields.condition(), additionalCondition]
     if (query.action !== null) conditions.push(sql`action = ${query.action}`)
     if (query.actorAccountId !== null)
@@ -78,7 +76,7 @@ export class SystemAuditEventQueryAdapter {
     eventId: string,
     disclosure: PreparedSystemAuditDisclosure,
   ): Promise<SystemAuditDisclosedEvent | null | Error> {
-    const fields = new SystemAuditDisclosureSqlAdapter(disclosure)
+    const fields = new SystemAuditDisclosureSqlAdapter(this.c).forDisclosure(disclosure)
     const page = await this.read(
       and(fields.condition(), sql`event_id = ${eventId}`),
       1,
@@ -98,8 +96,8 @@ export class SystemAuditEventQueryAdapter {
   ): Promise<SystemAuditEventPage | Error> {
     try {
       const readsNewest = boundary === null && offset > 0
-      const database = drizzle(this.c.env.DB)
-      const fields = new SystemAuditDisclosureSqlAdapter(disclosure)
+      const database = this.c.var.database
+      const fields = new SystemAuditDisclosureSqlAdapter(this.c).forDisclosure(disclosure)
       const select = database
         .select({ snapshot: fields.projection() })
         .from(systemAuditEvents)

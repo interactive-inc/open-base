@@ -1,12 +1,9 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SystemAuditEventQueryAdapter } from "@open-base/core/system/audit/infrastructure/adapters/audit/system-audit-event-query.adapter"
 
-export type SystemAuditEventQueryPort = Pick<SystemAuditEventQueryAdapter, "list">
+export type SystemAuditEventQueryPort = Readonly<{
+  readonly list: SystemAuditEventQueryAdapter["list"]
+}>
 
-export function openSystemAuditEventQuery(
-  ...args: ConstructorParameters<typeof SystemAuditEventQueryAdapter>
-): SystemAuditEventQueryPort {
-  const target = new SystemAuditEventQueryAdapter(...args)
-  return Object.freeze({
-    list: target.list.bind(target),
-  })
-}
+export const OpenSystemAuditEventQuery: new (c: Context) => SystemAuditEventQueryPort =
+  SystemAuditEventQueryAdapter

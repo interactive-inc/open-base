@@ -1,5 +1,5 @@
 import { type SystemAuditDisclosurePolicyEntity } from "@open-base/core/system/audit/domain/entities/system-audit-disclosure-policy.entity"
-import { auditDisclosureFieldSchema } from "@open-base/core/system/audit/domain/schemas/audit/system-audit-disclosure-policy.schema"
+import { auditDisclosureFieldSchema } from "@open-base/core/system/audit/lib/events/system-audit-disclosure-policy"
 import { SystemAuditDisclosureError } from "@open-base/core/system/audit/domain/errors"
 import type { z } from "zod"
 
@@ -31,25 +31,24 @@ export class SystemAuditDisclosureValue {
     let targetTypes: ReadonlyArray<string> | null = null
     const scopes = new Set<string>()
     for (const policy of input.policies) {
-      const rule = policy.snapshot
-      if ((rule.scope !== "*" && rule.scope !== input.accountId) || scopes.has(rule.scope))
+      if ((policy.scope !== "*" && policy.scope !== input.accountId) || scopes.has(policy.scope))
         return new SystemAuditDisclosureError("unavailable")
-      scopes.add(rule.scope)
-      if (Date.parse(rule.recordedAt) > input.at.getTime())
+      scopes.add(policy.scope)
+      if (Date.parse(policy.recordedAt) > input.at.getTime())
         return new SystemAuditDisclosureError("forbidden")
-      if (!rule.enabled) continue
+      if (!policy.enabled) continue
       if (
-        (rule.expiresAt !== null && input.at.getTime() >= Date.parse(rule.expiresAt)) ||
-        (rule.allowedPurposes !== null &&
-          (input.purpose === null || !rule.allowedPurposes.includes(input.purpose)))
+        (policy.expiresAt !== null && input.at.getTime() >= Date.parse(policy.expiresAt)) ||
+        (policy.allowedPurposes !== null &&
+          (input.purpose === null || !policy.allowedPurposes.includes(input.purpose)))
       )
         return new SystemAuditDisclosureError("forbidden")
-      fields = fields.filter((field) => rule.allowedFields.includes(field))
-      if (rule.allowedTargetTypes !== null)
+      fields = fields.filter((field) => policy.allowedFields.includes(field))
+      if (policy.allowedTargetTypes !== null)
         targetTypes =
           targetTypes === null
-            ? rule.allowedTargetTypes
-            : targetTypes.filter((target) => rule.allowedTargetTypes?.includes(target))
+            ? policy.allowedTargetTypes
+            : targetTypes.filter((target) => policy.allowedTargetTypes?.includes(target))
     }
     return new SystemAuditDisclosureValue({ fields, targetTypes })
   }

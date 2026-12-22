@@ -1,7 +1,7 @@
 import { testAccountId } from "@/lib/system/test/system-test-id.test-support"
 import { describe, expect, test } from "vitest"
 import { SystemAuditDisclosurePolicyEntity } from "@open-base/core/system/audit/domain/entities/system-audit-disclosure-policy.entity"
-import { auditDisclosureFieldSchema } from "@open-base/core/system/audit/domain/schemas/audit/system-audit-disclosure-policy.schema"
+import { auditDisclosureFieldSchema } from "@open-base/core/system/audit/lib/events/system-audit-disclosure-policy"
 import { SystemAuditDisclosureValue } from "@open-base/core/system/audit/domain/values/audit/system-audit-disclosure.value"
 import { SystemAuditDisclosureError } from "@open-base/core/system/audit/domain/errors"
 
@@ -143,8 +143,8 @@ describe("System audit disclosure rules", () => {
     const fields = ["metadata_json"]
     const entity = policy({ allowedFields: fields })
     fields.push("actor_account_id")
-    expect(entity.snapshot.allowedFields).toEqual(["metadata_json"])
-    expect(Object.isFrozen(entity.snapshot.allowedFields)).toBe(true)
+    expect(entity.allowedFields).toEqual(["metadata_json"])
+    expect(Object.isFrozen(entity.allowedFields)).toBe(true)
     expect(Object.isFrozen(permitted(evaluate([entity])).fields)).toBe(true)
   })
 

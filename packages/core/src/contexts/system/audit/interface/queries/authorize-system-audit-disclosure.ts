@@ -1,14 +1,12 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { z } from "zod"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 import { SystemAuditDisclosurePolicyEntity } from "@open-base/core/system/audit/domain/entities/system-audit-disclosure-policy.entity"
 import { SystemAuditDisclosureValue } from "@open-base/core/system/audit/domain/values/audit/system-audit-disclosure.value"
 import { SystemAuditDisclosureError } from "@open-base/core/system/audit/domain/errors"
 import { permissionKeySchema } from "@open-base/core/lib/validation/permission-key.schema"
 import type { PreparedSystemAuditDisclosure } from "@open-base/core/system/audit/interface/ports/audit-disclosure"
-
-type Context = SystemD1Context
 
 type AuthorizationInput = Readonly<{
   accountId: string
@@ -18,27 +16,8 @@ type AuthorizationInput = Readonly<{
   sessionFamilyId: string | null
 }>
 
-function authorization(input: AuthorizationInput): SQL {
-  return sql`WITH grants AS (
-  SELECT binding.id, binding.role_id, binding.created_at, binding.revoked_at, role.updated_at, permission.permission_key
-  FROM system_role_bindings binding JOIN system_iam_roles role ON role.id = binding.role_id
-  JOIN system_iam_role_permissions permission ON permission.role_id = role.id
-  WHERE binding.account_id = ${input.accountId} AND binding.resource_type IS NULL AND binding.resource_id IS NULL
-    AND role.resource_type IS NULL AND role.created_at <= ${input.at} AND binding.created_at <= ${input.at}
-    AND (binding.revoked_at IS NULL OR binding.revoked_at > ${input.at})
-  ORDER BY binding.id, permission.permission_key
-)
-SELECT json_object('updatedAt', account.updated_at, 'grants', (SELECT json_group_array(json_object(
-  'id', id, 'role', role_id, 'createdAt', created_at, 'revokedAt', revoked_at, 'updatedAt', updated_at, 'permission', permission_key)) FROM grants)) AS snapshot
-FROM system_accounts account WHERE account.id = ${input.accountId} AND account.status = 'active' AND account.closed_at IS NULL
-  AND account.token_version = ${input.tokenVersion} AND account.created_at <= ${input.at}
-  AND (${input.sessionFamilyId} IS NULL OR EXISTS (SELECT 1 FROM system_sessions session
-    WHERE session.family_id = ${input.sessionFamilyId} AND session.account_id = account.id AND session.revoked_at IS NULL))
-  AND EXISTS (SELECT 1 FROM grants WHERE permission_key IN (${input.permission}, 'system:admin'))`
-}
-
 /** 読取資格と開示条件の同じsnapshotを一覧・件数・最終監査でも要求する。 */
-export class SystemAuditDisclosureReadAdapter {
+export class AuthorizeSystemAuditDisclosure {
   constructor(private readonly c: Context) {
     Object.freeze(this)
   }
@@ -75,7 +54,7 @@ export class SystemAuditDisclosureReadAdapter {
         epoch?: number
         snapshot_json?: string
       }>([
-        toD1Statement(this.c.env.DB, authorization(access)),
+        toD1Statement(this.c.env.DB, AuthorizeSystemAuditDisclosure.authorization(access)),
         toD1Statement(
           this.c.env.DB,
           sql`SELECT count(*) AS epoch FROM system_audit_disclosure_policy_revisions`,
@@ -114,7 +93,7 @@ export class SystemAuditDisclosureReadAdapter {
         assertions: Object.freeze([
           toD1Statement(
             this.c.env.DB,
-            sql`SELECT CASE WHEN EXISTS (SELECT 1 FROM (${authorization(access)}) actor WHERE actor.snapshot = ${actor})
+            sql`SELECT CASE WHEN EXISTS (SELECT 1 FROM (${AuthorizeSystemAuditDisclosure.authorization(access)}) actor WHERE actor.snapshot = ${actor})
           THEN 1 ELSE json_extract('{}', 'system_audit_read_authorization_changed') END AS ok`,
           ),
           toD1Statement(
@@ -127,5 +106,24 @@ export class SystemAuditDisclosureReadAdapter {
     } catch (cause) {
       return new SystemAuditDisclosureError("unavailable", cause)
     }
+  }
+
+  private static authorization(input: AuthorizationInput): SQL {
+    return sql`WITH grants AS (
+  SELECT binding.id, binding.role_id, binding.created_at, binding.revoked_at, role.updated_at, permission.permission_key
+  FROM system_role_bindings binding JOIN system_iam_roles role ON role.id = binding.role_id
+  JOIN system_iam_role_permissions permission ON permission.role_id = role.id
+  WHERE binding.account_id = ${input.accountId} AND binding.resource_type IS NULL AND binding.resource_id IS NULL
+    AND role.resource_type IS NULL AND role.created_at <= ${input.at} AND binding.created_at <= ${input.at}
+    AND (binding.revoked_at IS NULL OR binding.revoked_at > ${input.at})
+  ORDER BY binding.id, permission.permission_key
+)
+SELECT json_object('updatedAt', account.updated_at, 'grants', (SELECT json_group_array(json_object(
+  'id', id, 'role', role_id, 'createdAt', created_at, 'revokedAt', revoked_at, 'updatedAt', updated_at, 'permission', permission_key)) FROM grants)) AS snapshot
+FROM system_accounts account WHERE account.id = ${input.accountId} AND account.status = 'active' AND account.closed_at IS NULL
+  AND account.token_version = ${input.tokenVersion} AND account.created_at <= ${input.at}
+  AND (${input.sessionFamilyId} IS NULL OR EXISTS (SELECT 1 FROM system_sessions session
+    WHERE session.family_id = ${input.sessionFamilyId} AND session.account_id = account.id AND session.revoked_at IS NULL))
+  AND EXISTS (SELECT 1 FROM grants WHERE permission_key IN (${input.permission}, 'system:admin'))`
   }
 }
