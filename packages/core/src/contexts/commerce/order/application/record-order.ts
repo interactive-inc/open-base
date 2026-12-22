@@ -1,18 +1,26 @@
-import type { ReadSystemApprovalEvidence } from "@open-base/core/system/workflow/interface/operations/read-system-approval-evidence"
+import type { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import type { OrderRepository } from "@open-base/core/commerce/order/infrastructure/repositories/order.repository"
 import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
 import { omitKeys, sameJson } from "@open-base/core/lib/object/utils"
 import { OrderEntity } from "@open-base/core/commerce/order/domain/entities/order.entity"
-import type { ApprovalEvidence } from "@open-base/core/commerce/order/domain/services/approval.service"
+import {
+  type ApprovedQuotation,
+  ApprovalService,
+} from "@open-base/core/commerce/order/domain/services/approval.service"
 
 type Deps = Readonly<{
   requireUnallocated: (id: string) => WriteEffect
-  approvalEvidence: ReadSystemApprovalEvidence
+  approval: VerifyApprovedSubmission
+  onApproved: () => void
   readQuotation: (
     id: string,
     revision: number,
   ) => Promise<{
-    current: ApprovalEvidence["current"]
+    current: Readonly<{
+      payload: ApprovedQuotation["payload"]
+      submittedBy: string
+      submittedAt: string
+    }>
     guards: () => readonly WriteEffect[]
   } | null>
   orderRepository: OrderRepository
@@ -55,32 +63,37 @@ export class RecordOrder {
         : "idempotency_key_reused"
     }
     const references: WriteEffect[] = []
-    let evidence: ApprovalEvidence | null = null
+    let approved: ApprovedQuotation | null = null
     if (props.status === "cancelled") {
       references.push(this.deps.requireUnallocated(props.id))
     } else {
       if (!props.procedure) return "order_approval_unavailable"
       const quotation = await this.deps.readQuotation(props.quotation_id, props.quotation_revision)
       if (!quotation) return "order_approval_invalid"
-      const approval = await this.deps.approvalEvidence.execute({
+      const current = quotation.current
+      const procedure = new ApprovalService().procedureFor(
+        props.procedure,
+        current.payload.currency,
+      )
+      if (!procedure) return "order_approval_invalid"
+      const authorization = await this.deps.approval.execute({
         number: props.application_number,
+        author: current.submittedBy,
+        submittedAt: current.submittedAt,
         accountId: props.accountId,
+        procedure,
         at: props.at,
       })
-      if (approval === "approval_unavailable") return "order_approval_unavailable"
-      if (approval === "approval_invalid") return "order_approval_invalid"
-      evidence = {
-        procedure: props.procedure,
-        current: quotation.current,
-        proposal: approval.proposal,
-        decisions: approval.decisions,
-      }
-      references.push(approval.guard, ...quotation.guards())
+      if (authorization === "approval_unavailable") return "order_approval_unavailable"
+      if (authorization === "approval_invalid") return "order_approval_invalid"
+      this.deps.onApproved()
+      approved = { approval: authorization.approval, payload: current.payload }
+      references.push(authorization.guard, ...quotation.guards())
     }
     const order = OrderEntity.change(
       original,
       omitKeys(props, ["key", "accountId", "procedure", "at"]),
-      evidence,
+      approved,
     )
     if (!order) return "invalid_order_transition"
     return this.deps.orderRepository.save(order, props.key, references)

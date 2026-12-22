@@ -1,5 +1,5 @@
 import {
-  type ApprovalEvidence,
+  type ApprovedQuotation,
   ApprovalService,
 } from "@open-base/core/commerce/order/domain/services/approval.service"
 import {
@@ -69,7 +69,7 @@ export class OrderEntity {
   static change(
     previous: OrderSnapshot | null,
     input: OrderCommand,
-    evidence: ApprovalEvidence | null,
+    approved: ApprovedQuotation | null,
   ) {
     const next = new OrderChangeValue(input)
     if (previous === null) {
@@ -86,8 +86,8 @@ export class OrderEntity {
     )
       return null
     const agreement =
-      previous?.agreement ?? (evidence && new ApprovalService().approvedAgreement(next, evidence))
-    if (!agreement || (previous && evidence)) return null
+      previous?.agreement ?? (approved && new ApprovalService().approvedAgreement(next, approved))
+    if (!agreement || (previous && approved)) return null
     const fields: Readonly<OrderSnapshot> = orderSnapshotSchema.parse({
       id: next.id,
       expected_revision: next.expected_revision,

@@ -221,7 +221,11 @@ export const operationRiskCatalog = {
   "POST /commerce/opportunities": { feature: "sales-pipeline", level: "low" },
   "DELETE /commerce/opportunities/:opportunity": { feature: "sales-pipeline", level: "low" },
   "GET /commerce/orders": { feature: "orders", level: "medium" },
-  "POST /commerce/orders": { feature: "orders", level: "medium" },
+  "POST /commerce/orders": {
+    feature: "orders",
+    level: "medium",
+    variants: [{ match: { status: ["confirmed"] }, level: "medium", approval: true }],
+  },
   "GET /commerce/purchases": { feature: "purchasing", level: "medium" },
   "POST /commerce/purchases": {
     feature: "purchasing",

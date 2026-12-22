@@ -36,7 +36,7 @@ export class ReadSubmittedQuotation {
       payload,
       guard,
       submittedBy: row.actor_account_id,
-      submittedAt: new Date(row.recorded_at),
+      submittedAt: row.recorded_at,
     }
   }
 }

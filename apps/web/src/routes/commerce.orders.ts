@@ -1,4 +1,5 @@
-import { ReadSystemApprovalEvidence } from "@open-base/core/system/workflow/interface/operations/read-system-approval-evidence"
+import { requestControls } from "@/lib/http/request-controls"
+import { VerifyApprovedSubmission } from "@open-base/core/system/workflow/interface/operations/verify-approved-submission"
 import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
 import { factory } from "@/api/http/factory"
@@ -49,10 +50,11 @@ export const POST = factory.createHandlers(
     const references = new CommerceReferences(c, actor)
     const context = withRevisionAccess(c, actor)
     const repository = new OrderRepository(context)
-    const approvalEvidence = new ReadSystemApprovalEvidence(context)
+    const approval = new VerifyApprovedSubmission(context)
     const recordOrder = new RecordOrder(context, {
       orderRepository: repository,
-      approvalEvidence,
+      approval,
+      onApproved: () => requestControls.mark(c, "approval"),
       readQuotation: references.readQuotation,
       requireUnallocated: references.requireUnallocated,
     })

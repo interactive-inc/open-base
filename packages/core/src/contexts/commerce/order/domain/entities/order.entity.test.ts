@@ -1,7 +1,12 @@
 import { OrderRepository } from "@open-base/core/commerce/order/infrastructure/repositories/order.repository"
 import { expect, test } from "vitest"
 import { OrderEntity } from "@open-base/core/commerce/order/domain/entities/order.entity"
-import type { ApprovalEvidence } from "@open-base/core/commerce/order/domain/services/approval.service"
+import {
+  type ApprovedQuotation,
+  ApprovalService,
+} from "@open-base/core/commerce/order/domain/services/approval.service"
+import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
+import { submissionEvidence } from "@open-base/core/system/workflow/test/approved-submission.test-support"
 import { type OrderCommand } from "@open-base/core/commerce/order/domain/values/order-change.value"
 
 const command: OrderCommand = {
@@ -42,60 +47,28 @@ const payload = {
   total_minor: 190,
   quotation_terms: JSON.stringify(agreement),
 }
-const decision = {
-  taskKey: "review",
-  round: 2,
-  action: "approve",
-  actorAccountId: "reviewer",
-  representedAccountId: "manager",
+function approvedWith(number: number, body: unknown): ApprovedQuotation {
+  const approval = ApprovedSubmission.verify(submissionEvidence({ number, body }))
+  if (!approval) throw new Error("approval rejected")
+  return { approval, payload }
 }
-const evidence: ApprovalEvidence = {
-  procedure: "review@1:JPY",
-  current: { submittedAt: new Date(1000), submittedBy: "author", payload },
-  proposal: {
-    number: 7,
-    status: "approved",
-    lastTaskOutcome: "approved",
-    createdAt: new Date(2000),
-    createdByAccountId: "author",
-    procedureKey: "review",
-    procedureRevision: 1,
-    bodyJson: JSON.stringify(payload),
-    lastTaskKey: "review",
-    lastTaskRound: 2,
-  },
-  decisions: [decision],
-}
-test("受注には独立した判断者による最終回の承認が必要", () => {
+const evidence = approvedWith(7, payload)
+test("受注には見積の版と申請番号と金額が一致する承認が必要", () => {
   expect(OrderEntity.change(null, command, null)).toBeNull()
-  for (const change of [
-    { round: 1 },
-    { taskKey: "other" },
-    { action: "reject" },
-    { actorAccountId: "author" },
-    { representedAccountId: "author" },
-  ]) {
-    expect(
-      OrderEntity.change(null, command, { ...evidence, decisions: [{ ...decision, ...change }] }),
-    ).toBeNull()
-  }
-})
-test("申請者、時点、版、申請番号、金額の不一致を拒否する", () => {
-  for (const change of [
-    { number: 8 },
-    { createdAt: new Date(0) },
-    { createdByAccountId: "other" },
-    { procedureRevision: 2 },
-    { bodyJson: JSON.stringify({ ...payload, total_minor: 191 }) },
-  ]) {
-    expect(
-      OrderEntity.change(null, command, {
-        ...evidence,
-        proposal: { ...evidence.proposal, ...change },
-      }),
-    ).toBeNull()
-  }
+  expect(OrderEntity.change(null, command, approvedWith(8, payload))).toBeNull()
+  expect(
+    OrderEntity.change(null, command, approvedWith(7, { ...payload, total_minor: 191 })),
+  ).toBeNull()
   expect(OrderEntity.change(null, { ...command, quotation_revision: 3 }, evidence)).toBeNull()
+  expect(
+    OrderEntity.change(null, { ...command, quotation_id: crypto.randomUUID() }, evidence),
+  ).toBeNull()
+})
+test("手続きの設定は見積と同じ通貨のときだけ使う", () => {
+  const service = new ApprovalService()
+  expect(service.procedureFor("review@1:JPY", "JPY")).toBe("review@1")
+  expect(service.procedureFor("review@1:USD", "JPY")).toBeNull()
+  expect(service.procedureFor("review@1", "JPY")).toBeNull()
 })
 test("取消でも合意内容を保持し、同じ受注を再確定できない", () => {
   const order = OrderEntity.change(null, command, evidence)
