@@ -128,10 +128,17 @@ export class OrganizationChangeValue {
    * 種別が空、または写像の無い種別を含む場合は拒否する。
    */
   canBeAppliedBy(actor: CompanyActorValue): boolean {
-    if (!actor.hasCapability("company:write") || this.resourceTypes.length === 0) return false
+    if (!actor.hasCapability("company:write") || this.resourceTypes.length === 0) {
+      return false
+    }
+
     return this.resourceTypes.every((type) => {
       const permissions = OrganizationChangeValue.organizationChangePermissions[type]
-      if (permissions === undefined) return false
+
+      if (permissions === undefined) {
+        return false
+      }
+
       return permissions.some((permission) => actor.hasPermission(permission))
     })
   }

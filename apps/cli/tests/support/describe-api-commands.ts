@@ -51,7 +51,9 @@ export function describeApiCommands(props: Props) {
       })
 
       const index = entry.argv.indexOf("--step-up")
-      if (index === -1) continue
+      if (index === -1) {
+        continue
+      }
 
       test(`${entry.name} は --step-up が無いと送らずに断る`, async () => {
         const run = await runCliInProcess(

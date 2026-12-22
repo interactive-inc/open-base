@@ -10,11 +10,15 @@ export default factory.createHandlers(
   zValidator("json", z.object({ help: z.string().optional() }).passthrough()),
   zValidator("param", z.object({ app_id: z.string().optional() })),
   async (c) => {
-    if (c.req.valid("json").help) return c.text(help)
+    if (c.req.valid("json").help) {
+      return c.text(help)
+    }
 
     const appId = c.req.valid("param").app_id
 
-    if (!appId) throw new UsageError("引数 <id> が必要です")
+    if (!appId) {
+      throw new UsageError("引数 <id> が必要です")
+    }
 
     const client = await createClient()
 

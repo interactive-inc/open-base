@@ -28,9 +28,12 @@ export class AdditionalEmploymentPersistenceAdapter {
     inputs: ReadonlyArray<Employment>,
     expectedOrganizationRevision: number,
   ): Promise<ReadonlyArray<D1PreparedStatement> | Error> {
-    if (new Set(inputs.map((input) => input.employeeId)).size !== inputs.length)
+    if (new Set(inputs.map((input) => input.employeeId)).size !== inputs.length) {
       return new Error("one additional employment per employee is required")
+    }
+
     const statements: D1PreparedStatement[] = []
+
     for (const entry of inputs.entries()) {
       const change = CompanyChangeValue.create({
         commandId: entry[1].operationId,
@@ -55,16 +58,29 @@ export class AdditionalEmploymentPersistenceAdapter {
           },
         ],
       })
-      if (change instanceof Error) return change
+
+      if (change instanceof Error) {
+        return change
+      }
+
       const journal = await new OpenCompanyResourceJournal(this.c).prepare(change)
-      if (journal instanceof Error) return journal
+
+      if (journal instanceof Error) {
+        return journal
+      }
+
       const projection = await new OpenCompanyWorkforceResourceProjection(this.c).prepare(
         change,
         journal.fingerprint,
       )
-      if (projection instanceof Error) return projection
+
+      if (projection instanceof Error) {
+        return projection
+      }
+
       statements.push(...journal.statements, ...projection, journal.commit)
     }
+
     return statements
   }
 }

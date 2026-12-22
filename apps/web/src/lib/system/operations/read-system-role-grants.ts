@@ -13,7 +13,9 @@ export async function readSystemRoleGrants(
   roleId: string,
 ): Promise<SystemRoleGrants | null | Error> {
   const parsed = iamRoleIdSchema.safeParse(roleId)
-  if (!parsed.success) return null
+  if (!parsed.success) {
+    return null
+  }
   try {
     const rows = await toD1Statement(
       database,
@@ -22,14 +24,18 @@ export async function readSystemRoleGrants(
          LEFT JOIN system_iam_role_permissions AS grants ON grants.role_id = roles.id
          WHERE roles.id = ${parsed.data} ORDER BY grants.permission_key`,
     ).all<{ resource_type: string | null; permission_key: string | null }>()
-    if (rows.results.length === 0) return null
+    if (rows.results.length === 0) {
+      return null
+    }
     const resourceType = rows.results[0]?.resource_type ?? null
     if (resourceType !== null && (resourceType.length < 3 || resourceType.length > 100)) {
       return new Error("Invalid System Role scope")
     }
     const permissionKeys: string[] = []
     for (const row of rows.results) {
-      if (row.permission_key === null) continue
+      if (row.permission_key === null) {
+        continue
+      }
       if (row.permission_key.length < 3 || row.permission_key.length > 100) {
         return new Error("Invalid System Role permission")
       }

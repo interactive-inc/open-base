@@ -38,11 +38,17 @@ export const GET = systemFactory.createHandlers(
     const principal = await systemPrincipalRepository.find({
       principalId,
     })
-    if (principal instanceof Error) throw new SystemPrincipalUnavailableError(principal)
-    if (principal === null) throw new SystemPrincipalNotFoundError()
+    if (principal instanceof Error) {
+      throw new SystemPrincipalUnavailableError(principal)
+    }
+    if (principal === null) {
+      throw new SystemPrincipalNotFoundError()
+    }
     const systemMachineCredentialRepository = new SystemMachineCredentialRepository(context)
     const credentials = await systemMachineCredentialRepository.findMany(principalId)
-    if (credentials instanceof Error) throw new SystemPrincipalUnavailableError(credentials)
+    if (credentials instanceof Error) {
+      throw new SystemPrincipalUnavailableError(credentials)
+    }
 
     return context.json({ credentials: credentials.map(systemMachineCredentialResponse) }, 200)
   },
@@ -69,23 +75,35 @@ export const POST = systemFactory.createHandlers(
       throw new SystemForbiddenError()
     }
     const actorAccountId = zAccountId.safeParse(context.var.userId)
-    if (!actorAccountId.success) throw new SystemInvalidSessionError()
+    if (!actorAccountId.success) {
+      throw new SystemInvalidSessionError()
+    }
     const principalId = context.req.valid("param").principalId
     const systemPrincipalRepository = new SystemPrincipalRepository(context)
     const principal = await systemPrincipalRepository.find({
       principalId,
     })
-    if (principal instanceof Error) throw new SystemPrincipalUnavailableError(principal)
-    if (principal === null) throw new SystemPrincipalNotFoundError()
-    if (principal.kind === "human") throw new SystemPrincipalInvalidError()
+    if (principal instanceof Error) {
+      throw new SystemPrincipalUnavailableError(principal)
+    }
+    if (principal === null) {
+      throw new SystemPrincipalNotFoundError()
+    }
+    if (principal.kind === "human") {
+      throw new SystemPrincipalInvalidError()
+    }
 
     const body = context.req.valid("json")
     const expiresAt = body.expires_at === null ? null : new Date(body.expires_at)
     const material = new SystemPrincipalSecretService()
     const rawSecret = material.generateRawSecret()
-    if (rawSecret instanceof Error) throw new SystemPrincipalUnavailableError(rawSecret)
+    if (rawSecret instanceof Error) {
+      throw new SystemPrincipalUnavailableError(rawSecret)
+    }
     const secretHash = await material.hashRawSecret(rawSecret)
-    if (secretHash instanceof Error) throw new SystemPrincipalUnavailableError(secretHash)
+    if (secretHash instanceof Error) {
+      throw new SystemPrincipalUnavailableError(secretHash)
+    }
     const credential = SystemMachineCredentialEntity.create({
       id: crypto.randomUUID(),
       principalId,
@@ -98,9 +116,13 @@ export const POST = systemFactory.createHandlers(
       lastUsedAt: null,
       revokedAt: null,
     })
-    if (credential instanceof Error) throw new SystemPrincipalInvalidError(credential)
+    if (credential instanceof Error) {
+      throw new SystemPrincipalInvalidError(credential)
+    }
     const after = StableSystemAuditJsonValue.create(systemMachineCredentialResponse(credential))
-    if (after === null || after instanceof Error) throw new SystemPrincipalUnavailableError(after)
+    if (after === null || after instanceof Error) {
+      throw new SystemPrincipalUnavailableError(after)
+    }
     const event = createAuditEvent(context.var.uuid(), {
       actorAccountId: context.var.userId,
       action: SYSTEM_AUDIT_ACTIONS.authMachineCredentialCreated,
@@ -114,7 +136,9 @@ export const POST = systemFactory.createHandlers(
       metadataJson: null,
       occurredAt: now,
     })
-    if (event instanceof Error) throw new SystemPrincipalUnavailableError(event)
+    if (event instanceof Error) {
+      throw new SystemPrincipalUnavailableError(event)
+    }
     const systemMachineCredentialRepository = new SystemMachineCredentialRepository(context)
     const auditRepository = new SystemAuditEventRepository(context)
     const auditStatements = auditRepository.prepareAppend(event)
@@ -123,9 +147,15 @@ export const POST = systemFactory.createHandlers(
       credential,
       auditStatements,
     )
-    if (creation instanceof Error) throw new SystemPrincipalUnavailableError(creation)
-    if (creation === "forbidden") throw new SystemForbiddenError()
-    if (creation === "conflict") throw new SystemPrincipalConflictError()
+    if (creation instanceof Error) {
+      throw new SystemPrincipalUnavailableError(creation)
+    }
+    if (creation === "forbidden") {
+      throw new SystemForbiddenError()
+    }
+    if (creation === "conflict") {
+      throw new SystemPrincipalConflictError()
+    }
 
     return context.json(
       { credential: systemMachineCredentialResponse(credential), secret: rawSecret },

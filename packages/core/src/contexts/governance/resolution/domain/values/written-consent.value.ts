@@ -31,6 +31,7 @@ export class WrittenConsentValue {
 
   constructor(props: Props) {
     const value = WrittenConsentValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.written_resolution_id = value.written_resolution_id

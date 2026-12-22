@@ -9,11 +9,14 @@ export async function listSystemRoleSummaries(
   if (
     !/^[a-z][a-z0-9_]*(?::[a-z][a-z0-9_]*)+$/.test(input.resourceType) ||
     input.resourceType.length > 100
-  )
+  ) {
     return new Error("invalid System role resource type")
+  }
 
   const roles = await new SystemRoleCatalogRepository(createContext(input.database)).findMany()
-  if (roles instanceof Error) return roles
+  if (roles instanceof Error) {
+    return roles
+  }
   return Object.freeze(
     roles
       .filter((role) => role.resourceType === input.resourceType)

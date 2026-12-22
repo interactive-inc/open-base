@@ -32,7 +32,9 @@ function apply(
     today: context.today ?? today,
     recipients: context.recipients ?? null,
   })
-  if (result instanceof ApplicationError) throw result
+  if (result instanceof ApplicationError) {
+    throw result
+  }
   return result
 }
 
@@ -210,8 +212,9 @@ test("題名の制御文字と、対象の重複を拒否する", () => {
     { title: "Line\nbreak" },
     { audience: { type: "organization_units", organization_unit_ids: [drafted.id, drafted.id] } },
     { audience: { type: "employees", employee_ids: [] } },
-  ])
+  ]) {
     expect(AnnouncementChangeValue.schema.safeParse({ ...drafted, ...invalid }).success).toBe(false)
+  }
 })
 
 test("理由は省け、取り下げの版に前の版の理由を引き継がない", () => {

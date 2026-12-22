@@ -14,27 +14,41 @@ import {
 export class ResolutionOfficerAdapter {
   constructor(private readonly c: Context) {}
   async freeze(officers: readonly OfficerReference[], on: string) {
-    if (!officers.length) return []
+    if (!officers.length) {
+      return []
+    }
+
     const effectiveOn = CalendarDateValue.restore(on)
     const organizationId = COMPANY_DEFAULT_ORGANIZATION_ID
     const directory = new ReadCompanyOfficers(this.c)
+
     const terms = await directory.execute({
       organizationId,
       officerIds: officers.map((officer) => officer.officer_id),
       effectiveOn,
     })
-    if (terms instanceof Error)
+
+    if (terms instanceof Error) {
       return new UnavailableError("company_officer_unavailable", undefined, { cause: terms })
+    }
+
     const service = new ResolutionReferencesService()
     const failure = service.validateOfficerTerms(officers, terms)
-    if (failure) return failure
+
+    if (failure) {
+      return failure
+    }
+
     const representatives = officers.some((officer) => officer.kind === "director")
       ? await directory.execute({ organizationId, kinds: ["representative-director"], effectiveOn })
       : new Map<string, CompanyOfficer>()
-    if (representatives instanceof Error)
+
+    if (representatives instanceof Error) {
       return new UnavailableError("company_officer_unavailable", undefined, {
         cause: representatives,
       })
+    }
+
     return service.freezeOfficers(officers, terms, representatives)
   }
 }

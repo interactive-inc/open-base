@@ -33,16 +33,33 @@ export class ReadInventoryValuation {
 
   async execute(props: Props) {
     const itemId = props.item_id.toLowerCase()
-    if (props.period_starts_on !== null && props.period_starts_on > props.as_of)
+
+    if (props.period_starts_on !== null && props.period_starts_on > props.as_of) {
       throw new RangeError("the period starts on or before the date")
+    }
+
     const versions = (await this.sources.inventoryItemRepository.readVersions([itemId])).get(itemId)
-    if (!versions?.length) return new NotFoundError("inventory_item_not_found")
+
+    if (!versions?.length) {
+      return new NotFoundError("inventory_item_not_found")
+    }
+
     const item = inventoryLedgerRules.versionOn(versions, props.as_of)
-    if (!item) return new ConflictError("inventory_item_not_effective")
-    if (item.valuation_method === null) return new ConflictError("inventory_valuation_method_unset")
-    if (item.valuation_method === "total_average" && props.period_starts_on === null)
+
+    if (!item) {
+      return new ConflictError("inventory_item_not_effective")
+    }
+
+    if (item.valuation_method === null) {
+      return new ConflictError("inventory_valuation_method_unset")
+    }
+
+    if (item.valuation_method === "total_average" && props.period_starts_on === null) {
       return new ConflictError("inventory_valuation_period_required")
+    }
+
     const entries = await this.sources.inventoryEntryAdapter.readEntries({ item_id: itemId })
+
     const valuation =
       item.valuation_method === "moving_average"
         ? InventoryValuationCalculator.computeMovingAverage(entries, props.as_of)
@@ -51,8 +68,13 @@ export class ReadInventoryValuation {
             ends_on: props.as_of,
             opening_amount_yen: props.opening_amount_yen,
           })
-    if (valuation instanceof ConflictError) return valuation
+
+    if (valuation instanceof ConflictError) {
+      return valuation
+    }
+
     await this.sources.inventoryItemRepository.disclose([{ id: item.id, revision: item.revision }])
+
     return {
       item_id: item.id,
       item_revision: item.revision,

@@ -126,7 +126,9 @@ export class AttachmentAdapter {
   async findManyByIds(
     ids: ReadonlyArray<string>,
   ): Promise<ReadonlyArray<SystemAttachmentRow> | Error> {
-    if (ids.length === 0) return []
+    if (ids.length === 0) {
+      return []
+    }
 
     try {
       return await this.c.var.database
@@ -200,6 +202,7 @@ export class AttachmentAdapter {
           ),
         )
         .returning()
+
       return rows.at(0) ?? null
     } catch (cause) {
       return new SystemAttachmentError(

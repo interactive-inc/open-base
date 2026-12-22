@@ -96,13 +96,17 @@ describe("添付の保管と取り出し", () => {
       now,
     })
 
-    if (stored instanceof Error) throw stored
+    if (stored instanceof Error) {
+      throw stored
+    }
 
     expect(stored.byteSize).toBe(plaintext.byteLength)
 
     const row = await new AttachmentAdapter(context).findById(stored.id)
 
-    if (row instanceof Error || row === null) throw new Error("行が無い")
+    if (row instanceof Error || row === null) {
+      throw new Error("行が無い")
+    }
 
     expect(row.status).toBe("pending")
     expect(row.ownerAccountId).toBe(ownerAccountId)
@@ -114,7 +118,9 @@ describe("添付の保管と取り出し", () => {
 
     const bytes = bucket.storedBytes(`att/${stored.id}`)
 
-    if (bytes === null) throw new Error("本体が無い")
+    if (bytes === null) {
+      throw new Error("本体が無い")
+    }
 
     expect(bytes).not.toEqual(plaintext)
     expect(new TextDecoder().decode(bytes)).not.toContain("領収書")
@@ -230,9 +236,13 @@ test("原記録の本文と不足する来歴を暗号化保存し、空の元�
       ownerAccountId,
       now,
     })
-    if (prepared instanceof Error) throw prepared
+    if (prepared instanceof Error) {
+      throw prepared
+    }
     const row = await new AttachmentAdapter(context).findById(prepared.attachment.id)
-    if (row === null || row instanceof Error) throw new Error("missing prepared attachment")
+    if (row === null || row instanceof Error) {
+      throw new Error("missing prepared attachment")
+    }
     expect(row.status).toBe("pending")
     const recordInput = {
       id: crypto.randomUUID(),
@@ -254,13 +264,17 @@ test("原記録の本文と不足する来歴を暗号化保存し、空の元�
       auditEventId: crypto.randomUUID(),
     }
     const record = PreservedRecordEntity.create(recordInput)
-    if (record instanceof Error) throw record
+    if (record instanceof Error) {
+      throw record
+    }
     const verified = await new VerifyPreservedRecordContentAdapter(context).execute({
       options: context,
       record,
       expectedStatus: "pending",
     })
-    if (verified instanceof Error) throw verified
+    if (verified instanceof Error) {
+      throw verified
+    }
     expect(new TextDecoder().decode(verified.payload.content.toBytes())).toBe(fixture.text)
     for (const mismatch of [
       { ...recordInput, actorAccountId: "5a1002aa-114b-4590-b6a2-708821897ee7" },
@@ -269,7 +283,9 @@ test("原記録の本文と不足する来歴を暗号化保存し、空の元�
       { ...recordInput, source: { ...source, sourceRevision: "invented-revision" } },
     ]) {
       const different = PreservedRecordEntity.create(mismatch)
-      if (different instanceof Error) throw different
+      if (different instanceof Error) {
+        throw different
+      }
       expect(
         await new VerifyPreservedRecordContentAdapter(context).execute({
           options: context,
@@ -279,11 +295,16 @@ test("原記録の本文と不足する来歴を暗号化保存し、空の元�
       ).toBeInstanceOf(Error)
     }
     const ciphertext = await new AttachmentObjectAdapter(context).get(context, row.objectKey)
-    if (ciphertext instanceof Error) throw ciphertext
+    if (ciphertext instanceof Error) {
+      throw ciphertext
+    }
     const registry = AttachmentKekRegistry.fromEnv(context.env.ATTACHMENT_KEKS)
-    if (registry instanceof Error) throw registry
-    if (row.wrappedDek === null || row.wrappedDekIv === null)
+    if (registry instanceof Error) {
+      throw registry
+    }
+    if (row.wrappedDek === null || row.wrappedDekIv === null) {
       throw new Error("prepared content key is unavailable")
+    }
     const decoded = await decryptAttachment(
       ciphertext,
       {
@@ -294,10 +315,14 @@ test("原記録の本文と不足する来歴を暗号化保存し、空の元�
       },
       registry.current(),
     )
-    if (decoded instanceof Error) throw decoded
+    if (decoded instanceof Error) {
+      throw decoded
+    }
     expect(new TextDecoder().decode(ciphertext)).not.toContain("source-tenant-1")
     const restored = await PreservedRecordPayloadValue.restore(decoded, prepared.source, "binary")
-    if (restored instanceof Error) throw restored
+    if (restored instanceof Error) {
+      throw restored
+    }
     expect(new TextDecoder().decode(restored.content.toBytes())).toBe(fixture.text)
     expect(new TextDecoder().decode(decoded.subarray(0, 4))).toBe("RCP2")
     expect(restored.source.fields()).toEqual(source)
@@ -348,7 +373,9 @@ test("encrypted original is verified before atomic finalization and failed sourc
     )
     const captureBytes = await (async () => {
       const bytes = new TextEncoder().encode("abc")
-      if (scenario !== "allowed-attachment") return bytes
+      if (scenario !== "allowed-attachment") {
+        return bytes
+      }
       const attachment = await AttachmentRecordContentValue.create(
         {
           id: "source-1",
@@ -362,9 +389,13 @@ test("encrypted original is verified before atomic finalization and failed sourc
         },
         bytes,
       )
-      if (attachment instanceof Error) throw attachment
+      if (attachment instanceof Error) {
+        throw attachment
+      }
       const encoded = attachment.toBytes()
-      if (encoded instanceof Error) throw encoded
+      if (encoded instanceof Error) {
+        throw encoded
+      }
       return encoded
     })()
     const captureDigest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", captureBytes))]
@@ -389,9 +420,13 @@ test("encrypted original is verified before atomic finalization and failed sourc
       ownerAccountId,
       now,
     })
-    if (prepared instanceof Error) throw prepared
+    if (prepared instanceof Error) {
+      throw prepared
+    }
     const row = await new AttachmentAdapter(context).findById(prepared.attachment.id)
-    if (row instanceof Error || row === null) throw new Error("missing pending attachment")
+    if (row instanceof Error || row === null) {
+      throw new Error("missing pending attachment")
+    }
     const record = PreservedRecordEntity.create({
       id: crypto.randomUUID(),
       source: prepared.source.fields(),
@@ -411,7 +446,9 @@ test("encrypted original is verified before atomic finalization and failed sourc
       reason: "Preserve original",
       auditEventId: crypto.randomUUID(),
     })
-    if (record instanceof Error) throw record
+    if (record instanceof Error) {
+      throw record
+    }
     const disclosure = PreservedRecordDisclosurePolicyEntity.create({
       id: record.disclosurePolicyId,
       revision: 1,
@@ -445,7 +482,9 @@ test("encrypted original is verified before atomic finalization and failed sourc
         },
       ],
     })
-    if (disclosure instanceof Error) throw disclosure
+    if (disclosure instanceof Error) {
+      throw disclosure
+    }
     const preservation = AttachmentPreservationEntity.create({
       id: record.preservationId,
       attachmentId: row.id,
@@ -459,13 +498,16 @@ test("encrypted original is verified before atomic finalization and failed sourc
       revision: 1,
       release: null,
     })
-    if (preservation instanceof Error) throw preservation
+    if (preservation instanceof Error) {
+      throw preservation
+    }
     for (const schema of [
       "system-decision-policy",
       "system-procedure-delegation",
       "system-human-decision",
-    ])
+    ]) {
       await execSql(context.env.DB, readSchemaSql(`${schema}.sql`))
+    }
     for (const accountId of [ownerAccountId, "95968d87-d176-408a-95b6-f974400b253b"]) {
       await context.env.DB.prepare(
         "INSERT INTO system_accounts(id,status,created_at,updated_at) VALUES (?1,'active',0,0)",
@@ -506,7 +548,9 @@ test("encrypted original is verified before atomic finalization and failed sourc
       preservationId: preservation.id,
       disclosurePolicyId: disclosure.id,
     })
-    if (proposal instanceof Error) throw proposal
+    if (proposal instanceof Error) {
+      throw proposal
+    }
     const later = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000)
     const threshold = new Date(later.getTime() - 24 * 60 * 60 * 1000)
     const beforeSubmission = await new AttachmentAdapter(context).listStaleUnlinked(
@@ -514,14 +558,18 @@ test("encrypted original is verified before atomic finalization and failed sourc
       100,
       later,
     )
-    if (beforeSubmission instanceof Error) throw beforeSubmission
+    if (beforeSubmission instanceof Error) {
+      throw beforeSubmission
+    }
     expect(beforeSubmission.map((attachment) => attachment.id)).toContain(row.id)
     const verifiedForSubmission = await new VerifyPreservedRecordContentAdapter(context).execute({
       options: context,
       record,
       expectedStatus: "pending",
     })
-    if (verifiedForSubmission instanceof Error) throw verifiedForSubmission
+    if (verifiedForSubmission instanceof Error) {
+      throw verifiedForSubmission
+    }
     const submissionGuard = new RequireAttachmentContent(context).prepare(
       verifiedForSubmission.attachment,
       now,
@@ -533,8 +581,9 @@ test("encrypted original is verified before atomic finalization and failed sourc
         threshold,
         later,
       )
-      if (claimed instanceof Error || claimed === null)
+      if (claimed instanceof Error || claimed === null) {
         throw new Error("purge did not claim pending attachment")
+      }
       expect(claimed.status).toBe("erased")
     }
     const writer = new SystemD1WorkflowAdapter(context).withGuards({
@@ -596,10 +645,14 @@ test("encrypted original is verified before atomic finalization and failed sourc
       ).toBe(0)
       continue
     }
-    if (started instanceof Error) throw started
+    if (started instanceof Error) {
+      throw started
+    }
     expect(started.proposal.digest).toBe(proposal.digest.toString())
     const stale = await new AttachmentAdapter(context).listStaleUnlinked(threshold, 100, later)
-    if (stale instanceof Error) throw stale
+    if (stale instanceof Error) {
+      throw stale
+    }
     expect(stale.map((attachment) => attachment.id)).not.toContain(row.id)
     expect(
       await new AttachmentAdapter(context).claimUnlinkedPurge(row.id, threshold, later),
@@ -621,7 +674,9 @@ test("encrypted original is verified before atomic finalization and failed sourc
       caseId: started.workflowCase.id,
       executedAt: now,
     })
-    if (executionEvidence instanceof Error) throw executionEvidence
+    if (executionEvidence instanceof Error) {
+      throw executionEvidence
+    }
     expect(executionEvidence.attestations).toHaveLength(1)
     const authorization = ExecutionAuthorizationEntity.create({
       id: crypto.randomUUID(),
@@ -633,7 +688,9 @@ test("encrypted original is verified before atomic finalization and failed sourc
       expiresAt: new Date(now.getTime() + 3600000),
       usedAt: null,
     })
-    if (authorization instanceof Error) throw authorization
+    if (authorization instanceof Error) {
+      throw authorization
+    }
     await execSql(
       context.env.DB,
       "INSERT INTO system_iam_roles(id,key,kind,name,created_at,updated_at) VALUES ('2c36a869-fdde-4a95-833c-90b9186dc1ab','record:preserver','custom','Preserver',0,0); INSERT INTO system_iam_role_permissions (role_id, permission_key) VALUES ('2c36a869-fdde-4a95-833c-90b9186dc1ab','system:record:preserve')",
@@ -657,10 +714,13 @@ test("encrypted original is verified before atomic finalization and failed sourc
       },
       at: now,
     })
-    if (technical === null || technical instanceof Error)
+    if (technical === null || technical instanceof Error) {
       throw new Error("missing preservation permission")
+    }
     const technicalGuards = technical.assertions(now)
-    if (technicalGuards instanceof Error) throw technicalGuards
+    if (technicalGuards instanceof Error) {
+      throw technicalGuards
+    }
     const application = new FinalizePreservedRecord(context, {
       ...context,
       persistence: new FinalizePreservedRecordPersistenceAdapter(context).withAuthorization({
@@ -682,19 +742,22 @@ test("encrypted original is verified before atomic finalization and failed sourc
     const read = vi.spyOn(bucket, "get").mockImplementation(async (key) => {
       reads.push(key)
       const object = await getObject(key)
-      if (scenario === "revoked-during-read")
+      if (scenario === "revoked-during-read") {
         await execSql(context.env.DB, "UPDATE test_source_authority SET allowed = 0")
-      if (scenario === "permission-revoked-during-read")
+      }
+      if (scenario === "permission-revoked-during-read") {
         await execSql(
           context.env.DB,
           "DELETE FROM system_iam_role_permissions WHERE role_id = '2c36a869-fdde-4a95-833c-90b9186dc1ab'",
         )
-      if (scenario === "reviewer-suspended-during-read")
+      }
+      if (scenario === "reviewer-suspended-during-read") {
         await context.env.DB.prepare(
           "UPDATE system_accounts SET status = 'suspended', token_version = token_version + 1, updated_at = ?1 WHERE id = '95968d87-d176-408a-95b6-f974400b253b' AND status = 'active'",
         )
           .bind(now.getTime())
           .run()
+      }
       return object
     })
     const attempts = await Promise.all([
@@ -702,26 +765,37 @@ test("encrypted original is verified before atomic finalization and failed sourc
       application.execute({ record, disclosure, preservation }),
     ])
     read.mockRestore()
-    if (scenario === "denied") expect(reads).toHaveLength(0)
-    else expect(reads.length).toBeGreaterThan(0)
-    for (const completed of attempts) expect(completed instanceof Error).toBe(!allowed)
+    if (scenario === "denied") {
+      expect(reads).toHaveLength(0)
+    } else {
+      expect(reads.length).toBeGreaterThan(0)
+    }
+    for (const completed of attempts) {
+      expect(completed instanceof Error).toBe(!allowed)
+    }
     if (allowed) {
       expect(await application.execute({ record, disclosure, preservation })).toEqual(record)
       const approvedIntent = await RecordPreservationProposalValue.restore(started.proposal.body)
-      if (approvedIntent instanceof Error) throw approvedIntent
+      if (approvedIntent instanceof Error) {
+        throw approvedIntent
+      }
       const replay = approvedIntent.toFinalization({
         uuid: () => crypto.randomUUID(),
         actorAccountId: ownerAccountId,
         at: new Date(now.getTime() + 1000),
       })
-      if (replay instanceof Error) throw replay
+      if (replay instanceof Error) {
+        throw replay
+      }
       expect(await application.execute(replay)).toEqual(record)
 
       const changedPolicy = PreservedRecordDisclosurePolicyEntity.create({
         ...disclosurePolicyFields(disclosure),
         reason: "Changed disclosure intent",
       })
-      if (changedPolicy instanceof Error) throw changedPolicy
+      if (changedPolicy instanceof Error) {
+        throw changedPolicy
+      }
       expect(
         await application.execute({ record, disclosure: changedPolicy, preservation }),
       ).toBeInstanceOf(Error)
@@ -729,7 +803,9 @@ test("encrypted original is verified before atomic finalization and failed sourc
         ...attachmentPreservationFields(preservation),
         reason: "Changed retention intent",
       })
-      if (changedHold instanceof Error) throw changedHold
+      if (changedHold instanceof Error) {
+        throw changedHold
+      }
       expect(
         await application.execute({ record, disclosure, preservation: changedHold }),
       ).toBeInstanceOf(Error)
@@ -762,7 +838,9 @@ test("encrypted original is verified before atomic finalization and failed sourc
       expect(await reader.execute({ ...request, action: "export" })).toBeInstanceOf(Error)
       expect(await reader.execute({ ...request, purpose: "other" })).toBeInstanceOf(Error)
       const original = await reader.execute(request)
-      if (original instanceof Error) throw original
+      if (original instanceof Error) {
+        throw original
+      }
       expect(original.content).toEqual(captureBytes)
       expect(original.source.sourceRecordedAt).toBeNull()
       const exporterId = "8c7435a1-1641-435b-90f2-a437ade56f20"
@@ -790,7 +868,9 @@ test("encrypted original is verified before atomic finalization and failed sourc
         action: "export",
         purpose: "archive",
       })
-      if (exported instanceof Error) throw exported
+      if (exported instanceof Error) {
+        throw exported
+      }
       expect(exported.content).toEqual(captureBytes)
       await execSql(
         context.env.DB,
@@ -802,7 +882,9 @@ test("encrypted original is verified before atomic finalization and failed sourc
         tokenVersion: 0,
         now,
       })
-      if (token instanceof Error) throw token
+      if (token instanceof Error) {
+        throw token
+      }
       const http = systemFactory
         .createApp()
         .use("*", systemDatabaseMiddleware)
@@ -812,8 +894,9 @@ test("encrypted original is verified before atomic finalization and failed sourc
         })
         .get("/system/preserved-records/:recordId/content", ...RECORD_CONTENT)
         .onError((error, c) => {
-          if (error instanceof SystemHTTPException)
+          if (error instanceof SystemHTTPException) {
             return c.json({ error: error.code }, error.status)
+          }
           return c.json({ error: "unexpected" }, 500)
         })
       const endpoint = `/system/preserved-records/${record.id}/content?action=read&purpose=review`
@@ -890,11 +973,12 @@ test("encrypted original is verified before atomic finalization and failed sourc
       for (const kind of ["agent", "service", "connector"]) {
         const accountId = testAccountId(`reader-${kind}`)
         const credentialId = testDerivedId("credential", kind)
-        if (kind === "connector")
+        if (kind === "connector") {
           await execSql(
             context.env.DB,
             "INSERT INTO system_connectors(id,key,name,direction,transport,status,revision,created_at,updated_at) VALUES ('6f1c2a0e-5b7d-4c3a-9e21-8a4d0b6c7e15','record-connector','Record connector','bidirectional','api','active',1,100,100)",
           )
+        }
         await context.env.DB.prepare(
           "INSERT INTO system_accounts(id,status,token_version,created_at,updated_at) VALUES (?1,'active',0,100,100)",
         )
@@ -931,7 +1015,9 @@ test("encrypted original is verified before atomic finalization and failed sourc
           machineCredentialId: credentialId,
           now,
         })
-        if (machineToken instanceof Error) throw machineToken
+        if (machineToken instanceof Error) {
+          throw machineToken
+        }
         const machineHeaders = { authorization: `Bearer ${machineToken}` }
         const machineResponse = await http.request(
           endpoint,
@@ -963,7 +1049,9 @@ test("encrypted original is verified before atomic finalization and failed sourc
         tokenVersion: 0,
         now,
       })
-      if (exportToken instanceof Error) throw exportToken
+      if (exportToken instanceof Error) {
+        throw exportToken
+      }
       const exportResponse = await http.request(
         `/system/preserved-records/${record.id}/content?action=export&purpose=archive&format=package`,
         { headers: { authorization: `Bearer ${exportToken}` } },
@@ -976,7 +1064,9 @@ test("encrypted original is verified before atomic finalization and failed sourc
       expect(exportResponse.headers.get("cache-control")).toBe("no-store")
       const packageBytes = new Uint8Array(await exportResponse.arrayBuffer())
       const restoredPackage = await PreservedRecordPayloadValue.restore(packageBytes, record.source)
-      if (restoredPackage instanceof Error) throw restoredPackage
+      if (restoredPackage instanceof Error) {
+        throw restoredPackage
+      }
       expect(restoredPackage.content.toBytes()).toEqual(captureBytes)
       expect(restoredPackage.source.sourceRevision).toBeNull()
       expect(restoredPackage.source.sourceRecordedAt).toBeNull()
@@ -1023,7 +1113,9 @@ test("encrypted original is verified before atomic finalization and failed sourc
         reason: "Withdraw disclosure",
         auditEventId: crypto.randomUUID(),
       })
-      if (revokedPolicy instanceof Error) throw revokedPolicy
+      if (revokedPolicy instanceof Error) {
+        throw revokedPolicy
+      }
       const revocationAudit = SystemAuditEventEntity.restore({
         eventId: revokedPolicy.auditEventId,
         actorAccountId: ownerAccountId,
@@ -1038,7 +1130,9 @@ test("encrypted original is verified before atomic finalization and failed sourc
         metadataJson: null,
         occurredAtEpochMilliseconds: now.getTime(),
       })
-      if (revocationAudit instanceof Error) throw revocationAudit
+      if (revocationAudit instanceof Error) {
+        throw revocationAudit
+      }
       const revokePolicy = vi.spyOn(bucket, "get").mockImplementation(async (key) => {
         const object = await originalGet(key)
         await context.env.DB.batch([
@@ -1113,7 +1207,9 @@ test("25MiBの原記録を暗号化して準備し、保存実体から完全に
     ownerAccountId,
     now,
   })
-  if (prepared instanceof Error) throw prepared
+  if (prepared instanceof Error) {
+    throw prepared
+  }
   expect(prepared.attachment.byteSize).toBeGreaterThan(content.byteLength)
   expect(prepared.attachment.byteSize).toBeLessThan(content.byteLength + 16 * 1024 + 8)
   const record = PreservedRecordEntity.create({
@@ -1135,13 +1231,17 @@ test("25MiBの原記録を暗号化して準備し、保存実体から完全に
     reason: "Preserve original",
     auditEventId: crypto.randomUUID(),
   })
-  if (record instanceof Error) throw record
+  if (record instanceof Error) {
+    throw record
+  }
   const verified = await new VerifyPreservedRecordContentAdapter(context).execute({
     options: context,
     record,
     expectedStatus: "pending",
   })
-  if (verified instanceof Error) throw verified
+  if (verified instanceof Error) {
+    throw verified
+  }
   const restored = verified.payload.content.toBytes()
   expect(restored.byteLength).toBe(content.byteLength)
   expect(restored[0]).toBe(255)
@@ -1161,7 +1261,9 @@ test("添付の名前と実体を一緒に保全候補へ固定し、取得後�
     content: receiptBytes(),
     now,
   })
-  if (stored instanceof Error) throw stored
+  if (stored instanceof Error) {
+    throw stored
+  }
   const input = {
     attachmentId: stored.id,
     sourceNamespace: "example-source",
@@ -1175,7 +1277,9 @@ test("添付の名前と実体を一緒に保全候補へ固定し、取得後�
   })
   expect(await capture.prepare(input)).toBeInstanceOf(Error)
   const linked = await new AttachmentAdapter(context).markLinked(stored.id, now)
-  if (linked instanceof Error) throw linked
+  if (linked instanceof Error) {
+    throw linked
+  }
   expect(
     await new CaptureLinkedAttachmentRecordAdapter(context).prepare(
       {
@@ -1187,9 +1291,13 @@ test("添付の名前と実体を一緒に保全候補へ固定し、取得後�
     ),
   ).toBeInstanceOf(Error)
   const captured = await capture.prepare(input)
-  if (captured instanceof Error) throw captured
+  if (captured instanceof Error) {
+    throw captured
+  }
   const original = await AttachmentRecordContentValue.restore(captured.content.toBytes())
-  if (original instanceof Error) throw original
+  if (original instanceof Error) {
+    throw original
+  }
   expect(original.metadata).toMatchObject({
     id: stored.id,
     fileName: "original.pdf",
@@ -1207,7 +1315,9 @@ test("添付の名前と実体を一緒に保全候補へ固定し、取得後�
     ownerAccountId,
     now,
   })
-  if (preserved instanceof Error) throw preserved
+  if (preserved instanceof Error) {
+    throw preserved
+  }
   expect(preserved.source.contentDigest).toBe(captured.source.contentDigest)
   await execSql(
     context.env.DB,
@@ -1228,7 +1338,9 @@ test("添付の名前と実体を一緒に保全候補へ固定し、取得後�
     ).first<number>("n"),
   ).toBe(0)
   const renamed = await capture.prepare(input)
-  if (renamed instanceof Error) throw renamed
+  if (renamed instanceof Error) {
+    throw renamed
+  }
   expect(renamed.source.contentDigest).not.toBe(captured.source.contentDigest)
   expect(original.metadata.fileName).toBe("original.pdf")
 })

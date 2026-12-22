@@ -17,22 +17,32 @@ type StepUpContext = Readonly<{
  * 決まる入口は、本文を検証した後にこれを呼ぶ。同じ要求で検証済みなら、grantを再び消費しない。
  */
 export async function verifySystemStepUp(context: StepUpContext) {
-  if (requestControls.has(context, "step_up")) return
+  if (requestControls.has(context, "step_up")) {
+    return
+  }
   const rawToken = context.req.header("x-system-step-up")
   if (rawToken === undefined || !/^[0-9a-f]{64}$/.test(rawToken)) {
     throw new SystemStepUpRequiredError()
   }
   const tokenHash = await new SystemPrincipalSecretService().hashRawSecret(rawToken)
-  if (tokenHash instanceof Error) throw new SystemPrincipalUnavailableError(tokenHash)
+  if (tokenHash instanceof Error) {
+    throw new SystemPrincipalUnavailableError(tokenHash)
+  }
   const accountId = zAccountId.safeParse(context.var.userId)
-  if (!accountId.success) throw new SystemStepUpRequiredError()
+  if (!accountId.success) {
+    throw new SystemStepUpRequiredError()
+  }
   const accepted = await new SystemStepUpGrantRepository(createContext(context)).use(
     accountId.data,
     tokenHash,
     context.var.now(),
   )
-  if (accepted instanceof Error) throw new SystemPrincipalUnavailableError(accepted)
-  if (!accepted) throw new SystemStepUpRequiredError()
+  if (accepted instanceof Error) {
+    throw new SystemPrincipalUnavailableError(accepted)
+  }
+  if (!accepted) {
+    throw new SystemStepUpRequiredError()
+  }
   requestControls.mark(context, "step_up")
 }
 

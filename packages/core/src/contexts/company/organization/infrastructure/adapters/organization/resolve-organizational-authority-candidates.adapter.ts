@@ -99,24 +99,32 @@ export class ResolveOrganizationalAuthorityCandidatesAdapter {
     input: ResolutionInput,
   ): Promise<OrganizationalAuthorityCandidateResolution | CompanyOperationError> {
     const snapshot = await resolveSnapshot(this.c, input.resolvedAt)
-    if (snapshot instanceof CompanyOperationError) return snapshot
+
+    if (snapshot instanceof CompanyOperationError) {
+      return snapshot
+    }
 
     try {
       const employeeIds = await new ListEmployeeIdentifiers(this.c).execute()
+
       const directory = await new OpenCompanyEmployeeDirectory(this.c).findForEmployeeIds(
         employeeIds.map((employee) => employee.id),
         CalendarDateValue.restore(snapshot.asOf),
       )
-      if (directory instanceof Error)
+
+      if (directory instanceof Error) {
         return new CompanyUnavailableError(
           "従業員情報を読み出せません",
           "organization_snapshot_unavailable",
           { cause: directory },
         )
+      }
+
       const employeeRows = directory.map((employee) => ({
         id: employee.id,
         code: employee.employeeCode,
       }))
+
       const resolution = await new ResolveCanonicalOrganizationAuthorityAdapter(
         this.c,
       ).resolveCanonicalOrganizationAuthority({
@@ -126,14 +134,21 @@ export class ResolveOrganizationalAuthorityCandidatesAdapter {
         targetDepartmentCode: input.targetDepartmentCode ?? null,
         asOf: snapshot.asOf,
       })
-      if (resolution instanceof CompanyOperationError) return resolution
+
+      if (resolution instanceof CompanyOperationError) {
+        return resolution
+      }
 
       const finalOrganizationRevision = await readOrganizationRevision(this.c)
-      if (finalOrganizationRevision instanceof CompanyOperationError)
+
+      if (finalOrganizationRevision instanceof CompanyOperationError) {
         return finalOrganizationRevision
+      }
+
       const finalCompanyRevision = await new CompanyReportingRelationsReadAdapter(
         this.c,
       ).readRevision()
+
       if (!finalCompanyRevision.ok) {
         return new CompanyUnavailableError(
           "Company revisionを読み出せません",
@@ -141,6 +156,7 @@ export class ResolveOrganizationalAuthorityCandidatesAdapter {
           { cause: finalCompanyRevision.cause },
         )
       }
+
       if (
         snapshot.organizationRevision !== resolution.snapshot.organizationRevision ||
         finalOrganizationRevision !== resolution.snapshot.organizationRevision ||

@@ -54,7 +54,11 @@ export class ReadOrganizationWorkforceSnapshot implements WorkforceSnapshotReadP
         now: this.c.var.now().toISOString(),
         timeZone: this.c.env.COMPANY_TIME_ZONE,
       })
-    if (effectiveOn instanceof Error) throw effectiveOn
+
+    if (effectiveOn instanceof Error) {
+      throw effectiveOn
+    }
+
     return toD1Statement(
       this.c.env.DB,
       sql`${new CompanyEmployeeProfileSql().execute({ businessDate: effectiveOn })}
@@ -93,17 +97,21 @@ export class ReadOrganizationWorkforceSnapshot implements WorkforceSnapshotReadP
         ).all<ResponsibilityRow>(),
         new ReadWorkforceBaselineStates(this.c).execute(),
       ])
+
       const sourceSchedules = loaded[0]
       const employees = loaded[1]
       const links = loaded[2]
       const assignments = loaded[3]
       const responsibilities = loaded[4]
       const baselineStates = loaded[5]
+
       if (sourceSchedules instanceof CompanyOperationError) {
         return { ok: false, cause: sourceSchedules }
       }
 
-      if (links instanceof Error) return { ok: false, cause: links }
+      if (links instanceof Error) {
+        return { ok: false, cause: links }
+      }
 
       const canonicalSchedules = new AttachOrganizationPeriods().execute({
         schedules: workforceSchedule.workforceScheduleFromLifecycle(sourceSchedules),
@@ -113,21 +121,29 @@ export class ReadOrganizationWorkforceSnapshot implements WorkforceSnapshotReadP
           isVoid: row.isVoid === 1,
         })),
       })
+
       const schedules = new Map(
         canonicalSchedules.map((schedule) => [schedule.employeeId, schedule]),
       )
+
       const accountRows = await new OpenAccountDirectory(this.c).findMany(
         links.flatMap((link) => {
           const accountId = zAccountId.safeParse(link.accountId)
+
           return accountId.success ? [accountId.data] : []
         }),
       )
-      if (accountRows instanceof Error) return { ok: false, cause: accountRows }
+
+      if (accountRows instanceof Error) {
+        return { ok: false, cause: accountRows }
+      }
+
       const activeAccountIds = new Set(
         accountRows
           .filter((account) => account.status === "active")
           .map((account) => String(account.id)),
       )
+
       const linksByEmployee = new Map(
         links.flatMap((link) =>
           activeAccountIds.has(link.accountId) ? [[link.employeeId, link] as const] : [],
@@ -138,8 +154,10 @@ export class ReadOrganizationWorkforceSnapshot implements WorkforceSnapshotReadP
         ok: true,
         schedules: employees.results.map((employee) => {
           const employeeId = employee.id
+
           const schedule =
             schedules.get(employeeId) ?? ReadOrganizationWorkforceSnapshot.emptySchedule(employeeId)
+
           const link = linksByEmployee.get(employee.id)
 
           return {

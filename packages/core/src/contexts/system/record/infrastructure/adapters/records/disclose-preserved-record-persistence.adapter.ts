@@ -31,7 +31,10 @@ export class DisclosePreservedRecordPersistenceAdapter {
   }
 
   async findRecord(options: OperationOptions, id: string) {
-    if (options.assertions.length === 0) return new Error("record authorization is required")
+    if (options.assertions.length === 0) {
+      return new Error("record authorization is required")
+    }
+
     return new PreservedRecordRepository(this.c).find(options, id)
   }
   findPolicy(options: OperationOptions, id: string) {
@@ -55,13 +58,21 @@ export class DisclosePreservedRecordPersistenceAdapter {
         at: z.date(),
       })
       .safeParse(input.request)
-    if (!request.success) return request.error
+
+    if (!request.success) {
+      return request.error
+    }
+
     const guards = new PreservedRecordDisclosurePolicyRepository(this.c).prepareDisclosureGuard(
       options,
       input.policy,
       input.request,
     )
-    if (guards instanceof Error) return guards
+
+    if (guards instanceof Error) {
+      return guards
+    }
+
     const timed = toD1Statement(
       this.c.env.DB,
       sql`WITH evaluation AS (
@@ -77,6 +88,7 @@ export class DisclosePreservedRecordPersistenceAdapter {
         AND (json_type(g.value,'$.validUntil')='null' OR round((julianday(json_extract(g.value,'$.validUntil'))-2440587.5)*86400000) > (SELECT at FROM evaluation))
     ) THEN 1 ELSE json_extract('{}','record_disclosure_period_changed') END`,
     )
+
     return Object.freeze([
       ...guards,
       timed,
@@ -86,11 +98,17 @@ export class DisclosePreservedRecordPersistenceAdapter {
 
   /** 添付原文への変換後にも、開示時に固定した条件が現在も有効か確認する。 */
   async revalidate(guards: ReadonlyArray<D1PreparedStatement>): Promise<true | Error> {
-    if (guards.length === 0) return new Error("record disclosure guards required")
+    if (guards.length === 0) {
+      return new Error("record disclosure guards required")
+    }
+
     try {
       const checked = await this.c.env.DB.batch([...guards])
-      if (checked.length !== guards.length || checked.some((result) => !result.success))
+
+      if (checked.length !== guards.length || checked.some((result) => !result.success)) {
         return new Error("record disclosure conditions changed")
+      }
+
       return true
     } catch (cause) {
       return new Error("record disclosure conditions changed", { cause })
@@ -108,7 +126,11 @@ export class DisclosePreservedRecordPersistenceAdapter {
     }>,
   ) {
     const guards = this.prepareGuards(options, input)
-    if (guards instanceof Error) return guards
+
+    if (guards instanceof Error) {
+      return guards
+    }
+
     return new OpenAuditWriter(this.c).append(input.audit, guards)
   }
 }

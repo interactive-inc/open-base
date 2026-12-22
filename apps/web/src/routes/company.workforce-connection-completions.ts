@@ -18,20 +18,27 @@ import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/
 // @authorization permission - Company管理者だけが接続の状態と完了の記録を読む
 export const GET = companyFactory.createHandlers(async (context) => {
   const actor = context.var.companyActor
-  if (actor === undefined) throw new CompanyAuthenticationRequiredError()
+  if (actor === undefined) {
+    throw new CompanyAuthenticationRequiredError()
+  }
   if (
     !actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
     !actor.hasCapability("company:admin")
-  )
+  ) {
     throw new CompanyReadForbiddenError()
+  }
   const database = context.env.DB
-  if (database === undefined) throw new CompanyDatabaseUnavailableError()
+  if (database === undefined) {
+    throw new CompanyDatabaseUnavailableError()
+  }
   const workforceConnectionCompletionRepository = new WorkforceConnectionCompletionRepository({
     env: { ...context.env, DB: database },
     var: context.var,
   })
   const status = await workforceConnectionCompletionRepository.status()
-  if (status instanceof Error) throw new CompanyReadUnavailableError(status)
+  if (status instanceof Error) {
+    throw new CompanyReadUnavailableError(status)
+  }
   return context.json(status)
 })
 
@@ -41,21 +48,29 @@ export const POST = companyFactory.createHandlers(
     "header",
     z.object({ "idempotency-key": z.string().regex(/^\S{1,255}$/) }),
     (validation) => {
-      if (!validation.success) throw new CompanyHeadersInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyHeadersInvalidError(validation.error)
+      }
     },
   ),
   zValidator(
     "json",
     z.object({ reason: z.string().trim().min(1).max(2000) }).strict(),
     (validation) => {
-      if (!validation.success) throw new CompanyBodyInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyBodyInvalidError(validation.error)
+      }
     },
   ),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
+    if (actor === undefined) {
+      throw new CompanyAuthenticationRequiredError()
+    }
     const database = context.env.DB
-    if (database === undefined) throw new CompanyDatabaseUnavailableError()
+    if (database === undefined) {
+      throw new CompanyDatabaseUnavailableError()
+    }
     const c = { env: { ...context.env, DB: database }, var: context.var }
     const clock = context.var.companyClock
     const workforceConnectionCompletionRepository = new WorkforceConnectionCompletionRepository(c)
@@ -68,7 +83,9 @@ export const POST = companyFactory.createHandlers(
       commandId: context.req.valid("header")["idempotency-key"],
       reason: context.req.valid("json").reason,
     })
-    if (result instanceof CompanyOperationError) throw toHttpException(result)
+    if (result instanceof CompanyOperationError) {
+      throw toHttpException(result)
+    }
     const { replayed, ...completion } = result
     return context.json(completion, replayed ? 200 : 201)
   },

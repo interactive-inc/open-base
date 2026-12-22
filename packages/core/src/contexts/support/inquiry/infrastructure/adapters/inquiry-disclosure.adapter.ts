@@ -49,6 +49,7 @@ export class InquiryDisclosureAdapter {
   async export(query: InquiryDisclosureQuery, canReadEscalated: boolean) {
     const limit = Math.min(query.limit, inquiryFieldsRules.MAX_INQUIRY_DISCLOSURE)
     const visible: SQL = canReadEscalated ? sql`1` : sql`NOT ${escalated}`
+
     const batch3 = await this.c.env.DB.batch<{ record_id: string; total: number }>([
       toD1Statement(
         this.c.env.DB,
@@ -64,14 +65,17 @@ export class InquiryDisclosureAdapter {
       ),
       ...this.c.var.revisions.access.guards,
     ])
+
     const ids = batch3[0]
     const withheld = batch3[1]
     const inquiryIds = (ids?.results ?? []).map((row) => row.record_id)
     const selected = JSON.stringify(inquiryIds)
+
     const ofSelected = (table: SQL, path: string) =>
       sql`SELECT record_id, revision, actor_account_id, recorded_at, snapshot_json FROM ${table}
         WHERE json_extract(snapshot_json, ${path}) IN (SELECT value FROM json_each(${selected}))
         ORDER BY record_id, revision`
+
     const batch2 = await this.c.env.DB.batch<Row>([
       toD1Statement(this.c.env.DB, ofSelected(sql`${inquiries}`, "$.id")),
       toD1Statement(this.c.env.DB, ofSelected(sql`${entries}`, "$.inquiry_id")),
@@ -85,20 +89,24 @@ export class InquiryDisclosureAdapter {
       ),
       ...this.c.var.revisions.access.guards,
     ])
+
     const revisions = batch2[0]
     const entryRows = batch2[1]
     const linkRows = batch2[2]
     const harassmentRows = batch2[3]
     const erasureRows = batch2[4]
     const read = (rows: typeof revisions) => rows?.results ?? []
+
     await this.c.var.revisions.access.disclose(
       "inquiry_disclosure",
       read(revisions).map((row) => ({ id: row.record_id, revision: row.revision })),
     )
+
     const record = (row: Row) => {
       const snapshot = omitKeys(JSON.parse(row.snapshot_json) as Record<string, unknown>, [
         "expected_revision",
       ])
+
       return {
         ...snapshot,
         inquiry_id: (snapshot.inquiry_id ?? snapshot.id) as string,
@@ -107,10 +115,12 @@ export class InquiryDisclosureAdapter {
         recorded_at: row.recorded_at,
       }
     }
+
     const of = (rows: typeof revisions, id: string) =>
       read(rows)
         .map(record)
         .filter((row) => row.inquiry_id === id)
+
     return {
       person_id: query.person_id,
       inquiries: inquiryIds.map((id) => ({

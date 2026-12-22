@@ -34,6 +34,7 @@ export class RevokeSystemScopedRoleBindingsWithEffectsAdapter {
     const invitationIds = JSON.stringify(c.invitationIds)
     const relatedResourceIds = JSON.stringify(c.invitationRelatedResourceIds)
     const now = c.now.getTime()
+
     const statements: D1PreparedStatement[] = [
       toD1Statement(
         this.c.env.DB,
@@ -165,6 +166,7 @@ export class RevokeSystemScopedRoleBindingsWithEffectsAdapter {
         sql`SELECT CASE WHEN changes() = ${c.bindingIds.length} THEN 1 ELSE json_extract('', '$') END AS ok`,
       ),
     ]
+
     if (c.bindingIds.length > 0) {
       statements.push(
         toD1Statement(
@@ -194,14 +196,18 @@ export class RevokeSystemScopedRoleBindingsWithEffectsAdapter {
         ...c.auditStatements,
       )
     }
+
     try {
       const results = await this.c.env.DB.batch(statements)
+
       return results.length === statements.length && results.every((result) => result.success)
         ? "revoked"
         : new Error("System scoped role batch did not succeed")
     } catch (caught) {
-      if (caught instanceof Error && caught.message.includes("integer overflow"))
+      if (caught instanceof Error && caught.message.includes("integer overflow")) {
         return "last_manager"
+      }
+
       if (caught instanceof Error && caught.message.includes("malformed JSON")) {
         const allowed = await RevokeSystemScopedRoleBindingAdapter.canActorManage({
           database: this.c.env.DB,
@@ -210,9 +216,14 @@ export class RevokeSystemScopedRoleBindingsWithEffectsAdapter {
           resourceId: c.resourceId,
           requiredPermissionKey: c.requiredPermissionKey,
         })
-        if (allowed instanceof Error) return allowed
+
+        if (allowed instanceof Error) {
+          return allowed
+        }
+
         return allowed ? "conflict" : "forbidden"
       }
+
       return caught instanceof Error ? caught : new Error("System scoped role batch failed")
     }
   }

@@ -21,7 +21,9 @@ function resolveEmployeeManagementAuthority(props: {
   actorEmployeeId: EmployeeId
   targetEmployeeId: EmployeeId
 }): EmployeeManagementAuthority {
-  if (props.actorEmployeeId === props.targetEmployeeId) return noEmployeeManagementAuthority
+  if (props.actorEmployeeId === props.targetEmployeeId) {
+    return noEmployeeManagementAuthority
+  }
 
   const states = new Map(props.states.map((state) => [state.employeeId, state]))
   const actor = states.get(props.actorEmployeeId)

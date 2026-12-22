@@ -125,36 +125,51 @@ export class RecordFixedAsset {
     const replay = loaded.replay
     const latest = loaded.latest
     const recordedAt = loaded.recordedAt
-    if (replay)
+
+    if (replay) {
       return sameJson(FixedAssetEntity.commandOf(replay.snapshot), omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
-    if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision)
+    }
+
+    if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision) {
       return new ConflictError("fixed_asset_revision_conflict")
+    }
+
     const change = props.change
+
     const target =
       change.type === "correction_requested"
         ? (props.correction ?? omitKeys(props, ["key"]))
         : omitKeys(props, ["key"])
+
     const unit = target.organization_unit_id
+
     if (unit !== null && unit !== latest?.organization_unit_id) {
-      if (!(await this.deps.organizationUnit(unit)))
+      if (!(await this.deps.organizationUnit(unit))) {
         return new ConflictError("fixed_asset_organization_unavailable")
+      }
     }
+
     const number = "application_number" in change ? change.application_number : null
+
     const authorization =
       number !== null && latest && recordedAt
         ? await this.deps.authorize(number, latest.requested_by, recordedAt)
         : null
+
     const last =
       latest && NEEDS_LAST.has(change.type)
         ? await this.deps.fixedAssetRepository.lastDepreciation(props.id)
         : null
+
     const disposal = change.type === "disposed" ? props.disposal : null
+
     const smeUsed =
       disposal && props.method === "immediate_sme"
         ? await this.deps.fixedAssetRepository.smeUsage(disposal.fiscal_year)
         : 0
+
     const asset = FixedAssetEntity.change(latest, omitKeys(props, ["key"]), {
       accountId: this.deps.accountId,
       approval: authorization?.approval ?? null,
@@ -163,15 +178,26 @@ export class RecordFixedAsset {
       smeUsedYen: smeUsed,
       journalEntryId: disposal ? (this.deps.journal?.entryId ?? null) : null,
     })
-    if (asset instanceof ApplicationError) return asset
+
+    if (asset instanceof ApplicationError) {
+      return asset
+    }
+
     const references = authorization ? [authorization.guard] : []
+
     if (disposal) {
       const period = await this.deps.openPeriod(disposal.on)
-      if (period === "closed") return new ConflictError("fixed_asset_period_closed")
+
+      if (period === "closed") {
+        return new ConflictError("fixed_asset_period_closed")
+      }
+
       references.push(period)
+
       const catchUp = asset.disposalResult?.catch_up
       const cap = asset.rule.sme_annual_cap_yen
-      if (props.method === "immediate_sme" && catchUp && catchUp.amount_yen > 0 && cap !== null)
+
+      if (props.method === "immediate_sme" && catchUp && catchUp.amount_yen > 0 && cap !== null) {
         references.push(
           this.deps.fixedAssetRepository.smeGuard(
             disposal.fiscal_year,
@@ -179,13 +205,21 @@ export class RecordFixedAsset {
             SmallAssetCap.smeCapOf(cap, disposal.fiscal_year),
           ),
         )
+      }
+
       const draft = FixedAssetEntity.disposalJournalDraftOf(asset.toSnapshot())
+
       if (draft && this.deps.journal) {
         const statements = await this.deps.journal.open(draft, props.key)
-        if (statements instanceof ApplicationError) return statements
+
+        if (statements instanceof ApplicationError) {
+          return statements
+        }
+
         references.push(...statements)
       }
     }
+
     return this.deps.fixedAssetRepository.save(asset, props.key, references)
   }
 }

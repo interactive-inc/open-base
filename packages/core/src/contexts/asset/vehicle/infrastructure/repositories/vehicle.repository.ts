@@ -57,6 +57,7 @@ export class VehicleRepository {
   async load(id: string, key: string) {
     const replay = (await this.c.var.revisions.load(vehicles, { id, key, compare: "latest" }))
       .replay
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       state: await this.readState(id),
@@ -75,7 +76,9 @@ export class VehicleRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = rows?.results[0]
+
     return row ? { vehicle: parse(row), revision: row.revision } : null
   }
 

@@ -45,6 +45,7 @@ export class PublishSystemNotification {
     ) {
       return PublishSystemNotification.rejected("invalid_shape")
     }
+
     if (props.deliveries.deliveries.length === 0) {
       return PublishSystemNotification.rejected("empty_deliveries")
     }
@@ -55,7 +56,11 @@ export class PublishSystemNotification {
       if (delivery.messageId !== props.message.id) {
         return PublishSystemNotification.rejected("message_mismatch")
       }
-      if (delivery.isRead) return PublishSystemNotification.rejected("already_read")
+
+      if (delivery.isRead) {
+        return PublishSystemNotification.rejected("already_read")
+      }
+
       if (delivery.deliveredAt.getTime() < messageCreatedAt) {
         return PublishSystemNotification.rejected("delivery_before_message")
       }
@@ -65,7 +70,10 @@ export class PublishSystemNotification {
       props.message,
       props.deliveries,
     )
-    if (publicationError instanceof Error) return publicationError
+
+    if (publicationError instanceof Error) {
+      return publicationError
+    }
 
     return Object.freeze({ kind: "published" as const })
   }

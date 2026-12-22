@@ -26,7 +26,11 @@ export class RequirePartyUnreferencedByPrivacyRecords {
   execute(props: Props) {
     const provided = sql`NOT EXISTS (SELECT 1 FROM ${provisions}
     WHERE json_extract(${provisions.snapshotJson}, ${counterparty[props.type]}) = ${props.id})`
-    if (props.type === "organization") return batchGuard(this.c.env.DB, provided)
+
+    if (props.type === "organization") {
+      return batchGuard(this.c.env.DB, provided)
+    }
+
     return batchGuard(
       this.c.env.DB,
       sql`${provided}

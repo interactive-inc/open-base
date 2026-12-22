@@ -28,7 +28,9 @@ export const DELETE = factory.createHandlers(
       reportsRepository,
     })
     const result = await deletePlanReport.execute({ id: report, expected_revision })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

@@ -35,27 +35,50 @@ export class CaptureLinkedAttachmentRecordAdapter {
         recordKind: z.string().regex(/^[a-z][a-z0-9_.:-]{0,199}$/),
       })
       .safeParse(input)
-    if (!parsed.success) return parsed.error
-    if (options.assertions.length === 0)
+
+    if (!parsed.success) {
+      return parsed.error
+    }
+
+    if (options.assertions.length === 0) {
       return new Error("attachment source authorization required")
+    }
+
     try {
       const initial = await this.c.env.DB.batch([...options.assertions])
-      if (initial.length !== options.assertions.length || initial.some((result) => !result.success))
+
+      if (
+        initial.length !== options.assertions.length ||
+        initial.some((result) => !result.success)
+      ) {
         return new Error("attachment source authorization unavailable")
+      }
+
       const row = await new OpenAttachmentLookup(this.c).findById(parsed.data.attachmentId)
-      if (row instanceof Error) return row
+
+      if (row instanceof Error) {
+        return row
+      }
+
       const capturedAt = options.now()
+
       if (
         row === null ||
         row.linkedAt === null ||
         row.createdAt > capturedAt ||
         row.linkedAt > capturedAt
-      )
+      ) {
         return new Error("linked attachment source unavailable")
+      }
+
       const bytes = await new OpenVerifyAttachmentContent(this.c)
         .forStorage(options)
         .execute({ attachment: row, expectedStatus: "linked" })
-      if (bytes instanceof Error) return bytes
+
+      if (bytes instanceof Error) {
+        return bytes
+      }
+
       const attachment = await AttachmentRecordContentValue.create(
         {
           id: row.id,
@@ -69,12 +92,21 @@ export class CaptureLinkedAttachmentRecordAdapter {
         },
         bytes,
       )
-      if (attachment instanceof Error) return attachment
+
+      if (attachment instanceof Error) {
+        return attachment
+      }
+
       const encoded = attachment.toBytes()
-      if (encoded instanceof Error) return encoded
+
+      if (encoded instanceof Error) {
+        return encoded
+      }
+
       const contentDigest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", encoded))]
         .map((byte) => byte.toString(16).padStart(2, "0"))
         .join("")
+
       const source = PreservedRecordSourceValue.create({
         sourceNamespace: parsed.data.sourceNamespace,
         ownerContext: parsed.data.ownerContext,
@@ -87,16 +119,28 @@ export class CaptureLinkedAttachmentRecordAdapter {
         capturedAt: capturedAt.toISOString(),
         contentDigest,
       })
-      if (source instanceof Error) return source
+
+      if (source instanceof Error) {
+        return source
+      }
+
       const content = await PreservedRecordContentValue.create(source, encoded)
-      if (content instanceof Error) return content
+
+      if (content instanceof Error) {
+        return content
+      }
+
       const assertions = [
         ...options.assertions,
         new RequireAttachmentContent(this.c).prepare(row, capturedAt),
       ]
+
       const verified = await this.c.env.DB.batch(assertions)
-      if (verified.length !== assertions.length || verified.some((result) => !result.success))
+
+      if (verified.length !== assertions.length || verified.some((result) => !result.success)) {
         return new Error("attachment source changed")
+      }
+
       return Object.freeze({ source, content, assertions: Object.freeze(assertions) })
     } catch (cause) {
       return new Error("attachment source capture failed", { cause })

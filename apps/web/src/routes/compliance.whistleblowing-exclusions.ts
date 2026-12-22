@@ -23,11 +23,17 @@ export const GET = factory.createHandlers(
     const handler = await requireWhistleblowingHandler(c, "exclusions_listed", report)
     const whistleblowingReportRevisionRepository = new WhistleblowingReportRevisionRepository(c)
     const state = await whistleblowingReportRevisionRepository.readState(report, handler)
-    if (state instanceof ApplicationError) throw toHttpException(state)
-    if (!state) throw new HTTPException(404, { message: "whistleblowing_report_not_found" })
+    if (state instanceof ApplicationError) {
+      throw toHttpException(state)
+    }
+    if (!state) {
+      throw new HTTPException(404, { message: "whistleblowing_report_not_found" })
+    }
     const whistleblowingExclusionRepository = new WhistleblowingExclusionRepository(c)
     const data = await whistleblowingExclusionRepository.list(report, handler)
-    if (data instanceof ApplicationError) throw toHttpException(data)
+    if (data instanceof ApplicationError) {
+      throw toHttpException(data)
+    }
     return c.json({ data })
   },
 )
@@ -39,7 +45,9 @@ export const POST = factory.createHandlers(
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
-    if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    if (!key.success) {
+      throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    }
     const handler = await requireWhistleblowingHandler(
       c,
       command.status === "excluded" ? "excluded" : "exclusion_lifted",
@@ -57,7 +65,9 @@ export const POST = factory.createHandlers(
       designationReadAdapter,
     })
     const result = await recordWhistleblowingExclusion.execute({ ...command, key: key.data })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

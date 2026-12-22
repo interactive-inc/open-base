@@ -48,54 +48,92 @@ export class ExecuteRecordPreservationAdapter {
         .string()
         .regex(/^\S{1,255}$/)
         .safeParse(options.source.sourceNamespace).success
-    )
+    ) {
       return new RecordPreservationExecutionError("unavailable")
+    }
+
     if (
       !z.number().int().positive().safe().safeParse(input.number).success ||
       !z
         .string()
         .regex(/^[a-f0-9]{64}$/)
         .safeParse(input.proposalDigest).success
-    )
+    ) {
       return new RecordPreservationExecutionError("invalid")
+    }
+
     const authentication = input.authentication
     const at = options.var.now()
     const recordAuthorization = new PreservedRecordAuthorizationAdapter(this.c)
+
     const proof = await recordAuthorization.authorize({
       action: "preserve",
       authentication: authentication,
       at: at,
     })
-    if (proof instanceof Error) return new RecordPreservationExecutionError("unavailable")
-    if (proof === null) return new RecordPreservationExecutionError("forbidden")
-    const technical = proof.assertions(at)
-    if (technical instanceof Error || technical[0] === undefined)
+
+    if (proof instanceof Error) {
+      return new RecordPreservationExecutionError("unavailable")
+    }
+
+    if (proof === null) {
       return new RecordPreservationExecutionError("forbidden")
+    }
+
+    const technical = proof.assertions(at)
+
+    if (technical instanceof Error || technical[0] === undefined) {
+      return new RecordPreservationExecutionError("forbidden")
+    }
+
     const proposal = await new OpenSystemProposals(this.c)
       .withVisibility({ visibleCompletionOperationKeys: ["system.record.preserve"] })
       .findByNumber(input.number)
-    if (proposal instanceof Error) return new RecordPreservationExecutionError("unavailable")
-    if (proposal === null) return new RecordPreservationExecutionError("not_found")
-    if (proposal.digest !== input.proposalDigest)
+
+    if (proposal instanceof Error) {
+      return new RecordPreservationExecutionError("unavailable")
+    }
+
+    if (proposal === null) {
+      return new RecordPreservationExecutionError("not_found")
+    }
+
+    if (proposal.digest !== input.proposalDigest) {
       return new RecordPreservationExecutionError("conflict")
+    }
+
     const intent = recordPreservationIntentSchema.safeParse(JSON.parse(proposal.bodyJson))
     const value = await RecordPreservationProposalValue.restore(JSON.parse(proposal.bodyJson))
-    if (!intent.success || value instanceof Error)
+
+    if (!intent.success || value instanceof Error) {
       return new RecordPreservationExecutionError("unavailable")
-    if (intent.data.actorAccountId !== authentication.accountId)
+    }
+
+    if (intent.data.actorAccountId !== authentication.accountId) {
       return new RecordPreservationExecutionError("forbidden")
+    }
+
     const source = PreservedRecordSourceValue.create(intent.data.source)
-    if (source instanceof Error) return new RecordPreservationExecutionError("unavailable")
+
+    if (source instanceof Error) {
+      return new RecordPreservationExecutionError("unavailable")
+    }
+
     if (
       source.recordId !== options.source.recordId ||
       source.ownerContext !== options.source.ownerContext ||
       source.recordKind !== options.source.recordKind ||
       source.sourceNamespace !== options.source.sourceNamespace
-    )
+    ) {
       return new RecordPreservationExecutionError("forbidden")
+    }
+
     const current = await options.source.revalidate(source)
-    if (current instanceof Error || current.assertions.length === 0)
+
+    if (current instanceof Error || current.assertions.length === 0) {
       return new RecordPreservationExecutionError("conflict")
+    }
+
     const authorization = restoreExecutionAuthorizationSnapshot({
       id: await createExecutionAuthorizationId("record-preservation", proposal.caseId),
       caseId: proposal.caseId,
@@ -106,12 +144,17 @@ export class ExecuteRecordPreservationAdapter {
       expiresAt: new Date(at.getTime() + 60_000),
       usedAt: null,
     })
-    if (authorization instanceof Error) return new RecordPreservationExecutionError("unavailable")
+
+    if (authorization instanceof Error) {
+      return new RecordPreservationExecutionError("unavailable")
+    }
+
     const assertions: readonly [D1PreparedStatement, ...D1PreparedStatement[]] = [
       technical[0],
       ...technical.slice(1),
       ...current.assertions,
     ]
+
     if (proposal.status === "executed") {
       const existing = await new FinalizePreservedRecordPersistenceAdapter(this.c).findExecuted(
         {
@@ -121,17 +164,28 @@ export class ExecuteRecordPreservationAdapter {
         },
         value,
       )
-      if (existing === null || existing instanceof Error)
+
+      if (existing === null || existing instanceof Error) {
         return new RecordPreservationExecutionError("conflict")
+      }
+
       return { record_id: existing.id, finalized_at: existing.finalizedAt }
     }
-    if (proposal.status !== "approved") return new RecordPreservationExecutionError("conflict")
+
+    if (proposal.status !== "approved") {
+      return new RecordPreservationExecutionError("conflict")
+    }
+
     const finalization = value.toFinalization({
       uuid: this.c.var.uuid,
       actorAccountId: authentication.accountId,
       at,
     })
-    if (finalization instanceof Error) return new RecordPreservationExecutionError("conflict")
+
+    if (finalization instanceof Error) {
+      return new RecordPreservationExecutionError("conflict")
+    }
+
     const qualification = await options.prepareExecution({
       applicationId: proposal.number,
       caseId: proposal.caseId,
@@ -140,8 +194,11 @@ export class ExecuteRecordPreservationAdapter {
       executorAccountId: authentication.accountId,
       executedAt: at,
     })
-    if (qualification instanceof Error || qualification[0] === undefined)
+
+    if (qualification instanceof Error || qualification[0] === undefined) {
       return new RecordPreservationExecutionError("forbidden")
+    }
+
     const completed = await new FinalizePreservedRecord(this.c, {
       env: options.env,
       persistence: new FinalizePreservedRecordPersistenceAdapter(this.c).withAuthorization({
@@ -152,7 +209,11 @@ export class ExecuteRecordPreservationAdapter {
 
       verifier: new VerifyPreservedRecordContentAdapter(this.c),
     }).execute(finalization)
-    if (completed instanceof Error) return new RecordPreservationExecutionError("conflict")
+
+    if (completed instanceof Error) {
+      return new RecordPreservationExecutionError("conflict")
+    }
+
     return { record_id: completed.id, finalized_at: completed.finalizedAt }
   }
 }

@@ -50,12 +50,18 @@ export async function revokeSystemScopedRoleBinding(
     resourceId: input.resourceId,
     requiredPermissionKey: input.requiredPermissionKey,
   })
-  if (allowed instanceof Error) return allowed
-  if (!allowed) return "forbidden"
+  if (allowed instanceof Error) {
+    return allowed
+  }
+  if (!allowed) {
+    return "forbidden"
+  }
 
   const context = createContext(input.database)
   const binding = await new SystemRoleBindingRepository(context).find(bindingId.data)
-  if (binding instanceof Error) return binding
+  if (binding instanceof Error) {
+    return binding
+  }
   if (
     binding === null ||
     binding.accountId !== target.data ||
@@ -72,16 +78,24 @@ export async function revokeSystemScopedRoleBinding(
     requiredPermissionKey: input.requiredPermissionKey,
     targetRoleId: binding.roleId,
   })
-  if (canRevokeRole instanceof Error) return canRevokeRole
-  if (!canRevokeRole) return "forbidden"
-  if (binding.revokedAt !== null) return "already_revoked"
+  if (canRevokeRole instanceof Error) {
+    return canRevokeRole
+  }
+  if (!canRevokeRole) {
+    return "forbidden"
+  }
+  if (binding.revokedAt !== null) {
+    return "already_revoked"
+  }
 
   const before = StableSystemAuditJsonValue.create({
     account_id: binding.accountId,
     resource: { type: input.resourceType, id: input.resourceId },
     role_id: binding.roleId,
   })
-  if (before instanceof Error) return before
+  if (before instanceof Error) {
+    return before
+  }
   const audit = createAuditEvent(context.var.uuid(), {
     actorAccountId: actor.data,
     action: SYSTEM_AUDIT_ACTIONS.systemIamRoleBindingRevoked,
@@ -95,7 +109,9 @@ export async function revokeSystemScopedRoleBinding(
     metadataJson: null,
     occurredAt: input.now,
   })
-  if (audit instanceof Error) return audit
+  if (audit instanceof Error) {
+    return audit
+  }
 
   return new RevokeSystemScopedRoleBindingAdapter(context).execute({
     actorAccountId: actor.data,

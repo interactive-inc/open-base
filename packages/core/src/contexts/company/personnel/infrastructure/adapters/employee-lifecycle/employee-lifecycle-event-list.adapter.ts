@@ -47,8 +47,13 @@ export class EmployeeLifecycleEventListAdapter {
         "personnel_action_invalid_transition",
       )
     }
+
     const decoded = input.cursor === null ? null : decodeEmployeeLifecycleEventCursor(input.cursor)
-    if (decoded instanceof CompanyValidationError) return decoded
+
+    if (decoded instanceof CompanyValidationError) {
+      return decoded
+    }
+
     if (
       decoded !== null &&
       (decoded.employeeId !== input.employeeId ||
@@ -60,6 +65,7 @@ export class EmployeeLifecycleEventListAdapter {
     }
 
     const repository = new PersonnelActionAdapter(this.c)
+
     const anchorRowId =
       decoded?.anchorRowId ??
       (await repository.maxRowIdForEmployee({
@@ -67,7 +73,11 @@ export class EmployeeLifecycleEventListAdapter {
         from: input.from,
         to: input.to,
       }))
-    if (anchorRowId instanceof CompanyOperationError) return anchorRowId
+
+    if (anchorRowId instanceof CompanyOperationError) {
+      return anchorRowId
+    }
+
     const rows = await repository.listForEmployee({
       employeeId: input.employeeId,
       from: input.from,
@@ -79,12 +89,16 @@ export class EmployeeLifecycleEventListAdapter {
           : { eventOn: decoded.eventOn, recordedAt: decoded.recordedAt, id: decoded.id },
       limit: input.limit + 1,
     })
-    if (rows instanceof CompanyOperationError) return rows
+
+    if (rows instanceof CompanyOperationError) {
+      return rows
+    }
 
     const businessDate = new ResolveCompanyBusinessDateService().resolve({
       now: this.c.var.now().toISOString(),
       timeZone: this.c.env.COMPANY_TIME_ZONE,
     })
+
     if (typeof businessDate !== "string") {
       return new CompanyUnavailableError(
         "会社営業日を解決できません",
@@ -92,7 +106,9 @@ export class EmployeeLifecycleEventListAdapter {
         { cause: businessDate },
       )
     }
+
     const page = rows.slice(0, input.limit)
+
     const data = page.map((row) => ({
       ...row,
       displayStatus:
@@ -104,7 +120,9 @@ export class EmployeeLifecycleEventListAdapter {
               ? ("scheduled" as const)
               : ("confirmed" as const),
     }))
+
     const last = page.at(-1)
+
     const nextCursor =
       rows.length <= input.limit || last === undefined
         ? null
@@ -119,6 +137,7 @@ export class EmployeeLifecycleEventListAdapter {
             id: last.id,
             limit: input.limit,
           })
+
     return { data, nextCursor }
   }
 }

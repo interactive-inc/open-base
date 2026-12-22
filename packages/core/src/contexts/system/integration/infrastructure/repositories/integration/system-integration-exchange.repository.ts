@@ -25,6 +25,7 @@ export class SystemIntegrationExchangeRepository {
                 created_at, updated_at, completed_at
          FROM system_integration_exchanges WHERE id = ${id} LIMIT 1`,
       ).first<ExchangeRow>()
+
       return row === null ? null : toExchange(row)
     } catch (cause) {
       return cause instanceof Error ? cause : new Error("failed to find integration exchange")
@@ -41,12 +42,19 @@ export class SystemIntegrationExchangeRepository {
          FROM system_integration_exchanges WHERE connector_id = ${connectorId}
          ORDER BY created_at DESC, id DESC LIMIT 100`,
       ).all<ExchangeRow>()
+
       const exchanges: IntegrationExchangeEntity[] = []
+
       for (const row of rows.results) {
         const exchange = toExchange(row)
-        if (exchange instanceof Error) return exchange
+
+        if (exchange instanceof Error) {
+          return exchange
+        }
+
         exchanges.push(exchange)
       }
+
       return Object.freeze(exchanges)
     } catch (cause) {
       return cause instanceof Error ? cause : new Error("failed to find integration exchanges")
@@ -62,8 +70,10 @@ export class SystemIntegrationExchangeRepository {
     if (expectedExchange !== null) {
       return this.update(exchange, expectedExchange, auditStatements)
     }
+
     try {
       await this.insert(exchange, auditStatements)
+
       return { kind: "written", exchange, replayed: false }
     } catch (cause) {
       return this.resolveInsertConflict(exchange, cause)
@@ -87,7 +97,9 @@ export class SystemIntegrationExchangeRepository {
       ),
       ...auditStatements,
     ]
+
     const results = await this.c.env.DB.batch(statements)
+
     if (results.length !== statements.length || results.some((result) => !result.success)) {
       throw new Error("System integration exchange creation batch did not succeed")
     }
@@ -113,18 +125,22 @@ export class SystemIntegrationExchangeRepository {
         ),
         ...auditStatements,
       ]
+
       const results = await this.c.env.DB.batch(statements)
+
       if (results.length !== statements.length || results.some((result) => !result.success)) {
         return {
           kind: "unavailable",
           cause: new Error("System integration exchange update batch did not succeed"),
         }
       }
+
       return { kind: "written", exchange, replayed: false }
     } catch (cause) {
       if (cause instanceof Error && cause.message.includes("integer overflow")) {
         return { kind: "conflict" }
       }
+
       return { kind: "unavailable", cause }
     }
   }
@@ -134,8 +150,15 @@ export class SystemIntegrationExchangeRepository {
     cause: unknown,
   ): Promise<SystemIntegrationExchangeWriteResult> {
     const existing = await this.findByIdempotencyKey(exchange.connectorId, exchange.idempotencyKey)
-    if (existing instanceof Error) return { kind: "unavailable", cause }
-    if (existing === null) return { kind: "unavailable", cause }
+
+    if (existing instanceof Error) {
+      return { kind: "unavailable", cause }
+    }
+
+    if (existing === null) {
+      return { kind: "unavailable", cause }
+    }
+
     return sameExchangeCommand(existing, exchange)
       ? { kind: "written", exchange: existing, replayed: true }
       : { kind: "conflict" }
@@ -154,6 +177,7 @@ export class SystemIntegrationExchangeRepository {
          FROM system_integration_exchanges
          WHERE connector_id = ${connectorId} AND idempotency_key = ${idempotencyKey} LIMIT 1`,
       ).first<ExchangeRow>()
+
       return row === null ? null : toExchange(row)
     } catch (cause) {
       return cause instanceof Error ? cause : new Error("failed to find exchange command")

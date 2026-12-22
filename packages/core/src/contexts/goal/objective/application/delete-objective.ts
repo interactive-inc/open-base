@@ -40,21 +40,33 @@ export class DeleteObjective {
     const command = new RevisionToDelete(props)
     const viewer = this.deps.viewer
     const objective = await this.deps.objectivesRepository.latest(command.id)
-    if (!objective || !objectiveVisibilityService.canViewObjective(objective.snapshot, viewer))
+
+    if (!objective || !objectiveVisibilityService.canViewObjective(objective.snapshot, viewer)) {
       return new NotFoundError("objective_unavailable")
-    if (objective.revision !== command.expected_revision)
+    }
+
+    if (objective.revision !== command.expected_revision) {
       return new ConflictError("objective_revision_conflict")
+    }
+
     const result = await this.deps.objectivesRepository.delete(
       command,
       viewer,
       this.deps.unreferenced(command.id),
     )
-    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable")
+
+    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
       return new NotFoundError("objective_unavailable", undefined, { cause: result })
-    if (result instanceof ApplicationError && result.code === "catalog_revision_conflict")
+    }
+
+    if (result instanceof ApplicationError && result.code === "catalog_revision_conflict") {
       return new ConflictError("objective_revision_conflict", undefined, { cause: result })
-    if (result instanceof ApplicationError)
+    }
+
+    if (result instanceof ApplicationError) {
       return new ConflictError("objective_referenced", undefined, { cause: result })
+    }
+
     return result
   }
 }

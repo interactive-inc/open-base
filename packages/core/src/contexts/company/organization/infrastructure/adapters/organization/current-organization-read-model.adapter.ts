@@ -61,8 +61,12 @@ type EmployeeDirectoryRow = Readonly<{
 }>
 
 function activeStatus(state: WorkforceStateProps): "active" | "leave" | null {
-  if (state.status === "ACTIVE") return "active"
-  if (state.status === "ON_LEAVE") return "leave"
+  if (state.status === "ACTIVE") {
+    return "active"
+  }
+  if (state.status === "ON_LEAVE") {
+    return "leave"
+  }
   return null
 }
 
@@ -78,12 +82,17 @@ export class CurrentOrganizationReadModelAdapter {
         now: this.c.var.now().toISOString(),
         timeZone: this.c.env.COMPANY_TIME_ZONE,
       })
-      if (typeof businessDate !== "string") return businessDate
+
+      if (typeof businessDate !== "string") {
+        return businessDate
+      }
+
       const snapshot = await new ReadOrganizationWorkforceState({
         organization: new ReadOrganizationUnits(this.c),
         workforce: new ReadOrganizationWorkforceSnapshot(this.c),
         reporting: new CompanyReportingRelationsReadAdapter(this.c),
       }).execute({ asOf: CalendarDateValue.restore(businessDate) })
+
       if (snapshot.kind !== "found") {
         return new CompanyUnavailableError(
           "Company organization snapshotを安全に解決できません",
@@ -93,6 +102,7 @@ export class CurrentOrganizationReadModelAdapter {
           snapshot.kind === "unavailable" ? { cause: snapshot.cause } : undefined,
         )
       }
+
       const employeeRows = await new ReadCompanySnapshotEmployeesAdapter(this.c).read({
         employeeIds: snapshot.employees
           .filter((employee) => activeStatus(employee) !== null)
@@ -101,20 +111,26 @@ export class CurrentOrganizationReadModelAdapter {
         organizationRevision: snapshot.organization.revision,
         companyRevision: snapshot.companyRevision,
       })
-      if (employeeRows instanceof Error) return employeeRows
+
+      if (employeeRows instanceof Error) {
+        return employeeRows
+      }
 
       const employeeById = new Map<EmployeeId, EmployeeDirectoryRow>(
         employeeRows.map((employee) => [employee.id, employee]),
       )
+
       const currentUnits = snapshot.organization.units.filter(
         (unit) =>
           !unit.isVoid &&
           new HalfOpenPeriod(unit).containsDate(CalendarDateValue.restore(businessDate)),
       )
+
       const unitById = new Map(currentUnits.map((unit) => [unit.organizationUnitId, unit]))
       const organizationUnits = currentUnits.filter((unit) => unit.kind !== "COMPANY")
       const organizationCodes = new Set(organizationUnits.map((unit) => unit.code))
       const codeByUnitId = new Map<OrganizationUnitId, string>()
+
       for (const unit of organizationUnits) {
         codeByUnitId.set(unit.organizationUnitId, unit.code)
       }
@@ -138,32 +154,46 @@ export class CurrentOrganizationReadModelAdapter {
       const employeesByCode = new Map<string, CurrentOrganizationEmployee>()
       const managersByDepartment = new Map<string, string[]>()
       const managerIdsByScope = new Map<string, Set<EmployeeId>>()
+
       for (const relation of snapshot.managementRelations) {
         const scope = JSON.stringify([relation.employeeId, relation.organizationUnitId])
         const ids = managerIdsByScope.get(scope)
-        if (ids === undefined) managerIdsByScope.set(scope, new Set([relation.managerEmployeeId]))
-        else ids.add(relation.managerEmployeeId)
+
+        if (ids === undefined) {
+          managerIdsByScope.set(scope, new Set([relation.managerEmployeeId]))
+        } else {
+          ids.add(relation.managerEmployeeId)
+        }
       }
+
       for (const state of snapshot.employees) {
         const employee = employeeById.get(state.employeeId)
         const status = activeStatus(state)
+
         if (employee === undefined || employee.employeeCode === null || status === null) {
           continue
         }
+
         const assignments = [
           ...(state.primaryAssignment === null ? [] : [state.primaryAssignment]),
           ...state.concurrentAssignments,
         ].flatMap((assignment) => {
           const departmentCode = codeByUnitId.get(assignment.organizationUnitId)
-          if (departmentCode === undefined) return []
+
+          if (departmentCode === undefined) {
+            return []
+          }
+
           const managerEmployeeIds = [
             ...(managerIdsByScope.get(
               JSON.stringify([state.employeeId, assignment.organizationUnitId]),
             ) ?? []),
           ].toSorted()
+
           const managerEmployeeCodes = managerEmployeeIds
             .flatMap((id) => {
               const code = employeeById.get(id)?.employeeCode
+
               return code === undefined || code === null ? [] : [code]
             })
             .toSorted()
@@ -183,14 +213,23 @@ export class CurrentOrganizationReadModelAdapter {
             },
           ]
         })
+
         const managerDepartmentCodes = state.responsibilities.flatMap((responsibility) => {
-          if (responsibility.responsibilityType !== "MANAGER") return []
+          if (responsibility.responsibilityType !== "MANAGER") {
+            return []
+          }
+
           const departmentCode = codeByUnitId.get(responsibility.organizationUnitId)
 
           return departmentCode === undefined ? [] : [departmentCode]
         })
-        if (assignments.length === 0 && managerDepartmentCodes.length === 0) continue
+
+        if (assignments.length === 0 && managerDepartmentCodes.length === 0) {
+          continue
+        }
+
         const primary = assignments.find((assignment) => assignment.assignmentType === "primary")
+
         employeesByCode.set(employee.employeeCode, {
           id: employee.id,
           code: employee.employeeCode,

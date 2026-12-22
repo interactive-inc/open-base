@@ -30,7 +30,9 @@ export const DELETE = factory.createHandlers(
       unreferenced: offeringDeletionGuards(context),
     })
     const result = await deleteOffering.execute({ id, expected_revision })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

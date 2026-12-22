@@ -14,17 +14,24 @@ export class PreservedRecordAuthorizationAdapter {
     }>,
   ) {
     const authorization = new AuthorizeSystemRead(this.c)
+
     const proof = await authorization.execute({
       authentication: input.authentication,
       at: input.at,
     })
-    if (proof instanceof Error || proof === null) return proof
+
+    if (proof instanceof Error || proof === null) {
+      return proof
+    }
+
     const permissions = SystemFeaturePermission
+
     const required = {
       read: permissions.RECORD_READ,
       export: permissions.RECORD_EXPORT,
       preserve: permissions.RECORD_PRESERVE,
     }[input.action]
+
     return required && proof.permissionKeys.has(required.key) ? proof : null
   }
 }

@@ -29,7 +29,9 @@ export const POST = factory.createHandlers(
       auditInspection: () =>
         access.auditRead(query.view === "catalog" ? "catalog" : query.appId, query.view, query),
     })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

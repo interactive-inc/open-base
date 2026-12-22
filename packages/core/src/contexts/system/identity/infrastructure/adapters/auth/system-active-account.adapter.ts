@@ -11,7 +11,10 @@ export class SystemActiveAccountAdapter {
 
   async containsAll(accountIds: ReadonlyArray<AccountId>): Promise<boolean | Error> {
     const uniqueAccountIds = [...new Set(accountIds)]
-    if (uniqueAccountIds.length === 0 || uniqueAccountIds.length > 100) return false
+
+    if (uniqueAccountIds.length === 0 || uniqueAccountIds.length > 100) {
+      return false
+    }
 
     try {
       const total = await toD1Statement(

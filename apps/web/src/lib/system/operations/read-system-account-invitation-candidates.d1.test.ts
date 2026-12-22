@@ -23,7 +23,9 @@ test("System招待のtoken候補は業務payloadなしで読み取れる", async
 
   const result = await readSystemAccountInvitationCandidates(database, ["raw", "digest"])
   expect(result).not.toBeInstanceOf(Error)
-  if (result instanceof Error) throw result
+  if (result instanceof Error) {
+    throw result
+  }
   expect(result).toEqual([
     {
       id: "59a67a5b-819c-48be-9d79-300e30632641",

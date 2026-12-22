@@ -34,12 +34,19 @@ export class FindSystemPasswordResetRecipientAdapter {
          AND account.status = 'active'
        LIMIT 2`,
       ).all<Record<string, unknown>>()
+
       const values = rows.results
 
-      if (values.length === 0) return null
-      if (values.length !== 1) return new Error("password reset recipient is ambiguous")
+      if (values.length === 0) {
+        return null
+      }
+
+      if (values.length !== 1) {
+        return new Error("password reset recipient is ambiguous")
+      }
 
       const row = values[0]
+
       if (
         typeof row?.account_id !== "string" ||
         typeof row.identity_id !== "string" ||

@@ -25,9 +25,13 @@ export async function findSystemPasskeyAccountByEmail(
        WHERE profile.email = ${email}
        LIMIT 2`,
     ).all<{ account_id: string }>()
-    if (!rows.success) return new Error("failed to find passkey Account by email")
+    if (!rows.success) {
+      return new Error("failed to find passkey Account by email")
+    }
     // 同じメールアドレスのAccountが複数あれば、どれか一方を選ばずに見つからない扱いにする。
-    if (rows.results.length !== 1) return null
+    if (rows.results.length !== 1) {
+      return null
+    }
     const accountId = zAccountId.safeParse(rows.results[0]?.account_id)
     return accountId.success ? accountId.data : new Error("passkey Account id is invalid")
   } catch (caught) {

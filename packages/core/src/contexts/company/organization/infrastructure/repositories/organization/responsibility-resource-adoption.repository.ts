@@ -56,40 +56,72 @@ export class ResponsibilityResourceAdoptionRepository {
       actorAccountId: command.actorAccountId,
       recordedAt: null,
     })
-    if (canonical instanceof Error) return this.unavailable(canonical)
+
+    if (canonical instanceof Error) {
+      return this.unavailable(canonical)
+    }
+
     const digest = await ProposalDigestValue.create(canonical)
-    if (digest instanceof Error) return this.unavailable(digest)
+
+    if (digest instanceof Error) {
+      return this.unavailable(digest)
+    }
+
     const fingerprint = digest.toString()
+
     try {
       const replay = await this.replay(command.commandId, fingerprint)
-      if (replay !== null) return replay
+
+      if (replay !== null) {
+        return replay
+      }
+
       const snapshot = await new ResponsibilityResourceAdoptionSnapshotAdapter(this.c).find(
         command.employeeId,
       )
-      if (snapshot instanceof Error) return this.unavailable(snapshot)
-      if (snapshot === null)
+
+      if (snapshot instanceof Error) {
+        return this.unavailable(snapshot)
+      }
+
+      if (snapshot === null) {
         return new CompanyNotFoundError("従業員が見つかりません", "employee_not_found")
+      }
+
       const applied = await this.apply(command, fingerprint, snapshot).catch((cause: unknown) => {
         if (
           cause instanceof Error &&
           /organization responsibility|company_(?:responsibility_assignment_reference_not_found|employment_authority_invalid|governance_organization_reference_invalid|governance_reference_period_not_covered)/.test(
             cause.message,
           )
-        )
+        ) {
           return this.invalid(cause)
+        }
+
         return this.unavailable(cause)
       })
-      if (!(applied instanceof Error)) return applied
+
+      if (!(applied instanceof Error)) {
+        return applied
+      }
+
       const raced = await this.replay(command.commandId, fingerprint)
-      if (raced !== null) return raced
+
+      if (raced !== null) {
+        return raced
+      }
+
       const current = await new ResponsibilityResourceAdoptionSnapshotAdapter(this.c).find(
         command.employeeId,
       )
+
       if (
         current === null ||
         (!(current instanceof Error) && current.digest !== command.snapshotDigest)
-      )
+      ) {
         return this.conflict()
+      }
+
       return applied
     } catch (cause) {
       return this.unavailable(cause)
@@ -105,27 +137,50 @@ export class ResponsibilityResourceAdoptionRepository {
       now: new Date(command.recordedAt).toISOString(),
       timeZone: this.c.env.COMPANY_TIME_ZONE,
     })
-    if (today instanceof Error) return this.unavailable(today)
-    if (today !== command.observedOn) return this.conflict()
+
+    if (today instanceof Error) {
+      return this.unavailable(today)
+    }
+
+    if (today !== command.observedOn) {
+      return this.conflict()
+    }
+
     const database = this.c.env.DB
     const snapshots = new ResponsibilityResourceAdoptionSnapshotAdapter(this.c)
     const responsibilities = await command.toResponsibilities(snapshot)
-    if (responsibilities instanceof CompanyOperationError) return responsibilities
-    if (responsibilities instanceof Error) return this.invalid(responsibilities)
+
+    if (responsibilities instanceof CompanyOperationError) {
+      return responsibilities
+    }
+
+    if (responsibilities instanceof Error) {
+      return this.invalid(responsibilities)
+    }
+
     const createdIds = JSON.stringify(
       responsibilities
         .filter((entry) => entry.resource.revision === 1)
         .map((entry) => entry.resource.id),
     )
+
     const occupied = await toD1Statement(
       database,
       sql`SELECT 1 AS present FROM company_resource_heads
       WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND resource_type = 'responsibility-assignment'
         AND resource_id IN (SELECT value FROM json_each(${createdIds})) LIMIT 1`,
     ).first()
-    if (occupied !== null) return this.conflict()
+
+    if (occupied !== null) {
+      return this.conflict()
+    }
+
     const first = responsibilities[0]
-    if (first === undefined) return this.invalid(new Error("empty responsibility adoption"))
+
+    if (first === undefined) {
+      return this.invalid(new Error("empty responsibility adoption"))
+    }
+
     const references = responsibilities.map((entry) => ({
       responsibilityId: entry.resource.readText("responsibilityId"),
       authorityScopeId: entry.resource.readText("authorityScopeId"),
@@ -134,6 +189,7 @@ export class ResponsibilityResourceAdoptionRepository {
       employmentId: entry.period.employmentId,
       employeeId: entry.period.employeeId,
     }))
+
     const missing = await toD1Statement(
       database,
       sql`SELECT requested.value FROM json_each(${JSON.stringify(references)}) requested WHERE NOT EXISTS (
@@ -150,8 +206,11 @@ export class ResponsibilityResourceAdoptionRepository {
           AND employment.resource_type = 'employment' AND employment.resource_id = json_extract(requested.value, '$.employmentId') AND employment.employee_id = json_extract(requested.value, '$.employeeId')
       ) LIMIT 1`,
     ).first()
-    if (missing !== null)
+
+    if (missing !== null) {
       return this.invalid(new Error("responsibility definitions or source ownership do not match"))
+    }
+
     const change = OrganizationWorkforceChangeEntity.restore({
       operationId: first.period.recordedByActionId,
       operationKey: `responsibility-adoption:${command.snapshotDigest}`,
@@ -173,29 +232,57 @@ export class ResponsibilityResourceAdoptionRepository {
       assignments: [],
       responsibilities: responsibilities.map((entry) => entry.period),
     })
-    if (change instanceof Error) return this.invalid(change)
+
+    if (change instanceof Error) {
+      return this.invalid(change)
+    }
+
     const validation = await new ValidateOrganizationChange(this.c).execute({ change })
-    if (validation.kind === "conflict" || validation.kind === "operation_conflict")
+
+    if (validation.kind === "conflict" || validation.kind === "operation_conflict") {
       return this.conflict()
-    if (validation.kind === "invalid") return this.invalid(validation.error)
-    if (validation.kind !== "valid") return this.unavailable(validation.cause)
+    }
+
+    if (validation.kind === "invalid") {
+      return this.invalid(validation.error)
+    }
+
+    if (validation.kind !== "valid") {
+      return this.unavailable(validation.cause)
+    }
+
     const changes = command.toChanges(responsibilities.map((entry) => entry.resource))
-    if (changes instanceof Error) return this.invalid(changes)
+
+    if (changes instanceof Error) {
+      return this.invalid(changes)
+    }
+
     const native = new OrganizationUnitChangeStatementAdapter(this.c).prepare(change, fingerprint)
     const completed = native.at(-1)
-    if (completed === undefined)
+
+    if (completed === undefined) {
       return this.unavailable(new Error("organization completion statement missing"))
+    }
+
     const statements = [snapshots.prepareGuard(snapshot), ...native.slice(0, -1)]
     const journal = new OpenCompanyResourceJournal(this.c)
+
     for (const publicChange of changes) {
       const prepared = await journal.prepare(publicChange)
-      if (prepared instanceof Error) return this.unavailable(prepared)
+
+      if (prepared instanceof Error) {
+        return this.unavailable(prepared)
+      }
+
       statements.push(...prepared.statements, prepared.commit)
     }
+
     const insertedResources = new Set<string>()
+
     for (const entry of responsibilities) {
       if (!insertedResources.has(entry.resource.id)) {
         insertedResources.add(entry.resource.id)
+
         statements.push(
           toD1Statement(
             database,
@@ -205,6 +292,7 @@ export class ResponsibilityResourceAdoptionRepository {
           ),
         )
       }
+
       statements.push(
         toD1Statement(
           database,
@@ -212,7 +300,9 @@ export class ResponsibilityResourceAdoptionRepository {
         ),
       )
     }
+
     const organizationRevision = command.expectedRevision + changes.length
+
     statements.push(
       toD1Statement(
         database,
@@ -222,9 +312,13 @@ export class ResponsibilityResourceAdoptionRepository {
       ),
       completed,
     )
+
     const results = await database.batch(statements)
-    if (results.length !== statements.length || results.some((result) => !result.success))
+
+    if (results.length !== statements.length || results.some((result) => !result.success)) {
       return this.unavailable(new Error("responsibility adoption batch did not succeed"))
+    }
+
     return {
       employeeId: command.employeeId,
       organizationRevision,
@@ -241,9 +335,17 @@ export class ResponsibilityResourceAdoptionRepository {
       this.c.env.DB,
       sql`SELECT fingerprint, employee_id, organization_revision, adopted_periods FROM company_responsibility_resource_adoptions WHERE command_id = ${commandId}`,
     ).first()
-    if (row === null) return null
+
+    if (row === null) {
+      return null
+    }
+
     const receipt = receiptSchema.parse(row)
-    if (receipt.fingerprint !== fingerprint) return this.conflict()
+
+    if (receipt.fingerprint !== fingerprint) {
+      return this.conflict()
+    }
+
     return {
       employeeId: receipt.employee_id,
       organizationRevision: receipt.organization_revision,

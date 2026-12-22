@@ -35,14 +35,18 @@ function issuedSnapshot(
   original?: InvoiceOriginalTarget,
 ) {
   const draft = InvoiceEntity.change(null, command, contextOf(command, { original }))
-  if (draft instanceof ApplicationError) throw draft
+  if (draft instanceof ApplicationError) {
+    throw draft
+  }
   const issued = InvoiceEntity.change(draft.toSnapshot(), issuing(draft.toSnapshot()), {
     ...contextOf(command, { original }),
     accountId: approver,
     drafting: null,
     approval: approvalFor(InvoiceEntity.approvalPayloadOf(draft.toSnapshot())!),
   })
-  if (issued instanceof ApplicationError) throw issued
+  if (issued instanceof ApplicationError) {
+    throw issued
+  }
   return issued.toSnapshot()
 }
 
@@ -76,7 +80,9 @@ test("下書きは計算した税額を写し、税率の組ごとの合計を�
     lines: [lineOf(1001), lineOf(999), lineOf(1001, "reduced_food"), lineOf(1001, "reduced_food")],
   })
   const entity = InvoiceEntity.change(null, command, contextOf(command))
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   // 明細ごとでなく、税率ごとに一回だけ切り捨てる。10%の組は2000円で200円、8%の組は2002円で160円。
   expect(entity.taxResult.groups.map((group) => group.tax_minor)).toEqual([200, 160])
   expect(entity.toSnapshot()).toMatchObject({
@@ -130,7 +136,9 @@ test("交付は本人以外が承認した直前の版だけで、交付した�
     drafting: null,
     approval: approvalFor(payload),
   })
-  if (issued instanceof ApplicationError) throw issued
+  if (issued instanceof ApplicationError) {
+    throw issued
+  }
   expect(issued.toSnapshot()).toMatchObject({
     status: "issued",
     prepared_by: preparer,
@@ -192,7 +200,9 @@ test("交付した請求書は取消だけを受け、取り消した請求書�
     drafting: null,
     approval: approvalFor(payload, { number: 9 }),
   })
-  if (voided instanceof ApplicationError) throw voided
+  if (voided instanceof ApplicationError) {
+    throw voided
+  }
   expect(voided.toSnapshot()).toMatchObject({
     status: "voided",
     approval: { invoice_revision: 2 },
@@ -230,7 +240,9 @@ test("返還の請求書は交付した元の請求書の税率の組ごとに�
   const target = originalOf(issued)
   const partial = returnOf(issued, [lineOf(3000)])
   const entity = InvoiceEntity.change(null, partial, contextOf(partial, { original: target }))
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   expect(entity.toSnapshot()).toMatchObject({
     kind: "return",
     total_minor: 3300,
@@ -269,8 +281,9 @@ test("返還の請求書は元の請求書を指し、期日と取引の元を�
     { ...valid, due_on: "2027-05-31" },
     { ...valid, lines: [lineOf(1000)] },
     { ...valid, basis: { type: "order", order_id: crypto.randomUUID() } },
-  ])
+  ]) {
     expect(InvoiceChangeValue.schema.safeParse(invalid).success).toBe(false)
+  }
   expect(InvoiceChangeValue.schema.safeParse(draftOf({ due_on: "2027-04-01" })).success).toBe(false)
   expect(InvoiceChangeValue.schema.safeParse(draftOf({ due_on: null })).success).toBe(false)
   expect(
@@ -304,10 +317,11 @@ test("受注から作る請求書は受注の顧客に、合意した明細を�
     { ...order, currency: "USD" },
     { ...order, lines: [{ ...order.lines[0]!, quantity: 3 }] },
     { ...order, lines: [] },
-  ])
+  ]) {
     expect(
       InvoiceEntity.change(null, command, contextOf(command, { order: mismatch })),
     ).toMatchObject({ constructor: ConflictError, code: "invoice_order_mismatch" })
+  }
   expect(
     InvoiceChangeValue.schema.safeParse({ ...command, lines: [line, { ...line }] }).success,
   ).toBe(false)
@@ -344,7 +358,9 @@ test("古い版、別の請求書、下書きでない最初の版、種類や�
       accountId: approver,
     },
   )
-  if (revised instanceof ApplicationError) throw revised
+  if (revised instanceof ApplicationError) {
+    throw revised
+  }
   expect(revised.toSnapshot()).toMatchObject({
     total_minor: 22000,
     prepared_by: approver,
@@ -356,7 +372,9 @@ test("古い版、別の請求書、下書きでない最初の版、種類や�
     change: { type: "discarded" },
   } as const
   const discarded = InvoiceEntity.change(draft, discard, { ...contextOf(discard), drafting: null })
-  if (discarded instanceof ApplicationError) throw discarded
+  if (discarded instanceof ApplicationError) {
+    throw discarded
+  }
   expect(discarded.status).toBe("discarded")
   expect(discarded.checksReferences).toBe(false)
 })

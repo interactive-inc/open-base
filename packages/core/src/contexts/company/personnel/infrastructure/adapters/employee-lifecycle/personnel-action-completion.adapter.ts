@@ -71,6 +71,7 @@ export class PersonnelActionCompletionAdapter {
       for (const mutation of props.projection.mutations) {
         if (mutation.periodType === "assignment") {
           const period = mutation.after
+
           assignments.push({
             periodId: restoreOpaqueWorkforceId("period", period.periodId),
             revision: period.revision,
@@ -86,11 +87,16 @@ export class PersonnelActionCompletionAdapter {
             recordedByActionId: operationId,
             recordedAt,
           })
+
           continue
         }
-        if (mutation.periodType !== "responsibility") continue
+
+        if (mutation.periodType !== "responsibility") {
+          continue
+        }
 
         const period = mutation.after
+
         responsibilities.push({
           periodId: restoreOpaqueWorkforceId("period", period.periodId),
           revision: period.revision,
@@ -138,19 +144,28 @@ export class PersonnelActionCompletionAdapter {
       }>,
   ): Promise<CompanyOperationError | null> {
     const change = PersonnelActionCompletionAdapter.canonicalOrganizationChange(props)
-    if (change instanceof CompanyOperationError) return change
+
+    if (change instanceof CompanyOperationError) {
+      return change
+    }
 
     const currentWorkforce = new ReadOrganizationWorkforceSnapshot(this.c)
     const prospectiveEmployee = props.prospectiveEmployee
+
     const workforce: WorkforceSnapshotReadPort = {
       async readAllSnapshot(asOf) {
         const current = await currentWorkforce.readAllSnapshot(asOf)
-        if (!current.ok) return current
+
+        if (!current.ok) {
+          return current
+        }
 
         const employeeId = props.employeeId
+
         const lifecycle = workforceSchedule
           .workforceScheduleFromLifecycle([props.projection.schedule])
           .find((schedule) => schedule.employeeId === employeeId)
+
         if (lifecycle === undefined) {
           return {
             ok: false as const,
@@ -159,8 +174,10 @@ export class PersonnelActionCompletionAdapter {
         }
 
         if (prospectiveEmployee === undefined) {
-          if (!current.schedules.some((schedule) => schedule.employee.id === employeeId))
+          if (!current.schedules.some((schedule) => schedule.employee.id === employeeId)) {
             return { ok: false, cause: new Error("employee workforce snapshot is missing") }
+          }
+
           return {
             ok: true,
             schedules: current.schedules.map((schedule) =>
@@ -204,13 +221,19 @@ export class PersonnelActionCompletionAdapter {
         workforce,
       },
     })
-    if (result.kind === "valid") return null
+
+    if (result.kind === "valid") {
+      return null
+    }
+
     if (result.kind === "conflict") {
       return new CompanyConflictError("組織情報が更新されています", "personnel_action_stale")
     }
+
     if (result.kind === "operation_conflict") {
       return new CompanyConflictError("組織変更IDが再利用されています", "personnel_action_stale")
     }
+
     if (result.kind === "invalid") {
       return new CompanyValidationError(
         "人事発令後の組織状態が不正です",
@@ -218,6 +241,7 @@ export class PersonnelActionCompletionAdapter {
         { cause: result.error },
       )
     }
+
     return new CompanyUnavailableError(
       "組織変更を安全に検証できません",
       "organization_change_unavailable",
@@ -246,12 +270,15 @@ export class PersonnelActionCompletionAdapter {
     const employeeRevisionResult = PersonnelActionCompletionAdapter.revisionSchema.safeParse(
       command.expectedEmployeeRevision,
     )
+
     const organizationRevisionResult = z
       .union([PersonnelActionCompletionAdapter.revisionSchema, z.null()])
       .safeParse(command.expectedOrganizationRevision)
+
     const companyRevisionResult = PersonnelActionCompletionAdapter.revisionSchema
       .optional()
       .safeParse(command.expectedCompanyRevision)
+
     if (
       !companyRevisionResult.success ||
       !employeeRevisionResult.success ||
@@ -262,51 +289,70 @@ export class PersonnelActionCompletionAdapter {
         "personnel_action_stale",
       )
     }
+
     if (command.employeeId === null && command.input.kind !== "hire") {
       return new CompanyValidationError(
         "対象従業員が一致しません",
         "personnel_action_invalid_transition",
       )
     }
+
     const prospectiveKey =
       command.input.kind === "hire" ? (`prospective:${command.input.employeeCode}` as const) : null
+
     const fingerprintSubject = command.employeeId ?? prospectiveKey
+
     if (fingerprintSubject === null) {
       return new CompanyValidationError(
         "対象従業員が一致しません",
         "personnel_action_invalid_transition",
       )
     }
+
     const referenceError = new ValidatePersonnelPositionReferenceService().validate(command)
-    if (referenceError !== null) return referenceError
+
+    if (referenceError !== null) {
+      return referenceError
+    }
+
     const fingerprint = await new FingerprintPersonnelActionService().fingerprint(
       fingerprintSubject,
       command.input,
       command.expectedCompanyRevision,
     )
+
     if (fingerprint !== command.expectedPayloadFingerprint) {
       return new CompanyConflictError("申請内容の整合性を確認できません", "idempotency_conflict")
     }
+
     const operationId =
       command.sourceApplicationId === null
         ? command.idempotencyKey
         : `application:${command.sourceApplicationId}`
+
     if (operationId === undefined) {
       return new CompanyValidationError("冪等キーが必要です", "idempotency_conflict")
     }
+
     const actionRepository = new PersonnelActionAdapter(this.c)
     const existing = await actionRepository.findByOperationId(operationId)
-    if (existing instanceof CompanyOperationError) return existing
+
+    if (existing instanceof CompanyOperationError) {
+      return existing
+    }
+
     if (existing !== null) {
       return new CompanyConflictError("申請はすでに人事発令へ反映されています", "already_decided")
     }
 
     const lifecycleRepository = new ReadEmployeeLifecycle(this.c)
     const now = this.c.var.now().toISOString()
+
     const businessDate = new ResolveCompanyBusinessDateService().resolve({
       now,
       timeZone: this.c.env.COMPANY_TIME_ZONE,
     })
+
     if (typeof businessDate !== "string") {
       return new CompanyUnavailableError(
         "会社営業日を解決できません",
@@ -316,24 +362,32 @@ export class PersonnelActionCompletionAdapter {
         },
       )
     }
+
     const allocatedEmployeeId =
       command.employeeId ?? restoreOpaqueWorkforceId("employee", this.c.var.uuid())
+
     const loaded = await Promise.all([
       lifecycleRepository.loadSchedule(allocatedEmployeeId),
       lifecycleRepository.loadOrganizationSchedules(),
       lifecycleRepository.loadReferences(businessDate),
       lifecycleRepository.loadRevisions(allocatedEmployeeId),
     ])
+
     const schedule = loaded[0]
     const organizationSchedules = loaded[1]
     const references = loaded[2]
     const revisions = loaded[3]
+
     for (const result of [schedule, organizationSchedules, references, revisions]) {
-      if (result instanceof CompanyOperationError) return result
+      if (result instanceof CompanyOperationError) {
+        return result
+      }
     }
+
     const loadedSchedule = schedule as LifecycleSchedule
     const loadedOrganizationSchedules = organizationSchedules as ReadonlyArray<LifecycleSchedule>
     const loadedReferences = references as Exclude<typeof references, CompanyOperationError>
+
     const effectiveReferences =
       command.employeeId === null && command.input.kind === "hire"
         ? {
@@ -344,38 +398,47 @@ export class PersonnelActionCompletionAdapter {
             ],
           }
         : loadedReferences
+
     const loadedRevisions = revisions as Exclude<typeof revisions, CompanyOperationError>
+
     if (loadedRevisions.employeeRevision !== command.expectedEmployeeRevision) {
       return new CompanyConflictError(
         "従業員の人事情報が更新されています",
         "personnel_action_stale",
       )
     }
+
     const target = effectiveReferences.employees.find(
       (employee) => employee.id === allocatedEmployeeId,
     )
+
     const commandEmployeeCode =
       command.input.kind === "corrected"
         ? command.input.replacementAction.employeeCode
         : command.input.employeeCode
+
     if (target === undefined || target.code !== commandEmployeeCode) {
       return new CompanyValidationError(
         "対象従業員が一致しません",
         "personnel_action_invalid_transition",
       )
     }
+
     let correction:
       | { mutations: ReadonlyArray<LifecycleVersionMutation>; alreadyCorrected: boolean }
       | undefined
+
     if (command.input.kind === "corrected") {
       const loaded = await Promise.all([
         actionRepository.loadMutationsForAction(command.input.correctsActionId),
         actionRepository.hasCorrection(command.input.correctsActionId),
         actionRepository.findById(command.input.correctsActionId),
       ])
+
       const mutations = loaded[0]
       const alreadyCorrected = loaded[1]
       const original = loaded[2]
+
       if (
         mutations instanceof CompanyOperationError ||
         alreadyCorrected instanceof CompanyOperationError ||
@@ -385,16 +448,20 @@ export class PersonnelActionCompletionAdapter {
           (result): result is CompanyOperationError => result instanceof CompanyOperationError,
         ) as CompanyOperationError
       }
+
       if (original === null || original.employeeId !== allocatedEmployeeId) {
         return new CompanyValidationError(
           "訂正対象の人事発令が見つかりません",
           "personnel_action_invalid_transition",
         )
       }
+
       correction = { mutations, alreadyCorrected }
     }
+
     const actionId = this.c.var.uuid()
     const recordedAt = Math.floor(Date.parse(now) / 1_000)
+
     const projected = new ProjectPersonnelActionService().project({
       schedule: loadedSchedule,
       organizationSchedules: loadedOrganizationSchedules,
@@ -408,13 +475,18 @@ export class PersonnelActionCompletionAdapter {
         correction,
       },
     })
-    if (projected instanceof CompanyOperationError) return projected
+
+    if (projected instanceof CompanyOperationError) {
+      return projected
+    }
+
     if (
       projected.affectsOrganization &&
       command.expectedOrganizationRevision !== loadedRevisions.organizationRevision
     ) {
       return new CompanyConflictError("組織情報が更新されています", "personnel_action_stale")
     }
+
     if (projected.affectsOrganization) {
       const validation = await this.validateCanonicalOrganizationChange({
         actionId,
@@ -442,8 +514,12 @@ export class PersonnelActionCompletionAdapter {
               }
             : undefined,
       })
-      if (validation !== null) return validation
+
+      if (validation !== null) {
+        return validation
+      }
     }
+
     const action: PersonnelActionRecord = {
       id: actionId,
       employeeId: allocatedEmployeeId,
@@ -459,6 +535,7 @@ export class PersonnelActionCompletionAdapter {
       payloadFingerprint: fingerprint,
       summary: projected.summary,
     }
+
     const persistenceCommand: DirectPersonnelActionCommand = {
       session: command.session,
       employeeId: allocatedEmployeeId,
@@ -468,6 +545,7 @@ export class PersonnelActionCompletionAdapter {
       expectedCompanyRevision: command.expectedCompanyRevision,
       expectedOrganizationRevision: command.expectedOrganizationRevision,
     }
+
     const persistence: PersonnelActionPersistenceProps = {
       command: persistenceCommand,
       action,

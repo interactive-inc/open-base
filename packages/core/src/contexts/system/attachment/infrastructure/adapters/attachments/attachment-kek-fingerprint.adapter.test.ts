@@ -16,7 +16,9 @@ test("使用する鍵の版だけを比較し、追加した未使用鍵で既�
     },
     [1],
   )
-  if (original instanceof Error) throw original
+  if (original instanceof Error) {
+    throw original
+  }
   expect(original).toHaveLength(1)
   expect(original[0]?.digest).toMatch(/^[0-9a-f]{64}$/)
   const extended = await new AttachmentKekFingerprintAdapter(unitContext).prepare(

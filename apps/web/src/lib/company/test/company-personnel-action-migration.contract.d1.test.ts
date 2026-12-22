@@ -13,7 +13,9 @@ describe("雇用改訂を人事履歴へ追加する移行", () => {
     const migration = files.find((file) =>
       file.endsWith("_record_employment_resource_revisions.sql"),
     )
-    if (migration === undefined) throw new Error("missing employment revision migration")
+    if (migration === undefined) {
+      throw new Error("missing employment revision migration")
+    }
     const database = await createLocalD1Database({
       schema: files
         .filter((file) => file < migration)
@@ -46,7 +48,9 @@ describe("雇用改訂を人事履歴へ追加する移行", () => {
       files.find((file) => file.endsWith("_guard_company_personnel_action_update.sql")),
     ]
     for (const file of applied) {
-      if (file === undefined) throw new Error("missing personnel action guard migration")
+      if (file === undefined) {
+        throw new Error("missing personnel action guard migration")
+      }
       await execSql(database, readFileSync(join(COMPANY_TEST_MIGRATIONS_DIR, file), "utf8"))
     }
     expect(
@@ -65,7 +69,9 @@ describe("雇用改訂を人事履歴へ追加する移行", () => {
         .run()
         .catch((cause: unknown) => cause)
       expect(failure).toBeInstanceOf(Error)
-      if (!(failure instanceof Error)) throw new Error("missing append-only guard")
+      if (!(failure instanceof Error)) {
+        throw new Error("missing append-only guard")
+      }
       expect(failure.message).toContain("append only")
     }
     const insert = (id: string) =>

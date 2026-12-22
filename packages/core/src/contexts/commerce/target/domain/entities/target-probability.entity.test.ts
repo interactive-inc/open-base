@@ -28,7 +28,9 @@ const define: TargetProbabilityCommand = {
 
 test("確度は期間を変えずに改定の版で足す", () => {
   const first = TargetProbabilityEntity.change(null, define)
-  if (first instanceof ApplicationError) throw first
+  if (first instanceof ApplicationError) {
+    throw first
+  }
   const revise = {
     ...define,
     expected_revision: 1,
@@ -70,13 +72,14 @@ test("確度は期間を変えずに改定の版で足す", () => {
 })
 
 test("確度は0から100の整数の百分率に限る", () => {
-  for (const lead of [-1, 101, 12.5])
+  for (const lead of [-1, 101, 12.5]) {
     expect(
       TargetChangeValue.probabilityCommandSchema.safeParse({
         ...define,
         rates: { ...define.rates, lead },
       }).success,
     ).toBe(false)
+  }
   expect(
     TargetChangeValue.probabilityCommandSchema.safeParse({
       ...define,

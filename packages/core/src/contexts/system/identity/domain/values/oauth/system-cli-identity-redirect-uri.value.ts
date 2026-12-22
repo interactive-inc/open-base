@@ -17,6 +17,7 @@ export class SystemCliIdentityRedirectUriValue {
   ): SystemCliIdentityRedirectUriValue | InvalidSystemCliIdentityRedirectUriError {
     try {
       const origin = new URL(apiOrigin)
+
       if (
         !new SystemIdentityIssuerValue({ issuer: origin }).isSecure ||
         origin.username !== "" ||

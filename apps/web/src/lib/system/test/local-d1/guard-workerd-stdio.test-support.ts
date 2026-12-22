@@ -21,7 +21,9 @@ const running = new Map<number, Promise<void>>()
  * 記録だけを行い、起動の成否はMiniflareの結果に従う。記録した失敗は起動の失敗の原因として出す。
  */
 export function installWorkerdStdioGuard(): void {
-  if (installed) return
+  if (installed) {
+    return
+  }
   installed = true
   const spawn = childProcess.spawn
   const guarded = function (this: unknown, ...args: unknown[]) {

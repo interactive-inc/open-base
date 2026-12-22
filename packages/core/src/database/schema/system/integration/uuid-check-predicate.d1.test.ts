@@ -75,11 +75,15 @@ describe("uuidCheckPredicate on local D1", () => {
       )
       const stored = failure === ""
 
-      if (stored) await database.prepare("DELETE FROM probe").run()
+      if (stored) {
+        await database.prepare("DELETE FROM probe").run()
+      }
       if (failure !== "" && !failure.includes("CHECK constraint failed")) {
         disagreements.push(`${value}: ${failure}`)
       }
-      if (stored !== inputAccepts(value)) disagreements.push(value)
+      if (stored !== inputAccepts(value)) {
+        disagreements.push(value)
+      }
     }
 
     expect(disagreements).toEqual([])

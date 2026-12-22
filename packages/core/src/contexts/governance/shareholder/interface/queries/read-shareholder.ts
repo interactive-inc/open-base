@@ -28,15 +28,22 @@ export class ReadShareholder {
       { id: props.id, history: true, offset: 0, limit: 100 },
       props.personal,
     )
+
     const latest = revisions[0]
-    if (!latest) return null
+
+    if (!latest) {
+      return null
+    }
+
     const links = latest.withheld ? null : await this.linksRepository.history(props.id)
+
     const holdings = shareholderRegisterRules
       .listHoldings(
         shareholderRegisterRules.holdingsOn(await this.movementsRepository.readAll(), null),
       )
       .filter((holding) => holding.shareholder_id === props.id)
       .map((holding) => omitKeys(holding, ["shareholder_id"]))
+
     return { shareholder: latest, revisions, links, holdings }
   }
 }

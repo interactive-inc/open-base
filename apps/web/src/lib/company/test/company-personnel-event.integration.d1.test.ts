@@ -17,7 +17,9 @@ test("退職日までは在籍し、翌日から雇用終了の効果を解決�
     },
     "event:retire",
   )
-  if (retired instanceof Error) throw retired
+  if (retired instanceof Error) {
+    throw retired
+  }
   const events = new CompanyPersonnelEventRepository(createContext(f.database))
   expect(await events.findEmploymentEffect(retired.action.id, "2030-06-30")).toMatchObject({
     status: "future",
@@ -40,7 +42,9 @@ test("訂正日と訂正後の退職日を区別し、元の発令を配送対�
     },
     "event:original",
   )
-  if (retired instanceof Error) throw retired
+  if (retired instanceof Error) {
+    throw retired
+  }
   const corrected = await f.personnel(
     {
       kind: "corrected",
@@ -55,7 +59,9 @@ test("訂正日と訂正後の退職日を区別し、元の発令を配送対�
     },
     "event:correction",
   )
-  if (corrected instanceof Error) throw corrected
+  if (corrected instanceof Error) {
+    throw corrected
+  }
   expect(corrected.action.summary).toMatchObject({
     eventOn: CalendarDateValue.restore("2030-06-01"),
     replacementEventOn: "2030-07-31",
@@ -84,10 +90,14 @@ test("再入社後に古い退職を配送せず、読取後の人事更新で�
     },
     "event:exit",
   )
-  if (retired instanceof Error) throw retired
+  if (retired instanceof Error) {
+    throw retired
+  }
   const events = new CompanyPersonnelEventRepository(createContext(f.database))
   const snapshot = await events.findEmploymentEffect(retired.action.id, "2030-09-01")
-  if (snapshot === null || snapshot instanceof Error) throw new Error("snapshot missing")
+  if (snapshot === null || snapshot instanceof Error) {
+    throw new Error("snapshot missing")
+  }
   const rehire = await f.personnel(
     {
       kind: "rehire",
@@ -97,7 +107,9 @@ test("再入社後に古い退職を配送せず、読取後の人事更新で�
     },
     "event:rehire",
   )
-  if (rehire instanceof Error) throw rehire
+  if (rehire instanceof Error) {
+    throw rehire
+  }
   expect(await events.findEmploymentEffect(retired.action.id, "2030-09-01")).toMatchObject({
     status: "obsolete",
   })
@@ -139,6 +151,8 @@ test("発効日の欠けた過去の訂正を、訂正記録日から推測し�
       replacementKind: "retired",
     },
   })
-  if (event instanceof Error) throw event
+  if (event instanceof Error) {
+    throw event
+  }
   expect(event.employmentEffect()).toBeInstanceOf(Error)
 })

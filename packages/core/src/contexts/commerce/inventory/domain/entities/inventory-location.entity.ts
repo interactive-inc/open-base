@@ -48,21 +48,31 @@ export class InventoryLocationEntity {
     context: Readonly<{ entries: readonly InventoryEntry[] }>,
   ): InventoryLocationEntity | ConflictError {
     const next = new InventoryLocationChangeValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("inventory_location_revision_conflict")
-    if (previous && next.effective_on < previous.effective_on)
+    }
+
+    if (previous && next.effective_on < previous.effective_on) {
       return new ConflictError("inventory_location_effective_backward")
+    }
+
     if (next.status === "closed") {
       const own = context.entries.filter((entry) => entry.location_id === next.id)
-      if (own.some((entry) => entry.effective_on >= next.effective_on))
+
+      if (own.some((entry) => entry.effective_on >= next.effective_on)) {
         return new ConflictError("inventory_location_not_empty")
+      }
+
       if (
         [...inventoryLedgerRules.onHandOn(own, next.effective_on).values()].some(
           (quantity) => quantity !== 0,
         )
-      )
+      ) {
         return new ConflictError("inventory_location_not_empty")
+      }
     }
+
     return new InventoryLocationEntity({
       id: next.id,
       expectedRevision: next.expected_revision,

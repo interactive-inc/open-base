@@ -29,18 +29,21 @@ export class ShareholderSubject {
       enabledOptInApps: c.env.ENABLED_OPT_IN_APPS,
       disabledDefaultApps: c.env.DISABLED_DEFAULT_APPS,
     })
-    if (disabled.includes(feature) || !actor.permissionKeys.has(feature + ":read"))
+    if (disabled.includes(feature) || !actor.permissionKeys.has(feature + ":read")) {
       throw new HTTPException(403, { message: feature + "_reference_forbidden" })
+    }
     if (subject.type === "person") {
       const people = new IsKnownPerson(withRevisionAccess(this.c, this.actor))
-      if (!(await people.execute({ id: subject.person_id })))
+      if (!(await people.execute({ id: subject.person_id }))) {
         return new NotFoundError("person_not_found")
+      }
       const guard = new RequireKnownPerson(c)
       return [guard.execute({ id: subject.person_id })]
     }
     const organizations = new IsKnownOrganization(withRevisionAccess(this.c, this.actor))
-    if (!(await organizations.execute({ id: subject.organization_id })))
+    if (!(await organizations.execute({ id: subject.organization_id }))) {
       return new NotFoundError("organization_not_found")
+    }
     const guard = new RequireKnownOrganization(c)
     return [guard.execute({ id: subject.organization_id })]
   }

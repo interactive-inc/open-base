@@ -55,13 +55,25 @@ export class SystemOperationReceiptEntity {
 
   static async create(input: unknown): Promise<SystemOperationReceiptEntity | Error> {
     const parsed = schema.safeParse(input)
-    if (!parsed.success) return parsed.error
+
+    if (!parsed.success) {
+      return parsed.error
+    }
+
     const result = parsed.data.result
     const props = omitKeys(parsed.data, ["result"])
     const canonical = CanonicalSystemJsonValue.create(result)
-    if (canonical instanceof Error) return canonical
+
+    if (canonical instanceof Error) {
+      return canonical
+    }
+
     const digest = await ProposalDigestValue.create(canonical)
-    if (digest instanceof Error) return digest
+
+    if (digest instanceof Error) {
+      return digest
+    }
+
     return new SystemOperationReceiptEntity({
       ...props,
       resultJson: canonical.toString(),

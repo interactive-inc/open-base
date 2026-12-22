@@ -9,11 +9,13 @@ type AppendChange = (change: CompanyChangeValue) => Promise<CompanyResourceWrite
 export class EmployeeChangeRepository {
   constructor(private readonly c: Context) {}
   save(append: AppendChange, aggregate: EmployeeChangeEntity): Promise<CompanyResourceWriteResult> {
-    if (!EmployeeChangeEntity.isValid(aggregate))
+    if (!EmployeeChangeEntity.isValid(aggregate)) {
       return Promise.resolve({
         kind: "invalid",
         error: new CompanyResourceValidationError("invalid_change"),
       })
+    }
+
     return append(aggregate.entry)
   }
 }

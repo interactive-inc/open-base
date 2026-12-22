@@ -45,7 +45,9 @@ test("備品の貸与、棚卸し、返却、修理、廃棄と履歴", async ()
   expect((await call(path, { ...item, action: "restore", expected_revision: 5 })).status).toBe(200)
   const key = crypto.randomUUID()
   const retire = { ...item, action: "retire", expected_revision: 6 }
-  for (let i = 0; i < 2; i++) expect((await call(path, retire, key)).status).toBe(200)
+  for (let i = 0; i < 2; i++) {
+    expect((await call(path, retire, key)).status).toBe(200)
+  }
   expect((await call(path, { ...item, action: "amend", expected_revision: 7 })).status).toBe(409)
   expect(await (await call(path + "?id=" + item.id + "&history=true")).json()).toMatchObject({
     data: [
@@ -255,6 +257,7 @@ test("備品は理由を省いて直せ、予約が指す施設は消さず、�
 
 test("変更の権限が無い人は予約も備品も消せない", async () => {
   const { remove } = await deletion(["equipment:read", "booking:read"])
-  for (const path of ["asset/bookings", "asset/equipment"])
+  for (const path of ["asset/bookings", "asset/equipment"]) {
     expect((await remove(`${path}/${crypto.randomUUID()}`, 1)).status).toBe(403)
+  }
 })

@@ -46,7 +46,9 @@ async function setup() {
     revision: number,
   ) => {
     const stored = await sealRecord(sealers.old, value, plain, { table, id, revision })
-    if (stored instanceof Error) throw stored
+    if (stored instanceof Error) {
+      throw stored
+    }
     return JSON.stringify(stored)
   }
   const run = (sql: string, ...values: unknown[]) =>
@@ -222,9 +224,13 @@ test("通報の中身を表の順に今の鍵で暗号化し直し、古い鍵�
   const results = []
   for (let round = 0; round < 10; round += 1) {
     const result = await reseal.reseal({ fromKeyId: 1, limit: 3 }, actor)
-    if (result instanceof Error) throw result
+    if (result instanceof Error) {
+      throw result
+    }
     results.push(result)
-    if (result.toKeyId === null) break
+    if (result.toKeyId === null) {
+      break
+    }
   }
   expect(results).toEqual([
     {
@@ -282,7 +288,7 @@ test("通報の中身を表の順に今の鍵で暗号化し直し、古い鍵�
   // 通報の監査には、通報も記録の参照も指さず、鍵の識別子と行の数だけが残る。
   const events = await resealed(rows)
   expect(events).toHaveLength(3)
-  for (const { resealed_rows: _, ...event } of events)
+  for (const { resealed_rows: _, ...event } of events) {
     expect(event).toEqual({
       actor: "operator",
       actor_account_id: actor.accountId,
@@ -295,6 +301,7 @@ test("通報の中身を表の順に今の鍵で暗号化し直し、古い鍵�
       from_key_id: 1,
       to_key_id: 2,
     })
+  }
   expect(events.map((event) => Number(event.resealed_rows)).sort((a, b) => a - b)).toEqual([
     1, 3, 3,
   ])
@@ -334,7 +341,9 @@ test("triggerは封筒だけを大きい識別子の封筒へ替える更新を�
   const content = JSON.parse(report.stored) as Record<string, unknown> & { sealed: unknown }
   const value = await sealers.rotated.open(content.sealed, reportBinding)
   const newer = await sealers.rotated.seal(value, reportBinding)
-  if (newer instanceof Error) throw newer
+  if (newer instanceof Error) {
+    throw newer
+  }
   const setReport = (next: unknown, extra = "") =>
     run(
       `UPDATE whistleblowing_reports SET content_json = ?${extra} WHERE id = ?`,

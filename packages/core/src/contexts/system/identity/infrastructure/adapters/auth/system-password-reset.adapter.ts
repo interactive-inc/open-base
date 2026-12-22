@@ -37,7 +37,11 @@ export class SystemPasswordResetAdapter {
            AND revoked_at IS NULL
          ORDER BY created_at, id`,
       ).all<Readonly<{ id: string }>>()
-      if (!rows.success) return new Error("failed to read System password Identity")
+
+      if (!rows.success) {
+        return new Error("failed to read System password Identity")
+      }
+
       const identityIds = zIdentityId.array().safeParse(rows.results.map((row) => row.id))
 
       return identityIds.success ? identityIds.data : identityIds.error
@@ -49,11 +53,13 @@ export class SystemPasswordResetAdapter {
   async reset(props: ResetProps): Promise<SystemPasswordResetMutation | Error> {
     try {
       const now = props.now.getTime()
+
       const invalidation = new InvalidateSystemPasswordResetChallengesAdapter(this.c).prepare({
         accountId: props.targetAccountId,
         identityId: undefined,
         now: props.now,
       })
+
       const statements = [
         this.prepareActorAccountGuard(props.actorAccountId, props.targetAccountId),
         toD1Statement(
@@ -99,7 +105,9 @@ export class SystemPasswordResetAdapter {
         ...(props.additionalStatements ?? []),
         ...props.auditStatements,
       ]
+
       const executions = await this.c.env.DB.batch(statements)
+
       if (executions.length !== statements.length || executions.some((entry) => !entry.success)) {
         return new Error("System password reset batch did not succeed")
       }
@@ -109,10 +117,17 @@ export class SystemPasswordResetAdapter {
       if (caught instanceof Error && caught.message.includes("integer overflow")) {
         return "forbidden"
       }
+
       if (caught instanceof Error && caught.message.includes("malformed JSON")) {
         const currentIdentityIds = await this.findIdentityIds(props.targetAccountId)
-        if (currentIdentityIds instanceof Error) return currentIdentityIds
-        if (currentIdentityIds.length === 0) return "not_found"
+
+        if (currentIdentityIds instanceof Error) {
+          return currentIdentityIds
+        }
+
+        if (currentIdentityIds.length === 0) {
+          return "not_found"
+        }
 
         return new Error("System password credential is inconsistent", { cause: caught })
       }

@@ -52,8 +52,9 @@ export class JournalIntegration {
       if (
         this.disabled.includes("counterparty") ||
         !this.actor.permissionKeys.has("counterparty:read")
-      )
+      ) {
         throw new HTTPException(403, { message: "counterparty_reference_forbidden" })
+      }
       parties.push(
         new RequireCustomerVersion(this.c).execute({
           id: counterparty.id,
@@ -62,7 +63,9 @@ export class JournalIntegration {
         }),
       )
     }
-    if (!entry.addedEvidence.length) return parties
+    if (!entry.addedEvidence.length) {
+      return parties
+    }
     const evidenceReader = new SystemAttachmentEvidence(this.c)
     const prepared = await evidenceReader.prepare({
       attachmentIds: entry.addedEvidence.map((item) => item.attachment_id),
@@ -78,8 +81,9 @@ export class JournalIntegration {
       at: this.actor.now,
     })
     if (prepared instanceof Error) {
-      if (prepared.kind === "unexpected" || prepared.kind === "unavailable")
+      if (prepared.kind === "unexpected" || prepared.kind === "unavailable") {
         throw new HTTPException(503, { message: "journal_evidence_unavailable" })
+      }
       throw new HTTPException(409, { message: "journal_evidence_invalid" })
     }
     return [...parties, ...prepared.guards, ...prepared.effects]

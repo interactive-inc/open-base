@@ -14,7 +14,9 @@ export function readBearerAuthorization(header: string | undefined): BearerAutho
 
   const matched = header.match(/^Bearer[ \t]+(\S+)$/iu)
   const token = matched?.[1]
-  if (token === undefined) return malformedBearerAuthorization
+  if (token === undefined) {
+    return malformedBearerAuthorization
+  }
 
   return Object.freeze({ kind: "token", token })
 }

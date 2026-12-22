@@ -37,11 +37,19 @@ export class PersonNoteEntity {
     input: PersonNoteCommand,
   ): PersonNoteEntity | ConflictError {
     const next = Object.freeze(PersonChangeValue.personNoteCommandSchema.parse(input))
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("person_note_revision_conflict")
-    if (previous?.status === "retracted") return new ConflictError("person_note_retracted")
-    if (previous && (previous.id !== next.id || previous.person_id !== next.person_id))
+    }
+
+    if (previous?.status === "retracted") {
+      return new ConflictError("person_note_retracted")
+    }
+
+    if (previous && (previous.id !== next.id || previous.person_id !== next.person_id)) {
       return new ConflictError("person_note_subject_fixed")
+    }
+
     return new PersonNoteEntity({
       id: next.id,
       baseRevision: next.expected_revision,

@@ -12,7 +12,9 @@ const origin = "https://auth.example.test"
 const audience = "https://base.example.test"
 const servers: Awaited<ReturnType<typeof serveTestHttp>>[] = []
 afterEach(async () => {
-  for (const server of servers.splice(0)) await server.stop()
+  for (const server of servers.splice(0)) {
+    await server.stop()
+  }
 })
 
 async function fixture(signInMethod = "oidc") {
@@ -39,7 +41,7 @@ async function fixture(signInMethod = "oidc") {
     port: 0,
     fetch(request) {
       const url = new URL(request.url)
-      if (url.pathname === "/.well-known/openid-configuration")
+      if (url.pathname === "/.well-known/openid-configuration") {
         return Response.json({
           issuer,
           authorization_endpoint: `${issuer}/authorize`,
@@ -47,7 +49,10 @@ async function fixture(signInMethod = "oidc") {
           jwks_uri: `${issuer}/jwks`,
           id_token_signing_alg_values_supported: ["EdDSA"],
         })
-      if (url.pathname === "/jwks") return Response.json({ keys: [publicKey] })
+      }
+      if (url.pathname === "/jwks") {
+        return Response.json({ keys: [publicKey] })
+      }
       return new Response(null, { status: 404 })
     },
   })

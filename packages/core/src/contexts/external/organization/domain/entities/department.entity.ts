@@ -45,10 +45,18 @@ export class DepartmentEntity {
     input: DepartmentCommand,
   ): DepartmentEntity | ConflictError {
     const next = Object.freeze(OrganizationChangeValue.departmentCommandSchema.parse(input))
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("department_revision_conflict")
-    if (previous && (previous.id !== next.id || previous.organization_id !== next.organization_id))
+    }
+
+    if (
+      previous &&
+      (previous.id !== next.id || previous.organization_id !== next.organization_id)
+    ) {
       return new ConflictError("department_organization_fixed")
+    }
+
     return new DepartmentEntity({
       id: next.id,
       baseRevision: next.expected_revision,

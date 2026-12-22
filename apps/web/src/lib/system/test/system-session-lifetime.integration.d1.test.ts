@@ -49,7 +49,9 @@ async function createFixture() {
     .patch("/system/sessions", ...PATCH)
     .delete("/system/sessions", ...DELETE)
   app.onError((error, context) => {
-    if (!(error instanceof SystemHTTPException)) throw error
+    if (!(error instanceof SystemHTTPException)) {
+      throw error
+    }
     return context.json({ error: error.detail, code: error.code }, error.status)
   })
 
@@ -180,7 +182,9 @@ describe("System Session absolute lifetime", () => {
     const material = new SystemSessionMaterialService()
     const rawToken = "a1".repeat(32)
     const tokenHash = await material.hashRawToken(rawToken)
-    if (tokenHash instanceof Error) throw tokenHash
+    if (tokenHash instanceof Error) {
+      throw tokenHash
+    }
     const familyStart = issuedAt.getTime() - 3 * day
     await c.fixture.database
       .prepare(`INSERT INTO system_sessions
@@ -209,7 +213,9 @@ describe("System Session absolute lifetime", () => {
     const material = new SystemSessionMaterialService()
     const rawToken = "c3".repeat(32)
     const tokenHash = await material.hashRawToken(rawToken)
-    if (tokenHash instanceof Error) throw tokenHash
+    if (tokenHash instanceof Error) {
+      throw tokenHash
+    }
     const familyStart = issuedAt.getTime() - day
     await c.fixture.database
       .prepare(`INSERT INTO system_sessions
@@ -274,7 +280,9 @@ describe("System Session logout", () => {
     ])
     expect(responses.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 401])
     const winner = responses.find((response) => response.status === 200)
-    if (winner === undefined) throw new Error("one refresh must succeed")
+    if (winner === undefined) {
+      throw new Error("one refresh must succeed")
+    }
     const winnerBody = (await winner.json()) as SessionBody
 
     expect((await c.sessions()).every((row) => row.revoked_at !== null)).toBe(true)

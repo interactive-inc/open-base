@@ -22,8 +22,12 @@ export function expectReleasedSystemSchema(
   using released = new DatabaseSync(":memory:")
   using canonical = new DatabaseSync(":memory:")
 
-  for (const sql of props.released) released.exec(sql)
-  for (const sql of props.canonical) canonical.exec(sql)
+  for (const sql of props.released) {
+    released.exec(sql)
+  }
+  for (const sql of props.canonical) {
+    canonical.exec(sql)
+  }
   const shape = (database: DatabaseSync) => {
     const tables = database
       .prepare(
@@ -57,11 +61,12 @@ export function expectReleasedSystemSchema(
     }
   }
   expect(shape(canonical)).toEqual(shape(released))
-  for (const table of rebuilt)
+  for (const table of rebuilt) {
     expect(
       canonical
         .prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ?")
         .all(table)
         .map((trigger) => trigger.name),
     ).toContain(`${table}_identity_update`)
+  }
 }

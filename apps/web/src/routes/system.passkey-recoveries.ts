@@ -41,11 +41,17 @@ export const POST = systemFactory.createHandlers(
       throw new SystemBootstrapCredentialInvalidError()
     }
     const now = context.var.now()
-    if (!Number.isSafeInteger(now.getTime())) throw new SystemBootstrapUnavailableError()
+    if (!Number.isSafeInteger(now.getTime())) {
+      throw new SystemBootstrapUnavailableError()
+    }
 
     const accountId = await findSystemPasskeyAccountByEmail(context, body.email)
-    if (accountId instanceof Error) throw new SystemBootstrapUnavailableError()
-    if (accountId === null) throw new SystemNotFoundError()
+    if (accountId instanceof Error) {
+      throw new SystemBootstrapUnavailableError()
+    }
+    if (accountId === null) {
+      throw new SystemNotFoundError()
+    }
     const enrollment = await issueSystemPasskeyEnrollment(context, {
       accountId,
       reason: "recovery",
@@ -53,8 +59,12 @@ export const POST = systemFactory.createHandlers(
       now,
       lifetimeMilliseconds: RECOVERY_LIFETIME_MILLISECONDS,
     })
-    if (enrollment instanceof Error) throw new SystemBootstrapUnavailableError()
-    if (enrollment === "no_identity") throw new SystemNotFoundError()
+    if (enrollment instanceof Error) {
+      throw new SystemBootstrapUnavailableError()
+    }
+    if (enrollment === "no_identity") {
+      throw new SystemNotFoundError()
+    }
 
     return context.json(
       {

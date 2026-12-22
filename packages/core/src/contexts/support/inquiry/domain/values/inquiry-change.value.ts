@@ -39,6 +39,7 @@ export class InquiryChangeValue {
 
   constructor(props: Props) {
     const value = InquiryChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.subject = value.subject

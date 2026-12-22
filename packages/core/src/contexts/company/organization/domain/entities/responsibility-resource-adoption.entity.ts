@@ -84,7 +84,8 @@ export class ResponsibilityResourceAdoptionEntity {
 
   static create(props: Props): ResponsibilityResourceAdoptionEntity | CompanyValidationError {
     const parsed = schema.safeParse(props)
-    if (!parsed.success)
+
+    if (!parsed.success) {
       return new CompanyValidationError(
         "責務の接続内容が不正です",
         "invalid_responsibility_adoption",
@@ -92,6 +93,8 @@ export class ResponsibilityResourceAdoptionEntity {
           cause: parsed.error,
         },
       )
+    }
+
     return new ResponsibilityResourceAdoptionEntity(parsed.data)
   }
 
@@ -99,22 +102,28 @@ export class ResponsibilityResourceAdoptionEntity {
     snapshot: ResponsibilityResourceAdoptionSnapshotValue,
   ): Promise<ReadonlyArray<AdoptedResponsibility> | Error> {
     const source = snapshot.value
+
     if (
       source.employeeId !== this.employeeId ||
       snapshot.digest !== this.snapshotDigest ||
       source.organizationRevision !== this.expectedRevision ||
       source.pendingOperations !== 0
-    )
+    ) {
       return new CompanyConflictError(
         "移行対象が変更されています。再確認してください",
         "responsibility_resource_adoption_conflict",
       )
-    if (source.employeeOrganizationId !== COMPANY_DEFAULT_ORGANIZATION_ID)
+    }
+
+    if (source.employeeOrganizationId !== COMPANY_DEFAULT_ORGANIZATION_ID) {
       return new CompanyValidationError(
         "先に従業員と雇用の履歴を接続してください",
         "invalid_responsibility_adoption",
       )
+    }
+
     const latest = new Map<string, (typeof source.periods)[number]>()
+
     for (const period of source.periods) {
       if (
         period.employeeId !== source.employeeId ||
@@ -125,51 +134,73 @@ export class ResponsibilityResourceAdoptionEntity {
         period.evidenceReferencesJson === null ||
         period.requestFingerprint === null ||
         (period.endsOn !== null && period.endsOn <= period.startsOn)
-      )
+      ) {
         return new CompanyValidationError(
           "責務履歴に欠落または所有者の不一致があります",
           "invalid_responsibility_adoption",
         )
+      }
+
       latest.set(period.periodId, period)
     }
+
     if (
       [...latest.values()].some(
         (period) => period.resourceId !== null && period.periodRevision !== period.revision,
       )
-    )
+    ) {
       return new CompanyConflictError(
         "責務の接続版が更新されています",
         "responsibility_resource_adoption_conflict",
       )
+    }
+
     const unbound = [...latest.values()].filter((period) => period.resourceId === null)
-    if (unbound.length === 0 || unbound.length > 1000)
+
+    if (unbound.length === 0 || unbound.length > 1000) {
       return new CompanyValidationError(
         "未接続の責務期間は1件から1000件で指定してください",
         "invalid_responsibility_adoption",
       )
+    }
+
     if (
       this.mappings.length !== unbound.length ||
       new Set(this.mappings.map((mapping) => mapping.periodId)).size !== unbound.length ||
       this.mappings.some(
         (mapping) => !unbound.some((period) => period.periodId === mapping.periodId),
       )
-    )
+    ) {
       return new CompanyValidationError(
         "未接続の全責務期間の接続先を指定してください",
         "invalid_responsibility_adoption",
       )
+    }
+
     const responsibilities: AdoptedResponsibility[] = []
+
     for (const original of unbound) {
       const mapping = this.mappings.find((mapping) => mapping.periodId === original.periodId)
-      if (mapping === undefined)
+
+      if (mapping === undefined) {
         return new CompanyValidationError(
           "責務の接続先がありません",
           "invalid_responsibility_adoption",
         )
+      }
+
       const canonical = CanonicalSystemJsonValue.create(original.periodId)
-      if (canonical instanceof Error) return canonical
+
+      if (canonical instanceof Error) {
+        return canonical
+      }
+
       const digest = await ProposalDigestValue.create(canonical)
-      if (digest instanceof Error) return digest
+
+      if (digest instanceof Error) {
+        return digest
+      }
+
       const resource = ResourceRevisionValue.create({
         organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
         type: "responsibility-assignment",
@@ -186,7 +217,11 @@ export class ResponsibilityResourceAdoptionEntity {
           delegationAllowed: false,
         },
       })
-      if (resource instanceof Error) return resource
+
+      if (resource instanceof Error) {
+        return resource
+      }
+
       responsibilities.push({
         resource,
         period: {
@@ -212,6 +247,7 @@ export class ResponsibilityResourceAdoptionEntity {
         },
       })
     }
+
     return this.connectExisting(responsibilities, snapshot)
   }
 
@@ -221,23 +257,34 @@ export class ResponsibilityResourceAdoptionEntity {
   ): ReadonlyArray<AdoptedResponsibility> | Error {
     const groups = new Map<string, AdoptedResponsibility[]>()
     const connected: AdoptedResponsibility[] = []
+
     for (const entry of responsibilities) {
       const target = this.mappings.find(
         (mapping) => mapping.periodId === entry.period.periodId,
       )?.existingResourceId
+
       if (target === undefined) {
         connected.push(entry)
+
         continue
       }
+
       const group = groups.get(target) ?? []
+
       group.push(entry)
       groups.set(target, group)
     }
+
     for (const entry of groups) {
       const resolved = this.connectGroup(entry[0], entry[1], snapshot)
-      if (resolved instanceof Error) return resolved
+
+      if (resolved instanceof Error) {
+        return resolved
+      }
+
       connected.push(...resolved)
     }
+
     return connected
   }
 
@@ -247,17 +294,23 @@ export class ResponsibilityResourceAdoptionEntity {
     snapshot: ResponsibilityResourceAdoptionSnapshotValue,
   ): ReadonlyArray<AdoptedResponsibility> | Error {
     const first = entries[0]
-    if (first === undefined)
+
+    if (first === undefined) {
       return new CompanyValidationError("接続対象がありません", "invalid_responsibility_connection")
+    }
+
     const history: ResourceRevisionValue[] = []
+
     for (const row of snapshot.value.publicResponsibilities.filter(
       (resource) => resource.resourceId === target,
     )) {
-      if (row.bindingEmployeeId !== null)
+      if (row.bindingEmployeeId !== null) {
         return new CompanyValidationError(
           "接続先は既に期間台帳へ接続されています",
           "invalid_responsibility_connection",
         )
+      }
+
       const attributes = z.record(z.string(), z.json()).safeParse(
         (() => {
           try {
@@ -267,11 +320,14 @@ export class ResponsibilityResourceAdoptionEntity {
           }
         })(),
       )
-      if (!attributes.success)
+
+      if (!attributes.success) {
         return new CompanyValidationError(
           "公開責務の属性が不正です",
           "invalid_responsibility_connection",
         )
+      }
+
       const resource = ResourceRevisionValue.create({
         organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
         type: "responsibility-assignment",
@@ -282,16 +338,24 @@ export class ResponsibilityResourceAdoptionEntity {
         effectiveTo: row.effectiveTo === null ? null : CalendarDateValue.restore(row.effectiveTo),
         attributes: attributes.data,
       })
-      if (resource instanceof Error) return resource
+
+      if (resource instanceof Error) {
+        return resource
+      }
+
       history.push(resource)
     }
+
     const responsibilityId = first.resource.readText("responsibilityId")
     const authorityScopeId = first.resource.readText("authorityScopeId")
-    if (responsibilityId === null || authorityScopeId === null)
+
+    if (responsibilityId === null || authorityScopeId === null) {
       return new CompanyValidationError(
         "接続先の定義がありません",
         "invalid_responsibility_connection",
       )
+    }
+
     const connection = ResponsibilityResourceConnectionValue.create({
       history,
       periods: entries.map((entry) => entry.period),
@@ -301,7 +365,11 @@ export class ResponsibilityResourceAdoptionEntity {
         authorityScopeId,
       },
     })
-    if (connection instanceof Error) return connection
+
+    if (connection instanceof Error) {
+      return connection
+    }
+
     if (
       entries.some(
         (entry) =>
@@ -310,16 +378,22 @@ export class ResponsibilityResourceAdoptionEntity {
           entry.resource.readText("authorityScopeId") !==
             first.resource.readText("authorityScopeId"),
       )
-    )
+    ) {
       return new CompanyValidationError(
         "同じ接続先への定義が一致しません",
         "invalid_responsibility_connection",
       )
+    }
+
     const resource = ResourceRevisionValue.create({
       ...connection.head.toProps(),
       revision: connection.head.revision + 1,
     })
-    if (resource instanceof Error) return resource
+
+    if (resource instanceof Error) {
+      return resource
+    }
+
     return entries.map((entry) => ({ ...entry, resource }))
   }
 
@@ -327,6 +401,7 @@ export class ResponsibilityResourceAdoptionEntity {
     resources: ReadonlyArray<ResourceRevisionValue>,
   ): ReadonlyArray<CompanyChangeValue> | Error {
     const groups = new Map<string, ResourceRevisionValue[]>()
+
     for (const resource of new Map(
       resources.map((resource) => [
         `${resource.type}:${resource.id}:${resource.revision}`,
@@ -335,18 +410,32 @@ export class ResponsibilityResourceAdoptionEntity {
     ).values()) {
       const key = `${resource.type}:${resource.id}`
       const versions = groups.get(key) ?? []
+
       versions.push(resource)
       groups.set(key, versions)
     }
+
     const changes: CompanyChangeValue[] = []
+
     while (groups.size > 0) {
       const batch: ResourceRevisionValue[] = []
+
       for (const entry of groups) {
-        if (batch.length === 100) break
+        if (batch.length === 100) {
+          break
+        }
+
         const resource = entry[1].shift()
-        if (resource !== undefined) batch.push(resource)
-        if (entry[1].length === 0) groups.delete(entry[0])
+
+        if (resource !== undefined) {
+          batch.push(resource)
+        }
+
+        if (entry[1].length === 0) {
+          groups.delete(entry[0])
+        }
       }
+
       const change = CompanyChangeValue.create({
         commandId: `responsibility-adoption:${this.snapshotDigest}:${changes.length}`,
         expectedRevision: this.expectedRevision + changes.length,
@@ -355,9 +444,14 @@ export class ResponsibilityResourceAdoptionEntity {
         reason: this.reason,
         resources: batch,
       })
-      if (change instanceof Error) return change
+
+      if (change instanceof Error) {
+        return change
+      }
+
       changes.push(change)
     }
+
     return changes
   }
 }

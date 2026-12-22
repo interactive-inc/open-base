@@ -17,7 +17,11 @@ export class VerifyRecordRetirementSourceAttachmentsAdapter {
 
   async verify(options: OperationOptions, input: unknown) {
     const coverage = await new VerifyRecordRetirementCoverageAdapter(this.c).verify(options, input)
-    if (coverage instanceof Error) return coverage
+
+    if (coverage instanceof Error) {
+      return coverage
+    }
+
     const guard = new OpenTaskApprovalGuard(this.c).withAuthorization(options).prepare(
       sql`SELECT CASE WHEN NOT EXISTS (
       SELECT 1 FROM system_record_retirement_receipts receipt
@@ -32,11 +36,16 @@ export class VerifyRecordRetirementSourceAttachmentsAdapter {
           OR attachment.wrapped_dek IS NULL OR attachment.wrapped_dek_iv IS NULL OR attachment.erased_at IS NOT NULL)
     ) THEN 1 ELSE json_extract('{}','record_retirement_source_attachment_changed') END`,
     )
+
     const assertions = Object.freeze([...coverage.assertions, guard])
+
     try {
       const checked = await this.c.env.DB.batch([...assertions])
-      if (checked.length !== assertions.length || checked.some((check) => !check.success))
+
+      if (checked.length !== assertions.length || checked.some((check) => !check.success)) {
         return new Error("retirement source attachments unavailable")
+      }
+
       return Object.freeze({ coverage, assertions })
     } catch (cause) {
       return new Error("retirement source attachments unavailable", { cause })

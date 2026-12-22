@@ -21,7 +21,9 @@ describe("SystemAuditEventRepository", () => {
       metadataJson: null,
       occurredAt: new Date("2026-01-01T00:00:00.123Z"),
     })
-    if (record instanceof Error) throw record
+    if (record instanceof Error) {
+      throw record
+    }
     expect(
       await new SystemAuditEventRepository(createContext(context.env.DB)).append(record),
     ).toBeUndefined()
@@ -63,7 +65,9 @@ describe("SystemAuditEventRepository", () => {
       metadataJson: null,
       occurredAt: new Date("2026-01-01T00:00:00.000Z"),
     })
-    if (record instanceof Error) throw record
+    if (record instanceof Error) {
+      throw record
+    }
     await execSql(
       database,
       `

@@ -36,45 +36,56 @@ export async function submitSystemAttachmentErasure(
   }>,
 ): Promise<SystemApplicationResult | ApplicationError> {
   const definition = await loadSystemProcedure(c, input.templateCode)
-  if (definition instanceof Error)
+  if (definition instanceof Error) {
     return new UnexpectedError("failed to find application template", { cause: definition })
-  if (definition === null) return new NotFoundError("template not found", "template_not_found")
+  }
+  if (definition === null) {
+    return new NotFoundError("template not found", "template_not_found")
+  }
   if (
     definition.completionOperationKey !==
     AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY
-  )
+  ) {
     return new UnprocessableError(
       "template is not a personal data erasure template",
       "erasure_template_required",
     )
+  }
   const policy = parseSystemProcedurePolicy(definition)
-  if (policy instanceof Error) return new UnexpectedError("invalid application template")
+  if (policy instanceof Error) {
+    return new UnexpectedError("invalid application template")
+  }
   const authentication = c.var.bearerReadAuthentication
   const session = c.var.session
-  if (authentication === undefined || session === null)
+  if (authentication === undefined || session === null) {
     return new ForbiddenError("personal data erasure requires a person", "forbidden")
+  }
   const accountId = await resolveActiveSystemAccountId(c, session.accountId)
-  if (accountId instanceof Error)
+  if (accountId instanceof Error) {
     return new UnexpectedError("failed to resolve canonical applicant", { cause: accountId })
+  }
   const query = systemProposalQuery(c)
   const replayed = await query.findBySeriesVersion({
     seriesId: input.requestId,
     version: 1,
     creatorAccountId: accountId,
   })
-  if (replayed instanceof Error)
+  if (replayed instanceof Error) {
     return new UnexpectedError("failed to find erasure request", { cause: replayed })
+  }
   if (replayed !== null) {
     if (
       replayed.completionOperationKey !==
       AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY
-    )
+    ) {
       return new ConflictError("request id is already used", "erasure_request_id_conflict")
+    }
     const applicant = await new OpenCompanyEmployeeDirectory(c).findById(input.applicantId)
-    if (applicant instanceof Error || applicant === null)
+    if (applicant instanceof Error || applicant === null) {
       return new UnexpectedError("failed to find applicant", {
         cause: applicant instanceof Error ? applicant : undefined,
       })
+    }
     return {
       proposal: replayed,
       applicantName: applicant.officialName,
@@ -89,7 +100,9 @@ export async function submitSystemAttachmentErasure(
     reason: input.reason,
     at: input.createdAt,
   })
-  if (prepared instanceof AttachmentErasureError) return toErasureApplicationError(prepared)
+  if (prepared instanceof AttachmentErasureError) {
+    return toErasureApplicationError(prepared)
+  }
   const started = await startSystemApplication(c, {
     applicantId: input.applicantId,
     schema: null,

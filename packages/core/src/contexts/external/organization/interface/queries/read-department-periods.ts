@@ -37,12 +37,21 @@ export class ReadDepartmentPeriods {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = result?.results[0]
-    if (!row) return null
+
+    if (!row) {
+      return null
+    }
+
     const department = OrganizationChangeValue.departmentCommandSchema.parse(
       JSON.parse(row.snapshot_json),
     )
-    if (department.organization_id !== props.organizationId) return null
+
+    if (department.organization_id !== props.organizationId) {
+      return null
+    }
+
     return {
       revision: row.revision,
       periods: department.periods.map(

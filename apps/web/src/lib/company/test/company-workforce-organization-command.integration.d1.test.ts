@@ -17,11 +17,15 @@ async function fixture(type: "office-assignment" | "organizational-authority") {
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     types: ["employment"],
   })
-  if (!snapshot.ok) throw snapshot.cause
+  if (!snapshot.ok) {
+    throw snapshot.cause
+  }
   const source = snapshot.resources.find(
     (resource) => resource.id === f.assignment.attributes.employmentId,
   )
-  if (source === undefined) throw new Error("employment missing")
+  if (source === undefined) {
+    throw new Error("employment missing")
+  }
   const employment = {
     organizationId: source.organizationId,
     type: "employment" as const,
@@ -119,7 +123,9 @@ test.each(["office-assignment", "organizational-authority"] as const)(
         ids: resources.map((resource) => resource.id),
         effectiveOn: CalendarDateValue.restore(date),
       })
-      if (!snapshot.ok) throw snapshot.cause
+      if (!snapshot.ok) {
+        throw snapshot.cause
+      }
       expect(snapshot.resources).toHaveLength(count)
     }
   },
@@ -158,7 +164,9 @@ test("組織変更の完了が欠ければ、雇用と所属が整合してい�
     .spyOn(CompanyOrganizationResourceProjectionAdapter.prototype, "prepare")
     .mockImplementationOnce(async (change, fingerprint) => {
       const projection = await prepare(change, fingerprint)
-      if (projection instanceof Error) return projection
+      if (projection instanceof Error) {
+        return projection
+      }
       return {
         beforeWorkforce: projection.beforeWorkforce,
         statements: projection.statements.slice(0, -1),
@@ -240,7 +248,9 @@ test("公開commandを通らない雇用の直接短縮でも、所属を取り�
     .run()
     .catch((cause: unknown) => cause)
   expect(attempted).toBeInstanceOf(Error)
-  if (!(attempted instanceof Error)) throw new Error("Orphan assignment was accepted")
+  if (!(attempted instanceof Error)) {
+    throw new Error("Orphan assignment was accepted")
+  }
   expect(attempted.message).toContain("employment change would orphan an organization assignment")
   expect(
     await f.database
@@ -257,7 +267,9 @@ test("人物・従業員・雇用を一つの会社版で確定し、後段の�
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     types: ["person", "employee", "employment"],
   })
-  if (!snapshot.ok) throw snapshot.cause
+  if (!snapshot.ok) {
+    throw snapshot.cause
+  }
   const employee = snapshot.resources.find(
     (resource) =>
       resource.type === "employee" && resource.id === f.assignment.attributes.employeeId,
@@ -268,8 +280,9 @@ test("人物・従業員・雇用を一つの会社版で確定し、後段の�
   const employment = snapshot.resources.find(
     (resource) => resource.type === "employment" && resource.id === f.employment.id,
   )
-  if (employee === undefined || person === undefined || employment === undefined)
+  if (employee === undefined || person === undefined || employment === undefined) {
     throw new Error("workforce resource missing")
+  }
   const personAttributes = z
     .object({
       officialName: z.string(),
@@ -336,7 +349,9 @@ test("人物・従業員・雇用を一つの会社版で確定し、後段の�
     types: ["person", "employee", "employment"],
     ids: [person.id, employee.id, employment.id],
   })
-  if (!saved.ok) throw saved.cause
+  if (!saved.ok) {
+    throw saved.cause
+  }
   expect(
     saved.resources.find((resource) => resource.type === "person")?.readText("officialName"),
   ).toBe("Updated Worker")
@@ -431,7 +446,9 @@ test("確定済み公開履歴に未完了の組織変更があれば、migratio
     .spyOn(CompanyOrganizationResourceProjectionAdapter.prototype, "prepare")
     .mockImplementationOnce(async (change, fingerprint) => {
       const projection = await prepare(change, fingerprint)
-      if (projection instanceof Error) return projection
+      if (projection instanceof Error) {
+        return projection
+      }
       return {
         beforeWorkforce: projection.beforeWorkforce,
         statements: projection.statements.slice(0, -1),
@@ -468,8 +485,9 @@ test("確定済み公開履歴に未完了の組織変更があれば、migratio
     )
     .catch((cause: unknown) => cause)
   expect(attempted).toBeInstanceOf(Error)
-  if (!(attempted instanceof Error))
+  if (!(attempted instanceof Error)) {
     throw new Error("Incomplete organization operation was accepted")
+  }
   expect(attempted.message).toContain("company_organization_resource_operation_incomplete")
   expect(await f.persisted()).toEqual(before)
   expect(
@@ -488,14 +506,20 @@ test.each(["responsibility", "manager"] as const)(
     const revision = await f.database
       .prepare("SELECT revision FROM company_organization_lifecycle_states WHERE id = 1")
       .first<number>("revision")
-    if (revision === null) throw new Error("organization revision missing")
+    if (revision === null) {
+      throw new Error("organization revision missing")
+    }
     const other = f.people[1]
-    if (other === undefined) throw new Error("other employee missing")
+    if (other === undefined) {
+      throw new Error("other employee missing")
+    }
     const otherEmployment = await f.database
       .prepare("SELECT id FROM company_employments WHERE employee_id = ?")
       .bind(other.employeeId)
       .first<{ id: string }>()
-    if (otherEmployment === null) throw new Error("other employment missing")
+    if (otherEmployment === null) {
+      throw new Error("other employment missing")
+    }
     const operationId = companyId.generateCompanyId("test-operation", `legacy:${kind}`)
     const legacyPeriod =
       kind === "responsibility"

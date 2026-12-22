@@ -60,6 +60,7 @@ export class InvoiceRepository {
    */
   async list(query: InvoiceQuery) {
     const field = (path: string) => sql`json_extract(current.snapshot_json, ${path})`
+
     const conditions: SQL[] = [
       ...(query.from === undefined ? [] : [sql`${field("$.issued_on")} >= ${query.from}`]),
       ...(query.to === undefined ? [] : [sql`${field("$.issued_on")} <= ${query.to}`]),
@@ -69,6 +70,7 @@ export class InvoiceRepository {
       ...(query.status === undefined ? [] : [sql`${field("$.status")} = ${query.status}`]),
       ...(query.kind === undefined ? [] : [sql`${field("$.kind")} = ${query.kind}`]),
     ]
+
     const rows = await this.c.var.revisions.read<InvoiceSnapshot>(
       {
         ...storage,
@@ -78,9 +80,12 @@ export class InvoiceRepository {
       },
       query,
     )
+
     const numbers = await this.issues(rows.map((row) => row.record_id))
+
     return rows.map((row) => {
       const revision = row.revision
+
       const snapshot = omitKeys(row, [
         "record_id",
         "revision",
@@ -88,7 +93,9 @@ export class InvoiceRepository {
         "recorded_at",
         "request_id",
       ])
+
       const parsed = invoiceSnapshotSchema.parse({ ...snapshot, expected_revision: revision - 1 })
+
       return {
         ...row,
         approval_payload: InvoiceEntity.approvalPayloadOf(parsed),
@@ -98,7 +105,10 @@ export class InvoiceRepository {
   }
 
   private async issues(ids: readonly string[]) {
-    if (ids.length === 0) return new Map<string, { number: number; issued_at: string }>()
+    if (ids.length === 0) {
+      return new Map<string, { number: number; issued_at: string }>()
+    }
+
     const statement = toD1Statement(
       this.c.env.DB,
       new QueryBuilder()
@@ -108,6 +118,7 @@ export class InvoiceRepository {
           sql`${issues.invoiceId} IN (SELECT value FROM json_each(${JSON.stringify([...new Set(ids)])}))`,
         ),
     )
+
     const result = (
       await this.c.env.DB.batch<{
         invoice_id: string
@@ -115,6 +126,7 @@ export class InvoiceRepository {
         issued_at: string
       }>([statement, ...this.c.var.revisions.access.guards])
     )[0]
+
     return new Map(
       (result?.results ?? []).map((row) => [
         row.invoice_id,
@@ -129,8 +141,10 @@ export class InvoiceRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -150,6 +164,7 @@ export class InvoiceRepository {
         .from(invoices)
         .where(and(eq(invoices.recordId, id), eq(invoices.revision, latestRevision(sql`${id}`)))),
     )
+
     const returns = toD1Statement(
       this.c.env.DB,
       sql`SELECT current.snapshot_json AS snapshot_json FROM ${invoices} current
@@ -159,22 +174,32 @@ export class InvoiceRepository {
           AND current.record_id != ${excluding}
           AND current.revision = (SELECT max(other.revision) FROM ${invoices} other WHERE other.record_id = current.record_id)`,
     )
+
     const batch2 = await this.c.env.DB.batch<{ snapshot_json: string }>([
       original,
       returns,
       ...this.c.var.revisions.access.guards,
     ])
+
     const found = batch2[0]
     const returned = batch2[1]
     const row = found?.results[0]
-    if (!row) return null
+
+    if (!row) {
+      return null
+    }
+
     const snapshot = parse(row)
     const totals = new Map<string, bigint>()
-    for (const item of returned?.results ?? [])
+
+    for (const item of returned?.results ?? []) {
       for (const group of parse(item).tax_result.groups) {
         const key = invoiceTaxRules.groupKey(group)
+
         totals.set(key, (totals.get(key) ?? 0n) + BigInt(group.total_minor))
       }
+    }
+
     return {
       kind: snapshot.kind,
       status: snapshot.status,
@@ -192,6 +217,7 @@ export class InvoiceRepository {
   statements(entity: InvoiceEntity, key: string, references: readonly D1PreparedStatement[]) {
     const snapshot = entity.toSnapshot()
     const revision = snapshot.expected_revision + 1
+
     const columns = [
       invoices.recordId,
       invoices.revision,
@@ -201,6 +227,7 @@ export class InvoiceRepository {
       invoices.recordedAt,
       invoices.snapshotJson,
     ].map((column) => sql.identifier(column.name))
+
     const values = [
       snapshot.id,
       revision,
@@ -210,6 +237,7 @@ export class InvoiceRepository {
       this.c.var.revisions.access.now.toISOString(),
       JSON.stringify(snapshot),
     ]
+
     const insert = toD1Statement(
       this.c.env.DB,
       sql`INSERT INTO ${invoices} (${sql.join(columns, sql`, `)}) VALUES (${sql.join(
@@ -217,6 +245,7 @@ export class InvoiceRepository {
         sql`, `,
       )})`,
     )
+
     return [
       ...this.c.var.revisions.access.guards,
       ...references,
@@ -237,8 +266,10 @@ export class InvoiceRepository {
   ) {
     const snapshot = entity.toSnapshot()
     const revision = snapshot.expected_revision + 1
+
     try {
       await this.c.env.DB.batch([...this.statements(entity, key, references), ...effects])
+
       return { id: snapshot.id, revision }
     } catch (error) {
       const replay = toD1Statement(
@@ -257,6 +288,7 @@ export class InvoiceRepository {
             ),
           ),
       )
+
       const result = (
         await this.c.env.DB.batch<{
           record_id: string
@@ -264,18 +296,33 @@ export class InvoiceRepository {
           snapshot_json: string
         }>([replay, ...this.c.var.revisions.access.guards])
       )[0]
+
       const prior = result?.results[0]
-      if (prior)
+
+      if (prior) {
         return prior.snapshot_json === JSON.stringify(snapshot)
           ? { id: prior.record_id, revision: prior.revision }
           : new ConflictError("idempotency_key_reused")
+      }
+
       const message = error instanceof Error ? error.message : ""
       const failure = TRIGGER_FAILURES.find((code) => message.includes(code))
-      if (failure) return new ConflictError(failure, undefined, { cause: error })
-      if ((references.length || effects.length) && /malformed JSON|integer overflow/i.test(message))
+
+      if (failure) {
+        return new ConflictError(failure, undefined, { cause: error })
+      }
+
+      if (
+        (references.length || effects.length) &&
+        /malformed JSON|integer overflow/i.test(message)
+      ) {
         return new ConflictError("reference_unavailable", undefined, { cause: error })
-      if (/constraint|catalog_revision_conflict/i.test(message))
+      }
+
+      if (/constraint|catalog_revision_conflict/i.test(message)) {
         return new ConflictError("invoice_write_conflict", undefined, { cause: error })
+      }
+
       throw error
     }
   }

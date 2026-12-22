@@ -12,11 +12,15 @@ export default factory.createHandlers(
   json(),
   zValidator("param", z.object({ code: z.string().optional() })),
   async (c) => {
-    if (c.req.valid("json").help) return c.text(help)
+    if (c.req.valid("json").help) {
+      return c.text(help)
+    }
 
     const code = c.req.valid("param").code
 
-    if (!code) throw new UsageError("引数 <code> が必要です")
+    if (!code) {
+      throw new UsageError("引数 <code> が必要です")
+    }
 
     const client = await createClient()
 

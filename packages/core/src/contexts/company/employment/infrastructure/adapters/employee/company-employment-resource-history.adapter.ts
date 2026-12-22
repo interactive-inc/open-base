@@ -25,7 +25,11 @@ export class CompanyEmploymentResourceHistoryAdapter {
       FROM company_resource_revisions WHERE organization_id = ${resource.organizationId} AND resource_type = 'employment' AND resource_id = ${resource.id}
       ORDER BY revision`,
     ).all()
-    if (!rows.success) return new Error("failed to read employment resource history")
+
+    if (!rows.success) {
+      return new Error("failed to read employment resource history")
+    }
+
     const parsed = z
       .array(
         z.object({
@@ -38,11 +42,20 @@ export class CompanyEmploymentResourceHistoryAdapter {
         }),
       )
       .safeParse(rows.results)
-    if (!parsed.success) return parsed.error
+
+    if (!parsed.success) {
+      return parsed.error
+    }
+
     const history: CompanyEmploymentResourceHistoryEntry[] = []
+
     for (const row of parsed.data) {
       const attributes = z.record(z.string(), z.json()).safeParse(JSON.parse(row.attributes_json))
-      if (!attributes.success) return attributes.error
+
+      if (!attributes.success) {
+        return attributes.error
+      }
+
       const resourceProps: CompanyEmploymentResourceHistoryEntry = {
         organizationId: resource.organizationId,
         type: "employment",
@@ -54,8 +67,10 @@ export class CompanyEmploymentResourceHistoryAdapter {
         attributes: attributes.data,
         correctsRevision: row.corrects_revision,
       }
+
       history.push(resourceProps)
     }
+
     return history
   }
 
@@ -74,6 +89,7 @@ export class CompanyEmploymentResourceHistoryAdapter {
     ) {
       return new Error("invalid employment history query")
     }
+
     const rows = await toD1Statement(
       this.c.env.DB,
       sql`SELECT resource_id, revision, state, effective_from, effective_to, attributes_json, corrects_revision
@@ -87,8 +103,15 @@ export class CompanyEmploymentResourceHistoryAdapter {
       .catch((cause: unknown) =>
         cause instanceof Error ? cause : new Error("failed to read employment resource histories"),
       )
-    if (rows instanceof Error) return rows
-    if (!rows.success) return new Error("failed to read employment resource histories")
+
+    if (rows instanceof Error) {
+      return rows
+    }
+
+    if (!rows.success) {
+      return new Error("failed to read employment resource histories")
+    }
+
     const parsed = z
       .array(
         z.object({
@@ -102,18 +125,30 @@ export class CompanyEmploymentResourceHistoryAdapter {
         }),
       )
       .safeParse(rows.results)
-    if (!parsed.success) return parsed.error
+
+    if (!parsed.success) {
+      return parsed.error
+    }
+
     const histories = new Map<string, CompanyEmploymentResourceHistoryEntry[]>()
+
     for (const row of parsed.data) {
       let attributes: unknown
+
       try {
         attributes = JSON.parse(row.attributes_json)
       } catch (cause) {
         return new Error("invalid employment resource attributes", { cause })
       }
+
       const parsedAttributes = z.record(z.string(), z.json()).safeParse(attributes)
-      if (!parsedAttributes.success) return parsedAttributes.error
+
+      if (!parsedAttributes.success) {
+        return parsedAttributes.error
+      }
+
       const history = histories.get(row.resource_id) ?? []
+
       history.push({
         organizationId: input.organizationId,
         type: "employment",
@@ -125,8 +160,10 @@ export class CompanyEmploymentResourceHistoryAdapter {
         attributes: parsedAttributes.data,
         correctsRevision: row.corrects_revision,
       })
+
       histories.set(row.resource_id, history)
     }
+
     return histories
   }
 }

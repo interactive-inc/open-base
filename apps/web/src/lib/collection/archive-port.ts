@@ -12,15 +12,21 @@ export function archivePort(service: NonNullable<Bindings["APP_AUDIT_ARCHIVE"]>)
         signal: AbortSignal.timeout(5000),
       }),
     )
-    if (!body && response.status === 404) return null
-    if (!response.ok) throw new Error("Audit archive unavailable")
+    if (!body && response.status === 404) {
+      return null
+    }
+    if (!response.ok) {
+      throw new Error("Audit archive unavailable")
+    }
     return auditCheckpoint.checkpointSchema.parse(await response.json())
   }
   return {
     read: (sequence) => request(sequence),
     append: async (sequence, previous, envelope) => {
       const result = await request(sequence, JSON.stringify({ previous, envelope }))
-      if (!result) throw new Error("Missing receipt")
+      if (!result) {
+        throw new Error("Missing receipt")
+      }
       return result
     },
   }

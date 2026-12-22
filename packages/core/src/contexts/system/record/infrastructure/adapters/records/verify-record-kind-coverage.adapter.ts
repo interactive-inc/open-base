@@ -56,9 +56,17 @@ export class VerifyRecordKindCoverageAdapter {
         purpose: z.string().trim().min(1).max(255),
       })
       .safeParse(input)
-    if (!parsed.success) return parsed.error
-    if (options.assertions.length === 0) return new Error("coverage authorization required")
+
+    if (!parsed.success) {
+      return parsed.error
+    }
+
+    if (options.assertions.length === 0) {
+      return new Error("coverage authorization required")
+    }
+
     const scope = parsed.data
+
     const generation = await new RecordSourceFreezeRepository(this.c).prepareActiveGeneration(
       options,
       {
@@ -67,30 +75,48 @@ export class VerifyRecordKindCoverageAdapter {
         ownerContext: scope.ownerContext,
       },
     )
-    if (generation instanceof Error) return generation
+
+    if (generation instanceof Error) {
+      return generation
+    }
+
     try {
       const statements = [
         ...generation.assertions,
         toD1Statement(this.c.env.DB, chainSql(scope)),
         ...generation.assertions,
       ]
+
       const results = await this.c.env.DB.batch<{
         snapshot_json: string
         digest: string
         page_count: number
         record_count: number
       }>(statements)
-      if (results.length !== statements.length || results.some((result) => !result.success))
+
+      if (results.length !== statements.length || results.some((result) => !result.success)) {
         return new Error("coverage chain lookup failed")
+      }
+
       const row = results[generation.assertions.length]?.results[0]
-      if (row === undefined) return new Error("record kind coverage is incomplete")
+
+      if (row === undefined) {
+        return new Error("record kind coverage is incomplete")
+      }
+
       const terminal = await RecordCoveragePageEntity.restore(
         JSON.parse(row.snapshot_json),
         row.digest,
       )
-      if (terminal instanceof Error) return terminal
-      if (!Number.isSafeInteger(row.page_count) || !Number.isSafeInteger(row.record_count))
+
+      if (terminal instanceof Error) {
+        return terminal
+      }
+
+      if (!Number.isSafeInteger(row.page_count) || !Number.isSafeInteger(row.record_count)) {
         return new Error("coverage count exceeds supported range")
+      }
+
       const assertions = [
         ...generation.assertions,
         toD1Statement(
@@ -101,6 +127,7 @@ export class VerifyRecordKindCoverageAdapter {
         ) THEN 1 ELSE json_extract('{}','record_kind_coverage_changed') END`,
         ),
       ]
+
       return Object.freeze({
         summary: Object.freeze({
           ...scope,

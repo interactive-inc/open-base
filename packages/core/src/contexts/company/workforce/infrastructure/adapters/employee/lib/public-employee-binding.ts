@@ -14,7 +14,9 @@ export async function assertPublicEmployeeBindings(
         WHERE binding.resource_type = 'employee' AND binding.employee_id = employee.id
       )`)
       .limit(1)
-    if (rows.length !== 0) return new Error("Company employee public binding is incomplete")
+    if (rows.length !== 0) {
+      return new Error("Company employee public binding is incomplete")
+    }
     return null
   } catch (cause) {
     return new Error("failed to verify Company employee public bindings", { cause })

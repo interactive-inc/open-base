@@ -7,7 +7,9 @@ import { type OrgResponsibilityPeriod } from "@open-base/core/company/kernel/dom
 
 /** 永続化された責任区分を正規化済みのCompany識別子へ復元する。 */
 function restoreWorkforceResponsibilityType(value: string): OrgResponsibilityType {
-  if (!isValidOrgResponsibilityType(value)) throw new InvalidOrganizationResponsibilityTypeError()
+  if (!isValidOrgResponsibilityType(value)) {
+    throw new InvalidOrganizationResponsibilityTypeError()
+  }
   return value
 }
 

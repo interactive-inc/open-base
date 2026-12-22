@@ -29,6 +29,7 @@ export class DetectorMaintenanceChangeValue {
 
   constructor(props: Props) {
     const value = DetectorMaintenanceChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.detector_id = value.detector_id

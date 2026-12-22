@@ -32,6 +32,7 @@ export class MinutesSignatureValue {
 
   constructor(props: Props) {
     const value = MinutesSignatureValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.meeting_id = value.meeting_id

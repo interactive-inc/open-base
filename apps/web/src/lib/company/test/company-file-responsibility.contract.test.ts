@@ -20,15 +20,18 @@ function hasModifier(node: ts.Node, kind: ts.SyntaxKind) {
 }
 
 function hasDestructuring(node: ts.Node): boolean {
-  if (ts.isObjectBindingPattern(node) || ts.isArrayBindingPattern(node)) return true
+  if (ts.isObjectBindingPattern(node) || ts.isArrayBindingPattern(node)) {
+    return true
+  }
   const target =
     ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken
       ? node.left
       : ts.isForOfStatement(node) || ts.isForInStatement(node)
         ? node.initializer
         : undefined
-  if (target && (ts.isObjectLiteralExpression(target) || ts.isArrayLiteralExpression(target)))
+  if (target && (ts.isObjectLiteralExpression(target) || ts.isArrayLiteralExpression(target))) {
     return true
+  }
   return ts.forEachChild(node, hasDestructuring) === true
 }
 
@@ -41,14 +44,22 @@ function derivesPropsFromSchema(source: ts.SourceFile, props: ts.TypeAliasDeclar
   )
   const visited = new Set<ts.Node>()
   function visit(node: ts.Node): boolean {
-    if (visited.has(node)) return false
+    if (visited.has(node)) {
+      return false
+    }
     visited.add(node)
-    if (ts.isTypeQueryNode(node) && /schema\b/i.test(node.exprName.getText())) return true
+    if (ts.isTypeQueryNode(node) && /schema\b/i.test(node.exprName.getText())) {
+      return true
+    }
     if (ts.isTypeReferenceNode(node)) {
       const name = node.typeName.getText()
-      if (/(?:^|\.)(?:input|output|infer)$/.test(name)) return true
+      if (/(?:^|\.)(?:input|output|infer)$/.test(name)) {
+        return true
+      }
       const alias = aliases.get(name)
-      if (alias && visit(alias)) return true
+      if (alias && visit(alias)) {
+        return true
+      }
     }
     return ts.forEachChild(node, visit) === true
   }
@@ -60,38 +71,57 @@ function usesDomainInput(source: ts.SourceFile, props: ts.TypeAliasDeclaration) 
   const domainImports = new Set<string>()
   const aliases = new Map<string, ts.TypeNode>()
   for (const statement of source.statements) {
-    if (ts.isTypeAliasDeclaration(statement)) aliases.set(statement.name.text, statement.type)
+    if (ts.isTypeAliasDeclaration(statement)) {
+      aliases.set(statement.name.text, statement.type)
+    }
     if (
       !ts.isImportDeclaration(statement) ||
       !ts.isStringLiteral(statement.moduleSpecifier) ||
       !statement.moduleSpecifier.text.includes("/domain/")
-    )
+    ) {
       continue
+    }
     const clause = statement.importClause
-    if (clause?.name) domainImports.add(clause.name.text)
+    if (clause?.name) {
+      domainImports.add(clause.name.text)
+    }
     const bindings = clause?.namedBindings
-    if (!bindings) continue
-    if (ts.isNamespaceImport(bindings)) domainImports.add(bindings.name.text)
-    else for (const element of bindings.elements) domainImports.add(element.name.text)
+    if (!bindings) {
+      continue
+    }
+    if (ts.isNamespaceImport(bindings)) {
+      domainImports.add(bindings.name.text)
+    } else {
+      for (const element of bindings.elements) {
+        domainImports.add(element.name.text)
+      }
+    }
   }
   const seen = new Set<ts.Node>()
   function visit(node: ts.Node, input: boolean): boolean {
     if (ts.isPropertySignature(node)) {
-      if (input || !node.type) return false
+      if (input || !node.type) {
+        return false
+      }
       return visit(node.type, node.name.getText().replace(/["']/g, "") === "input")
     }
     if (ts.isTypeReferenceNode(node)) {
       const name = node.typeName.getText()
-      if (input && domainImports.has(name.split(".")[0] ?? "")) return true
+      if (input && domainImports.has(name.split(".")[0] ?? "")) {
+        return true
+      }
       const alias = aliases.get(name)
       if (alias && !seen.has(alias)) {
         seen.add(alias)
-        if (visit(alias, input)) return true
+        if (visit(alias, input)) {
+          return true
+        }
         seen.delete(alias)
       }
     }
-    if (input && ts.isImportTypeNode(node) && node.argument.getText().includes("/domain/"))
+    if (input && ts.isImportTypeNode(node) && node.argument.getText().includes("/domain/")) {
       return true
+    }
     return ts.forEachChild(node, (child) => visit(child, input)) === true
   }
   return visit(props.type, false)
@@ -137,49 +167,64 @@ function checkContext(file: string, source: ts.SourceFile): string[] {
       ts.isInterfaceDeclaration(statement) ||
       ts.isClassDeclaration(statement)
     ) {
-      if (statement.name?.text === "Context")
+      if (statement.name?.text === "Context") {
         violations.push(file + " で Context を再定義できません")
+      }
       if (statement.name?.text === "Deps") {
         hasDeps = true
         function checkDependency(node: ts.Node) {
-          if (ts.isTypeReferenceNode(node) && node.typeName.getText(source) === "Pick")
+          if (ts.isTypeReferenceNode(node) && node.typeName.getText(source) === "Pick") {
             violations.push(file + " の Deps には依存先の型を直接指定してください")
+          }
           if (
             ts.isPropertySignature(node) &&
             node.name.getText(source).endsWith("Repository") &&
             (!node.type || !ts.isTypeReferenceNode(node.type) || node.type.typeArguments)
-          )
+          ) {
             violations.push(file + " の Repository は実体の型を指定してください")
+          }
           ts.forEachChild(node, checkDependency)
         }
-        if (ts.isTypeAliasDeclaration(statement)) checkDependency(statement.type)
+        if (ts.isTypeAliasDeclaration(statement)) {
+          checkDependency(statement.type)
+        }
         if (
           file.includes("/infrastructure/") ||
           !ts.isTypeAliasDeclaration(statement) ||
           hasModifier(statement, ts.SyntaxKind.ExportKeyword)
-        )
+        ) {
           violations.push(file + " の Deps は Application ファイル内だけの非公開の型にしてください")
+        }
       }
     }
-    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier))
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) {
       continue
+    }
     const bindings = statement.importClause?.namedBindings
-    if (!bindings || !ts.isNamedImports(bindings)) continue
+    if (!bindings || !ts.isNamedImports(bindings)) {
+      continue
+    }
     for (const binding of bindings.elements) {
-      if (binding.name.text === "Deps") violations.push(file + " の Deps は外部から読み込めません")
+      if (binding.name.text === "Deps") {
+        violations.push(file + " の Deps は外部から読み込めません")
+      }
       if (
         binding.name.text === "Context" &&
         !binding.propertyName &&
         statement.moduleSpecifier.text === contextModule
-      )
+      ) {
         shared = true
+      }
     }
   }
 
   for (const declaration of source.statements.filter(ts.isClassDeclaration)) {
-    if (!hasModifier(declaration, ts.SyntaxKind.ExportKeyword)) continue
-    if (!shared)
+    if (!hasModifier(declaration, ts.SyntaxKind.ExportKeyword)) {
+      continue
+    }
+    if (!shared) {
       violations.push(file + " は " + contextModule + " から Context を import してください")
+    }
     const constructors = declaration.members.filter(ts.isConstructorDeclaration)
     const parameters = constructors[0]?.parameters
     if (
@@ -187,11 +232,12 @@ function checkContext(file: string, source: ts.SourceFile): string[] {
       parameters?.length !== (hasDeps ? 2 : 1) ||
       !hasParameterProperty(parameters[0], "c", "Context") ||
       (hasDeps && !hasParameterProperty(parameters[1], "deps", "Deps"))
-    )
+    ) {
       violations.push(
         file +
           " の constructor には private readonly c: Context と必要な場合だけ private readonly deps: Deps を指定してください",
       )
+    }
   }
   return violations
 }
@@ -204,21 +250,37 @@ function constructsInfrastructure(source: ts.SourceFile): boolean {
       !ts.isImportDeclaration(statement) ||
       !ts.isStringLiteral(statement.moduleSpecifier) ||
       !/\/infrastructure\/(?:repositories|adapters)\//.test(statement.moduleSpecifier.text)
-    )
+    ) {
       continue
+    }
     const clause = statement.importClause
-    if (clause?.name) imports.add(clause.name.text)
+    if (clause?.name) {
+      imports.add(clause.name.text)
+    }
     const bindings = clause?.namedBindings
-    if (!bindings) continue
-    if (ts.isNamespaceImport(bindings)) imports.add(bindings.name.text)
-    else for (const binding of bindings.elements) imports.add(binding.name.text)
+    if (!bindings) {
+      continue
+    }
+    if (ts.isNamespaceImport(bindings)) {
+      imports.add(bindings.name.text)
+    } else {
+      for (const binding of bindings.elements) {
+        imports.add(binding.name.text)
+      }
+    }
   }
-  if (!imports.size) return false
+  if (!imports.size) {
+    return false
+  }
   function visit(node: ts.Node): boolean {
     if (ts.isNewExpression(node)) {
       let expression = node.expression
-      while (ts.isPropertyAccessExpression(expression)) expression = expression.expression
-      if (ts.isIdentifier(expression) && imports.has(expression.text)) return true
+      while (ts.isPropertyAccessExpression(expression)) {
+        expression = expression.expression
+      }
+      if (ts.isIdentifier(expression) && imports.has(expression.text)) {
+        return true
+      }
     }
     return ts.forEachChild(node, visit) === true
   }
@@ -229,15 +291,23 @@ function checkApplication(file: string, source: ts.SourceFile): string[] {
   const violations: string[] = []
   const classes = source.statements.filter(ts.isClassDeclaration)
   for (const statement of source.statements) {
-    if (ts.isExportDeclaration(statement) || ts.isExportAssignment(statement))
+    if (ts.isExportDeclaration(statement) || ts.isExportAssignment(statement)) {
       violations.push(file + " の公開する型やクラスはその定義で export してください")
-    if (!hasModifier(statement, ts.SyntaxKind.ExportKeyword)) continue
-    if (ts.isFunctionDeclaration(statement)) violations.push(file + " は関数を直接公開できません")
-    if (!ts.isVariableStatement(statement)) continue
+    }
+    if (!hasModifier(statement, ts.SyntaxKind.ExportKeyword)) {
+      continue
+    }
+    if (ts.isFunctionDeclaration(statement)) {
+      violations.push(file + " は関数を直接公開できません")
+    }
+    if (!ts.isVariableStatement(statement)) {
+      continue
+    }
     for (const declaration of statement.declarationList.declarations) {
       const value = declaration.initializer
-      if (value && (ts.isArrowFunction(value) || ts.isFunctionExpression(value)))
+      if (value && (ts.isArrowFunction(value) || ts.isFunctionExpression(value))) {
         violations.push(file + " は関数を直接公開できません")
+      }
     }
   }
 
@@ -247,13 +317,21 @@ function checkApplication(file: string, source: ts.SourceFile): string[] {
   }
   const imported = new Set<string>()
   for (const statement of source.statements) {
-    if (!ts.isImportDeclaration(statement)) continue
+    if (!ts.isImportDeclaration(statement)) {
+      continue
+    }
     const bindings = statement.importClause?.namedBindings
     if (bindings && ts.isNamedImports(bindings)) {
-      for (const binding of bindings.elements) imported.add(binding.name.text)
+      for (const binding of bindings.elements) {
+        imported.add(binding.name.text)
+      }
     }
-    if (bindings && ts.isNamespaceImport(bindings)) imported.add(bindings.name.text)
-    if (statement.importClause?.name) imported.add(statement.importClause.name.text)
+    if (bindings && ts.isNamespaceImport(bindings)) {
+      imported.add(bindings.name.text)
+    }
+    if (statement.importClause?.name) {
+      imported.add(statement.importClause.name.text)
+    }
   }
   function checkInput(node: ts.Node) {
     if (
@@ -278,21 +356,29 @@ function checkApplication(file: string, source: ts.SourceFile): string[] {
   const props = source.statements
     .filter(ts.isTypeAliasDeclaration)
     .filter((t) => t.name.text === "Props")
-  if (props.length !== 1 || !props[0]) violations.push(file + " に type Props を定義してください")
-  else if (derivesPropsFromSchema(source, props[0]))
+  if (props.length !== 1 || !props[0]) {
+    violations.push(file + " に type Props を定義してください")
+  } else if (derivesPropsFromSchema(source, props[0])) {
     violations.push(file + " の Props は検証用スキーマから推論せず、入力を明示してください")
-  else if (/(?:^|[;{,\s])input\??\s*:/.test(props[0].type.getText()))
+  } else if (/(?:^|[;{,\s])input\??\s*:/.test(props[0].type.getText())) {
     violations.push(file + " の入力項目は Props 直下に定義してください")
-  else if (usesDomainInput(source, props[0]))
+  } else if (usesDomainInput(source, props[0])) {
     violations.push(file + " の Props.input はドメイン型を直接指定せず入力の項目を定義してください")
+  }
 
   const useCase = classes[0]
-  if (classes.length !== 1 || !useCase?.name || !hasModifier(useCase, ts.SyntaxKind.ExportKeyword))
+  if (
+    classes.length !== 1 ||
+    !useCase?.name ||
+    !hasModifier(useCase, ts.SyntaxKind.ExportKeyword)
+  ) {
     return [...violations, file + " は名前のあるクラスを一つだけ公開してください"]
+  }
   if (
     /^(?:Write|Save|Upsert|Manage|Process|Handle|Advance|Decide|Transition)/.test(useCase.name.text)
-  )
+  ) {
     violations.push(file + " のユースケース名が曖昧です")
+  }
 
   const operations = useCase.members.filter(
     (member) =>
@@ -315,9 +401,9 @@ function checkApplication(file: string, source: ts.SourceFile): string[] {
     operation.name.getText() !== "execute" ||
     !operation.body ||
     hasModifier(operation, ts.SyntaxKind.StaticKeyword)
-  )
+  ) {
     violations.push(file + " の公開操作は execute だけにしてください")
-  else {
+  } else {
     const argument = operation.parameters[0]
     if (
       !hasModifier(operation, ts.SyntaxKind.AsyncKeyword) ||
@@ -329,8 +415,9 @@ function checkApplication(file: string, source: ts.SourceFile): string[] {
       argument.dotDotDotToken ||
       argument.questionToken ||
       argument.initializer
-    )
+    ) {
       violations.push(file + " は async execute(props: Props) を使ってください")
+    }
   }
   return violations
 }
@@ -482,8 +569,9 @@ describe("Company file responsibility contract", () => {
       "async execute(props: Props, key: string) {}",
       "async execute(props?: Props) {}",
       "async execute({ id }: Props) {}",
-    ])
+    ]) {
       expect(check(props, invalid)).not.toEqual([])
+    }
   })
 
   test("全contextの本番コードで分割代入を使わない", () => {
@@ -555,7 +643,9 @@ describe("Company file responsibility contract", () => {
   test("全contextのrouteは共通factoryを使い、Repository生成とユースケース実行を分ける", () => {
     const violations: string[] = []
     for (const file of sourceFiles("apps/web/src/routes/**/*.ts")) {
-      if (file.endsWith(".test.ts")) continue
+      if (file.endsWith(".test.ts")) {
+        continue
+      }
       const source = ts.createSourceFile(file, sourceText(file), ts.ScriptTarget.Latest, true)
       function visit(node: ts.Node) {
         if (
@@ -730,7 +820,9 @@ describe("Company file responsibility contract", () => {
 
   test("route以外のproduction fileは公開実行操作を一つだけ持つ", () => {
     const violations = productionFiles.flatMap((file) => {
-      if (file.startsWith("apps/web/src/routes/")) return []
+      if (file.startsWith("apps/web/src/routes/")) {
+        return []
+      }
 
       const source = sourceText(file)
       const operations =
@@ -926,7 +1018,9 @@ describe("Company file responsibility contract", () => {
           if (status !== undefined) {
             const numbers: number[] = []
             const collectNumbers = (child: ts.Node): void => {
-              if (ts.isNumericLiteral(child)) numbers.push(Number(child.text))
+              if (ts.isNumericLiteral(child)) {
+                numbers.push(Number(child.text))
+              }
               ts.forEachChild(child, collectNumbers)
             }
             collectNumbers(status)

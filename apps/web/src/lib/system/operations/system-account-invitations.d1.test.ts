@@ -48,7 +48,9 @@ describe("System account invitations", () => {
     const c = createContext(database)
     const invitation = prepare(c)
     expect(invitation).not.toBeInstanceOf(Error)
-    if (invitation instanceof Error) throw invitation
+    if (invitation instanceof Error) {
+      throw invitation
+    }
 
     await expect(
       database.batch([
@@ -66,7 +68,9 @@ describe("System account invitations", () => {
     const database = await createLocalD1Database({ schema })
     const c = createContext(database)
     const invitation = prepare(c)
-    if (invitation instanceof Error) throw invitation
+    if (invitation instanceof Error) {
+      throw invitation
+    }
     await invitation.run()
 
     const writtenAt = new Date(createdAt.getTime() + 1_000)

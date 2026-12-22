@@ -41,14 +41,23 @@ export async function readCompanyOrganizationProfile(
       effectiveOn: input.effectiveOn,
       organizationRevision: input.organizationRevision,
     })
-    if (!snapshot.ok)
+    if (!snapshot.ok) {
       return new Error("company profile snapshot is unavailable", { cause: snapshot.cause })
-    if (snapshot.resources.length === 0) return null
-    if (snapshot.resources.length !== 1) return new Error("company profile identity is ambiguous")
+    }
+    if (snapshot.resources.length === 0) {
+      return null
+    }
+    if (snapshot.resources.length !== 1) {
+      return new Error("company profile identity is ambiguous")
+    }
     const resource = snapshot.resources[0]
-    if (resource === undefined) return null
+    if (resource === undefined) {
+      return null
+    }
     const parsed = profileAttributes.safeParse(resource.attributes)
-    if (!parsed.success) return new Error("company profile is invalid", { cause: parsed.error })
+    if (!parsed.success) {
+      return new Error("company profile is invalid", { cause: parsed.error })
+    }
     const source = JSON.stringify({
       organizationRevision: snapshot.organizationRevision,
       resource: resource.toProps(),
@@ -74,7 +83,9 @@ export async function readCompanyOrganizationProfile(
     input.organizationId,
     input.effectiveOn,
   )
-  if (profile === null || profile instanceof Error) return profile
+  if (profile === null || profile instanceof Error) {
+    return profile
+  }
   return {
     name: profile.name,
     representativeName: profile.representativeName,

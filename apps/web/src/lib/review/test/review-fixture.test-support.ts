@@ -27,7 +27,9 @@ export async function reviewFixture() {
     types: ["employee"],
     ids: fixture.people.map((person) => person.employeeId),
   })
-  if (!employees.ok) throw employees.cause
+  if (!employees.ok) {
+    throw employees.cause
+  }
   await fixture.write(
     employees.resources.map((employee) => ({
       organizationId: employee.organizationId,
@@ -69,7 +71,9 @@ export async function reviewFixture() {
   )
   const context = (index: number): ReviewContext => {
     const actor = fixture.people[index]
-    if (actor === undefined) throw new Error("actor missing")
+    if (actor === undefined) {
+      throw new Error("actor missing")
+    }
     return {
       ...fixture.context,
       actor: {
@@ -94,9 +98,13 @@ export async function reviewFixture() {
     key = crypto.randomUUID(),
   ) => {
     const canonical = CanonicalSystemJsonValue.create({ operation, input, id })
-    if (canonical instanceof Error) throw canonical
+    if (canonical instanceof Error) {
+      throw canonical
+    }
     const digest = await ProposalDigestValue.create(canonical)
-    if (digest instanceof Error) throw digest
+    if (digest instanceof Error) {
+      throw digest
+    }
     return {
       idempotencyKey: key,
       digest: digest.toString(),
@@ -137,7 +145,9 @@ export async function reviewFixture() {
   })
   const cycleCommand = await command("create_cycle", input, input.id)
   const cycle = await cycleService.execute({ ...input, command: cycleCommand })
-  if (cycle instanceof ApplicationError) throw cycle
+  if (cycle instanceof ApplicationError) {
+    throw cycle
+  }
   const goal = { id: crypto.randomUUID(), title: "目標", success_criteria: "完了条件", weight: 100 }
   const sheetInput = { id: crypto.randomUUID(), cycle_id: cycle.id, goals: [goal] }
   const sheet = await new CreateReviewSheet(actor, {
@@ -149,7 +159,9 @@ export async function reviewFixture() {
     ...sheetInput,
     command: await command("create_sheet", sheetInput, sheetInput.id),
   })
-  if (sheet instanceof ApplicationError) throw sheet
+  if (sheet instanceof ApplicationError) {
+    throw sheet
+  }
   const change = async (
     index: number,
     input: ReviewSheetCommandInput,
@@ -166,17 +178,25 @@ export async function reviewFixture() {
       ...input,
       command: await command(input.operation, input, sheet.id, key),
     })
-    if (changed instanceof ApplicationError) throw changed
+    if (changed instanceof ApplicationError) {
+      throw changed
+    }
     return changed
   }
   const target = async () => {
     const current = await new ReviewSheetRepository(actor).find(sheet.id)
-    if (current instanceof ApplicationError) throw current
-    if (!current?.approval) throw new Error("approval missing")
+    if (current instanceof ApplicationError) {
+      throw current
+    }
+    if (!current?.approval) {
+      throw new Error("approval missing")
+    }
     const proposal = await new OpenSystemProposals(actor)
       .withVisibility({ visibleCompletionOperationKeys: [...REVIEW_COMPLETION_KEYS] })
       .findByNumber(current.approval.number)
-    if (proposal === null || proposal instanceof Error) throw new Error("proposal missing")
+    if (proposal === null || proposal instanceof Error) {
+      throw new Error("proposal missing")
+    }
     return {
       proposal_version: proposal.version,
       proposal_digest: proposal.digest,

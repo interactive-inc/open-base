@@ -58,10 +58,12 @@ export const POST = factory.createHandlers(
       body.completion_operation_key !== undefined &&
       !c.var.permissions.has("personal_data:erase") &&
       !c.var.permissions.has("system:admin")
-    )
+    ) {
       throw new ForbiddenError("個人情報の消去権限が必要です")
-    if (["ringi_request", "expense_request"].includes(body.code))
+    }
+    if (["ringi_request", "expense_request"].includes(body.code)) {
       throw new ForbiddenError("稟議専用の規程設定を使用してください")
+    }
     const approverRoles = body.approver_roles ?? []
     const unknownRoles = await findUnknownCompanyApproverRoles(c.env.DB, approverRoles)
     if (unknownRoles instanceof Error) {
@@ -73,7 +75,9 @@ export const POST = factory.createHandlers(
       )
     }
     const policy = CompanyProcedureDecisionValue.create({ approverRoles, workflow: null })
-    if (policy instanceof Error) throw new InternalError("failed to create procedure policy")
+    if (policy instanceof Error) {
+      throw new InternalError("failed to create procedure policy")
+    }
     const created = await publishSystemProcedure(c, {
       code: body.code,
       expectedRevision: 0,
@@ -91,7 +95,9 @@ export const POST = factory.createHandlers(
         }),
       )
     }
-    if (created instanceof Error) throw new InternalError("failed to create template")
+    if (created instanceof Error) {
+      throw new InternalError("failed to create template")
+    }
     const repository = systemProcedureRepository(c)
     const number = await repository.findNumber(created.key)
     if (number instanceof Error || number === null) {
@@ -99,7 +105,9 @@ export const POST = factory.createHandlers(
     }
 
     const schema = parseSystemProcedureInputSchema(created)
-    if (schema instanceof Error) throw new InternalError("invalid template data")
+    if (schema instanceof Error) {
+      throw new InternalError("invalid template data")
+    }
 
     const responseBody = zAppApplicationTemplateDetail.parse({
       id: number,
@@ -156,7 +164,9 @@ export const GET = factory.createHandlers(
       limit,
       offset,
     })
-    if (result instanceof Error) throw new InternalError("failed to list templates")
+    if (result instanceof Error) {
+      throw new InternalError("failed to list templates")
+    }
 
     const responseBody = zAppApplicationTemplateList.parse({
       data: result.definitions.map((definition) => ({

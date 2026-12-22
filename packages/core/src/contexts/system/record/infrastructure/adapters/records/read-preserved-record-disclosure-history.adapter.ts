@@ -19,38 +19,59 @@ export class ReadPreservedRecordDisclosureHistoryAdapter {
   }
 
   async read(options: OperationOptions, record: PreservedRecordEntity) {
-    if (options.assertions.length === 0)
+    if (options.assertions.length === 0) {
       return new Error("disclosure history authorization is required")
+    }
+
     try {
       const batches = await this.c.env.DB.batch<{ history: string }>([
         ...options.assertions,
         toD1Statement(this.c.env.DB, historySql(record.disclosurePolicyId)),
       ])
+
       if (
         batches.length !== options.assertions.length + 1 ||
         batches.some((batch) => !batch.success)
-      )
+      ) {
         return new Error("disclosure history unavailable")
+      }
+
       const history = batches.at(-1)?.results.at(0)?.history
-      if (typeof history !== "string") return new Error("disclosure history unavailable")
+
+      if (typeof history !== "string") {
+        return new Error("disclosure history unavailable")
+      }
+
       const snapshots: unknown = JSON.parse(history)
-      if (!Array.isArray(snapshots) || snapshots.length < record.disclosurePolicyRevision)
+
+      if (!Array.isArray(snapshots) || snapshots.length < record.disclosurePolicyRevision) {
         return new Error("original disclosure revision is missing")
+      }
+
       const policies: PreservedRecordDisclosurePolicyEntity[] = []
+
       for (const snapshot of snapshots) {
         const policy = PreservedRecordDisclosurePolicyEntity.create(snapshot)
-        if (policy instanceof Error) return policy
+
+        if (policy instanceof Error) {
+          return policy
+        }
+
         const previous = policies.at(-1)
+
         if (
           policy.id !== record.disclosurePolicyId ||
           policy.recordId !== record.id ||
           policy.revision !== policies.length + 1 ||
           (previous !== undefined &&
             Date.parse(previous.publishedAt) > Date.parse(policy.publishedAt))
-        )
+        ) {
           return new Error("disclosure history is inconsistent")
+        }
+
         policies.push(policy)
       }
+
       return Object.freeze({
         policies: Object.freeze(policies.map((item) => disclosurePolicyFields(item))),
         guard: toD1Statement(

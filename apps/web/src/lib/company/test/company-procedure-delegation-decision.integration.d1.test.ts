@@ -21,12 +21,18 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
   const c = await createGovernanceTaskTestContext()
   const first = c.people[1]
   const second = c.people[2]
-  if (first === undefined || second === undefined) throw new Error("reviewers missing")
+  if (first === undefined || second === undefined) {
+    throw new Error("reviewers missing")
+  }
   const delegate = c.people[3]
-  if (delegate === undefined) throw new Error("delegate missing")
+  if (delegate === undefined) {
+    throw new Error("delegate missing")
+  }
   const assignment = c.resources.find((resource) => resource.id === "assignment:approve")
   const membership = c.resources.find((resource) => resource.id === "membership:2")
-  if (assignment === undefined || membership === undefined) throw new Error("resources missing")
+  if (assignment === undefined || membership === undefined) {
+    throw new Error("resources missing")
+  }
   await c.write([
     {
       ...assignment,
@@ -45,7 +51,9 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
       endsAt: new Date(c.at.getTime() + 600_000),
       createdAt: new Date(c.at.getTime() - 2000),
     })
-    if (result instanceof Error || result === "overlap") throw new Error("delegation setup failed")
+    if (result instanceof Error || result === "overlap") {
+      throw new Error("delegation setup failed")
+    }
     return result
   }
   const firstDelegation = singleDelegation
@@ -57,7 +65,9 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
     approverRoles: [],
     workflow: { version: 1, steps: [c.step, finalStep] },
   })
-  if (policy instanceof Error) throw policy
+  if (policy instanceof Error) {
+    throw policy
+  }
   const definition = ProcedureDefinitionEntity.create({
     key: "authority_review",
     revision: 1,
@@ -70,9 +80,13 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
     createdByAccountId: c.creator.accountId,
     createdAt: c.at,
   })
-  if (definition instanceof Error) throw definition
+  if (definition instanceof Error) {
+    throw definition
+  }
   const published = await new SystemProcedureRepository(c.context).publish({}, definition, 0)
-  if (published !== true) throw published
+  if (published !== true) {
+    throw published
+  }
   const task = await new ResolveCompanyGovernanceTaskAdapter(c.context).resolve({
     step: c.step,
     payload: { amount: 500 },
@@ -82,7 +96,9 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
     dueAt: null,
     resolvedAt: c.at,
   })
-  if (task instanceof Error) throw task
+  if (task instanceof Error) {
+    throw task
+  }
   const started = await new StartSystemProcedure(createContext(c.database), {
     writer: new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
       ...c.context,
@@ -99,11 +115,15 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
     createdAt: c.at,
     firstTask: task.task,
   })
-  if (started instanceof Error) throw started
+  if (started instanceof Error) {
+    throw started
+  }
   const query = new SystemD1ProposalAdapter(c.context).withVisibility({})
   const read = async () => {
     const proposal = await query.findByNumber(started.number)
-    if (proposal instanceof Error || proposal === null) throw proposal
+    if (proposal instanceof Error || proposal === null) {
+      throw proposal
+    }
     return proposal
   }
   const prepare = async (person: typeof first) => {
@@ -127,7 +147,9 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
   }
   const approve = async (person: typeof first) => {
     const prepared = await prepare(person)
-    if (prepared instanceof CompanyOperationError) throw prepared
+    if (prepared instanceof CompanyOperationError) {
+      throw prepared
+    }
     const saved = await new ApproveSystemTask(createContext(c.database), {
       writer: new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
         ...c.context,
@@ -135,7 +157,9 @@ async function fixture(firstStartsLater = true, singleDelegation = false) {
         approvalGuards: prepared.approvalGuards,
       }),
     }).execute({ ...prepared, comment: null, decidedAt: c.at })
-    if (saved instanceof Error) throw saved
+    if (saved instanceof Error) {
+      throw saved
+    }
     return saved
   }
   return {
@@ -161,7 +185,9 @@ test.each([{ decidedDelegatorStartsLater: true }, { decidedDelegatorStartsLater:
     expect((await c.approve(c.first)).caseStatus).toBe("pending")
     expect((await c.approve(c.delegate)).caseStatus).toBe("pending")
     const attestations = await c.query.listAttestations(c.started.workflowCase.id)
-    if (attestations instanceof Error) throw attestations
+    if (attestations instanceof Error) {
+      throw attestations
+    }
     expect(attestations.find((vote) => vote.actorAccountId === c.delegate.accountId)).toMatchObject(
       {
         representedAccountId: c.second.accountId,
@@ -180,7 +206,9 @@ test("唯一の委任元が本人として判断済みなら、開いている�
   expect(current.currentTaskKey).toBe(c.step.key)
   expect(await c.prepare(c.delegate)).toBeInstanceOf(CompanyForbiddenError)
   const votes = await c.query.listAttestations(c.started.workflowCase.id)
-  if (votes instanceof Error) throw votes
+  if (votes instanceof Error) {
+    throw votes
+  }
   expect(votes.map((vote) => vote.representedAccountId)).toEqual([c.second.accountId])
 })
 
@@ -188,7 +216,9 @@ test("代理人は未判断の委任元が残っていても同じ段階へ二�
   const c = await fixture()
   expect((await c.approve(c.delegate)).caseStatus).toBe("pending")
   const prepared = await c.prepare(c.delegate)
-  if (prepared instanceof CompanyOperationError) throw prepared
+  if (prepared instanceof CompanyOperationError) {
+    throw prepared
+  }
   // 委任は未判断の委任元から選ばれるが、代理人自身の票は段階ごとに一つしか保存されない。
   expect(prepared.representedAccountId).toBe(c.second.accountId)
   expect(
@@ -201,7 +231,9 @@ test("代理人は未判断の委任元が残っていても同じ段階へ二�
     }).execute({ ...prepared, comment: null, decidedAt: c.at }),
   ).toBeInstanceOf(Error)
   const votes = await c.query.listAttestations(c.started.workflowCase.id)
-  if (votes instanceof Error) throw votes
+  if (votes instanceof Error) {
+    throw votes
+  }
   expect(votes.map((vote) => vote.actorAccountId)).toEqual([c.delegate.accountId])
 })
 
@@ -210,9 +242,13 @@ test("保存済み代理判断は委任元の後続本人判断後も元の委�
   await c.approve(c.first)
   await c.approve(c.delegate)
   const votes = await c.query.listAttestations(c.started.workflowCase.id)
-  if (votes instanceof Error) throw votes
+  if (votes instanceof Error) {
+    throw votes
+  }
   const original = votes.find((vote) => vote.actorAccountId === c.delegate.accountId)
-  if (original === undefined) throw new Error("delegated decision missing")
+  if (original === undefined) {
+    throw new Error("delegated decision missing")
+  }
   const replay = new AuthorizeCompanyRecordReplay(c.context)
   const before = await replay.execute({ proposal: await c.read(), attestation: original, at: c.at })
   expect(before).not.toBeInstanceOf(Error)
@@ -236,13 +272,17 @@ test("保存済み代理判断は委任元の後続本人判断後も元の委�
 test("単一の委任と本人判断を維持する", async () => {
   const c = await fixture(true, true)
   const prepared = await c.prepare(c.first)
-  if (prepared instanceof CompanyOperationError) throw prepared
+  if (prepared instanceof CompanyOperationError) {
+    throw prepared
+  }
   expect(prepared.representedAccountId).toBe(c.first.accountId)
   expect(prepared.delegationId).toBeNull()
   await c.approve(c.first)
   await c.approve(c.delegate)
   const votes = await c.query.listAttestations(c.started.workflowCase.id)
-  if (votes instanceof Error) throw votes
+  if (votes instanceof Error) {
+    throw votes
+  }
   expect(
     votes.map((vote) => ({ actor: vote.actorAccountId, represented: vote.representedAccountId })),
   ).toEqual(

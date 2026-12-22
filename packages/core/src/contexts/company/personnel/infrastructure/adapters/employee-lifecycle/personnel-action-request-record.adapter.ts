@@ -81,6 +81,7 @@ export class PersonnelActionRequestRecordAdapter {
          FROM ${personnelActionRequests} AS request
          ORDER BY request.created_at DESC, request.id DESC`,
       ).all<PersonnelActionRequestRow>()
+
       return rows.success ? rows.results : new Error("personnel action requests are unavailable")
     } catch (cause) {
       return new Error("personnel action requests are unavailable", { cause })

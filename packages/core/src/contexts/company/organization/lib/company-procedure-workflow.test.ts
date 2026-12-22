@@ -30,7 +30,9 @@ test.each([
   const parsed = zApplicationWorkflow.safeParse(workflow)
 
   expect(parsed.success).toBe(false)
-  if (parsed.success) throw new Error("role selector was accepted")
+  if (parsed.success) {
+    throw new Error("role selector was accepted")
+  }
 
   expect(parsed.error.issues).toContainEqual(
     expect.objectContaining({
@@ -48,7 +50,9 @@ test.each([
   })
 
   expect(policy).toBeInstanceOf(Error)
-  if (!(policy instanceof Error)) throw new Error("role policy was accepted")
+  if (!(policy instanceof Error)) {
+    throw new Error("role policy was accepted")
+  }
 
   expect(policy.cause).toMatchObject({
     issues: expect.arrayContaining([
@@ -82,11 +86,15 @@ test.each([
     ],
   })
 
-  if (workflow instanceof Error) throw workflow
+  if (workflow instanceof Error) {
+    throw workflow
+  }
 
   const policy = CompanyProcedureDecisionValue.create({ approverRoles: [], workflow })
 
-  if (policy instanceof Error) throw policy
+  if (policy instanceof Error) {
+    throw policy
+  }
 
   expect(CompanyProcedureDecisionValue.parse(policy)).toEqual(policy)
   expect(policy.workflow?.steps[0]?.approvers).toEqual([selector])

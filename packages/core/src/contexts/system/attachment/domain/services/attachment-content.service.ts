@@ -16,17 +16,27 @@ export class AttachmentContentService {
 
   /** 受け入れ可否を判定する。違反があれば最初の 1 件を返す。 */
   validate(input: AttachmentContentInput): AttachmentContentViolation | null {
-    if (!this.isAttachmentContentType(input.contentType)) return "content_type_not_allowed"
+    if (!this.isAttachmentContentType(input.contentType)) {
+      return "content_type_not_allowed"
+    }
 
-    if (input.byteSize <= 0) return "empty_content"
+    if (input.byteSize <= 0) {
+      return "empty_content"
+    }
 
-    if (input.byteSize > ATTACHMENT_MAX_BYTE_SIZE) return "byte_size_exceeded"
+    if (input.byteSize > ATTACHMENT_MAX_BYTE_SIZE) {
+      return "byte_size_exceeded"
+    }
 
     const fileName = input.fileName.trim()
 
-    if (fileName === "") return "file_name_empty"
+    if (fileName === "") {
+      return "file_name_empty"
+    }
 
-    if (fileName.length > ATTACHMENT_MAX_FILE_NAME_LENGTH) return "file_name_too_long"
+    if (fileName.length > ATTACHMENT_MAX_FILE_NAME_LENGTH) {
+      return "file_name_too_long"
+    }
 
     return null
   }

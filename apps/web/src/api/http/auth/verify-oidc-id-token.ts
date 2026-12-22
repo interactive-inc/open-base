@@ -40,12 +40,16 @@ export async function verifyOidcIdToken(
       requiredClaims: ["exp", "iat", "sub", "nonce"],
     })
     const claims = claimsSchema.safeParse(verified.payload)
-    if (!claims.success || claims.data.nonce !== input.nonce) return null
+    if (!claims.success || claims.data.nonce !== input.nonce) {
+      return null
+    }
     const audiences = typeof claims.data.aud === "string" ? [claims.data.aud] : claims.data.aud
     if (audiences.some((audience) => input.configuration.excludedAudiences.includes(audience))) {
       return null
     }
-    if (audiences.length > 1 && claims.data.azp !== input.configuration.clientId) return null
+    if (audiences.length > 1 && claims.data.azp !== input.configuration.clientId) {
+      return null
+    }
     if (claims.data.azp !== undefined && claims.data.azp !== input.configuration.clientId) {
       return null
     }
@@ -54,8 +58,9 @@ export async function verifyOidcIdToken(
     if (
       claims.data.iat > nowSeconds ||
       (authTime !== undefined && (authTime > nowSeconds || authTime > claims.data.iat))
-    )
+    ) {
       return null
+    }
     return Object.freeze({
       subject: claims.data.sub,
       authenticatedAt: authTime === undefined ? null : new Date(authTime * 1_000),

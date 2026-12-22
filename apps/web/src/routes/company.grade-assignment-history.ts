@@ -20,7 +20,9 @@ export const GET = companyFactory.createHandlers(
       "x-company-organization-id": z.string().regex(/^\S{1,255}$/),
     }),
     (validation) => {
-      if (!validation.success) throw new CompanyHeadersInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyHeadersInvalidError(validation.error)
+      }
     },
   ),
   zValidator(
@@ -52,20 +54,27 @@ export const GET = companyFactory.createHandlers(
         .optional(),
     }),
     (validation) => {
-      if (!validation.success) throw new CompanyQueryInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyQueryInvalidError(validation.error)
+      }
     },
   ),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
+    if (actor === undefined) {
+      throw new CompanyAuthenticationRequiredError()
+    }
     const organizationId = context.req.valid("header")["x-company-organization-id"]
     const query = context.req.valid("query")
     if (
       !actor.canAccessOrganization(organizationId) ||
       (actor.employeeId !== query.employee_id && !actor.hasPermission("employee:attributes:read"))
-    )
+    ) {
       throw new CompanyAccessDeniedError()
-    if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+    }
+    if (context.env.DB === undefined) {
+      throw new CompanyDatabaseUnavailableError()
+    }
     const gradeAssignmentHistoryRepository = new GradeAssignmentHistoryRepository({
       env: { ...context.env, DB: context.env.DB },
       var: context.var,
@@ -77,8 +86,12 @@ export const GET = companyFactory.createHandlers(
       offset: query.offset ?? 0,
       limit: query.limit ?? 100,
     })
-    if (history instanceof CompanySnapshotRevisionError) throw new CompanyQueryInvalidError(history)
-    if (history instanceof Error) throw new CompanyReadUnavailableError(history)
+    if (history instanceof CompanySnapshotRevisionError) {
+      throw new CompanyQueryInvalidError(history)
+    }
+    if (history instanceof Error) {
+      throw new CompanyReadUnavailableError(history)
+    }
     context.header("etag", `"${history.organizationRevision}"`)
     return context.json(history)
   },

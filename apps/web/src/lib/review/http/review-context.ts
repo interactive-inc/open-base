@@ -7,8 +7,9 @@ export function reviewContext(c: Context<HonoEnv>): ReviewContext {
   c.header("Cache-Control", "no-store")
   const session = c.var.session,
     authentication = c.var.bearerReadAuthentication
-  if (session === null || session === undefined || authentication === undefined)
+  if (session === null || session === undefined || authentication === undefined) {
     throw new HTTPException(401, { message: "authentication required" })
+  }
   const at = c.var.now()
   return {
     env: c.env,

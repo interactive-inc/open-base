@@ -40,20 +40,36 @@ export class ResolveCompanyGovernanceTaskAdapter {
     | Error
   > {
     const authority = input.step.governance_authority
-    if (authority === undefined) return new Error("Company governance authority is missing")
+
+    if (authority === undefined) {
+      return new Error("Company governance authority is missing")
+    }
+
     const scope = this.scope(input)
-    if (scope instanceof Error) return scope
+
+    if (scope instanceof Error) {
+      return scope
+    }
+
     const asOf = new ResolveCompanyBusinessDateService().resolve({
       now: input.resolvedAt.toISOString(),
       timeZone: this.c.env.COMPANY_TIME_ZONE,
     })
-    if (asOf instanceof Error) return asOf
+
+    if (asOf instanceof Error) {
+      return asOf
+    }
+
     const before = await new CompanyAuthoritySnapshotGuard(this.c).execute({
       approvalTask: input.approvalTask,
       employeeCodes: [],
       accountIds: [],
     })
-    if (before instanceof Error) return before
+
+    if (before instanceof Error) {
+      return before
+    }
+
     const resolved = await new CompanyGovernanceAuthorityResolutionAdapter(this.c).resolve(
       {
         repository: new ReadCompanyResources(this.c),
@@ -67,25 +83,40 @@ export class ResolveCompanyGovernanceTaskAdapter {
         criteria: [{ responsibilityCode: authority.responsibility_code, scope }],
       },
     )
-    if (resolved.kind === "invalid") return resolved.error
-    if (resolved.kind === "unavailable")
+
+    if (resolved.kind === "invalid") {
+      return resolved.error
+    }
+
+    if (resolved.kind === "unavailable") {
       return new Error("Company governance authority is unavailable", { cause: resolved.cause })
+    }
+
     const candidates = resolved.resolution.candidates.filter(
       (candidate) =>
         !input.excludedEmployeeIds.has(restoreOpaqueWorkforceId("employee", candidate.employeeId)),
     )
+
     const after = await new CompanyAuthoritySnapshotGuard(this.c).execute({
       approvalTask: input.approvalTask,
       employeeCodes: [],
       accountIds: candidates.map((candidate) => zAccountId.parse(candidate.accountId)),
     })
-    if (after instanceof Error) return after
+
+    if (after instanceof Error) {
+      return after
+    }
+
     const participants = await new CompanyDecisionParticipantsAdapter(this.c).validate({
       candidates,
       asOf: CalendarDateValue.restore(asOf),
       resolvedAt: input.resolvedAt,
     })
-    if (participants instanceof Error) return participants
+
+    if (participants instanceof Error) {
+      return participants
+    }
+
     const task = await new CompanyGovernanceProcedureTaskAdapter(this.c).prepare({
       resolution: { ...resolved.resolution, candidates },
       criterionIndex: 0,
@@ -93,10 +124,15 @@ export class ResolveCompanyGovernanceTaskAdapter {
       openedAt: input.openedAt,
       dueAt: input.dueAt,
     })
-    if (task instanceof Error) return task
+
+    if (task instanceof Error) {
+      return task
+    }
+
     if (input.step.rejection_behavior === "return" && task.returnPolicy === "forbidden") {
       return new Error("Company collective decisions cannot be returned")
     }
+
     return {
       task: {
         ...task,
@@ -112,21 +148,38 @@ export class ResolveCompanyGovernanceTaskAdapter {
 
   private scope(input: Input): CompanyGovernanceScope | null | Error {
     const scope = input.step.governance_authority?.scope
-    if (scope === undefined) return new Error("Company governance scope is missing")
-    if (scope === null) return null
-    if (scope.scope_type === "region") return { scopeType: "region", regionCode: scope.region_code }
-    if (scope.scope_type !== "amount")
+
+    if (scope === undefined) {
+      return new Error("Company governance scope is missing")
+    }
+
+    if (scope === null) {
+      return null
+    }
+
+    if (scope.scope_type === "region") {
+      return { scopeType: "region", regionCode: scope.region_code }
+    }
+
+    if (scope.scope_type !== "amount") {
       return { scopeType: scope.scope_type, scopeId: scope.scope_id }
+    }
+
     if (
       typeof input.payload !== "object" ||
       input.payload === null ||
       Array.isArray(input.payload) ||
       !Object.hasOwn(input.payload, scope.amount_field)
-    )
+    ) {
       return new Error("approval amount is missing")
+    }
+
     const amount: unknown = Reflect.get(input.payload, scope.amount_field)
-    if (typeof amount !== "number" || !Number.isFinite(amount) || amount < 0)
+
+    if (typeof amount !== "number" || !Number.isFinite(amount) || amount < 0) {
       return new Error("approval amount is invalid")
+    }
+
     return { scopeType: "amount", currencyCode: scope.currency_code, amount }
   }
 }

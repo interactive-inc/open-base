@@ -11,7 +11,9 @@ import type { SystemAttachmentRow } from "@open-base/core/database/schema/system
 test("一般添付の実バイトを検証し、欠落・改変・サイズ不一致・鍵の欠損を拒否する", async () => {
   const keys = createSystemAttachmentTestKekEnvironment()
   const registry = AttachmentKekRegistry.fromEnv(keys)
-  if (registry instanceof Error) throw registry
+  if (registry instanceof Error) {
+    throw registry
+  }
   const original = new Uint8Array([0, 1, 127, 128, 254, 255])
   const encrypted = await encryptAttachment(original, registry.current())
   const bucket = new SystemAttachmentTestBucket()
@@ -39,7 +41,9 @@ test("一般添付の実バイトを検証し、欠落・改変・サイズ不�
         attachment,
         expectedStatus: "linked",
       })
-      if (content instanceof Error) return c.json({ error: "unavailable" }, 409)
+      if (content instanceof Error) {
+        return c.json({ error: "unavailable" }, 409)
+      }
       return c.json({ bytes: [...content] })
     })
     return app.request("/verify", {}, { ATTACHMENTS: bucket, ATTACHMENT_KEKS: keys })

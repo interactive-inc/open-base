@@ -13,7 +13,9 @@ describe("toSystemNotificationDelivery", () => {
     })
 
     expect(delivery).not.toBeInstanceOf(Error)
-    if (delivery instanceof Error) return
+    if (delivery instanceof Error) {
+      return
+    }
     expect(String(delivery.recipientAccountId)).toBe(testAccountId("account-1"))
     expect(delivery.deliveredAt).toEqual(new Date(2_000))
     expect(

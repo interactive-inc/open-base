@@ -21,7 +21,9 @@ export class ReadOrganizationCorporateNumber {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = result?.results[0]
+
     return row ? { corporate_number: row.corporate_number ?? null } : null
   }
 }

@@ -10,11 +10,14 @@ import type { FixedAssetReferences } from "@open-base/core/accounting/fixed-asse
 
 /** `FIXED_ASSET_APPROVAL_THRESHOLD_YEN` の基準。未設定なら0円で、すべての登録に承認を求める。形が違えば例外。 */
 function parseFixedAssetApprovalThreshold(value: string | undefined) {
-  if (value === undefined || value.trim() === "") return 0
+  if (value === undefined || value.trim() === "") {
+    return 0
+  }
   const trimmed = value.trim()
   const parsed = Number(trimmed)
-  if (!/^\d{1,15}$/.test(trimmed) || !Number.isSafeInteger(parsed))
+  if (!/^\d{1,15}$/.test(trimmed) || !Number.isSafeInteger(parsed)) {
     throw new HTTPException(503, { message: "fixed_asset_approval_threshold_unavailable" })
+  }
   return parsed
 }
 
@@ -39,8 +42,9 @@ export class FixedAssetIntegration {
   }
 
   private readonly requireJournal = () => {
-    if (this.disabled.includes("journal") || !this.actor.permissionKeys.has("journal:read"))
+    if (this.disabled.includes("journal") || !this.actor.permissionKeys.has("journal:read")) {
       throw new HTTPException(403, { message: "journal_reference_forbidden" })
+    }
   }
 
   /** 申請番号の承認を、申請の版を記録した人と、その版を記録した時刻で確かめる。 */

@@ -42,7 +42,9 @@ export const POST = factory.createHandlers(
       incidentId: c.req.valid("param").incident,
       deadline: c.req.valid("json").deadline,
     })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

@@ -83,6 +83,7 @@ export class MeetingChangeValue {
 
   constructor(props: Props) {
     const value = MeetingChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.body = value.body
@@ -197,10 +198,15 @@ export class MeetingChangeValue {
 
   static checkMeeting(this: void, value: MeetingFields, context: z.RefinementCtx) {
     const issue = (message: string) => context.addIssue({ code: "custom", message })
-    if (value.place === null && value.online_method === null)
+
+    if (value.place === null && value.online_method === null) {
       issue("a meeting has a place or an online method")
-    if (!resolutionFieldsRules.unique(value.attendees, (attendee) => attendee.id))
+    }
+
+    if (!resolutionFieldsRules.unique(value.attendees, (attendee) => attendee.id)) {
       issue("duplicate attendee")
+    }
+
     const references = value.attendees.flatMap((attendee) =>
       "officer_id" in attendee
         ? [`officer:${attendee.officer_id}`]
@@ -208,24 +214,37 @@ export class MeetingChangeValue {
           ? [`shareholder:${attendee.shareholder_id}`]
           : [],
     )
-    if (!resolutionFieldsRules.unique(references, (reference) => reference))
+
+    if (!resolutionFieldsRules.unique(references, (reference) => reference)) {
       issue("duplicate attendee reference")
+    }
+
     if (
       value.attendees.filter((attendee) => meetingBodyRules.isOfficerKind(attendee.kind)).length >
       MeetingChangeValue.MAX_MEETING_OFFICERS
-    )
+    ) {
       issue("too many officers")
-    if (!resolutionFieldsRules.unique(value.agenda, (item) => item.id))
+    }
+
+    if (!resolutionFieldsRules.unique(value.agenda, (item) => item.id)) {
       issue("duplicate agenda item")
-    if (!resolutionFieldsRules.unique(value.agenda, (item) => String(item.number)))
+    }
+
+    if (!resolutionFieldsRules.unique(value.agenda, (item) => String(item.number))) {
       issue("duplicate agenda number")
+    }
+
     if (
       value.chair_attendee_id !== null &&
       !value.attendees.some((attendee) => attendee.id === value.chair_attendee_id)
-    )
+    ) {
       issue("the chair is an attendee")
-    if (value.status === "held" && value.closed_at === null)
+    }
+
+    if (value.status === "held" && value.closed_at === null) {
       issue("a held meeting has a closing time")
+    }
+
     if (
       value.body === "audit_board" &&
       value.attendees.some(
@@ -234,8 +253,9 @@ export class MeetingChangeValue {
             attendee.kind,
           ),
       )
-    )
+    ) {
       issue("an audit board takes auditors and attendees outside the registry")
+    }
   }
 
   /**

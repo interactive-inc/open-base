@@ -58,29 +58,33 @@ export async function resealSealedRows(
     budget -= rows.length
     return { target, rows }
   })
-  if (budget === input.limit)
+  if (budget === input.limit) {
     return { fromKeyId: input.fromKeyId, toKeyId: null, resealed: [], remaining: 0 }
+  }
 
   const statements: D1PreparedStatement[] = []
   let toKeyId: number | null = null
-  for (const { target, rows } of picked)
+  for (const { target, rows } of picked) {
     for (const row of rows) {
       const table = getTableName(target.table)
       const stored = JSON.parse(row.stored) as Record<string, unknown>
       const previous = stored.sealed as SealedEnvelope
-      if (envelopeKeyId(previous) !== input.fromKeyId)
+      if (envelopeKeyId(previous) !== input.fromKeyId) {
         return new UnavailableError(`${table} の封筒の形が不正です`, "sealed_json_envelope_invalid")
+      }
       const next = await resealEnvelope(c.sealer, previous, {
         table,
         id: row.id,
         revision: row.revision,
       })
-      if (next instanceof Error)
+      if (next instanceof Error) {
         return new UnavailableError(`${table} の行を暗号化し直せません`, next.code, {
           cause: next,
         })
-      if (toKeyId !== null && next.kid !== toKeyId)
+      }
+      if (toKeyId !== null && next.kid !== toKeyId) {
         return new UnavailableError("今の鍵が途中で変わりました", "sealed_json_key_unknown")
+      }
       toKeyId = next.kid
       // 平文の項目の並びを変えず、封筒だけを替える。triggerは封筒のほかの項目が同じことを確かめる。
       const replaced = JSON.stringify({ ...stored, sealed: next })
@@ -98,8 +102,10 @@ export async function resealSealedRows(
         ),
       )
     }
-  if (toKeyId === null)
+  }
+  if (toKeyId === null) {
     return { fromKeyId: input.fromKeyId, toKeyId: null, resealed: [], remaining: 0 }
+  }
   const rows = input.limit - budget
   const results = await c.db.batch<{ count: number }>([
     ...statements,

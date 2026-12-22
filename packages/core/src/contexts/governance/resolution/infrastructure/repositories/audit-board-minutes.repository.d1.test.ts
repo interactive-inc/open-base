@@ -49,7 +49,9 @@ beforeAll(async () => {
 async function saveAuditBoard() {
   const command = auditBoardMeetingOf()
   const entity = MeetingEntity.change(null, command, { today, frozen: frozenOf(command) })
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   const saved = await new MeetingRepository(withRevisionAccess(createContext(db), context)).save(
     entity,
     crypto.randomUUID(),
@@ -92,7 +94,9 @@ test("監査役会の議事録は、出席した監査役の全員の検証で�
       minutesConfirmed: false,
       decidedByHuman: true,
     })
-    if (result instanceof ApplicationError) throw result
+    if (result instanceof ApplicationError) {
+      throw result
+    }
     expect(await results.save(result, crypto.randomUUID())).toMatchObject({ revision: 1 })
   }
   const recordedResults = (await results.readLatestFor(command.id)).map((result) => ({
@@ -107,7 +111,9 @@ test("監査役会の議事録は、出席した監査役の全員の検証で�
     signatures: [],
     decidedByHuman: true,
   })
-  if (draft instanceof ApplicationError) throw draft
+  if (draft instanceof ApplicationError) {
+    throw draft
+  }
   expect(await minutes.save(draft, crypto.randomUUID())).toEqual({ id: command.id, revision: 1 })
   const draftVersion = { revision: 1, snapshot: toMinutesRecord(draft) }
 
@@ -118,7 +124,9 @@ test("監査役会の議事録は、出席した監査役の全員の検証で�
       meeting: version,
       now,
     })
-    if (signature instanceof ApplicationError) throw signature
+    if (signature instanceof ApplicationError) {
+      throw signature
+    }
     expect(await signatures.save(signature, crypto.randomUUID())).toMatchObject({ revision: 1 })
   }
 
@@ -155,7 +163,9 @@ test("監査役会の議事録は、出席した監査役の全員の検証で�
     meeting: version,
     now,
   })
-  if (last instanceof ApplicationError) throw last
+  if (last instanceof ApplicationError) {
+    throw last
+  }
   await signatures.save(last, crypto.randomUUID())
   const recorded = await signatures.readFor(command.id)
   const entity = MinutesEntity.change(
@@ -168,7 +178,9 @@ test("監査役会の議事録は、出席した監査役の全員の検証で�
     },
     { meeting: version, resolutions: recordedResults, signatures: recorded, decidedByHuman: true },
   )
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   expect(await minutes.save(entity, crypto.randomUUID())).toEqual({ id: command.id, revision: 2 })
 })
 

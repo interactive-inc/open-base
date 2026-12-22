@@ -42,7 +42,9 @@ test("CLI deletes external, sales and target records with the revision read", as
       ["target", "probability", "delete"],
       ["target", "snapshot", "delete"],
     ]
-    for (const command of commands) expect((await run([...command, ...revision])).code).toBe(0)
+    for (const command of commands) {
+      expect((await run([...command, ...revision])).code).toBe(0)
+    }
     // 削除には見ていた版が要り、親の指定が要る削除は親を求める。
     expect((await run(["person", "delete", "--id", id])).code).not.toBe(0)
     expect((await run(["person", "delete-note", ...revision])).code).not.toBe(0)

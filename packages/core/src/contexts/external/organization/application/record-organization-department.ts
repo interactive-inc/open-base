@@ -41,19 +41,35 @@ export class RecordOrganizationDepartment {
     const loaded = await this.deps.departmentsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
     const department = DepartmentEntity.change(latest, omitKeys(props, ["key"]))
-    if (department instanceof ApplicationError) return department
-    if (!(await this.deps.organizationsRepository.exists(props.organization_id)))
+
+    if (department instanceof ApplicationError) {
+      return department
+    }
+
+    if (!(await this.deps.organizationsRepository.exists(props.organization_id))) {
       return new NotFoundError("organization_not_found")
+    }
+
     const tree = await this.deps.departmentsRepository.readTree(props.organization_id)
-    if (tree instanceof ApplicationError) return tree
+
+    if (tree instanceof ApplicationError) {
+      return tree
+    }
+
     const others = tree.departments.filter((item) => item.id !== props.id)
-    if (others.length >= OrganizationChangeValue.MAX_ORGANIZATION_DEPARTMENTS)
+
+    if (others.length >= OrganizationChangeValue.MAX_ORGANIZATION_DEPARTMENTS) {
       return new ConflictError("organization_department_limit")
+    }
+
     const failure = checkDepartmentTreeService.checkDepartmentTree(props.organization_id, [
       ...others,
       {
@@ -65,7 +81,11 @@ export class RecordOrganizationDepartment {
         reason: department.reason,
       },
     ])
-    if (failure) return failure
+
+    if (failure) {
+      return failure
+    }
+
     return this.deps.departmentsRepository.save(department, props.key, [
       this.deps.departmentsRepository.requireTreeUnchanged(props.organization_id, tree.revisions),
     ])

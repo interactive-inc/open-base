@@ -82,7 +82,9 @@ test("every accepted selector resolves a canonical candidate with its original i
       targetDepartmentCode: root.code,
     })
 
-    if (matches instanceof Error) throw matches
+    if (matches instanceof Error) {
+      throw matches
+    }
 
     expect(matches.map((match) => match.provenance.selector_index)).toEqual([0, 1, 2, 3, 4, 5, 6])
     expect(matches.map((match) => match.provenance.selector)).toEqual(candidateSelectors)

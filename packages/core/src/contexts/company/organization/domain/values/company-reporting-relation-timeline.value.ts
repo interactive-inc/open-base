@@ -19,36 +19,53 @@ export class CompanyReportingRelationTimelineValue {
     history: ReadonlyArray<ResourceRevisionValue>,
   ): CompanyReportingRelationTimelineValue | CompanyResourceValidationError {
     const organizationId = history[0]?.organizationId
+
     if (
       history.some(
         (resource) =>
           resource.type !== "reporting-relation" || resource.organizationId !== organizationId,
       )
-    )
+    ) {
       return new CompanyResourceValidationError("invalid_organization")
+    }
+
     const relations: OrganizationRelation[] = []
+
     for (const versions of this.groupHistory(history)) {
       for (const entry of versions.entries()) {
         const resource = entry[1]
-        if (resource.state === "void") continue
+
+        if (resource.state === "void") {
+          continue
+        }
+
         const relation = this.toRelation(resource, versions[entry[0] + 1])
-        if (relation instanceof Error) return relation
+
+        if (relation instanceof Error) {
+          return relation
+        }
+
         relations.push(relation)
       }
     }
+
     return new CompanyReportingRelationTimelineValue({ relations })
   }
 
   private static groupHistory(history: ReadonlyArray<ResourceRevisionValue>) {
     const histories = new Map<string, Map<string, ResourceRevisionValue>>()
+
     for (const resource of history) {
       const versions = histories.get(resource.id) ?? new Map<string, ResourceRevisionValue>()
       const previous = versions.get(resource.effectiveFrom)
+
       if (previous === undefined || previous.revision < resource.revision) {
         versions.set(resource.effectiveFrom, resource)
       }
+
       histories.set(resource.id, versions)
     }
+
     return [...histories.values()].map((versions) =>
       [...versions.values()].toSorted((left, right) =>
         left.effectiveFrom.localeCompare(right.effectiveFrom),
@@ -63,13 +80,17 @@ export class CompanyReportingRelationTimelineValue {
     const employeeId = resource.readText("employeeId")
     const managerEmployeeId = resource.readText("managerEmployeeId")
     const organizationUnitId = resource.readText("organizationUnitId")
-    if (employeeId === null || managerEmployeeId === null || organizationUnitId === null)
+
+    if (employeeId === null || managerEmployeeId === null || organizationUnitId === null) {
       return new CompanyResourceValidationError("invalid_organization")
+    }
+
     const endsOn =
       next === undefined ||
       (resource.effectiveTo !== null && resource.effectiveTo < next.effectiveFrom)
         ? resource.effectiveTo
         : next.effectiveFrom
+
     return {
       employeeId,
       managerEmployeeId,
@@ -85,23 +106,28 @@ export class CompanyReportingRelationTimelineValue {
 
   hasManagementCycle(additional: ReadonlyArray<OrganizationRelation> = []): boolean {
     const relations = [...this.relations, ...additional]
+
     const boundaries = new Set(
       relations.flatMap((relation) =>
         relation.endsOn === null ? [relation.startsOn] : [relation.startsOn, relation.endsOn],
       ),
     )
+
     return [...boundaries].some((date) => this.hasCycleAt(date, relations))
   }
 
   private hasCycleAt(date: string, relations: ReadonlyArray<OrganizationRelation>): boolean {
     const managersByEmployee = new Map<string, string[]>()
+
     for (const relation of relations) {
       if (new HalfOpenPeriod(relation).containsDate(date)) {
         const managers = managersByEmployee.get(relation.employeeId) ?? []
+
         managers.push(relation.managerEmployeeId)
         managersByEmployee.set(relation.employeeId, managers)
       }
     }
+
     return managementChain.hasManagementCycle(managersByEmployee)
   }
 }

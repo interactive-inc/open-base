@@ -17,13 +17,17 @@ test.each([false, true])(
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: ["person"],
     })
-    if (!people.ok || people.resources[0] === undefined) throw new Error("missing person")
+    if (!people.ok || people.resources[0] === undefined) {
+      throw new Error("missing person")
+    }
     const person = people.resources[0]
     const today = new ResolveCompanyBusinessDateService().resolve({
       now: c.clock.at.toISOString(),
       timeZone: "Asia/Tokyo",
     })
-    if (today instanceof Error) throw today
+    if (today instanceof Error) {
+      throw today
+    }
     for (const future of [
       { revision: 1, date: "2100-01-01", name: "Future Name" },
       { revision: 2, date: "2101-01-01", name: "Later Name" },
@@ -43,7 +47,9 @@ test.each([false, true])(
           },
         ],
       })
-      if (planned instanceof Error) throw planned
+      if (planned instanceof Error) {
+        throw planned
+      }
       expect((await repository.write(planned)).kind).toBe("applied")
     }
     const beforeRevision = c.input.expectedRevision + 3
@@ -55,7 +61,9 @@ test.each([false, true])(
         effectiveOn: CalendarDateValue.restore(date),
         organizationRevision,
       })
-      if (!result.ok) throw result.cause
+      if (!result.ok) {
+        throw result.cause
+      }
       return result.resources[0]
     }
     expect((await read(today))?.readText("officialName")).toBe("Example Person")

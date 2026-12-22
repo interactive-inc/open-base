@@ -70,7 +70,9 @@ function version(
             authority: "APPROVE",
           },
   })
-  if (resource instanceof Error) throw resource
+  if (resource instanceof Error) {
+    throw resource
+  }
   return resource
 }
 
@@ -85,7 +87,9 @@ function change(
     basis,
     schedule: periods,
   })
-  if (changed instanceof Error) throw changed
+  if (changed instanceof Error) {
+    throw changed
+  }
   return changed.resources
 }
 
@@ -124,7 +128,9 @@ test("再入社で終了済みの任用を復活させない", () => {
   const history = [...original, ...change(original)]
   const periods = schedule()
   const previous = periods.employments[0]
-  if (previous === undefined) throw new Error("employment missing")
+  if (previous === undefined) {
+    throw new Error("employment missing")
+  }
   expect(
     change(history, history, {
       ...periods,

@@ -19,7 +19,11 @@ class PurgeTestBucket extends SystemAttachmentTestBucket {
 
   override async delete(key: string): Promise<void> {
     await this.beforeDelete?.()
-    if (this.failDelete) throw new Error("test storage deletion failure")
+
+    if (this.failDelete) {
+      throw new Error("test storage deletion failure")
+    }
+
     await super.delete(key)
   }
 }
@@ -95,7 +99,9 @@ async function createFixture(options: { storageConfigured?: boolean } = {}): Pro
     sessionTtlMilliseconds: 604_800_000,
   })
 
-  if (applications instanceof Error) throw applications
+  if (applications instanceof Error) {
+    throw applications
+  }
 
   return {
     bucket,
@@ -142,7 +148,9 @@ async function createFixture(options: { storageConfigured?: boolean } = {}): Pro
         now: uploadedAt,
       })
 
-      if (stored instanceof Error) throw stored
+      if (stored instanceof Error) {
+        throw stored
+      }
       return stored.id
     },
   }
@@ -168,7 +176,9 @@ describe("POST /system/attachments/purge-unlinked", () => {
       linkedAttachmentIds: new Set(),
       at: purgeAt,
     })
-    if (prepared instanceof Error) throw prepared
+    if (prepared instanceof Error) {
+      throw prepared
+    }
     let result: unknown
     fixture.bucket.beforeDelete = async () => {
       result = await fixture.db
@@ -201,7 +211,9 @@ describe("POST /system/attachments/purge-unlinked", () => {
       .mockImplementation(async (threshold, limit, now) => {
         const rows = await original(threshold, limit, now)
         const linked = await fixture.attachments.markLinked(id, purgeAt)
-        if (linked instanceof Error) throw linked
+        if (linked instanceof Error) {
+          throw linked
+        }
         return rows
       })
     try {
@@ -307,7 +319,9 @@ describe("POST /system/attachments/purge-unlinked", () => {
       .bind(boundary, purgeAt.getTime() - 24 * 60 * 60 * 1000)
       .run()
     const result = await fixture.attachments.markLinked(linked, purgeAt)
-    if (result instanceof Error) throw result
+    if (result instanceof Error) {
+      throw result
+    }
     await fixture.db
       .prepare("UPDATE system_attachments SET status = 'uploading' WHERE id = ?1")
       .bind(uploading)
@@ -339,7 +353,9 @@ describe("POST /system/attachments/purge-unlinked", () => {
     })
     fixture.bucket.beforeDelete = async () => {
       waiting += 1
-      if (waiting === 2) release()
+      if (waiting === 2) {
+        release()
+      }
       await bothDeleting
     }
     const responses = await Promise.all([
@@ -366,7 +382,9 @@ describe("POST /system/attachments/purge-unlinked", () => {
     })
     expect(response.status).toBe(503)
     const row = await fixture.attachments.findById(id)
-    if (row instanceof Error || row === null) throw new Error("attachment row missing")
+    if (row instanceof Error || row === null) {
+      throw new Error("attachment row missing")
+    }
     expect(row.status).toBe("pending")
     expect(row.wrappedDek).not.toBeNull()
     expect(fixture.bucket.size()).toBe(1)

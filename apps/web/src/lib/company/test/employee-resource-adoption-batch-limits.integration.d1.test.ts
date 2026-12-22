@@ -55,8 +55,9 @@ test("大きい確認履歴を複数SQLへ分けても最後の証跡失敗で�
     for (const values of bindings) {
       expect(values.length).toBeLessThanOrEqual(100)
       for (const value of values) {
-        if (typeof value === "string")
+        if (typeof value === "string") {
           expect(new TextEncoder().encode(value).length).toBeLessThanOrEqual(1_750_000)
+        }
       }
     }
   } finally {
@@ -72,7 +73,9 @@ test("確認履歴の合計が上限を超える依頼は保存を始めず拒�
   const sources = await new EmployeeResourceAdoptionSnapshotAdapter(
     createContext(context.database),
   ).findMany(context.employees.map((employee) => employee.employeeId))
-  if (sources instanceof Error) throw sources
+  if (sources instanceof Error) {
+    throw sources
+  }
   const total = sources.reduce(
     (bytes, snapshot) => bytes + new TextEncoder().encode(snapshot.sourceJson).length,
     0,

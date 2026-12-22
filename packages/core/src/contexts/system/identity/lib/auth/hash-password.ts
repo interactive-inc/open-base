@@ -32,7 +32,9 @@ export async function hashPassword(password: string, pepper: string): Promise<st
   )
   const encode = (bytes: Uint8Array<ArrayBuffer>): string => {
     let binary = ""
-    for (const byte of bytes) binary += String.fromCharCode(byte)
+    for (const byte of bytes) {
+      binary += String.fromCharCode(byte)
+    }
     return btoa(binary)
   }
 

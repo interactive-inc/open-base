@@ -80,14 +80,28 @@ export class ResponsibilityResourceAdoptionSnapshotValue {
     sourceJson: string,
   ): Promise<ResponsibilityResourceAdoptionSnapshotValue | Error> {
     try {
-      if (new TextEncoder().encode(sourceJson).length > 750_000)
+      if (new TextEncoder().encode(sourceJson).length > 750_000) {
         return new Error("responsibility adoption snapshot is too large")
+      }
+
       const parsed = schema.safeParse(JSON.parse(sourceJson))
-      if (!parsed.success) return parsed.error
+
+      if (!parsed.success) {
+        return parsed.error
+      }
+
       const canonical = CanonicalSystemJsonValue.create(parsed.data)
-      if (canonical instanceof Error) return canonical
+
+      if (canonical instanceof Error) {
+        return canonical
+      }
+
       const digest = await ProposalDigestValue.create(canonical)
-      if (digest instanceof Error) return digest
+
+      if (digest instanceof Error) {
+        return digest
+      }
+
       return new ResponsibilityResourceAdoptionSnapshotValue(
         Object.freeze({ value: parsed.data, digest: digest.toString(), sourceJson }),
       )

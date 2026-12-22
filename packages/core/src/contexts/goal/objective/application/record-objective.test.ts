@@ -150,7 +150,9 @@ test("無い組織、在籍しない責任者、閲覧できないか古い上�
       key: "key",
     }),
   ).toMatchObject({ constructor: ConflictError, code: "objective_parent_unavailable" })
-  for (const run of [closed, absent, hidden, stale]) expect(run.saved).toEqual([])
+  for (const run of [closed, absent, hidden, stale]) {
+    expect(run.saved).toEqual([])
+  }
 })
 
 test("上位をたどって自分に戻る指定と、深すぎる階層を拒否する", async () => {

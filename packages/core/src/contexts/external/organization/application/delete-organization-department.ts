@@ -35,16 +35,25 @@ export class DeleteOrganizationDepartment {
       id: props.id,
       expected_revision: props.expected_revision,
     })
+
     const result = await this.deps.departmentsRepository.delete(
       command,
       props.organizationId,
       this.deps.unreferenced(command.id),
     )
-    if (!(result instanceof ApplicationError)) return result
-    if (result.code === "catalog_record_unavailable")
+
+    if (!(result instanceof ApplicationError)) {
+      return result
+    }
+
+    if (result.code === "catalog_record_unavailable") {
       return new NotFoundError("department_not_found", undefined, { cause: result })
-    if (result.code === "catalog_revision_conflict")
+    }
+
+    if (result.code === "catalog_revision_conflict") {
       return new ConflictError("department_revision_conflict", undefined, { cause: result })
+    }
+
     return new ConflictError("department_referenced", undefined, { cause: result })
   }
 }

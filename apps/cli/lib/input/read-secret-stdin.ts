@@ -11,7 +11,9 @@ async function readBoundedStdin(): Promise<string> {
   try {
     while (true) {
       const next = await reader.read()
-      if (next.done) break
+      if (next.done) {
+        break
+      }
       size += next.value.byteLength
       if (size > MAX_SECRET_BYTES) {
         await reader.cancel()
@@ -45,6 +47,8 @@ export async function readSecretStdin(
     throw new InputError("標準入力のシークレットが長すぎます")
   }
   const value = raw.replace(/[\r\n]+$/, "")
-  if (value.length === 0) throw new InputError("標準入力のシークレットが空です")
+  if (value.length === 0) {
+    throw new InputError("標準入力のシークレットが空です")
+  }
   return value
 }

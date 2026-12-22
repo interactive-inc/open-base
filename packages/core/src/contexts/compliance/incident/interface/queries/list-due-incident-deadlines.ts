@@ -30,7 +30,9 @@ export class ListDueIncidentDeadlines {
       offset: props.offset,
       limit: props.limit,
     })
+
     const reports = await this.reportsRepository.listFor(incidents.map((incident) => incident.id))
+
     const data = incidents.flatMap((incident) => {
       const computed = new IncidentDeadlines({
         incident,
@@ -38,8 +40,13 @@ export class ListDueIncidentDeadlines {
         gdprApplies: props.gdprApplies,
         dateOf: props.dateOf,
       })
+
       const due = computed.open().filter((item) => item.due_on <= props.until)
-      if (due.length === 0) return []
+
+      if (due.length === 0) {
+        return []
+      }
+
       return [
         {
           id: incident.id,
@@ -53,6 +60,7 @@ export class ListDueIncidentDeadlines {
         },
       ]
     })
+
     return {
       data,
       next_offset: incidents.length === props.limit ? props.offset + props.limit : null,

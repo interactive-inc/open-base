@@ -29,28 +29,43 @@ export class CompanyOrganizationService {
   /** 同じ発効日の訂正では最新の版を採用する。次の発効日（取消を含む）で前の期間を閉じる。 */
   private indexReferencePeriods(versions: readonly ReferencePeriod[]) {
     const index = new Map<string, Map<string, ReferencePeriod>>()
+
     for (const version of versions) {
       const key = JSON.stringify([version.organizationId, version.type, version.id])
       const timeline = index.get(key) ?? new Map<string, ReferencePeriod>()
       const previous = timeline.get(version.effectiveFrom)
-      if (!previous || previous.revision < version.revision)
+
+      if (!previous || previous.revision < version.revision) {
         timeline.set(version.effectiveFrom, version)
+      }
+
       index.set(key, timeline)
     }
+
     return (resource: ResourceRevisionValue, type: CompanyResourceType, id: string) => {
       const timeline = index.get(JSON.stringify([resource.organizationId, type, id]))
-      if (!timeline) return false
+
+      if (!timeline) {
+        return false
+      }
+
       const versions = [...timeline.values()].toSorted((a, b) =>
         a.effectiveFrom.localeCompare(b.effectiveFrom),
       )
+
       const active = versions.flatMap((version, i) => {
-        if (version.state !== "active") return []
+        if (version.state !== "active") {
+          return []
+        }
+
         const next = versions[i + 1]?.effectiveFrom
         const end = version.effectiveTo
+
         return [
           { startsOn: version.effectiveFrom, endsOn: next && (!end || next < end) ? next : end },
         ]
       })
+
       return new HalfOpenPeriod({
         startsOn: resource.effectiveFrom,
         endsOn: resource.effectiveTo,
@@ -77,38 +92,49 @@ export class CompanyOrganizationService {
       ...currentResources,
       ...change.resources,
     ])
+
     const merged = new Map(
       currentResources.map((resource) => [`${resource.type}\u0000${resource.id}`, resource]),
     )
+
     for (const resource of change.resources) {
       merged.set(`${resource.type}\u0000${resource.id}`, resource)
     }
+
     const resources = [...merged.values()]
+
     const organizationUnitResources = resources.filter(
       (resource) => resource.type === "organization-unit",
     )
+
     const units = organizationUnitResources.map((resource) => projectOrganizationUnit(resource))
+
     if (units.some((unit) => unit === null)) {
       return new CompanyResourceValidationError("invalid_organization")
     }
+
     const structure = OrganizationStructureValue.restore({
       revision: change.expectedRevision + 1,
       asOf: CalendarDateValue.restore("1970-01-01"),
       units: units.filter((unit) => unit !== null),
     })
+
     if (!(structure instanceof OrganizationStructureValue)) {
       return new CompanyResourceValidationError("invalid_organization")
     }
 
     const activeUnits = organizationUnitResources.filter((resource) => resource.state === "active")
+
     const assignments = resources.filter(
       (resource) => resource.type === "assignment" && resource.state === "active",
     )
+
     for (const assignment of assignments) {
       const employeeId = assignment.readText("employeeId")
       const employmentId = assignment.readText("employmentId")
       const organizationUnitId = assignment.readText("organizationUnitId")
       const assignmentType = assignment.readText("assignmentType")
+
       if (
         employeeId === null ||
         employmentId === null ||
@@ -119,6 +145,7 @@ export class CompanyOrganizationService {
       ) {
         return new CompanyResourceValidationError("invalid_organization")
       }
+
       if (
         assignmentType === "PRIMARY" &&
         assignments.some(
@@ -139,6 +166,7 @@ export class CompanyOrganizationService {
       const employeeId = relation.readText("employeeId")
       const managerEmployeeId = relation.readText("managerEmployeeId")
       const organizationUnitId = relation.readText("organizationUnitId")
+
       if (
         employeeId === null ||
         managerEmployeeId === null ||
@@ -149,10 +177,12 @@ export class CompanyOrganizationService {
         return new CompanyResourceValidationError("invalid_organization")
       }
     }
+
     const reportingTimeline = CompanyReportingRelationTimelineValue.create([
       ...reportingHistory,
       ...change.resources.filter((resource) => resource.type === "reporting-relation"),
     ])
+
     if (reportingTimeline instanceof Error || reportingTimeline.hasManagementCycle()) {
       return new CompanyResourceValidationError("invalid_organization")
     }
@@ -160,6 +190,7 @@ export class CompanyOrganizationService {
     for (const office of this.activeResourcesOfType(resources, "organizational-office")) {
       const organizationUnitId = office.readText("organizationUnitId")
       const positionId = office.readText("positionId")
+
       if (
         organizationUnitId === null ||
         positionId === null ||
@@ -171,10 +202,12 @@ export class CompanyOrganizationService {
     }
 
     const officeAssignments = this.activeResourcesOfType(resources, "office-assignment")
+
     for (const assignment of officeAssignments) {
       const employeeId = assignment.readText("employeeId")
       const employmentId = assignment.readText("employmentId")
       const officeId = assignment.readText("organizationalOfficeId")
+
       if (
         employeeId === null ||
         employmentId === null ||
@@ -185,6 +218,7 @@ export class CompanyOrganizationService {
       ) {
         return new CompanyResourceValidationError("invalid_organization")
       }
+
       if (
         officeAssignments.some(
           (candidate) =>
@@ -199,6 +233,7 @@ export class CompanyOrganizationService {
 
     for (const scope of this.activeResourcesOfType(resources, "authority-scope")) {
       const scopeType = scope.readText("scopeType")
+
       if (
         scopeType === "organization-unit" ||
         scopeType === "legal-entity" ||
@@ -206,11 +241,13 @@ export class CompanyOrganizationService {
         scopeType === "workplace"
       ) {
         const scopeId = scope.readText("scopeId")
+
         const contained =
           scopeId !== null &&
           (scopeType === "organization-unit"
             ? this.hasContainingOrganizationUnit(scope, scopeId, activeUnits)
             : hasContainingResource(scope, scopeType, scopeId))
+
         if (!contained) {
           return new CompanyResourceValidationError("invalid_organization")
         }
@@ -221,11 +258,13 @@ export class CompanyOrganizationService {
       resources,
       "responsibility-assignment",
     )
+
     for (const assignment of responsibilityAssignments) {
       const responsibilityId = assignment.readText("responsibilityId")
       const holderType = assignment.readText("holderType")
       const holderId = assignment.readText("holderId")
       const authorityScopeId = assignment.readNullableText("authorityScopeId")
+
       const holderResourceType =
         holderType === "employee"
           ? "employee"
@@ -234,6 +273,7 @@ export class CompanyOrganizationService {
             : holderType === "collective-body"
               ? "collective-body"
               : null
+
       if (
         responsibilityId === null ||
         holderId === null ||
@@ -246,6 +286,7 @@ export class CompanyOrganizationService {
       ) {
         return new CompanyResourceValidationError("invalid_organization")
       }
+
       if (
         responsibilityAssignments.some(
           (candidate) =>
@@ -262,9 +303,11 @@ export class CompanyOrganizationService {
     }
 
     const memberships = this.activeResourcesOfType(resources, "collective-body-membership")
+
     for (const membership of memberships) {
       const collectiveBodyId = membership.readText("collectiveBodyId")
       const employeeId = membership.readText("employeeId")
+
       if (
         collectiveBodyId === null ||
         employeeId === null ||
@@ -290,6 +333,7 @@ export class CompanyOrganizationService {
       const scopeType = authority.readText("scopeType")
       const scopeId = authority.readText("scopeId")
       const authorityType = authority.readText("authority")
+
       if (
         employeeId === null ||
         employmentId === null ||

@@ -36,8 +36,9 @@ export const POST = systemFactory.createHandlers(
       now,
       stepUpToken: context.req.header("x-system-step-up") ?? "",
     })
-    if (proof instanceof Error || proof === "forbidden")
+    if (proof instanceof Error || proof === "forbidden") {
       throw new SystemAttachmentPreservationHttpError(toAttachmentPreservationHttpFailure(proof))
+    }
     const attachmentPreservationRepository = new AttachmentPreservationRepository(context)
     const service = new ReleaseAttachmentPreservation(context, {
       attachmentPreservationRepository,
@@ -53,8 +54,9 @@ export const POST = systemFactory.createHandlers(
       actorAccountId: context.var.userId,
       now,
     })
-    if (result instanceof Error)
+    if (result instanceof Error) {
       throw new SystemAttachmentPreservationHttpError(toAttachmentPreservationHttpFailure(result))
+    }
     return context.json(
       attachmentPreservationResponseSchema.parse({
         preservation: result.preservation,

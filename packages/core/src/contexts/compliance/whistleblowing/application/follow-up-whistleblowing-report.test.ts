@@ -74,7 +74,9 @@ async function fake(state: { limited?: boolean } = {}) {
   const message: Partial<WhistleblowingReporterMessageRepository> = {
     nextSequence: async () => messages.length + 1,
     append: async (input) => {
-      if (keys.has(input.keySha256)) return new ConflictError("idempotency_conflict")
+      if (keys.has(input.keySha256)) {
+        return new ConflictError("idempotency_conflict")
+      }
       messages.push(input)
       keys.set(input.keySha256, {
         reportId: input.reportId,
@@ -141,7 +143,7 @@ test("正しい番号で状態と通報者への通知だけを返し、確か�
 test("誤った番号は誤りの時刻だけを数え、上限に達していれば正しい番号でも断る", async () => {
   const wrong = FollowUpCodeValue.generate(fixedRandom(4)).display()
   const { context, failures } = await fake()
-  for (const input of [wrong, "short"])
+  for (const input of [wrong, "short"]) {
     expect(
       failureOf(
         await new FollowUpWhistleblowingReport(unitContext, {
@@ -155,6 +157,7 @@ test("誤った番号は誤りの時刻だけを数え、上限に達してい�
         }),
       ),
     ).toEqual([NotFoundError, "follow_up_code_invalid"])
+  }
   expect(failures).toEqual([1, 1])
   const limited = await fake({ limited: true })
   expect(

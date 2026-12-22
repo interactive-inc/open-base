@@ -31,7 +31,9 @@ export const GET = factory.createHandlers(
     const query = c.req.valid("query")
     const incidentRepository = new IncidentRepository(context)
     const existing = await incidentRepository.readState(incident)
-    if (!existing) throw new HTTPException(404, { message: "incident_not_found" })
+    if (!existing) {
+      throw new HTTPException(404, { message: "incident_not_found" })
+    }
     const incidentEntryRepository = new IncidentEntryRepository(context)
     const data = await incidentEntryRepository.list(incident, query)
     return c.json({
@@ -49,9 +51,12 @@ export const POST = factory.createHandlers(
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
-    if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    if (command.incident_id !== c.req.valid("param").incident)
+    if (!key.success) {
+      throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    }
+    if (command.incident_id !== c.req.valid("param").incident) {
       throw new HTTPException(400, { message: "incident_mismatch" })
+    }
     const actor = await c.var.requireEmployedActor("incident:write", "incident:read")
     incidentCalendar(c, actor.now)
     const context = withRevisionAccess(c, actor)
@@ -66,7 +71,9 @@ export const POST = factory.createHandlers(
       key: key.data,
       now: actor.now,
     })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

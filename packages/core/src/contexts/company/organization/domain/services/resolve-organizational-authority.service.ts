@@ -16,11 +16,18 @@ export class ResolveOrganizationalAuthorityService {
   ): OrganizationalAuthorityResolution | OrganizationalAuthorityError {
     const projectionError =
       authorityProjection.validateOrganizationalAuthorityProjection(projection)
-    if (projectionError !== null) return projectionError
+
+    if (projectionError !== null) {
+      return projectionError
+    }
 
     const statesByEmployee = new Map(projection.states.map((state) => [state.employeeId, state]))
     const linksByEmployee = new Map<EmployeeId, AccountEmployeeLink>()
-    for (const link of projection.accountLinks) linksByEmployee.set(link.employeeId, link)
+
+    for (const link of projection.accountLinks) {
+      linksByEmployee.set(link.employeeId, link)
+    }
+
     const candidates: OrganizationalAuthorityCandidate[] = []
 
     for (const entry of projection.criteria.entries()) {
@@ -31,9 +38,13 @@ export class ResolveOrganizationalAuthorityService {
         subjectEmployeeId: projection.subjectEmployeeId,
         asOf: projection.snapshot.asOf,
       })) {
-        if (candidate.employeeId === projection.subjectEmployeeId) continue
+        if (candidate.employeeId === projection.subjectEmployeeId) {
+          continue
+        }
+
         const state = statesByEmployee.get(candidate.employeeId)
         const link = linksByEmployee.get(candidate.employeeId)
+
         if (
           state === undefined ||
           !authorityProjection.isOrganizationalAuthorityStateEligible(state) ||

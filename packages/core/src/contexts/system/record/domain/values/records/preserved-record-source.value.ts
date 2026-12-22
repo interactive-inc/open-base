@@ -65,17 +65,24 @@ export class PreservedRecordSourceValue {
 
   static create(input: unknown): PreservedRecordSourceValue | Error {
     const parsed = sourceSchema.safeParse(input)
-    if (!parsed.success) return parsed.error
+
+    if (!parsed.success) {
+      return parsed.error
+    }
+
     const source = parsed.data
+
     if (source.sourceRevision !== null && source.sourceRevision.trim().length === 0) {
       return new Error("source revision must be supplied or explicitly unavailable")
     }
+
     if (
       source.sourceRecordedAt !== null &&
       Date.parse(source.sourceRecordedAt) > Date.parse(source.capturedAt)
     ) {
       return new Error("source recorded time must not follow capture time")
     }
+
     return new PreservedRecordSourceValue(source)
   }
 

@@ -24,11 +24,15 @@ import { toApplicationDecisionTarget } from "@/api/http/application-requests/lib
 // @authorization service - System証拠とCompany主体を合成して所有者・候補者・監査者を判定する
 export const GET = factory.createHandlers(verifyBearer, async (c) => {
   const session = c.var.session
-  if (session === null) throw new UnauthorizedError()
+  if (session === null) {
+    throw new UnauthorizedError()
+  }
   const number = validateIntParam(c.req.param("applicationRequest"), "application")
   const query = systemProposalQuery(c)
   const proposal = await query.findByNumber(number)
-  if (proposal instanceof Error) throw new InternalError("failed to load application")
+  if (proposal instanceof Error) {
+    throw new InternalError("failed to load application")
+  }
   if (proposal === null || proposal.status === "cancelled") {
     throw new NotFoundError("application not found")
   }
@@ -38,7 +42,9 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
   }
   const owner = proposal.createdByAccountId === actorAccountId
   const attestations = await query.listAttestations(proposal.caseId)
-  if (attestations instanceof Error) throw new InternalError("failed to load decisions")
+  if (attestations instanceof Error) {
+    throw new InternalError("failed to load decisions")
+  }
   let participant = attestations.some(
     (attestation) =>
       attestation.actorAccountId === actorAccountId ||
@@ -53,7 +59,9 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
       round: proposal.currentTaskRound ?? 1,
       at: new Date(c.env.NOW ?? Date.now()),
     })
-    if (candidates instanceof Error) throw new InternalError("failed to load decision candidates")
+    if (candidates instanceof Error) {
+      throw new InternalError("failed to load decision candidates")
+    }
     currentCandidate = candidates.includes(actorAccountId)
     if (!currentCandidate) {
       const delegation = await query.findDelegation({
@@ -64,9 +72,13 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
         candidateAccountIds: candidates,
         at: new Date(c.env.NOW ?? Date.now()),
       })
-      if (delegation instanceof Error) throw new InternalError("failed to resolve delegation")
+      if (delegation instanceof Error) {
+        throw new InternalError("failed to resolve delegation")
+      }
       currentCandidate = delegation !== null
-      if (delegation !== null) representedAccountId = delegation.representedAccountId
+      if (delegation !== null) {
+        representedAccountId = delegation.representedAccountId
+      }
     }
     participant = participant || currentCandidate
   }
@@ -101,7 +113,9 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
     throw new InternalError("invalid application data")
   }
   const tasks = await query.listTasks(proposal.caseId)
-  if (tasks instanceof Error) throw new InternalError("failed to load workflow progress")
+  if (tasks instanceof Error) {
+    throw new InternalError("failed to load workflow progress")
+  }
   const taskByKey = new Map(tasks.map((task) => [task.key, task]))
   const workflow =
     policy.workflow === null
@@ -185,7 +199,9 @@ export const PUT = factory.createHandlers(
   zValidator("json", z.object({ payload: jsonPayloadSchema(10_000) })),
   async (c) => {
     const session = c.var.session
-    if (session === null) throw new UnauthorizedError()
+    if (session === null) {
+      throw new UnauthorizedError()
+    }
     const result = await reviseSystemApplication(c, {
       number: validateIntParam(c.req.param("applicationRequest"), "application"),
       applicantId: session.employeeId,
@@ -193,9 +209,13 @@ export const PUT = factory.createHandlers(
       revisedAt: new Date(c.env.NOW ?? Date.now()),
       mode: "edit",
     })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     const payload = parseSystemApplicationBody(result.proposal)
-    if (payload instanceof Error) throw new InternalError("invalid application payload")
+    if (payload instanceof Error) {
+      throw new InternalError("invalid application payload")
+    }
 
     return c.json(
       zAppApplicationUpdated.parse({
@@ -211,13 +231,17 @@ export const PUT = factory.createHandlers(
 // @authorization owner - 判断履歴を削除せず未完了Caseを取消す
 export const DELETE = factory.createHandlers(verifyBearer, async (c) => {
   const session = c.var.session
-  if (session === null) throw new UnauthorizedError()
+  if (session === null) {
+    throw new UnauthorizedError()
+  }
   const result = await withdrawSystemApplication(c, {
     number: validateIntParam(c.req.param("applicationRequest"), "application"),
     applicantId: session.employeeId,
     withdrawnAt: new Date(c.env.NOW ?? Date.now()),
   })
-  if (result instanceof ApplicationError) throw toHttpException(result)
+  if (result instanceof ApplicationError) {
+    throw toHttpException(result)
+  }
 
   return c.body(null, 204)
 })

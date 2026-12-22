@@ -23,15 +23,20 @@ export async function requireActiveWhistleblowingEmployee(c: Context<HonoEnv>) {
     !authentication ||
     authentication.machineCredentialId !== null ||
     authentication.accountId !== session.accountId
-  )
+  ) {
     throw new HTTPException(403, { message: "human_session_required" })
+  }
   const authorization = new AuthorizeSystemRead(c)
   const proof = await authorization.execute({
     authentication,
     at: now,
   })
-  if (proof instanceof Error) throw new HTTPException(503, { message: "authorization_unavailable" })
-  if (proof === null) throw new HTTPException(403, { message: "permission_required" })
+  if (proof instanceof Error) {
+    throw new HTTPException(503, { message: "authorization_unavailable" })
+  }
+  if (proof === null) {
+    throw new HTTPException(403, { message: "permission_required" })
+  }
   const authoritySnapshot = new CompanyAuthoritySnapshotGuard(c)
   const companyGuard = await authoritySnapshot.execute({
     accountIds: [session.accountId],
@@ -39,14 +44,17 @@ export async function requireActiveWhistleblowingEmployee(c: Context<HonoEnv>) {
   })
   const directory = new OpenCompanyEmployeeDirectory(c)
   const people = await directory.findForAccountIds([session.accountId])
-  if (companyGuard instanceof Error || people instanceof Error)
+  if (companyGuard instanceof Error || people instanceof Error) {
     throw new HTTPException(503, { message: "employment_unavailable" })
+  }
   const employee = people.find((person) => person.accountId === session.accountId)?.employee
-  if (employee?.id !== session.employeeId || employee.employment?.status !== "ACTIVE")
+  if (employee?.id !== session.employeeId || employee.employment?.status !== "ACTIVE") {
     throw new HTTPException(403, { message: "active_employment_required" })
+  }
   const assertions = proof.assertions(now)
-  if (assertions instanceof Error)
+  if (assertions instanceof Error) {
     throw new HTTPException(403, { message: "authorization_changed" })
+  }
   const requestId = c.var.auditContext.requestId
   return {
     db: database,
@@ -70,7 +78,9 @@ export async function requireActiveWhistleblowingEmployee(c: Context<HonoEnv>) {
         metadataJson: JSON.stringify({ revision, request_id: requestId }),
         occurredAt: now,
       })
-      if (event instanceof Error) throw new HTTPException(503, { message: "audit_unavailable" })
+      if (event instanceof Error) {
+        throw new HTTPException(503, { message: "audit_unavailable" })
+      }
       const audit = new OpenAuditWriter(c)
       return audit.prepareAppend(event)
     },

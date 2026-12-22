@@ -35,7 +35,9 @@ export const GET = factory.createHandlers(
     const context = withRevisionAccess(c, actor)
     const query = c.req.valid("query")
     const asOf = query.as_of ?? today
-    if (!CalendarDateValue.isValid(asOf)) throw new HTTPException(400, { message: "invalid_as_of" })
+    if (!CalendarDateValue.isValid(asOf)) {
+      throw new HTTPException(400, { message: "invalid_as_of" })
+    }
     const licenseAssignmentRepository = new LicenseAssignmentRepository(context)
     const rows = await licenseAssignmentRepository.list(query)
     const held = query.history ? [] : rows.filter((row) => row.revoked_on === null)
@@ -66,7 +68,9 @@ export const POST = factory.createHandlers(
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
-    if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    if (!key.success) {
+      throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    }
     const actor = await c.var.requireEmployedActor("license:write", "license:read")
     const today = c.var.businessDateOf(actor.now.toISOString())
 
@@ -79,7 +83,9 @@ export const POST = factory.createHandlers(
       isActiveEmployee: async (id) => (await c.var.employees.activeOn([id], today)).has(id),
     })
     const result = await recordLicenseAssignment.execute({ ...command, key: key.data })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

@@ -18,11 +18,15 @@ export async function completeSystemPasskeyEnrollment(
   input: Readonly<{ token: string; now: Date }>,
 ): Promise<SystemPasskeyEnrollmentTarget | null | Error> {
   const tokenHash = await hashSystemPasskeyEnrollmentToken(input.token)
-  if (tokenHash === null || tokenHash instanceof Error) return tokenHash
+  if (tokenHash === null || tokenHash instanceof Error) {
+    return tokenHash
+  }
   const execution = createContext(context)
   const repository = new SystemPasskeyEnrollmentAdapter(execution)
   const target = await repository.findUsable(tokenHash, input.now)
-  if (target === null || target instanceof Error) return target
+  if (target === null || target instanceof Error) {
+    return target
+  }
   const event = createAuditEvent(execution.var.uuid(), {
     actorAccountId: target.accountId,
     action: SYSTEM_AUDIT_ACTIONS.authPasskeyEnrollmentCompleted,
@@ -36,12 +40,16 @@ export async function completeSystemPasskeyEnrollment(
     metadataJson: null,
     occurredAt: input.now,
   })
-  if (event instanceof Error) return event
+  if (event instanceof Error) {
+    return event
+  }
   const consumed = await repository.consume(
     tokenHash,
     input.now,
     new SystemAuditEventRepository(execution).prepareAppend(event),
   )
-  if (consumed === null || consumed instanceof Error) return consumed
+  if (consumed === null || consumed instanceof Error) {
+    return consumed
+  }
   return target
 }

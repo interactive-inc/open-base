@@ -32,13 +32,16 @@ export class ReadJournalAccounts {
    */
   async execute(props: Props) {
     const ids = [...new Set(props.accountIds)]
+
     const result = (
       await this.c.env.DB.batch<{ id: string; revision: number; snapshot_json: string }>([
         this.statement(ids),
       ])
     )[0]
+
     const found = (result?.results ?? []).map(toJournalAccountHead)
     const expected = JSON.stringify(found.map((account) => [account.id, account.revision]))
+
     return {
       accounts: found,
       guard: batchGuard(

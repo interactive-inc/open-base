@@ -207,7 +207,9 @@ test("在籍・判断資格・操作権限を再検査し、権限だけで自�
     types: ["employee"],
     ids: [f.people[1]!.employeeId],
   })
-  if (!employees.ok || employees.resources[0] === undefined) throw new Error("employee missing")
+  if (!employees.ok || employees.resources[0] === undefined) {
+    throw new Error("employee missing")
+  }
   const employee = employees.resources[0]
   await f.write([
     {
@@ -366,7 +368,9 @@ test("承認後の目標改定は旧承認を履歴に保ち、新しい承認�
 async function expectRejected(value: Promise<unknown>, expected?: string) {
   await rejects(
     value.then((result) => {
-      if (result instanceof ApplicationError) throw result
+      if (result instanceof ApplicationError) {
+        throw result
+      }
     }),
     (error: unknown) =>
       error instanceof Error && (expected === undefined || error.message.includes(expected)),

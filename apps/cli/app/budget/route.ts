@@ -61,12 +61,21 @@ export default factory.createHandlers(
     const operation = c.req.param("operation")
     const names = Object.keys(query)
     const print = (value: unknown) => c.text(JSON.stringify(value, null, 2))
-    if (showHelp || operation === undefined) return c.text(help)
+    if (showHelp || operation === undefined) {
+      return c.text(help)
+    }
     if (operation === "delete") {
       // 見ていた版を渡し、その間に変わっていればAPIが断る。
       const { id, ...rest } = query
-      if (data || key || id === undefined || expected === undefined || Object.keys(rest).length > 0)
+      if (
+        data ||
+        key ||
+        id === undefined ||
+        expected === undefined ||
+        Object.keys(rest).length > 0
+      ) {
         throw new UsageError(help)
+      }
       return print(
         await api(`/accounting/budgets/${encodeURIComponent(id)}`, {
           method: "DELETE",
@@ -74,19 +83,24 @@ export default factory.createHandlers(
         }),
       )
     }
-    if (expected !== undefined) throw new UsageError(help)
+    if (expected !== undefined) {
+      throw new UsageError(help)
+    }
     if (operation === "variance") {
       const { budget_id: budgetId, revision, ...rest } = query
-      if (data || key || !budgetId || Object.keys(rest).length > 0) throw new UsageError(help)
+      if (data || key || !budgetId || Object.keys(rest).length > 0) {
+        throw new UsageError(help)
+      }
       return print(
         await api(`/accounting/budgets/${encodeURIComponent(budgetId)}/variance`, {
           query: { revision },
         }),
       )
     }
-    if (operation === "list" && !data && !key && names.every((name) => filters.includes(name)))
+    if (operation === "list" && !data && !key && names.every((name) => filters.includes(name))) {
       return print(await api("/accounting/budgets", { query }))
-    if (operation === "save" && data && key && names.length === 0)
+    }
+    if (operation === "save" && data && key && names.length === 0) {
       return print(
         await api("/accounting/budgets", {
           method: "POST",
@@ -94,6 +108,7 @@ export default factory.createHandlers(
           idempotencyKey: key,
         }),
       )
+    }
     throw new UsageError(help)
   },
 )

@@ -41,17 +41,28 @@ export class RecordSourceFreezeRepository {
         ),
         ...options.assertions,
       ]
+
       const results = await this.c.env.DB.batch<{ snapshot_json: string }>(statements)
-      if (results.length !== statements.length || results.some((result) => !result.success))
+
+      if (results.length !== statements.length || results.some((result) => !result.success)) {
         return new Error("record source freeze lookup failed")
+      }
+
       const row = results[options.assertions.length]?.results[0]
-      if (row === undefined) return null
+
+      if (row === undefined) {
+        return null
+      }
+
       const freeze = RecordSourceFreezeEntity.create(JSON.parse(row.snapshot_json))
+
       if (
         freeze instanceof Error ||
         JSON.stringify(sourceFreezeFields(freeze)) !== row.snapshot_json
-      )
+      ) {
         return new Error("stored record source freeze is invalid")
+      }
+
       return freeze
     } catch (cause) {
       return new Error("record source freeze lookup failed", { cause })
@@ -64,9 +75,15 @@ export class RecordSourceFreezeRepository {
     input: Readonly<{ id: string; sourceNamespace: string; ownerContext: string }>,
   ) {
     const freeze = await this.find(options, input.id)
-    if (freeze instanceof Error) return freeze
-    if (freeze === null || !freeze.matchesActiveGeneration(input))
+
+    if (freeze instanceof Error) {
+      return freeze
+    }
+
+    if (freeze === null || !freeze.matchesActiveGeneration(input)) {
       return new Error("active source freeze generation required")
+    }
+
     return Object.freeze({
       freeze,
       assertions: Object.freeze([
@@ -88,6 +105,7 @@ export class RecordSourceFreezeRepository {
   ): Promise<"written" | Error> {
     const value = sourceFreezeFields(freeze)
     const db = this.c.env.DB
+
     const mutation =
       previous === null
         ? toD1Statement(
@@ -101,6 +119,7 @@ export class RecordSourceFreezeRepository {
             sql`UPDATE system_record_source_freezes SET revision=${value.revision},release_audit_event_id=${value.release?.auditEventId ?? null},snapshot_json=${JSON.stringify(value)}
           WHERE id=${value.id} AND snapshot_json IS ${JSON.stringify(sourceFreezeFields(previous))}`,
           )
+
     try {
       const statements = [
         ...options.assertions,
@@ -112,7 +131,9 @@ export class RecordSourceFreezeRepository {
         ),
         ...options.assertions,
       ]
+
       const results = await db.batch(statements)
+
       return results.length === statements.length && results.every((result) => result.success)
         ? "written"
         : new Error("record source freeze write failed")
@@ -122,8 +143,10 @@ export class RecordSourceFreezeRepository {
         /record_source_freeze_(creation_invalid|immutable|conflict)|record_source_already_retired/.test(
           cause.message,
         )
-      )
+      ) {
         return new ConflictError("conflict", undefined, { cause })
+      }
+
       return new Error("record source freeze write failed", { cause })
     }
   }

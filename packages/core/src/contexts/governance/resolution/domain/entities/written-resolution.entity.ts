@@ -103,6 +103,7 @@ export class WrittenResolutionEntity {
   /** 保存した版から、受け取った内容だけを取り出す。 */
   static commandOf(stored: StoredWrittenResolutionCommand): WrittenResolutionCommand {
     const command = omitKeys(stored, ["frozen", "articles_revision"])
+
     return command
   }
 
@@ -112,46 +113,69 @@ export class WrittenResolutionEntity {
     context: WrittenResolutionContext,
   ): WrittenResolutionEntity | ApplicationError {
     const command = new WrittenResolutionValue(input)
-    if ((previous?.revision ?? 0) !== command.expected_revision)
+
+    if ((previous?.revision ?? 0) !== command.expected_revision) {
       return new ConflictError("resolution_written_revision_conflict")
+    }
+
     if (previous) {
-      if (previous.snapshot.body !== command.body)
+      if (previous.snapshot.body !== command.body) {
         return new ConflictError("resolution_written_body_fixed")
-      if (previous.snapshot.status === "withdrawn")
+      }
+
+      if (previous.snapshot.status === "withdrawn") {
         return new ConflictError("resolution_written_closed")
+      }
+
       const state = writtenResolutionStateRules.writtenResolutionState(
         previous.snapshot,
         context.consents,
         (at) => at.slice(0, 10),
       )
-      if (state.status === "resolved") return new ConflictError("resolution_written_resolved")
+
+      if (state.status === "resolved") {
+        return new ConflictError("resolution_written_resolved")
+      }
+
       if (
         context.consents.length > 0 &&
         (command.status !== "withdrawn" || content(previous.snapshot) !== content(command))
-      )
+      ) {
         return new ConflictError("resolution_written_declared")
+      }
     }
-    if (command.proposed_on > context.today)
+
+    if (command.proposed_on > context.today) {
       return new ConflictError("resolution_written_proposed_in_future")
+    }
+
     let articlesRevision: number | null = null
+
     if (command.body === "board") {
-      if (!context.articles?.board_written_resolution)
+      if (!context.articles?.board_written_resolution) {
         return new ConflictError("resolution_articles_not_provided")
+      }
+
       articlesRevision = context.articles.revision
     }
+
     if (
       !resolutionReferencesService.frozenMatchesReferences(
         resolutionReferencesService.writtenReferences(command),
         context.frozen,
       )
-    )
+    ) {
       throw new Error("frozen references do not match the targets")
+    }
+
     if (
       frozenReferencesRules.duplicateOfficerHolders(context.frozen.officers, [
         WrittenResolutionValue.PROPOSER_REFERENCE_ID,
       ]).length > 0
-    )
+    ) {
       return new ConflictError("resolution_officer_holder_duplicate")
+    }
+
     const next = WrittenResolutionValue.storedWrittenResolutionSchema.parse({
       id: command.id,
       expected_revision: command.expected_revision,
@@ -167,6 +191,7 @@ export class WrittenResolutionEntity {
       frozen: context.frozen,
       articles_revision: articlesRevision,
     })
+
     return new WrittenResolutionEntity({
       frozen: next.frozen,
       articlesRevision: next.articles_revision,

@@ -56,7 +56,9 @@ async function fixture(
     reason: "Preserve confirmed source",
     auditEventId: crypto.randomUUID(),
   })
-  if (record instanceof Error) throw record
+  if (record instanceof Error) {
+    throw record
+  }
   const initialDisclosure = PreservedRecordDisclosurePolicyEntity.create({
     id: record.disclosurePolicyId,
     revision: 1,
@@ -81,14 +83,17 @@ async function fixture(
     revision: 1,
     release: null,
   })
-  if (initialDisclosure instanceof Error || initialPreservation instanceof Error)
+  if (initialDisclosure instanceof Error || initialPreservation instanceof Error) {
     throw new Error("invalid fixture")
+  }
   const intent = await RecordPreservationProposalValue.create({
     record,
     disclosure: initialDisclosure,
     preservation: initialPreservation,
   })
-  if (intent instanceof Error) throw intent
+  if (intent instanceof Error) {
+    throw intent
+  }
   const proposal = await ProposalEntity.create({
     id: createProposalId(crypto.randomUUID()),
     seriesId: testLiteralId("series-1"),
@@ -100,7 +105,9 @@ async function fixture(
     supersedesProposalId: null,
     createdAt: proposedAt,
   })
-  if (proposal instanceof Error) throw proposal
+  if (proposal instanceof Error) {
+    throw proposal
+  }
   const workflowCase = SystemCaseEntity.create({
     id: systemCaseIdSchema.parse(testLiteralId("case-1")),
     subject: {
@@ -127,15 +134,18 @@ async function fixture(
     usedAt: new Date(finalizedAt),
     ...options.authorization,
   })
-  if (workflowCase instanceof Error || authorization instanceof Error)
+  if (workflowCase instanceof Error || authorization instanceof Error) {
     throw new Error("invalid workflow fixture")
+  }
   return { record, initialDisclosure, initialPreservation, proposal, workflowCase, authorization }
 }
 
 test("原記録の版を補わず、実際に使用した許可と確定した提案を結び付ける", async () => {
   const f = await fixture()
   const proof = await PreservedRecordExecutionProofValue.create(f)
-  if (proof instanceof Error) throw proof
+  if (proof instanceof Error) {
+    throw proof
+  }
   expect(proof).toMatchObject({
     recordId: f.record.id,
     caseId: testLiteralId("case-1"),
@@ -182,7 +192,9 @@ test("未実行の案件や別の対象版を確定根拠にしない", async ()
       createdAt: proposedAt,
       updatedAt: new Date(finalizedAt),
     })
-    if (changed instanceof Error) throw changed
+    if (changed instanceof Error) {
+      throw changed
+    }
     expect(
       await PreservedRecordExecutionProofValue.create({ ...f, workflowCase: changed }),
     ).toBeInstanceOf(Error)
@@ -207,8 +219,9 @@ test("元IDが同じでも原文digestと当初の保持・開示条件を差し
     changedRecord instanceof Error ||
     changedPolicy instanceof Error ||
     changedPreservation instanceof Error
-  )
+  ) {
     throw new Error("invalid changed fixture")
+  }
   for (const changed of [
     { record: changedRecord },
     { initialDisclosure: changedPolicy },
@@ -235,8 +248,9 @@ test("保全後に解除された保持条件や後続の開示版を当初の�
     publishedAt: "2026-09-13T00:01:00.000Z",
     auditEventId: crypto.randomUUID(),
   })
-  if (released instanceof Error || revised instanceof Error)
+  if (released instanceof Error || revised instanceof Error) {
     throw new Error("invalid later snapshots")
+  }
   expect(
     await PreservedRecordExecutionProofValue.create({ ...f, initialPreservation: released }),
   ).toBeInstanceOf(Error)

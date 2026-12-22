@@ -65,48 +65,73 @@ export class MeetingEntity {
     const command = new MeetingChangeValue(input)
     const id = command.id
     const expected_revision = command.expected_revision
+
     if (
       previous
         ? previous.employee_id !== employeeId ||
           previous.id !== id ||
           previous.expected_revision + 1 !== expected_revision
         : expected_revision !== 0
-    )
+    ) {
       return null
+    }
 
     const partner_id = command.partner_id
     const action = command.action
     const name = command.name
     const starts_at = command.starts_at
     const ends_at = command.ends_at
-    if (employeeId === partner_id) return null
+
+    if (employeeId === partner_id) {
+      return null
+    }
+
     if (!previous) {
-      if (action !== "schedule" && action !== "record") return null
+      if (action !== "schedule" && action !== "record") {
+        return null
+      }
     } else {
       if (
         previous.partner_id !== partner_id ||
         previous.status === "cancelled" ||
         action === "schedule"
-      )
+      ) {
         return null
-      if (previous.status === "recorded" && action !== "amend" && action !== "cancel") return null
-      if (previous.status === "scheduled" && action === "amend") return null
+      }
+
+      if (previous.status === "recorded" && action !== "amend" && action !== "cancel") {
+        return null
+      }
+
+      if (previous.status === "scheduled" && action === "amend") {
+        return null
+      }
+
       if (
         action === "cancel" &&
         (name !== previous.name ||
           starts_at !== previous.command.starts_at ||
           ends_at !== previous.command.ends_at)
-      )
+      ) {
         return null
+      }
     }
+
     const status =
       action === "cancel"
         ? "cancelled"
         : action === "record" || action === "amend"
           ? "recorded"
           : "scheduled"
-    if (status === "scheduled" && starts_at <= now.toISOString()) return null
-    if (status === "recorded" && ends_at > now.toISOString()) return null
+
+    if (status === "scheduled" && starts_at <= now.toISOString()) {
+      return null
+    }
+
+    if (status === "recorded" && ends_at > now.toISOString()) {
+      return null
+    }
+
     return new MeetingEntity({
       id,
       baseRevision: expected_revision,

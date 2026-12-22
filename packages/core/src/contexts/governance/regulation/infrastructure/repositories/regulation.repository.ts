@@ -30,14 +30,21 @@ export class RegulationRepository {
   /** 検索語は題名に一致させる。下書きの版には、承認に回す本文を付ける。 */
   async list(query: RegulationQuery) {
     const conditions: SQL[] = []
-    if (query.status !== undefined)
+
+    if (query.status !== undefined) {
       conditions.push(sql`json_extract(current.snapshot_json, '$.status') = ${query.status}`)
-    if (query.kind !== undefined)
+    }
+
+    if (query.kind !== undefined) {
       conditions.push(sql`json_extract(current.snapshot_json, '$.kind') = ${query.kind}`)
-    if (query.expires_by !== undefined)
+    }
+
+    if (query.expires_by !== undefined) {
       conditions.push(
         sql`json_extract(current.snapshot_json, '$.established.effective_until') <= ${query.expires_by}`,
       )
+    }
+
     const rows = await this.c.var.revisions.read<RegulationSnapshot>(
       {
         ...storage,
@@ -47,8 +54,10 @@ export class RegulationRepository {
       },
       query,
     )
+
     return rows.map((row) => {
       const revision = row.revision
+
       const snapshot = omitKeys(row, [
         "record_id",
         "revision",
@@ -56,10 +65,12 @@ export class RegulationRepository {
         "recorded_at",
         "request_id",
       ])
+
       const parsed = regulationSnapshotSchema.parse({
         ...snapshot,
         expected_revision: revision - 1,
       })
+
       return { ...row, approval_payload: RegulationEntity.approvalPayloadOf(parsed) }
     })
   }
@@ -70,8 +81,10 @@ export class RegulationRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -91,15 +104,18 @@ export class RegulationRepository {
           .orderBy(desc(regulations.revision))
           .limit(1),
       )
+
     const batch2 = await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
       read(undefined),
       read(revision === null ? sql`0` : eq(regulations.revision, revision)),
       ...this.c.var.revisions.access.guards,
     ])
+
     const head = batch2[0]
     const picked = batch2[1]
     const latest = head?.results[0]
     const chosen = picked?.results[0]
+
     return {
       head: latest ? parse(latest) : null,
       target: chosen ? parse(chosen) : null,
@@ -126,6 +142,7 @@ export class RegulationRepository {
       version: regulation.version,
       established: regulation.established,
     }
+
     return this.c.var.revisions.save(storage, {
       command,
       key,

@@ -64,14 +64,16 @@ export class SystemTotpCredentialRepository {
     try {
       const statements = [...this.prepare(write), ...extraStatements]
       const results = await this.c.env.DB.batch(statements)
+
       if (results.length !== statements.length || results.some((result) => !result.success)) {
         return new Error("TOTP credential write batch did not succeed")
       }
 
       return "written"
     } catch (caught) {
-      if (caught instanceof Error && caught.message.includes("malformed JSON"))
+      if (caught instanceof Error && caught.message.includes("malformed JSON")) {
         return new ConflictError("conflict", undefined, { cause: caught })
+      }
 
       return caught instanceof Error ? caught : new Error("failed to write TOTP credential")
     }

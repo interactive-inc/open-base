@@ -36,14 +36,18 @@ const register: TargetCommand = {
 
 function registered(): TargetRecord {
   const entity = TargetEntity.change(null, register, { employeeId: creator })
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   return TargetRepository.revisionOf(entity)
 }
 
 test("登録した人を残し、担当者と責任者を確かめる", () => {
   const entity = TargetEntity.change(null, register, { employeeId: creator })
   expect(entity).toBeInstanceOf(TargetEntity)
-  if (entity instanceof ApplicationError) return
+  if (entity instanceof ApplicationError) {
+    return
+  }
   expect(TargetRepository.revisionOf(entity)).toMatchObject({
     created_by: creator,
     status: "active",
@@ -81,7 +85,9 @@ test("変更は登録した人か責任者だけが行い、対象の範囲と�
     reason: "Raised",
   }
   const byOwner = TargetEntity.change(previous, amend, { employeeId: owner })
-  if (byOwner instanceof ApplicationError) throw byOwner
+  if (byOwner instanceof ApplicationError) {
+    throw byOwner
+  }
   expect(TargetRepository.revisionOf(byOwner)).toMatchObject({
     created_by: creator,
     amount_yen: 35000000,
@@ -126,7 +132,9 @@ test("取消は内容を変えず、取り消した目標には版を足さな�
     "invalid_target_transition",
   )
   const cancelled = TargetEntity.change(previous, cancel, { employeeId: creator })
-  if (cancelled instanceof ApplicationError) throw cancelled
+  if (cancelled instanceof ApplicationError) {
+    throw cancelled
+  }
   expect(cancelled.status).toBe("cancelled")
   expect(cancelled.checksOwner).toBe(false)
   expectFailure(

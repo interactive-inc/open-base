@@ -32,7 +32,11 @@ function toAuditApplicationError(error: CompanyOperationError): ApplicationError
 
 /** Converts all route-boundary application errors while hiding non-application causes. */
 export function throwAuditRouteError(error: unknown): never {
-  if (error instanceof ApplicationError) throw toHttpException(error)
-  if (error instanceof CompanyOperationError) throw toHttpException(toAuditApplicationError(error))
+  if (error instanceof ApplicationError) {
+    throw toHttpException(error)
+  }
+  if (error instanceof CompanyOperationError) {
+    throw toHttpException(toAuditApplicationError(error))
+  }
   throw toHttpException(auditUnavailable(error))
 }

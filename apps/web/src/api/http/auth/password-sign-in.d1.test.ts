@@ -20,7 +20,9 @@ async function fixture(method: "password" | "passkey" | "oidc" = "password") {
     { hash: (value) => hashPassword(value, pepper) },
     { email, password, now: new Date() },
   )
-  if (root instanceof Error || root.kind !== "created") throw new Error("fixture bootstrap failed")
+  if (root instanceof Error || root.kind !== "created") {
+    throw new Error("fixture bootstrap failed")
+  }
   const auth = betterAuth(
     defineAuth({
       dialect: "sqlite",

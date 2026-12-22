@@ -82,7 +82,9 @@ export class JournalBookAdapter {
         ? []
         : [sql`l.counterparty_id = ${query.counterparty_id}`]),
     ]
+
     const where = sql.join(filters, sql` AND `)
+
     const batch2 = await this.c.env.DB.batch([
       latestAccounts(this.c.env.DB, query.account_code),
       toD1Statement(
@@ -116,12 +118,17 @@ export class JournalBookAdapter {
       ),
       ...this.c.var.revisions.access.guards,
     ])
+
     const account = batch2[0]
     const opening = batch2[1]
     const totals = batch2[2]
     const rows = batch2[3]
     const found = (account?.results as AccountRow[] | undefined)?.[0]
-    if (!found) return new NotFoundError("journal_account_not_found")
+
+    if (!found) {
+      return new NotFoundError("journal_account_not_found")
+    }
+
     const snapshot = AccountChangeValue.schema.parse(JSON.parse(found.snapshot_json))
     const normal = AccountChangeValue.normalSideOf(snapshot.category)
     const sign = normal === "debit" ? 1 : -1
@@ -131,13 +138,18 @@ export class JournalBookAdapter {
     const credit = toMinor(sums?.credit)
     const listed = (rows?.results ?? []) as LedgerRow[]
     const running = listed.map((row) => toMinor(row.running))
-    if (base === null || debit === null || credit === null || running.includes(null))
+
+    if (base === null || debit === null || credit === null || running.includes(null)) {
       return new UnprocessableError("journal_amount_out_of_range")
+    }
+
     const unique = new Map(listed.map((row) => [row.entry_id, row.entry_revision]))
+
     await this.c.var.revisions.access.disclose(
       "journal_entry",
       [...unique].map((entry) => ({ id: entry[0], revision: entry[1] })),
     )
+
     return {
       account: {
         id: found.record_id,
@@ -191,36 +203,47 @@ export class JournalBookAdapter {
       ),
       ...this.c.var.revisions.access.guards,
     ])
+
     const chart = batch2[0]
     const sums = batch2[1]
+
     const byCode = new Map(
       ((chart?.results ?? []) as AccountRow[]).map((row) => {
         const snapshot = AccountChangeValue.schema.parse(JSON.parse(row.snapshot_json))
+
         return [snapshot.code, { row, snapshot }]
       }),
     )
+
     const rows = (sums?.results ?? []) as {
       account_code: string
       opening: string
       debit: string
       credit: string
     }[]
+
     const listed = []
     let net = 0n
     let debitTotal = 0n
     let creditTotal = 0n
+
     for (const row of rows) {
       const account = byCode.get(row.account_code)
       const opening = toMinor(row.opening)
       const debit = toMinor(row.debit)
       const credit = toMinor(row.credit)
-      if (!account || opening === null || debit === null || credit === null)
+
+      if (!account || opening === null || debit === null || credit === null) {
         return new UnprocessableError("journal_amount_out_of_range")
+      }
+
       const normal = AccountChangeValue.normalSideOf(account.snapshot.category)
       const sign = normal === "debit" ? 1 : -1
+
       net += BigInt(opening) + BigInt(debit) - BigInt(credit)
       debitTotal += BigInt(debit)
       creditTotal += BigInt(credit)
+
       listed.push({
         id: account.row.record_id,
         revision: account.row.revision,
@@ -234,14 +257,19 @@ export class JournalBookAdapter {
         closing_minor: sign * (opening + debit - credit),
       })
     }
+
     const debit = toMinor(String(debitTotal))
     const credit = toMinor(String(creditTotal))
-    if (debit === null || credit === null)
+
+    if (debit === null || credit === null) {
       return new UnprocessableError("journal_amount_out_of_range")
+    }
+
     await this.c.var.revisions.access.disclose(
       "journal_account",
       listed.map((account) => ({ id: account.id, revision: account.revision })),
     )
+
     return {
       from: query.from,
       to: query.to,

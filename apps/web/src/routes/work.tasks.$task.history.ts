@@ -31,19 +31,27 @@ export const GET = systemFactory.createHandlers(
         stepUpToken: null,
       },
     )
-    if (authorization instanceof Error) throw new SystemWorkItemHttpError(authorization)
+    if (authorization instanceof Error) {
+      throw new SystemWorkItemHttpError(authorization)
+    }
     const systemWorkItemRepository = new SystemWorkItemRepository(context)
     const id = context.req.valid("param").task
     const current = await systemWorkItemRepository.findCurrent(authorization, id)
-    if (current instanceof Error) throw new SystemWorkItemHttpError(current)
-    if (current === null) throw new SystemWorkItemHttpError(new SystemWorkItemError("not_found"))
+    if (current instanceof Error) {
+      throw new SystemWorkItemHttpError(current)
+    }
+    if (current === null) {
+      throw new SystemWorkItemHttpError(new SystemWorkItemError("not_found"))
+    }
     const query = context.req.valid("query")
     const revisions = await systemWorkItemRepository.history(authorization, {
       id,
       after: query.after,
       limit: query.limit + 1,
     })
-    if (revisions instanceof Error) throw new SystemWorkItemHttpError(revisions)
+    if (revisions instanceof Error) {
+      throw new SystemWorkItemHttpError(revisions)
+    }
     const page = revisions.slice(0, query.limit)
     return context.json(
       systemWorkHistoryResponseSchema.parse({

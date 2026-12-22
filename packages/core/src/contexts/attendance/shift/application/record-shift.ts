@@ -51,15 +51,20 @@ export class RecordShift {
     const previous = loaded.previous
     const replay = loaded.replay
     const recordedAt = loaded.recordedAt
-    if (replay)
+
+    if (replay) {
       return sameJson(
         replay.snapshot.command,
         omitKeys(props, ["key", "employeeId", "now", "zone"]),
       )
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
-    if ((previous ? previous.expected_revision + 1 : 0) !== props.expected_revision)
+    }
+
+    if ((previous ? previous.expected_revision + 1 : 0) !== props.expected_revision) {
       return new ConflictError("stale_shift_revision")
+    }
+
     const authorization =
       props.action === "apply" &&
       previous?.approval_payload &&
@@ -67,6 +72,7 @@ export class RecordShift {
       props.application_number
         ? await this.deps.authorize(props.application_number, recordedAt)
         : null
+
     const entity = ShiftEntity.change(
       previous,
       omitKeys(props, ["key", "employeeId", "now", "zone"]),
@@ -75,6 +81,7 @@ export class RecordShift {
       props.zone,
       authorization?.approval,
     )
+
     return entity
       ? this.deps.shiftRepository.save(
           entity,

@@ -94,7 +94,9 @@ describe("System procedure application", () => {
       createdByAccountId: zAccountId.parse("3ba00d8d-82f5-498d-b03a-bf4f72a88a4d"),
       createdAt: new Date(100),
     })
-    if (initial instanceof Error) throw initial
+    if (initial instanceof Error) {
+      throw initial
+    }
 
     const results = await Promise.all([
       publish.execute({
@@ -152,7 +154,9 @@ describe("System procedure application", () => {
       createdByAccountId: zAccountId.parse("3ba00d8d-82f5-498d-b03a-bf4f72a88a4d"),
       createdAt: new Date(100),
     })
-    if (definition instanceof Error) throw definition
+    if (definition instanceof Error) {
+      throw definition
+    }
     const retired = await fixture.repository.retire({
       key: definition.key,
       expectedRevision: 1,

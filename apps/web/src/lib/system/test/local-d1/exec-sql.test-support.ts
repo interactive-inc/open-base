@@ -7,6 +7,8 @@ import { splitSqlStatements } from "@system/test/local-d1/split-sql-statements.t
  */
 export async function execSql(database: D1Database, sql: string): Promise<void> {
   const statements = splitSqlStatements(sql)
-  if (statements.length === 0) return
+  if (statements.length === 0) {
+    return
+  }
   await database.batch(statements.map((statement) => database.prepare(statement)))
 }

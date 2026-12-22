@@ -24,9 +24,16 @@ export class RecordRetirementVerificationPlanRepository {
     options: OperationOptions,
     plan: RecordRetirementVerificationPlanEntity,
   ): Promise<"written" | "conflict" | Error> {
-    if (options.assertions.length === 0) return new Error("retirement plan authorization required")
+    if (options.assertions.length === 0) {
+      return new Error("retirement plan authorization required")
+    }
+
     const audit = plan.audit()
-    if (audit instanceof Error) return audit
+
+    if (audit instanceof Error) {
+      return audit
+    }
+
     try {
       const statements = [
         ...options.assertions,
@@ -38,13 +45,19 @@ export class RecordRetirementVerificationPlanRepository {
         ),
         ...options.assertions,
       ]
+
       const results = await this.c.env.DB.batch(statements)
-      if (results.length !== statements.length || results.some((result) => !result.success))
+
+      if (results.length !== statements.length || results.some((result) => !result.success)) {
         return new Error("retirement plan append failed")
+      }
+
       return "written"
     } catch (cause) {
-      if (cause instanceof Error && cause.message.includes("record_retirement_plan_conflict"))
+      if (cause instanceof Error && cause.message.includes("record_retirement_plan_conflict")) {
         return "conflict"
+      }
+
       return new Error("retirement plan append failed", { cause })
     }
   }
@@ -53,7 +66,10 @@ export class RecordRetirementVerificationPlanRepository {
     options: OperationOptions,
     id: string,
   ): Promise<RecordRetirementVerificationPlanEntity | null | Error> {
-    if (options.assertions.length === 0) return new Error("retirement plan authorization required")
+    if (options.assertions.length === 0) {
+      return new Error("retirement plan authorization required")
+    }
+
     try {
       const statements = [
         ...options.assertions,
@@ -63,13 +79,21 @@ export class RecordRetirementVerificationPlanRepository {
         ),
         ...options.assertions,
       ]
+
       const results = await this.c.env.DB.batch<{ snapshot_json: string; digest: string }>(
         statements,
       )
-      if (results.length !== statements.length || results.some((result) => !result.success))
+
+      if (results.length !== statements.length || results.some((result) => !result.success)) {
         return new Error("retirement plan read failed")
+      }
+
       const row = results[options.assertions.length]?.results[0]
-      if (row === undefined) return null
+
+      if (row === undefined) {
+        return null
+      }
+
       return RecordRetirementVerificationPlanEntity.restore(
         JSON.parse(row.snapshot_json),
         row.digest,

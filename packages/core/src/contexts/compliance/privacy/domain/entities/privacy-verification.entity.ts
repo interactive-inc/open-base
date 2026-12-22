@@ -58,13 +58,23 @@ export class PrivacyVerificationEntity {
     context: PrivacyVerificationContext,
   ): PrivacyVerificationEntity | ApplicationError {
     const next = new PrivacyVerificationValue(input)
-    if (!context.recordedByHuman) return new ForbiddenError("privacy_human_verification_required")
-    if (privacyTransitionRules.isPrivacyRequestFinal(context.status))
+
+    if (!context.recordedByHuman) {
+      return new ForbiddenError("privacy_human_verification_required")
+    }
+
+    if (privacyTransitionRules.isPrivacyRequestFinal(context.status)) {
       return new ConflictError("privacy_request_closed")
-    if (next.subject === "agent" && !context.hasAgent)
+    }
+
+    if (next.subject === "agent" && !context.hasAgent) {
       return new ConflictError("privacy_agent_absent")
-    if (Date.parse(next.verified_at) > context.now.getTime())
+    }
+
+    if (Date.parse(next.verified_at) > context.now.getTime()) {
       return new ConflictError("privacy_verified_in_future")
+    }
+
     return new PrivacyVerificationEntity({
       id: next.id,
       requestId: next.request_id,

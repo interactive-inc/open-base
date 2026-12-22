@@ -50,7 +50,9 @@ function publication(
       },
     ],
   })
-  if (entity instanceof Error) throw entity
+  if (entity instanceof Error) {
+    throw entity
+  }
   const audit = SystemAuditEventEntity.restore({
     eventId: entity.auditEventId,
     actorAccountId: entity.actorAccountId,
@@ -65,7 +67,9 @@ function publication(
     metadataJson: null,
     occurredAtEpochMilliseconds: Date.parse(entity.publishedAt),
   })
-  if (audit instanceof Error) throw audit
+  if (audit instanceof Error) {
+    throw audit
+  }
   return { entity, audit }
 }
 
@@ -98,7 +102,9 @@ test("publication composes atomically and reads the latest revoked revision", as
   })
   await f.db.batch([...f.repository.preparePublish(next.entity, next.audit)])
   const current = await f.repository.findCurrent(first.entity.id)
-  if (current instanceof Error || current === null) throw new Error("missing current policy")
+  if (current instanceof Error || current === null) {
+    throw new Error("missing current policy")
+  }
   expect(current).toEqual(next.entity)
   expect(
     await f.db.batch([...statements]).then(
@@ -157,10 +163,13 @@ test("disclosure guard rejects changed policy and authorization before audited d
     { ...request, action: "export" },
     { ...request, purpose: "other" },
     { ...request, at: new Date("2026-09-13T01:00:00Z") },
-  ])
+  ]) {
     expect(f.repository.prepareDisclosureGuard(first.entity, denied)).toBeInstanceOf(Error)
+  }
   const guard = f.repository.prepareDisclosureGuard(first.entity, request)
-  if (guard instanceof Error) throw guard
+  if (guard instanceof Error) {
+    throw guard
+  }
   await f.db.batch([...guard])
   await execSql(f.db, "UPDATE test_authorization SET allowed = 0")
   expect(await f.db.batch([...guard]).catch((cause: unknown) => cause)).toBeInstanceOf(Error)

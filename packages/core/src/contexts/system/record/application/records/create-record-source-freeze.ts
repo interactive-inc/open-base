@@ -31,16 +31,26 @@ export class CreateRecordSourceFreeze {
 
   async execute(props: Props): Promise<Result> {
     const command = RecordSourceFreezeEntity.prepareChange(omitKeys(props, ["now"]), props.now)
-    if (command instanceof Error) return command
+
+    if (command instanceof Error) {
+      return command
+    }
+
     const existing = await this.deps.recordSourceFreezeRepository.find(
       this.deps.authorization,
       command.id,
     )
-    if (existing instanceof Error) return existing
-    if (existing !== null)
+
+    if (existing instanceof Error) {
+      return existing
+    }
+
+    if (existing !== null) {
       return existing.matchesCreation(command)
         ? { kind: "replayed", freeze: existing }
         : new ConflictError("conflict")
+    }
+
     const freeze = RecordSourceFreezeEntity.create({
       ...command,
       createdAt: props.now.toISOString(),
@@ -48,21 +58,40 @@ export class CreateRecordSourceFreeze {
       revision: 1,
       release: null,
     })
-    if (freeze instanceof Error) return freeze
+
+    if (freeze instanceof Error) {
+      return freeze
+    }
+
     const audit = freeze.audit(null)
-    if (audit instanceof Error) return audit
+
+    if (audit instanceof Error) {
+      return audit
+    }
+
     const result = await this.deps.recordSourceFreezeRepository.write(
       this.deps.authorization,
       freeze,
       audit,
     )
-    if (result === "written") return { kind: "created", freeze }
-    if (!(result instanceof ConflictError)) return result
+
+    if (result === "written") {
+      return { kind: "created", freeze }
+    }
+
+    if (!(result instanceof ConflictError)) {
+      return result
+    }
+
     const raced = await this.deps.recordSourceFreezeRepository.find(
       this.deps.authorization,
       command.id,
     )
-    if (raced instanceof Error) return raced
+
+    if (raced instanceof Error) {
+      return raced
+    }
+
     return raced !== null && raced.matchesCreation(command)
       ? { kind: "replayed", freeze: raced }
       : new ConflictError("conflict")

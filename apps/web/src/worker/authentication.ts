@@ -7,8 +7,9 @@ import type { Environment } from "./access"
 
 export function authentication(request: Request, env: Environment) {
   const origin = env.API_ORIGIN
-  if (!origin || !env.BETTER_AUTH_SECRET || env.BETTER_AUTH_SECRET.length < 32)
+  if (!origin || !env.BETTER_AUTH_SECRET || env.BETTER_AUTH_SECRET.length < 32) {
     throw new Error("Session configuration missing")
+  }
   return betterAuth(
     authOptions({
       env,

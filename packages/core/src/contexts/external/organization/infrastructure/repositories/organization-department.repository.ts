@@ -41,8 +41,10 @@ export class OrganizationDepartmentRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -55,10 +57,12 @@ export class OrganizationDepartmentRepository {
    */
   async readTree(organizationId: string) {
     const latest = alias(departments, "latest")
+
     const newest = new QueryBuilder()
       .select({ revision: sql<number>`max(${latest.revision})` })
       .from(latest)
       .where(eq(latest.recordId, departments.recordId))
+
     const batch2 = await this.c.env.DB.batch<{ snapshot_json: string; revisions: number }>([
       toD1Statement(
         this.c.env.DB,
@@ -74,11 +78,15 @@ export class OrganizationDepartmentRepository {
       ),
       ...this.c.var.revisions.access.guards,
     ])
+
     const rows = batch2[0]
     const count = batch2[1]
     const found = rows?.results ?? []
-    if (found.length > OrganizationChangeValue.MAX_ORGANIZATION_DEPARTMENTS)
+
+    if (found.length > OrganizationChangeValue.MAX_ORGANIZATION_DEPARTMENTS) {
       return new ConflictError("organization_department_limit")
+    }
+
     return { departments: found.map(parse), revisions: count?.results[0]?.revisions ?? 0 }
   }
 
@@ -108,9 +116,11 @@ export class OrganizationDepartmentRepository {
           ),
         ),
     )
+
     const result = (
       await this.c.env.DB.batch([statement, ...this.c.var.revisions.access.guards])
     )[0]
+
     return (result?.results.length ?? 0) > 0
   }
 
@@ -123,6 +133,7 @@ export class OrganizationDepartmentRepository {
       ending: department.ending,
       reason: department.reason,
     }
+
     return this.c.var.revisions.save(storage, {
       command,
       key,

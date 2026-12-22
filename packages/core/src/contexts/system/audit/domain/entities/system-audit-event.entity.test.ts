@@ -19,7 +19,9 @@ describe("SystemAuditEventEntity.create", () => {
     })
 
     expect(event).not.toBeInstanceOf(Error)
-    if (event instanceof Error) return
+    if (event instanceof Error) {
+      return
+    }
 
     expect(event).toMatchObject({
       actorAccountId: "d5858208-e680-4db8-a05d-8bf4f900c24e",
@@ -52,7 +54,9 @@ describe("SystemAuditEventEntity.create", () => {
       })
 
       expect(event).not.toBeInstanceOf(Error)
-      if (event instanceof Error) return
+      if (event instanceof Error) {
+        return
+      }
       expect(event.actorAccountId).toBe(actorAccountId)
     },
   )

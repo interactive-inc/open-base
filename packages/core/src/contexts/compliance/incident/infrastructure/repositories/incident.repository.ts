@@ -53,6 +53,7 @@ export class IncidentRepository {
   /** 事故の最新の版を一覧し、一覧の項目だけを返す。読んだ識別子と版だけを監査に残す。 */
   async list(query: IncidentQuery) {
     const rows = await this.read(query, false)
+
     return rows.map(summaryOf)
   }
 
@@ -70,9 +71,12 @@ export class IncidentRepository {
     const status = query.status
     const kind = query.kind
     const page = omitKeys(query, ["status", "kind"])
+
     const field = (path: string, value: string | undefined) =>
       value === undefined ? [] : [sql`json_extract(current.snapshot_json, ${path}) = ${value}`]
+
     const filters: SQL[] = [...field("$.status", status), ...field("$.kind", kind)]
+
     return this.c.var.revisions.read<IncidentChange>(
       {
         ...storage,
@@ -86,6 +90,7 @@ export class IncidentRepository {
   async load(id: string, key: string) {
     const replay = (await this.c.var.revisions.load(incidents, { id, key, compare: "latest" }))
       .replay
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       state: await this.readState(id),
@@ -108,8 +113,13 @@ export class IncidentRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = rows?.results[0]
-    if (!row) return null
+
+    if (!row) {
+      return null
+    }
+
     return { incident: parse(row), revision: row.revision, recordedAt: row.recorded_at }
   }
 
@@ -133,10 +143,13 @@ export class IncidentRepository {
         ...effects,
         ...this.c.var.revisions.access.audit("incident_reminder", id, revision),
       ])
+
       return null
     } catch (error) {
-      if (error instanceof Error && /malformed JSON/i.test(error.message))
+      if (error instanceof Error && /malformed JSON/i.test(error.message)) {
         return new ConflictError("catalog_write_conflict", undefined, { cause: error })
+      }
+
       throw error
     }
   }
@@ -157,6 +170,7 @@ export class IncidentRepository {
       status: incident.status,
       reason: incident.reason,
     }
+
     return this.c.var.revisions.save(storage, { command, key, references })
   }
 }

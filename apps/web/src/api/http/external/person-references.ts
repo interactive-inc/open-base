@@ -33,8 +33,15 @@ export class PersonReferences {
     const statement = toD1Statement(db, sql`SELECT ${internal} AS internal`)
     const results = await db.batch<{ internal: number }>([statement, ...guards])
     const found = results[0]?.results[0]?.internal
-    if (found === 1) return null
-    if (found !== 0) throw new HTTPException(503, { message: "person_email_check_unavailable" })
+
+    if (found === 1) {
+      return null
+    }
+
+    if (found !== 0) {
+      throw new HTTPException(503, { message: "person_email_check_unavailable" })
+    }
+
     return batchGuard(db, sql`NOT ${internal}`)
   }
 
@@ -42,6 +49,7 @@ export class PersonReferences {
     return {
       unreferenced: (id) => {
         const person = { type: "person", id } as const
+
         return [
           new RequirePartyUnreferencedByAffiliations(this.c).execute(person),
           new RequireOwnerUnreferencedByContacts(this.c).execute(person),

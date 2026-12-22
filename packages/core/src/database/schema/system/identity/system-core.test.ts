@@ -127,7 +127,9 @@ describe("canonical System core schema", () => {
 
       // UUID 化の migration が一部の column を末尾へ付け直したため、並びではなく集合で照合する。
       expect(databaseColumns.toSorted()).toEqual(table.columns.map((column) => column.name).sort())
-      for (const foreignTable of foreignTables) expect(foreignTable).toMatch(/^system_/)
+      for (const foreignTable of foreignTables) {
+        expect(foreignTable).toMatch(/^system_/)
+      }
     }
 
     const liveIndexes = new Set(

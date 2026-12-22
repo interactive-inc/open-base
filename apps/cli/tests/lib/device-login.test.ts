@@ -15,7 +15,9 @@ function replyWith(replies: Reply[], seen: Array<{ url: string; body: unknown }>
     const url = input instanceof Request ? input.url : input.toString()
     seen.push({ url, body: JSON.parse(typeof init?.body === "string" ? init.body : "{}") })
     const reply = replies.shift()
-    if (reply === undefined) throw new Error("unexpected request")
+    if (reply === undefined) {
+      throw new Error("unexpected request")
+    }
     return new Response(JSON.stringify(reply.body), {
       status: reply.status,
       headers: { "content-type": "application/json" },

@@ -30,8 +30,9 @@ export async function redactCompanyResourceReasons(props: {
     changes.length === 0 ||
     actor.hasPermission("employee:attributes:read") ||
     actor.hasPermission("employee:write")
-  )
+  ) {
     return changes
+  }
   // ページ外も含む操作の全対象を調べ、人事資源の当該版がすべて本人のものかを照合する。ほかの職員が 1 人でも含まれれば伏せる。
   const employeeId = actor.employeeId
   const rows = await toD1Statement(

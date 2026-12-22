@@ -41,12 +41,15 @@ export class AttachmentErasureRequestValue {
 
   static restore(input: unknown): AttachmentErasureRequestValue | SystemAttachmentError {
     const parsed = attachmentErasureRequestBodySchema.safeParse(input)
-    if (!parsed.success)
+
+    if (!parsed.success) {
       return new SystemAttachmentError(
         "validation",
         "attachment_erasure_request_invalid",
         "消去申請の内容が不正です",
       )
+    }
+
     return new AttachmentErasureRequestValue({ body: parsed.data })
   }
 

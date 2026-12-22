@@ -47,12 +47,20 @@ export class AuthorizeCollectionAccess {
     const archive = new AuditArchiveAdapter(this.c)
     const now = this.c.var.now()
     const authorization = new AuthorizeSystemRead(this.c)
+
     const proof = await authorization.execute({
       authentication,
       at: now,
     })
-    if (proof instanceof Error) throw new UnavailableError("", "collection_unavailable")
-    if (!proof?.permissionKeys.has(permission)) throw new ForbiddenError("", "collection_forbidden")
+
+    if (proof instanceof Error) {
+      throw new UnavailableError("", "collection_unavailable")
+    }
+
+    if (!proof?.permissionKeys.has(permission)) {
+      throw new ForbiddenError("", "collection_forbidden")
+    }
+
     const keys = proof.permissionKeys
     const accountId = authentication.accountId
     const machineCredentialId = authentication.machineCredentialId
@@ -61,6 +69,7 @@ export class AuthorizeCollectionAccess {
     const extension = props.extensionAccess(keys, machine, permission, target)
     const channel = props.channel
     const grantsRepository = new AgentGrantRepository(this.c)
+
     const grant =
       machineCredentialId && proof.principalId
         ? await grantsRepository.resolve({
@@ -72,25 +81,46 @@ export class AuthorizeCollectionAccess {
             now: now.getTime(),
           })
         : null
-    if (machine && !grant) throw new ForbiddenError("", "collection_forbidden")
+
+    if (machine && !grant) {
+      throw new ForbiddenError("", "collection_forbidden")
+    }
+
     const humanId = grant?.sponsorId ?? accountId
     const snapshot = new CompanyAuthoritySnapshotGuard(this.c)
+
     const companyGuard = await snapshot.execute({
       accountIds: [humanId],
       employeeCodes: [],
     })
-    if (companyGuard instanceof Error) throw new UnavailableError("", "collection_unavailable")
+
+    if (companyGuard instanceof Error) {
+      throw new UnavailableError("", "collection_unavailable")
+    }
+
     const members = await directory.findForAccountIds([humanId])
-    if (members instanceof Error) throw new UnavailableError("", "collection_unavailable")
+
+    if (members instanceof Error) {
+      throw new UnavailableError("", "collection_unavailable")
+    }
+
     const employee = members.length === 1 ? members[0]?.employee : null
-    if (employee?.employment?.status !== "ACTIVE" || (grant && employee.id !== grant.employeeId))
+
+    if (employee?.employment?.status !== "ACTIVE" || (grant && employee.id !== grant.employeeId)) {
       throw new ForbiddenError("", "collection_forbidden")
+    }
+
     const extra: WriteEffect[] = []
+
     if (grant) {
       const required = grantFields.requiredPermissions(target.action)
-      if (!required.every((key) => keys.has(key)))
+
+      if (!required.every((key) => keys.has(key))) {
         throw new ForbiddenError("", "collection_forbidden")
+      }
+
       const sponsorAuthorization = new AuthorizeHumanOperation(this.c)
+
       const sponsor = await sponsorAuthorization.execute({
         accountId: humanId,
         tokenVersion: grant.tokenVersion,
@@ -99,10 +129,18 @@ export class AuthorizeCollectionAccess {
         now,
         requireExplicitPermissions: true,
       })
-      if (sponsor instanceof Error) throw new UnavailableError("", "collection_unavailable")
-      if (sponsor === "forbidden") throw new ForbiddenError("", "collection_forbidden")
+
+      if (sponsor instanceof Error) {
+        throw new UnavailableError("", "collection_unavailable")
+      }
+
+      if (sponsor === "forbidden") {
+        throw new ForbiddenError("", "collection_forbidden")
+      }
+
       extra.push(grant.guard, ...sponsor.assertions)
     }
+
     const actor: AppActor = Object.freeze({
       accountId,
       channel,
@@ -126,13 +164,22 @@ export class AuthorizeCollectionAccess {
       canWrite: keys.has("collection:write"),
       canManage: grant?.mode !== "delegated" && keys.has("collection:manage"),
     })
+
     const businessDate = props.companyBusinessDate.resolve({
       now: now.toISOString(),
       timeZone: this.c.env.COMPANY_TIME_ZONE,
     })
-    if (businessDate instanceof Error) throw new UnavailableError("", "collection_unavailable")
+
+    if (businessDate instanceof Error) {
+      throw new UnavailableError("", "collection_unavailable")
+    }
+
     const assertions = proof.assertions(this.c.var.now())
-    if (assertions instanceof Error) throw new ForbiddenError("", "collection_forbidden")
+
+    if (assertions instanceof Error) {
+      throw new ForbiddenError("", "collection_forbidden")
+    }
+
     const guards = [
       ...assertions,
       companyGuard,
@@ -140,7 +187,9 @@ export class AuthorizeCollectionAccess {
       ...(extension?.guard ? [extension.guard] : []),
       ...(archived ? [archive.guard(900000)] : []),
     ]
+
     let intentId: string | undefined
+
     return {
       extensionSource: extension?.source,
       actor,
@@ -148,8 +197,10 @@ export class AuthorizeCollectionAccess {
       now: now.getTime(),
       guards,
       requireIntent: async (details: Record<string, unknown>) => {
-        if (!archived || machine || !target.appId)
+        if (!archived || machine || !target.appId) {
           throw new UnavailableError("", "collection_unavailable")
+        }
+
         const event = createAuditEvent(this.c.var.uuid(), {
           actorAccountId: accountId,
           action: "apps.intent",
@@ -173,9 +224,14 @@ export class AuthorizeCollectionAccess {
           }),
           occurredAt: now,
         })
-        if (event instanceof Error) throw new UnavailableError("", "collection_unavailable")
+
+        if (event instanceof Error) {
+          throw new UnavailableError("", "collection_unavailable")
+        }
+
         try {
           const receiptGuard = await archive.confirmIntent(event, guards, props.flushArchive)
+
           guards.push(receiptGuard)
           intentId = event.eventId
         } catch {
@@ -186,12 +242,23 @@ export class AuthorizeCollectionAccess {
       tokenVersion: authentication.tokenVersion,
       async canReferenceEmployees(ids: readonly string[]) {
         const others = ids.filter((id) => id !== actor.employeeId)
-        if (!others.length) return true
-        if (machine || !keys.has("employee:read") || !actor.canManage) return false
+
+        if (!others.length) {
+          return true
+        }
+
+        if (machine || !keys.has("employee:read") || !actor.canManage) {
+          return false
+        }
+
         const entries = await directory.findForEmployeeIds(
           others.map((id) => restoreOpaqueWorkforceId("employee", id)),
         )
-        if (entries instanceof Error) throw new UnavailableError("", "collection_unavailable")
+
+        if (entries instanceof Error) {
+          throw new UnavailableError("", "collection_unavailable")
+        }
+
         return (
           entries.length === others.length &&
           entries.every((entry) => entry.employment?.status === "ACTIVE")
@@ -215,7 +282,11 @@ export class AuthorizeCollectionAccess {
           }),
           occurredAt: now,
         })
-        if (event instanceof Error) throw new UnavailableError("", "collection_unavailable")
+
+        if (event instanceof Error) {
+          throw new UnavailableError("", "collection_unavailable")
+        }
+
         return archive.prepare(event)
       },
       audit: (change: AppChangeEntity) => {
@@ -237,7 +308,11 @@ export class AuthorizeCollectionAccess {
           }),
           occurredAt: now,
         })
-        if (event instanceof Error) throw new UnavailableError("", "collection_unavailable")
+
+        if (event instanceof Error) {
+          throw new UnavailableError("", "collection_unavailable")
+        }
+
         return archive.prepare(event)
       },
     }

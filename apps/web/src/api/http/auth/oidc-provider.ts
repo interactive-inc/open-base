@@ -39,18 +39,26 @@ export async function discoverOidcProvider(
       headers: { accept: "application/json" },
       signal: AbortSignal.timeout(10_000),
     })
-    if (!response.ok) return new Error("OIDC discovery failed")
+    if (!response.ok) {
+      return new Error("OIDC discovery failed")
+    }
     const parsed = discoverySchema.safeParse(await response.json())
-    if (!parsed.success) return new Error("OIDC discovery is invalid")
+    if (!parsed.success) {
+      return new Error("OIDC discovery is invalid")
+    }
     const metadata = parsed.data
-    if (metadata.issuer !== configuration.issuer) return new Error("OIDC issuer does not match")
+    if (metadata.issuer !== configuration.issuer) {
+      return new Error("OIDC issuer does not match")
+    }
     const endpoints = [metadata.authorization_endpoint, metadata.token_endpoint, metadata.jwks_uri]
     if (endpoints.some((endpoint) => !isSecureOidcUrl(new URL(endpoint)))) {
       return new Error("OIDC endpoints must use HTTPS")
     }
     const supported = metadata.id_token_signing_alg_values_supported ?? ["RS256"]
     const algorithms = ALLOWED_ALGORITHMS.filter((algorithm) => supported.includes(algorithm))
-    if (algorithms.length === 0) return new Error("OIDC signing algorithm is not supported")
+    if (algorithms.length === 0) {
+      return new Error("OIDC signing algorithm is not supported")
+    }
     return Object.freeze({
       issuer: metadata.issuer,
       authorizationEndpoint: metadata.authorization_endpoint,

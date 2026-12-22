@@ -49,7 +49,9 @@ function apply(
   approval: ApprovedSubmission | null = null,
 ) {
   const result = change(previous, command, approval, previous ? approver : requester)
-  if (result instanceof ApplicationError) throw result
+  if (result instanceof ApplicationError) {
+    throw result
+  }
   return PurchaseRepository.revisionOf(result)
 }
 
@@ -70,7 +72,9 @@ function orderedSnapshot() {
 
 test("依頼は最初の版だけで、依頼した人を残して取引先と契約の照合を求める", () => {
   const entity = change(null, requested)
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   expect(PurchaseRepository.revisionOf(entity)).toMatchObject({
     requested_by: requester,
     approval: null,

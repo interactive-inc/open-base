@@ -64,30 +64,45 @@ export class AgentGrantEntity {
     permissions: ReadonlySet<string>,
     now: number,
   ) {
-    if (actor.credentialId || !actor.employeeId) return null
+    if (actor.credentialId || !actor.employeeId) {
+      return null
+    }
+
     if (command.action === "grant") {
-      if (command.expiresAt <= now || command.expiresAt - now > 86400000) return null
-      if (command.mode === "autonomous" && !actor.canManage) return null
+      if (command.expiresAt <= now || command.expiresAt - now > 86400000) {
+        return null
+      }
+
+      if (command.mode === "autonomous" && !actor.canManage) {
+        return null
+      }
+
       if (
         command.operations.some((op) =>
           grantFields.requiredPermissions(op).some((key) => !permissions.has(key)),
         )
-      )
+      ) {
         return null
+      }
+
       if (
         command.operations.some((op) =>
           op === "draft" || op === "definition"
             ? command.collectionId !== undefined
             : !command.collectionId,
         )
-      )
+      ) {
         return null
+      }
+
       if (
         command.mode === "delegated" &&
         command.operations.some((op) => op === "correct" || op === "void")
-      )
+      ) {
         return null
+      }
     }
+
     return new AgentGrantEntity({
       actor,
       tokenVersion,

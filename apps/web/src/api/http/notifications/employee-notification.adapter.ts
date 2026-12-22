@@ -49,6 +49,7 @@ export class EmployeeNotificationAdapter {
       new SystemAccountEligibilityAdapter(this.c.env.DB),
       { kind: "by_employee", employeeId: employeeIdentity.toEmployeeId(props.recipientEmployeeId) },
     )
+
     if (resolved.kind !== "found") {
       return new Error(`notification recipient account link is ${resolved.kind}`, {
         cause: resolved.kind === "unavailable" ? resolved.cause : undefined,
@@ -56,6 +57,7 @@ export class EmployeeNotificationAdapter {
     }
 
     const recipientAccountId = zAccountId.safeParse(resolved.link.accountId)
+
     if (!recipientAccountId.success) {
       return new Error("notification recipient account ID is invalid", {
         cause: recipientAccountId.error,
@@ -63,6 +65,7 @@ export class EmployeeNotificationAdapter {
     }
 
     const createdAt = new Date(props.createdAt)
+
     if (!Number.isSafeInteger(createdAt.getTime())) {
       return new Error("notification creation time is invalid")
     }
@@ -70,6 +73,7 @@ export class EmployeeNotificationAdapter {
     // 通知と配送は一件ずつ対応するため、同じ UUID を両方の主キーに使う。
     const notificationId = crypto.randomUUID()
     const publicationBatch = new SystemNotificationPublicationBatch(this.c)
+
     const statements = publicationBatch.execute({
       inputs: [
         {
@@ -98,11 +102,16 @@ export class EmployeeNotificationAdapter {
         },
       ],
     })
-    if (statements instanceof Error) return statements
+
+    if (statements instanceof Error) {
+      return statements
+    }
+
     const batch = [...(options.guards ?? []), ...statements]
 
     try {
       const results = await this.c.env.DB.batch(batch)
+
       if (results.length !== batch.length || !results.every((result) => result.success)) {
         return new Error("notification publication did not succeed")
       }

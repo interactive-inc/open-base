@@ -37,15 +37,22 @@ export class ObjectiveRepository {
    */
   list(query: ObjectiveQuery, viewer: ObjectiveViewer) {
     const conditions: SQL[] = [visibleObjectiveSql(sql`current.record_id`, viewer)]
-    if (query.organization_id !== undefined)
+
+    if (query.organization_id !== undefined) {
       conditions.push(
         sql`json_extract(current.snapshot_json, '$.organization_id') = ${query.organization_id}`,
       )
-    if (query.parent_id !== undefined)
+    }
+
+    if (query.parent_id !== undefined) {
       conditions.push(sql`json_extract(current.snapshot_json, '$.parent.id') = ${query.parent_id}`)
-    if (query.active_on !== undefined)
+    }
+
+    if (query.active_on !== undefined) {
       conditions.push(sql`json_extract(current.snapshot_json, '$.starts_on') <= ${query.active_on}
         AND json_extract(current.snapshot_json, '$.ends_on') >= ${query.active_on}`)
+    }
+
     return this.c.var.revisions.read<ObjectiveSnapshot>(
       {
         ...storage,
@@ -63,8 +70,10 @@ export class ObjectiveRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -83,7 +92,9 @@ export class ObjectiveRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = result?.results[0]
+
     return row ? { revision: row.revision, snapshot: parse(row) } : null
   }
 
@@ -93,6 +104,7 @@ export class ObjectiveRepository {
   async ancestors(id: string): Promise<readonly ObjectiveAncestor[]> {
     const latest = (alias: string) =>
       sql`(SELECT max(head.revision) FROM ${objectives} head WHERE head.record_id = ${sql.identifier(alias)}.record_id)`
+
     const result = (
       await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
         toD1Statement(
@@ -111,6 +123,7 @@ export class ObjectiveRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     return (result?.results ?? []).map((row) => ({ revision: row.revision, snapshot: parse(row) }))
   }
 
@@ -158,6 +171,7 @@ export class ObjectiveRepository {
       status: objective.status,
       reason: objective.reason,
     }
+
     return this.c.var.revisions.save(storage, {
       command,
       key,

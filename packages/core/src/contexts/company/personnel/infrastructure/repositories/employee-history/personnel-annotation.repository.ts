@@ -36,6 +36,7 @@ export class PersonnelAnnotationRepository {
         )
         .limit(input.limit)
         .offset(input.offset)
+
       return rows.map((row) => PersonnelAnnotationEntity.restore(row))
     } catch (cause) {
       return cause instanceof Error ? cause : new Error("failed to list Company employee events")

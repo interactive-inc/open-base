@@ -193,15 +193,17 @@ test("実MCPからローカルD1のHTTPへ期間・目標を作り、本人の�
     await f.database
       .prepare("DELETE FROM system_iam_role_permissions WHERE permission_key = 'review:read'")
       .run()
-    for (const permission of ["system:procedure:read", "system:procedure:read:all"])
+    for (const permission of ["system:procedure:read", "system:procedure:read:all"]) {
       await f.database
         .prepare(
           "INSERT INTO system_iam_role_permissions (role_id, permission_key) SELECT id, ? FROM system_iam_roles WHERE key = 'custom:review-test'",
         )
         .bind(permission)
         .run()
-    for (const name of ["review_sheets_show", "review_sheets_history"])
+    }
+    for (const name of ["review_sheets_show", "review_sheets_history"]) {
       expect((await first.callTool({ name, arguments: { sheet_id: sheetId } })).isError).toBe(true)
+    }
     const current = payload(submitted)
     const approval = z.object({ number: z.number() }).parse(current.approval)
     expect(
@@ -213,7 +215,9 @@ test("実MCPからローカルD1のHTTPへ期間・目標を作り、本人の�
       ).isError,
     ).toBe(true)
   } finally {
-    for (const client of clients) await client.close()
+    for (const client of clients) {
+      await client.close()
+    }
     await server.stop()
     await rm(directory, { recursive: true, force: true })
   }

@@ -21,7 +21,9 @@ function taxSubjectKey(subject: TaxProfileChangeValue["subject"]) {
  */
 function keepsHistory(previous: readonly TaxRegistration[], next: readonly TaxRegistration[]) {
   const last = previous.at(-1)
-  if (!last) return true
+  if (!last) {
+    return true
+  }
   const kept = next[previous.length - 1]
   return (
     sameJson(previous.slice(0, -1), next.slice(0, previous.length - 1)) &&
@@ -41,7 +43,9 @@ function keepsContent(previous: TaxProfileSnapshot, next: TaxProfileChangeValue)
 }
 
 function allowsTransition(previous: TaxProfileSnapshot, next: TaxProfileChangeValue) {
-  if (taxSubjectKey(next.subject) !== previous.subject_key) return false
+  if (taxSubjectKey(next.subject) !== previous.subject_key) {
+    return false
+  }
   switch (next.change.type) {
     case "registered":
       return false
@@ -140,13 +144,25 @@ export class TaxProfileEntity {
     input: TaxProfileChangeValue,
   ): TaxProfileEntity | ConflictError {
     const next = new TaxProfileChangeValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("tax_profile_revision_conflict")
-    if (previous?.status === "voided") return new ConflictError("tax_profile_voided")
-    if (previous && previous.id !== next.id)
+    }
+
+    if (previous?.status === "voided") {
+      return new ConflictError("tax_profile_voided")
+    }
+
+    if (previous && previous.id !== next.id) {
       return new ConflictError("invalid_tax_profile_transition")
+    }
+
     const allowed = previous ? allowsTransition(previous, next) : next.change.type === "registered"
-    if (!allowed) return new ConflictError("invalid_tax_profile_transition")
+
+    if (!allowed) {
+      return new ConflictError("invalid_tax_profile_transition")
+    }
+
     const snapshot = taxProfileSnapshotSchema.parse({
       id: next.id,
       expected_revision: next.expected_revision,
@@ -161,7 +177,9 @@ export class TaxProfileEntity {
       reason: next.reason,
       subject_key: taxSubjectKey(next.subject),
     })
+
     const checks = next.subject.type === "counterparty" && next.change.type !== "voided"
+
     return new TaxProfileEntity({
       id: snapshot.id,
       expectedRevision: snapshot.expected_revision,

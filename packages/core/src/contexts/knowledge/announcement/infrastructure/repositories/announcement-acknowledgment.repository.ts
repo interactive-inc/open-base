@@ -71,10 +71,12 @@ export class AnnouncementAcknowledgmentRepository {
       ),
       ...this.c.var.revisions.access.guards,
     ])
+
     const replay = batch2[0]
     const existing = batch2[1]
     const saved = replay?.results[0]
     const found = existing?.results[0]
+
     return {
       replay: saved ? toAcknowledgment(saved) : null,
       existing: found ? toAcknowledgment(found) : null,
@@ -96,7 +98,11 @@ export class AnnouncementAcknowledgmentRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
-    if (!result) throw new Error("announcement_acknowledgments_unavailable")
+
+    if (!result) {
+      throw new Error("announcement_acknowledgments_unavailable")
+    }
+
     return result.results.map(toAcknowledgment)
   }
 
@@ -110,6 +116,7 @@ export class AnnouncementAcknowledgmentRepository {
   ): Promise<AnnouncementAcknowledgment | ConflictError> {
     const head = alias(announcementRevisions, "head")
     const latest = alias(announcementRevisions, "latest")
+
     const onDisplay = batchGuard(
       this.c.env.DB,
       sql`EXISTS (SELECT 1 FROM ${announcementRevisions} ${head}
@@ -120,7 +127,9 @@ export class AnnouncementAcknowledgmentRepository {
           AND json_extract(${head.snapshotJson}, '$.published_on') <= ${input.today}
           AND json_extract(${head.snapshotJson}, '$.ends_on') >= ${input.today})`,
     )
+
     const acknowledgedAt = this.c.var.revisions.access.now.toISOString()
+
     const insert = toD1Statement(
       this.c.env.DB,
       sql`INSERT INTO ${ack} (${sql.identifier(ack.announcementId.name)}, ${sql.identifier(ack.contentRevision.name)},
@@ -128,8 +137,10 @@ export class AnnouncementAcknowledgmentRepository {
         ${sql.identifier(ack.idempotencyKey.name)}, ${sql.identifier(ack.acknowledgedAt.name)})
         VALUES (${input.id}, ${input.revision}, ${input.employeeId}, ${this.c.var.revisions.access.accountId}, ${this.c.var.revisions.access.requestId}, ${key}, ${acknowledgedAt})`,
     )
+
     try {
       await this.c.env.DB.batch([...this.c.var.revisions.access.guards, onDisplay, insert])
+
       return {
         announcement_id: input.id,
         revision: input.revision,
@@ -140,18 +151,26 @@ export class AnnouncementAcknowledgmentRepository {
       const loaded = await this.load({ ...input, key })
       const replay = loaded.replay
       const existing = loaded.existing
-      if (replay)
+
+      if (replay) {
         return replay.announcement_id === input.id &&
           replay.revision === input.revision &&
           replay.employee_id === input.employeeId
           ? replay
           : new ConflictError("idempotency_key_reused")
-      if (existing) return existing
+      }
+
+      if (existing) {
+        return existing
+      }
+
       if (
         error instanceof Error &&
         /malformed JSON|announcement_acknowledgment_rejected|constraint/i.test(error.message)
-      )
+      ) {
         return new ConflictError("announcement_changed")
+      }
+
       throw error
     }
   }

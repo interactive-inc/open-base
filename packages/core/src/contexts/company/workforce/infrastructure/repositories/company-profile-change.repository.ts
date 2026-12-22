@@ -12,11 +12,13 @@ export class CompanyProfileChangeRepository {
     append: AppendChange,
     aggregate: CompanyProfileChangeEntity,
   ): Promise<CompanyResourceWriteResult> {
-    if (!CompanyProfileChangeEntity.isValid(aggregate))
+    if (!CompanyProfileChangeEntity.isValid(aggregate)) {
       return Promise.resolve({
         kind: "invalid",
         error: new CompanyResourceValidationError("invalid_change"),
       })
+    }
+
     return append(aggregate.entry)
   }
 }

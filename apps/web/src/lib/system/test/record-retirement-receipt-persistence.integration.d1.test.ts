@@ -21,7 +21,9 @@ test("検査順序をDBで固定し、飛越し・別ページ・再送競合・
   ).withAuthorization(f.context)
   const page1 = f.pages[0]
   const page2 = f.pages[1]
-  if (page1 === undefined || page2 === undefined) throw new Error("fixture pages missing")
+  if (page1 === undefined || page2 === undefined) {
+    throw new Error("fixture pages missing")
+  }
   const firstInput = {
     id: crypto.randomUUID(),
     planId: f.plan.id,
@@ -40,7 +42,9 @@ test("検査順序をDBで固定し、飛越し・別ページ・再送競合・
     page: page1,
     previous: null,
   })
-  if (first instanceof Error) throw first
+  if (first instanceof Error) {
+    throw first
+  }
   const secondInput = {
     ...firstInput,
     id: crypto.randomUUID(),
@@ -56,7 +60,9 @@ test("検査順序をDBで固定し、飛越し・別ページ・再送競合・
     page: page2,
     previous: first,
   })
-  if (second instanceof Error) throw second
+  if (second instanceof Error) {
+    throw second
+  }
   for (const storageKeys of [
     undefined,
     [
@@ -67,18 +73,21 @@ test("検査順序をDBで固定し、飛越し・別ページ・再送競合・
       { version: 2, digest: "a".repeat(64) },
       { version: 1, digest: "a".repeat(64) },
     ],
-  ])
+  ]) {
     expect(
       await RecordRetirementVerificationReceiptEntity.create(
         { ...firstInput, storageKeys },
         { plan: f.plan, page: page1, previous: null },
       ),
     ).toBeInstanceOf(Error)
+  }
   const extraKey = await RecordRetirementVerificationReceiptEntity.create(
     { ...firstInput, storageKeys: [{ version: 1, digest: "a".repeat(64) }] },
     { plan: f.plan, page: page1, previous: null },
   )
-  if (extraKey instanceof Error) throw extraKey
+  if (extraKey instanceof Error) {
+    throw extraKey
+  }
   expect(await repository.append(extraKey)).toBeInstanceOf(Error)
   expect(await repository.append(second)).toBeInstanceOf(Error)
   expect(await repository.findLatest(f.plan.id)).toBeNull()
@@ -105,18 +114,25 @@ test("検査順序をDBで固定し、飛越し・別ページ・再送競合・
       }),
     ).toBeInstanceOf(Error)
     const canonical = CanonicalSystemJsonValue.create(changed)
-    if (canonical instanceof Error) throw canonical
+    if (canonical instanceof Error) {
+      throw canonical
+    }
     const digest = await ProposalDigestValue.create(canonical)
-    if (digest instanceof Error) throw digest
+    if (digest instanceof Error) {
+      throw digest
+    }
     const restored = await RecordRetirementVerificationReceiptEntity.restore(
       changed,
       digest.toString(),
     )
-    if (restored instanceof Error) throw restored
+    if (restored instanceof Error) {
+      throw restored
+    }
     const rejected = await repository.append(restored)
     expect(rejected).toBeInstanceOf(Error)
-    if (!(rejected instanceof Error) || !(rejected.cause instanceof Error))
+    if (!(rejected instanceof Error) || !(rejected.cause instanceof Error)) {
       throw new Error("missing rejection cause")
+    }
     expect(rejected.cause.message).toContain("record_retirement_receipt_plan_invalid")
   }
   const guarded = new RecordRetirementVerificationReceiptRepository(
@@ -146,7 +162,9 @@ test("検査順序をDBで固定し、飛越し・別ページ・再送競合・
     { ...firstInput, id: crypto.randomUUID(), auditEventId: crypto.randomUUID() },
     { plan: f.plan, page: page1, previous: null },
   )
-  if (rival instanceof Error) throw rival
+  if (rival instanceof Error) {
+    throw rival
+  }
   expect(await repository.append(first)).toBe("written")
   expect(await repository.append(rival)).toBe("conflict")
   expect(
@@ -162,13 +180,16 @@ test("検査順序をDBで固定し、飛越し・別ページ・再送競合・
   const resumed = await new RecordRetirementVerificationReceiptRepository(
     createContext(f.context.env.DB),
   ).findLatest(f.context, f.plan.id)
-  if (resumed instanceof Error || resumed === null)
+  if (resumed instanceof Error || resumed === null) {
     throw new Error("receipt not resumed", { cause: resumed })
+  }
   expect(resumed.digest).toBe(first.digest)
   expect(await completeness.verify(f.context, coverageInput)).toBeInstanceOf(Error)
   expect(await repository.append(second)).toBe("written")
   const coverage = await completeness.verify(f.context, coverageInput)
-  if (coverage instanceof Error) throw coverage
+  if (coverage instanceof Error) {
+    throw coverage
+  }
   expect(coverage.totalPages).toBe(2)
   expect(coverage.terminalReceiptId).toBe(second.id)
   expect(coverage.terminalReceiptDigest).toBe(second.digest)
@@ -182,8 +203,9 @@ test("検査順序をDBで固定し、飛越し・別ページ・再送競合・
     await completeness.verify(f.context, { ...coverageInput, planDigest: "0".repeat(64) }),
   ).toBeInstanceOf(Error)
   const terminal = await repository.findLatest(f.plan.id)
-  if (terminal instanceof Error || terminal === null)
+  if (terminal instanceof Error || terminal === null) {
     throw new Error("terminal missing", { cause: terminal })
+  }
   expect(terminal.ordinal).toBe(f.plan.totalPages)
   expect(terminal.previousReceiptDigest).toBe(first.digest)
   expect(
@@ -199,7 +221,7 @@ test("検査順序をDBで固定し、飛越し・別ページ・再送競合・
     "DELETE FROM system_record_retirement_receipts",
     "UPDATE system_record_retirement_receipts SET ordinal=9",
     "INSERT OR REPLACE INTO system_record_retirement_receipts SELECT * FROM system_record_retirement_receipts",
-  ])
+  ]) {
     expect(
       await f.db
         .prepare(sql)
@@ -209,15 +231,20 @@ test("検査順序をDBで固定し、飛越し・別ページ・再送競合・
           (cause: unknown) => cause,
         ),
     ).toBeInstanceOf(Error)
+  }
   const release = f.freeze.lift({
     at: "2026-09-14T00:00:05.000Z",
     actorAccountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
     reason: "Resume",
     auditEventId: crypto.randomUUID(),
   })
-  if (release instanceof Error) throw release
+  if (release instanceof Error) {
+    throw release
+  }
   const releaseAudit = release.audit(f.freeze)
-  if (releaseAudit instanceof Error) throw releaseAudit
+  if (releaseAudit instanceof Error) {
+    throw releaseAudit
+  }
   expect(
     await new RecordSourceFreezeRepository(createContext(f.context.env.DB)).write(
       f.context,
@@ -235,7 +262,9 @@ test("検査順序をDBで固定し、飛越し・別ページ・再送競合・
 test("停止解除後は検査結果を追加できず、過去の検査結果だけを再開根拠にしない", async () => {
   const f = await createRecordRetirementTestFixture()
   const page = f.pages[0]
-  if (page === undefined) throw new Error("fixture page missing")
+  if (page === undefined) {
+    throw new Error("fixture page missing")
+  }
   const receipt = await RecordRetirementVerificationReceiptEntity.create(
     {
       id: crypto.randomUUID(),
@@ -252,16 +281,22 @@ test("停止解除後は検査結果を追加できず、過去の検査結果�
     },
     { plan: f.plan, page, previous: null },
   )
-  if (receipt instanceof Error) throw receipt
+  if (receipt instanceof Error) {
+    throw receipt
+  }
   const released = f.freeze.lift({
     at: "2026-09-14T00:00:03.000Z",
     actorAccountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
     reason: "Resume",
     auditEventId: crypto.randomUUID(),
   })
-  if (released instanceof Error) throw released
+  if (released instanceof Error) {
+    throw released
+  }
   const audit = released.audit(f.freeze)
-  if (audit instanceof Error) throw audit
+  if (audit instanceof Error) {
+    throw audit
+  }
   expect(
     await new RecordSourceFreezeRepository(createContext(f.context.env.DB)).write(
       f.context,

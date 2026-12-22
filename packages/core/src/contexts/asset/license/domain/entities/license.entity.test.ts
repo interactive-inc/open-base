@@ -21,7 +21,9 @@ const contract = { id: crypto.randomUUID(), revision: 1, counterparty_id: crypto
 
 function saved(command: Readonly<LicenseChangeValue>) {
   const entity = LicenseEntity.change(null, command, { assigned: 0 })
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   return LicenseRepository.revisionOf(entity)
 }
 
@@ -84,7 +86,9 @@ test("終了は割当が残らず内容を変えないときだけで、終了�
     code: "invalid_license_transition",
   })
   const ended = LicenseEntity.change(previous, end, { assigned: 0 })
-  if (ended instanceof ApplicationError) throw ended
+  if (ended instanceof ApplicationError) {
+    throw ended
+  }
   expect(ended).toMatchObject({
     status: "ended",
     checksContract: false,

@@ -18,7 +18,9 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
     visibility: context.var.systemNotificationVisibility,
     read: false,
   })
-  if (visibleDeliveryIds instanceof Error) throw new SystemNotificationUnavailableError()
+  if (visibleDeliveryIds instanceof Error) {
+    throw new SystemNotificationUnavailableError()
+  }
   const systemNotificationRepository = new SystemNotificationRepository(context)
   const unreadCount = await systemNotificationRepository.countUnreadForAccount(
     accountId.data,

@@ -22,8 +22,9 @@ export async function listSystemScopedRoleBindings(
     input.resourceId.length < 1 ||
     input.resourceId.length > 255 ||
     !Number.isSafeInteger(input.at.getTime())
-  )
+  ) {
     return new Error("invalid System scoped role query")
+  }
 
   return new ListSystemScopedRoleBindingsAdapter(createContext(input.database)).list({
     resourceType: input.resourceType,

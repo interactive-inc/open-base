@@ -177,7 +177,9 @@ export function contextOf(
 /** 下書きの版を作る。作れなければ例外にする。 */
 export function draftSnapshot(command: Readonly<ExpenseChangeValue> = draftOf()): ExpenseSnapshot {
   const entity = ExpenseEntity.change(null, command, contextOf(command))
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   return entity.toSnapshot()
 }
 

@@ -44,9 +44,12 @@ export class SystemIdentityTokenVerifier {
         audience: input.audience,
         currentDate: input.now,
       })
+
       const audiences =
         typeof verified.payload.aud === "string" ? [verified.payload.aud] : verified.payload.aud
+
       const excludedAudience = this.props.excludedAudience
+
       if (
         excludedAudience !== undefined &&
         excludedAudience.length > 0 &&
@@ -54,6 +57,7 @@ export class SystemIdentityTokenVerifier {
       ) {
         return { reason: "invalid_token" }
       }
+
       const claims = claimsSchema.safeParse(verified.payload)
 
       return claims.success ? claims.data : { reason: "invalid_token" }

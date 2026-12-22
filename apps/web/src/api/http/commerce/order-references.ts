@@ -17,7 +17,11 @@ export class CommerceOrderReferences implements OrderReferences {
 
   async readQuotation(id: string, revision: number) {
     const quotation = await new ReadSubmittedQuotation(this.c).execute({ id, revision })
-    if (!quotation) return null
+
+    if (!quotation) {
+      return null
+    }
+
     return {
       payload: quotation.payload,
       submittedBy: quotation.submittedBy,

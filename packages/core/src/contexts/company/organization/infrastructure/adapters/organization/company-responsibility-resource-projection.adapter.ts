@@ -51,11 +51,14 @@ export class CompanyResponsibilityResourceProjectionAdapter {
   ): Promise<PreparedCompanyResponsibilities | Error> {
     const responsibilities: OrgResponsibilityPeriod[] = []
     const bindings: D1PreparedStatement[] = []
+
     for (const resource of change.resources.filter(
       (resource) => resource.type === "responsibility-assignment",
     )) {
-      if (resource.organizationId !== COMPANY_DEFAULT_ORGANIZATION_ID)
+      if (resource.organizationId !== COMPANY_DEFAULT_ORGANIZATION_ID) {
         return new CompanyResourceValidationError("invalid_resource")
+      }
+
       const rows = await this.c.env.DB.batch([
         toD1Statement(
           this.c.env.DB,
@@ -70,8 +73,11 @@ export class CompanyResponsibilityResourceProjectionAdapter {
           ORDER BY period.period_id`,
         ),
       ])
-      if (rows.length !== 2 || rows.some((row) => !row.success))
+
+      if (rows.length !== 2 || rows.some((row) => !row.success)) {
         return new Error("failed to read responsibility projection snapshot")
+      }
+
       const binding = z
         .object({
           organization_id: z.string(),
@@ -85,10 +91,17 @@ export class CompanyResponsibilityResourceProjectionAdapter {
         })
         .nullable()
         .safeParse(rows[0]?.results[0] ?? null)
+
       const periods = z.array(periodRow).safeParse(rows[1]?.results)
-      if (!binding.success || !periods.success)
+
+      if (!binding.success || !periods.success) {
         return new CompanyResourceValidationError("invalid_resource")
-      if (binding.data === null) continue
+      }
+
+      if (binding.data === null) {
+        continue
+      }
+
       const source = {
         employeeId: restoreOpaqueWorkforceId("employee", binding.data.employee_id),
         employmentId: restoreOpaqueWorkforceId("employment", binding.data.employment_id),
@@ -102,20 +115,31 @@ export class CompanyResponsibilityResourceProjectionAdapter {
         responsibilityId: binding.data.responsibility_id,
         authorityScopeId: binding.data.authority_scope_id,
       }
+
       const history = await new CompanyResponsibilityResourceHistoryAdapter(this.c).read(resource)
-      if (history instanceof Error) return history
+
+      if (history instanceof Error) {
+        return history
+      }
+
       const timeline = CompanyResponsibilityResourceTimelineValue.create(
         [...history, resource],
         source,
       )
-      if (timeline instanceof Error) return timeline
+
+      if (timeline instanceof Error) {
+        return timeline
+      }
+
       if (
         binding.data !== null &&
         (binding.data.organization_id !== resource.organizationId ||
           binding.data.employee_id !== source.employeeId ||
           binding.data.resource_revision !== resource.revision - 1)
-      )
+      ) {
         return new CompanyResourceValidationError("invalid_revision")
+      }
+
       if (
         periods.data.some(
           (period) =>
@@ -125,15 +149,19 @@ export class CompanyResponsibilityResourceProjectionAdapter {
             period.organization_unit_id !== source.organizationUnitId ||
             period.responsibility_type !== source.responsibilityType,
         )
-      )
+      ) {
         return new CompanyResourceValidationError("invalid_revision")
+      }
+
       const current = new Map(
         periods.data.map((period) => [period.period_id, this.toPeriod(period)]),
       )
+
       const target = new Map<
         WorkforcePeriodId,
         { period: OrgResponsibilityPeriod; sourceRevision: number }
       >()
+
       for (const segment of timeline.segments) {
         const matching = [...current.values()]
           .filter(
@@ -145,8 +173,10 @@ export class CompanyResponsibilityResourceProjectionAdapter {
               period.responsibilityType === segment.responsibilityType,
           )
           .toSorted((left, right) => Number(left.isVoid) - Number(right.isVoid))
+
         const periodId = matching[0]?.periodId ?? (await this.periodId(resource.id, segment))
         const previous = current.get(periodId)
+
         target.set(periodId, {
           sourceRevision: segment.resourceRevision,
           period: {
@@ -164,12 +194,15 @@ export class CompanyResponsibilityResourceProjectionAdapter {
           },
         })
       }
+
       const final = new Map<
         WorkforcePeriodId,
         { period: OrgResponsibilityPeriod; sourceRevision: number }
       >()
+
       for (const previous of current.values()) {
         const next = target.get(previous.periodId)
+
         if (!previous.isVoid && (next === undefined || !this.samePeriod(previous, next.period))) {
           const voided = {
             ...previous,
@@ -178,27 +211,37 @@ export class CompanyResponsibilityResourceProjectionAdapter {
             recordedByActionId: operationId,
             recordedAt: change.recordedAt,
           }
+
           responsibilities.push(voided)
           final.set(previous.periodId, { period: voided, sourceRevision: resource.revision })
-        } else
+        } else {
           final.set(previous.periodId, {
             period: previous,
             sourceRevision: next?.sourceRevision ?? resource.revision,
           })
+        }
       }
+
       for (const next of target.values()) {
         const previous = final.get(next.period.periodId)?.period
-        if (previous !== undefined && this.samePeriod(previous, next.period)) continue
+
+        if (previous !== undefined && this.samePeriod(previous, next.period)) {
+          continue
+        }
+
         const period = { ...next.period, revision: (previous?.revision ?? 0) + 1 }
+
         responsibilities.push(period)
         final.set(period.periodId, { period, sourceRevision: next.sourceRevision })
       }
+
       bindings.push(
         toD1Statement(
           this.c.env.DB,
           sql`UPDATE company_responsibility_resource_bindings SET resource_revision = ${resource.revision}, recorded_at = ${change.recordedAt} WHERE resource_id = ${resource.id}`,
         ),
       )
+
       for (const entry of final.values()) {
         bindings.push(
           toD1Statement(
@@ -209,6 +252,7 @@ export class CompanyResponsibilityResourceProjectionAdapter {
         )
       }
     }
+
     return { responsibilities, bindings }
   }
 
@@ -234,10 +278,13 @@ export class CompanyResponsibilityResourceProjectionAdapter {
         segment.responsibilityType,
       ]),
     )
+
     const digest = await crypto.subtle.digest("SHA-256", fingerprint)
+
     const hex = Array.from(new Uint8Array(digest), (byte) =>
       byte.toString(16).padStart(2, "0"),
     ).join("")
+
     return restoreOpaqueWorkforceId(
       "period",
       companyId.generateCompanyId("responsibility-resource-period", hex),

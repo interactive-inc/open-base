@@ -52,18 +52,31 @@ export class RecordShareholderLink {
     const loaded = await this.deps.linksRepository.load(props.shareholder_id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.shareholder_id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
-    if (!(await this.deps.shareholdersRepository.readLatest(props.shareholder_id)))
+    }
+
+    if (!(await this.deps.shareholdersRepository.readLatest(props.shareholder_id))) {
       return new NotFoundError("shareholder_not_found")
+    }
+
     const link = ShareholderLinkEntity.change(latest, omitKeys(props, ["key"]), {
       decidedByHuman: this.deps.decidedByHuman,
     })
-    if (link instanceof ApplicationError) return link
+
+    if (link instanceof ApplicationError) {
+      return link
+    }
+
     const references = props.subject === null ? [] : await this.deps.checkSubject(props.subject)
-    if (references instanceof ApplicationError) return references
+
+    if (references instanceof ApplicationError) {
+      return references
+    }
+
     return this.deps.linksRepository.save(link, props.key, references)
   }
 }

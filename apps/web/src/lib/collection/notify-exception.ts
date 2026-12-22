@@ -9,5 +9,7 @@ export async function notifyException(env: Bindings, message: Record<string, unk
       signal: AbortSignal.timeout(5000),
     }),
   )
-  if (!response?.ok) throw new Error("Exception notification unavailable")
+  if (!response?.ok) {
+    throw new Error("Exception notification unavailable")
+  }
 }

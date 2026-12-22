@@ -13,20 +13,35 @@ export class CompanyDecisionHumanAccountsAdapter {
     accountIds: ReadonlyArray<string>,
     resolvedAt: Date,
   ): Promise<ReadonlySet<string> | Error> {
-    if (!Number.isFinite(resolvedAt.getTime()))
+    if (!Number.isFinite(resolvedAt.getTime())) {
       return new Error("Company decision clock is invalid")
+    }
+
     const parsedAccountIds = zAccountId.array().safeParse(accountIds)
-    if (!parsedAccountIds.success) return parsedAccountIds.error
+
+    if (!parsedAccountIds.success) {
+      return parsedAccountIds.error
+    }
+
     const accounts = await new OpenAccountDirectory(this.c).findMany(parsedAccountIds.data)
-    if (accounts instanceof Error) return accounts
+
+    if (accounts instanceof Error) {
+      return accounts
+    }
+
     const active = accounts.filter(
       (account) =>
         account.status === "active" && account.closedAt === null && account.createdAt <= resolvedAt,
     )
+
     const principals = await new OpenPrincipalDirectory(this.c).findMany({
       accountIds: active.map((account) => account.id),
     })
-    if (principals instanceof Error) return principals
+
+    if (principals instanceof Error) {
+      return principals
+    }
+
     return new Set(
       principals
         .filter((principal) => principal.kind === "human" && principal.createdAt <= resolvedAt)

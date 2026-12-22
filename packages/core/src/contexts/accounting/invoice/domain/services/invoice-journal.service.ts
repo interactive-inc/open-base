@@ -35,17 +35,21 @@ export class InvoiceJournal {
     const revenue = returning ? "debit" : "credit"
     const receivable = returning ? "credit" : "debit"
     const exclusive = entity.priceBasis === "exclusive"
+
     const groups = result.groups.flatMap((group) => {
       const amount = exclusive ? group.consideration_minor : group.total_minor
       const first = entity.lines[group.lines[0] ?? -1]
+
       return amount > 0 && first
         ? [line(revenue, accounts.revenue, amount, "amount", first.tax)]
         : []
     })
+
     const tax =
       exclusive && result.tax_minor > 0
         ? [line(revenue, accounts.tax, result.tax_minor, "tax", null)]
         : []
+
     return {
       id,
       expected_revision: 0,

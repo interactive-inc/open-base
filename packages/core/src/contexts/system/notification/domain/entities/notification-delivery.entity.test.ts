@@ -18,7 +18,9 @@ describe("NotificationDeliveryEntity", () => {
     const delivery = NotificationDeliveryEntity.create({ ...validProps, deliveredAt })
 
     expect(delivery).toBeInstanceOf(NotificationDeliveryEntity)
-    if (!(delivery instanceof NotificationDeliveryEntity)) return
+    if (!(delivery instanceof NotificationDeliveryEntity)) {
+      return
+    }
 
     expect(delivery).toMatchObject({
       id: testLiteralId("delivery-1"),
@@ -40,12 +42,16 @@ describe("NotificationDeliveryEntity", () => {
   test("既読化は単調かつ冪等で、元のdeliveryを変更しない", () => {
     const delivery = NotificationDeliveryEntity.create(validProps)
     expect(delivery).toBeInstanceOf(NotificationDeliveryEntity)
-    if (!(delivery instanceof NotificationDeliveryEntity)) return
+    if (!(delivery instanceof NotificationDeliveryEntity)) {
+      return
+    }
 
     const readAt = new Date("2026-08-11T00:01:00.000Z")
     const read = delivery.markRead(readAt)
     expect(read).toBeInstanceOf(NotificationDeliveryEntity)
-    if (!(read instanceof NotificationDeliveryEntity)) return
+    if (!(read instanceof NotificationDeliveryEntity)) {
+      return
+    }
 
     expect(delivery.isRead).toBe(false)
     expect(read.isRead).toBe(true)
@@ -62,7 +68,9 @@ describe("NotificationDeliveryEntity", () => {
   test("配信前の既読を拒否する", () => {
     const delivery = NotificationDeliveryEntity.create(validProps)
     expect(delivery).toBeInstanceOf(NotificationDeliveryEntity)
-    if (!(delivery instanceof NotificationDeliveryEntity)) return
+    if (!(delivery instanceof NotificationDeliveryEntity)) {
+      return
+    }
 
     const result = delivery.markRead(new Date("2026-08-10T23:59:59.999Z"))
 
@@ -75,12 +83,16 @@ describe("NotificationDeliveryEntity", () => {
   test("破棄の記録を保ち、破棄後の既読を拒否する", () => {
     const delivery = NotificationDeliveryEntity.create(validProps)
     expect(delivery).toBeInstanceOf(NotificationDeliveryEntity)
-    if (!(delivery instanceof NotificationDeliveryEntity)) return
+    if (!(delivery instanceof NotificationDeliveryEntity)) {
+      return
+    }
 
     const dismissedAt = new Date("2026-08-11T00:02:00.000Z")
     const dismissed = delivery.dismiss(dismissedAt)
     expect(dismissed).toBeInstanceOf(NotificationDeliveryEntity)
-    if (!(dismissed instanceof NotificationDeliveryEntity)) return
+    if (!(dismissed instanceof NotificationDeliveryEntity)) {
+      return
+    }
 
     expect(delivery.isDismissed).toBe(false)
     expect(dismissed.isDismissed).toBe(true)
@@ -121,7 +133,9 @@ describe("NotificationDeliveryEntity", () => {
   test("不正な既読時刻を例外にせずfail closedで拒否する", () => {
     const delivery = NotificationDeliveryEntity.create(validProps)
     expect(delivery).toBeInstanceOf(NotificationDeliveryEntity)
-    if (!(delivery instanceof NotificationDeliveryEntity)) return
+    if (!(delivery instanceof NotificationDeliveryEntity)) {
+      return
+    }
 
     const result = delivery.markRead(new Date(Number.NaN))
 

@@ -47,12 +47,21 @@ export class VerifySystemTotpFactor {
 
   async execute(props: Props): Promise<SystemTotpFactorVerification | Error> {
     const now = this.c.var.now()
-    if (!Number.isSafeInteger(now.getTime())) return new Error("System clock is invalid")
+
+    if (!Number.isSafeInteger(now.getTime())) {
+      return new Error("System clock is invalid")
+    }
 
     const credential = await this.deps.systemTotpCredentialRepository.find(props.accountId)
-    if (credential instanceof Error) return credential
-    if (credential === null || !credential.isActive)
+
+    if (credential instanceof Error) {
+      return credential
+    }
+
+    if (credential === null || !credential.isActive) {
       return Object.freeze({ kind: "not_enabled" as const })
+    }
+
     if (props.code === null) {
       return Object.freeze({ kind: "rejected" as const, reason: "code_required" as const })
     }
@@ -61,6 +70,7 @@ export class VerifySystemTotpFactor {
       accountId: props.accountId,
       now: now.getTime(),
     })
+
     if (gate.limited) {
       return Object.freeze({ kind: "rejected" as const, reason: "rate_limited" as const })
     }
@@ -71,7 +81,11 @@ export class VerifySystemTotpFactor {
       keyMaterial: props.keyMaterial,
       now,
     })
-    if (matched instanceof Error) return matched
+
+    if (matched instanceof Error) {
+      return matched
+    }
+
     if (matched === null) {
       return Object.freeze({ kind: "rejected" as const, reason: "invalid_code" as const })
     }
@@ -80,10 +94,14 @@ export class VerifySystemTotpFactor {
       { kind: "update", previous: credential, credential: matched.credential },
       [],
     )
+
     if (written instanceof ConflictError) {
       return Object.freeze({ kind: "rejected" as const, reason: "invalid_code" as const })
     }
-    if (written instanceof Error) return written
+
+    if (written instanceof Error) {
+      return written
+    }
 
     await this.deps.rateLimit.resetSecondFactor({ accountId: props.accountId })
 

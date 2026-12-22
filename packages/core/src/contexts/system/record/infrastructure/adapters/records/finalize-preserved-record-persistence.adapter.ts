@@ -54,7 +54,11 @@ export class FinalizePreservedRecordPersistenceAdapter {
     command: Command,
   ): Promise<PreservedRecordEntity | null | Error> {
     const proposal = await RecordPreservationProposalValue.create(command)
-    if (proposal instanceof Error) return proposal
+
+    if (proposal instanceof Error) {
+      return proposal
+    }
+
     return this.findExecuted(options, proposal)
   }
 
@@ -66,13 +70,19 @@ export class FinalizePreservedRecordPersistenceAdapter {
       options.authorization.operationKey !== "system.record.preserve" ||
       options.authorization.grantedToAccountId !== proposal.actorAccountId ||
       options.authorization.proposalDigest !== proposal.digest.toString()
-    )
+    ) {
       return new Error("record replay authorization does not match")
+    }
+
     const existing = await new PreservedRecordRepository(this.c).findMatchingProposal(
       options,
       proposal,
     )
-    if (existing === null || existing instanceof Error) return existing
+
+    if (existing === null || existing instanceof Error) {
+      return existing
+    }
+
     try {
       const batches = await this.c.env.DB.batch([
         ...options.assertions,
@@ -88,11 +98,14 @@ export class FinalizePreservedRecordPersistenceAdapter {
         ) THEN 1 ELSE json_extract('', '$') END`,
         ),
       ])
+
       if (
         batches.length !== options.assertions.length + 1 ||
         batches.some((batch) => !batch.success)
-      )
+      ) {
         return new Error("record replay execution proof failed")
+      }
+
       return existing
     } catch (cause) {
       return new Error("record replay execution proof failed", { cause })
@@ -101,10 +114,15 @@ export class FinalizePreservedRecordPersistenceAdapter {
 
   async authorize(options: OperationOptions): Promise<void | Error> {
     try {
-      if (options.assertions.length === 0) return new Error("record authorization is required")
+      if (options.assertions.length === 0) {
+        return new Error("record authorization is required")
+      }
+
       const batch = await this.c.env.DB.batch([...options.assertions])
-      if (batch.length !== options.assertions.length || batch.some((result) => !result.success))
+
+      if (batch.length !== options.assertions.length || batch.some((result) => !result.success)) {
         return new Error("record authorization failed")
+      }
     } catch (cause) {
       return new Error("record authorization failed", { cause })
     }
@@ -132,15 +150,22 @@ export class FinalizePreservedRecordPersistenceAdapter {
   /** 承認済み内容の保全と実行許可の消費を一つのtransactionで確定する。 */
   async executeAuthorized(options: OperationOptions, input: WriteInput): Promise<true | Error> {
     const record = preservedRecordFields(input.command.record)
+
     if (
       options.assertions.length === 0 ||
       options.executionGuards.length === 0 ||
       options.authorization.operationKey !== "system.record.preserve" ||
       options.authorization.grantedToAccountId !== record.actorAccountId
-    )
+    ) {
       return new Error("record execution authorization does not match")
+    }
+
     const proposal = await RecordPreservationProposalValue.create(input.command)
-    if (proposal instanceof Error) return proposal
+
+    if (proposal instanceof Error) {
+      return proposal
+    }
+
     return new OpenAuthorizedExecution(this.c).execute({
       authorization: options.authorization,
       proposalDigest: proposal.digest.toString(),

@@ -12,14 +12,18 @@ const UNREADABLE = Symbol("unreadable")
 function valueAt(body: unknown, path: string): unknown {
   let current: unknown = body
   for (const key of path.split(".")) {
-    if (current === null || typeof current !== "object" || Array.isArray(current)) return undefined
+    if (current === null || typeof current !== "object" || Array.isArray(current)) {
+      return undefined
+    }
     current = (current as Record<string, unknown>)[key]
   }
   return current
 }
 
 function matches(variant: OperationRiskVariant, body: unknown): boolean | typeof UNREADABLE {
-  if (body === null || typeof body !== "object") return UNREADABLE
+  if (body === null || typeof body !== "object") {
+    return UNREADABLE
+  }
   return Object.entries(variant.match).every(([path, allowed]) => {
     const value = valueAt(body, path)
     return typeof value === "string" && allowed.includes(value)
@@ -40,8 +44,12 @@ export function resolveOperationRisk(
   let decision = entry.decision === true
   for (const variant of entry.variants ?? []) {
     const matched = matches(variant, body)
-    if (matched === false) continue
-    if (RISK_LEVELS.indexOf(variant.level) > RISK_LEVELS.indexOf(level)) level = variant.level
+    if (matched === false) {
+      continue
+    }
+    if (RISK_LEVELS.indexOf(variant.level) > RISK_LEVELS.indexOf(level)) {
+      level = variant.level
+    }
     approval ||= variant.approval === true
     decision ||= variant.decision === true
   }

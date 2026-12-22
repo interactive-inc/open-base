@@ -17,7 +17,9 @@ describe("ReconciliationRunEntity", () => {
       ],
     })
     expect(run).toBeInstanceOf(ReconciliationRunEntity)
-    if (!(run instanceof ReconciliationRunEntity)) return
+    if (!(run instanceof ReconciliationRunEntity)) {
+      return
+    }
 
     expect(run.status).toBe("mismatched")
     expect(run.items.map((item) => item.status)).toEqual([

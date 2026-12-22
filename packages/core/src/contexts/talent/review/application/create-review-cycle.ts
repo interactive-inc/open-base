@@ -35,7 +35,11 @@ export class CreateReviewCycle {
   ) {}
   async execute(props: Props) {
     const access = await this.deps.reviewAccessAdapter.prepare(this.deps.session, "review:manage")
-    if (access instanceof ApplicationError) return access
+
+    if (access instanceof ApplicationError) {
+      return access
+    }
+
     const cycle = ReviewCycleEntity.create({
       id: props.id,
       name: props.name,
@@ -47,12 +51,20 @@ export class CreateReviewCycle {
       created_by_account_id: this.deps.session.actor.accountId,
       created_at: this.deps.session.now().toISOString(),
     })
-    if (cycle instanceof ApplicationError) return cycle
+
+    if (cycle instanceof ApplicationError) {
+      return cycle
+    }
+
     const procedures = this.deps.reviewWorkflowAdapter.prepareCycle(this.deps.session, cycle, {
       goals: props.goal_workflow,
       evaluation: props.evaluation_workflow,
     })
-    if (procedures instanceof ApplicationError) return procedures
+
+    if (procedures instanceof ApplicationError) {
+      return procedures
+    }
+
     return this.deps.reviewCycleRepository.save(
       this.deps.session.actor.accountId,
       cycle,

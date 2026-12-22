@@ -17,7 +17,9 @@ const json = () =>
 export default factory.createHandlers(json(), async (c) => {
   const query = c.req.valid("json")
 
-  if (query.help) return c.text(help)
+  if (query.help) {
+    return c.text(help)
+  }
 
   const client = await createClient()
 

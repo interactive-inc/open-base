@@ -8,7 +8,9 @@ const rejection = {
 export function isAuthorizationRejected(kind: keyof typeof rejection, cause: unknown) {
   const visited = new Set<Error>()
   for (let error = cause; error instanceof Error && !visited.has(error); error = error.cause) {
-    if (rejection[kind].test(error.message)) return true
+    if (rejection[kind].test(error.message)) {
+      return true
+    }
     visited.add(error)
   }
   return false

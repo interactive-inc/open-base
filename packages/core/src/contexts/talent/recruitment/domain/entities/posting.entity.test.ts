@@ -19,7 +19,9 @@ const revised = {
 
 test("求人は選考に関わる人が開き、変える人は前後の版で選考に関わる人でなければならない", () => {
   const opened = PostingEntity.change(null, posting, selector)
-  if (opened instanceof ApplicationError) throw opened
+  if (opened instanceof ApplicationError) {
+    throw opened
+  }
   expect(PostingEntity.change(null, posting, crypto.randomUUID())).toMatchObject({
     constructor: ForbiddenError,
     code: "recruitment_selector_required",
@@ -42,7 +44,9 @@ test("求人は選考に関わる人が開き、変える人は前後の版で�
 
 test("締切と再開は内容を変えず、締め切った求人は訂正だけを受け付ける", () => {
   const opened = PostingEntity.change(null, posting, selector)
-  if (opened instanceof ApplicationError) throw opened
+  if (opened instanceof ApplicationError) {
+    throw opened
+  }
   const closed = PostingEntity.change(
     toPostingRecord(opened),
     {
@@ -54,7 +58,9 @@ test("締切と再開は内容を変えず、締め切った求人は訂正だ�
     },
     selector,
   )
-  if (closed instanceof ApplicationError) throw closed
+  if (closed instanceof ApplicationError) {
+    throw closed
+  }
   expect(
     PostingEntity.change(toPostingRecord(closed), { ...revised, expected_revision: 2 }, selector),
   ).toMatchObject({ constructor: ConflictError, code: "invalid_recruitment_posting_transition" })
@@ -100,17 +106,19 @@ test("短時間か有期の求人だけが追加の明示事項を持ち、段�
       },
       true,
     ],
-  ] as const)
+  ] as const) {
     expect(PostingChangeValue.schema.safeParse({ ...posting, conditions: value }).success).toBe(
       valid,
     )
+  }
   for (const invalid of [
     { stages: ["A", "A"] },
     { selectors: [selector, selector] },
     { selectors: [] },
     { status: "closed" },
-  ])
+  ]) {
     expect(PostingChangeValue.schema.safeParse({ ...posting, ...invalid }).success).toBe(false)
+  }
 })
 
 function toPostingRecord(value: PostingEntity) {

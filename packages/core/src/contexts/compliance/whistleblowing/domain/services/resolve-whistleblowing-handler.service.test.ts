@@ -14,7 +14,9 @@ const handler = { human: true, machine: false, activeEmployee: true, designation
 
 test("受諾した指定を持つ在籍の人の本人だけを担当者とし、受け持つ種類を返す", () => {
   const grant = resolveWhistleblowingHandlerService.resolveWhistleblowingHandler(handler)
-  if (grant instanceof ForbiddenError) throw grant
+  if (grant instanceof ForbiddenError) {
+    throw grant
+  }
   expect([...grant.kinds]).toEqual(["public_interest", "power_harassment"])
   expect(grant.designationIds).toEqual([effective.id])
 })

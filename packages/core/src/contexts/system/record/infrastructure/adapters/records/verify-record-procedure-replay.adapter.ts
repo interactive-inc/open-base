@@ -11,12 +11,20 @@ export class VerifyRecordProcedureReplayAdapter {
   }
 
   async execute(props: Props): Promise<true | Error> {
-    if (props.assertions.length === 0)
+    if (props.assertions.length === 0) {
       return new Error("record procedure replay requires current assertions")
+    }
+
     try {
       const verified = await this.c.env.DB.batch([...props.assertions])
-      if (verified.length !== props.assertions.length || verified.some((result) => !result.success))
+
+      if (
+        verified.length !== props.assertions.length ||
+        verified.some((result) => !result.success)
+      ) {
         return new Error("record procedure replay assertions failed")
+      }
+
       return true
     } catch (cause) {
       return new Error("record procedure replay assertions failed", { cause })

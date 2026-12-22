@@ -80,17 +80,23 @@ export class InvoiceReceivableAdapter {
         ${query.overdue_on === undefined ? sql`` : sql`AND due_on < ${query.overdue_on} AND total_minor - returned_minor - allocated_minor > 0`}
       ORDER BY due_on, number LIMIT ${query.limit} OFFSET ${query.offset}`,
     )
+
     const result = (
       await this.c.env.DB.batch<Omit<ReceivableRow, "outstanding_minor">>([
         statement,
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
-    if (!result) throw new Error("invoice_receivable_read_unavailable")
+
+    if (!result) {
+      throw new Error("invoice_receivable_read_unavailable")
+    }
+
     await this.c.var.revisions.access.disclose(
       "invoice",
       result.results.map((row) => ({ id: row.invoice_id, revision: row.revision })),
     )
+
     return result.results.map(
       (row): ReceivableRow => ({
         ...row,
@@ -107,7 +113,10 @@ export class InvoiceReceivableAdapter {
     ids: readonly string[],
     excludingPaymentId: string,
   ): Promise<InvoiceReceivableTarget[]> {
-    if (ids.length === 0) return []
+    if (ids.length === 0) {
+      return []
+    }
+
     const statement = toD1Statement(
       this.c.env.DB,
       sql`SELECT current.record_id AS id,
@@ -121,13 +130,18 @@ export class InvoiceReceivableAdapter {
         WHERE current.record_id IN (SELECT value FROM json_each(${JSON.stringify([...new Set(ids)])}))
           AND current.revision = ${latestOf(sql`current.record_id`)}`,
     )
+
     const result = (
       await this.c.env.DB.batch<InvoiceReceivableTarget>([
         statement,
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
-    if (!result) throw new Error("invoice_receivable_read_unavailable")
+
+    if (!result) {
+      throw new Error("invoice_receivable_read_unavailable")
+    }
+
     return result.results
   }
 }

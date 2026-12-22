@@ -69,6 +69,7 @@ export class ArticleEntity {
 
   private static fromVersion(fields: ArticleSnapshot) {
     const version = articleSnapshotSchema.parse(fields)
+
     return new ArticleEntity({
       id: version.id,
       baseRevision: version.expected_revision,
@@ -96,6 +97,7 @@ export class ArticleEntity {
     const action = parsed.action
     const content = parsed.content
     const reason = parsed.reason
+
     if (
       previous
         ? previous.id !== id ||
@@ -107,26 +109,37 @@ export class ArticleEntity {
               ArticleEntity.isDecision(previous.content) ||
               ArticleEntity.isDecision(content)))
         : expected_revision !== 0
-    )
+    ) {
       return null
+    }
+
     if (
       reason === undefined &&
       (ArticleEntity.isDecision(previous?.content) || ArticleEntity.isDecision(content))
-    )
+    ) {
       return null
+    }
+
     const change = { id, expected_revision, action, reason, editor_id: employeeId }
+
     if (action === "draft" && content) {
-      if ((previous && previous.owner_id !== employeeId) || content.readers.includes(employeeId))
+      if ((previous && previous.owner_id !== employeeId) || content.readers.includes(employeeId)) {
         return null
+      }
+
       // 決定の記録は、下書きを足しても別の種類に変えない。
-      if (ArticleEntity.isDecision(previous?.content) && !ArticleEntity.isDecision(content))
+      if (ArticleEntity.isDecision(previous?.content) && !ArticleEntity.isDecision(content)) {
         return null
+      }
+
       if (
         previous?.content.sources.some(
           (prior) => !content.sources.some((source) => source.id === prior.id),
         )
-      )
+      ) {
         return null
+      }
+
       return ArticleEntity.fromVersion({
         ...change,
         owner_id: employeeId,
@@ -137,15 +150,21 @@ export class ArticleEntity {
         reviewer_id: null,
       })
     }
-    if (!previous) return null
+
+    if (!previous) {
+      return null
+    }
+
     if (action === "verify" || action === "dispute") {
       if (
         !canVerify ||
         previous.owner_id === employeeId ||
         !previous.content.readers.includes(employeeId) ||
         previous.status !== "published"
-      )
+      ) {
         return null
+      }
+
       return ArticleEntity.fromVersion({
         ...previous,
         ...change,
@@ -153,10 +172,19 @@ export class ArticleEntity {
         reviewer_id: employeeId,
       })
     }
-    if (employeeId !== previous.owner_id) return null
-    if (action === "withdraw")
+
+    if (employeeId !== previous.owner_id) {
+      return null
+    }
+
+    if (action === "withdraw") {
       return ArticleEntity.fromVersion({ ...previous, ...change, status: "withdrawn" })
-    if (action !== "publish" || previous.status !== "draft") return null
+    }
+
+    if (action !== "publish" || previous.status !== "draft") {
+      return null
+    }
+
     return ArticleEntity.fromVersion({ ...previous, ...change, status: "published" })
   }
 }

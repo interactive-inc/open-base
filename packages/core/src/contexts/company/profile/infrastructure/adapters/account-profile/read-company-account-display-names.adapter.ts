@@ -20,8 +20,12 @@ export class ReadCompanyAccountDisplayNamesAdapter {
   async readCompanyAccountDisplayNames(
     query: DisplayNameQuery,
   ): Promise<ReadonlyMap<string, string>> {
-    if (query.accountIds.length === 0 || query.organizationIds.length === 0) return new Map()
+    if (query.accountIds.length === 0 || query.organizationIds.length === 0) {
+      return new Map()
+    }
+
     const database = this.c.var.database
+
     const names = await database
       .select({
         accountId: companyAccountProfiles.accountId,
@@ -49,13 +53,17 @@ export class ReadCompanyAccountDisplayNamesAdapter {
         ),
       )
       .orderBy(asc(companyAccountProfiles.organizationId), asc(companyAccountProfiles.accountId))
+
     const result = new Map<string, string>()
+
     for (const name of z
       .array(z.object({ accountId: z.string().min(1), displayName: z.string().min(1).nullable() }))
       .parse(names)) {
-      if (name.displayName !== null && !result.has(name.accountId))
+      if (name.displayName !== null && !result.has(name.accountId)) {
         result.set(name.accountId, name.displayName)
+      }
     }
+
     return result
   }
 }

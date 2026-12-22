@@ -51,12 +51,14 @@ export class NotificationDeliveryEntity {
     if (!parsed.success) {
       return new InvalidNotificationDeliveryError("invalid_shape", parsed.error)
     }
+
     if (
       parsed.data.readAt !== null &&
       parsed.data.readAt.getTime() < parsed.data.deliveredAt.getTime()
     ) {
       return new InvalidNotificationDeliveryError("read_before_delivery")
     }
+
     if (
       parsed.data.dismissedAt !== null &&
       parsed.data.dismissedAt.getTime() < parsed.data.deliveredAt.getTime()
@@ -98,7 +100,9 @@ export class NotificationDeliveryEntity {
 
     const atEpochMilliseconds = parsedAt.data.getTime()
 
-    if (this.isDismissed) return new InvalidNotificationDeliveryError("dismissed")
+    if (this.isDismissed) {
+      return new InvalidNotificationDeliveryError("dismissed")
+    }
 
     if (
       this.#readAtEpochMilliseconds !== null &&
@@ -106,19 +110,29 @@ export class NotificationDeliveryEntity {
     ) {
       return new InvalidNotificationDeliveryError("transition_before_last_update")
     }
-    if (this.#readAtEpochMilliseconds !== null) return this
+
+    if (this.#readAtEpochMilliseconds !== null) {
+      return this
+    }
 
     return NotificationDeliveryEntity.create({ ...this.toProps(), readAt: parsedAt.data })
   }
 
   dismiss(at: unknown): NotificationDeliveryEntity | InvalidNotificationDeliveryError {
     const parsedAt = z.date().safeParse(at)
-    if (!parsedAt.success)
+
+    if (!parsedAt.success) {
       return new InvalidNotificationDeliveryError("invalid_shape", parsedAt.error)
-    if (this.isDismissed) return this
+    }
+
+    if (this.isDismissed) {
+      return this
+    }
+
     if (parsedAt.data.getTime() < this.#deliveredAtEpochMilliseconds) {
       return new InvalidNotificationDeliveryError("dismiss_before_delivery")
     }
+
     return NotificationDeliveryEntity.create({ ...this.toProps(), dismissedAt: parsedAt.data })
   }
 

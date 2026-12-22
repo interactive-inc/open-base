@@ -34,39 +34,57 @@ export class CompanyEmploymentStartCorrectionValue {
       recordedAt: number
     }>,
   ): CompanyEmploymentStartCorrectionValue | CompanyResourceValidationError {
-    if (!CalendarDateValue.isValid(input.startsOn) || !Number.isSafeInteger(input.correctsRevision))
+    if (
+      !CalendarDateValue.isValid(input.startsOn) ||
+      !Number.isSafeInteger(input.correctsRevision)
+    ) {
       return new CompanyResourceValidationError("invalid_period")
+    }
+
     const timeline = CompanyEmploymentResourceTimelineValue.create(input.history)
-    if (timeline instanceof Error) return timeline
+
+    if (timeline instanceof Error) {
+      return timeline
+    }
+
     const firstPeriod = timeline.periods[0]
+
     if (
       firstPeriod === undefined ||
       timeline.startsOn === input.startsOn ||
       (firstPeriod.endsOn !== null && input.startsOn >= firstPeriod.endsOn) ||
       (timeline.endsOn !== null && input.startsOn >= timeline.endsOn)
-    )
+    ) {
       return new CompanyResourceValidationError("invalid_period")
+    }
 
     const target = CompanyEmploymentStartCorrectionTargetValue.create(input.history)
+
     if (
       target instanceof Error ||
       target.correctsRevision !== input.correctsRevision ||
       target.startsOn !== timeline.startsOn
-    )
+    ) {
       return new CompanyResourceValidationError("invalid_resource")
+    }
 
     const firstActive = input.history.find(
       (resource) => resource.revision === target.correctsRevision,
     )
-    if (firstActive === undefined) return new CompanyResourceValidationError("invalid_resource")
+
+    if (firstActive === undefined) {
+      return new CompanyResourceValidationError("invalid_resource")
+    }
 
     const employeeId = restoreOpaqueWorkforceId("employee", timeline.employeeId)
     const employmentId = restoreOpaqueWorkforceId("employment", timeline.employmentId)
+
     const expectedPeriods = timeline.periods.map((period, index) => ({
       startsOn: index === 0 ? input.startsOn : period.startsOn,
       endsOn: period.endsOn,
       status: period.status,
     }))
+
     const planned = CompanyEmploymentJournalChangeValue.create({
       organizationId: timeline.organizationId,
       history: input.history,
@@ -96,8 +114,13 @@ export class CompanyEmploymentStartCorrectionValue {
       })),
       initialAttributes: firstActive.attributes,
     })
-    if (planned instanceof Error) return planned
+
+    if (planned instanceof Error) {
+      return planned
+    }
+
     const resources = planned.resources.map((resource) => resource.toProps())
+
     const corrections = resources
       .filter(
         (resource) =>
@@ -109,12 +132,15 @@ export class CompanyEmploymentStartCorrectionValue {
         revision: resource.revision,
         correctsRevision: input.correctsRevision,
       }))
+
     if (
       corrections.length !== 2 ||
       !resources.some((resource) => resource.effectiveFrom === timeline.startsOn) ||
       !resources.some((resource) => resource.effectiveFrom === input.startsOn)
-    )
+    ) {
       return new CompanyResourceValidationError("invalid_resource")
+    }
+
     const correctedHistory = [
       ...input.history,
       ...resources.map((resource) => ({
@@ -126,15 +152,19 @@ export class CompanyEmploymentStartCorrectionValue {
           : null,
       })),
     ]
+
     const after = CompanyEmploymentResourceTimelineValue.create(correctedHistory)
+
     if (
       after instanceof Error ||
       after.startsOn !== input.startsOn ||
       after.endsOn !== timeline.endsOn ||
       after.employmentType !== timeline.employmentType ||
       JSON.stringify(after.periods) !== JSON.stringify(expectedPeriods)
-    )
+    ) {
       return new CompanyResourceValidationError("invalid_period")
+    }
+
     return new CompanyEmploymentStartCorrectionValue({ resources, corrections })
   }
 }

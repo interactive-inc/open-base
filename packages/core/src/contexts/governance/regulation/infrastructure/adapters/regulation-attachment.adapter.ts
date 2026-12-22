@@ -9,6 +9,7 @@ export class RegulationAttachmentAdapter {
     input: Readonly<{ added: readonly RegulationDocument[]; accountId: string; now: Date }>,
   ) {
     const evidence = new SystemAttachmentEvidence(this.c)
+
     const prepared = await evidence.prepare({
       attachmentIds: input.added.map((document) => document.attachment_id),
       ownerAccountId: input.accountId,
@@ -22,13 +23,17 @@ export class RegulationAttachmentAdapter {
       })),
       at: input.now,
     })
+
     if (prepared instanceof Error) {
-      if (prepared.kind === "unexpected" || prepared.kind === "unavailable")
+      if (prepared.kind === "unexpected" || prepared.kind === "unavailable") {
         return new UnavailableError("regulation_document_unavailable", undefined, {
           cause: prepared,
         })
+      }
+
       return new ConflictError("regulation_document_invalid", undefined, { cause: prepared })
     }
+
     return [...prepared.guards, ...prepared.effects]
   }
 }

@@ -8,7 +8,9 @@ export async function readSystemRoleBindingGrants(
   bindingId: string,
 ): Promise<ReadonlyArray<string> | Error> {
   const parsed = roleBindingIdSchema.safeParse(bindingId)
-  if (!parsed.success) return []
+  if (!parsed.success) {
+    return []
+  }
   try {
     const rows = await toD1Statement(
       database,
@@ -19,7 +21,9 @@ export async function readSystemRoleBindingGrants(
     ).all<{ permission_key: string | null }>()
     const permissionKeys: string[] = []
     for (const row of rows.results) {
-      if (row.permission_key === null) continue
+      if (row.permission_key === null) {
+        continue
+      }
       if (row.permission_key.length < 3 || row.permission_key.length > 100) {
         return new Error("Invalid System Role binding permission")
       }

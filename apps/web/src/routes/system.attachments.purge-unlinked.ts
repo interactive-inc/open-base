@@ -36,7 +36,9 @@ export const POST = systemFactory.createHandlers(authenticateSystemAccessToken, 
 
     const stale = await repository.listStaleUnlinked(threshold, 100, command.now)
 
-    if (stale instanceof Error) return stale
+    if (stale instanceof Error) {
+      return stale
+    }
 
     const attachmentObjectAdapter = new AttachmentObjectAdapter(context)
     const store = attachmentObjectAdapter.forStorage(context)
@@ -46,18 +48,28 @@ export const POST = systemFactory.createHandlers(authenticateSystemAccessToken, 
     for (const row of stale) {
       const claimed = await repository.claimUnlinkedPurge(row.id, threshold, command.now)
 
-      if (claimed instanceof Error) return claimed
-      if (claimed === null) continue
+      if (claimed instanceof Error) {
+        return claimed
+      }
+      if (claimed === null) {
+        continue
+      }
 
       const deleted = await store.delete(claimed.objectKey)
 
-      if (deleted instanceof Error) return deleted
+      if (deleted instanceof Error) {
+        return deleted
+      }
 
       const removed = await repository.deleteUnlinked(claimed.id)
 
-      if (removed instanceof Error) return removed
+      if (removed instanceof Error) {
+        return removed
+      }
 
-      if (removed) purgedCount += 1
+      if (removed) {
+        purgedCount += 1
+      }
     }
 
     return { purgedCount }

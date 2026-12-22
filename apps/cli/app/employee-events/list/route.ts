@@ -19,9 +19,12 @@ export default factory.createHandlers(
   async (c) => {
     const query = c.req.valid("json")
 
-    if (query.help) return c.text(help)
-    if ((query["employee-code"] === undefined) === (query["employee-id"] === undefined))
+    if (query.help) {
+      return c.text(help)
+    }
+    if ((query["employee-code"] === undefined) === (query["employee-id"] === undefined)) {
       throw new UsageError("--employee-code または --employee-id の一方が必要です")
+    }
 
     const client = await createClient()
 
@@ -33,7 +36,9 @@ export default factory.createHandlers(
       },
     })
 
-    if (!response.ok) throw new ApiError(response.status, "人事注記を参照できません")
+    if (!response.ok) {
+      throw new ApiError(response.status, "人事注記を参照できません")
+    }
     const rows = await response.json()
 
     return c.json(rows)

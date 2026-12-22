@@ -22,9 +22,12 @@ export const POST = factory.createHandlers(
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
-    if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    if (command.inquiry_id !== c.req.valid("param").inquiry)
+    if (!key.success) {
+      throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    }
+    if (command.inquiry_id !== c.req.valid("param").inquiry) {
       throw new HTTPException(400, { message: "inquiry_mismatch" })
+    }
     const actor = await c.var.requireEmployedActor("inquiry:erase", "inquiry:read")
     const references = new InquiryReferences(c, actor)
     const context = withRevisionAccess(c, actor)
@@ -36,7 +39,9 @@ export const POST = factory.createHandlers(
       ...references.erasure(),
     })
     const result = await eraseInquiry.execute({ ...command, key: key.data })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

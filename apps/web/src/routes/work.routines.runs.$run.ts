@@ -20,8 +20,12 @@ export const DELETE = factory.createHandlers(
     const reporterAccountId = c.req.valid("query").reporter_account_id
     const workExecutionRepository = new WorkExecutionRepository(c)
     const deleted = await workExecutionRepository.deleteRun(access, reporterAccountId, run)
-    if (deleted instanceof ApplicationError) throw toHttpException(deleted)
-    if (deleted === null) throw new HTTPException(404)
+    if (deleted instanceof ApplicationError) {
+      throw toHttpException(deleted)
+    }
+    if (deleted === null) {
+      throw new HTTPException(404)
+    }
     return c.json(deleted)
   },
 )

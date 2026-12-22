@@ -66,64 +66,123 @@ export class EmployeeResourceAdoptionRepository {
         attributes: resource.attributes,
       })),
     })
-    if (canonical instanceof Error) return this.unavailable(canonical)
-    if (new TextEncoder().encode(canonical.toString()).length > 750_000)
+
+    if (canonical instanceof Error) {
+      return this.unavailable(canonical)
+    }
+
+    if (new TextEncoder().encode(canonical.toString()).length > 750_000) {
       return new CompanyValidationError(
         "確認履歴が大きすぎます",
         "employee_resource_adoption_too_large",
       )
+    }
+
     const digest = await ProposalDigestValue.create(canonical)
-    if (digest instanceof Error) return this.unavailable(digest)
+
+    if (digest instanceof Error) {
+      return this.unavailable(digest)
+    }
+
     const fingerprint = digest.toString()
     const snapshots = new EmployeeResourceAdoptionSnapshotAdapter(this.c)
+
     try {
       const replay = await this.replay(command.commandId, fingerprint)
-      if (replay !== null) return replay
+
+      if (replay !== null) {
+        return replay
+      }
+
       const today = new ResolveCompanyBusinessDateService().resolve({
         now: new Date(command.recordedAt).toISOString(),
         timeZone: this.c.env.COMPANY_TIME_ZONE,
       })
-      if (today instanceof Error) return this.unavailable(today)
-      if (today !== command.observedOn) return this.conflict()
+
+      if (today instanceof Error) {
+        return this.unavailable(today)
+      }
+
+      if (today !== command.observedOn) {
+        return this.conflict()
+      }
+
       const snapshot = await snapshots.find(command.employeeId)
-      if (snapshot instanceof Error) return this.unavailable(snapshot)
-      if (snapshot === null)
+
+      if (snapshot instanceof Error) {
+        return this.unavailable(snapshot)
+      }
+
+      if (snapshot === null) {
         return new CompanyNotFoundError("従業員が見つかりません", "employee_not_found")
+      }
+
       const validation = command.validate(snapshot)
-      if (validation !== null) return validation
-      if (command.reuseExistingHistory)
+
+      if (validation !== null) {
+        return validation
+      }
+
+      if (command.reuseExistingHistory) {
         return await this.connectExisting(command, snapshot, fingerprint)
-      if (await this.hasResources(command)) return this.conflict()
+      }
+
+      if (await this.hasResources(command)) {
+        return this.conflict()
+      }
+
       const changes = command.toChanges()
-      if (changes instanceof Error) return this.unavailable(changes)
+
+      if (changes instanceof Error) {
+        return this.unavailable(changes)
+      }
+
       const statements: D1PreparedStatement[] = [snapshots.prepareGuard(snapshot)]
       const journal = new OpenCompanyResourceJournal(this.c)
+
       for (const entry of changes.entries()) {
         const prepared = await journal.prepare(entry[1])
-        if (prepared instanceof Error) return this.unavailable(prepared)
+
+        if (prepared instanceof Error) {
+          return this.unavailable(prepared)
+        }
+
         statements.push(...prepared.statements)
-        if (entry[0] === changes.length - 1)
+
+        if (entry[0] === changes.length - 1) {
           statements.push(...this.prepareBindings(command, snapshot))
+        }
+
         statements.push(prepared.commit)
       }
+
       const organizationRevision = command.expectedRevision + changes.length
+
       statements.push(this.prepareReceipt({ command, snapshot, fingerprint, organizationRevision }))
       await this.c.env.DB.batch(statements)
+
       return { employeeId: command.employeeId, organizationRevision, replayed: false }
     } catch (cause) {
       try {
         const replay = await this.replay(command.commandId, fingerprint)
-        if (replay !== null) return replay
+
+        if (replay !== null) {
+          return replay
+        }
+
         const current = await snapshots.find(command.employeeId)
+
         if (
           current === null ||
           (!(current instanceof Error) && current.digest !== command.snapshotDigest) ||
           (!command.reuseExistingHistory && (await this.hasResources(command)))
-        )
+        ) {
           return this.conflict()
+        }
       } catch {
         return this.unavailable(cause)
       }
+
       return this.unavailable(cause)
     }
   }
@@ -134,6 +193,7 @@ export class EmployeeResourceAdoptionRepository {
     fingerprint: string,
   ): Promise<EmployeeResourceAdoptionResult> {
     const organizationRevision = command.expectedRevision + 1
+
     await this.c.env.DB.batch([
       new EmployeeResourceAdoptionSnapshotAdapter(this.c).prepareGuard(snapshot),
       toD1Statement(
@@ -161,6 +221,7 @@ export class EmployeeResourceAdoptionRepository {
       ),
       this.prepareReceipt({ command, snapshot, fingerprint, organizationRevision }),
     ])
+
     return { employeeId: command.employeeId, organizationRevision, replayed: false }
   }
 
@@ -215,9 +276,17 @@ export class EmployeeResourceAdoptionRepository {
       sql`SELECT fingerprint, employee_id, organization_revision
       FROM ${companyEmployeeResourceAdoptions} WHERE command_id = ${commandId}`,
     ).first()
-    if (row === null) return null
+
+    if (row === null) {
+      return null
+    }
+
     const receipt = receiptSchema.parse(row)
-    if (receipt.fingerprint !== fingerprint) return this.conflict()
+
+    if (receipt.fingerprint !== fingerprint) {
+      return this.conflict()
+    }
+
     return {
       employeeId: receipt.employee_id,
       organizationRevision: receipt.organization_revision,
@@ -229,6 +298,7 @@ export class EmployeeResourceAdoptionRepository {
     const keys = command.resources
       .filter((resource) => resource.revision === 1)
       .map((resource) => ({ type: resource.type, id: resource.id }))
+
     return (
       (await toD1Statement(
         this.c.env.DB,

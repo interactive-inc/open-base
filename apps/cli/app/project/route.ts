@@ -31,7 +31,9 @@ export default factory.createHandlers(
     const operation = c.req.param("operation")
     const kind = c.req.param("kind")
     const path = "/work/projects"
-    if (flags.help || operation === undefined) return c.text(help)
+    if (flags.help || operation === undefined) {
+      return c.text(help)
+    }
     if (operation === "delete") {
       // 見ていた版を渡し、その間に変わっていればAPIが断る。
       const { id, "expected-revision": expected, ...rest } = flags
@@ -40,8 +42,9 @@ export default factory.createHandlers(
         id === undefined ||
         expected === undefined ||
         Object.keys(rest).length > 0
-      )
+      ) {
         throw new UsageError(help)
+      }
       return c.text(
         JSON.stringify(
           await api(`${path}/${encodeURIComponent(id)}`, {
@@ -53,7 +56,9 @@ export default factory.createHandlers(
         ),
       )
     }
-    if (flags["expected-revision"] !== undefined) throw new UsageError(help)
+    if (flags["expected-revision"] !== undefined) {
+      throw new UsageError(help)
+    }
     if (operation === "save" && flags.data && flags["idempotency-key"] && kind === undefined) {
       const json = await readJsonObjectFile(flags.data)
       return c.text(
@@ -68,8 +73,9 @@ export default factory.createHandlers(
         ),
       )
     }
-    if (operation !== "list" || !z.enum(["project", "effort"]).safeParse(kind).success)
+    if (operation !== "list" || !z.enum(["project", "effort"]).safeParse(kind).success) {
       throw new UsageError(help)
+    }
     return c.text(
       JSON.stringify(
         await api(path, {

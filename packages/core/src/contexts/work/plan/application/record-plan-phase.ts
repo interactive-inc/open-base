@@ -58,47 +58,79 @@ export class RecordPlanPhase {
     const loaded = await this.deps.phasesRepository.load(command.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
+
     if (replay) {
       const stored = omitKeys(replay.snapshot, ["depth", "status"])
+
       return sameJson(stored, command)
         ? { id: stored.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
+
     const projectId = latest?.project_id ?? command.project_id
-    if (!(await this.deps.isOpenProject(projectId)))
+
+    if (!(await this.deps.isOpenProject(projectId))) {
       return new ConflictError("plan_project_unavailable")
+    }
+
     const graph = await this.deps.phasesRepository.graph(projectId)
-    if (graph.truncated) return new ConflictError("plan_phase_limit")
+
+    if (graph.truncated) {
+      return new ConflictError("plan_phase_limit")
+    }
+
     const parent =
       command.parent_id === null
         ? null
         : (graph.phases.find((phase) => phase.snapshot.id === command.parent_id)?.snapshot ?? null)
+
     const phase = PlanPhaseEntity.change(latest, command, parent)
-    if (phase instanceof ApplicationError) return phase
-    if (!latest && graph.phases.length >= PlanPhaseChangeValue.MAX_PLAN_PHASES)
+
+    if (phase instanceof ApplicationError) {
+      return phase
+    }
+
+    if (!latest && graph.phases.length >= PlanPhaseChangeValue.MAX_PLAN_PHASES) {
       return new ConflictError("plan_phase_limit")
+    }
+
     const current = new Map(graph.phases.map((item) => [item.snapshot.id, item.snapshot]))
-    if (phase.addedDependencies.some((id) => current.get(id)?.status !== "active"))
+
+    if (phase.addedDependencies.some((id) => current.get(id)?.status !== "active")) {
       return new ConflictError("plan_dependency_unavailable")
-    if (cycles(graph, command)) return new ConflictError("plan_dependency_cycle")
+    }
+
+    if (cycles(graph, command)) {
+      return new ConflictError("plan_dependency_cycle")
+    }
+
     if (
       command.action === "cancel" &&
       graph.phases.some(
         (item) => item.snapshot.parent_id === command.id && item.snapshot.status === "active",
       )
-    )
+    ) {
       return new ConflictError("plan_phase_has_children")
-    if (phase.checksAssignee && !(await this.deps.areActiveEmployees([command.assignee_id!])))
+    }
+
+    if (phase.checksAssignee && !(await this.deps.areActiveEmployees([command.assignee_id!]))) {
       return new ConflictError("plan_assignee_unavailable")
+    }
+
     const result = await this.deps.phasesRepository.save(phase, props.key, [
       this.deps.requireOpenProject(projectId),
     ])
-    if (result instanceof ApplicationError && result.code === "reference_unavailable")
+
+    if (result instanceof ApplicationError && result.code === "reference_unavailable") {
       return new ConflictError("plan_project_unavailable", undefined, { cause: result })
-    if (result instanceof ApplicationError && result.code === "catalog_write_conflict")
+    }
+
+    if (result instanceof ApplicationError && result.code === "catalog_write_conflict") {
       return cycles(await this.deps.phasesRepository.graph(projectId), command)
         ? new ConflictError("plan_dependency_cycle")
         : new ConflictError("plan_write_conflict")
+    }
+
     return result
   }
 }

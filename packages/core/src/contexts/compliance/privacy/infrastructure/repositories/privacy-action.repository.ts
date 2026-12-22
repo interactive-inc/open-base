@@ -34,8 +34,10 @@ export class PrivacyActionRepository {
       key,
       compare: "first",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       existing: current ? parse(current) : null,
@@ -49,6 +51,7 @@ export class PrivacyActionRepository {
       request_id: action.requestId,
       action: action.action,
     }
+
     return this.c.var.revisions.save(storage, { command, key, references })
   }
 }

@@ -22,10 +22,14 @@ export const POST = factory.createHandlers(
       self = await taxRegistrations.self()
     }
     const chosen = rounding ?? self?.invoice_rounding
-    if (!chosen) throw new HTTPException(409, { message: "tax_rounding_unset" })
+    if (!chosen) {
+      throw new HTTPException(409, { message: "tax_rounding_unset" })
+    }
     const taxCalculator = new TaxCalculator()
     const result = taxCalculator.invoice({ ...input, rounding: chosen })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json({
       ...result,
       rounding_source: rounding ? "request" : "profile",

@@ -38,9 +38,17 @@ export class ReconcileIntegrationExchange {
 
   async execute(props: Props): Promise<SystemReconciliationWriteResult | Error> {
     const assertion = ExternalAssertionEntity.create(props.assertion)
-    if (assertion instanceof Error) return assertion
+
+    if (assertion instanceof Error) {
+      return assertion
+    }
+
     const run = ReconciliationRunEntity.create(props.reconciliation)
-    if (run instanceof Error) return run
+
+    if (run instanceof Error) {
+      return run
+    }
+
     return this.deps.write(assertion, run)
   }
 }

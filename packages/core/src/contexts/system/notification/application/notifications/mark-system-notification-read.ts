@@ -42,8 +42,14 @@ export class MarkSystemNotificationRead {
     if (delivery instanceof InvalidNotificationDeliveryError) {
       return Object.freeze({ kind: "rejected" as const, reason: delivery.reason })
     }
-    if (delivery instanceof Error) return delivery
-    if (delivery === null) return Object.freeze({ kind: "not_found" as const })
+
+    if (delivery instanceof Error) {
+      return delivery
+    }
+
+    if (delivery === null) {
+      return Object.freeze({ kind: "not_found" as const })
+    }
 
     return Object.freeze({ kind: "marked" as const, delivery })
   }

@@ -115,9 +115,13 @@ async function setup(
       kekVersion: 1,
       createdAt: fixture.at,
     })
-    if (reserved instanceof Error) throw reserved
+    if (reserved instanceof Error) {
+      throw reserved
+    }
     const pending = await attachments.markPending(id)
-    if (pending instanceof Error) throw pending
+    if (pending instanceof Error) {
+      throw pending
+    }
     // 内容の検査を終えた添付として扱う。
     await db
       .prepare(
@@ -323,7 +327,9 @@ test("登録の無い相手からの仕入は支払った日の版で控除の�
     )
   const before = await unregistered("2028-09-30")
   const after = await unregistered("2028-10-01")
-  for (const draft of [before, after]) expect((await send(draft)).status).toBe(200)
+  for (const draft of [before, after]) {
+    expect((await send(draft)).status).toBe(200)
+  }
   expect((await listed(before.id)).deductions).toMatchObject([
     {
       rule_version: "2026-10-01",
@@ -345,7 +351,9 @@ test("登録の無い相手からの仕入は支払った日の版で控除の�
   const payee = { name: "Example Supplier", registration_number: null, counterparty }
   const first = await unregistered("2028-05-01", { payee })
   const second = await unregistered("2028-06-01", { payee })
-  for (const draft of [first, second]) expect((await send(draft)).status).toBe(200)
+  for (const draft of [first, second]) {
+    expect((await send(draft)).status).toBe(200)
+  }
   expect((await listed(second.id)).tax_period).toEqual({
     starts_on: "2028-04-01",
     prior_inclusive_minor: 10000,
@@ -499,7 +507,7 @@ test("承認した経費は締めた期間の日付でも仕訳の下書きを�
     ["100", "Cash", "asset"],
     ["210", "Accrued expenses", "liability"],
     ["600", "Meeting expenses", "expense"],
-  ] as const)
+  ] as const) {
     expect(
       (
         await ledger("accounts", {
@@ -517,6 +525,7 @@ test("承認した経費は締めた期間の日付でも仕訳の下書きを�
         })
       ).status,
     ).toBe(200)
+  }
   const april = {
     id: crypto.randomUUID(),
     expected_revision: 0,
@@ -570,7 +579,9 @@ test("承認した経費は締めた期間の日付でも仕訳の下書きを�
     change: { type: "posted", application_number: await approvedEntry("entries", entry!.id) },
     reason: "Approved",
   }
-  for (const key of ["total_minor", "prepared_by", "approval", "tax_result"]) delete posting[key]
+  for (const key of ["total_minor", "prepared_by", "approval", "tax_result"]) {
+    delete posting[key]
+  }
   const closed = await ledger("entries", posting)
   expect(closed.status).toBe(409)
   expect(await closed.text()).toContain("journal_period_closed")
@@ -672,7 +683,9 @@ test("証憑は日付、金額、取引先で組み合わせて検索でき、�
     spent_on: "2027-04-20",
     lines: [line(22000, 2000)],
   })
-  for (const draft of [small, large]) expect((await send(draft)).status).toBe(200)
+  for (const draft of [small, large]) {
+    expect((await send(draft)).status).toBe(200)
+  }
   const ids = (rows: Listed[]) => rows.map((row) => row.id).sort()
   expect(ids(await read("?from=2027-04-01&to=2027-04-10"))).toEqual([small.id])
   expect(ids(await read("?min_minor=2000"))).toEqual([large.id])

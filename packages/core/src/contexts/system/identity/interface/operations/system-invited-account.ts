@@ -11,13 +11,18 @@ export class SystemInvitedAccount {
     snapshot: Readonly<{ id: string; updatedAt: Date; tokenVersion: number }> | null,
     accountId: string,
   ) {
-    if (snapshot === null) return undefined
+    if (snapshot === null) {
+      return undefined
+    }
+
     if (
       snapshot.id !== accountId ||
       !Number.isSafeInteger(snapshot.updatedAt.getTime()) ||
       !Number.isSafeInteger(snapshot.tokenVersion)
-    )
+    ) {
       return new Error("Invalid System account invitation consumption")
+    }
+
     return this.accounts.activeAccountCondition(snapshot)
   }
   register(
@@ -38,8 +43,10 @@ export class SystemInvitedAccount {
       input.email.length > 320 ||
       input.passwordHash.length < 1 ||
       !Number.isSafeInteger(input.now.getTime())
-    )
+    ) {
       return new Error("Invalid System password account registration")
+    }
+
     return this.accounts.register(input)
   }
 }

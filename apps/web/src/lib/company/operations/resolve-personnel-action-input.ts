@@ -134,7 +134,9 @@ async function resolvePosition(
 ): Promise<
   { title: string; reference: PersonnelPositionReference } | null | CompanyOperationError
 > {
-  if (reference.code === null || reference.code === undefined) return null
+  if (reference.code === null || reference.code === undefined) {
+    return null
+  }
   const snapshot = await repository.findMany({
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     organizationRevision: reference.organizationRevision,
@@ -143,19 +145,22 @@ async function resolvePosition(
     codes: [reference.code],
   })
   if (!snapshot.ok) {
-    if (snapshot.cause instanceof CompanySnapshotRevisionError)
+    if (snapshot.cause instanceof CompanySnapshotRevisionError) {
       return new CompanyValidationError("確認した会社版が見つかりません", "invalid_change")
+    }
     return new CompanyUnexpectedError("役職履歴を取得できません", { cause: snapshot.cause })
   }
-  if (snapshot.resources.length !== 1)
+  if (snapshot.resources.length !== 1) {
     return new CompanyValidationError(
       "指定した会社版と日付の役職コードを一意に解決できません",
       "invalid_change",
     )
+  }
   const resource = snapshot.resources[0]
   const name = resource?.readText("officialName")
-  if (resource === undefined || name === null || name === undefined)
+  if (resource === undefined || name === null || name === undefined) {
     return new CompanyValidationError("役職名が不正です", "invalid_change")
+  }
   return {
     title: name,
     reference: {
@@ -192,7 +197,9 @@ async function resolveNonCorrection(
       effectiveOn: action.eventOn,
       organizationRevision,
     })
-    if (position instanceof CompanyOperationError) return position
+    if (position instanceof CompanyOperationError) {
+      return position
+    }
     const { positionCode: _positionCode, ...rest } = action
     return {
       ...rest,
@@ -206,7 +213,9 @@ async function resolveNonCorrection(
       effectiveOn: action.eventOn,
       organizationRevision,
     })
-    if (position instanceof CompanyOperationError) return position
+    if (position instanceof CompanyOperationError) {
+      return position
+    }
     if (position === null) {
       return new CompanyValidationError("役職コードが必要です", "invalid_change")
     }
@@ -233,7 +242,9 @@ export async function resolvePersonnelActionInput(
       wire.replacementAction,
       organizationRevision,
     )
-    if (replacement instanceof CompanyOperationError) return replacement
+    if (replacement instanceof CompanyOperationError) {
+      return replacement
+    }
     const parsedReplacement = nonCorrectionPersonnelActionInputSchema.safeParse(replacement)
     if (!parsedReplacement.success) {
       return new CompanyValidationError(
@@ -253,7 +264,9 @@ export async function resolvePersonnelActionInput(
         })
   }
   const resolved = await resolveNonCorrection(repository, wire, organizationRevision)
-  if (resolved instanceof CompanyOperationError) return resolved
+  if (resolved instanceof CompanyOperationError) {
+    return resolved
+  }
   const parsed = personnelActionInputSchema.safeParse(resolved)
   return parsed.success
     ? parsed.data

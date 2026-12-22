@@ -14,7 +14,9 @@ export async function decryptAttachment(
 ): Promise<AttachmentBytes | Error> {
   const dek = await unwrapDek(material, kek)
 
-  if (dek instanceof Error) return dek
+  if (dek instanceof Error) {
+    return dek
+  }
 
   const contentKey = await importAesKey(dek, "decrypt")
 

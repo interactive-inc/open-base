@@ -20,12 +20,16 @@ export function applyOrganizationWorkforceChanges(
       schedule.assignments,
       change.assignments.filter((period) => period.employeeId === schedule.employee.id),
     )
-    if (assignments instanceof OrganizationChangeValidationError) return assignments
+    if (assignments instanceof OrganizationChangeValidationError) {
+      return assignments
+    }
     const responsibilities = new ReplaceOrganizationChangePeriodsService().replace(
       schedule.responsibilities,
       change.responsibilities.filter((period) => period.employeeId === schedule.employee.id),
     )
-    if (responsibilities instanceof OrganizationChangeValidationError) return responsibilities
+    if (responsibilities instanceof OrganizationChangeValidationError) {
+      return responsibilities
+    }
     result.push({ ...schedule, assignments, responsibilities })
   }
   return result

@@ -12,7 +12,9 @@ describe("SystemDeliveryEntity", () => {
     const queued = createDelivery(3)
     const leased = queued.claim(accountId, "a".repeat(64), start, 10_000)
     expect(leased).toBeInstanceOf(SystemDeliveryEntity)
-    if (!(leased instanceof SystemDeliveryEntity)) return
+    if (!(leased instanceof SystemDeliveryEntity)) {
+      return
+    }
     expect(leased.attempt).toBe(1)
     const heartbeat = leased.heartbeat(
       accountId,
@@ -21,7 +23,9 @@ describe("SystemDeliveryEntity", () => {
       10_000,
     )
     expect(heartbeat).toBeInstanceOf(SystemDeliveryEntity)
-    if (!(heartbeat instanceof SystemDeliveryEntity)) return
+    if (!(heartbeat instanceof SystemDeliveryEntity)) {
+      return
+    }
     expect(
       heartbeat.succeed(accountId, "b".repeat(64), new Date(start.getTime() + 2_000)),
     ).toBeInstanceOf(InvalidSystemDeliveryError)
@@ -40,7 +44,9 @@ describe("SystemDeliveryEntity", () => {
   test("retry上限とlease失効をdead letterへ単調遷移する", () => {
     const first = createDelivery(1).claim(accountId, "a".repeat(64), start, 1_000)
     expect(first).toBeInstanceOf(SystemDeliveryEntity)
-    if (!(first instanceof SystemDeliveryEntity)) return
+    if (!(first instanceof SystemDeliveryEntity)) {
+      return
+    }
     expect(
       first.fail(
         accountId,
@@ -76,6 +82,8 @@ function createDelivery(maxAttempts: number): SystemDeliveryEntity {
     updatedAt: start,
     completedAt: null,
   })
-  if (delivery instanceof Error) throw delivery
+  if (delivery instanceof Error) {
+    throw delivery
+  }
   return delivery
 }

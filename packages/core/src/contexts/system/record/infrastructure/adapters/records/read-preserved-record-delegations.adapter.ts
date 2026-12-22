@@ -61,10 +61,19 @@ export class ReadPreservedRecordDelegationsAdapter {
       const snapshot = await toD1Statement(this.c.env.DB, snapshotSql(input.caseId)).first<string>(
         "snapshot",
       )
-      if (snapshot === null) return new Error("record delegation history is unavailable")
+
+      if (snapshot === null) {
+        return new Error("record delegation history is unavailable")
+      }
+
       const parsed = z.array(delegationSchema).safeParse(JSON.parse(snapshot))
-      if (!parsed.success) return new Error("record delegation history is invalid")
+
+      if (!parsed.success) {
+        return new Error("record delegation history is invalid")
+      }
+
       const delegations = new Map<string, DelegationSnapshot>()
+
       for (const row of parsed.data) {
         const delegation = restoreDelegationSnapshotService.restore({
           id: row.id,
@@ -76,25 +85,38 @@ export class ReadPreservedRecordDelegationsAdapter {
           createdAt: row.createdAt,
           revokedAt: row.revokedAt,
         })
-        if (delegation instanceof Error) return delegation
+
+        if (delegation instanceof Error) {
+          return delegation
+        }
+
         if (
           row.procedureKey !== null &&
           (row.scope !== null || row.procedureKey !== input.procedureKey)
-        )
+        ) {
           return new Error("record delegation procedure does not match")
+        }
+
         delegations.set(row.id, delegation)
       }
+
       for (const attestation of input.attestations) {
-        if (attestation.delegationId === null) continue
+        if (attestation.delegationId === null) {
+          continue
+        }
+
         const delegation = delegations.get(attestation.delegationId)
+
         if (
           delegation === undefined ||
           delegation.delegatorAccountId !== attestation.representedAccountId ||
           delegation.delegateAccountId !== attestation.actorAccountId ||
           !delegation.isActiveAt(attestation.decidedAt, input.subject)
-        )
+        ) {
           return new Error("record attestation delegation is missing or invalid")
+        }
       }
+
       return Object.freeze({
         delegations: Object.freeze(parsed.data),
         guard: toD1Statement(

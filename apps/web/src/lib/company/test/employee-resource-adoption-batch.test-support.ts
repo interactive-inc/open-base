@@ -117,7 +117,9 @@ export async function createEmployeeAdoptionBatchFixture(
   }
   const latestPeople = new Map<string, AdoptionResource>()
   for (const resource of resources) {
-    if (resource.type === "person") latestPeople.set(resource.id, resource)
+    if (resource.type === "person") {
+      latestPeople.set(resource.id, resource)
+    }
   }
   for (const person of latestPeople.values()) {
     for (const offset of Array.from({ length: extraPersonRevisions }, (_, index) => index + 1)) {
@@ -206,7 +208,9 @@ export async function createEmployeeAdoptionBatchFixture(
     const snapshots = await new EmployeeResourceAdoptionSnapshotAdapter(
       createContext(context.database),
     ).findMany(employees.map((employee) => employee.employeeId))
-    if (snapshots instanceof Error) throw snapshots
+    if (snapshots instanceof Error) {
+      throw snapshots
+    }
     return {
       expectedRevision: snapshots[0]!.value.organizationRevision!,
       observedOn: "2026-09-07",
@@ -251,7 +255,9 @@ export async function createEmployeeAdoptionBatchFixture(
             .bind(STATE_PAGE_SIZE, offset)
             .all<Record<string, unknown>>()
           rows.push(...page.results)
-          if (page.results.length < STATE_PAGE_SIZE) return rows
+          if (page.results.length < STATE_PAGE_SIZE) {
+            return rows
+          }
         }
       }),
     )

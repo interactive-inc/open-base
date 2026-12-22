@@ -26,16 +26,24 @@ export class DeleteAsset {
 
   async execute(props: Props) {
     const command = new RevisionToDelete(props)
+
     const result = await this.deps.assetRepository.delete(
       command,
       this.deps.unreferenced(command.id),
     )
-    if (result instanceof NotFoundError)
+
+    if (result instanceof NotFoundError) {
       return new NotFoundError("asset_unavailable", undefined, { cause: result })
-    if (result instanceof ApplicationError && result.code === "catalog_revision_conflict")
+    }
+
+    if (result instanceof ApplicationError && result.code === "catalog_revision_conflict") {
       return new ConflictError("asset_revision_conflict", undefined, { cause: result })
-    if (result instanceof ApplicationError)
+    }
+
+    if (result instanceof ApplicationError) {
       return new ConflictError("asset_referenced", undefined, { cause: result })
+    }
+
     return result
   }
 }

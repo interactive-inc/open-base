@@ -25,6 +25,7 @@ export class SelectAnnouncementRecipientsService {
           return candidates
         case "organization_units": {
           const units = new Set(audience.organization_unit_ids)
+
           return candidates.filter(
             (candidate) =>
               candidate.organizationUnitId !== null && units.has(candidate.organizationUnitId),
@@ -32,16 +33,30 @@ export class SelectAnnouncementRecipientsService {
         }
         case "employees": {
           const active = new Set(candidates.map((candidate) => candidate.employeeId))
-          if (!audience.employee_ids.every((employeeId) => active.has(employeeId))) return null
+
+          if (!audience.employee_ids.every((employeeId) => active.has(employeeId))) {
+            return null
+          }
+
           const wanted = new Set(audience.employee_ids)
+
           return candidates.filter((candidate) => wanted.has(candidate.employeeId))
         }
       }
     })()
-    if (selected === null) return new ConflictError("announcement_audience_unavailable")
-    if (selected.length === 0) return new ConflictError("announcement_audience_empty")
-    if (selected.length > AnnouncementChangeValue.MAX_ANNOUNCEMENT_RECIPIENTS)
+
+    if (selected === null) {
+      return new ConflictError("announcement_audience_unavailable")
+    }
+
+    if (selected.length === 0) {
+      return new ConflictError("announcement_audience_empty")
+    }
+
+    if (selected.length > AnnouncementChangeValue.MAX_ANNOUNCEMENT_RECIPIENTS) {
       return new ConflictError("announcement_audience_too_large")
+    }
+
     return [...new Set(selected.map((candidate) => candidate.employeeId))].sort()
   }
 }

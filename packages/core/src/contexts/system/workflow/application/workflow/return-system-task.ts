@@ -55,7 +55,9 @@ export class ReturnSystemTask {
       decidedAt: props.decidedAt,
     })
 
-    if (attestation instanceof InvalidSystemWorkflowError) return attestation
+    if (attestation instanceof InvalidSystemWorkflowError) {
+      return attestation
+    }
 
     return this.deps.writer.decide({
       attestation,

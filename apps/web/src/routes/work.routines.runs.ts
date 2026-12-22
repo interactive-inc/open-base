@@ -34,7 +34,9 @@ export const POST = factory.createHandlers(
     const input = c.req.valid("json")
     const repository = new WorkExecutionRepository(c)
     const result = await repository.record(access, input)
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

@@ -35,7 +35,9 @@ test("監査出力資格は期限の1ms前まで有効で、期限ちょうど�
     recordedAt: at.toISOString(),
     auditEventId: crypto.randomUUID(),
   })
-  if (policy instanceof Error) throw policy
+  if (policy instanceof Error) {
+    throw policy
+  }
   const appended = await new SystemAuditDisclosurePolicyRepository(createContext(db)).append(
     {
       assertions: [db.prepare("SELECT 1")],
@@ -43,7 +45,9 @@ test("監査出力資格は期限の1ms前まで有効で、期限ちょうど�
     policy,
     null,
   )
-  if (appended instanceof Error) throw appended
+  if (appended instanceof Error) {
+    throw appended
+  }
   const reader = new AuthorizePreservedRecordDossierAdapter(createContext(db))
   const options = {
     purpose: "archive",
@@ -58,13 +62,19 @@ test("監査出力資格は期限の1ms前まで有効で、期限ちょうど�
     },
   } as const
   const proof = await reader.authorize(options, at)
-  if (proof instanceof Error) throw proof
+  if (proof instanceof Error) {
+    throw proof
+  }
   const before = proof.assertions(new Date(expiresAt.getTime() - 1))
-  if (before instanceof Error) throw before
+  if (before instanceof Error) {
+    throw before
+  }
   await db.batch(before)
   for (const offset of [0, 1]) {
     const expired = proof.assertions(new Date(expiresAt.getTime() + offset))
-    if (expired instanceof Error) throw expired
+    if (expired instanceof Error) {
+      throw expired
+    }
     expect(await db.batch(expired).catch((cause: unknown) => cause)).toBeInstanceOf(Error)
     expect(await reader.authorize(options, new Date(expiresAt.getTime() + offset))).toBeInstanceOf(
       Error,
@@ -75,7 +85,9 @@ test("監査出力資格は期限の1ms前まで有効で、期限ちょうど�
     "DELETE FROM system_iam_role_permissions WHERE role_id = '44ac46b5-401f-4901-8c48-f29310b8c981' AND permission_key = 'system:admin'",
   )
   const revoked = proof.assertions(at)
-  if (revoked instanceof Error) throw revoked
+  if (revoked instanceof Error) {
+    throw revoked
+  }
   expect(await db.batch(revoked).catch((cause: unknown) => cause)).toBeInstanceOf(Error)
   expect(await reader.authorize(options, at)).toBeInstanceOf(Error)
 })

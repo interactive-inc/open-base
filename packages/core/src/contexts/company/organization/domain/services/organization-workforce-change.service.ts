@@ -27,6 +27,7 @@ export class OrganizationWorkforceChangeService {
         left.organizationUnitId === right.organizationUnitId
       )
     }
+
     if ("assignmentType" in left || "assignmentType" in right) {
       return (
         "assignmentType" in left &&
@@ -37,6 +38,7 @@ export class OrganizationWorkforceChangeService {
         left.assignmentType === right.assignmentType
       )
     }
+
     return (
       left.employmentId === right.employmentId &&
       left.employeeId === right.employeeId &&
@@ -50,16 +52,20 @@ export class OrganizationWorkforceChangeService {
     additions: ReadonlyArray<TPeriod>,
   ): ReadonlyArray<TPeriod> | OrganizationChangeValidationError {
     const latest = new Map(current.map((period) => [period.periodId, period]))
+
     for (const addition of additions) {
       const previous = latest.get(addition.periodId)
+
       if (
         addition.revision !== (previous?.revision ?? 0) + 1 ||
         (previous !== undefined && !this.hasSameOwner(previous, addition))
       ) {
         return new OrganizationChangeValidationError("invalid_revision")
       }
+
       latest.set(addition.periodId, addition)
     }
+
     return [...latest.values()]
   }
 
@@ -69,6 +75,7 @@ export class OrganizationWorkforceChangeService {
   ): boolean {
     const currentIds = new Set(organization.units.map((period) => period.organizationUnitId))
     const newIds = new Set(change.organizationUnits.map((identity) => identity.id))
+
     return (
       !change.organizationUnits.some((identity) => currentIds.has(identity.id)) &&
       !change.unitPeriods.some(
@@ -86,6 +93,7 @@ export class OrganizationWorkforceChangeService {
     change: OrganizationWorkforceChangeEntity,
   ): ReadonlyArray<WorkforceScheduleEntity> | OrganizationChangeValidationError {
     const knownEmployeeIds = new Set(schedules.map((schedule) => schedule.employeeId))
+
     if (
       [...change.assignments, ...change.responsibilities].some(
         (period) => !knownEmployeeIds.has(period.employeeId),
@@ -95,23 +103,35 @@ export class OrganizationWorkforceChangeService {
     }
 
     const result: WorkforceScheduleEntity[] = []
+
     for (const schedule of schedules) {
       const assignments = this.replacePeriods(
         schedule.assignments,
         change.assignments.filter((period) => period.employeeId === schedule.employeeId),
       )
-      if (assignments instanceof OrganizationChangeValidationError) return assignments
+
+      if (assignments instanceof OrganizationChangeValidationError) {
+        return assignments
+      }
+
       const responsibilities = this.replacePeriods(
         schedule.responsibilities,
         change.responsibilities.filter((period) => period.employeeId === schedule.employeeId),
       )
-      if (responsibilities instanceof OrganizationChangeValidationError) return responsibilities
+
+      if (responsibilities instanceof OrganizationChangeValidationError) {
+        return responsibilities
+      }
+
       const updated = schedule.withOrganizationPeriods({ assignments, responsibilities })
+
       if (!(updated instanceof WorkforceScheduleEntity)) {
         return new OrganizationChangeValidationError("invalid_workforce")
       }
+
       result.push(updated)
     }
+
     return result
   }
 
@@ -124,18 +144,29 @@ export class OrganizationWorkforceChangeService {
     if (!this.includesOrganizationIdentities(organization, change)) {
       return new OrganizationChangeValidationError("invalid_identity")
     }
+
     const units = this.replacePeriods(organization.units, change.unitPeriods)
-    if (units instanceof OrganizationChangeValidationError) return units
+
+    if (units instanceof OrganizationChangeValidationError) {
+      return units
+    }
+
     const nextOrganization = OrganizationStructureValue.restore({
       revision: change.expectedRevision + change.periodCount,
       asOf: change.asOf,
       units,
     })
+
     if (!(nextOrganization instanceof OrganizationStructureValue)) {
       return new OrganizationChangeValidationError("invalid_organization")
     }
+
     const nextSchedules = this.updateSchedules(schedules, change)
-    if (nextSchedules instanceof OrganizationChangeValidationError) return nextSchedules
+
+    if (nextSchedules instanceof OrganizationChangeValidationError) {
+      return nextSchedules
+    }
+
     if (
       validateWorkforceOrganization({
         schedules: nextSchedules,
@@ -144,6 +175,7 @@ export class OrganizationWorkforceChangeService {
     ) {
       return new OrganizationChangeValidationError("invalid_workforce")
     }
+
     return Object.freeze({ organization: nextOrganization, schedules: nextSchedules })
   }
 }

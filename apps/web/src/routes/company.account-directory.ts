@@ -24,8 +24,12 @@ export const GET = factory.createHandlers(
   zValidator("query", querySchema),
   async (context) => {
     const session = context.var.session
-    if (session === null) throw new UnauthorizedError()
-    if (!session.hasPermission("iam:read")) throw new ForbiddenError()
+    if (session === null) {
+      throw new UnauthorizedError()
+    }
+    if (!session.hasPermission("iam:read")) {
+      throw new ForbiddenError()
+    }
 
     const query = context.req.valid("query")
     const status = query.status ?? null
@@ -43,7 +47,9 @@ export const GET = factory.createHandlers(
     })
     const repository = new AccountDirectoryReadAdapter(context)
     const page = await repository.list({ status, limit, offset })
-    if (page instanceof Error) throw new InternalError("failed to list account directory")
+    if (page instanceof Error) {
+      throw new InternalError("failed to list account directory")
+    }
 
     return context.json(
       zAppAccountDirectoryList.parse({ data: page.accounts, total: page.total }),

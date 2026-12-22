@@ -13,25 +13,35 @@ export class InquiryDirectoryAdapter {
   ): Promise<{ kind: string; accountId: AccountId } | null | Error> {
     const principals = new OpenPrincipalDirectory(this.c)
     const principal = await principals.find({ principalId })
-    if (principal === null || principal instanceof Error) return principal
+
+    if (principal === null || principal instanceof Error) {
+      return principal
+    }
+
     return { kind: principal.kind, accountId: principal.accountId }
   }
 
   async accountStatus(accountId: AccountId): Promise<string | null | Error> {
     const accounts = new OpenAccountDirectory(this.c)
     const account = await accounts.find(accountId)
+
     return account instanceof Error ? account : (account?.status ?? null)
   }
 
   activePrincipalGuard(principalId: string, kinds: ("human" | "agent")[]) {
     const guard = new RequireActivePrincipal(this.c)
+
     return guard.prepare(principalId, kinds)
   }
 
   async rolePermissions(roleKey: string): Promise<readonly string[] | Error> {
     const roles = new OpenRoleDirectory(this.c)
     const entries = await roles.findMany()
-    if (entries instanceof Error) return entries
+
+    if (entries instanceof Error) {
+      return entries
+    }
+
     return entries.find((role) => role.key === roleKey)?.permissionKeys ?? []
   }
 }

@@ -40,7 +40,9 @@ function plan(startsOn: string, correctsRevision = 1) {
 
 test("入社日を前倒ししても旧開始境界と既存休職までを訂正履歴で保全する", () => {
   const result = plan("2025-12-01")
-  if (result instanceof Error) throw result
+  if (result instanceof Error) {
+    throw result
+  }
   expect(
     result.resources.map((resource) => [resource.revision, resource.effectiveFrom.toString()]),
   ).toEqual([
@@ -55,7 +57,9 @@ test("入社日を前倒ししても旧開始境界と既存休職までを訂�
 
 test("入社日を後ろ倒しして旧期間を取消し、既存休職と雇用区分を残す", () => {
   const result = plan("2026-02-01")
-  if (result instanceof Error) throw result
+  if (result instanceof Error) {
+    throw result
+  }
   expect(
     result.resources.map((resource) => [resource.state, resource.effectiveFrom.toString()]),
   ).toEqual([
@@ -113,7 +117,9 @@ test("開始日訂正は後続の契約更新と休職の属性を変更しな�
     commandId: "correct:contract-start",
     recordedAt: 1_000,
   })
-  if (result instanceof Error) throw result
+  if (result instanceof Error) {
+    throw result
+  }
   const effective = CompanyResourceEffectiveHistoryValue.create([
     ...source,
     ...result.resources.map((resource) => ({
@@ -123,7 +129,9 @@ test("開始日訂正は後続の契約更新と休職の属性を変更しな�
       )?.correctsRevision,
     })),
   ])
-  if (effective instanceof Error) throw effective
+  if (effective instanceof Error) {
+    throw effective
+  }
   expect(
     effective.resources
       .filter((resource) => resource.state === "active")

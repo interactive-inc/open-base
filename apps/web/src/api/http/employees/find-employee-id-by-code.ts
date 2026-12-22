@@ -8,6 +8,8 @@ export async function findEmployeeIdByCode(
   employeeCode: string,
 ): Promise<EmployeeId | null> {
   const employee = await new OpenCompanyEmployeeDirectory(context).findByCode(employeeCode)
-  if (employee instanceof Error) throw employee
+  if (employee instanceof Error) {
+    throw employee
+  }
   return employee?.id ?? null
 }

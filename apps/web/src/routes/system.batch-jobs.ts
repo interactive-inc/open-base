@@ -28,7 +28,9 @@ export const GET = systemFactory.createHandlers(
     const query = context.req.valid("query")
     const readSystemBatchJobsAdapter = new ReadSystemBatchJobsAdapter(context)
     const page = await readSystemBatchJobsAdapter.readSystemBatchJobs(query)
-    if (page instanceof Error) throw new SystemBatchUnavailableError(page)
+    if (page instanceof Error) {
+      throw new SystemBatchUnavailableError(page)
+    }
 
     return context.json(
       {

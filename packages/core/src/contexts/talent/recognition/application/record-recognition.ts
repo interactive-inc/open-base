@@ -34,20 +34,26 @@ export class RecordRecognition {
     const loaded = await this.deps.recognitionRepository.load(props.id, props.key)
     const original = loaded.original
     const replay = loaded.replay
+
     if (replay) {
       const stored = omitKeys(replay.snapshot, ["sender_id", "month"])
+
       return sameJson(stored, omitKeys(props, ["key", "sender", "now"]))
         ? { id: stored.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
+
     const entity = RecognitionEntity.change(
       original,
       omitKeys(props, ["key", "sender", "now"]),
       props.sender,
       props.now,
     )
-    if (!entity || (!original && !(await this.deps.isActive(props.recipient_id))))
+
+    if (!entity || (!original && !(await this.deps.isActive(props.recipient_id)))) {
       return new ConflictError("recognition_unavailable")
+    }
+
     return this.deps.recognitionRepository.save(entity, props.key)
   }
 }

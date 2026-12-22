@@ -28,10 +28,15 @@ export class DeleteBooking {
     const result = await this.deps.bookingRepository.delete(
       new RevisionToDelete({ id: props.id, expected_revision: props.expected_revision }),
     )
-    if (result instanceof NotFoundError)
+
+    if (result instanceof NotFoundError) {
       return new NotFoundError("booking_unavailable", undefined, { cause: result })
-    if (result instanceof ApplicationError)
+    }
+
+    if (result instanceof ApplicationError) {
       return new ConflictError("booking_revision_conflict", undefined, { cause: result })
+    }
+
     return result
   }
 }

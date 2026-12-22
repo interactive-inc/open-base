@@ -39,6 +39,7 @@ export class PersonChangeEntity {
     change: Omit<CompanyChangeInput, "actorAccountId">,
   ) {
     const organizationId = change.resources[0]?.organizationId ?? ""
+
     if (
       !actor.canAccessOrganization(organizationId) ||
       !(action === "update" ? actor.canUpdateWorkforce() : actor.hasCapability("company:write"))
@@ -50,12 +51,15 @@ export class PersonChangeEntity {
       ...change,
       actorAccountId: actor.accountId,
     })
+
     if (command instanceof CompanyResourceValidationError) {
       return command
     }
 
-    if (!command.matches(action, resourceTypes))
+    if (!command.matches(action, resourceTypes)) {
       return new CompanyResourceValidationError("invalid_change")
+    }
+
     return new PersonChangeEntity({ entry: command })
   }
 }

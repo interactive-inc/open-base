@@ -25,13 +25,16 @@ export class InitialWorkforceResourcesService {
   ): ReadonlyArray<ResourceRevisionInput> {
     const organizationId = COMPANY_DEFAULT_ORGANIZATION_ID
     const personId = companyId.generateCompanyId("person", input.employeeId)
+
     const base = {
       organizationId,
       revision: 1,
       effectiveFrom: input.effectiveOn,
       effectiveTo: null,
     }
+
     const status = input.status === "active" ? "ACTIVE" : "ON_LEAVE"
+
     return [
       {
         ...base,

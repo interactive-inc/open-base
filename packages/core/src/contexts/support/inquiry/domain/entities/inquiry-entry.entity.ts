@@ -52,17 +52,31 @@ export class InquiryEntryEntity {
     context: InquiryEntryContext,
   ): InquiryEntryEntity | ConflictError | NotFoundError | UnprocessableError {
     const next = new InquiryEntryValue(input)
-    if (individualNumberRules.containsIndividualNumber(next.body))
+
+    if (individualNumberRules.containsIndividualNumber(next.body)) {
       return new UnprocessableError("inquiry_individual_number_detected")
-    if (context.status === "closed") return new ConflictError("inquiry_closed")
+    }
+
+    if (context.status === "closed") {
+      return new ConflictError("inquiry_closed")
+    }
+
     if (next.corrects_id !== null) {
       const corrected = context.corrected
-      if (!corrected || corrected.inquiry_id !== next.inquiry_id)
+
+      if (!corrected || corrected.inquiry_id !== next.inquiry_id) {
         return new NotFoundError("inquiry_entry_correction_not_found")
-      if (corrected.kind !== next.kind)
+      }
+
+      if (corrected.kind !== next.kind) {
         return new ConflictError("inquiry_entry_correction_kind_mismatch")
-      if (context.alreadyCorrected) return new ConflictError("inquiry_entry_already_corrected")
+      }
+
+      if (context.alreadyCorrected) {
+        return new ConflictError("inquiry_entry_already_corrected")
+      }
     }
+
     return new InquiryEntryEntity({
       id: next.id,
       inquiryId: next.inquiry_id,

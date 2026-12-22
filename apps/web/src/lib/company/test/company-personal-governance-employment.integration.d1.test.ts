@@ -74,8 +74,12 @@ async function fixture(type: "responsibility-assignment" | "collective-body-memb
         ],
       },
     )
-    if (resolved.kind === "invalid") throw resolved.error
-    if (resolved.kind === "unavailable") throw resolved.cause
+    if (resolved.kind === "invalid") {
+      throw resolved.error
+    }
+    if (resolved.kind === "unavailable") {
+      throw resolved.cause
+    }
     return resolved.resolution.candidates.some(
       (candidate) => candidate.accountId === f.creator.accountId,
     )
@@ -87,18 +91,24 @@ async function fixture(type: "responsibility-assignment" | "collective-body-memb
       ids: [resource.id],
       effectiveOn: CalendarDateValue.restore(date),
     })
-    if (!snapshot.ok) throw snapshot.cause
+    if (!snapshot.ok) {
+      throw snapshot.cause
+    }
     return snapshot.resources
   }
   const employments = await repository.findMany({
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     types: ["employment"],
   })
-  if (!employments.ok) throw employments.cause
+  if (!employments.ok) {
+    throw employments.cause
+  }
   const source = employments.resources.find(
     (resource) => resource.readText("employeeId") === f.creator.employeeId,
   )
-  if (source === undefined) throw new Error("employment missing")
+  if (source === undefined) {
+    throw new Error("employment missing")
+  }
   const employment = {
     organizationId: source.organizationId,
     type: "employment" as const,
@@ -121,7 +131,9 @@ async function fixture(type: "responsibility-assignment" | "collective-body-memb
       types: ["responsibility-assignment", "collective-body-membership", "collective-body"],
       ids: ["assignment:approve", "membership:0", "membership:1", "membership:2", "body:committee"],
     })
-    if (!snapshot.ok) throw snapshot.cause
+    if (!snapshot.ok) {
+      throw snapshot.cause
+    }
     return snapshot.resources
   }
   return { ...f, resource, employment, repository, resolve, read, retained }
@@ -161,11 +173,15 @@ test.each(["responsibility-assignment", "collective-body-membership"] as const)(
     const history = await new ReadCompanyResources(
       createContext(f.database),
     ).findEmploymentDependentHistory(COMPANY_DEFAULT_ORGANIZATION_ID, await f.companyRevision())
-    if (history instanceof Error) throw history
+    if (history instanceof Error) {
+      throw history
+    }
     const head = history
       .filter((resource) => resource.type === type && resource.id === f.resource.id)
       .toSorted((left, right) => right.revision - left.revision)[0]
-    if (head === undefined) throw new Error("personal assignment missing")
+    if (head === undefined) {
+      throw new Error("personal assignment missing")
+    }
     expect(
       Number(
         (
@@ -238,7 +254,9 @@ test.each(["responsibility-assignment", "collective-body-membership"] as const)(
     expect(await f.persisted()).toEqual(before)
     await execSql(f.database, "DROP TRIGGER reject_personal_governance")
     const retired = await f.personnel(retirement, "personal:failed-exit")
-    if (retired instanceof Error) throw retired
+    if (retired instanceof Error) {
+      throw retired
+    }
     const saved = await f.persisted()
     expect(await f.personnel(retirement, "personal:failed-exit")).toMatchObject({ replayed: true })
     expect(await f.persisted()).toEqual(saved)
@@ -272,15 +290,21 @@ test.each(["responsibility-assignment", "collective-body-membership"] as const)(
       retirementOn: CalendarDateValue.restore("2030-06-30"),
     }
     const retired = await f.personnel(retirement, "personal:exit")
-    if (retired instanceof Error) throw retired
+    if (retired instanceof Error) {
+      throw retired
+    }
     const history = await new ReadCompanyResources(
       createContext(f.database),
     ).findEmploymentDependentHistory(COMPANY_DEFAULT_ORGANIZATION_ID, await f.companyRevision())
-    if (history instanceof Error) throw history
+    if (history instanceof Error) {
+      throw history
+    }
     const last = history
       .filter((resource) => resource.type === type && resource.id === f.resource.id)
       .toSorted((left, right) => right.revision - left.revision)[0]
-    if (last === undefined) throw new Error("appointment missing")
+    if (last === undefined) {
+      throw new Error("appointment missing")
+    }
     expect(
       Number(
         (
@@ -351,7 +375,9 @@ test("migrationは既存の雇用期間外の個人責務を検出し、情報�
     )
     .catch((cause: unknown) => cause)
   expect(attempted).toBeInstanceOf(Error)
-  if (!(attempted instanceof Error)) throw new Error("Invalid existing governance was accepted")
+  if (!(attempted instanceof Error)) {
+    throw new Error("Invalid existing governance was accepted")
+  }
   expect(attempted.message).toContain("company_personal_governance_period_not_covered")
   expect(await view()).toBe(original)
   expect(await f.persisted()).toEqual(before)

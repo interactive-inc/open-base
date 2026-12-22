@@ -29,15 +29,21 @@ type PrivacyRequestDecisionContext = Readonly<{
 /** 版の形の規則。状態と、案と応答の組み合わせ。 */
 function shapeFailure(next: PrivacyRequestChange): ApplicationError | null {
   const final = privacyTransitionRules.isPrivacyRequestFinal(next.status)
-  if (next.proposal !== null && final) return new ConflictError("privacy_proposal_invalid")
-  if (!isDecision(next.status))
+  if (next.proposal !== null && final) {
+    return new ConflictError("privacy_proposal_invalid")
+  }
+  if (!isDecision(next.status)) {
     return next.response === null ? null : new ConflictError("privacy_response_invalid")
+  }
   const response = next.response
-  if (response === null) return new ConflictError("privacy_response_invalid")
-  if (PrivacyRequestEntity.isNonCompliance(next.status))
+  if (response === null) {
+    return new ConflictError("privacy_response_invalid")
+  }
+  if (PrivacyRequestEntity.isNonCompliance(next.status)) {
     return response.non_compliance_reason !== null && response.application_number !== null
       ? null
       : new ConflictError("privacy_response_invalid")
+  }
   return response.non_compliance_reason === null && response.application_number === null
     ? null
     : new ConflictError("privacy_response_invalid")
@@ -137,14 +143,26 @@ export class PrivacyRequestEntity {
     context: PrivacyRequestDecisionContext,
   ): PrivacyRequestEntity | ApplicationError {
     const next = new PrivacyRequestValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("privacy_revision_conflict")
+    }
+
     const shape = shapeFailure(next)
-    if (shape) return shape
+
+    if (shape) {
+      return shape
+    }
+
     if (!previous) {
-      if (next.status !== "received") return new ConflictError("privacy_status_invalid")
-      if (Date.parse(next.received_at) > context.now.getTime())
+      if (next.status !== "received") {
+        return new ConflictError("privacy_status_invalid")
+      }
+
+      if (Date.parse(next.received_at) > context.now.getTime()) {
         return new ConflictError("privacy_received_in_future")
+      }
+
       return new PrivacyRequestEntity({
         id: next.id,
         baseRevision: next.expected_revision,
@@ -160,38 +178,53 @@ export class PrivacyRequestEntity {
         reason: next.reason,
       })
     }
+
     if (
       previous.id !== next.id ||
       previous.kind !== next.kind ||
       previous.received_at !== next.received_at ||
       JSON.stringify(previous.requester) !== JSON.stringify(next.requester) ||
       JSON.stringify(previous.agent) !== JSON.stringify(next.agent)
-    )
+    ) {
       return new ConflictError("privacy_content_fixed")
-    if (!privacyTransitionRules.canTransitionPrivacyRequest(previous.status, next.status))
+    }
+
+    if (!privacyTransitionRules.canTransitionPrivacyRequest(previous.status, next.status)) {
       return new ConflictError("privacy_transition_invalid")
-    if (isDecision(next.status) && !context.decidedByHuman)
+    }
+
+    if (isDecision(next.status) && !context.decidedByHuman) {
       return new ForbiddenError("privacy_human_decision_required")
+    }
+
     if (
       privacyTransitionRules.PRIVACY_RESPONDING_STATUSES.includes(next.status) &&
       !context.verified
-    )
+    ) {
       return new ConflictError("privacy_identity_unverified")
+    }
+
     if (PrivacyRequestEntity.isNonCompliance(next.status)) {
       const proposal = previous.proposal
+
       if (
         proposal === null ||
         proposal.status !== next.status ||
         proposal.non_compliance_reason !== next.response?.non_compliance_reason
-      )
+      ) {
         return new ConflictError("privacy_proposal_mismatch")
+      }
+
       const payload = privacyApprovalRules.privacyApprovalPayloadOf(previous)
+
       if (
         !payload ||
         !context.approval?.matches(next.response?.application_number ?? undefined, payload)
-      )
+      ) {
         return new ConflictError("privacy_approval_invalid")
+      }
     }
+
     return new PrivacyRequestEntity({
       id: next.id,
       baseRevision: next.expected_revision,

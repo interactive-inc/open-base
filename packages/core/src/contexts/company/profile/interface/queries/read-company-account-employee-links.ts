@@ -21,14 +21,21 @@ export class ReadCompanyAccountEmployeeLinks {
   }
 
   async findMany(query: Query): Promise<ReadonlyArray<AccountEmployeeLink> | Error> {
-    if (query.accountIds?.length === 0 || query.employeeIds?.length === 0) return []
+    if (query.accountIds?.length === 0 || query.employeeIds?.length === 0) {
+      return []
+    }
+
     const asOf =
       query.asOf ??
       new ResolveCompanyBusinessDateService().resolve({
         now: this.c.var.now().toISOString(),
         timeZone: this.c.env.COMPANY_TIME_ZONE,
       })
-    if (asOf instanceof Error) return asOf
+
+    if (asOf instanceof Error) {
+      return asOf
+    }
+
     try {
       const filters = [
         sql`revision.state = 'active'`,
@@ -36,15 +43,20 @@ export class ReadCompanyAccountEmployeeLinks {
         sql`json_extract(revision.attributes_json, '$.accountId') = link.account_id`,
         sql`json_extract(revision.attributes_json, '$.employeeId') = link.employee_id`,
       ]
+
       for (const entry of [
         [sql`link.account_id`, query.accountIds],
         [sql`link.employee_id`, query.employeeIds],
       ] satisfies ReadonlyArray<readonly [SQL, ReadonlyArray<string> | undefined]>) {
-        if (entry[1] === undefined) continue
+        if (entry[1] === undefined) {
+          continue
+        }
+
         filters.push(
           sql`${entry[0]} IN (SELECT value FROM json_each(${JSON.stringify([...new Set(entry[1])])}))`,
         )
       }
+
       const rows = await toD1Statement(
         this.c.env.DB,
         sql`SELECT link.account_id, link.employee_id
@@ -63,15 +75,24 @@ export class ReadCompanyAccountEmployeeLinks {
         WHERE ${sql.join(filters, sql` AND `)}
         ORDER BY link.employee_id, link.account_id`,
       ).all()
-      if (!rows.success) return new Error("Company Account links are unavailable")
+
+      if (!rows.success) {
+        return new Error("Company Account links are unavailable")
+      }
+
       const parsed = z.array(rowSchema).safeParse(rows.results)
-      if (!parsed.success) return parsed.error
+
+      if (!parsed.success) {
+        return parsed.error
+      }
+
       if (
         new Set(parsed.data.map((row) => row.account_id)).size !== parsed.data.length ||
         new Set(parsed.data.map((row) => row.employee_id)).size !== parsed.data.length
       ) {
         return new Error("Company Account links are ambiguous")
       }
+
       return parsed.data.map((row) =>
         Object.freeze({
           accountId: restoreOpaqueWorkforceId("system_account", row.account_id),

@@ -73,6 +73,7 @@ export class InventoryMovementRepository {
     const location_id = query.location_id
     const kind = query.kind
     const page = omitKeys(query, ["item_id", "location_id", "kind"])
+
     const filters = [
       ...(item_id === undefined
         ? []
@@ -90,6 +91,7 @@ export class InventoryMovementRepository {
           ]),
       ...(kind === undefined ? [] : [sql`json_extract(current.snapshot_json, '$.kind') = ${kind}`]),
     ]
+
     return this.c.var.revisions.read<InventoryMovementCommand>(
       {
         ...storage,
@@ -106,8 +108,10 @@ export class InventoryMovementRepository {
       key,
       compare: "first",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       existing: current ? parse(current) : null,
@@ -128,6 +132,7 @@ export class InventoryMovementRepository {
    */
   prepare(movement: InventoryMovementEntity, key: string): D1PreparedStatement[] {
     const command = InventoryMovementRepository.revisionOf(movement)
+
     const columns = [
       movements.recordId,
       movements.revision,
@@ -137,6 +142,7 @@ export class InventoryMovementRepository {
       movements.recordedAt,
       movements.snapshotJson,
     ].map((column) => sql.identifier(column.name))
+
     const values = [
       command.id,
       1,
@@ -146,6 +152,7 @@ export class InventoryMovementRepository {
       this.c.var.revisions.access.now.toISOString(),
       JSON.stringify(command),
     ]
+
     return [
       toD1Statement(
         this.c.env.DB,

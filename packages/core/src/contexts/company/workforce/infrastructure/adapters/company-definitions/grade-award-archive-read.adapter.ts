@@ -31,16 +31,26 @@ export class GradeAwardArchiveReadAdapter {
         this.c.env.DB,
         sql`SELECT * FROM company_grade_award_archives WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND command_id = ${commandId}`,
       ).first()
-      if (row === null) return null
+
+      if (row === null) {
+        return null
+      }
+
       const record = recordSchema.parse(row)
       const source = await GradeAwardSourceSnapshotValue.create(record.source_json)
-      if (source instanceof Error) return this.unavailable(source)
+
+      if (source instanceof Error) {
+        return this.unavailable(source)
+      }
+
       if (
         source.digest !== record.snapshot_digest ||
         source.value.employeeId !== record.employee_id ||
         source.value.organizationRevision !== record.observed_company_revision
-      )
+      ) {
         return this.unavailable(new Error("archive evidence mismatch"))
+      }
+
       return {
         commandId: record.command_id,
         employeeId: record.employee_id,
@@ -63,7 +73,11 @@ export class GradeAwardArchiveReadAdapter {
         this.c.env.DB,
         sql`SELECT command_id FROM company_grade_award_archives WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND employee_id = ${employeeId}`,
       ).first<{ command_id: string }>()
-      if (row === null) return null
+
+      if (row === null) {
+        return null
+      }
+
       return this.find(row.command_id)
     } catch (cause) {
       return this.unavailable(cause)

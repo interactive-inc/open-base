@@ -81,7 +81,9 @@ export function approvalFor(
     author,
     submittedAt: "2027-03-20T00:00:00Z",
   })
-  if (!approval) throw new Error("approval rejected")
+  if (!approval) {
+    throw new Error("approval rejected")
+  }
   return approval
 }
 
@@ -91,9 +93,13 @@ export function establishedOf(
   previous: RegulationSnapshot | null = null,
 ) {
   const drafted = RegulationEntity.change(previous, draft, { accountId: drafter, approval: null })
-  if (drafted instanceof ApplicationError) throw drafted
+  if (drafted instanceof ApplicationError) {
+    throw drafted
+  }
   const payload = RegulationEntity.approvalPayloadOf(toRegulationRecord(drafted))
-  if (!payload) throw new Error("not a draft")
+  if (!payload) {
+    throw new Error("not a draft")
+  }
   const established = RegulationEntity.change(
     toRegulationRecord(drafted),
     {
@@ -104,7 +110,9 @@ export function establishedOf(
     },
     { accountId: drafter, approval: approvalFor(payload) },
   )
-  if (established instanceof ApplicationError) throw established
+  if (established instanceof ApplicationError) {
+    throw established
+  }
   return { drafted: toRegulationRecord(drafted), established: toRegulationRecord(established) }
 }
 

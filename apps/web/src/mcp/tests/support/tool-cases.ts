@@ -55,8 +55,9 @@ export function testToolCases(title: string, cases: ReadonlyArray<ToolCase>) {
         async fetch(request) {
           const url = new URL(request.url)
           const query: Record<string, string[]> = {}
-          for (const key of new Set(url.searchParams.keys()))
+          for (const key of new Set(url.searchParams.keys())) {
             query[key] = url.searchParams.getAll(key)
+          }
           requests.push({
             method: request.method,
             path: url.pathname,
@@ -66,10 +67,11 @@ export function testToolCases(title: string, cases: ReadonlyArray<ToolCase>) {
             ),
             body: await request.text(),
           })
-          if (/\/(evidence\/[^/]+|content|attachments\/[^/]+)$/.test(url.pathname))
+          if (/\/(evidence\/[^/]+|content|attachments\/[^/]+)$/.test(url.pathname)) {
             return new Response(content, {
               headers: { "content-type": "application/octet-stream" },
             })
+          }
           return Response.json({ status: "ok" })
         },
       })

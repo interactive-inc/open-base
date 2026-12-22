@@ -100,40 +100,61 @@ export class WhistleblowingDesignationEntity {
     const next = Object.freeze(
       whistleblowingDesignationRules.whistleblowingDesignationSchema.parse(input),
     )
-    if (!context.decidedByHuman)
+
+    if (!context.decidedByHuman) {
       return new ForbiddenError("whistleblowing_designation_human_required")
+    }
+
     const previous = current?.designation ?? null
     const transition = TRANSITIONS[next.change.type]
-    if (!transition.from.includes(previous?.status ?? null))
+
+    if (!transition.from.includes(previous?.status ?? null)) {
       return new ConflictError("whistleblowing_designation_transition_invalid")
+    }
+
     const expected = transition.to === "unchanged" ? previous?.status : transition.to
-    if (next.status !== expected)
+
+    if (next.status !== expected) {
       return new ConflictError("whistleblowing_designation_transition_invalid")
+    }
+
     if (
       previous &&
       (previous.employee_id !== next.employee_id ||
         JSON.stringify(previous.kinds) !== JSON.stringify(next.kinds))
-    )
+    ) {
       return new ConflictError("whistleblowing_designation_content_fixed")
+    }
+
     const acknowledging = next.change.type === "acknowledged"
     const acknowledgedOn = acknowledging ? context.today : (previous?.acknowledged_on ?? null)
+
     if (
       next.acknowledged_on !== acknowledgedOn ||
       (acknowledging && previous?.acknowledged_on !== null)
-    )
+    ) {
       return new ConflictError("whistleblowing_designation_acknowledgment_invalid")
-    if (next.change.type === "acknowledged" && context.actorEmployeeId !== next.employee_id)
+    }
+
+    if (next.change.type === "acknowledged" && context.actorEmployeeId !== next.employee_id) {
       return new ForbiddenError("whistleblowing_designation_acknowledger_mismatch")
+    }
+
     if (next.change.type === "designated" || next.change.type === "released") {
       const payload =
         previous && current
           ? whistleblowingApprovalRules.whistleblowingApprovalPayloadOf(previous, current.revision)
           : null
-      if (!context.approval || !payload)
+
+      if (!context.approval || !payload) {
         return new ConflictError("whistleblowing_designation_approval_required")
-      if (!context.approval.matches(next.change.application_number, payload))
+      }
+
+      if (!context.approval.matches(next.change.application_number, payload)) {
         return new ConflictError("whistleblowing_designation_approval_mismatch")
+      }
     }
+
     return new WhistleblowingDesignationEntity({
       id: next.id,
       baseRevision: next.expected_revision,

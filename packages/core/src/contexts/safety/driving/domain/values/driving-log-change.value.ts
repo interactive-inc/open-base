@@ -29,6 +29,7 @@ export class DrivingLogChangeValue {
 
   constructor(props: Props) {
     const value = DrivingLogChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.driver_employee_id = value.driver_employee_id

@@ -26,7 +26,10 @@ export class RevalidateCompanyProcedureAuthority {
     }>,
   ): Promise<boolean | Error> {
     if (input.step.governance_authority !== undefined) {
-      if (input.task === undefined) return new Error("frozen governance task is missing")
+      if (input.task === undefined) {
+        return new Error("frozen governance task is missing")
+      }
+
       const resolved = await new ResolveCompanyGovernanceTaskAdapter(this.c).resolve({
         step: input.step,
         payload: input.payload,
@@ -36,7 +39,11 @@ export class RevalidateCompanyProcedureAuthority {
         dueAt: input.task.dueAt,
         resolvedAt: input.decidedAt,
       })
-      if (resolved instanceof Error) return resolved
+
+      if (resolved instanceof Error) {
+        return resolved
+      }
+
       if (
         resolved.task.requiredApprovals !== input.task.requiredApprovals ||
         resolved.task.requiredParticipants !== input.task.requiredParticipants ||
@@ -46,11 +53,14 @@ export class RevalidateCompanyProcedureAuthority {
       ) {
         return new Error("Company decision rules changed after task activation")
       }
+
       return resolved.task.candidates.some(
         (candidate) => candidate.accountId === input.representedAccountId,
       )
     }
+
     const includeEscalation = input.dueAt !== null && input.decidedAt >= input.dueAt
+
     const matches = await new ResolveCompanyProcedureApproverMatchesAdapter(
       this.c,
     ).resolveWorkflowApproverMatches({
@@ -62,7 +72,9 @@ export class RevalidateCompanyProcedureAuthority {
       targetDepartmentCode: input.targetDepartmentCode,
     })
 
-    if (matches instanceof Error) return matches
+    if (matches instanceof Error) {
+      return matches
+    }
 
     return matches.some(
       (match) =>

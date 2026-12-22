@@ -14,8 +14,9 @@ test("MCP exposes foundation tools and rejects business paths and traversal", as
     port: 0,
     async fetch(request) {
       requests.push(new URL(request.url).pathname)
-      if (request.method === "POST")
+      if (request.method === "POST") {
         writes.push({ key: request.headers.get("idempotency-key"), body: await request.json() })
+      }
       return Response.json({ status: "ok" })
     },
   })

@@ -13,13 +13,17 @@ type Props = {
  */
 export async function listDepartmentEmployeeIds(props: Props): Promise<Array<EmployeeId> | Error> {
   const snapshot = await readCompanyCanonicalOrganizationState(props.c)
-  if (snapshot instanceof Error) return snapshot
+  if (snapshot instanceof Error) {
+    return snapshot
+  }
   const unitIds = new Set(
     snapshot.organization.units
       .filter((unit) => unit.code === props.departmentCode)
       .map((unit) => unit.organizationUnitId),
   )
-  if (unitIds.size === 0) return []
+  if (unitIds.size === 0) {
+    return []
+  }
 
   const employeeIds: EmployeeId[] = []
   for (const employee of snapshot.employees) {
@@ -33,7 +37,9 @@ export async function listDepartmentEmployeeIds(props: Props): Promise<Array<Emp
       ...(employee.primaryAssignment === null ? [] : [employee.primaryAssignment]),
       ...employee.concurrentAssignments,
     ]
-    if (!assignments.some((assignment) => unitIds.has(assignment.organizationUnitId))) continue
+    if (!assignments.some((assignment) => unitIds.has(assignment.organizationUnitId))) {
+      continue
+    }
 
     employeeIds.push(employee.employeeId)
   }

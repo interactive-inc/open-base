@@ -112,7 +112,9 @@ test("見込みは確度を掛けて1円未満を切り捨て、受注した商�
       },
     ],
   })
-  if (outlook instanceof ApplicationError) throw outlook
+  if (outlook instanceof ApplicationError) {
+    throw outlook
+  }
   expect(targetOutlookRules.schema.parse(outlook)).toEqual(outlook)
   expect(outlook.target).toEqual({
     id: target.id,

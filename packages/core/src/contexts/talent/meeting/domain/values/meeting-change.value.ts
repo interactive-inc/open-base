@@ -27,6 +27,7 @@ export class MeetingChangeValue {
 
   constructor(props: Props) {
     const value = MeetingChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.name = value.name
@@ -36,7 +37,11 @@ export class MeetingChangeValue {
     this.ends_at = value.ends_at
     this.notes = value.notes
     this.follow_up = value.follow_up
-    if (value.reason !== undefined) this.reason = value.reason
+
+    if (value.reason !== undefined) {
+      this.reason = value.reason
+    }
+
     Object.freeze(this)
   }
 

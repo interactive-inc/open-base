@@ -82,7 +82,9 @@ async function fixture() {
     await next()
   })
   app.onError((error, context) => {
-    if (!(error instanceof CompanyHTTPException)) throw error
+    if (!(error instanceof CompanyHTTPException)) {
+      throw error
+    }
     return context.json({ code: error.code }, error.status)
   })
   app
@@ -144,7 +146,9 @@ async function fixture() {
       },
     ],
   })
-  if (initial instanceof Error) throw initial
+  if (initial instanceof Error) {
+    throw initial
+  }
   expect(await new RevisionFixture({ database }).write(initial)).toMatchObject({
     kind: "applied",
   })
@@ -159,7 +163,9 @@ async function fixture() {
     const response = await read()
     expect(response.status).toBe(200)
     const profile = responseSchema.parse(await response.json()).profile
-    if (profile === null) throw new Error("missing profile")
+    if (profile === null) {
+      throw new Error("missing profile")
+    }
     return profile
   }
   const write = (
@@ -216,7 +222,9 @@ test("Account表示名も会社営業日の人物履歴を使い、将来の改�
       },
     ],
   })
-  if (change instanceof Error) throw change
+  if (change instanceof Error) {
+    throw change
+  }
   expect(await new RevisionFixture({ database: context.database }).write(change)).toMatchObject({
     kind: "applied",
   })
@@ -229,7 +237,9 @@ test("Account表示名も会社営業日の人物履歴を使い、将来の改�
       now: instant,
       timeZone: "Asia/Tokyo",
     })
-    if (names instanceof Error) throw names
+    if (names instanceof Error) {
+      throw names
+    }
     expect(names.get("e419466c-18a7-4fec-a665-7bf591769bf4")).toBe(
       instant.endsWith("14:59:59Z") ? "Example Person" : "Future Person",
     )
@@ -372,7 +382,9 @@ test("Account対応の終了日には古いprofile名へ戻らず、会社上の
       },
     ],
   })
-  if (link instanceof Error) throw link
+  if (link instanceof Error) {
+    throw link
+  }
   expect(await new RevisionFixture({ database: context.database }).write(link)).toMatchObject({
     kind: "applied",
   })
@@ -419,7 +431,9 @@ test("Account対応の空白期間と再接続を公開revisionだけで判定�
         },
       ],
     })
-    if (change instanceof Error) throw change
+    if (change instanceof Error) {
+      throw change
+    }
     expect(await new RevisionFixture({ database: context.database }).write(change)).toMatchObject({
       kind: "applied",
     })
@@ -705,7 +719,9 @@ describe("employee profile writes share the public Person history", () => {
         },
       ],
     })
-    if (competing instanceof Error) throw competing
+    if (competing instanceof Error) {
+      throw competing
+    }
     const batch = context.database.batch.bind(context.database)
     const interception = vi
       .spyOn(context.database, "batch")
@@ -757,7 +773,9 @@ describe("employee profile writes share the public Person history", () => {
         },
       ],
     })
-    if (future instanceof Error) throw future
+    if (future instanceof Error) {
+      throw future
+    }
     expect(await new RevisionFixture({ database: context.database }).write(future)).toMatchObject({
       kind: "applied",
     })
@@ -843,7 +861,9 @@ describe("人物の発効日を訂正した後の読み取りと保存", () => {
     }>,
   ) {
     const counts = await context.counts()
-    if (counts === null) throw new Error("missing company revision")
+    if (counts === null) {
+      throw new Error("missing company revision")
+    }
     const change = CompanyChangeValue.create({
       commandId: `person:${props.revision}`,
       expectedRevision: counts.organization_revision,
@@ -882,7 +902,9 @@ describe("人物の発効日を訂正した後の読み取りと保存", () => {
         },
       ],
     })
-    if (change instanceof Error) throw change
+    if (change instanceof Error) {
+      throw change
+    }
     expect(await new RevisionFixture({ database: context.database }).write(change)).toMatchObject({
       kind: "applied",
     })
@@ -898,7 +920,9 @@ describe("人物の発効日を訂正した後の読み取りと保存", () => {
       types: ["person"],
       effectiveOn: CalendarDateValue.restore((await context.version()).effectiveOn),
     })
-    if (!canonical.ok) throw new Error("failed to read canonical person")
+    if (!canonical.ok) {
+      throw new Error("failed to read canonical person")
+    }
     const person = canonical.resources[0]
     const myProfile = responseSchema.parse(await (await context.read()).json())
     const detail = detailSchema.parse(
@@ -910,14 +934,18 @@ describe("人物の発効日を訂正した後の読み取りと保存", () => {
       now,
       timeZone: "Asia/Tokyo",
     })
-    if (profiles instanceof Error) throw profiles
+    if (profiles instanceof Error) {
+      throw profiles
+    }
     const staffNames = await CompanyEmployeeDirectoryReadAdapter.findNames({
       database: drizzle(context.database),
       now,
       timeZone: "Asia/Tokyo",
       employeeIds: [restoreOpaqueWorkforceId("employee", employeeId)],
     })
-    if (staffNames instanceof Error) throw staffNames
+    if (staffNames instanceof Error) {
+      throw staffNames
+    }
     const accountNames = await new ReadCompanyAccountDisplayNamesAdapter(
       createContext(context.database),
     ).readCompanyAccountDisplayNames({
@@ -985,8 +1013,9 @@ describe("人物の発効日を訂正した後の読み取りと保存", () => {
       effectiveOn: "2026-06-02",
       organizationRevision: 2,
     })
-    if (beforeCorrection === null || beforeCorrection instanceof Error)
+    if (beforeCorrection === null || beforeCorrection instanceof Error) {
       throw new Error("missing profile before the correction")
+    }
     expect({
       name: beforeCorrection.person.readText("officialName"),
       personRevision: beforeCorrection.version.personRevision,
@@ -1068,8 +1097,9 @@ describe("人物の発効日を訂正した後の読み取りと保存", () => {
         effectiveOn: "2026-06-02",
         organizationRevision,
       })
-      if (snapshot === null || snapshot instanceof Error)
+      if (snapshot === null || snapshot instanceof Error) {
         throw new Error("missing profile at the company revision")
+      }
       names.push(snapshot.person.readText("officialName"))
     }
     expect(names).toEqual(["First Mistake", "Second Mistake"])
@@ -1152,8 +1182,9 @@ test("過去に保存された不正な電話番号は、有効な新しい人�
   const rootSnapshot = await new OrganizationResourceAdoptionSnapshotAdapter(
     createContext(context.database),
   ).find(COMPANY_ROOT_ORGANIZATION_UNIT_ID)
-  if (rootSnapshot === null || rootSnapshot instanceof Error)
+  if (rootSnapshot === null || rootSnapshot instanceof Error) {
     throw new Error("missing root snapshot")
+  }
   const adoption = OrganizationResourceAdoptionEntity.create({
     commandId: "profile:root",
     organizationUnitId: COMPANY_ROOT_ORGANIZATION_UNIT_ID,
@@ -1170,12 +1201,16 @@ test("過去に保存された不正な電話番号は、有効な新しい人�
       ],
     },
   })
-  if (adoption instanceof Error) throw adoption
+  if (adoption instanceof Error) {
+    throw adoption
+  }
   const adopted = await new OrganizationResourceAdoptionRepository({
     ...createContext(context.database),
     env: context.environment,
   }).adopt(adoption)
-  if (adopted instanceof Error) throw adopted
+  if (adopted instanceof Error) {
+    throw adopted
+  }
   const otherEmployeeId = "a05c2a5c-f2b1-45e2-9f8e-1f567f660f24"
   const other = CompanyChangeValue.create({
     commandId: "profile:other",
@@ -1248,15 +1283,21 @@ test("過去に保存された不正な電話番号は、有効な新しい人�
       },
     ],
   })
-  if (other instanceof Error) throw other
+  if (other instanceof Error) {
+    throw other
+  }
   expect(await new RevisionFixture({ database: context.database }).write(other)).toMatchObject({
     kind: "applied",
   })
   const beforeOrganization = await readOrganization(context)
-  if (beforeOrganization instanceof Error) throw beforeOrganization
+  if (beforeOrganization instanceof Error) {
+    throw beforeOrganization
+  }
   expect(beforeOrganization.employeesByCode.get("OTHER-002")?.name).toBe("Other Person")
   const beforeCounts = await context.counts()
-  if (beforeCounts === null) throw new Error("missing revision counts")
+  if (beforeCounts === null) {
+    throw new Error("missing revision counts")
+  }
   const profile = await context.version()
   // 過去の緩い入力検証で保存された状態を、実際の保存経路で準備する。
   const oldValidation = vi.spyOn(employeeText, "isCanonicalEmployeeText").mockReturnValue(true)
@@ -1308,7 +1349,9 @@ test("過去に保存された不正な電話番号は、有効な新しい人�
   expect(corrected.status).toBe(201)
   expect(await context.rows()).toMatchObject({ official_name: "例示 太郎", phone: "010-1234-5678" })
   const repairedOrganization = await readOrganization(context)
-  if (repairedOrganization instanceof Error) throw repairedOrganization
+  if (repairedOrganization instanceof Error) {
+    throw repairedOrganization
+  }
   expect(repairedOrganization.employeesByCode.get("OTHER-002")?.name).toBe("Other Person")
   expect(await context.counts()).toEqual({
     revisions: beforeCounts.revisions + 2,

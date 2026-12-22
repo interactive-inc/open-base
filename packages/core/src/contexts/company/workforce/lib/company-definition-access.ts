@@ -30,10 +30,14 @@ export function canWriteCompanyDefinition(
   actor: CompanyActorValue,
   types: ReadonlyArray<CompanyResourceType>,
 ): boolean {
-  if (types.length === 0) return false
+  if (types.length === 0) {
+    return false
+  }
   return types.every((type) => {
     const permissions = definitionPermissions[type]
-    if (permissions === undefined) return false
+    if (permissions === undefined) {
+      return false
+    }
     return permissions.some((permission) => actor.hasPermission(permission))
   })
 }

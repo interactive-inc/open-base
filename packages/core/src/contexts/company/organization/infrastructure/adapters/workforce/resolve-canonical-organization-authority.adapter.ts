@@ -123,6 +123,7 @@ export class ResolveCanonicalOrganizationAuthorityAdapter {
     // 組織単位の ID は組織コードから組み立てず、判定日に有効な組織単位の期間からコードで引く。
     const asOf = CalendarDateValue.restore(input.asOf)
     const organizationUnitIdsByCode = new Map<string, OrganizationUnitId>()
+
     if (
       input.targetDepartmentCode !== null ||
       input.criteria.some(
@@ -131,16 +132,23 @@ export class ResolveCanonicalOrganizationAuthorityAdapter {
       )
     ) {
       const organization = await new ReadOrganizationUnits(this.c).readSnapshot(asOf)
+
       if (!organization.ok) {
         return new CompanyUnexpectedError("組織単位を読み取れません", { cause: organization.cause })
       }
+
       for (const unit of organization.snapshot.units) {
-        if (!unit.isVoid && new HalfOpenPeriod(unit).containsDate(asOf))
+        if (!unit.isVoid && new HalfOpenPeriod(unit).containsDate(asOf)) {
           organizationUnitIdsByCode.set(unit.code, unit.organizationUnitId)
+        }
       }
     }
+
     const canonicalCriteria = toCriteria({ ...input, organizationUnitIdsByCode })
-    if (canonicalCriteria instanceof CompanyOperationError) return canonicalCriteria
+
+    if (canonicalCriteria instanceof CompanyOperationError) {
+      return canonicalCriteria
+    }
 
     const result = await new ResolveOrganizationAuthority({
       organization: new ReadOrganizationUnits(this.c),
@@ -160,10 +168,12 @@ export class ResolveCanonicalOrganizationAuthorityAdapter {
           { cause: result.cause },
         )
       }
+
       return new CompanyUnexpectedError("組織資格のsnapshotを固定できません", {
         cause: result.cause,
       })
     }
+
     if (result.kind === "invalid") {
       return new CompanyConflictError(
         "組織投影が不整合なため判断資格を固定できません",
@@ -173,11 +183,14 @@ export class ResolveCanonicalOrganizationAuthorityAdapter {
     }
 
     const candidates: OrganizationalAuthorityCandidateResolution["candidates"][number][] = []
+
     for (const candidate of result.resolution.candidates) {
       const criterionIndex = canonicalCriteria.indexes[candidate.qualification.criterionIndex]
+
       if (criterionIndex === undefined) {
         return new CompanyUnexpectedError("組織資格の条件を解決できません")
       }
+
       candidates.push({
         employeeId: candidate.employeeId,
         accountId: zAccountId.parse(String(candidate.accountId)),

@@ -33,18 +33,29 @@ export class DeleteContact {
 
   async execute(props: Props) {
     const command = new RevisionToDelete(props)
+
     const result = await this.deps.contactsRepository.delete(
       command,
       this.deps.unreferenced(command.id),
     )
-    if (!(result instanceof ApplicationError)) return result
-    if (result.code === "catalog_record_unavailable")
+
+    if (!(result instanceof ApplicationError)) {
+      return result
+    }
+
+    if (result.code === "catalog_record_unavailable") {
       return new NotFoundError("contact_not_found", undefined, { cause: result })
-    if (result.code === "catalog_revision_conflict")
+    }
+
+    if (result.code === "catalog_revision_conflict") {
       return new ConflictError("contact_revision_conflict", undefined, { cause: result })
+    }
+
     // 連絡先を指す同じ所有者の記録は無いので、triggerが断るのは同意か拒否の記録がある連絡先だけ。
-    if (result.code === "catalog_record_referenced")
+    if (result.code === "catalog_record_referenced") {
       return new ConflictError("contact_consent_retained", undefined, { cause: result })
+    }
+
     return new ConflictError("contact_referenced", undefined, { cause: result })
   }
 }

@@ -40,16 +40,24 @@ export class OrganizationNoteEntity {
     input: OrganizationNoteCommand,
   ): OrganizationNoteEntity | ConflictError {
     const next = Object.freeze(OrganizationChangeValue.organizationNoteCommandSchema.parse(input))
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("organization_note_revision_conflict")
-    if (previous?.status === "retracted") return new ConflictError("organization_note_retracted")
+    }
+
+    if (previous?.status === "retracted") {
+      return new ConflictError("organization_note_retracted")
+    }
+
     if (
       previous &&
       (previous.id !== next.id ||
         previous.organization_id !== next.organization_id ||
         previous.department_id !== next.department_id)
-    )
+    ) {
       return new ConflictError("organization_note_subject_fixed")
+    }
+
     return new OrganizationNoteEntity({
       id: next.id,
       baseRevision: next.expected_revision,

@@ -35,16 +35,26 @@ export class CreateAttachmentPreservation {
       omitKeys(props, ["now"]),
       props.now,
     )
-    if (command instanceof Error) return command
+
+    if (command instanceof Error) {
+      return command
+    }
+
     const existing = await this.deps.attachmentPreservationRepository.find(
       this.deps.authorization,
       command.id,
     )
-    if (existing instanceof Error) return existing
-    if (existing !== null)
+
+    if (existing instanceof Error) {
+      return existing
+    }
+
+    if (existing !== null) {
       return existing.matchesCreation(command)
         ? { kind: "replayed" as const, preservation: existing }
         : new ConflictError("保全の内容または対象の状態が変わっています", "preservation_conflict")
+    }
+
     const preservation = AttachmentPreservationEntity.create({
       ...command,
       createdAt: props.now.toISOString(),
@@ -52,21 +62,40 @@ export class CreateAttachmentPreservation {
       revision: 1,
       release: null,
     })
-    if (preservation instanceof Error) return preservation
+
+    if (preservation instanceof Error) {
+      return preservation
+    }
+
     const audit = preservation.audit(null)
-    if (audit instanceof Error) return audit
+
+    if (audit instanceof Error) {
+      return audit
+    }
+
     const written = await this.deps.attachmentPreservationRepository.write(
       this.deps.authorization,
       preservation,
       audit,
     )
-    if (written === "written") return { kind: "created" as const, preservation }
-    if (!(written instanceof ConflictError)) return written
+
+    if (written === "written") {
+      return { kind: "created" as const, preservation }
+    }
+
+    if (!(written instanceof ConflictError)) {
+      return written
+    }
+
     const raced = await this.deps.attachmentPreservationRepository.find(
       this.deps.authorization,
       command.id,
     )
-    if (raced instanceof Error) return raced
+
+    if (raced instanceof Error) {
+      return raced
+    }
+
     return raced !== null && raced.matchesCreation(command)
       ? { kind: "replayed" as const, preservation: raced }
       : new ConflictError("保全の内容または対象の状態が変わっています", "preservation_conflict")

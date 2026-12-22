@@ -28,29 +28,46 @@ export class PlanImpactService {
     const active = new Map(
       phases.filter((phase) => phase.status === "active").map((phase) => [phase.id, phase]),
     )
-    if (!active.has(delayedId)) return []
+
+    if (!active.has(delayedId)) {
+      return []
+    }
+
     const successors = new Map<string, string[]>()
-    for (const phase of active.values())
-      for (const predecessor of phase.depends_on)
+
+    for (const phase of active.values()) {
+      for (const predecessor of phase.depends_on) {
         successors.set(predecessor, [...(successors.get(predecessor) ?? []), phase.id])
+      }
+    }
+
     const found = new Map<string, PlanImpact>()
     let frontier = [delayedId]
+
     for (let distance = 1; frontier.length > 0; distance += 1) {
       const next: string[] = []
+
       for (const id of frontier) {
         const parent = active.get(id)?.parent_id
+
         const reached: Array<readonly [string, PlanImpactRelation]> = [
           ...(successors.get(id) ?? []).map((successor) => [successor, "dependency"] as const),
           ...(parent ? [[parent, "parent"] as const] : []),
         ]
+
         for (const entry of reached) {
-          if (entry[0] === delayedId || found.has(entry[0]) || !active.has(entry[0])) continue
+          if (entry[0] === delayedId || found.has(entry[0]) || !active.has(entry[0])) {
+            continue
+          }
+
           found.set(entry[0], { id: entry[0], distance, via: id, relation: entry[1] })
           next.push(entry[0])
         }
       }
+
       frontier = next
     }
+
     return [...found.values()].sort(
       (left, right) =>
         left.distance - right.distance ||

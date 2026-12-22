@@ -9,12 +9,16 @@ export const help = `base notifications count — 未読件数`
 export default factory.createHandlers(
   zValidator("json", z.object({ help: z.string().optional() })),
   async (c) => {
-    if (c.req.valid("json").help) return c.text(help)
+    if (c.req.valid("json").help) {
+      return c.text(help)
+    }
 
     const client = await createClient()
 
     const response = await client.system.notifications["unread-count"].$get()
-    if (response.status !== 200) throw new UsageError("未読件数の取得に失敗しました")
+    if (response.status !== 200) {
+      throw new UsageError("未読件数の取得に失敗しました")
+    }
 
     const data = await response.json()
 

@@ -48,7 +48,9 @@ export default factory.createHandlers(
     const names = Object.keys(flags)
     const only = (...allowed: string[]) => names.every((name) => allowed.includes(name))
     const print = (value: unknown) => c.text(JSON.stringify(value, null, 2))
-    if (showHelp || operation === undefined) return c.text(help)
+    if (showHelp || operation === undefined) {
+      return c.text(help)
+    }
     const { incident, deadline, ...query } = flags
     const root = "/compliance/incidents"
     const path = (resource?: string) =>
@@ -64,19 +66,33 @@ export default factory.createHandlers(
     const reads = !data && !key
     const writes = Boolean(data && key)
     const scoped = (...allowed: string[]) => Boolean(incident) && only("incident", ...allowed)
-    if (operation === "list" && reads && only(...page, "status", "kind"))
+    if (operation === "list" && reads && only(...page, "status", "kind")) {
       return print(await api(root, { query }))
-    if (operation === "show" && reads && scoped()) return print(await api(path()))
-    if (operation === "save" && writes && names.length === 0) return write(root)
-    if (operation === "entries" && reads && scoped("offset", "limit"))
+    }
+    if (operation === "show" && reads && scoped()) {
+      return print(await api(path()))
+    }
+    if (operation === "save" && writes && names.length === 0) {
+      return write(root)
+    }
+    if (operation === "entries" && reads && scoped("offset", "limit")) {
       return print(await api(path("entries"), { query }))
-    if (operation === "append" && writes && scoped()) return write(path("entries"))
-    if (operation === "judge" && writes && scoped()) return write(path("judgments"))
-    if (operation === "report" && writes && scoped()) return write(path("reports"))
-    if (operation === "remind" && reads && deadline && scoped("deadline"))
+    }
+    if (operation === "append" && writes && scoped()) {
+      return write(path("entries"))
+    }
+    if (operation === "judge" && writes && scoped()) {
+      return write(path("judgments"))
+    }
+    if (operation === "report" && writes && scoped()) {
+      return write(path("reports"))
+    }
+    if (operation === "remind" && reads && deadline && scoped("deadline")) {
       return print(await api(path("reminders"), { method: "POST", json: { deadline } }))
-    if (operation === "deadlines" && reads && only("within_days", "offset", "limit"))
+    }
+    if (operation === "deadlines" && reads && only("within_days", "offset", "limit")) {
       return print(await api("/compliance/incident-deadlines", { query }))
+    }
     throw new UsageError(help)
   },
 )

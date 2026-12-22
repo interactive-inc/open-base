@@ -79,10 +79,15 @@ export class SystemDeliveryEntity {
 
   static create(input: unknown): SystemDeliveryEntity | InvalidSystemDeliveryError {
     const parsed = propsSchema.safeParse(input)
-    if (!parsed.success) return new InvalidSystemDeliveryError("invalid_shape", parsed.error)
+
+    if (!parsed.success) {
+      return new InvalidSystemDeliveryError("invalid_shape", parsed.error)
+    }
+
     if (!hasCanonicalState(parsed.data)) {
       return new InvalidSystemDeliveryError("invalid_transition")
     }
+
     return new SystemDeliveryEntity(parsed.data)
   }
 
@@ -113,10 +118,12 @@ export class SystemDeliveryEntity {
     leaseMilliseconds: number,
   ): SystemDeliveryEntity | InvalidSystemDeliveryError {
     const time = at.getTime()
+
     const recoverable =
       this.status === "queued"
         ? time >= this.#availableAt
         : this.status === "leased" && this.#leaseExpiresAt !== null && time >= this.#leaseExpiresAt
+
     if (
       leaseAccountId === null ||
       !recoverable ||
@@ -127,6 +134,7 @@ export class SystemDeliveryEntity {
     ) {
       return new InvalidSystemDeliveryError("invalid_transition")
     }
+
     return SystemDeliveryEntity.create({
       ...this.toProps(),
       status: "leased",
@@ -146,10 +154,15 @@ export class SystemDeliveryEntity {
     leaseMilliseconds: number,
   ): SystemDeliveryEntity | InvalidSystemDeliveryError {
     const leaseError = this.verifyLease(leaseAccountId, leaseTokenHash, at)
-    if (leaseError !== null) return leaseError
+
+    if (leaseError !== null) {
+      return leaseError
+    }
+
     if (!Number.isSafeInteger(leaseMilliseconds) || leaseMilliseconds < 1_000) {
       return new InvalidSystemDeliveryError("invalid_transition")
     }
+
     return SystemDeliveryEntity.create({
       ...this.toProps(),
       leaseExpiresAt: new Date(at.getTime() + leaseMilliseconds),
@@ -163,7 +176,11 @@ export class SystemDeliveryEntity {
     at: Date,
   ): SystemDeliveryEntity | InvalidSystemDeliveryError {
     const leaseError = this.verifyLease(leaseAccountId, leaseTokenHash, at)
-    if (leaseError !== null) return leaseError
+
+    if (leaseError !== null) {
+      return leaseError
+    }
+
     return SystemDeliveryEntity.create({
       ...this.toProps(),
       status: "succeeded",
@@ -184,11 +201,17 @@ export class SystemDeliveryEntity {
     retryAt: Date,
   ): SystemDeliveryEntity | InvalidSystemDeliveryError {
     const leaseError = this.verifyLease(leaseAccountId, leaseTokenHash, at)
-    if (leaseError !== null) return leaseError
+
+    if (leaseError !== null) {
+      return leaseError
+    }
+
     const terminal = this.attempt >= this.maxAttempts
+
     if (!terminal && retryAt.getTime() < at.getTime()) {
       return new InvalidSystemDeliveryError("invalid_transition")
     }
+
     return SystemDeliveryEntity.create({
       ...this.toProps(),
       status: terminal ? "dead_letter" : "queued",
@@ -210,7 +233,9 @@ export class SystemDeliveryEntity {
     ) {
       return new InvalidSystemDeliveryError("invalid_transition")
     }
+
     const terminal = this.attempt >= this.maxAttempts
+
     return SystemDeliveryEntity.create({
       ...this.toProps(),
       status: terminal ? "dead_letter" : "queued",
@@ -237,10 +262,13 @@ export class SystemDeliveryEntity {
     ) {
       return new InvalidSystemDeliveryError("lease_mismatch")
     }
+
     const time = at.getTime()
+
     if (this.#leaseExpiresAt === null || time < this.#updatedAt || time >= this.#leaseExpiresAt) {
       return new InvalidSystemDeliveryError("outside_lease")
     }
+
     return null
   }
 
@@ -284,9 +312,17 @@ function hasCanonicalState(props: Props): boolean {
   ) {
     return false
   }
-  if (props.status === "leased") return hasLease && completedAt === null
-  if (hasLease || completedAt !== (props.status === "queued" ? null : updatedAt)) return false
-  if (props.status === "succeeded") return props.lastErrorCode === null
-  if (props.status === "dead_letter") return props.lastErrorCode !== null
+  if (props.status === "leased") {
+    return hasLease && completedAt === null
+  }
+  if (hasLease || completedAt !== (props.status === "queued" ? null : updatedAt)) {
+    return false
+  }
+  if (props.status === "succeeded") {
+    return props.lastErrorCode === null
+  }
+  if (props.status === "dead_letter") {
+    return props.lastErrorCode !== null
+  }
   return true
 }

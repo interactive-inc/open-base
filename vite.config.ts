@@ -11,8 +11,10 @@ export default defineConfig({
       typeAware: true,
     },
     plugins: ["import", "typescript", "unicorn", "oxc"],
-    jsPlugins: ["./oxlint/import-layout.js"],
+    jsPlugins: ["./oxlint/import-layout.js", "./oxlint/statement-layout.js"],
     rules: {
+      curly: ["error", "all"],
+      "statement-layout/blank-line-between-statements": "error",
       "import/first": "error",
       "import/newline-after-import": [
         "error",

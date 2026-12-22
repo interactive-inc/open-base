@@ -92,12 +92,15 @@ export class ClientProjectEntity {
     Object.freeze(this)
   }
   static restore(value: unknown): ClientProjectEntity | UnavailableError {
-    if (!value || typeof value !== "object" || Array.isArray(value))
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
       return new UnavailableError("invalid_project_snapshot")
+    }
+
     const source = value as Record<string, unknown>
     const reference_sources = source.reference_sources
     const fields = omitKeys(source, ["reference_sources"])
     const command = ClientProjectChangeValue.parse(fields)
+
     const provenance =
       command.action.kind === "effort"
         ? null
@@ -107,6 +110,7 @@ export class ClientProjectEntity {
               offering: command.action.offering_id ? { kind: "local" as const } : null,
             }
           : sources.parse(reference_sources)
+
     return ClientProjectEntity.fromVersion(command, provenance)
   }
 
@@ -117,8 +121,10 @@ export class ClientProjectEntity {
     if (
       command.action.kind === "project" &&
       Boolean(command.action.offering_id) !== Boolean(provenance?.offering)
-    )
+    ) {
       return new UnavailableError("invalid_project_snapshot")
+    }
+
     return new ClientProjectEntity({
       kind: command.action.kind,
       name: "name" in command.action ? command.action.name : undefined,
@@ -152,13 +158,21 @@ export class ClientProjectEntity {
   ): ClientProjectEntity | ApplicationError {
     const prior = previous
     const command = ClientProjectChangeValue.parse(input)
-    if (!command.follows(prior)) return new ConflictError("client_project_write_conflict")
+
+    if (!command.follows(prior)) {
+      return new ConflictError("client_project_write_conflict")
+    }
+
     if (command.action.kind === "effort") {
-      if (prior?.kind === "effort" && prior.projectId !== command.action.project_id)
+      if (prior?.kind === "effort" && prior.projectId !== command.action.project_id) {
         return new ConflictError("client_project_write_conflict")
+      }
+
       return ClientProjectEntity.fromVersion(command, null)
     }
+
     const before = prior?.kind === "project" ? prior : null
+
     if (
       before &&
       (JSON.stringify(before.allocation) !== JSON.stringify(command.action.allocation) ||
@@ -167,28 +181,38 @@ export class ClientProjectEntity {
             before.offeringId !== command.action.offering_id ||
             before.status === "cancelled" ||
             before.status === "completed")))
-    )
+    ) {
       return new ConflictError("project_allocation_fixed")
+    }
+
     if (
       command.action.allocation &&
       !before &&
       command.action.status !== "planned" &&
       command.action.status !== "active"
-    )
+    ) {
       return new ConflictError("invalid_project_allocation")
+    }
+
     const customer =
       before?.customerId === command.action.customer_id
         ? previous?.provenance?.customer
         : resolved.customer
+
     const offering = !command.action.offering_id
       ? null
       : before?.offeringId === command.action.offering_id
         ? previous?.provenance?.offering
         : resolved.offering
-    if (!customer || (command.action.offering_id && !offering))
+
+    if (!customer || (command.action.offering_id && !offering)) {
       return new ConflictError("client_project_reference_unavailable")
-    if (command.action.allocation && (customer.kind !== "local" || offering?.kind !== "local"))
+    }
+
+    if (command.action.allocation && (customer.kind !== "local" || offering?.kind !== "local")) {
       return new ConflictError("project_allocation_local_only")
+    }
+
     return ClientProjectEntity.fromVersion(command, { customer, offering: offering ?? null })
   }
 }

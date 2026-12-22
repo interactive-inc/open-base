@@ -267,8 +267,9 @@ test("業務のlibに置いた部品は保存処理と公開操作の実体に�
     'import { read } from "@open-base/core/company/workforce/interface/ports/read"',
     'import "drizzle-orm"',
     'import "hono"',
-  ])
+  ]) {
     expect(inspectDependencies(file, source), source).toHaveLength(1)
+  }
   expect(
     inspectDependencies(
       file,

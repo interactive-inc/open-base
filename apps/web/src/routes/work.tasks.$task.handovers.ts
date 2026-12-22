@@ -30,7 +30,9 @@ export const POST = systemFactory.createHandlers(
         stepUpToken: context.req.header("x-system-step-up") ?? "",
       },
     )
-    if (authorization instanceof Error) throw new SystemWorkItemHttpError(authorization)
+    if (authorization instanceof Error) {
+      throw new SystemWorkItemHttpError(authorization)
+    }
     const systemWorkItemRepository = new SystemWorkItemRepository(context)
     const requestSystemWorkHandover = new RequestSystemWorkHandover(context, {
       authorization,
@@ -42,7 +44,9 @@ export const POST = systemFactory.createHandlers(
       kind: "request_handover",
       id: context.req.valid("param").task,
     })
-    if (saved instanceof Error) throw new SystemWorkItemHttpError(saved)
+    if (saved instanceof Error) {
+      throw new SystemWorkItemHttpError(saved)
+    }
     return context.json(
       systemWorkCommandResponseSchema.parse({
         workItem: saved.workItem,

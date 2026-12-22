@@ -28,15 +28,21 @@ const delegationSchema = z.object({
 // @authorization owner - 本人が委任元または委任先の記録だけを読む
 export const GET = factory.createHandlers(verifyBearer, async (c) => {
   const session = c.var.session
-  if (session === null) throw new UnauthorizedError()
+  if (session === null) {
+    throw new UnauthorizedError()
+  }
   const delegations = await activeDelegations(c, session.accountId)
   const rows = await delegations.repository.list(delegations.accountId)
-  if (rows instanceof Error) throw new InternalError("failed to list delegations")
+  if (rows instanceof Error) {
+    throw new InternalError("failed to list delegations")
+  }
   const participants = await resolveCompanyAccountParticipants(
     c,
     rows.flatMap((row) => [row.delegatorAccountId, row.delegateAccountId]),
   )
-  if (participants instanceof Error) throw new InternalError("failed to resolve delegation actors")
+  if (participants instanceof Error) {
+    throw new InternalError("failed to resolve delegation actors")
+  }
   const byAccount = new Map(participants.map((participant) => [participant.accountId, participant]))
 
   return c.json(
@@ -81,7 +87,9 @@ export const POST = factory.createHandlers(
   zValidator("json", delegationSchema),
   async (c) => {
     const session = c.var.session
-    if (session === null) throw new UnauthorizedError()
+    if (session === null) {
+      throw new UnauthorizedError()
+    }
     const body = c.req.valid("json")
     const startsAt = new Date(body.starts_at)
     const endsAt = new Date(body.ends_at)
@@ -93,11 +101,17 @@ export const POST = factory.createHandlers(
       throw new BadRequestError("starts_at must not be earlier than created_at")
     }
     const delegateId = await findEmployeeIdByCode(c, body.delegate_employee_code)
-    if (delegateId === null) throw new NotFoundError("active delegate employee not found")
+    if (delegateId === null) {
+      throw new NotFoundError("active delegate employee not found")
+    }
     const employeeAccess = new ResolveLiveEmployeeAccess(c)
     const delegateAccess = await employeeAccess.resolveLiveEmployeeAccess(delegateId)
-    if (delegateAccess instanceof ApplicationError) throw toHttpException(delegateAccess)
-    if (delegateAccess === null) throw new NotFoundError("active delegate employee not found")
+    if (delegateAccess instanceof ApplicationError) {
+      throw toHttpException(delegateAccess)
+    }
+    if (delegateAccess === null) {
+      throw new NotFoundError("active delegate employee not found")
+    }
     if (delegateId === session.employeeId) {
       throw new BadRequestError("cannot delegate approval to yourself")
     }
@@ -113,8 +127,12 @@ export const POST = factory.createHandlers(
     let procedureKey = null
     if (body.template_code !== null) {
       const procedure = await loadSystemProcedure(c, body.template_code)
-      if (procedure instanceof Error) throw new InternalError("failed to load template")
-      if (procedure === null) throw new NotFoundError("application template not found")
+      if (procedure instanceof Error) {
+        throw new InternalError("failed to load template")
+      }
+      if (procedure === null) {
+        throw new NotFoundError("application template not found")
+      }
       procedureKey = procedure.key
     }
     const created = await delegations.repository.create({
@@ -125,8 +143,12 @@ export const POST = factory.createHandlers(
       endsAt,
       createdAt,
     })
-    if (created === "overlap") throw new ConflictError("delegation period overlaps")
-    if (created instanceof Error) throw new InternalError("failed to create delegation")
+    if (created === "overlap") {
+      throw new ConflictError("delegation period overlaps")
+    }
+    if (created instanceof Error) {
+      throw new InternalError("failed to create delegation")
+    }
 
     return c.json(
       {

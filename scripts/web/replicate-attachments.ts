@@ -51,9 +51,13 @@ export async function replicateAttachments(input: {
 }
 
 export function readReplicationState(path: string): Date | null | Error {
-  if (!existsSync(path)) return null
+  if (!existsSync(path)) {
+    return null
+  }
   const parsed = zReplicationState.safeParse(JSON.parse(readFileSync(path, "utf8")))
-  if (!parsed.success) return new Error("replication state file is invalid")
+  if (!parsed.success) {
+    return new Error("replication state file is invalid")
+  }
   return new Date(parsed.data.replicatedUntil)
 }
 
@@ -67,9 +71,13 @@ export function writeReplicationState(path: string, replicatedUntil: Date): void
 }
 
 export function readOverlapMilliseconds(value: string | undefined): number | Error {
-  if (value === undefined || value.trim() === "") return 60 * 60_000
+  if (value === undefined || value.trim() === "") {
+    return 60 * 60_000
+  }
   const minutes = Number(value)
-  if (!Number.isInteger(minutes) || minutes < 1) return new Error("overlap minutes is invalid")
+  if (!Number.isInteger(minutes) || minutes < 1) {
+    return new Error("overlap minutes is invalid")
+  }
   return minutes * 60_000
 }
 

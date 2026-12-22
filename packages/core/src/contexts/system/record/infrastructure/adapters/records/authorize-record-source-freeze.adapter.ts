@@ -35,13 +35,24 @@ export class AuthorizeRecordSourceFreezeAdapter {
     | Error
   > {
     const authentication = input.authentication
-    if (authentication.machineCredentialId !== null) return "forbidden"
+
+    if (authentication.machineCredentialId !== null) {
+      return "forbidden"
+    }
+
     const bearer = await new AuthorizeSystemRead(this.c).execute({
       authentication: authentication,
       at: input.now,
     })
-    if (bearer instanceof Error) return bearer
-    if (bearer === null || !bearer.permissionKeys.has("system:admin")) return "forbidden"
+
+    if (bearer instanceof Error) {
+      return bearer
+    }
+
+    if (bearer === null || !bearer.permissionKeys.has("system:admin")) {
+      return "forbidden"
+    }
+
     const human = await new AuthorizeHumanOperation(this.c).execute({
       accountId: authentication.accountId,
       tokenVersion: authentication.tokenVersion,
@@ -49,24 +60,45 @@ export class AuthorizeRecordSourceFreezeAdapter {
       permissions: ["system:admin"],
       now: input.now,
     })
-    if (human instanceof Error || human === "forbidden") return human
+
+    if (human instanceof Error || human === "forbidden") {
+      return human
+    }
+
     const credentialGuards = bearer.assertions(input.now)
-    if (credentialGuards instanceof Error) return "forbidden"
+
+    if (credentialGuards instanceof Error) {
+      return "forbidden"
+    }
+
     const assertions = [...credentialGuards, ...human.assertions]
+
     if (input.stepUpToken !== null) {
-      if (!/^[0-9a-f]{64}$/.test(input.stepUpToken)) return "forbidden"
+      if (!/^[0-9a-f]{64}$/.test(input.stepUpToken)) {
+        return "forbidden"
+      }
+
       const hash = await new OpenPrincipalSecrets().hashRawSecret(input.stepUpToken)
-      if (hash instanceof Error) return hash
+
+      if (hash instanceof Error) {
+        return hash
+      }
+
       try {
         const parameters = {
           accountId: authentication.accountId,
           tokenHash: hash,
           now: input.now.getTime(),
         }
+
         const accepted = await toD1Statement(this.c.env.DB, stepUpSql(parameters)).first<number>(
           "accepted",
         )
-        if (accepted !== 1) return "forbidden"
+
+        if (accepted !== 1) {
+          return "forbidden"
+        }
+
         assertions.push(
           toD1Statement(
             this.c.env.DB,
@@ -78,6 +110,7 @@ export class AuthorizeRecordSourceFreezeAdapter {
         return new Error("record source freeze authorization unavailable", { cause })
       }
     }
+
     return { actorAccountId: authentication.accountId, assertions }
   }
 }

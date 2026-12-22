@@ -49,7 +49,9 @@ function findProjectRoot(directory: string): string {
   let current = directory
   while (!existsSync(join(current, "package.json"))) {
     const parent = dirname(current)
-    if (parent === current) throw new Error(`package.json が見つかりません: ${directory}`)
+    if (parent === current) {
+      throw new Error(`package.json が見つかりません: ${directory}`)
+    }
     current = parent
   }
   return current

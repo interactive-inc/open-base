@@ -44,11 +44,19 @@ export class ArticleChangeValue {
 
   constructor(props: Props) {
     const value = ArticleChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.action = value.action
-    if (value.content !== undefined) this.content = value.content
-    if (value.reason !== undefined) this.reason = value.reason
+
+    if (value.content !== undefined) {
+      this.content = value.content
+    }
+
+    if (value.reason !== undefined) {
+      this.reason = value.reason
+    }
+
     Object.freeze(this)
   }
 

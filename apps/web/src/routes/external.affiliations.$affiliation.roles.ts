@@ -57,9 +57,12 @@ export const POST = factory.createHandlers(
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
-    if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    if (command.affiliation_id !== c.req.valid("param").affiliation)
+    if (!key.success) {
+      throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    }
+    if (command.affiliation_id !== c.req.valid("param").affiliation) {
       throw new HTTPException(400, { message: "affiliation_mismatch" })
+    }
     const actor = await c.var.requireEmployedActor(
       "affiliation:write",
       "affiliation:read",
@@ -79,7 +82,9 @@ export const POST = factory.createHandlers(
       key: key.data,
       today: references.today,
     })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

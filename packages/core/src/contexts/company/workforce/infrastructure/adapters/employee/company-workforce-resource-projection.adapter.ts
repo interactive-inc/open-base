@@ -37,29 +37,48 @@ export class CompanyWorkforceResourceProjectionAdapter {
     }>,
   ): Promise<ReadonlyArray<D1PreparedStatement> | Error> {
     const identity = await this.prepareIdentity(change)
-    if (identity instanceof Error) return identity
+
+    if (identity instanceof Error) {
+      return identity
+    }
+
     const statements: D1PreparedStatement[] = [...identity]
     const revisions = new Map<string, number>()
+
     statements.push(...(recordedBy?.afterEmployees ?? []))
+
     const employmentHistories = new Map<string, ResourceRevisionValue[]>()
+
     for (const resource of change.resources.filter((resource) => resource.type === "employment")) {
       const history = employmentHistories.get(resource.id) ?? []
+
       history.push(resource)
       employmentHistories.set(resource.id, history)
     }
+
     const employments = [...employmentHistories.values()].toSorted((left, right) => {
       const leftFinal = left.at(-1)
       const rightFinal = right.at(-1)
+
       return (
         Number(leftFinal?.effectiveTo === null && leftFinal.readText("status") !== "TERMINATED") -
         Number(rightFinal?.effectiveTo === null && rightFinal.readText("status") !== "TERMINATED")
       )
     })
+
     for (const history of employments) {
       const resource = history.at(-1)
-      if (resource === undefined) return new CompanyResourceValidationError("invalid_resource")
+
+      if (resource === undefined) {
+        return new CompanyResourceValidationError("invalid_resource")
+      }
+
       const employeeId = resource.readText("employeeId")
-      if (employeeId === null) return new CompanyResourceValidationError("invalid_resource")
+
+      if (employeeId === null) {
+        return new CompanyResourceValidationError("invalid_resource")
+      }
+
       const prepared = await new OpenCompanyEmploymentResourceProjection(this.c).prepare({
         resource,
         stagedHistory: history,
@@ -71,10 +90,15 @@ export class CompanyWorkforceResourceProjectionAdapter {
             ? undefined
             : { actionId: recordedBy.actionId, businessDate: recordedBy.businessDate },
       })
-      if (prepared instanceof Error) return prepared
+
+      if (prepared instanceof Error) {
+        return prepared
+      }
+
       statements.push(...prepared.statements)
+
       // 人事発令は公開履歴を書いた後に同じbindingを自分で進める。版を参照するので先には書けない。
-      if (recordedBy === undefined)
+      if (recordedBy === undefined) {
         statements.push(
           toD1Statement(
             this.c.env.DB,
@@ -88,8 +112,11 @@ export class CompanyWorkforceResourceProjectionAdapter {
             }),
           ),
         )
+      }
+
       revisions.set(employeeId, (revisions.get(employeeId) ?? 0) + 1)
     }
+
     for (const employeeId of revisions.keys()) {
       statements.push(
         toD1Statement(
@@ -100,6 +127,7 @@ export class CompanyWorkforceResourceProjectionAdapter {
         ),
       )
     }
+
     return statements
   }
 
@@ -120,41 +148,58 @@ export class CompanyWorkforceResourceProjectionAdapter {
           (resource.type === "employee" || resource.type === "employment") &&
           resource.organizationId !== COMPANY_DEFAULT_ORGANIZATION_ID,
       )
-    )
+    ) {
       return new CompanyResourceValidationError("invalid_resource")
+    }
 
     for (const resource of change.resources) {
       if (
         resource.type !== "person" &&
         resource.type !== "employee" &&
         resource.type !== "employment"
-      )
+      ) {
         continue
-      if (!this.hasWorkforceShape(resource))
+      }
+
+      if (!this.hasWorkforceShape(resource)) {
         return new CompanyResourceValidationError("invalid_resource")
+      }
+
       if (resource.type === "person") {
         statements.push(...this.personStatements(resource, change.recordedAt))
       }
     }
+
     const employeeHistories = new Map<string, ResourceRevisionValue[]>()
+
     for (const resource of change.resources.filter((resource) => resource.type === "employee")) {
       const history = employeeHistories.get(resource.id) ?? []
+
       history.push(resource)
       employeeHistories.set(resource.id, history)
     }
+
     for (const history of employeeHistories.values()) {
       const resource = history.at(-1)
       const firstStaged = history[0]
-      if (resource === undefined || firstStaged === undefined)
+
+      if (resource === undefined || firstStaged === undefined) {
         return new CompanyResourceValidationError("invalid_resource")
+      }
+
       const prepared = await this.employeeStatements(
         resource,
         firstStaged.revision,
         change.recordedAt,
       )
-      if (prepared instanceof Error) return prepared
+
+      if (prepared instanceof Error) {
+        return prepared
+      }
+
       statements.push(...prepared)
     }
+
     return statements
   }
 
@@ -162,19 +207,27 @@ export class CompanyWorkforceResourceProjectionAdapter {
     if (resource.type === "person") {
       const name = resource.readText("officialName")
       const phone = resource.readNullableText("phone")
+
       return (
         name !== null &&
         isCanonicalEmployeeText(name, 200) &&
         (phone === undefined || isCanonicalEmployeeText(phone, 64))
       )
     }
-    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(resource.id)) return false
+
+    if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(resource.id)) {
+      return false
+    }
+
     if (resource.type === "employee") {
       const code = resource.readNullableText("employeeCode")
+
       return code === undefined || isCanonicalEmployeeText(code, 64)
     }
+
     const employmentType = resource.readText("employmentType")
     const name = resource.readNullableText("officialName")
+
     return (
       (employmentType === "FULL_TIME" || employmentType === "PART_TIME") &&
       (name === null || name === undefined || name.length <= 200)
@@ -185,7 +238,10 @@ export class CompanyWorkforceResourceProjectionAdapter {
     resource: ResourceRevisionValue,
     recordedAt: number,
   ): ReadonlyArray<D1PreparedStatement> {
-    if (resource.state === "void") return []
+    if (resource.state === "void") {
+      return []
+    }
+
     return [
       toD1Statement(
         this.c.env.DB,
@@ -212,6 +268,7 @@ export class CompanyWorkforceResourceProjectionAdapter {
       sql`SELECT organization_id, resource_revision FROM ${companyWorkforceResourceBindings}
       WHERE resource_type = 'employee' AND resource_id = ${resource.id}`,
     ).first<{ organization_id: string; resource_revision: number }>()
+
     if (
       (binding === null && firstStagedRevision !== 1) ||
       (binding !== null &&
@@ -220,6 +277,7 @@ export class CompanyWorkforceResourceProjectionAdapter {
     ) {
       return new CompanyResourceValidationError("invalid_resource")
     }
+
     if (resource.state === "void") {
       return [
         toD1Statement(
@@ -229,7 +287,9 @@ export class CompanyWorkforceResourceProjectionAdapter {
         ),
       ]
     }
+
     const statements: D1PreparedStatement[] = []
+
     if (binding === null) {
       statements.push(
         toD1Statement(
@@ -243,7 +303,9 @@ export class CompanyWorkforceResourceProjectionAdapter {
           AND person.resource_id = ${resource.readText("personId")} AND person.state = 'active'`,
         ),
       )
+
       statements.push(abortWhenPreviousStatementChangedNoRows(this.c.env.DB))
+
       statements.push(
         toD1Statement(
           this.c.env.DB,
@@ -252,8 +314,10 @@ export class CompanyWorkforceResourceProjectionAdapter {
         VALUES ('employee', ${resource.id}, ${resource.organizationId}, ${resource.id}, ${resource.revision}, 0, NULL)`,
         ),
       )
+
       return statements
     }
+
     statements.push(
       toD1Statement(
         this.c.env.DB,
@@ -261,7 +325,9 @@ export class CompanyWorkforceResourceProjectionAdapter {
       WHERE id = ${resource.id}`,
       ),
     )
+
     statements.push(abortWhenPreviousStatementChangedNoRows(this.c.env.DB))
+
     statements.push(
       toD1Statement(
         this.c.env.DB,
@@ -269,6 +335,7 @@ export class CompanyWorkforceResourceProjectionAdapter {
       WHERE resource_type = 'employee' AND resource_id = ${resource.id} AND organization_id = ${resource.organizationId}`,
       ),
     )
+
     return statements
   }
 }

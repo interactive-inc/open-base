@@ -56,36 +56,62 @@ export class RecordFixedAssetRun {
     const loaded = await this.deps.fixedAssetRunRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
-    if (replay)
+
+    if (replay) {
       return sameJson(FixedAssetRunEntity.commandOf(replay.snapshot), omitKeys(props, ["key"]))
         ? summaryOf(replay.snapshot, replay.revision)
         : new ConflictError("idempotency_key_reused")
-    if (latest) return new ConflictError("fixed_asset_run_revision_conflict")
+    }
+
+    if (latest) {
+      return new ConflictError("fixed_asset_run_revision_conflict")
+    }
+
     const period = await this.deps.openPeriod(fixedAssetMonthRules.lastDayOf(props.through_month))
-    if (period === "closed") return new ConflictError("fixed_asset_period_closed")
+
+    if (period === "closed") {
+      return new ConflictError("fixed_asset_period_closed")
+    }
+
     const candidates = await this.deps.fixedAssetRepository.candidates(
       props.through_month,
       FixedAssetRunChangeValue.MAX_RUN_LINES + 1,
     )
+
     const sme = candidates.some((candidate) => candidate.snapshot.method === "immediate_sme")
+
     const run = FixedAssetRunEntity.plan(omitKeys(props, ["key"]), candidates, {
       journalEntryId: this.deps.journal?.entryId ?? null,
       smeUsedYen: sme ? await this.deps.fixedAssetRepository.smeUsage(props.fiscal_year) : 0,
       remaining: false,
     })
-    if (run instanceof ApplicationError) return run
+
+    if (run instanceof ApplicationError) {
+      return run
+    }
+
     const references: WriteEffect[] = [period]
-    if (run.smeCapYen !== null && run.smeAddingYen > 0)
+
+    if (run.smeCapYen !== null && run.smeAddingYen > 0) {
       references.push(
         this.deps.fixedAssetRepository.smeGuard(props.fiscal_year, run.smeAddingYen, run.smeCapYen),
       )
+    }
+
     const draft = FixedAssetRunEntity.journalDraftOf(run.toSnapshot())
+
     if (draft && this.deps.journal) {
       const statements = await this.deps.journal.open(draft, props.key)
-      if (statements instanceof ApplicationError) return statements
+
+      if (statements instanceof ApplicationError) {
+        return statements
+      }
+
       references.push(...statements)
     }
+
     const saved = await this.deps.fixedAssetRunRepository.save(run, props.key, references)
+
     return saved instanceof ApplicationError ? saved : summaryOf(run.toSnapshot(), saved.revision)
   }
 }

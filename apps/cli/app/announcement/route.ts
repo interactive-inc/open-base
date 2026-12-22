@@ -46,21 +46,27 @@ export default factory.createHandlers(
     const names = Object.keys(flags)
     const only = (...allowed: string[]) => names.every((name) => allowed.includes(name))
     const print = (value: unknown) => c.text(JSON.stringify(value, null, 2))
-    if (showHelp || operation === undefined) return c.text(help)
+    if (showHelp || operation === undefined) {
+      return c.text(help)
+    }
     const { id, revision, reason } = flags
     const path = (resource: string) =>
       `/knowledge/announcements/${encodeURIComponent(id ?? "")}/${resource}`
-    if (operation === "delete" && id && expected !== undefined && !data && !key && only("id"))
+    if (operation === "delete" && id && expected !== undefined && !data && !key && only("id")) {
       return print(
         await api(`/knowledge/announcements/${encodeURIComponent(id)}`, {
           method: "DELETE",
           query: { expected_revision: expected },
         }),
       )
-    if (expected !== undefined) throw new UsageError(help)
-    if (operation === "list" && !data && !key && names.every((name) => filters.includes(name)))
+    }
+    if (expected !== undefined) {
+      throw new UsageError(help)
+    }
+    if (operation === "list" && !data && !key && names.every((name) => filters.includes(name))) {
       return print(await api("/knowledge/announcements", { query: flags }))
-    if (operation === "save" && data && key && names.length === 0)
+    }
+    if (operation === "save" && data && key && names.length === 0) {
       return print(
         await api("/knowledge/announcements", {
           method: "POST",
@@ -68,9 +74,11 @@ export default factory.createHandlers(
           idempotencyKey: key,
         }),
       )
-    if (operation === "acknowledgments" && id && !data && !key && only("id"))
+    }
+    if (operation === "acknowledgments" && id && !data && !key && only("id")) {
       return print(await api(path("acknowledgments")))
-    if (operation === "acknowledge" && id && revision && key && !data && only("id", "revision"))
+    }
+    if (operation === "acknowledge" && id && revision && key && !data && only("id", "revision")) {
       return print(
         await api(path("acknowledgments"), {
           method: "POST",
@@ -78,6 +86,7 @@ export default factory.createHandlers(
           idempotencyKey: key,
         }),
       )
+    }
     if (
       operation === "remind" &&
       id &&
@@ -85,7 +94,7 @@ export default factory.createHandlers(
       key &&
       !data &&
       only("id", "revision", "reason")
-    )
+    ) {
       return print(
         await api(path("reminders"), {
           method: "POST",
@@ -93,6 +102,7 @@ export default factory.createHandlers(
           idempotencyKey: key,
         }),
       )
+    }
     throw new UsageError(help)
   },
 )

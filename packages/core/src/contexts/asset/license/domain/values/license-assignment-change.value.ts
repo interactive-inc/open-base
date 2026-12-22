@@ -21,6 +21,7 @@ export class LicenseAssignmentChangeValue {
 
   constructor(props: Props) {
     const change = licenseAssignmentChange.parse(props)
+
     this.id = change.id
     this.expected_revision = change.expected_revision
     this.license_id = change.license_id

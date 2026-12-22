@@ -175,14 +175,17 @@ export class CompanyAuditEventValue {
     code: string,
   ): Output {
     let parsed: ReturnType<typeof schema.safeParse>
+
     try {
       parsed = schema.safeParse(value)
     } catch (error) {
       throw new CompanyValidationError(message, code, { cause: error })
     }
+
     if (!parsed.success) {
       throw new CompanyValidationError(message, code, { cause: parsed.error })
     }
+
     return parsed.data
   }
 
@@ -198,24 +201,28 @@ export class CompanyAuditEventValue {
       "audit event input is invalid",
       "audit_invalid_event",
     )
+
     const action = CompanyAuditEventValue.parseManagedValue(
       CompanyAuditEventValue.auditActionSchema,
       eventInput.action,
       "audit event action is invalid",
       "audit_invalid_action",
     )
+
     const target = CompanyAuditEventValue.parseManagedValue(
       CompanyAuditEventValue.targetShapeSchema,
       eventInput.target,
       "audit event target is invalid",
       "audit_invalid_target",
     )
+
     const targetType = CompanyAuditEventValue.parseManagedValue(
       CompanyAuditEventValue.auditTargetTypeSchema,
       target.type,
       "audit event target type is invalid",
       "audit_invalid_target_type",
     )
+
     const outcome = CompanyAuditEventValue.parseManagedValue(
       CompanyAuditRecordValue.auditOutcomeSchema,
       eventInput.outcome,

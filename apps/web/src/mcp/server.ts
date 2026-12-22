@@ -53,7 +53,7 @@ export function createToolServer(
   })
 
   const server = instrument?.(target) ?? target
-  if (uploadAttachment)
+  if (uploadAttachment) {
     server.tool(
       "attachments_upload",
       "Upload a local file (receipt, certificate) and get an attachment_id to submit with a record. The file is read from the machine running this MCP server.",
@@ -72,6 +72,7 @@ export function createToolServer(
         }
       },
     )
+  }
 
   // SystemとCompanyの全APIを同じ認証・認可境界で利用する。
   server.tool(

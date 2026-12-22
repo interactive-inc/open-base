@@ -17,13 +17,19 @@ export function resolveApiCommand(
     .toSorted((left, right) => right[0].split(" ").length - left[0].split(" ").length)
 
   const match = matches[0]
-  if (match === undefined) return null
+  if (match === undefined) {
+    return null
+  }
 
   const ids = segments.slice(match[0].split(" ").length)
 
   const expected = [...match[1].path.matchAll(/:[A-Za-z]+/g)].length
-  if (ids.length !== expected) return null
-  if (!ids.every((id) => ID_SEGMENT.test(id))) return null
+  if (ids.length !== expected) {
+    return null
+  }
+  if (!ids.every((id) => ID_SEGMENT.test(id))) {
+    return null
+  }
 
   return { name: match[0], command: match[1], ids }
 }

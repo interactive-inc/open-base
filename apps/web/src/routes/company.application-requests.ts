@@ -46,7 +46,9 @@ export const GET = factory.createHandlers(
   ),
   async (c) => {
     const session = c.var.session
-    if (session === null) throw new UnauthorizedError()
+    if (session === null) {
+      throw new UnauthorizedError()
+    }
     const query = c.req.valid("query")
     const limit = toBoundedInt({
       raw: query.limit,
@@ -75,7 +77,9 @@ export const GET = factory.createHandlers(
         session.hasPermission("application:read:all") ||
         (session.hasPermission("application:read:department") &&
           employeeIds.includes(session.employeeId))
-      if (!allowed) throw new ForbiddenError()
+      if (!allowed) {
+        throw new ForbiddenError()
+      }
     } else {
       employeeIds = [session.employeeId]
     }
@@ -96,7 +100,9 @@ export const GET = factory.createHandlers(
       offset,
       at: new Date(c.env.NOW ?? Date.now()),
     })
-    if (result instanceof Error) throw new InternalError("failed to list applications")
+    if (result instanceof Error) {
+      throw new InternalError("failed to list applications")
+    }
     const participants = await resolveCompanyAccountParticipants(
       c,
       result.proposals.map((proposal) => proposal.createdByAccountId),
@@ -164,7 +170,9 @@ export const POST = factory.createHandlers(
     }
 
     const payload = parseSystemApplicationBody(created.proposal)
-    if (payload instanceof Error) throw new InternalError("invalid application payload")
+    if (payload instanceof Error) {
+      throw new InternalError("invalid application payload")
+    }
     const responseBody = zAppApplication.parse({
       id: created.proposal.number,
       decision_target: toApplicationDecisionTarget(created.proposal),

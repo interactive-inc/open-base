@@ -68,9 +68,15 @@ export class DrivingManagerRule {
    */
   static drivingManagerNoticeDueOn(day: string) {
     const days = DrivingManagerRule.drivingManagerRuleOn(day)?.notice_within_days ?? null
-    if (days === null) return null
+
+    if (days === null) {
+      return null
+    }
+
     const value = new Date(`${day}T00:00:00Z`)
+
     value.setUTCDate(value.getUTCDate() + days)
+
     return value.toISOString().slice(0, 10)
   }
 }

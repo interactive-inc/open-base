@@ -32,13 +32,23 @@ export class EraseCandidate {
     const replay = loaded.replay
     const erased = loaded.erased
     const targets = loaded.targets
-    if (replay)
+
+    if (replay) {
       return replay.candidate_id === props.candidate_id && replay.basis === props.basis
         ? replay
         : new ConflictError("idempotency_key_reused")
-    if (erased) return new ConflictError("recruitment_candidate_erased")
+    }
+
+    if (erased) {
+      return new ConflictError("recruitment_candidate_erased")
+    }
+
     const erasure = CandidateErasureEntity.plan(omitKeys(props, ["key"]), targets, this.deps.today)
-    if (erasure instanceof ApplicationError) return erasure
+
+    if (erasure instanceof ApplicationError) {
+      return erasure
+    }
+
     return this.deps.candidateErasureRepository.save(erasure, props.key)
   }
 }

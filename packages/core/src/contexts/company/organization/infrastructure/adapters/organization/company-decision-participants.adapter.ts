@@ -22,10 +22,15 @@ export class CompanyDecisionParticipantsAdapter {
       asOf: input.asOf,
       accountIds: input.candidates.map((candidate) => candidate.accountId),
     })
-    if (links instanceof Error) return links
+
+    if (links instanceof Error) {
+      return links
+    }
+
     const linksByAccount = new Map(
       links.map((link) => [String(link.accountId), String(link.employeeId)]),
     )
+
     const accesses = await new ResolveLiveEmployeeAccess({
       ...this.c,
       var: { ...this.c.var, now: () => input.resolvedAt },
@@ -35,15 +40,23 @@ export class CompanyDecisionParticipantsAdapter {
       ),
       input.asOf,
     )
-    if (accesses instanceof Error) return accesses
+
+    if (accesses instanceof Error) {
+      return accesses
+    }
+
     for (const candidate of input.candidates) {
       if (linksByAccount.get(candidate.accountId) !== candidate.employeeId) {
         return new Error("public Company authority does not match the canonical Account link")
       }
+
       const access = accesses.get(restoreOpaqueWorkforceId("employee", candidate.employeeId))
-      if (access === undefined || access === null || access.status !== "ACTIVE")
+
+      if (access === undefined || access === null || access.status !== "ACTIVE") {
         return new Error("Company decision participant is inactive")
+      }
     }
+
     return null
   }
 }

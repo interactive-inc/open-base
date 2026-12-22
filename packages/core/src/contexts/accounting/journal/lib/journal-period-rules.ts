@@ -48,7 +48,9 @@ function range(period: JournalPeriod): JournalPeriodRange | null {
   const aligned =
     period.starts_on === monthRange(start.year, start.month).starts_on &&
     period.ends_on === monthRange(end.year, end.month).ends_on
-  if (!aligned || count < 1 || count > 12) return null
+  if (!aligned || count < 1 || count > 12) {
+    return null
+  }
   return {
     period_key: `year:${period.starts_on}..${period.ends_on}`,
     starts_on: period.starts_on,

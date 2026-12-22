@@ -46,16 +46,22 @@ export function cliBrowserSignIn(options: Options) {
         { method: "POST", requireHeaders: true },
         async (ctx) => {
           const token = readBearer(ctx.headers?.get("authorization") ?? null)
-          if (token === null) throw APIError.from("UNAUTHORIZED", invalidToken)
+          if (token === null) {
+            throw APIError.from("UNAUTHORIZED", invalidToken)
+          }
           const issuer = text(options.env.IDENTITY_ACCESS_TOKEN_ISSUER)
           const audience = text(options.env.IDENTITY_ACCESS_TOKEN_AUDIENCE)
           if (issuer === null || audience === null || !isSecureOidcUrl(new URL(issuer))) {
             throw APIError.from("SERVICE_UNAVAILABLE", unavailable)
           }
           const provider = await discover(issuer)
-          if (provider instanceof Error) throw APIError.from("SERVICE_UNAVAILABLE", unavailable)
+          if (provider instanceof Error) {
+            throw APIError.from("SERVICE_UNAVAILABLE", unavailable)
+          }
           const subject = await verifyAccessToken(token, provider, audience)
-          if (subject === null) throw APIError.from("UNAUTHORIZED", invalidToken)
+          if (subject === null) {
+            throw APIError.from("UNAUTHORIZED", invalidToken)
+          }
 
           const { findSystemOidcSignInAccount } =
             await import("@/lib/system/operations/find-system-oidc-sign-in-account")
@@ -63,8 +69,12 @@ export function cliBrowserSignIn(options: Options) {
             { env: { DB: options.database() } },
             subject,
           )
-          if (account instanceof Error) throw APIError.from("SERVICE_UNAVAILABLE", unavailable)
-          if (account === null) throw APIError.from("UNAUTHORIZED", invalidToken)
+          if (account instanceof Error) {
+            throw APIError.from("SERVICE_UNAVAILABLE", unavailable)
+          }
+          if (account === null) {
+            throw APIError.from("UNAUTHORIZED", invalidToken)
+          }
 
           const code = randomToken()
           await ctx.context.internalAdapter.createVerificationValue({
@@ -95,7 +105,9 @@ export function cliBrowserSignIn(options: Options) {
           const session = await ctx.context.internalAdapter
             .createSession(account.accountId, false)
             .catch(() => null)
-          if (user === null || session === null) throw ctx.redirect(signInErrorUrl("no_account"))
+          if (user === null || session === null) {
+            throw ctx.redirect(signInErrorUrl("no_account"))
+          }
           await setSessionCookie(ctx, { session, user })
           throw ctx.redirect("/")
         },
@@ -148,7 +160,9 @@ function signInErrorUrl(reason: string): string {
 function randomToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32))
   let binary = ""
-  for (const byte of bytes) binary += String.fromCharCode(byte)
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte)
+  }
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
 }
 

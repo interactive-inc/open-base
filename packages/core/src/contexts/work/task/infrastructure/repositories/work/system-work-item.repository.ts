@@ -22,6 +22,7 @@ export class SystemWorkItemRepository {
     const admin = authorization.isAdmin ? 1 : 0
     const accountId = authorization.actor.accountId
     const principalId = authorization.actor.principalId
+
     return sql`(${admin}=1 OR (current.accountable_account_id=${accountId} AND current.accountable_principal_id=${principalId})
   OR (current.assignee_account_id=${accountId} AND current.assignee_principal_id=${principalId})
   OR (json_extract(current.snapshot_json,'$.handover.to.accountId')=${accountId} AND json_extract(current.snapshot_json,'$.handover.to.principalId')=${principalId}))`
@@ -48,6 +49,7 @@ export class SystemWorkItemRepository {
       FROM ${taskRevisions} current WHERE ${latest} AND ${this.visible(authorization)} AND current.work_item_id=${id}`,
       ),
     )
+
     return records instanceof Error ? records : (records.at(0) ?? null)
   }
 
@@ -61,6 +63,7 @@ export class SystemWorkItemRepository {
       WHERE ${latest} AND ${this.visible(authorization)} AND previous.command_id=${commandId}`,
       ),
     )
+
     return records instanceof Error ? records : (records.at(0) ?? null)
   }
 
@@ -101,29 +104,52 @@ export class SystemWorkItemRepository {
     statement: D1PreparedStatement,
   ): Promise<ReadonlyArray<SystemWorkItemEntity> | SystemWorkItemError> {
     const assertions = authorization.assertions()
-    if (assertions instanceof Error) return assertions
+
+    if (assertions instanceof Error) {
+      return assertions
+    }
+
     try {
       const batch = await this.c.env.DB.batch<Row>([...assertions, statement, ...assertions])
-      if (batch.length !== assertions.length * 2 + 1 || batch.some((item) => !item.success))
+
+      if (batch.length !== assertions.length * 2 + 1 || batch.some((item) => !item.success)) {
         return new SystemWorkItemError("unavailable")
+      }
+
       const rows = batch.at(assertions.length)?.results
-      if (rows === undefined) return new SystemWorkItemError("unavailable")
+
+      if (rows === undefined) {
+        return new SystemWorkItemError("unavailable")
+      }
+
       const entities: SystemWorkItemEntity[] = []
+
       for (const row of rows) {
         const entity = SystemWorkItemEntity.restore(JSON.parse(row.snapshot_json))
-        if (entity instanceof Error || !(await entity.verifyResult()))
+
+        if (entity instanceof Error || !(await entity.verifyResult())) {
           return new SystemWorkItemError("unavailable")
+        }
+
         entities.push(entity)
       }
+
       const finalAssertions = authorization.assertions()
-      if (finalAssertions instanceof Error) return finalAssertions
+
+      if (finalAssertions instanceof Error) {
+        return finalAssertions
+      }
+
       const guards = rows.map((row) => this.prepareReadAssertion(authorization, row.access_command))
       const verified = await this.c.env.DB.batch([...finalAssertions, ...guards])
+
       if (
         verified.length !== finalAssertions.length + guards.length ||
         verified.some((item) => !item.success)
-      )
+      ) {
         return new SystemWorkItemError("unavailable")
+      }
+
       return entities
     } catch (cause) {
       return this.failure(cause)
@@ -137,22 +163,32 @@ export class SystemWorkItemRepository {
   ): Promise<void | SystemWorkItemError> {
     const value = entity
     const audit = entity.audit(before)
-    if (audit instanceof Error || !(await entity.verifyResult()))
+
+    if (audit instanceof Error || !(await entity.verifyResult())) {
       return new SystemWorkItemError("invalid", audit)
+    }
+
     const assertions = authorization.assertions()
-    if (assertions instanceof Error) return assertions
+
+    if (assertions instanceof Error) {
+      return assertions
+    }
+
     if (
       value.actor.accountId !== authorization.actor.accountId ||
       value.actor.principalId !== authorization.actor.principalId ||
       JSON.stringify(value.authentication) !== JSON.stringify(authorization.authentication)
-    )
+    ) {
       return new SystemWorkItemError("forbidden")
+    }
+
     try {
       const statements: D1PreparedStatement[] = [
         ...assertions,
         ...new OpenAuditWriter(this.c).prepareAppend(audit),
       ]
-      if (before === null)
+
+      if (before === null) {
         statements.push(
           toD1Statement(
             this.c.env.DB,
@@ -162,6 +198,8 @@ export class SystemWorkItemRepository {
           ),
           abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
         )
+      }
+
       statements.push(
         toD1Statement(
           this.c.env.DB,
@@ -173,9 +211,12 @@ export class SystemWorkItemRepository {
         abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
         ...assertions,
       )
+
       const batch = await this.c.env.DB.batch(statements)
-      if (batch.length !== statements.length || batch.some((item) => !item.success))
+
+      if (batch.length !== statements.length || batch.some((item) => !item.success)) {
         return new SystemWorkItemError("unavailable")
+      }
     } catch (cause) {
       return this.failure(cause)
     }
@@ -192,8 +233,13 @@ export class SystemWorkItemRepository {
   ): Promise<void | SystemWorkItemError> {
     const value = entity
     const assertions = authorization.assertions()
-    if (assertions instanceof Error) return assertions
+
+    if (assertions instanceof Error) {
+      return assertions
+    }
+
     const db = this.c.env.DB
+
     const statements = [
       ...assertions,
       toD1Statement(
@@ -217,44 +263,61 @@ export class SystemWorkItemRepository {
       abortWhenPreviousStatementChangedNoRows(db),
       ...assertions,
     ]
+
     try {
       const batch = await db.batch(statements)
-      if (batch.length !== statements.length || batch.some((item) => !item.success))
+
+      if (batch.length !== statements.length || batch.some((item) => !item.success)) {
         return new SystemWorkItemError("unavailable")
+      }
     } catch (cause) {
       const visited = new Set<Error>()
+
       for (let error = cause; error instanceof Error && !visited.has(error); error = error.cause) {
         visited.add(error)
-        if (/FOREIGN KEY constraint failed/.test(error.message))
+
+        if (/FOREIGN KEY constraint failed/.test(error.message)) {
           return new SystemWorkItemError("referenced", cause)
-        if (/work_item_approved/.test(error.message))
+        }
+
+        if (/work_item_approved/.test(error.message)) {
           return new SystemWorkItemError("approved", cause)
+        }
       }
+
       return this.failure(cause)
     }
   }
 
   private failure(cause: unknown): SystemWorkItemError {
     const visited = new Set<Error>()
+
     for (let error = cause; error instanceof Error && !visited.has(error); error = error.cause) {
       visited.add(error)
+
       if (
         /work_item_(authorization_changed|actor_unavailable|permission_denied)/.test(error.message)
-      )
+      ) {
         return new SystemWorkItemError("forbidden", cause)
+      }
+
       if (
         /UNIQUE constraint failed|work_item_(revision_conflict|read_changed|previous_unavailable)/.test(
           error.message,
         )
-      )
+      ) {
         return new SystemWorkItemError("conflict", cause)
+      }
+
       if (
         /work_item_(transition_invalid|recipient_unavailable|evidence_unavailable)/.test(
           error.message,
         )
-      )
+      ) {
         return new SystemWorkItemError("invalid", cause)
+      }
     }
+
     return new SystemWorkItemError("unavailable", cause)
   }
 }

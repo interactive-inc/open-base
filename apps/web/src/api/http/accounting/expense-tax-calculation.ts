@@ -20,12 +20,15 @@ const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
  * 2月29日は年によって無いため受け付けない。
  */
 function parseExpenseTaxPeriodStart(value: string | undefined) {
-  if (value === undefined || value.trim() === "") return null
+  if (value === undefined || value.trim() === "") {
+    return null
+  }
   const matched = /^(\d{2})-(\d{2})$/.exec(value.trim())
   const month = Number(matched?.[1])
   const day = Number(matched?.[2])
-  if (!matched || month < 1 || month > 12 || day < 1 || day > (DAYS_IN_MONTH[month - 1] ?? 0))
+  if (!matched || month < 1 || month > 12 || day < 1 || day > (DAYS_IN_MONTH[month - 1] ?? 0)) {
     throw new HTTPException(503, { message: "expense_tax_period_unavailable" })
+  }
   return value.trim()
 }
 
@@ -42,7 +45,9 @@ type Taxed = Exclude<ReturnType<TaxCalculator["invoice"]>, ApplicationError>
 function reproduces(result: Taxed, lines: ExpenseChangeValue["lines"]) {
   return result.groups.every((group) => {
     const values = group.lines.map((index) => lines[index]?.stated_tax_minor ?? null)
-    if (values.every((value) => value === null)) return true
+    if (values.every((value) => value === null)) {
+      return true
+    }
     return (
       values.every((value) => value !== null) &&
       values.reduce((sum: number, value) => sum + (value ?? 0), 0) === group.tax_minor
@@ -85,8 +90,9 @@ export function calculateExpenseTax(
         spent_on,
       )
       if (found.profile) {
-        if (number !== null && found.registration?.number !== number)
+        if (number !== null && found.registration?.number !== number) {
           return new ConflictError("expense_registration_mismatch")
+        }
         supplier = { ...supplier, basis: "profile", profile: found.profile }
         guards.push(new RequireTaxProfileVersion(c).execute(found.profile))
       }
@@ -105,18 +111,22 @@ export function calculateExpenseTax(
     const computed = results.flatMap((result) =>
       result instanceof ApplicationError ? [] : [result],
     )
-    if (computed.length !== results.length)
+    if (computed.length !== results.length) {
       return new ConflictError("expense_tax_invalid", undefined, {
         cause: results.find((result) => result instanceof ApplicationError),
       })
+    }
     const tax = computed.find((result) => reproduces(result, expense.lines))
-    if (!tax) return new ConflictError("expense_tax_mismatch")
+    if (!tax) {
+      return new ConflictError("expense_tax_mismatch")
+    }
     const taxable = tax.groups.flatMap((group, index) => (group.kind === "taxable" ? [index] : []))
     let tax_period: { starts_on: string; prior_inclusive_minor: number } | null = null
     if (supplier.status === "unregistered" && taxable.length > 0) {
       const monthDay = parseExpenseTaxPeriodStart(setting)
-      if (monthDay === null)
+      if (monthDay === null) {
         throw new HTTPException(503, { message: "expense_tax_period_unavailable" })
+      }
       const starts_on = taxPeriodStartOn(monthDay, spent_on)
       const total = payee.counterparty ? await prior(payee.counterparty.id, starts_on) : 0
       tax_period = { starts_on, prior_inclusive_minor: total }
@@ -134,8 +144,9 @@ export function calculateExpenseTax(
         records_kept: true,
         period: tax_period && { starts_on: tax_period.starts_on, prior_inclusive_minor: running },
       })
-      if (result instanceof ApplicationError)
+      if (result instanceof ApplicationError) {
         return new ConflictError("expense_tax_invalid", undefined, { cause: result })
+      }
       running += group.total_minor
       deductions.push({
         group: index,

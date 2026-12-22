@@ -70,14 +70,26 @@ export class D1SystemRootBootstrapAdapter {
     write: SystemRootBootstrapWrite,
   ): Promise<SystemRootBootstrapAdapterResult | Error> {
     const existing = await this.readExistingState()
-    if (existing instanceof Error || existing !== null) return existing ?? new Error("unreachable")
+
+    if (existing instanceof Error || existing !== null) {
+      return existing ?? new Error("unreachable")
+    }
 
     const accountExists = await this.hasAnyAccount()
-    if (accountExists instanceof Error) return accountExists
-    if (accountExists) return this.accountExistsWithoutBootstrapState()
+
+    if (accountExists instanceof Error) {
+      return accountExists
+    }
+
+    if (accountExists) {
+      return this.accountExistsWithoutBootstrapState()
+    }
 
     const role = await this.resolveRootRole()
-    if (role instanceof Error) return role
+
+    if (role instanceof Error) {
+      return role
+    }
 
     const enrollment =
       write.identityProvider === "passkey"
@@ -89,9 +101,14 @@ export class D1SystemRootBootstrapAdapter {
             now: write.occurredAt,
           })
         : null
-    if (enrollment instanceof Error) return enrollment
+
+    if (enrollment instanceof Error) {
+      return enrollment
+    }
+
     const database = this.c.env.DB
     const statements: D1PreparedStatement[] = []
+
     if (role.create) {
       statements.push(
         toD1Statement(
@@ -181,17 +198,26 @@ export class D1SystemRootBootstrapAdapter {
 
     try {
       const results = await database.batch(statements)
+
       if (results.length !== statements.length || results.some((result) => !result.success)) {
         return new Error("System root bootstrap batch did not succeed")
       }
     } catch (caught) {
       const raced = await this.readExistingState()
+
       if (raced instanceof Error || raced !== null) {
         return raced ?? new Error("unreachable")
       }
+
       const racedAccount = await this.hasAnyAccount()
-      if (racedAccount instanceof Error) return racedAccount
-      if (racedAccount) return this.accountExistsWithoutBootstrapState()
+
+      if (racedAccount instanceof Error) {
+        return racedAccount
+      }
+
+      if (racedAccount) {
+        return this.accountExistsWithoutBootstrapState()
+      }
 
       return caught instanceof Error ? caught : new Error("System root bootstrap failed")
     }
@@ -218,10 +244,17 @@ export class D1SystemRootBootstrapAdapter {
          ORDER BY CASE WHEN role.key = 'system:root' THEN 0 ELSE 1 END, role.key, role.id
          LIMIT 2`,
       ).all<RootRoleRow>()
-      if (!result.success) return new Error("failed to resolve System root role")
-      if (result.results.length > 1) return new Error("multiple managed System root roles exist")
+
+      if (!result.success) {
+        return new Error("failed to resolve System root role")
+      }
+
+      if (result.results.length > 1) {
+        return new Error("multiple managed System root roles exist")
+      }
 
       const existing = result.results.at(0)
+
       return existing === undefined
         ? { id: this.c.var.uuid(), create: true }
         : { id: existing.id, create: false }
@@ -250,13 +283,20 @@ export class D1SystemRootBootstrapAdapter {
          ORDER BY identity.created_at, identity.id
          LIMIT 1`,
       ).all<CompletedBootstrapRow>()
-      if (!result.success) return new Error("failed to read System bootstrap state")
-      if (result.results.length === 0) return null
+
+      if (!result.success) {
+        return new Error("failed to read System bootstrap state")
+      }
+
+      if (result.results.length === 0) {
+        return null
+      }
 
       const row = result.results[0]!
       const accountId = zAccountId.safeParse(row.account_id)
       const identityId = zIdentityId.safeParse(row.identity_id)
       const rootBindingId = roleBindingIdSchema.safeParse(row.root_binding_id)
+
       if (!accountId.success || !identityId.success || !rootBindingId.success) {
         return new Error("System bootstrap state contains invalid identifiers")
       }
@@ -280,6 +320,7 @@ export class D1SystemRootBootstrapAdapter {
         this.c.env.DB,
         sql`SELECT id FROM system_accounts WHERE id <> 'system:migration' LIMIT 1`,
       ).first<string>("id")
+
       return accountId !== null
     } catch (caught) {
       return caught instanceof Error

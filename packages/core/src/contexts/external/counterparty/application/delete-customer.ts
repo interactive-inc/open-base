@@ -36,15 +36,24 @@ export class DeleteCustomer {
 
   async execute(props: Props) {
     const command = new RevisionToDelete(props)
+
     const result = await this.deps.customersRepository.delete(
       command,
       this.deps.unreferenced(command.id),
     )
-    if (!(result instanceof ApplicationError)) return result
-    if (result.code === "catalog_record_unavailable")
+
+    if (!(result instanceof ApplicationError)) {
+      return result
+    }
+
+    if (result.code === "catalog_record_unavailable") {
       return new NotFoundError("counterparty_not_found", undefined, { cause: result })
-    if (result.code === "catalog_revision_conflict")
+    }
+
+    if (result.code === "catalog_revision_conflict") {
       return new ConflictError("counterparty_revision_conflict", undefined, { cause: result })
+    }
+
     return new ConflictError("counterparty_referenced", undefined, { cause: result })
   }
 }

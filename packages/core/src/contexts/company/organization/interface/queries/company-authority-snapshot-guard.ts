@@ -22,9 +22,13 @@ export class CompanyAuthoritySnapshotGuard {
         employeeCodes: [...new Set(props.employeeCodes)].sort(),
         accountIds: [...new Set(props.accountIds)].sort(),
       })
+
       const snapshots = new CompanyAuthoritySnapshotAdapter(this.c)
       const snapshot = await snapshots.findSnapshot(references)
-      if (snapshot instanceof Error) return snapshot
+
+      if (snapshot instanceof Error) {
+        return snapshot
+      }
 
       return new OpenTaskApprovalGuard(this.c)
         .withAuthorization({

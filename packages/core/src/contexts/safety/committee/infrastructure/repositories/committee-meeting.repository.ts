@@ -30,6 +30,7 @@ export class CommitteeMeetingRepository {
   ) {
     const committeeId = query.committeeId
     const page = omitKeys(query, ["committeeId"])
+
     return this.c.var.revisions.read<CommitteeMeeting>(
       {
         ...storage,
@@ -46,6 +47,7 @@ export class CommitteeMeetingRepository {
   async load(id: string, key: string) {
     const replay = (await this.c.var.revisions.load(meetings, { id, key, compare: "latest" }))
       .replay
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       state: await this.readState(id),
@@ -63,7 +65,9 @@ export class CommitteeMeetingRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = rows?.results[0]
+
     return row ? { meeting: parse(row), revision: row.revision } : null
   }
 
@@ -90,6 +94,7 @@ export class CommitteeMeetingRepository {
       status: meeting.status,
       reason: meeting.reason,
     }
+
     return this.c.var.revisions.save(storage, { command, key, references })
   }
 }

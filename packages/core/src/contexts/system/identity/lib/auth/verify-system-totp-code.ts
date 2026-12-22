@@ -14,7 +14,9 @@ export async function verifySystemTotpCode(
   input: Readonly<{ secret: string; code: string; now: Date; lastUsedStep: number | null }>,
 ): Promise<SystemTotpMatch | null | Error> {
   const code = input.code.replace(/\s/g, "")
-  if (!/^\d{6}$/.test(code)) return null
+  if (!/^\d{6}$/.test(code)) {
+    return null
+  }
 
   const current = systemTotpStepAt(input.now)
   let matched: number | null = null
@@ -22,19 +24,29 @@ export async function verifySystemTotpCode(
   for (let drift = -ALLOWED_STEP_DRIFT; drift <= ALLOWED_STEP_DRIFT; drift += 1) {
     const step = current + drift
     const expected = await generateSystemTotpCode(input.secret, step)
-    if (expected instanceof Error) return expected
+    if (expected instanceof Error) {
+      return expected
+    }
     // 一致してもループを抜けず、区間ごとの比較時間を揃える。
-    if (constantTimeEqual(expected, code) && matched === null) matched = step
+    if (constantTimeEqual(expected, code) && matched === null) {
+      matched = step
+    }
   }
 
-  if (matched === null) return null
-  if (input.lastUsedStep !== null && matched <= input.lastUsedStep) return null
+  if (matched === null) {
+    return null
+  }
+  if (input.lastUsedStep !== null && matched <= input.lastUsedStep) {
+    return null
+  }
 
   return Object.freeze({ step: matched })
 }
 
 function constantTimeEqual(left: string, right: string): boolean {
-  if (left.length !== right.length) return false
+  if (left.length !== right.length) {
+    return false
+  }
 
   let difference = 0
   for (let index = 0; index < left.length; index += 1) {

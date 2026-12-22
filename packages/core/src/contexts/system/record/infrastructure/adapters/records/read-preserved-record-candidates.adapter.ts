@@ -61,12 +61,21 @@ export class ReadPreservedRecordCandidatesAdapter {
       const snapshot = await toD1Statement(this.c.env.DB, snapshotSql(caseId)).first<string>(
         "snapshot",
       )
-      if (snapshot === null) return new Error("record candidate evidence is unavailable")
+
+      if (snapshot === null) {
+        return new Error("record candidate evidence is unavailable")
+      }
+
       const parsed = snapshotSchema.safeParse(JSON.parse(snapshot))
-      if (!parsed.success) return new Error("record candidate evidence is invalid")
+
+      if (!parsed.success) {
+        return new Error("record candidate evidence is invalid")
+      }
+
       const candidates: Array<
         Readonly<{ taskKey: string; round: number; candidate: DecisionTaskCandidateSnapshot }>
       > = []
+
       for (const row of parsed.data.candidates) {
         const candidate = restoreDecisionTaskCandidateSnapshotService.restore({
           ...row.candidate,
@@ -74,9 +83,14 @@ export class ReadPreservedRecordCandidatesAdapter {
             row.candidate.eligibleFrom === null ? null : new Date(row.candidate.eligibleFrom),
           resolvedAt: new Date(row.candidate.resolvedAt),
         })
-        if (candidate instanceof Error) return candidate
+
+        if (candidate instanceof Error) {
+          return candidate
+        }
+
         candidates.push({ taskKey: row.taskKey, round: row.round, candidate })
       }
+
       return Object.freeze({
         candidates: Object.freeze(
           candidates.map((row) => ({

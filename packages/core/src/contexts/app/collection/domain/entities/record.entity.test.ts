@@ -31,16 +31,18 @@ test("本人の従業員IDを固定し偽装や未定義項目を拒否する", 
     { book: ["b1"] },
     { due: "2030-02-29" },
     { unknown: true },
-  ])
+  ]) {
     expect(create({ ...values, ...invalid })).toBeNull()
+  }
 })
 test("所有者の公開と重複した項目を拒否する", () => {
   const [owner, ...others] = definition.fields
   for (const fields of [
     [{ ...owner, visibility: "members" }, ...others],
     [owner, owner, ...others],
-  ])
+  ]) {
     expect(collectionRules.collectionDefinition.safeParse({ ...definition, fields }).success).toBe(
       false,
     )
+  }
 })

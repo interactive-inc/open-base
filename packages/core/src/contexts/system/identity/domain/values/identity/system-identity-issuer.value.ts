@@ -10,7 +10,9 @@ export class SystemIdentityIssuerValue {
   }
 
   get isSecure(): boolean {
-    if (this.#issuer.protocol === "https:") return true
+    if (this.#issuer.protocol === "https:") {
+      return true
+    }
 
     return (
       this.#issuer.protocol === "http:" &&

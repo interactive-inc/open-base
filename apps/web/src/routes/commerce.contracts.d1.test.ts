@@ -27,9 +27,13 @@ async function setup() {
       kekVersion: 1,
       createdAt: api.fixture.at,
     })
-    if (reserved instanceof Error) throw reserved
+    if (reserved instanceof Error) {
+      throw reserved
+    }
     const pending = await attachments.markPending(id)
-    if (pending instanceof Error) throw pending
+    if (pending instanceof Error) {
+      throw pending
+    }
     // 内容の検査を終えた添付として扱う。
     await api.db
       .prepare(
@@ -98,17 +102,20 @@ test("契約は機能、契約台帳と取引先の権限、取引先の役割�
     { counterparty_name: "Other" },
     { counterparty_id: crypto.randomUUID() },
     { change: { type: "renewed", decided_on: "2026-03-01" } },
-  ])
+  ]) {
     expect((await call(path, { ...contract, ...invalid })).status).toBe(409)
+  }
   for (const invalid of [
     { ends_on: "2026-03-01" },
     { status: "voided" },
     { pricing: { method: "fixed", currency: "yen", amount_minor: 1 } },
-  ])
+  ]) {
     expect((await call(path, { ...contract, ...invalid })).status).toBe(400)
+  }
   const key = crypto.randomUUID()
-  for (let i = 0; i < 2; i++)
+  for (let i = 0; i < 2; i++) {
     expect(await (await call(path, contract, key)).json()).toEqual({ id: contract.id, revision: 1 })
+  }
   expect((await call(path, { ...contract, name: "Other" }, key)).status).toBe(409)
   expect((await call(path, contract)).status).toBe(409)
 })
@@ -160,7 +167,9 @@ test("変更、更新、解約を版として足し、期限の近い契約と�
     ends_on: "2026-12-31",
   }
   const open = { ...contract, id: crypto.randomUUID(), renewal: { type: "none" }, ends_on: null }
-  for (const record of [contract, fixed, open]) expect((await call(path, record)).status).toBe(200)
+  for (const record of [contract, fixed, open]) {
+    expect((await call(path, record)).status).toBe(200)
+  }
   const due = async (date: string) => {
     const body: { data: { id: string; deadline_on: string }[] } = await (
       await call(path + "?due_by=" + date)

@@ -36,6 +36,7 @@ export class ShareholderMovementRepository {
     const shareholder_id = query.shareholder_id
     const class_id = query.class_id
     const page = omitKeys(query, ["shareholder_id", "class_id"])
+
     const line = (path: string, value: string | undefined) =>
       value === undefined
         ? []
@@ -43,7 +44,9 @@ export class ShareholderMovementRepository {
             sql`EXISTS (SELECT 1 FROM json_each(current.snapshot_json, '$.lines') line
               WHERE json_extract(line.value, ${path}) = ${value})`,
           ]
+
     const filters = [...line("$.shareholder_id", shareholder_id), ...line("$.class_id", class_id)]
+
     return this.c.var.revisions.read<ShareholderMovementCommand>(
       {
         ...storage,
@@ -61,6 +64,7 @@ export class ShareholderMovementRepository {
   async readAll(): Promise<StoredShareholderMovement[]> {
     const silent = { ...this.c.var.revisions.access, disclose: async () => {} }
     const rows: StoredShareholderMovement[] = []
+
     for (let offset = 0; ; offset += PAGE) {
       const page = await this.c.var.revisions
         .forActor(silent)
@@ -68,8 +72,12 @@ export class ShareholderMovementRepository {
           { ...storage, predicate: () => sql`0` },
           { offset, limit: PAGE, history: true },
         )
+
       rows.push(...page)
-      if (page.length < PAGE) return rows
+
+      if (page.length < PAGE) {
+        return rows
+      }
     }
   }
 
@@ -85,6 +93,7 @@ export class ShareholderMovementRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     return result?.results[0]?.effective_on ?? null
   }
 
@@ -99,8 +108,10 @@ export class ShareholderMovementRepository {
       key,
       compare: "first",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       existing: current ? parse(current) : null,
@@ -122,6 +133,7 @@ export class ShareholderMovementRepository {
       decision: movement.decision,
       note: movement.note,
     }
+
     return this.c.var.revisions.save(storage, {
       command,
       key,

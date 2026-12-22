@@ -50,16 +50,20 @@ export async function planJournalEntry<Effect extends object>(
   const replay = loaded.replay
   const latest = loaded.latest
   const recordedAt = loaded.recordedAt
-  if (replay)
+  if (replay) {
     return sameJson(JournalEntryEntity.commandOf(replay.snapshot), command)
       ? { replay: { id: command.id, revision: replay.revision } }
       : new ConflictError("idempotency_key_reused")
-  if ((latest ? latest.expected_revision + 1 : 0) !== command.expected_revision)
+  }
+  if ((latest ? latest.expected_revision + 1 : 0) !== command.expected_revision) {
     return new ConflictError("journal_entry_revision_conflict")
+  }
   const type = command.change.type
   const drafting = type === "drafted" || type === "revised"
   const tax = drafting ? await sources.tax(command) : { result: null, guards: [] }
-  if (tax instanceof ApplicationError) return tax
+  if (tax instanceof ApplicationError) {
+    return tax
+  }
   const authorization =
     command.change.type === "posted" && latest && recordedAt
       ? await sources.authorize(command.change.application_number, latest.prepared_by, recordedAt)
@@ -89,7 +93,9 @@ export async function planJournalEntry<Effect extends object>(
     closed: periods.some((period) => period.status === "closed"),
     original,
   })
-  if (entry instanceof ApplicationError) return entry
+  if (entry instanceof ApplicationError) {
+    return entry
+  }
   const references = [
     ...(authorization ? [authorization.guard] : []),
     ...tax.guards,

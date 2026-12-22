@@ -29,8 +29,10 @@ export class WhistleblowingSummaryAdapter {
     access: Omit<WhistleblowingHandlerContext, "db">,
   ): Promise<Map<number, WhistleblowingSummaryCounts>> {
     const kinds = JSON.stringify(access.kinds)
+
     const yearOf = sql`(CAST(strftime('%Y', report.received_on) AS INTEGER)
       - (CAST(strftime('%m', report.received_on) AS INTEGER) < ${query.startMonth}))`
+
     const result = (
       await this.c.env.DB.batch<{
         year: number
@@ -64,15 +66,20 @@ export class WhistleblowingSummaryAdapter {
         ...access.guards,
       ])
     )[0]
+
     const counts = new Map<number, WhistleblowingSummaryCounts>()
-    for (const row of result?.results ?? [])
+
+    for (const row of result?.results ?? []) {
       counts.set(row.year, {
         received: row.received,
         inProgress: row.in_progress,
         closed: row.closed,
         corrected: row.corrected,
       })
+    }
+
     await this.c.env.DB.batch([...access.guards, access.record("summary_read", null, [])])
+
     return counts
   }
 }

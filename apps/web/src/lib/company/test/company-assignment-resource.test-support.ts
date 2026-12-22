@@ -43,7 +43,9 @@ export async function createCompanyAssignmentResourceTestContext(
   })
   const app = new Hono<CompanyHttpEnvironment>()
   app.use("*", async (context, next) => {
-    if (actor !== undefined) context.set("companyActor", actor)
+    if (actor !== undefined) {
+      context.set("companyActor", actor)
+    }
     context.set("accountTokenVersion", 0)
     context.set("now", () => base.at)
     context.set("wallTime", () => Date.now())
@@ -55,7 +57,9 @@ export async function createCompanyAssignmentResourceTestContext(
     await next()
   })
   app.onError((error, context) => {
-    if (!(error instanceof CompanyHTTPException)) throw error
+    if (!(error instanceof CompanyHTTPException)) {
+      throw error
+    }
     return context.json({ code: error.code }, error.status)
   })
   const routes = app
@@ -76,7 +80,9 @@ export async function createCompanyAssignmentResourceTestContext(
       "SELECT organization_unit_id AS id FROM company_organization_unit_period_versions WHERE kind = 'COMPANY' LIMIT 1",
     )
     .first<{ id: string }>()
-  if (root === null) throw new Error("root missing")
+  if (root === null) {
+    throw new Error("root missing")
+  }
   const preview = await client.adoptions.$get({ query: { organization_unit_id: root.id } })
   expect(Number(preview.status)).toBe(200)
   const body = z
@@ -115,13 +121,17 @@ export async function createCompanyAssignmentResourceTestContext(
     .prepare("SELECT id FROM company_employments WHERE employee_id = ?")
     .bind(employeeId)
     .first<{ id: string }>()
-  if (employment === null) throw new Error("employment missing")
+  if (employment === null) {
+    throw new Error("employment missing")
+  }
   const revision = await base.database
     .prepare(
       `SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
     )
     .first<number>("revision")
-  if (revision === null) throw new Error("revision missing")
+  if (revision === null) {
+    throw new Error("revision missing")
+  }
   type Change = Parameters<typeof client.changes.$post>[0]["json"]
   type Resource = Change["resources"][number]
   const assignment: Extract<Resource, { type: "assignment" }> = {
@@ -179,7 +189,9 @@ export async function createCompanyAssignmentResourceTestContext(
       var: { ...base.context.var, now: () => new Date("2030-06-01T00:00:00Z") },
     }
     const revisions = await new ReadEmployeeLifecycle(context).loadRevisions(targetId)
-    if (revisions instanceof Error) throw revisions
+    if (revisions instanceof Error) {
+      throw revisions
+    }
     return createDirectPersonnelAction(context, []).execute({
       session: {
         accountId: zAccountId.parse(base.creator.accountId),
@@ -199,7 +211,9 @@ export async function createCompanyAssignmentResourceTestContext(
       WHERE organization_id = '${COMPANY_DEFAULT_ORGANIZATION_ID}' AND resource_type = 'employee' AND resource_id = ?1`)
       .bind(targetId)
       .first<{ revision: number; attributes_json: string; effective_from: string }>()
-    if (head === null) throw new Error("employee resource missing")
+    if (head === null) {
+      throw new Error("employee resource missing")
+    }
     const attributes = z.object({ personId: z.string() }).parse(JSON.parse(head.attributes_json))
     const revision = await base.database
       .prepare(
@@ -241,7 +255,9 @@ export async function createCompanyAssignmentResourceTestContext(
         `SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
       )
       .first<number>("revision")
-    if (revision === null) throw new Error("company revision missing")
+    if (revision === null) {
+      throw new Error("company revision missing")
+    }
     return revision
   }
   const publicAssignments = async (date: string) => {
@@ -250,17 +266,23 @@ export async function createCompanyAssignmentResourceTestContext(
       types: ["assignment"],
       effectiveOn: CalendarDateValue.restore(date),
     })
-    if (!snapshot.ok) throw snapshot.cause
+    if (!snapshot.ok) {
+      throw snapshot.cause
+    }
     return snapshot.resources
   }
   /** 基準日の主務の役職を、正本・従業員の一覧・人員のsnapshotからそれぞれ読む。 */
   const positionTitles = async (date: string) => {
     const employee = await read(date)
-    if (employee instanceof Error) throw employee
+    if (employee instanceof Error) {
+      throw employee
+    }
     const snapshot = await new ReadOrganizationWorkforceSnapshot(base.context).readAllSnapshot(
       CalendarDateValue.restore(date),
     )
-    if (!snapshot.ok) throw snapshot.cause
+    if (!snapshot.ok) {
+      throw snapshot.cause
+    }
     const periods =
       snapshot.schedules
         .find((schedule) => schedule.employee.id === employeeId)
@@ -284,7 +306,9 @@ export async function createCompanyAssignmentResourceTestContext(
       types: ["reporting-relation"],
       effectiveOn: CalendarDateValue.restore(date),
     })
-    if (!snapshot.ok) throw snapshot.cause
+    if (!snapshot.ok) {
+      throw snapshot.cause
+    }
     return snapshot.resources
   }
   const initializeAssignment = async () => {

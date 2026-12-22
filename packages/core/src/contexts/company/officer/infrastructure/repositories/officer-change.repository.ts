@@ -11,11 +11,13 @@ export class OfficerChangeRepository {
   constructor(private readonly c: Context) {}
 
   save(append: AppendChange, aggregate: OfficerChangeEntity): Promise<CompanyResourceWriteResult> {
-    if (!OfficerChangeEntity.isValid(aggregate))
+    if (!OfficerChangeEntity.isValid(aggregate)) {
       return Promise.resolve({
         kind: "invalid",
         error: new CompanyResourceValidationError("invalid_change"),
       })
+    }
+
     return append(aggregate.entry)
   }
 }

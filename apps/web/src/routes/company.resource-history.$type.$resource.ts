@@ -27,7 +27,9 @@ export const GET = companyFactory.createHandlers(
     "header",
     z.object({ "x-company-organization-id": z.string().regex(/^\S{1,255}$/) }),
     (validation) => {
-      if (!validation.success) throw new CompanyHeadersInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyHeadersInvalidError(validation.error)
+      }
     },
   ),
   zValidator(
@@ -37,7 +39,9 @@ export const GET = companyFactory.createHandlers(
       resource: z.string().regex(/^\S{1,255}$/),
     }),
     (validation) => {
-      if (!validation.success) throw new CompanyQueryInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyQueryInvalidError(validation.error)
+      }
     },
   ),
   zValidator(
@@ -48,17 +52,24 @@ export const GET = companyFactory.createHandlers(
       limit: z.coerce.number().int().min(1).max(100).default(25),
     }),
     (validation) => {
-      if (!validation.success) throw new CompanyQueryInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyQueryInvalidError(validation.error)
+      }
     },
   ),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
+    if (actor === undefined) {
+      throw new CompanyAuthenticationRequiredError()
+    }
     const organizationId = context.req.valid("header")["x-company-organization-id"]
     const { type, resource: id } = context.req.valid("param")
-    if (!actor.canAccessOrganization(organizationId) || !canReadCompanyResource(actor, type))
+    if (!actor.canAccessOrganization(organizationId) || !canReadCompanyResource(actor, type)) {
       throw new CompanyAccessDeniedError()
-    if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+    }
+    if (context.env.DB === undefined) {
+      throw new CompanyDatabaseUnavailableError()
+    }
     const query = context.req.valid("query")
     const companyResourceHistoryRepository = new CompanyResourceHistoryRepository({
       env: { ...context.env, DB: context.env.DB },
@@ -72,8 +83,12 @@ export const GET = companyFactory.createHandlers(
       throughRevision: query.through_revision ?? null,
       limit: query.limit,
     })
-    if (page instanceof CompanySnapshotRevisionError) throw new CompanyQueryInvalidError(page)
-    if (page instanceof Error) throw new CompanyReadUnavailableError(page)
+    if (page instanceof CompanySnapshotRevisionError) {
+      throw new CompanyQueryInvalidError(page)
+    }
+    if (page instanceof Error) {
+      throw new CompanyReadUnavailableError(page)
+    }
     const changes = await redactCompanyResourceReasons({
       database: context.env.DB,
       organizationId,

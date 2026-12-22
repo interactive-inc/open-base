@@ -51,7 +51,10 @@ export class ResolveOrganizationAuthority {
       const snapshot = await new ReadOrganizationWorkforceState(this.ports).execute({
         asOf: props.asOf,
       })
-      if (snapshot.kind !== "found") return snapshot
+
+      if (snapshot.kind !== "found") {
+        return snapshot
+      }
 
       const resolution = new ResolveOrganizationalAuthorityService().resolve({
         snapshot: {
@@ -67,6 +70,7 @@ export class ResolveOrganizationAuthority {
         managementRelations: snapshot.managementRelations,
         accountLinks: snapshot.accountLinks,
       })
+
       return resolution instanceof OrganizationalAuthorityError
         ? { kind: "invalid", error: resolution }
         : { kind: "resolved", resolution }

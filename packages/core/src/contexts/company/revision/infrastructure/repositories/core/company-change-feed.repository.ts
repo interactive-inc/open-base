@@ -51,23 +51,39 @@ export class CompanyChangeFeedRepository {
           ORDER BY organization_revision, resource_type, resource_id, revision LIMIT ${props.limit + 1}`,
         ),
       ])
+
       const organization = z
         .array(z.object({ revision: z.number().int().nonnegative() }))
         .parse(pages[0]?.results)
+
       const currentRevision = organization[0]?.revision
-      if (currentRevision === undefined) return new Error("Company organization is unavailable")
+
+      if (currentRevision === undefined) {
+        return new Error("Company organization is unavailable")
+      }
+
       const throughRevision = props.throughRevision ?? currentRevision
-      if (throughRevision > currentRevision || props.afterRevision > throughRevision)
+
+      if (throughRevision > currentRevision || props.afterRevision > throughRevision) {
         return new CompanySnapshotRevisionError()
+      }
+
       const changes: CompanyChangeRecordEntity[] = []
+
       for (const row of z.array(z.unknown()).parse(pages[1]?.results)) {
         const change = CompanyChangeRecordEntity.restore(row)
-        if (change instanceof Error) return change
+
+        if (change instanceof Error) {
+          return change
+        }
+
         changes.push(change)
       }
+
       const hasMore = changes.length > props.limit
       const visible = changes.slice(0, props.limit)
       const last = visible.at(-1)
+
       return {
         changes: visible,
         throughRevision,

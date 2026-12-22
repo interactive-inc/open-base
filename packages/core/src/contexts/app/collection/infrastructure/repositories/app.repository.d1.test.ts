@@ -283,13 +283,17 @@ test("参照先で絞り込み並べ替えても一件・十件・百件でSQL�
         references: [{ field: "book", display: "title", contains: "Book", order: "desc" }],
       },
     })
-    if (page instanceof ApplicationError) throw page
+    if (page instanceof ApplicationError) {
+      throw page
+    }
     expect(page.records.length).toBe(count)
     expect(page.records[0]?.references).toEqual({
       book: ["Book " + String(count).padStart(3, "0")],
     })
     expect(counter.count()).toBe(4)
-    if (count !== 100) continue
+    if (count !== 100) {
+      continue
+    }
     for (const [name, params] of [
       ["id", { collectionId: "books", recordId: "050" }],
       [
@@ -316,7 +320,9 @@ test("参照先で絞り込み並べ替えても一件・十件・百件でSQL�
         definition: collectionRules.appDefinition.parse(definition),
         version: 1,
       })
-      if (prepared instanceof ApplicationError) throw prepared
+      if (prepared instanceof ApplicationError) {
+        throw prepared
+      }
       const { query } = prepared
       const plan = await toD1Statement(database, sql`EXPLAIN QUERY PLAN ${query}`).all<{
         detail: string
@@ -328,14 +334,16 @@ test("参照先で絞り込み並べ替えても一件・十件・百件でSQL�
         const start = performance.now()
         const result = await toD1Statement(database, query).all()
         const elapsed = performance.now() - start
-        if (trial > 0) timings.push(elapsed)
+        if (trial > 0) {
+          timings.push(elapsed)
+        }
         reads = result.meta.rows_read
         expect(result.results.length).toBe(name === "references" ? 100 : 1)
       }
       expect(steps.some((step) => step.startsWith("SEARCH r "))).toBe(true)
       expect(reads).toBeGreaterThan(0)
       expect(reads).toBeLessThanOrEqual({ id: 5, eq: 15, contains: 130, references: 900 }[name])
-      if (process.env.APP_QUERY_PROFILE === "1")
+      if (process.env.APP_QUERY_PROFILE === "1") {
         console.info(
           name,
           reads,
@@ -345,6 +353,7 @@ test("参照先で絞り込み並べ替えても一件・十件・百件でSQL�
             .reduce((sum, value) => sum + value, 0) / 2,
           steps,
         )
+      }
     }
   }
 }, 30000)
@@ -381,7 +390,7 @@ test("必須列の移行は全件で確定し、重複・競合・型の不一�
   }
   await draft(1, original)
   await publish(1)
-  for (const id of ["a", "b"])
+  for (const id of ["a", "b"]) {
     await execute(id, {
       action: "create",
       version: 1,
@@ -389,6 +398,7 @@ test("必須列の移行は全件で確定し、重複・競合・型の不一�
       recordId: id,
       values: { title: id },
     })
+  }
   await execute("loan", {
     action: "create",
     version: 1,
@@ -493,7 +503,7 @@ test("複数参照を元の順序で一行に展開し、別会社と欠損・�
   expect(await draft("bundles")).toMatchObject({ constructor: UnprocessableError, code: "invalid" })
   expect(await draft("books")).toMatchObject({ sequence: 1 })
   await execute("publish", { action: "publish", version: 1, expectedPublishedVersion: 0 })
-  for (const id of ["a", "b", "c"])
+  for (const id of ["a", "b", "c"]) {
     await execute(id, {
       action: "create",
       collectionId: "books",
@@ -501,6 +511,7 @@ test("複数参照を元の順序で一行に展開し、別会社と欠損・�
       version: 1,
       values: { title: id },
     })
+  }
   const create = (id: string, titles: string[]) =>
     execute(id, {
       action: "create",

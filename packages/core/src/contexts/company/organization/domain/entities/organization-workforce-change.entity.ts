@@ -79,7 +79,11 @@ export class OrganizationWorkforceChangeEntity {
     props: OrganizationWorkforceChangeProps,
   ): OrganizationWorkforceChangeEntity | OrganizationChangeValidationError {
     const periods = [...props.unitPeriods, ...props.assignments, ...props.responsibilities]
-    if (periods.length === 0) return new OrganizationChangeValidationError("empty_change")
+
+    if (periods.length === 0) {
+      return new OrganizationChangeValidationError("empty_change")
+    }
+
     if (
       !Number.isSafeInteger(props.expectedRevision) ||
       props.expectedRevision < 0 ||
@@ -92,6 +96,7 @@ export class OrganizationWorkforceChangeEntity {
     ) {
       return new OrganizationChangeValidationError("invalid_operation")
     }
+
     if (
       !isCanonicalText(props.actorAccountId, 255) ||
       !isCanonicalText(props.reason, 1_000) ||
@@ -106,6 +111,7 @@ export class OrganizationWorkforceChangeEntity {
     ) {
       return new OrganizationChangeValidationError("invalid_audit")
     }
+
     if (
       new Set(props.organizationUnits.map((identity) => identity.id)).size !==
         props.organizationUnits.length ||

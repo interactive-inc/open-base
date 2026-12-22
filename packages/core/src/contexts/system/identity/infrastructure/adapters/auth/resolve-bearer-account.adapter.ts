@@ -39,17 +39,23 @@ async function resolveSystemSession(
   },
 ): Promise<BearerAccountResolution> {
   const secret = SystemAccessTokenSecretValue.create(props.env.JWT_SECRET ?? "")
-  if (!(secret instanceof SystemAccessTokenSecretValue)) return { kind: "unavailable" }
+  if (!(secret instanceof SystemAccessTokenSecretValue)) {
+    return { kind: "unavailable" }
+  }
 
   const claims = await new AccessTokenService({ profile: SYSTEM_ACCESS_TOKEN_PROFILE }).verify(
     props.token,
     secret.toString(),
     new Date(c.var.wallTime()),
   )
-  if (claims instanceof Error) return { kind: "rejected", reason: "invalid token" }
+  if (claims instanceof Error) {
+    return { kind: "rejected", reason: "invalid token" }
+  }
 
   const accountId = zAccountId.safeParse(claims.sub)
-  if (!accountId.success) return { kind: "rejected", reason: "invalid token" }
+  if (!accountId.success) {
+    return { kind: "rejected", reason: "invalid token" }
+  }
 
   const authentication = await new ReadAccessTokenState(c).resolve({
     accountId: accountId.data,
@@ -59,7 +65,9 @@ async function resolveSystemSession(
     sessionFamilyId: claims.sid ?? null,
     at: props.now,
   })
-  if (authentication instanceof Error) return { kind: "unavailable" }
+  if (authentication instanceof Error) {
+    return { kind: "unavailable" }
+  }
   if (authentication.kind === "accepted") {
     return {
       kind: "accepted",
@@ -78,7 +86,9 @@ async function resolveSystemSession(
       },
     }
   }
-  if (authentication.reason === "invalid_account_token_version") return { kind: "unavailable" }
+  if (authentication.reason === "invalid_account_token_version") {
+    return { kind: "unavailable" }
+  }
   if (authentication.reason === "account_not_found") {
     return { kind: "rejected", reason: "account not found" }
   }
@@ -122,11 +132,18 @@ export class ResolveBearerAccountAdapter {
       },
       input,
     )
+
     if (external.kind === "accepted") {
       return await this.resolveVerifiedExternal({ external, now: input.now })
     }
-    if (external.kind === "rejected") return { kind: "rejected", reason: "invalid token" }
-    if (external.kind === "unavailable") return { kind: "unavailable" }
+
+    if (external.kind === "rejected") {
+      return { kind: "rejected", reason: "invalid token" }
+    }
+
+    if (external.kind === "unavailable") {
+      return { kind: "unavailable" }
+    }
 
     return await resolveSystemSession(this.c, { ...input, env: options.env })
   }
@@ -140,7 +157,11 @@ export class ResolveBearerAccountAdapter {
   ): Promise<BearerAccountResolution> {
     const session = input.session
     const accountId = zAccountId.safeParse(session.accountId)
-    if (!accountId.success) return { kind: "rejected", reason: "invalid session" }
+
+    if (!accountId.success) {
+      return { kind: "rejected", reason: "invalid session" }
+    }
+
     if (
       !Number.isSafeInteger(session.expiresAt.getTime()) ||
       !Number.isSafeInteger(session.createdAt.getTime()) ||
@@ -149,6 +170,7 @@ export class ResolveBearerAccountAdapter {
     ) {
       return { kind: "rejected", reason: "session expired" }
     }
+
     const authentication = await new ReadAccessTokenState(this.c).resolve({
       accountId: accountId.data,
       tokenVersion: session.accountTokenVersion,
@@ -156,8 +178,14 @@ export class ResolveBearerAccountAdapter {
       sessionFamilyId: null,
       at: input.now,
     })
-    if (authentication instanceof Error) return { kind: "unavailable" }
-    if (authentication.kind === "rejected") return { kind: "rejected", reason: "invalid session" }
+
+    if (authentication instanceof Error) {
+      return { kind: "unavailable" }
+    }
+
+    if (authentication.kind === "rejected") {
+      return { kind: "rejected", reason: "invalid session" }
+    }
 
     return {
       kind: "accepted",
@@ -184,7 +212,11 @@ export class ResolveBearerAccountAdapter {
   ): Promise<BearerAccountResolution> {
     const external = input.external
     const accountId = zAccountId.safeParse(external.accountId)
-    if (!accountId.success) return { kind: "rejected", reason: "invalid token" }
+
+    if (!accountId.success) {
+      return { kind: "rejected", reason: "invalid token" }
+    }
+
     const authentication = await new ReadAccessTokenState(this.c).resolve({
       accountId: accountId.data,
       tokenVersion: external.tokenVersion,
@@ -192,8 +224,14 @@ export class ResolveBearerAccountAdapter {
       sessionFamilyId: null,
       at: input.now,
     })
-    if (authentication instanceof Error) return { kind: "unavailable" }
-    if (authentication.kind === "rejected") return { kind: "rejected", reason: "invalid token" }
+
+    if (authentication instanceof Error) {
+      return { kind: "unavailable" }
+    }
+
+    if (authentication.kind === "rejected") {
+      return { kind: "rejected", reason: "invalid token" }
+    }
 
     return {
       kind: "accepted",

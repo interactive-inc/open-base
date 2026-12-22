@@ -10,8 +10,9 @@ export function readSessionAuthenticatedAt(
   if (
     session.authenticationMethod === "oidc" &&
     (typeof recorded !== "number" || !Number.isSafeInteger(recorded))
-  )
+  ) {
     return null
+  }
   const authenticatedAt =
     typeof recorded === "number" && Number.isSafeInteger(recorded)
       ? Math.min(recorded, createdAt)

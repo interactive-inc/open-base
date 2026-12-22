@@ -33,12 +33,15 @@ export class OrganizationUnitChangeStatementAdapter {
          VALUES (${change.operationId}, ${change.expectedRevision}, ${change.periodCount}, 0, ${change.expectedRevision} + ${change.periodCount}, 'PENDING', ${change.recordedAt}, ${change.actorAccountId}, ${change.reason}, ${JSON.stringify(change.evidenceReferences)}, ${requestFingerprint}, ${change.operationKey})`,
       ),
     ]
+
     for (const period of change.responsibilities.filter((period) => period.isVoid)) {
       statements.push(this.responsibilityStatement(period))
     }
+
     for (const period of change.assignments.filter((period) => period.isVoid)) {
       statements.push(this.assignmentStatement(period))
     }
+
     for (const identity of change.organizationUnits) {
       statements.push(
         toD1Statement(
@@ -47,6 +50,7 @@ export class OrganizationUnitChangeStatementAdapter {
         ),
       )
     }
+
     for (const period of change.unitPeriods) {
       statements.push(
         toD1Statement(
@@ -59,18 +63,22 @@ export class OrganizationUnitChangeStatementAdapter {
         ),
       )
     }
+
     for (const period of change.assignments.filter((period) => !period.isVoid)) {
       statements.push(this.assignmentStatement(period))
     }
+
     for (const period of change.responsibilities.filter((period) => !period.isVoid)) {
       statements.push(this.responsibilityStatement(period))
     }
+
     statements.push(
       toD1Statement(
         this.c.env.DB,
         sql`UPDATE ${organizationChangeOperations} SET status = 'COMPLETED' WHERE id = ${change.operationId} AND status = 'PENDING'`,
       ),
     )
+
     return statements
   }
 

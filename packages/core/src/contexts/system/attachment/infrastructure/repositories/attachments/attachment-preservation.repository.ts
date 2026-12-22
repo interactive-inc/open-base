@@ -44,6 +44,7 @@ export class AttachmentPreservationRepository {
         sql`SELECT ${projection} FROM system_attachment_preservations WHERE id = ${id}`,
       ),
     )
+
     return rows instanceof Error ? rows : (rows.at(0) ?? null)
   }
 
@@ -72,15 +73,26 @@ export class AttachmentPreservationRepository {
         ...options.assertions,
         statement,
       ])
-      if (batch.length !== options.assertions.length + 1 || batch.some((result) => !result.success))
+
+      if (
+        batch.length !== options.assertions.length + 1 ||
+        batch.some((result) => !result.success)
+      ) {
         return new Error("preservation read failed")
+      }
+
       const entities: AttachmentPreservationEntity[] = []
+
       for (const row of batch.at(-1)?.results ?? []) {
         const entity = AttachmentPreservationEntity.create(JSON.parse(row.snapshot_json))
-        if (entity instanceof Error)
+
+        if (entity instanceof Error) {
           return new Error("stored preservation is invalid", { cause: entity })
+        }
+
         entities.push(entity)
       }
+
       return entities
     } catch (cause) {
       return new Error("preservation read failed", { cause })
@@ -94,6 +106,7 @@ export class AttachmentPreservationRepository {
   ): ReadonlyArray<D1PreparedStatement> {
     const value = attachmentPreservationFields(entity)
     const release = value.release
+
     const statement =
       release === null
         ? toD1Statement(
@@ -108,6 +121,7 @@ export class AttachmentPreservationRepository {
         release_operation_id = ${release.operationId}, released_by_account_id = ${release.actorAccountId}, released_at = ${Date.parse(release.at)}, release_reason = ${release.reason},
         release_audit_event_id = ${release.auditEventId} WHERE id = ${value.id} AND revision = 1 AND kind = 'hold'`,
           )
+
     return [
       ...options.assertions,
       ...new OpenAuditWriter(this.c).prepareAppend(audit),
@@ -128,6 +142,7 @@ export class AttachmentPreservationRepository {
     try {
       const statements = [...this.prepareWrite(options, entity, audit)]
       const results = await this.c.env.DB.batch(statements)
+
       return results.length === statements.length && results.every((result) => result.success)
         ? "written"
         : new Error("preservation write failed")
@@ -137,12 +152,14 @@ export class AttachmentPreservationRepository {
         /UNIQUE constraint failed|integer overflow|attachment_preservation_target_unavailable|attachment_preservation_revision_changed/.test(
           cause.message,
         )
-      )
+      ) {
         return new ConflictError(
           "保全の内容または対象の状態が変わっています",
           "preservation_conflict",
           { cause },
         )
+      }
+
       return new Error("preservation write failed", { cause })
     }
   }

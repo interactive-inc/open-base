@@ -69,10 +69,17 @@ export class CompanyEmploymentResourceProjectionAdapter {
   async prepare(props: Props): Promise<CompanyEmploymentResourceProjection | Error> {
     const resource = props.resource
     const firstStaged = props.stagedHistory[0]
-    if (firstStaged === undefined || props.stagedHistory.at(-1) !== resource)
+
+    if (firstStaged === undefined || props.stagedHistory.at(-1) !== resource) {
       return new CompanyResourceValidationError("invalid_resource")
+    }
+
     const history = await new CompanyEmploymentResourceHistoryAdapter(this.c).read(resource)
-    if (history instanceof Error) return history
+
+    if (history instanceof Error) {
+      return history
+    }
+
     // 今回の版が訂正する版は、保存済みの履歴と同じく訂正元として渡す。渡さないと、発効日を直した訂正の
     // 訂正元が有効な履歴に残り、正本の時点参照と違う期間を投影する。
     const stagedCorrections = new Map(
@@ -80,6 +87,7 @@ export class CompanyEmploymentResourceProjectionAdapter {
         .filter((correction) => correction.type === resource.type && correction.id === resource.id)
         .map((correction) => [correction.revision, correction.correctsRevision]),
     )
+
     const timeline = CompanyEmploymentResourceTimelineValue.create([
       ...history,
       ...props.stagedHistory.map(
@@ -96,7 +104,11 @@ export class CompanyEmploymentResourceProjectionAdapter {
         }),
       ),
     ])
-    if (timeline instanceof Error) return timeline
+
+    if (timeline instanceof Error) {
+      return timeline
+    }
+
     const snapshot = await this.c.env.DB.batch([
       toD1Statement(
         this.c.env.DB,
@@ -125,16 +137,22 @@ export class CompanyEmploymentResourceProjectionAdapter {
         FROM company_workforce_resource_bindings WHERE resource_type = 'employee' AND resource_id = ${timeline.employeeId}`,
       ),
     ])
-    if (snapshot.length !== 5 || snapshot.some((part) => !part.success))
+
+    if (snapshot.length !== 5 || snapshot.some((part) => !part.success)) {
       return new Error("failed to read workforce projection snapshot")
+    }
+
     const binding = bindingRow.nullable().safeParse(snapshot[0]?.results[0] ?? null)
+
     const revision = z
       .object({ revision: z.number().int().nonnegative() })
       .nullable()
       .safeParse(snapshot[1]?.results[0] ?? null)
+
     const previous = periodRow.nullable().safeParse(snapshot[2]?.results[0] ?? null)
     const statuses = z.array(statusRow).safeParse(snapshot[3]?.results)
     const employeeBinding = bindingRow.nullable().safeParse(snapshot[4]?.results[0] ?? null)
+
     if (
       !binding.success ||
       !revision.success ||
@@ -144,7 +162,9 @@ export class CompanyEmploymentResourceProjectionAdapter {
     ) {
       return new CompanyResourceValidationError("invalid_resource")
     }
+
     const baseRevision = revision.data?.revision ?? 0
+
     const declaredEmployee = props.change.resources.some(
       (candidate) =>
         candidate.type === "employee" &&
@@ -152,6 +172,7 @@ export class CompanyEmploymentResourceProjectionAdapter {
         candidate.organizationId === resource.organizationId &&
         candidate.revision === 1,
     )
+
     if (
       (employeeBinding.data === null && !declaredEmployee) ||
       (employeeBinding.data !== null &&
@@ -160,6 +181,7 @@ export class CompanyEmploymentResourceProjectionAdapter {
     ) {
       return new CompanyResourceValidationError("invalid_resource")
     }
+
     if (
       (binding.data === null && (firstStaged.revision !== 1 || previous.data !== null)) ||
       (binding.data !== null &&
@@ -170,20 +192,27 @@ export class CompanyEmploymentResourceProjectionAdapter {
     ) {
       return new CompanyResourceValidationError("invalid_resource")
     }
+
     if (
       statuses.data.some((status) => status.employee_id !== timeline.employeeId) ||
       (previous.data !== null && previous.data.employee_id !== timeline.employeeId)
-    )
+    ) {
       return new CompanyResourceValidationError("invalid_resource")
+    }
+
     const startsOn = timeline.startsOn ?? previous.data?.starts_on
-    if (startsOn === undefined || startsOn === null)
+
+    if (startsOn === undefined || startsOn === null) {
       return new CompanyResourceValidationError("invalid_period")
+    }
+
     if (previous.data !== null && startsOn !== previous.data.starts_on) {
       const previousStart = history
         .toReversed()
         .find(
           (entry) => entry.state === "active" && entry.effectiveFrom === previous.data?.starts_on,
         )
+
       if (
         previousStart === undefined ||
         !props.change.corrections.some(
@@ -197,13 +226,17 @@ export class CompanyEmploymentResourceProjectionAdapter {
         return new CompanyResourceValidationError("unlinked_start_correction")
       }
     }
+
     const isVoid = timeline.periods.length === 0
     const endsOn = isVoid ? (previous.data?.ends_on ?? null) : timeline.endsOn
+
     // 人事発令は雇用が複数でも改訂番号を1回だけ進めるので、雇用ごとのずれを足さない。
     const expectedRevision =
       baseRevision + (props.recordedBy === undefined ? props.revisionOffset : 0)
+
     const actionId = props.recordedBy?.actionId ?? this.c.var.uuid()
     const recordedAt = Math.floor(props.change.recordedAt / 1000)
+
     const summary = CanonicalSystemJsonValue.create({
       kind: "employment_revised",
       eventOn: resource.effectiveFrom,
@@ -219,9 +252,14 @@ export class CompanyEmploymentResourceProjectionAdapter {
       resource: resource.attributes,
       reason: props.change.reason,
     })
-    if (summary instanceof Error) return summary
+
+    if (summary instanceof Error) {
+      return summary
+    }
+
     const actionKind = "employment_revised"
     const statements: D1PreparedStatement[] = []
+
     if (props.recordedBy === undefined) {
       if (revision.data === null && props.revisionOffset === 0) {
         statements.push(
@@ -234,6 +272,7 @@ export class CompanyEmploymentResourceProjectionAdapter {
           ),
         )
       }
+
       statements.push(
         toD1Statement(
           this.c.env.DB,
@@ -244,7 +283,9 @@ export class CompanyEmploymentResourceProjectionAdapter {
           }),
         ),
       )
+
       statements.push(abortWhenPreviousStatementChangedNoRows(this.c.env.DB))
+
       statements.push(
         toD1Statement(
           this.c.env.DB,
@@ -266,11 +307,14 @@ export class CompanyEmploymentResourceProjectionAdapter {
         ),
       )
     }
+
     const businessDate = props.recordedBy?.businessDate
+
     const statusPeriod =
       businessDate === undefined
         ? timeline.periods.at(-1)
         : timeline.periods.find((period) => new HalfOpenPeriod(period).containsDate(businessDate))
+
     // 基準日を含む期間が無い発令は、新しい雇用を在籍で作り、既存の雇用の状態は変えない。
     const status =
       isVoid || endsOn !== null
@@ -287,6 +331,7 @@ export class CompanyEmploymentResourceProjectionAdapter {
           : statusPeriod.status === "leave"
             ? "ON_LEAVE"
             : "ACTIVE"
+
     if (binding.data === null) {
       statements.push(
         toD1Statement(
@@ -314,7 +359,9 @@ export class CompanyEmploymentResourceProjectionAdapter {
         ),
       )
     }
+
     statements.push(abortWhenPreviousStatementChangedNoRows(this.c.env.DB))
+
     // 人事発令は変わった期間だけを版として残す。値が同じ版を原記録へ重ねない。
     const employmentPeriodUnchanged =
       props.recordedBy !== undefined &&
@@ -322,6 +369,7 @@ export class CompanyEmploymentResourceProjectionAdapter {
       previous.data.starts_on === startsOn &&
       previous.data.ends_on === endsOn &&
       previous.data.is_void === (isVoid ? 1 : 0)
+
     if (!employmentPeriodUnchanged) {
       statements.push(
         toD1Statement(
@@ -332,6 +380,7 @@ export class CompanyEmploymentResourceProjectionAdapter {
         ),
       )
     }
+
     const statusStatements = await this.statusStatements({
       timeline,
       previous: statuses.data,
@@ -339,8 +388,13 @@ export class CompanyEmploymentResourceProjectionAdapter {
       recordedAt,
       skipUnchanged: props.recordedBy !== undefined,
     })
-    if (statusStatements instanceof Error) return statusStatements
+
+    if (statusStatements instanceof Error) {
+      return statusStatements
+    }
+
     statements.push(...statusStatements)
+
     return { statements, actionId, lifecycleRevision: expectedRevision + 1 }
   }
 
@@ -354,28 +408,47 @@ export class CompanyEmploymentResourceProjectionAdapter {
     }>,
   ): Promise<ReadonlyArray<D1PreparedStatement> | Error> {
     const periods = new Map<string, CompanyEmploymentResourceTimelineValue["periods"][number]>()
+
     for (const period of props.timeline.periods) {
       const key = CanonicalSystemJsonValue.create([
         props.timeline.organizationId,
         props.timeline.employmentId,
         period.startsOn,
       ])
-      if (key instanceof Error) return key
+
+      if (key instanceof Error) {
+        return key
+      }
+
       const digest = await ProposalDigestValue.create(key)
-      if (digest instanceof Error) return digest
+
+      if (digest instanceof Error) {
+        return digest
+      }
+
       periods.set(companyId.generateCompanyId("resource-status", digest.toString()), period)
     }
+
     const previousById = new Map(props.previous.map((period) => [period.period_id, period]))
     const statements: D1PreparedStatement[] = []
+
     for (const periodId of new Set([...previousById.keys(), ...periods.keys()])) {
       const previous = previousById.get(periodId)
       const current = periods.get(periodId)
-      if (current === undefined && (previous === undefined || previous.is_void === 1)) continue
+
+      if (current === undefined && (previous === undefined || previous.is_void === 1)) {
+        continue
+      }
+
       const startsOn = current?.startsOn ?? previous?.starts_on
       const status = current?.status ?? previous?.status
-      if (startsOn === undefined || status === undefined)
+
+      if (startsOn === undefined || status === undefined) {
         return new CompanyResourceValidationError("invalid_resource")
+      }
+
       const endsOn = current === undefined ? (previous?.ends_on ?? null) : current.endsOn
+
       if (
         props.skipUnchanged &&
         previous !== undefined &&
@@ -384,8 +457,10 @@ export class CompanyEmploymentResourceProjectionAdapter {
         previous.status === status &&
         previous.starts_on === startsOn &&
         previous.ends_on === endsOn
-      )
+      ) {
         continue
+      }
+
       statements.push(
         toD1Statement(
           this.c.env.DB,
@@ -404,6 +479,7 @@ export class CompanyEmploymentResourceProjectionAdapter {
         ),
       )
     }
+
     return statements
   }
 }

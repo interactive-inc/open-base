@@ -27,6 +27,7 @@ export class WhistleblowingFollowUpLimitAdapter {
       sql`SELECT count(*) AS failures FROM ${failures}
         WHERE failed_at > ${nowMs - FOLLOW_UP_WINDOW_MILLISECONDS}`,
     ).first<{ failures: number }>()
+
     return (row?.failures ?? 0) >= FOLLOW_UP_MAX_FAILURES
   }
 
@@ -46,6 +47,7 @@ export class WhistleblowingFollowUpLimitAdapter {
         ),
       ])
     )[2]
+
     return (counted?.results[0]?.failures ?? 0) >= FOLLOW_UP_MAX_FAILURES
   }
 }

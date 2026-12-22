@@ -85,7 +85,9 @@ export const GET = systemFactory.createHandlers(
     const query = context.req.valid("query")
     const systemDeliveryRepository = new SystemDeliveryRepository(context)
     const deliveries = await systemDeliveryRepository.findMany(query.kind, query.status ?? null)
-    if (deliveries instanceof Error) throw new SystemDeliveryUnavailableError(deliveries)
+    if (deliveries instanceof Error) {
+      throw new SystemDeliveryUnavailableError(deliveries)
+    }
     return context.json({ deliveries: deliveries.map(systemDeliveryResponse) }, 200)
   },
 )
@@ -102,7 +104,9 @@ export const POST = systemFactory.createHandlers(
       throw new SystemForbiddenError()
     }
     const accountId = zAccountId.safeParse(context.var.userId)
-    if (!accountId.success) throw new SystemDeliveryUnavailableError(accountId.error)
+    if (!accountId.success) {
+      throw new SystemDeliveryUnavailableError(accountId.error)
+    }
 
     if (body.kind === "inbox") {
       const metadata = StableSystemAuditJsonValue.create({
@@ -126,7 +130,9 @@ export const POST = systemFactory.createHandlers(
         metadataJson: null,
         occurredAt: now,
       })
-      if (event instanceof Error) throw new SystemDeliveryUnavailableError(event)
+      if (event instanceof Error) {
+        throw new SystemDeliveryUnavailableError(event)
+      }
       const auditRepository = new SystemAuditEventRepository(context)
       const auditStatements = auditRepository.prepareAppend(event)
       const inboxRepository = new SystemInboxRepository(context)
@@ -140,8 +146,12 @@ export const POST = systemFactory.createHandlers(
         },
         auditStatements,
       )
-      if (result instanceof Error) throw new SystemDeliveryUnavailableError(result)
-      if (result === "conflict") throw new SystemDeliveryConflictError()
+      if (result instanceof Error) {
+        throw new SystemDeliveryUnavailableError(result)
+      }
+      if (result === "conflict") {
+        throw new SystemDeliveryConflictError()
+      }
       return context.json(
         { id: result.message.id, kind: body.kind, replayed: result.status === "replayed" },
         result.status === "replayed" ? 200 : 201,
@@ -156,8 +166,12 @@ export const POST = systemFactory.createHandlers(
       payloadDigest: body.payload_digest,
       handlerKey: null,
     })
-    if (replay instanceof Error) throw new SystemDeliveryUnavailableError(replay)
-    if (replay === "conflict") throw new SystemDeliveryConflictError()
+    if (replay instanceof Error) {
+      throw new SystemDeliveryUnavailableError(replay)
+    }
+    if (replay === "conflict") {
+      throw new SystemDeliveryConflictError()
+    }
     if (replay !== null) {
       return context.json(
         { delivery: systemDeliveryResponse(replay.delivery), replayed: true },
@@ -183,9 +197,13 @@ export const POST = systemFactory.createHandlers(
       updatedAt: now,
       completedAt: null,
     })
-    if (delivery instanceof Error) throw new SystemDeliveryInvalidError(delivery)
+    if (delivery instanceof Error) {
+      throw new SystemDeliveryInvalidError(delivery)
+    }
     const after = StableSystemAuditJsonValue.create(systemDeliveryResponse(delivery))
-    if (after === null || after instanceof Error) throw new SystemDeliveryUnavailableError(after)
+    if (after === null || after instanceof Error) {
+      throw new SystemDeliveryUnavailableError(after)
+    }
     const event = createAuditEvent(context.var.uuid(), {
       actorAccountId: accountId.data,
       action:
@@ -202,7 +220,9 @@ export const POST = systemFactory.createHandlers(
       metadataJson: null,
       occurredAt: now,
     })
-    if (event instanceof Error) throw new SystemDeliveryUnavailableError(event)
+    if (event instanceof Error) {
+      throw new SystemDeliveryUnavailableError(event)
+    }
     const auditRepository = new SystemAuditEventRepository(context)
     const auditStatements = auditRepository.prepareAppend(event)
     const result = await repository.create(
@@ -219,8 +239,12 @@ export const POST = systemFactory.createHandlers(
         : null,
       auditStatements,
     )
-    if (result instanceof Error) throw new SystemDeliveryUnavailableError(result)
-    if (result === "conflict") throw new SystemDeliveryConflictError()
+    if (result instanceof Error) {
+      throw new SystemDeliveryUnavailableError(result)
+    }
+    if (result === "conflict") {
+      throw new SystemDeliveryConflictError()
+    }
     return context.json(
       { delivery: systemDeliveryResponse(result.delivery), replayed: result.status === "replayed" },
       result.status === "replayed" ? 200 : 201,

@@ -23,7 +23,9 @@ function privacyApprovalPayloadOf(
   request: Pick<PrivacyRequestChange, "id" | "expected_revision" | "kind" | "proposal">,
 ): PrivacyApprovalPayload | null {
   const proposal = request.proposal
-  if (proposal === null) return null
+  if (proposal === null) {
+    return null
+  }
   return {
     privacy_action: ACTIONS[proposal.status],
     privacy_record_id: request.id,

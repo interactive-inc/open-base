@@ -24,18 +24,25 @@ export class CompanyReportingRelationsReadAdapter implements CompanyReportingRel
         types: ["reporting-relation"],
         effectiveOn: asOf,
       })
-      if (!result.ok) return result
+
+      if (!result.ok) {
+        return result
+      }
+
       const relations: OrganizationalAuthorityReportingRelationEvidence[] = []
+
       for (const resource of result.resources) {
         const employeeId = resource.readText("employeeId")
         const managerEmployeeId = resource.readText("managerEmployeeId")
         const organizationUnitId = resource.readText("organizationUnitId")
+
         if (employeeId === null || managerEmployeeId === null || organizationUnitId === null) {
           return {
             ok: false,
             cause: new Error("Company reporting relation references are missing"),
           }
         }
+
         relations.push({
           employeeId: restoreOpaqueWorkforceId("employee", employeeId),
           managerEmployeeId: restoreOpaqueWorkforceId("employee", managerEmployeeId),
@@ -45,6 +52,7 @@ export class CompanyReportingRelationsReadAdapter implements CompanyReportingRel
           asOf,
         })
       }
+
       return { ok: true, companyRevision: result.organizationRevision, relations }
     } catch (cause) {
       return { ok: false, cause }
@@ -57,10 +65,15 @@ export class CompanyReportingRelationsReadAdapter implements CompanyReportingRel
         this.c.env.DB,
         sql`SELECT revision FROM company_organizations WHERE id = ${COMPANY_DEFAULT_ORGANIZATION_ID}`,
       ).first<number>("revision")
-      if (revision === null) return { ok: true, revision: 0 }
+
+      if (revision === null) {
+        return { ok: true, revision: 0 }
+      }
+
       if (!Number.isSafeInteger(revision) || revision < 0) {
         return { ok: false, cause: new Error("Company organization revision is invalid") }
       }
+
       return { ok: true, revision }
     } catch (cause) {
       return { ok: false, cause }

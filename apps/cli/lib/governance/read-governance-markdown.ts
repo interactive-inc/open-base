@@ -29,7 +29,9 @@ export async function readGovernanceMarkdownSources(
   assertInsideRoot(root, targetRealPath)
 
   const files = await collectMarkdownFiles(targetRealPath)
-  if (files.length === 0) throw new UsageError("同期対象の Markdown がありません")
+  if (files.length === 0) {
+    throw new UsageError("同期対象の Markdown がありません")
+  }
   if (files.length > MAX_DOCUMENTS) {
     throw new UsageError(`Markdown は一度に ${MAX_DOCUMENTS} 件まで同期できます`)
   }
@@ -54,18 +56,28 @@ export async function readGovernanceMarkdownSources(
 
 async function collectMarkdownFiles(path: string): Promise<string[]> {
   const stat = await lstat(path)
-  if (stat.isSymbolicLink()) throw new UsageError("シンボリックリンクは同期できません")
+  if (stat.isSymbolicLink()) {
+    throw new UsageError("シンボリックリンクは同期できません")
+  }
   if (stat.isFile()) {
-    if (!path.toLowerCase().endsWith(".md")) throw new UsageError("同期対象は Markdown のみです")
+    if (!path.toLowerCase().endsWith(".md")) {
+      throw new UsageError("同期対象は Markdown のみです")
+    }
     return [path]
   }
-  if (!stat.isDirectory()) throw new UsageError("同期対象は Markdown またはディレクトリです")
+  if (!stat.isDirectory()) {
+    throw new UsageError("同期対象は Markdown またはディレクトリです")
+  }
 
   const files: string[] = []
   for (const entry of await readdir(path, { withFileTypes: true })) {
-    if (entry.isSymbolicLink()) continue
+    if (entry.isSymbolicLink()) {
+      continue
+    }
     const child = resolve(path, entry.name)
-    if (entry.isDirectory()) files.push(...(await collectMarkdownFiles(child)))
+    if (entry.isDirectory()) {
+      files.push(...(await collectMarkdownFiles(child)))
+    }
     if (
       entry.isFile() &&
       entry.name.toLowerCase().endsWith(".md") &&
@@ -79,7 +91,9 @@ async function collectMarkdownFiles(path: string): Promise<string[]> {
 
 function assertInsideRoot(root: string, path: string): void {
   const pathFromRoot = relative(root, path)
-  if (pathFromRoot === "" || (!pathFromRoot.startsWith(`..${sep}`) && pathFromRoot !== "..")) return
+  if (pathFromRoot === "" || (!pathFromRoot.startsWith(`..${sep}`) && pathFromRoot !== "..")) {
+    return
+  }
   throw new UsageError("同期元は現在の作業ディレクトリ内に置いてください")
 }
 

@@ -30,17 +30,23 @@ export class ShiftChangeValue {
 
   constructor(props: Props) {
     const change = shiftChange.parse(props)
+
     this.id = change.id
     this.expected_revision = change.expected_revision
     this.reason = change.reason
     this.action = change.action
     this.application_number = change.application_number
     this.correction = change.correction
+
     if (this.correction) {
-      for (const item of this.correction.breaks) Object.freeze(item)
+      for (const item of this.correction.breaks) {
+        Object.freeze(item)
+      }
+
       Object.freeze(this.correction.breaks)
       Object.freeze(this.correction)
     }
+
     Object.freeze(this)
   }
 }

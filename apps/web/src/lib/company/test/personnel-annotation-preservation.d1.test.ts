@@ -29,7 +29,9 @@ test("注記の全列と大きなID・不明日付・孤立した対象を保全
   const before = await database
     .prepare(`SELECT ${columns} FROM company_employee_events ORDER BY id`)
     .all()
-  for (const file of files.slice(cutover)) await execSql(database, read(file))
+  for (const file of files.slice(cutover)) {
+    await execSql(database, read(file))
+  }
   // 主キーを UUID へ移した後は、移行元の整数の ID を legacy_id に残す。
   const afterColumns = `${columns.replace("CAST(id AS TEXT) AS id", "legacy_id AS id")} FROM company_personnel_annotations ORDER BY CAST(legacy_id AS INTEGER)`
   const after = await database.prepare(`SELECT ${afterColumns}`).all()
@@ -45,12 +47,13 @@ test("注記の全列と大きなID・不明日付・孤立した対象を保全
     "UPDATE company_personnel_annotations SET note = 'changed'",
     "DELETE FROM company_personnel_annotations",
     "INSERT OR REPLACE INTO company_personnel_annotations VALUES (-2, 'changed', '', '', NULL, NULL, '', '')",
-  ])
+  ]) {
     expect(
       await database
         .prepare(sql)
         .run()
         .catch((cause: unknown) => cause),
     ).toBeInstanceOf(Error)
+  }
   expect((await database.prepare(`SELECT ${afterColumns}`).all()).results).toEqual(before.results)
 })

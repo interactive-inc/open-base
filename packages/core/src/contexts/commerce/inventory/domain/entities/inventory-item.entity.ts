@@ -62,23 +62,35 @@ export class InventoryItemEntity {
     context: Readonly<{ entries: readonly InventoryEntry[] }>,
   ): InventoryItemEntity | ConflictError {
     const next = new InventoryItemChangeValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("inventory_item_revision_conflict")
-    if (previous && next.effective_on < previous.effective_on)
+    }
+
+    if (previous && next.effective_on < previous.effective_on) {
       return new ConflictError("inventory_item_effective_backward")
-    if (previous && (previous.offering.id !== next.offering.id || previous.unit !== next.unit))
+    }
+
+    if (previous && (previous.offering.id !== next.offering.id || previous.unit !== next.unit)) {
       return new ConflictError("inventory_item_identity_fixed")
+    }
+
     const own = context.entries.filter((entry) => entry.item_id === next.id)
+
     if (
       next.negative_on_hand === "reject" &&
       inventoryLedgerRules.firstNegativeBalance(own) !== null
-    )
+    ) {
       return new ConflictError("inventory_on_hand_negative")
+    }
+
     if (
       next.status === "discontinued" &&
       own.some((entry) => entry.kind === "receipt" && entry.effective_on >= next.effective_on)
-    )
+    ) {
       return new ConflictError("inventory_item_received_after_discontinued")
+    }
+
     return new InventoryItemEntity({
       id: next.id,
       expectedRevision: next.expected_revision,

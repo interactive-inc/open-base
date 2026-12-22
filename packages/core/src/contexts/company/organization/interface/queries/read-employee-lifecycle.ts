@@ -145,6 +145,7 @@ export class ReadEmployeeLifecycle {
   async loadSchedule(employeeId: EmployeeId): Promise<LifecycleSchedule | CompanyOperationError> {
     try {
       const db = this.c.env.DB
+
       const results2 = await Promise.all([
         toD1Statement(
           db,
@@ -163,6 +164,7 @@ export class ReadEmployeeLifecycle {
           sql`${responsibilitySelect} AND current.employee_id = ${employeeId} ORDER BY starts_on, period_id`,
         ).all<ResponsibilityRow>(),
       ])
+
       const employments = results2[0]
       const statuses = results2[1]
       const assignments = results2[2]
@@ -184,6 +186,7 @@ export class ReadEmployeeLifecycle {
   > {
     try {
       const db = this.c.env.DB
+
       const results2 = await Promise.all([
         toD1Statement(
           db,
@@ -202,10 +205,12 @@ export class ReadEmployeeLifecycle {
           sql`${responsibilitySelect} ORDER BY employee_id, starts_on, period_id`,
         ).all<ResponsibilityRow>(),
       ])
+
       const employments = results2[0]
       const statuses = results2[1]
       const assignments = results2[2]
       const responsibilities = results2[3]
+
       const employeeIds = new Set<EmployeeId>([
         ...employments.results.map((row) => row.employee_id),
         ...statuses.results.map((row) => row.employee_id),
@@ -248,6 +253,7 @@ export class ReadEmployeeLifecycle {
           sql`SELECT revision FROM ${organizationLifecycleState} WHERE id = 1`,
         ).first<number>("revision"),
       ])
+
       const employeeRevision = results[0]
       const organizationRevision = results[1]
 
@@ -281,12 +287,18 @@ export class ReadEmployeeLifecycle {
           code: string
         }>(),
       ])
+
       const departments = results2[0]
       const employees = results2[1]
 
-      if (!departments.ok) return ReadEmployeeLifecycle.repositoryError(departments.cause)
-      if (!employees.success)
+      if (!departments.ok) {
+        return ReadEmployeeLifecycle.repositoryError(departments.cause)
+      }
+
+      if (!employees.success) {
         return ReadEmployeeLifecycle.repositoryError(new Error("employee references unavailable"))
+      }
+
       return {
         departments: departments.snapshot.units,
         employees: employees.results,

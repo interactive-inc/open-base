@@ -28,7 +28,9 @@ function authorizationInput(overrides: Readonly<Record<string, unknown>> = {}) {
 function requireAuthorization(input: unknown): ExecutionAuthorizationEntity {
   const authorization = ExecutionAuthorizationEntity.create(input)
   expect(authorization).toBeInstanceOf(ExecutionAuthorizationEntity)
-  if (authorization instanceof Error) throw authorization
+  if (authorization instanceof Error) {
+    throw authorization
+  }
 
   return authorization
 }
@@ -38,7 +40,9 @@ describe("ExecutionAuthorizationEntity", () => {
     const authorization = requireAuthorization(authorizationInput())
     const used = authorization.use(DIGEST, new Date(GRANTED_AT.getTime() + 1))
     expect(used).toBeInstanceOf(ExecutionAuthorizationEntity)
-    if (used instanceof Error) throw used
+    if (used instanceof Error) {
+      throw used
+    }
 
     expect(used.use(DIGEST, new Date(GRANTED_AT.getTime() + 2))).toBeInstanceOf(
       InvalidSystemWorkflowError,
@@ -63,7 +67,9 @@ describe("ExecutionAuthorizationEntity", () => {
 
 test("別業務へ渡した実行許可は再検証し、元の許可を変更しない", () => {
   const grant = restoreExecutionAuthorizationSnapshot(authorizationInput())
-  if (grant instanceof Error) throw grant
+  if (grant instanceof Error) {
+    throw grant
+  }
   expect("use" in grant).toBe(false)
   expect(Object.isFrozen(grant)).toBe(true)
   const now = new Date(GRANTED_AT.getTime() + 1)
@@ -74,7 +80,9 @@ test("別業務へ渡した実行許可は再検証し、元の許可を変更�
     consumeExecutionAuthorizationSnapshot({ ...grant, operationKey: "" }, DIGEST, now),
   ).toBeInstanceOf(Error)
   const consumed = consumeExecutionAuthorizationSnapshot(grant, DIGEST, now)
-  if (consumed instanceof Error) throw consumed
+  if (consumed instanceof Error) {
+    throw consumed
+  }
   expect(grant.usedAt).toBeNull()
   expect(consumed.usedAt).toEqual(now)
   expect(consumeExecutionAuthorizationSnapshot(consumed, DIGEST, now)).toBeInstanceOf(Error)

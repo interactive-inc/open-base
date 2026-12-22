@@ -236,7 +236,7 @@ export function registerCatalogTools(server: McpServer) {
       }),
     )
     const deletion = deletable[catalog]
-    if (deletion)
+    if (deletion) {
       server.tool(
         `${catalog}_delete`,
         `${deletion} Use only with explicit user intent. Pass the revision from a fresh read as expected_revision; after a 409 read again. A retry after success returns 404.`,
@@ -256,5 +256,6 @@ export function registerCatalogTools(server: McpServer) {
           ],
         }),
       )
+    }
   }
 }

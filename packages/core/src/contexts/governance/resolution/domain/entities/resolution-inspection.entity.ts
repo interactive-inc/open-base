@@ -68,10 +68,16 @@ export class ResolutionInspectionEntity {
     context: ResolutionInspectionContext,
   ): ResolutionInspectionEntity | ApplicationError {
     const next = new ResolutionInspectionValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("resolution_inspection_revision_conflict")
+    }
+
     if (previous) {
-      if (previous.status !== "received") return new ConflictError("resolution_inspection_closed")
+      if (previous.status !== "received") {
+        return new ConflictError("resolution_inspection_closed")
+      }
+
       const fixed = (value: ResolutionInspectionCommand) =>
         JSON.stringify([
           value.target,
@@ -81,19 +87,30 @@ export class ResolutionInspectionEntity {
           value.received_on,
           value.court_permission,
         ])
-      if (fixed(previous) !== fixed(next))
+
+      if (fixed(previous) !== fixed(next)) {
         return new ConflictError("resolution_inspection_content_fixed")
+      }
     }
-    if (next.received_on > context.today)
+
+    if (next.received_on > context.today) {
       return new ConflictError("resolution_inspection_received_in_future")
-    if (next.responded_on !== null) {
-      if (next.responded_on < next.received_on)
-        return new ConflictError("resolution_inspection_responded_before_received")
-      if (next.responded_on > context.today)
-        return new ConflictError("resolution_inspection_responded_in_future")
     }
-    if (next.status === "refused" && !context.decidedByHuman)
+
+    if (next.responded_on !== null) {
+      if (next.responded_on < next.received_on) {
+        return new ConflictError("resolution_inspection_responded_before_received")
+      }
+
+      if (next.responded_on > context.today) {
+        return new ConflictError("resolution_inspection_responded_in_future")
+      }
+    }
+
+    if (next.status === "refused" && !context.decidedByHuman) {
       return new ForbiddenError("resolution_human_decision_required")
+    }
+
     return new ResolutionInspectionEntity({
       id: next.id,
       baseRevision: next.expected_revision,

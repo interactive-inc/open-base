@@ -36,17 +36,26 @@ export class BudgetRepository {
   /** 検索語は題名に一致させる。下書きの版には、承認に回す本文を付ける。 */
   async list(query: BudgetQuery) {
     const conditions: SQL[] = []
-    if (query.status !== undefined)
+
+    if (query.status !== undefined) {
       conditions.push(sql`json_extract(current.snapshot_json, '$.status') = ${query.status}`)
-    if (query.scope !== undefined)
+    }
+
+    if (query.scope !== undefined) {
       conditions.push(sql`json_extract(current.snapshot_json, '$.scope.kind') = ${query.scope}`)
-    if (query.organization_id !== undefined)
+    }
+
+    if (query.organization_id !== undefined) {
       conditions.push(
         sql`json_extract(current.snapshot_json, '$.scope.organization_id') = ${query.organization_id}`,
       )
-    if (query.month !== undefined)
+    }
+
+    if (query.month !== undefined) {
       conditions.push(sql`json_extract(current.snapshot_json, '$.fiscal_year.starts_month') <= ${query.month}
         AND json_extract(current.snapshot_json, '$.fiscal_year.ends_month') >= ${query.month}`)
+    }
+
     const rows = await this.c.var.revisions.read<BudgetSnapshot>(
       {
         ...storage,
@@ -56,8 +65,10 @@ export class BudgetRepository {
       },
       query,
     )
+
     return rows.map((row) => {
       const revision = row.revision
+
       const snapshot = omitKeys(row, [
         "record_id",
         "revision",
@@ -65,7 +76,9 @@ export class BudgetRepository {
         "recorded_at",
         "request_id",
       ])
+
       const parsed = budgetSnapshotSchema.parse({ ...snapshot, expected_revision: revision - 1 })
+
       return { ...row, approval_payload: BudgetEntity.approvalPayloadOf(parsed) }
     })
   }
@@ -76,8 +89,10 @@ export class BudgetRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -89,6 +104,7 @@ export class BudgetRepository {
   async findOverlapping(scope: BudgetScope, year: BudgetFiscalYear): Promise<BudgetSnapshot[]> {
     const latest = alias(budgets, "latest")
     const organization = scope.kind === "organization" ? scope.organization_id : null
+
     const statement = toD1Statement(
       this.c.env.DB,
       new QueryBuilder()
@@ -111,13 +127,18 @@ export class BudgetRepository {
           ),
         ),
     )
+
     const result = (
       await this.c.env.DB.batch<{ snapshot_json: string }>([
         statement,
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
-    if (!result) throw new Error("budget_read_unavailable")
+
+    if (!result) {
+      throw new Error("budget_read_unavailable")
+    }
+
     return result.results.map(parse)
   }
 
@@ -136,20 +157,28 @@ export class BudgetRepository {
           .orderBy(desc(budgets.revision))
           .limit(1),
       )
+
     const confirmed = sql`${budgets.revision} = (
       SELECT json_extract(head.snapshot_json, '$.confirmation.revision') FROM ${budgets} head
       WHERE head.record_id = ${id} ORDER BY head.revision DESC LIMIT 1
     )`
+
     const batch2 = await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
       read(undefined),
       read(revision === undefined ? confirmed : eq(budgets.revision, revision)),
       ...this.c.var.revisions.access.guards,
     ])
+
     const head = batch2[0]
     const picked = batch2[1]
     const latest = head?.results[0]
-    if (!latest) return null
+
+    if (!latest) {
+      return null
+    }
+
     const chosen = picked?.results[0]
+
     return {
       latest: { revision: latest.revision, snapshot: parse(latest) },
       chosen: chosen ? { revision: chosen.revision, snapshot: parse(chosen) } : null,

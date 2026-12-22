@@ -9,7 +9,9 @@ import { CompanyValidationError } from "@open-base/core/company/kernel/domain/er
 function encodeRawJson(json: string): string {
   const bytes = new TextEncoder().encode(json)
   let binary = ""
-  for (const byte of bytes) binary += String.fromCharCode(byte)
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte)
+  }
 
   return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/u, "")
 }

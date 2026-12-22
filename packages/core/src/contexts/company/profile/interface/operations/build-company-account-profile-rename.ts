@@ -17,6 +17,7 @@ export class BuildCompanyAccountProfileRename {
       null,
       props.accountId,
     )
+
     const timestamp = props.now.getTime()
 
     return toD1Statement(

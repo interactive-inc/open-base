@@ -55,6 +55,7 @@ export class SystemSessionRepository {
     try {
       const database = this.c.env.DB
       const auditStatements = new OpenAuditWriter(this.c).prepareAppend(audit)
+
       const results = await database.batch([
         this.prepareCreate(session),
         new SystemSessionCreateInvariantAdapter(this.c).build(session),
@@ -106,9 +107,17 @@ export class SystemSessionRepository {
     }
 
     const tokenHash = await materialService.hashRawToken(command.rawToken)
-    if (tokenHash instanceof Error) return tokenHash
+
+    if (tokenHash instanceof Error) {
+      return tokenHash
+    }
+
     const session = await this.find(tokenHash)
-    if (session instanceof Error) return session
+
+    if (session instanceof Error) {
+      return session
+    }
+
     if (session === null || session.getUseRejection(command.now) !== null) {
       return Object.freeze({ kind: "rejected" as const, reason: "invalid" as const })
     }
@@ -117,7 +126,11 @@ export class SystemSessionRepository {
       await new SystemAccountRepository(this.c).find(session.accountId),
       session.tokenVersion,
     )
-    if (accountSession instanceof Error) return accountSession
+
+    if (accountSession instanceof Error) {
+      return accountSession
+    }
+
     if (accountSession.kind === "rejected") {
       return Object.freeze({ kind: "rejected" as const, reason: "invalid" as const })
     }
@@ -137,10 +150,13 @@ export class SystemSessionRepository {
   ): Promise<RefreshTokenRotationDecision | Error> {
     const validationError = validateSystemSessionRotationAudits(rotation, audits)
 
-    if (validationError !== null) return validationError
+    if (validationError !== null) {
+      return validationError
+    }
 
     try {
       const database = this.c.env.DB
+
       const results = await database.batch([
         new SystemSessionRotationAuditAdapter(this.c).build({
           rotation,
@@ -173,6 +189,7 @@ export class SystemSessionRepository {
     try {
       const database = this.c.env.DB
       const auditStatements = new OpenAuditWriter(this.c).prepareAppend(props.audit)
+
       // 監査には要求時刻を残し、失効時刻は先に確定した更新・後継の作成時刻より前へ戻さない。
       const results = await database.batch([
         toD1Statement(

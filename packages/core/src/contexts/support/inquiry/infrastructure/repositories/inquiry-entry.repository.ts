@@ -40,8 +40,10 @@ export class InquiryEntryRepository {
       key,
       compare: "first",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       existing: current ? parse(current) : null,
@@ -62,9 +64,11 @@ export class InquiryEntryRepository {
       ),
       ...this.c.var.revisions.access.guards,
     ])
+
     const target = batch2[0]
     const corrections = batch2[1]
     const row = target?.results[0]
+
     return {
       corrected: row ? parse(row) : undefined,
       alreadyCorrected: (corrections?.results.length ?? 0) > 0,
@@ -81,6 +85,7 @@ export class InquiryEntryRepository {
       corrects_id: entry.correctsId,
       body: entry.body,
     }
+
     return this.c.var.revisions.save(storage, { command, key, references })
   }
 }

@@ -31,9 +31,11 @@ export class ValidateEmployeeActiveAdapter {
       employeeId,
       asOf: CalendarDateValue.restore(businessDate),
     })
+
     if (state.kind === "not_found") {
       return { valid: false, code: "not_found", message: "employee not found" }
     }
+
     if (state.kind !== "found") {
       return new CompanyUnavailableError(
         "Company workforceを検証できません",
@@ -41,6 +43,7 @@ export class ValidateEmployeeActiveAdapter {
         state.kind === "unavailable" ? { cause: state.cause } : { cause: state.error },
       )
     }
+
     if (state.state.status !== "ACTIVE" && state.state.status !== "ON_LEAVE") {
       return { valid: false, code: "not_active", message: "employee is not active" }
     }

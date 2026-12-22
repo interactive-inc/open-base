@@ -63,36 +63,62 @@ export class RecordInquiryHarassment {
     const loaded = await this.deps.harassmentRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
     const state = await this.deps.inquiriesRepository.readState(props.inquiry_id)
-    if (!state || !isInquiryVisibleService.isInquiryVisible(state, this.deps.canReadEscalated))
+
+    if (!state || !isInquiryVisibleService.isInquiryVisible(state, this.deps.canReadEscalated)) {
       return new NotFoundError("inquiry_not_found")
-    if (state.erased) return new ConflictError("inquiry_erased")
+    }
+
+    if (state.erased) {
+      return new ConflictError("inquiry_erased")
+    }
+
     const entity = InquiryHarassmentEntity.change(
       latest,
       omitKeys(props, ["key"]),
       this.deps.today,
       this.deps.escalationRole,
     )
-    if (entity instanceof ApplicationError) return entity
+
+    if (entity instanceof ApplicationError) {
+      return entity
+    }
+
     const references: WriteEffect[] = []
+
     if (!latest) {
-      if (await this.deps.harassmentRepository.hasOtherCase(props.inquiry_id, props.id))
+      if (await this.deps.harassmentRepository.hasOtherCase(props.inquiry_id, props.id)) {
         return new ConflictError("inquiry_harassment_exists")
+      }
+
       const employee = await this.deps.checkEmployee(props.raised_by_employee_id)
-      if (employee instanceof ApplicationError) return employee
+
+      if (employee instanceof ApplicationError) {
+        return employee
+      }
+
       references.push(...employee)
     }
+
     if (entity.escalates) {
       const permissions = await this.deps.directory.rolePermissions(props.escalated_to!)
-      if (permissions instanceof Error)
+
+      if (permissions instanceof Error) {
         return new UnavailableError("role_directory_unavailable", undefined, { cause: permissions })
-      if (!permissions.includes("inquiry:escalated:read"))
+      }
+
+      if (!permissions.includes("inquiry:escalated:read")) {
         return new ConflictError("inquiry_escalation_role_invalid")
+      }
     }
+
     return this.deps.harassmentRepository.save(entity, props.key, references)
   }
 }

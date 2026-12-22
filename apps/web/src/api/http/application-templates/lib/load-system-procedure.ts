@@ -8,7 +8,9 @@ export async function loadSystemProcedure(
   code: string,
 ): Promise<ProcedureDefinitionEntity | null | Error> {
   const key = procedureKeySchema.safeParse(code)
-  if (!key.success) return null
+  if (!key.success) {
+    return null
+  }
 
   return systemProcedureRepository(c).find(key.data)
 }

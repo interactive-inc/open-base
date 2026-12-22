@@ -93,7 +93,9 @@ export async function prepareReview(
     types: ["employee"],
     ids: fixture.people.map((person) => person.employeeId),
   })
-  if (!employees.ok) throw employees.cause
+  if (!employees.ok) {
+    throw employees.cause
+  }
   await fixture.write(
     employees.resources.map((employee) => ({
       organizationId: employee.organizationId,
@@ -129,7 +131,9 @@ export async function prepareReview(
       ],
     },
   })
-  if (policy instanceof Error) throw policy
+  if (policy instanceof Error) {
+    throw policy
+  }
   const definition = ProcedureDefinitionEntity.create({
     key,
     revision: 1,
@@ -151,13 +155,16 @@ export async function prepareReview(
     createdByAccountId: fixture.creator.accountId,
     createdAt: fixture.at,
   })
-  if (definition instanceof Error) throw definition
+  if (definition instanceof Error) {
+    throw definition
+  }
   expect(await new SystemProcedureRepository(fixture.context).publish({}, definition, 0)).toBe(true)
   const applications = "company/application-requests"
   const submit = async (body: Record<string, unknown>) => {
     const response = await call(applications, { template_code: definition.key, payload: body })
-    if (response.status !== 201)
+    if (response.status !== 201) {
       throw new Error("submission failed " + response.status + " " + (await response.text()))
+    }
     const item: { id: number; decision_target: unknown } = await response.json()
     return item
   }
@@ -170,8 +177,9 @@ export async function prepareReview(
       undefined,
       fixture.people[index]!,
     )
-    if (response.status !== 200)
+    if (response.status !== 200) {
       throw new Error("decision failed " + response.status + " " + (await response.text()))
+    }
   }
   return { applications, submit, approve }
 }

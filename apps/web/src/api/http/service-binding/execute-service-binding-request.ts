@@ -77,8 +77,12 @@ type Input = z.output<typeof inputSchema>
 
 /** 先頭が `/` の絶対pathで、scheme・host・`.`/`..`・query・fragment・制御文字を含まないか。 */
 function isSafePath(path: string): boolean {
-  if (!path.startsWith("/") || path.startsWith("//")) return false
-  if (/[\\?#\s\p{Cc}]/u.test(path)) return false
+  if (!path.startsWith("/") || path.startsWith("//")) {
+    return false
+  }
+  if (/[\\?#\s\p{Cc}]/u.test(path)) {
+    return false
+  }
   for (const segment of path.split("/")) {
     const decoded = decodePathSegment(segment)
     if (decoded === null || decoded === "." || decoded === ".." || decoded.includes("/")) {
@@ -110,7 +114,9 @@ function isCredentialIssuingPath(path: string): boolean {
 
 /** queryの件数を、各項目を検証する前に数える。 */
 function hasTooManyQueryEntries(input: unknown): boolean {
-  if (typeof input !== "object" || input === null || !("query" in input)) return false
+  if (typeof input !== "object" || input === null || !("query" in input)) {
+    return false
+  }
   const query = input.query
   return (
     typeof query === "object" && query !== null && Object.keys(query).length > MAX_QUERY_ENTRIES
@@ -119,11 +125,17 @@ function hasTooManyQueryEntries(input: unknown): boolean {
 
 /** 本文をJSONへ直す。GET・HEADの本文、直せない値、上限を超える値はnull。 */
 function toRequestBody(input: Input): string | null | Error {
-  if (input.body === undefined) return null
-  if (input.method === "GET" || input.method === "HEAD") return new Error("body is not allowed")
+  if (input.body === undefined) {
+    return null
+  }
+  if (input.method === "GET" || input.method === "HEAD") {
+    return new Error("body is not allowed")
+  }
   try {
     const serialized = JSON.stringify(input.body)
-    if (serialized === undefined) return new Error("body is not serializable")
+    if (serialized === undefined) {
+      return new Error("body is not serializable")
+    }
     if (new TextEncoder().encode(serialized).byteLength > MAX_REQUEST_BODY_BYTES) {
       return new Error("body is too large")
     }
@@ -143,7 +155,9 @@ function toRequestUrl(env: Bindings, input: Input): URL {
 }
 
 function readOrigin(value: string | undefined): string {
-  if (value === undefined || value.length === 0) return "http://localhost"
+  if (value === undefined || value.length === 0) {
+    return "http://localhost"
+  }
   try {
     return new URL(value).origin
   } catch {
@@ -156,13 +170,17 @@ async function readLimitedBody(
   response: Response,
 ): Promise<Readonly<{ bytes: Uint8Array; truncated: boolean }>> {
   const reader = response.body?.getReader()
-  if (reader === undefined) return { bytes: new Uint8Array(), truncated: false }
+  if (reader === undefined) {
+    return { bytes: new Uint8Array(), truncated: false }
+  }
 
   const chunks: Uint8Array[] = []
   const total = { bytes: 0 }
   for (;;) {
     const chunk = await reader.read()
-    if (chunk.done) break
+    if (chunk.done) {
+      break
+    }
     const remaining = MAX_RESPONSE_BODY_BYTES - total.bytes
     if (chunk.value.byteLength > remaining) {
       chunks.push(chunk.value.subarray(0, remaining))
@@ -206,10 +224,12 @@ async function toResult(
   const text = new TextDecoder().decode(read.bytes, { stream: read.truncated })
   const isJson = contentType !== null && /^application\/(?:[\w.+-]+\+)?json\b/iu.test(contentType)
   const status = response.status
-  if (text.length === 0)
+  if (text.length === 0) {
     return { ok: true, status, headers: { contentType }, body: null, truncated: read.truncated }
-  if (read.truncated || !isJson)
+  }
+  if (read.truncated || !isJson) {
     return { ok: true, status, headers: { contentType }, body: text, truncated: read.truncated }
+  }
   return { ok: true, status, headers: { contentType }, body: parseJson(text), truncated: false }
 }
 
@@ -230,22 +250,36 @@ function parseJson(text: string): unknown {
 export async function executeServiceBindingRequest(
   props: Props,
 ): Promise<ServiceBindingRequestResult> {
-  if (hasTooManyQueryEntries(props.input)) return rejected
+  if (hasTooManyQueryEntries(props.input)) {
+    return rejected
+  }
   const input = inputSchema.safeParse(props.input)
-  if (!input.success) return rejected
-  if (!isSafePath(input.data.path) || isCredentialIssuingPath(input.data.path)) return rejected
+  if (!input.success) {
+    return rejected
+  }
+  if (!isSafePath(input.data.path) || isCredentialIssuingPath(input.data.path)) {
+    return rejected
+  }
   const body = toRequestBody(input.data)
-  if (body instanceof Error) return rejected
+  if (body instanceof Error) {
+    return rejected
+  }
 
   const resolution = await resolveSystemServiceBindingAccount(
     { env: props.env },
     { accessToken: props.accessToken, now: new Date(props.env.NOW ?? Date.now()) },
   ).catch(() => ({ kind: "unavailable" }) satisfies Readonly<{ kind: "unavailable" }>)
-  if (resolution.kind === "rejected") return rejected
-  if (resolution.kind === "unavailable") return unavailable
+  if (resolution.kind === "rejected") {
+    return rejected
+  }
+  if (resolution.kind === "unavailable") {
+    return unavailable
+  }
 
   const headers = new Headers({ accept: "application/json" })
-  if (body !== null) headers.set("content-type", "application/json")
+  if (body !== null) {
+    headers.set("content-type", "application/json")
+  }
   if (input.data.idempotencyKey !== undefined) {
     headers.set("idempotency-key", input.data.idempotencyKey)
   }
@@ -256,7 +290,9 @@ export async function executeServiceBindingRequest(
   })
   const env = new SystemServiceBindingAccountChannel({ env: props.env }).attach(resolution.account)
   const response = await fetchApp(props, request, env)
-  if (response instanceof Error) return unavailable
+  if (response instanceof Error) {
+    return unavailable
+  }
   // appが応答した後は処理が確定している。本文を読めなくても失敗として返さず、状態だけを返す。
   return await toResult(response, input.data.method).catch(() => ({
     ok: true,

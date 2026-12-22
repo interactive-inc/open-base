@@ -43,10 +43,17 @@ export class RecordOffering {
 
   async execute(props: Props) {
     const previous = await this.deps.offeringRepository.load(props.id, props.expected_revision)
-    if (!previous && props.expected_revision !== 0)
+
+    if (!previous && props.expected_revision !== 0) {
       return new ConflictError("offering_revision_conflict")
+    }
+
     const entity = OfferingEntity.change(previous, omitKeys(props, ["key"]))
-    if (!entity) return new ConflictError("invalid_offering_transition")
+
+    if (!entity) {
+      return new ConflictError("invalid_offering_transition")
+    }
+
     return this.deps.offeringRepository.save(entity, props.key, [])
   }
 }

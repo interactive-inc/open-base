@@ -42,8 +42,9 @@ async function verifyCheckpoint(key: CryptoKey, checkpoint: Checkpoint) {
       sig,
       signedBytes(sequence, digest),
     ))
-  )
+  ) {
     throw new Error("Invalid archive signature")
+  }
 }
 
 export const auditCheckpoint = Object.freeze({

@@ -25,44 +25,64 @@ export class EmployedActorAuthorization {
     const permission = props.permission
     const requiredPermissions = props.requiredPermissions
     const now = this.c.var.now()
+
     if (
       !actor ||
       !authentication ||
       authentication.machineCredentialId !== null ||
       authentication.accountId !== actor.accountId
-    )
+    ) {
       throw new ForbiddenError("human_session_required", "human_session_required")
+    }
+
     const authorization = new AuthorizeSystemRead(this.c)
+
     const proof = await authorization.execute({
       authentication,
       at: now,
     })
-    if (proof instanceof Error)
+
+    if (proof instanceof Error) {
       throw new UnavailableError("authorization_unavailable", "authorization_unavailable")
+    }
+
     if (
       proof === null ||
       !proof.permissionKeys.has(permission) ||
       requiredPermissions.some((key) => !proof.permissionKeys.has(key))
-    )
+    ) {
       throw new ForbiddenError("permission_required", "permission_required")
+    }
+
     const snapshot = new CompanyAuthoritySnapshotGuard(this.c)
+
     const companyGuard = await snapshot.execute({
       accountIds: [actor.accountId],
       employeeCodes: [],
     })
+
     const employees = new OpenCompanyEmployeeDirectory(this.c)
     const people = await employees.findForAccountIds([actor.accountId])
-    if (companyGuard instanceof Error || people instanceof Error)
+
+    if (companyGuard instanceof Error || people instanceof Error) {
       throw new UnavailableError("employment_unavailable", "employment_unavailable")
+    }
+
     const employee = people.find((person) => person.accountId === actor.accountId)?.employee
-    if (employee?.id !== actor.employeeId || employee.employment?.status !== "ACTIVE")
+
+    if (employee?.id !== actor.employeeId || employee.employment?.status !== "ACTIVE") {
       throw new ForbiddenError("active_employment_required", "active_employment_required")
+    }
+
     const assertions = proof.assertions(now)
-    if (assertions instanceof Error)
+
+    if (assertions instanceof Error) {
       throw new ForbiddenError("authorization_changed", "authorization_changed")
+    }
 
     const guards = [...assertions, companyGuard]
     const auditAdapter = new EmployedActorAuditAdapter(this.c)
+
     const audit = auditAdapter.forRequest({
       accountId: actor.accountId,
       now,
@@ -70,6 +90,7 @@ export class EmployedActorAuthorization {
       permission,
       guards,
     })
+
     return {
       db: this.c.env.DB,
       permissionKeys: proof.permissionKeys,

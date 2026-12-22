@@ -20,7 +20,9 @@ test("人事イベントを記録順に再開でき、訂正元と訂正後の�
     },
     "feed:original",
   )
-  if (retired instanceof Error) throw retired
+  if (retired instanceof Error) {
+    throw retired
+  }
   const correction = await f.personnel(
     {
       kind: "corrected",
@@ -35,7 +37,9 @@ test("人事イベントを記録順に再開でき、訂正元と訂正後の�
     },
     "feed:correction",
   )
-  if (correction instanceof Error) throw correction
+  if (correction instanceof Error) {
+    throw correction
+  }
   const actor = {
     value: CompanyActorValue.restore({
       ...f.creator,
@@ -57,7 +61,9 @@ test("人事イベントを記録順に再開でき、訂正元と訂正後の�
     .prepare("SELECT rowid AS sequence FROM company_personnel_actions WHERE id = ?1")
     .bind(retired.action.id)
     .first<number>("sequence")
-  if (sequence === null) throw new Error("event sequence missing")
+  if (sequence === null) {
+    throw new Error("event sequence missing")
+  }
   const first = await app.request(
     `/events?limit=1&after_sequence=${sequence - 1}`,
     {},

@@ -47,25 +47,34 @@ export class InitializeCompany {
     if (
       !this.deps.actor.hasCapability("company:admin") ||
       !this.deps.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID)
-    )
+    ) {
       return new CompanyForbiddenError()
+    }
+
     const observedOn = new ResolveCompanyBusinessDateService().resolve({
       now: this.deps.now.toISOString(),
       timeZone: this.deps.timeZone,
     })
-    if (observedOn instanceof Error)
+
+    if (observedOn instanceof Error) {
       return new CompanyUnavailableError(
         "会社営業日を解決できません",
         "company_bootstrap_unavailable",
         { cause: observedOn },
       )
+    }
+
     const command = CompanyBootstrapEntity.create({
       ...props,
       accountId: this.deps.actor.accountId,
       observedOn,
       recordedAt: this.deps.now.getTime(),
     })
-    if (command instanceof Error) return command
+
+    if (command instanceof Error) {
+      return command
+    }
+
     return this.deps.companyBootstrapRepository.initialize(command, this.deps.commitAssertions)
   }
 }

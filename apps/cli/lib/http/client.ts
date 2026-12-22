@@ -51,7 +51,9 @@ async function send(path: string, options: RequestOptions): Promise<Response> {
   if (options.stepUpToken !== undefined) {
     headers["x-system-step-up"] = options.stepUpToken
   }
-  if (options.idempotencyKey !== undefined) headers["Idempotency-Key"] = options.idempotencyKey
+  if (options.idempotencyKey !== undefined) {
+    headers["Idempotency-Key"] = options.idempotencyKey
+  }
 
   if (options.json !== undefined) {
     headers["content-type"] = "application/json"

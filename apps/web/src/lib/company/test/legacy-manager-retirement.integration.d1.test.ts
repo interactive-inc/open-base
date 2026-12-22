@@ -23,7 +23,9 @@ async function fixture() {
     )
     .bind(base.root.id)
     .first<string>("code")
-  if (revision === null || code === null) throw new Error("organization missing")
+  if (revision === null || code === null) {
+    throw new Error("organization missing")
+  }
   await base.database.batch([
     base.database
       .prepare(`INSERT INTO company_organization_change_operations
@@ -49,7 +51,9 @@ async function fixture() {
   const lifecycle = new ReadEmployeeLifecycle(base.context)
   const request = async () => {
     const revisions = await lifecycle.loadRevisions(managerId)
-    if (revisions instanceof Error) throw revisions
+    if (revisions instanceof Error) {
+      throw revisions
+    }
     return {
       json: {
         action: {
@@ -65,7 +69,9 @@ async function fixture() {
   }
   const assignments = async () => {
     const schedule = await lifecycle.loadSchedule(base.people[0]!.employeeId)
-    if (schedule instanceof Error) throw schedule
+    if (schedule instanceof Error) {
+      throw schedule
+    }
     return schedule.assignments.map((period) => ({
       startsOn: period.startsOn,
       endsOn: period.endsOn,
@@ -233,7 +239,9 @@ describe("未接続所属を持つ上長の退職保存", () => {
     }
     const adapter = new PersonnelActionCompletionAdapter(context.context)
     const prepared = await adapter.prepare(command)
-    if (prepared instanceof Error) throw prepared
+    if (prepared instanceof Error) {
+      throw prepared
+    }
     expect(
       prepared.persistence.projection.mutations
         .filter((mutation) => mutation.periodType === "assignment")

@@ -34,7 +34,9 @@ export async function createExternalIdentityImportTestContext(
   const credentialId = "a5a88835-2a43-4022-bc5c-370a679ccb3c"
   const rawSecret = "1".repeat(64)
   const hash = await new SystemPrincipalSecretService().hashRawSecret(rawSecret)
-  if (hash instanceof Error) throw hash
+  if (hash instanceof Error) {
+    throw hash
+  }
   await alignHistoricalOrganizationIdentity(database)
   // role の主キーを UUID へ移す前の schema では、migration が入れた管理 role の主キーが UUID でない。
   // 取り込みは role の一覧を検証して読むため、どの割当も指していない旧来の role を先に外す。
@@ -56,8 +58,9 @@ export async function createExternalIdentityImportTestContext(
     const columns = await database
       .prepare(`SELECT name FROM pragma_table_info('${table}')`)
       .all<{ name: string }>()
-    if (columns.results.length > 0 && !columns.results.some((column) => column.name === "id"))
+    if (columns.results.length > 0 && !columns.results.some((column) => column.name === "id")) {
       await execSql(database, `ALTER TABLE ${table} ADD COLUMN id TEXT`)
+    }
   }
   // 主キーを UUID へ移す前の schema には旧 ID の列が無い。現行の System の読取は列を選ぶため、空の列だけを足す。
   for (const table of ["system_accounts", "system_principals"]) {
@@ -67,8 +70,9 @@ export async function createExternalIdentityImportTestContext(
     if (
       columns.results.length > 0 &&
       !columns.results.some((column) => column.name === "legacy_id")
-    )
+    ) {
       await execSql(database, `ALTER TABLE ${table} ADD COLUMN legacy_id TEXT`)
+    }
   }
   await execSql(
     database,
@@ -114,15 +118,18 @@ export async function createExternalIdentityImportTestContext(
     },
     { DB: database, JWT_SECRET: EXTERNAL_IMPORT_TEST_SECRET, NOW: now.toISOString() },
   )
-  if (response.status !== 201)
+  if (response.status !== 201) {
     throw new Error(`machine session failed: ${response.status} ${await response.text()}`)
+  }
   const token = z.object({ access_token: z.string() }).parse(await response.json()).access_token
   const revision = await database
     .prepare(
       `SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
     )
     .first<number>("revision")
-  if (revision === null) throw new Error("missing organization")
+  if (revision === null) {
+    throw new Error("missing organization")
+  }
   const actor = { accountId, tokenVersion: 0, credentialId, issuedAtMs: now.getTime() }
   const clock = { at: now }
   const application = new ApplyExternalIdentities(createContext(database), {

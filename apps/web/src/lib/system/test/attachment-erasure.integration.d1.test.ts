@@ -68,8 +68,9 @@ async function createFixture() {
     "system-decision-policy",
     "system-procedure-delegation",
     "system-human-decision",
-  ])
+  ]) {
     await execSql(db, readSchemaSql(`${schema}.sql`))
+  }
   for (const accountId of [
     subjectAccountId,
     officerAccountId,
@@ -127,7 +128,9 @@ async function createFixture() {
       content: new TextEncoder().encode(`%PDF-1.7 ${fileName}`),
       now,
     })
-    if (stored instanceof Error) throw stored
+    if (stored instanceof Error) {
+      throw stored
+    }
     return stored.id
   }
   const erasureRequest = new AttachmentErasureRequestAdapter(context)
@@ -141,7 +144,9 @@ async function createFixture() {
     })
   const start = async (accountId: string, scope: unknown) => {
     const prepared = await request(accountId, scope)
-    if (prepared instanceof Error) throw prepared
+    if (prepared instanceof Error) {
+      throw prepared
+    }
     const started = await new StartSystemProcedure(context, {
       writer: new SystemD1WorkflowAdapter(context).withGuards({
         startGuards: prepared.startGuards,
@@ -177,12 +182,16 @@ async function createFixture() {
         ],
       },
     })
-    if (started instanceof Error) throw started
+    if (started instanceof Error) {
+      throw started
+    }
     return { prepared, started }
   }
   const proposal = async (number: number) => {
     const found = await new SystemD1ProposalAdapter(context).findByNumber({}, number)
-    if (found instanceof Error || found === null) throw new Error("proposal missing")
+    if (found instanceof Error || found === null) {
+      throw new Error("proposal missing")
+    }
     return found
   }
   const decide = async (number: number, action: "approve" | "reject") => {
@@ -197,7 +206,9 @@ async function createFixture() {
       round: 1,
       decidedAt: now,
     })
-    if (audit instanceof Error) throw audit
+    if (audit instanceof Error) {
+      throw audit
+    }
     const writer = new SystemD1WorkflowAdapter(context).withGuards({
       decisionEffects: audit,
     })
@@ -217,7 +228,9 @@ async function createFixture() {
       action === "approve"
         ? await new ApproveSystemTask(context, { writer }).execute(command)
         : await new RejectSystemTask(context, { writer }).execute(command)
-    if (decided instanceof Error) throw decided
+    if (decided instanceof Error) {
+      throw decided
+    }
   }
   const execute = async (accountId: string, number: number) =>
     new ExecuteAttachmentErasureAdapter(context).execute({
@@ -228,7 +241,9 @@ async function createFixture() {
     })
   const row = async (id: string) => {
     const found = await new AttachmentAdapter(context).findById(id)
-    if (found instanceof Error || found === null) throw new Error("attachment missing")
+    if (found instanceof Error || found === null) {
+      throw new Error("attachment missing")
+    }
     return found
   }
   const audits = async () =>
@@ -257,7 +272,9 @@ async function createFixture() {
       actorAccountId: rootAccountId,
       now,
     })
-    if (created instanceof Error) throw new Error("preservation failed")
+    if (created instanceof Error) {
+      throw new Error("preservation failed")
+    }
   }
   return { context, bucket, store, request, start, decide, execute, row, audits, preserve }
 }
@@ -308,8 +325,9 @@ describe("添付DEKの破棄", () => {
     const attachmentId = await c.store("receipt.pdf")
     const before = await c.row(attachmentId)
     const replica = c.bucket.storedBytes(`att/${attachmentId}`)
-    if (replica === null || before.wrappedDek === null || before.wrappedDekIv === null)
+    if (replica === null || before.wrappedDek === null || before.wrappedDekIv === null) {
       throw new Error("stored attachment is incomplete")
+    }
     const { started } = await c.start(officerAccountId, { kind: "attachment", attachmentId })
     await c.decide(started.number, "approve")
 
@@ -357,9 +375,13 @@ describe("添付DEKの破棄", () => {
     const stored = c.bucket.storedBytes(`att/${attachmentId}`)
     const ciphertext = stored === null ? null : new Uint8Array(stored)
     const registry = AttachmentKekRegistry.fromEnv(c.context.env.ATTACHMENT_KEKS)
-    if (ciphertext === null || registry instanceof Error) throw new Error("fixture is incomplete")
+    if (ciphertext === null || registry instanceof Error) {
+      throw new Error("fixture is incomplete")
+    }
     const kek = registry.resolve(erased.kekVersion)
-    if (kek instanceof Error) throw kek
+    if (kek instanceof Error) {
+      throw kek
+    }
     expect(erased.wrappedDek).toBeNull()
     expect(
       await decryptAttachment(

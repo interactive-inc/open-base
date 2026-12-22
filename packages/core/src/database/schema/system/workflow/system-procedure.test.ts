@@ -99,7 +99,9 @@ describe("System procedure schema", () => {
         .map((foreignKey) => foreignKey.table)
 
       expect(columns).toEqual(table.columns.map((column) => column.name))
-      for (const foreignTable of foreignTables) expect(foreignTable).toMatch(/^system_/)
+      for (const foreignTable of foreignTables) {
+        expect(foreignTable).toMatch(/^system_/)
+      }
       expect(
         table.indexes
           .map((index) => index.config.name)
@@ -249,7 +251,10 @@ test("record preservation Case requires the exact operation, subject and body ve
           "INSERT INTO system_proposal_cases(proposal_id,case_id,linked_at) VALUES ('e42be528-73db-4ad0-86f3-1083e6a413f2','9055d4a0-416c-40c4-814b-0c6df2d0f691',100)",
         )
         .run()
-    if (scenario === "allowed") expect(link).not.toThrow()
-    else expect(link).toThrow()
+    if (scenario === "allowed") {
+      expect(link).not.toThrow()
+    } else {
+      expect(link).toThrow()
+    }
   }
 })

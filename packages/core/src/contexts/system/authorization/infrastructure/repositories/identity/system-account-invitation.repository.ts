@@ -33,6 +33,7 @@ export class SystemAccountInvitationRepository {
     }>,
   ) {
     const accountId = zAccountId.safeParse(input.acceptedByAccountId)
+
     if (
       input.id.length < 1 ||
       input.id.length > 255 ||
@@ -50,9 +51,14 @@ export class SystemAccountInvitationRepository {
     ) {
       return new Error("Invalid System account invitation consumption")
     }
+
     const accounts = new SystemInvitedAccount(this.c)
     const existing = accounts.activeAccountCondition(input.expectedExistingAccount, accountId.data)
-    if (existing instanceof Error) return existing
+
+    if (existing instanceof Error) {
+      return existing
+    }
+
     return this.c.var.database
       .update(systemAccountInvitations)
       .set({ usedBy: input.acceptedByAccountId, updatedAt: input.consumedAt })
@@ -113,8 +119,13 @@ export class SystemAccountInvitationRepository {
 
     const accounts = new SystemInvitedAccount(this.c)
     const registration = accounts.register(input)
-    if (registration instanceof Error) return registration
+
+    if (registration instanceof Error) {
+      return registration
+    }
+
     const db = this.c.var.database
+
     return {
       ...registration,
       roleBindingCreation: db.insert(systemRoleBindings).values({

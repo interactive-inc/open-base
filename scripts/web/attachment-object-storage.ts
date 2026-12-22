@@ -31,17 +31,22 @@ export function readAttachmentStorageConfig(
   prefix: string,
 ) {
   const values = STORAGE_VARIABLES.map((name) => env[`${prefix}_${name}`]?.trim() ?? "")
-  if (values.every((value) => value === "")) return null
+  if (values.every((value) => value === "")) {
+    return null
+  }
   const missing = STORAGE_VARIABLES.filter((_, index) => values[index] === "")
-  if (missing.length > 0)
+  if (missing.length > 0) {
     return new Error(`${missing.map((name) => `${prefix}_${name}`).join(", ")} is not set`)
+  }
   const [endpoint, bucket, accessKeyId, secretAccessKey] = values as [
     string,
     string,
     string,
     string,
   ]
-  if (!URL.canParse(endpoint)) return new Error(`${prefix}_ENDPOINT is not a URL`)
+  if (!URL.canParse(endpoint)) {
+    return new Error(`${prefix}_ENDPOINT is not a URL`)
+  }
   const region = env[`${prefix}_REGION`]?.trim()
   return {
     endpoint,
@@ -71,11 +76,14 @@ export function createS3AttachmentObjectStorage(
           ContinuationToken: input.continuationToken,
         }),
       )
-      if (response.IsTruncated && !response.NextContinuationToken)
+      if (response.IsTruncated && !response.NextContinuationToken) {
         throw new Error("Missing continuation token")
+      }
       return {
         objects: (response.Contents ?? []).map((object) => {
-          if (!object.Key) throw new Error("Missing object key")
+          if (!object.Key) {
+            throw new Error("Missing object key")
+          }
           return { key: object.Key, lastModified: object.LastModified ?? null }
         }),
         nextContinuationToken: response.IsTruncated ? response.NextContinuationToken : undefined,
@@ -83,7 +91,9 @@ export function createS3AttachmentObjectStorage(
     },
     async read(Key) {
       const { Body } = await client.send(new GetObjectCommand({ Bucket, Key }))
-      if (!Body) throw new Error("Missing object")
+      if (!Body) {
+        throw new Error("Missing object")
+      }
       return Body.transformToByteArray()
     },
     async write(Key, Body) {

@@ -63,11 +63,15 @@ test("本人の等級履歴は訂正・取消・根拠を保持し、ページ�
   }
   const app = new Hono<CompanyHttpEnvironment>()
   app.use("*", async (context, next) => {
-    if (state.actor !== undefined) context.set("companyActor", state.actor)
+    if (state.actor !== undefined) {
+      context.set("companyActor", state.actor)
+    }
     await next()
   })
   app.onError((error, context) => {
-    if (!(error instanceof CompanyHTTPException)) throw error
+    if (!(error instanceof CompanyHTTPException)) {
+      throw error
+    }
     return context.json({ code: error.code }, error.status)
   })
   app.get("/history", ...GET)
@@ -96,7 +100,9 @@ test("本人の等級履歴は訂正・取消・根拠を保持し、ページ�
             : null,
         })),
     })
-    if (command instanceof Error) throw command
+    if (command instanceof Error) {
+      throw command
+    }
     expect(await repository.write(command)).toMatchObject({ kind: "applied" })
     if (revision === 2) {
       const first = await app.request(

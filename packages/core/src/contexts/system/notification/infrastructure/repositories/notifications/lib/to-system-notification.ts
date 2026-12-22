@@ -16,7 +16,9 @@ export function toSystemNotification(row: unknown): SystemNotification | Error {
     read_at: values.read_at,
     dismissed_at: values.dismissed_at,
   })
-  if (delivery instanceof Error) return delivery
+  if (delivery instanceof Error) {
+    return delivery
+  }
 
   const message = toSystemNotificationMessage({
     id: values.message_id_value,
@@ -33,7 +35,9 @@ export function toSystemNotification(row: unknown): SystemNotification | Error {
     resource_id: values.resource_id,
     created_at: values.created_at,
   })
-  if (message instanceof Error) return message
+  if (message instanceof Error) {
+    return message
+  }
   if (message.id !== delivery.messageId) {
     return new Error("System Notification Message and Delivery do not match")
   }

@@ -50,11 +50,18 @@ export class PrivacyActionService {
    * 請求に応じた対応を記録できるか。終えた請求には記録せず、本人確認を済ませるまでは書き出しも引き渡しも記録もしない。
    */
   checkPrivacyAction(context: PrivacyActionContext, action: ActionShape): ApplicationError | null {
-    if (privacyTransitionRules.isPrivacyRequestFinal(context.status))
+    if (privacyTransitionRules.isPrivacyRequestFinal(context.status)) {
       return new ConflictError("privacy_request_closed")
-    if (!context.verified) return new ConflictError("privacy_identity_unverified")
-    if (!this.allowed(context.kind, action))
+    }
+
+    if (!context.verified) {
+      return new ConflictError("privacy_identity_unverified")
+    }
+
+    if (!this.allowed(context.kind, action)) {
       return new ConflictError("privacy_action_kind_mismatch")
+    }
+
     return null
   }
 

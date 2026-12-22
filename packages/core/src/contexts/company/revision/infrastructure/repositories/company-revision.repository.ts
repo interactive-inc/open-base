@@ -50,24 +50,39 @@ export class CompanyRevisionRepository {
     options: RevisionOptions,
     entry: CompanyRevisionEntity,
   ): Promise<CompanyResourceWriteResult> {
-    if (!CompanyRevisionEntity.isValid(entry))
+    if (!CompanyRevisionEntity.isValid(entry)) {
       return { kind: "invalid", error: new CompanyResourceValidationError("invalid_change") }
+    }
+
     const change = entry.change
+
     if ((options.atomicStatements?.length ?? 0) > 0 && options.atomicPayload === undefined) {
       return { kind: "unavailable", cause: new Error("Atomic statements require a payload") }
     }
+
     const journal = await new OpenCompanyResourceJournal(this.c).prepare(
       change,
       options.atomicPayload,
     )
-    if (journal instanceof Error) return { kind: "unavailable", cause: journal }
+
+    if (journal instanceof Error) {
+      return { kind: "unavailable", cause: journal }
+    }
+
     const replay = await this.replay(entry, journal.fingerprint)
-    if (replay) return replay
+
+    if (replay) {
+      return replay
+    }
 
     const written = await this.commit(options, entry, journal).catch(
       (cause: unknown): CompanyResourceWriteResult => ({ kind: "unavailable", cause }),
     )
-    if (written.kind === "applied") return written
+
+    if (written.kind === "applied") {
+      return written
+    }
+
     // 並行した同じコマンドが先に確定していた場合に限り、その確定結果を返す。
     return (await this.replay(entry, journal.fingerprint)) ?? written
   }
@@ -77,7 +92,11 @@ export class CompanyRevisionRepository {
     fingerprint: string,
   ): Promise<CompanyResourceWriteResult | null> {
     const receipt = await this.readCommandReceipt(entry.organizationId, entry.commandId)
-    if (!receipt) return null
+
+    if (!receipt) {
+      return null
+    }
+
     return receipt.fingerprint === fingerprint
       ? { kind: "applied", organizationRevision: receipt.organization_revision, replayed: true }
       : { kind: "command_conflict" }
@@ -92,22 +111,37 @@ export class CompanyRevisionRepository {
     const organizationId = entry.organizationId
     const organizationRevision = entry.revision
     const actualRevision = await this.readOrganizationRevision(organizationId)
+
     if (actualRevision !== change.expectedRevision) {
       return { kind: "conflict", actualRevision }
     }
+
     const resourceConflict = await this.findResourceConflict(entry)
-    if (resourceConflict !== null) return resourceConflict
+
+    if (resourceConflict !== null) {
+      return resourceConflict
+    }
 
     const projection = await options.prepareProjection(change, journal.fingerprint)
+
     if (projection instanceof Error || "kind" in projection) {
       const concurrentRevision = await this.readOrganizationRevision(organizationId)
-      if (concurrentRevision !== change.expectedRevision)
+
+      if (concurrentRevision !== change.expectedRevision) {
         return { kind: "conflict", actualRevision: concurrentRevision }
-      if (projection instanceof CompanyResourceValidationError)
+      }
+
+      if (projection instanceof CompanyResourceValidationError) {
         return { kind: "invalid", error: projection }
-      if (projection instanceof Error) return { kind: "unavailable", cause: projection }
+      }
+
+      if (projection instanceof Error) {
+        return { kind: "unavailable", cause: projection }
+      }
+
       return projection
     }
+
     const statements = [
       ...(options.writeGuard?.prepare(change) ?? []),
       ...journal.statements,
@@ -118,27 +152,39 @@ export class CompanyRevisionRepository {
 
     try {
       await this.c.env.DB.batch(statements)
+
       return { kind: "applied", organizationRevision, replayed: false }
     } catch (cause) {
       const concurrentRevision = await this.readOrganizationRevision(organizationId)
+
       if (concurrentRevision !== change.expectedRevision) {
         return { kind: "conflict", actualRevision: concurrentRevision }
       }
+
       const concurrentResourceConflict = await this.findResourceConflict(entry)
-      if (concurrentResourceConflict !== null) return concurrentResourceConflict
-      if (cause instanceof Error && cause.message.includes("organization revision conflict"))
+
+      if (concurrentResourceConflict !== null) {
+        return concurrentResourceConflict
+      }
+
+      if (cause instanceof Error && cause.message.includes("organization revision conflict")) {
         return { kind: "conflict", actualRevision: concurrentRevision }
+      }
+
       if (this.isWorkforceConstraintFailure(cause)) {
         return { kind: "invalid", error: new CompanyResourceValidationError("invalid_resource") }
       }
+
       return { kind: "unavailable", cause: options.writeGuard?.readFailure(cause) ?? cause }
     }
   }
 
   private isWorkforceConstraintFailure(cause: unknown): boolean {
     const visited = new Set<Error>()
+
     while (cause instanceof Error && !visited.has(cause)) {
       visited.add(cause)
+
       if (
         cause.message.includes("company_employment_employer_reference_invalid") ||
         cause.message.includes("company_grade_assignment_invalid") ||
@@ -172,10 +218,13 @@ export class CompanyRevisionRepository {
         /UNIQUE constraint failed: company_employees\.(?:id|employee_code)\b|UNIQUE constraint failed: company_employments\.(?:id|employee_id)\b/.test(
           cause.message,
         )
-      )
+      ) {
         return true
+      }
+
       cause = cause.cause
     }
+
     return false
   }
 
@@ -202,6 +251,7 @@ export class CompanyRevisionRepository {
 
   private async findResourceConflict(entry: CompanyRevisionEntity) {
     const keys = entry.change.resources.map((item) => [item.type, item.id])
+
     const heads = await toD1Statement(
       this.c.env.DB,
       sql`SELECT resource_type AS type, resource_id AS id, revision
@@ -210,6 +260,7 @@ export class CompanyRevisionRepository {
      SELECT json_extract(value,'$[0]'),json_extract(value,'$[1]') FROM json_each(${JSON.stringify(keys)})
     )`,
     ).all<ResourceHead>()
+
     return entry.conflict(heads.results)
   }
 }

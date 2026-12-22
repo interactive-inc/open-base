@@ -23,46 +23,72 @@ export class CompanyOrganizationResourceJournalAdapter {
     change: OrganizationWorkforceChangeEntity,
   ): Promise<ReadonlyArray<D1PreparedStatement> | CompanyOperationError> {
     // この経路は組織単位の期間だけを公開履歴へ写す。所属と責務を旧台帳だけへ保存させない。
-    if (change.assignments.length > 0 || change.responsibilities.length > 0)
+    if (change.assignments.length > 0 || change.responsibilities.length > 0) {
       return new CompanyValidationError(
         "所属と責務の変更は組織変更または人事発令で記録してください",
         "invalid_change",
       )
-    if (change.unitPeriods.length === 0) return []
+    }
+
+    if (change.unitPeriods.length === 0) {
+      return []
+    }
+
     try {
       const bindings = await toD1Statement(
         this.c.env.DB,
         sql`SELECT organization_unit_id FROM ${companyOrganizationResourceBindings} WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID}`,
       ).all<{ organization_unit_id: string }>()
-      if (!bindings.success)
+
+      if (!bindings.success) {
         return new CompanyUnavailableError(
           "公開組織の接続台帳を参照できません",
           "organization_change_unavailable",
         )
+      }
+
       const connected = new Set(bindings.results.map((binding) => binding.organization_unit_id))
-      if (connected.size === 0) return []
+
+      if (connected.size === 0) {
+        return []
+      }
+
       const newIds = new Set(change.organizationUnits.map((unit) => unit.id))
+
       for (const parentId of connected) {
         for (const period of change.unitPeriods) {
-          if (newIds.has(period.organizationUnitId) && period.parentOrganizationUnitId === parentId)
+          if (
+            newIds.has(period.organizationUnitId) &&
+            period.parentOrganizationUnitId === parentId
+          ) {
             connected.add(period.organizationUnitId)
+          }
         }
       }
+
       const periods = change.unitPeriods.filter((period) =>
         connected.has(period.organizationUnitId),
       )
-      if (periods.length === 0) return []
+
+      if (periods.length === 0) {
+        return []
+      }
+
       const repository = new ReadCompanyResources(this.c)
+
       const current = await repository.findMany({
         organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
         types: ["organization-unit"],
       })
-      if (!current.ok)
+
+      if (!current.ok) {
         return new CompanyUnavailableError(
           "公開組織を参照できません",
           "organization_change_unavailable",
           { cause: current.cause },
         )
+      }
+
       const command = CompanyChangeValue.create({
         commandId: `legacy-org:${change.operationId}`,
         expectedRevision: current.organizationRevision,
@@ -86,38 +112,50 @@ export class CompanyOrganizationResourceJournalAdapter {
           },
         })),
       })
-      if (command instanceof Error)
+
+      if (command instanceof Error) {
         return new CompanyValidationError("公開組織の変更内容が不正です", "invalid_change", {
           cause: command,
         })
+      }
+
       const reportingHistory = await repository.findReportingRelationHistory(
         COMPANY_DEFAULT_ORGANIZATION_ID,
         current.organizationRevision,
       )
-      if (reportingHistory instanceof Error)
+
+      if (reportingHistory instanceof Error) {
         return new CompanyUnavailableError(
           "指揮命令の履歴を参照できません",
           "organization_change_unavailable",
           { cause: reportingHistory },
         )
+      }
+
       const invalid = new CompanyOrganizationService().validate(
         current.resources,
         command,
         reportingHistory,
       )
-      if (invalid !== null)
+
+      if (invalid !== null) {
         return new CompanyValidationError(
           "親組織の接続と公開組織の期間を確認してください",
           "invalid_change",
           { cause: invalid },
         )
+      }
+
       const journal = await new OpenCompanyResourceJournal(this.c).prepare(command)
-      if (journal instanceof Error)
+
+      if (journal instanceof Error) {
         return new CompanyUnavailableError(
           "公開組織の変更を準備できません",
           "organization_change_unavailable",
           { cause: journal },
         )
+      }
+
       return [
         ...journal.statements,
         ...[...newIds]

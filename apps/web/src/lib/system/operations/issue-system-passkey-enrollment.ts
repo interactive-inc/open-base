@@ -25,13 +25,19 @@ export async function issueSystemPasskeyEnrollment(
 > {
   const enrollmentAdapter = new SystemPasskeyEnrollmentAdapter(createContext(context))
   const target = await enrollmentAdapter.findTarget(input.accountId)
-  if (target instanceof Error) return target
-  if (target === null) return "no_identity"
+  if (target instanceof Error) {
+    return target
+  }
+  if (target === null) {
+    return "no_identity"
+  }
   const prepared = await enrollmentAdapter.prepare({
     ...input,
     identityId: target.identityId,
   })
-  if (prepared instanceof Error) return prepared
+  if (prepared instanceof Error) {
+    return prepared
+  }
   try {
     const results = await context.env.DB.batch([...prepared.statements])
     if (results.some((result) => !result.success)) {

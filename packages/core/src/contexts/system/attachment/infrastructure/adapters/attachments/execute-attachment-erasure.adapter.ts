@@ -50,40 +50,64 @@ export class ExecuteAttachmentErasureAdapter {
     const authentication = input.authentication
     const proposal = input.proposal
     const at = input.at
-    if (!Number.isSafeInteger(at.getTime())) return new AttachmentErasureError("invalid")
+
+    if (!Number.isSafeInteger(at.getTime())) {
+      return new AttachmentErasureError("invalid")
+    }
+
     if (
       proposal.completionOperationKey !==
       AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY
-    )
+    ) {
       return new AttachmentErasureError("not_found")
-    if (authentication.machineCredentialId !== null) return new AttachmentErasureError("forbidden")
+    }
+
+    if (authentication.machineCredentialId !== null) {
+      return new AttachmentErasureError("forbidden")
+    }
+
     const proof = await new AuthorizeSystemRead(this.c).execute({
       authentication: authentication,
       at: at,
     })
-    if (proof instanceof Error) return new AttachmentErasureError("unavailable", { cause: proof })
+
+    if (proof instanceof Error) {
+      return new AttachmentErasureError("unavailable", { cause: proof })
+    }
+
     if (
       proof === null ||
       !(
         proof.permissionKeys.has(SystemFeaturePermission.PERSONAL_DATA_ERASE.key) ||
         proof.permissionKeys.has("system:admin")
       )
-    )
+    ) {
       return new AttachmentErasureError("forbidden")
+    }
+
     let body: unknown
+
     try {
       body = JSON.parse(proposal.bodyJson)
     } catch (cause) {
       return new AttachmentErasureError("unavailable", { cause })
     }
+
     const request = AttachmentErasureRequestValue.restore(body)
-    if (request instanceof Error)
+
+    if (request instanceof Error) {
       return new AttachmentErasureError("unavailable", { cause: request })
+    }
+
     const destruction = new AttachmentKeyDestructionAdapter(this.c)
+
     if (proposal.status === "executed") {
       const recorded = await destruction.findDestructionAudit(request.body.requestId)
-      if (recorded instanceof Error)
+
+      if (recorded instanceof Error) {
         return new AttachmentErasureError("unavailable", { cause: recorded })
+      }
+
       return recorded === null
         ? new AttachmentErasureError("conflict")
         : {
@@ -92,14 +116,26 @@ export class ExecuteAttachmentErasureAdapter {
             attachmentIds: request.body.targetAttachmentIds,
           }
     }
-    if (proposal.status !== "approved") return new AttachmentErasureError("not_approved")
+
+    if (proposal.status !== "approved") {
+      return new AttachmentErasureError("not_approved")
+    }
+
     const technical = proof.assertions(at)
-    if (technical instanceof Error) return new AttachmentErasureError("forbidden")
+
+    if (technical instanceof Error) {
+      return new AttachmentErasureError("forbidden")
+    }
+
     const destroy = destruction.prepareDestroy({
       attachmentIds: request.body.targetAttachmentIds,
       erasedAt: at,
     })
-    if (destroy instanceof Error) return new AttachmentErasureError("invalid", { cause: destroy })
+
+    if (destroy instanceof Error) {
+      return new AttachmentErasureError("invalid", { cause: destroy })
+    }
+
     const audit = createAuditEvent(this.c.var.uuid(), {
       actorAccountId: authentication.accountId,
       action: SYSTEM_AUDIT_ACTIONS.systemAttachmentKeyDestroyed,
@@ -122,7 +158,11 @@ export class ExecuteAttachmentErasureAdapter {
       metadataJson: null,
       occurredAt: at,
     })
-    if (audit instanceof Error) return new AttachmentErasureError("invalid", { cause: audit })
+
+    if (audit instanceof Error) {
+      return new AttachmentErasureError("invalid", { cause: audit })
+    }
+
     const authorization = restoreExecutionAuthorizationSnapshot({
       id: await createExecutionAuthorizationId("attachment-erasure", proposal.caseId),
       caseId: proposal.caseId,
@@ -133,8 +173,11 @@ export class ExecuteAttachmentErasureAdapter {
       expiresAt: new Date(at.getTime() + 60_000),
       usedAt: null,
     })
-    if (authorization instanceof Error)
+
+    if (authorization instanceof Error) {
       return new AttachmentErasureError("unavailable", { cause: authorization })
+    }
+
     const executed = await new OpenAuthorizedExecution(this.c).execute({
       authorization,
       proposalDigest: authorization.proposalDigest,
@@ -146,11 +189,13 @@ export class ExecuteAttachmentErasureAdapter {
         ...new OpenAuditWriter(this.c).prepareAppend(audit),
       ],
     })
+
     if (executed instanceof Error) {
       return /attachment_preserved/.test(errorChainText(executed))
         ? new AttachmentErasureError("preserved", { cause: executed })
         : new AttachmentErasureError("conflict", { cause: executed })
     }
+
     return {
       kind: "destroyed",
       requestId: request.body.requestId,

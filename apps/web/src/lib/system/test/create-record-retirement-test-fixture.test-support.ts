@@ -19,8 +19,9 @@ export async function createRecordRetirementTestFixture() {
     "system-record-source-freeze",
     "system-record-coverage",
     "system-record-retirement",
-  ])
+  ]) {
     await execSql(db, readSchemaSql(`${name}.sql`))
+  }
   const context = { env: { DB: db }, assertions: [db.prepare("SELECT 1")] }
   const freeze = RecordSourceFreezeEntity.create({
     id: crypto.randomUUID(),
@@ -33,15 +34,21 @@ export async function createRecordRetirementTestFixture() {
     revision: 1,
     release: null,
   })
-  if (freeze instanceof Error) throw freeze
+  if (freeze instanceof Error) {
+    throw freeze
+  }
   const freezeAudit = freeze.audit(null)
-  if (freezeAudit instanceof Error) throw freezeAudit
+  if (freezeAudit instanceof Error) {
+    throw freezeAudit
+  }
   const frozen = await new RecordSourceFreezeRepository(createContext(context)).write(
     context,
     freeze,
     freezeAudit,
   )
-  if (frozen !== "written") throw new Error("fixture freeze failed", { cause: frozen })
+  if (frozen !== "written") {
+    throw new Error("fixture freeze failed", { cause: frozen })
+  }
   const pages = []
   for (const recordKind of ["record", "attachment"]) {
     const page = await RecordCoveragePageEntity.create(
@@ -62,7 +69,9 @@ export async function createRecordRetirementTestFixture() {
       },
       null,
     )
-    if (page instanceof Error) throw page
+    if (page instanceof Error) {
+      throw page
+    }
     const audit = SystemAuditEventEntity.restore({
       eventId: crypto.randomUUID(),
       actorAccountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
@@ -77,13 +86,17 @@ export async function createRecordRetirementTestFixture() {
       metadataJson: null,
       occurredAtEpochMilliseconds: Date.parse(page.checkedAt),
     })
-    if (audit instanceof Error) throw audit
+    if (audit instanceof Error) {
+      throw audit
+    }
     const saved = await new RecordCoveragePageRepository(createContext(context)).append(
       context,
       page,
       audit,
     )
-    if (saved !== "written") throw new Error("fixture coverage failed", { cause: saved })
+    if (saved !== "written") {
+      throw new Error("fixture coverage failed", { cause: saved })
+    }
     pages.push(page)
   }
   const plan = await RecordRetirementVerificationPlanEntity.create({
@@ -104,10 +117,14 @@ export async function createRecordRetirementTestFixture() {
     createdAt: "2026-09-14T00:00:02.000Z",
     auditEventId: crypto.randomUUID(),
   })
-  if (plan instanceof Error) throw plan
+  if (plan instanceof Error) {
+    throw plan
+  }
   const planned = await new RecordRetirementVerificationPlanRepository(
     createContext(context),
   ).append(context, plan)
-  if (planned !== "written") throw new Error("fixture plan failed", { cause: planned })
+  if (planned !== "written") {
+    throw new Error("fixture plan failed", { cause: planned })
+  }
   return { db, context, freeze, plan, pages }
 }

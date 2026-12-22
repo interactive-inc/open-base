@@ -70,6 +70,7 @@ export class SystemDeliveryRepository {
   ): Promise<ReadonlyArray<SystemDeliveryEntity> | Error> {
     const table = kind === "job" ? "system_jobs" : "system_outbox_messages"
     const operationColumn = kind === "job" ? "operation_key" : "topic"
+
     try {
       const result = await toD1Statement(
         this.c.env.DB,
@@ -82,13 +83,23 @@ export class SystemDeliveryRepository {
          ORDER BY available_at, id
          LIMIT 100`,
       ).all<DeliveryRow>()
-      if (!result.success) return new Error("failed to list System deliveries")
+
+      if (!result.success) {
+        return new Error("failed to list System deliveries")
+      }
+
       const deliveries: SystemDeliveryEntity[] = []
+
       for (const row of result.results) {
         const delivery = this.restore(kind, row)
-        if (delivery instanceof Error) return delivery
+
+        if (delivery instanceof Error) {
+          return delivery
+        }
+
         deliveries.push(delivery)
       }
+
       return Object.freeze(deliveries)
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("failed to list System deliveries")
@@ -99,8 +110,10 @@ export class SystemDeliveryRepository {
   async findReady(
     input: Readonly<{ handlerKey: string; at: Date; limit: number }>,
   ): Promise<ReadonlyArray<SystemDeliveryEntity> | Error> {
-    if (!Number.isSafeInteger(input.limit) || input.limit < 1 || input.limit > 100)
+    if (!Number.isSafeInteger(input.limit) || input.limit < 1 || input.limit > 100) {
       return new Error("invalid delivery limit")
+    }
+
     try {
       const rows = await toD1Statement(
         this.c.env.DB,
@@ -111,13 +124,23 @@ export class SystemDeliveryRepository {
        ((status = 'queued' AND available_at <= ${input.at.getTime()}) OR (status = 'leased' AND lease_expires_at <= ${input.at.getTime()}))
        ORDER BY available_at, id LIMIT ${input.limit}`,
       ).all<DeliveryRow>()
-      if (!rows.success) return new Error("failed to find ready System deliveries")
+
+      if (!rows.success) {
+        return new Error("failed to find ready System deliveries")
+      }
+
       const deliveries: SystemDeliveryEntity[] = []
+
       for (const row of rows.results) {
         const delivery = this.restore("job", row)
-        if (delivery instanceof Error) return delivery
+
+        if (delivery instanceof Error) {
+          return delivery
+        }
+
         deliveries.push(delivery)
       }
+
       return deliveries
     } catch (cause) {
       return new Error("failed to find ready System deliveries", { cause })
@@ -127,6 +150,7 @@ export class SystemDeliveryRepository {
   async find(kind: "job" | "outbox", id: string): Promise<SystemDeliveryEntity | null | Error> {
     const table = kind === "job" ? "system_jobs" : "system_outbox_messages"
     const operationColumn = kind === "job" ? "operation_key" : "topic"
+
     try {
       const row = await toD1Statement(
         this.c.env.DB,
@@ -136,6 +160,7 @@ export class SystemDeliveryRepository {
                 updated_at, completed_at
          FROM ${sql.identifier(table)} WHERE id = ${id} LIMIT 1`,
       ).first<DeliveryRow>()
+
       return row === null ? null : this.restore(kind, row)
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("failed to read System delivery")
@@ -149,22 +174,37 @@ export class SystemDeliveryRepository {
     auditStatements: ReadonlyArray<D1PreparedStatement>,
   ): Promise<SystemDeliveryCreateResult | "conflict" | Error> {
     const existing = await this.replay(delivery)
-    if (existing !== null) return existing
+
+    if (existing !== null) {
+      return existing
+    }
+
     if ((delivery.kind === "outbox") !== (outboxSource !== null)) {
       return new Error("System outbox source is invalid")
     }
+
     try {
       const prepared = this.prepareCreate(delivery, createdByAccountId, outboxSource)
-      if (prepared instanceof Error) return prepared
+
+      if (prepared instanceof Error) {
+        return prepared
+      }
+
       const statements = [...prepared, ...auditStatements]
       const results = await this.c.env.DB.batch(statements)
+
       if (results.length !== statements.length || results.some((result) => !result.success)) {
         return new Error("System delivery creation batch did not succeed")
       }
+
       return { status: "created", delivery }
     } catch (caught) {
       const replay = await this.replay(delivery)
-      if (replay !== null) return replay
+
+      if (replay !== null) {
+        return replay
+      }
+
       return caught instanceof Error ? caught : new Error("failed to create System delivery")
     }
   }
@@ -174,7 +214,11 @@ export class SystemDeliveryRepository {
     input: DeliveryIdentity,
   ): Promise<SystemDeliveryCreateResult | "conflict" | null | Error> {
     const existing = await this.findByIdempotency(input)
-    if (existing instanceof Error || existing === null) return existing
+
+    if (existing instanceof Error || existing === null) {
+      return existing
+    }
+
     return existing.payloadDigest === input.payloadDigest &&
       existing.handlerKey === input.handlerKey
       ? { status: "replayed", delivery: existing }
@@ -191,10 +235,14 @@ export class SystemDeliveryRepository {
       delivery.status !== "queued" ||
       delivery.attempt !== 0 ||
       (delivery.kind === "outbox") !== (outboxSource !== null)
-    )
+    ) {
       return new Error("System delivery creation is invalid")
-    if (outboxSource !== null && outboxSource.topic !== delivery.operationKey)
+    }
+
+    if (outboxSource !== null && outboxSource.topic !== delivery.operationKey) {
       return new Error("System delivery topic changed")
+    }
+
     // outboxの文は上の検査でoutboxSourceがある場合だけ選ばれる。nullの判定は型を絞るために並べる。
     const insert =
       delivery.kind === "job" || outboxSource === null
@@ -219,6 +267,7 @@ export class SystemDeliveryRepository {
                        ${delivery.payloadDigest}, ${delivery.idempotencyKey}, ${createdByAccountId}, ${delivery.status}, ${delivery.attempt}, ${delivery.maxAttempts}, ${delivery.availableAt.getTime()},
                        NULL, NULL, NULL, NULL, ${delivery.createdAt.getTime()}, ${delivery.createdAt.getTime()}, NULL, ${delivery.handlerKey})`,
           )
+
     return [insert]
   }
 
@@ -228,17 +277,28 @@ export class SystemDeliveryRepository {
     auditStatements: ReadonlyArray<D1PreparedStatement>,
   ): Promise<"updated" | "conflict" | Error> {
     const prepared = this.prepareUpdate(previous, next)
-    if (prepared instanceof Error) return prepared
+
+    if (prepared instanceof Error) {
+      return prepared
+    }
+
     try {
       const statements = [...prepared]
+
       statements.push(...auditStatements)
+
       const results = await this.c.env.DB.batch(statements)
+
       if (results.length !== statements.length || results.some((result) => !result.success)) {
         return new Error("System delivery update batch did not succeed")
       }
+
       return "updated"
     } catch (caught) {
-      if (caught instanceof Error && caught.message.includes("integer overflow")) return "conflict"
+      if (caught instanceof Error && caught.message.includes("integer overflow")) {
+        return "conflict"
+      }
+
       return caught instanceof Error ? caught : new Error("failed to update System delivery")
     }
   }
@@ -258,7 +318,9 @@ export class SystemDeliveryRepository {
     ) {
       return new Error("System delivery identity changed")
     }
+
     const table = next.kind === "job" ? "system_jobs" : "system_outbox_messages"
+
     const statements: D1PreparedStatement[] = [
       toD1Statement(
         this.c.env.DB,
@@ -276,6 +338,7 @@ export class SystemDeliveryRepository {
         sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE abs(-9223372036854775808) END AS ok`,
       ),
     ]
+
     if (next.status === "dead_letter") {
       statements.push(
         toD1Statement(
@@ -287,6 +350,7 @@ export class SystemDeliveryRepository {
         ),
       )
     }
+
     return statements
   }
 
@@ -308,6 +372,7 @@ export class SystemDeliveryRepository {
         requeued_job_id: string | null
         requeued_at: number | null
       }>()
+
       return Object.freeze(
         result.results.map((row) => ({
           id: row.id,
@@ -344,6 +409,7 @@ export class SystemDeliveryRepository {
         requeued_job_id: string | null
         requeued_at: number | null
       }>()
+
       return row === null ? null : toDeadLetterView(row)
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("failed to read System dead letter")
@@ -356,21 +422,50 @@ export class SystemDeliveryRepository {
     createdByAccountId: AccountId,
     auditStatements: ReadonlyArray<D1PreparedStatement>,
   ): Promise<SystemDeadLetterRequeueResult | "not_found" | "conflict" | Error> {
-    if (job.kind !== "job") return new Error("dead letter requeue must create a job")
+    if (job.kind !== "job") {
+      return new Error("dead letter requeue must create a job")
+    }
+
     const deadLetter = await this.findDeadLetter(deadLetterId)
-    if (deadLetter instanceof Error) return deadLetter
-    if (deadLetter === null) return "not_found"
+
+    if (deadLetter instanceof Error) {
+      return deadLetter
+    }
+
+    if (deadLetter === null) {
+      return "not_found"
+    }
+
     if (deadLetter.requeuedJobId !== null) {
       return { status: "replayed", jobId: deadLetter.requeuedJobId }
     }
-    if (job.payloadDigest !== deadLetter.payloadDigest) return "conflict"
+
+    if (job.payloadDigest !== deadLetter.payloadDigest) {
+      return "conflict"
+    }
+
     if (deadLetter.sourceType !== "inbox") {
       const source = await this.find(deadLetter.sourceType, deadLetter.sourceId)
-      if (source instanceof Error) return source
-      if (source === null) return "not_found"
-      if (source.handlerKey !== job.handlerKey) return "conflict"
-      if (source.handlerKey !== null && source.operationKey !== job.operationKey) return "conflict"
-    } else if (job.handlerKey !== null) return "conflict"
+
+      if (source instanceof Error) {
+        return source
+      }
+
+      if (source === null) {
+        return "not_found"
+      }
+
+      if (source.handlerKey !== job.handlerKey) {
+        return "conflict"
+      }
+
+      if (source.handlerKey !== null && source.operationKey !== job.operationKey) {
+        return "conflict"
+      }
+    } else if (job.handlerKey !== null) {
+      return "conflict"
+    }
+
     try {
       const statements: D1PreparedStatement[] = [
         toD1Statement(
@@ -395,20 +490,29 @@ export class SystemDeliveryRepository {
         ),
         ...auditStatements,
       ]
+
       const results = await this.c.env.DB.batch(statements)
+
       if (results.length !== statements.length || results.some((result) => !result.success)) {
         return new Error("System dead letter requeue batch did not succeed")
       }
+
       return { status: "created", jobId: job.id }
     } catch (caught) {
       const replay = await this.findDeadLetter(deadLetterId)
-      if (replay === null) return "not_found"
+
+      if (replay === null) {
+        return "not_found"
+      }
+
       if (!(replay instanceof Error) && replay.requeuedJobId !== null) {
         return { status: "replayed", jobId: replay.requeuedJobId }
       }
+
       if (caught instanceof Error && caught.message.includes("integer overflow")) {
         return "conflict"
       }
+
       return caught instanceof Error ? caught : new Error("failed to requeue System dead letter")
     }
   }
@@ -418,6 +522,7 @@ export class SystemDeliveryRepository {
   ): Promise<SystemDeliveryEntity | null | Error> {
     const table = delivery.kind === "job" ? "system_jobs" : "system_outbox_messages"
     const operationColumn = delivery.kind === "job" ? "operation_key" : "topic"
+
     try {
       const row = await toD1Statement(
         this.c.env.DB,
@@ -428,6 +533,7 @@ export class SystemDeliveryRepository {
          FROM ${sql.identifier(table)}
          WHERE ${sql.identifier(operationColumn)} = ${delivery.operationKey} AND idempotency_key = ${delivery.idempotencyKey} LIMIT 1`,
       ).first<DeliveryRow>()
+
       return row === null ? null : this.restore(delivery.kind, row)
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("failed to replay System delivery")

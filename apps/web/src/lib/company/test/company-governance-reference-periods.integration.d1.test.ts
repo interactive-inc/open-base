@@ -273,7 +273,9 @@ async function fixture(schemaSql = schema) {
       reason: "Confirm governance history",
       recordedAt: Date.parse("2030-06-01T00:00:00Z"),
     })
-    if (command instanceof Error) throw command
+    if (command instanceof Error) {
+      throw command
+    }
     return repository.write(command)
   }
   const saved = () =>
@@ -371,7 +373,9 @@ test("将来取消した任用の過去も保全し、定義と任用は同じco
       types: ["responsibility", "collective-body", "responsibility-assignment"],
       effectiveOn: CalendarDateValue.restore(date),
     })
-    if (!read.ok) throw read.cause
+    if (!read.ok) {
+      throw read.cause
+    }
     expect(read.resources).toHaveLength(date === "2030-06-30" ? 3 : 0)
   }
 })
@@ -452,9 +456,13 @@ test("既存の期間不整合ではmigrationが停止し、制約と履歴を�
     reason: "Legacy history",
     recordedAt: Date.parse("2030-06-01T00:00:00Z"),
   })
-  if (legacy instanceof Error) throw legacy
+  if (legacy instanceof Error) {
+    throw legacy
+  }
   const journal = await new OpenCompanyResourceJournal(createContext(database)).prepare(legacy)
-  if (journal instanceof Error) throw journal
+  if (journal instanceof Error) {
+    throw journal
+  }
   await database.batch([...journal.statements, journal.commit])
   const history = (
     await database.prepare("SELECT * FROM company_resource_revisions ORDER BY resource_type").all()
@@ -463,7 +471,9 @@ test("既存の期間不整合ではmigrationが停止し、制約と履歴を�
     .batch(splitSqlStatements(schema.slice(start)).map((sql) => database.prepare(sql)))
     .catch((cause: unknown) => cause)
   expect(attempted).toBeInstanceOf(Error)
-  if (!(attempted instanceof Error)) throw new Error("Invalid governance history was accepted")
+  if (!(attempted instanceof Error)) {
+    throw new Error("Invalid governance history was accepted")
+  }
   expect(attempted.message).toContain("company_governance_reference_period_not_covered")
   expect(
     (

@@ -25,7 +25,9 @@ function mutationStatements(
       if (context.projectedEmploymentIds.has(period.employmentId)) {
         // 訂正は元の発令を戻してから置き換える。戻す段階で子の期間を開き直せるよう、雇用の表だけを
         // 一時的に戻す。期間の版と最終の値は、batch の最後に投影が書く。
-        if (!context.restoring || mutation.before === null) return []
+        if (!context.restoring || mutation.before === null) {
+          return []
+        }
         return [
           toD1Statement(
             db,
@@ -81,7 +83,9 @@ function mutationStatements(
     }
     case "status": {
       const period = mutation.after
-      if (context.projectedEmploymentIds.has(period.employmentPeriodId)) return []
+      if (context.projectedEmploymentIds.has(period.employmentPeriodId)) {
+        return []
+      }
       return [
         toD1Statement(
           db,
@@ -191,18 +195,26 @@ function orderedMutations(
 
   const compare = (left: LifecycleVersionMutation, right: LifecycleVersionMutation): number => {
     const typeOrder = orderOf(left) - orderOf(right)
-    if (typeOrder !== 0) return typeOrder
+    if (typeOrder !== 0) {
+      return typeOrder
+    }
 
     // 訂正では競合する新旧期間を一つのoperation内で差し替える。
     // DBの各statementでも不変条件を保てるよう、無効化、既存期間更新、新規期間の順にする。
     // 退職時は配属・責務を先に閉じてから雇用を閉じ、採用時は雇用を先に開く。
     const phase = (mutation: LifecycleVersionMutation): number => {
-      if (mutation.after.isVoid) return 0
-      if (mutation.before !== null) return 1
+      if (mutation.after.isVoid) {
+        return 0
+      }
+      if (mutation.before !== null) {
+        return 1
+      }
       return 2
     }
     const phaseOrder = phase(left) - phase(right)
-    if (phaseOrder !== 0) return phaseOrder
+    if (phaseOrder !== 0) {
+      return phaseOrder
+    }
 
     return 0
   }
@@ -214,8 +226,9 @@ function orderedMutations(
     versions.push(mutation)
     groups.set(key, versions)
   }
-  for (const versions of groups.values())
+  for (const versions of groups.values()) {
     versions.sort((left, right) => left.after.revision - right.after.revision)
+  }
   const ordered: LifecycleVersionMutation[] = []
   while (groups.size > 0) {
     const next = [...groups.entries()].toSorted((left, right) => {
@@ -223,10 +236,16 @@ function orderedMutations(
       const b = right[1][0]
       return a === undefined || b === undefined ? 0 : compare(a, b)
     })[0]
-    if (next === undefined) break
+    if (next === undefined) {
+      break
+    }
     const mutation = next[1].shift()
-    if (mutation !== undefined) ordered.push(mutation)
-    if (next[1].length === 0) groups.delete(next[0])
+    if (mutation !== undefined) {
+      ordered.push(mutation)
+    }
+    if (next[1].length === 0) {
+      groups.delete(next[0])
+    }
   }
   return ordered
 }

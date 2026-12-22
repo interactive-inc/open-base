@@ -30,7 +30,9 @@ export const DELETE = factory.createHandlers(
       articleRepository,
     })
     const result = await deleteArticle.execute({ id, expected_revision })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

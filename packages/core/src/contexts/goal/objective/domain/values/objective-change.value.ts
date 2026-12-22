@@ -38,6 +38,7 @@ export class ObjectiveChangeValue {
 
   constructor(props: Props) {
     const value = ObjectiveChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.level = value.level
@@ -50,7 +51,11 @@ export class ObjectiveChangeValue {
     this.parent = value.parent
     this.visibility = value.visibility
     this.action = value.action
-    if (value.reason !== undefined) this.reason = value.reason
+
+    if (value.reason !== undefined) {
+      this.reason = value.reason
+    }
+
     Object.freeze(this)
   }
 

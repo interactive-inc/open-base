@@ -15,7 +15,9 @@ test("月をまたぐ取消は元の付与月と宛先を保持する", () => {
   const end = new Date("2026-12-31T23:59:59.999Z")
   const start = new Date("2027-01-01T00:00:00.000Z")
   const prior = RecognitionEntity.change(null, gift, sender, end)
-  if (!prior) throw new Error("missing gift")
+  if (!prior) {
+    throw new Error("missing gift")
+  }
   expect(prior.month).toBe("2026-12")
   expect(
     RecognitionEntity.change(null, { ...gift, id: crypto.randomUUID() }, sender, start)?.month,

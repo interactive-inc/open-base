@@ -140,8 +140,9 @@ async function setup(features = "journal,budget", permissions = everything) {
       reason: "Approved",
     })
   const register = async () => {
-    for (const item of [cash, sales, supplies])
+    for (const item of [cash, sales, supplies]) {
       expect((await ledger("accounts", item)).status).toBe(200)
+    }
   }
   const post = async (draft: Json) => {
     expect((await ledger("entries", draft)).status).toBe(200)
@@ -207,8 +208,9 @@ test("下書きは取り消していない科目だけを指し、重なる年�
   expect(outside.status).toBe(400)
   const draft = budget()
   const key = crypto.randomUUID()
-  for (let i = 0; i < 2; i++)
+  for (let i = 0; i < 2; i++) {
     expect(await (await send(draft, { key })).json()).toEqual({ id: draft.id, revision: 1 })
+  }
   expect((await send({ ...draft, title: "Other" }, { key })).status).toBe(409)
   const overlap = await send(
     budget({ fiscal_year: { starts_month: "2027-10", ends_month: "2028-09" }, lines: [] }),
@@ -504,7 +506,9 @@ test("予実は確定した版と締めた月の計上した仕訳だけを比�
       expect.anything(),
     ],
   })
-  if (totals instanceof ApplicationError) throw totals
+  if (totals instanceof ApplicationError) {
+    throw totals
+  }
   expect(totals.accounts.map((item) => item.id).sort()).toEqual([sales.id, supplies.id].sort())
   const april = totals.totals.find(
     (item) => item.account_id === sales.id && item.month === "2027-04",

@@ -15,8 +15,10 @@ export class ApplicationTransitionService {
     allowed: readonly Field[] = [],
   ) {
     const omitted = new Set<string>([...ApplicationTransitionService.RECORD_FIELDS, ...allowed])
+
     const content = (value: ApplicationChangeValue) =>
       JSON.stringify(Object.entries(value).filter((entry) => !omitted.has(entry[0])))
+
     return content(a) === content(b)
   }
 
@@ -26,6 +28,7 @@ export class ApplicationTransitionService {
     employeeId: string,
   ) {
     const added = next.evaluations.at(-1)
+
     return (
       previous.status === "screening" &&
       next.evaluations.length === previous.evaluations.length + 1 &&
@@ -42,6 +45,7 @@ export class ApplicationTransitionService {
     stages: string[],
   ) {
     const index = stages.indexOf(previous.stage)
+
     return (
       previous.status === "screening" &&
       index >= 0 &&
@@ -59,6 +63,7 @@ export class ApplicationTransitionService {
       (previous.status === "screening" && stages.at(-1) === previous.stage) ||
       (previous.status === "offer_proposed" &&
         JSON.stringify(previous.offer) !== JSON.stringify(next.offer))
+
     return ready && this.sameApplication(previous, next, ["status", "offer"])
   }
 
@@ -74,6 +79,7 @@ export class ApplicationTransitionService {
   ) {
     const from = (...statuses: ApplicationChangeValue["status"][]) =>
       statuses.includes(previous.status)
+
     switch (next.change.type) {
       case "applied":
         return false

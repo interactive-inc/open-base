@@ -40,10 +40,13 @@ export class BookingRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     const parse = (row: { snapshot_json: string }) =>
       bookingSnapshotSchema.parse(JSON.parse(row.snapshot_json))
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       original: current ? parse(current) : null,

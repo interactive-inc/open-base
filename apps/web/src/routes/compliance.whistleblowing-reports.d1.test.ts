@@ -70,8 +70,9 @@ test("受け付けは送った人のアカウント、セッション、IPアド
     key,
     receipt.follow_up_code,
     receipt.follow_up_code.replaceAll("-", ""),
-  ])
+  ]) {
     expect(stored).not.toContain(value)
+  }
   const [event] = await rows("whistleblowing_access_events")
   expect(event).toMatchObject({
     actor: "reporter",
@@ -275,11 +276,12 @@ test("担当者でない人は管理者、指定の権限を持つ人、AI、機
     .prepare("SELECT id FROM system_iam_roles WHERE key = 'company:root'")
     .first<{ id: string }>()
   expect(root).not.toBeNull()
-  for (const person of [approverB, proposer])
+  for (const person of [approverB, proposer]) {
     await db
       .prepare("INSERT INTO system_role_bindings(id,account_id,role_id,created_at) VALUES(?,?,?,0)")
       .bind(crypto.randomUUID(), person.accountId, root!.id)
       .run()
+  }
   const revision = {
     id: report.id,
     expected_revision: 0,
@@ -305,9 +307,11 @@ test("担当者でない人は管理者、指定の権限を持つ人、AI、機
   ]
   const denied = { status: 403, message: "whistleblowing_handler_required" }
   // 管理者のロールと、指定と周知のすべての権限を持つ人も担当者でなければ拒否する。
-  for (const person of [approverB, proposer])
-    for (const [path, body] of attempts)
+  for (const person of [approverB, proposer]) {
+    for (const [path, body] of attempts) {
       expect(await failure(path, body, { as: person, stepUp: true })).toEqual(denied)
+    }
+  }
   const recorded = await rows("whistleblowing_access_events")
   const deniedRows = recorded.filter((row) => row.outcome === "denied")
   expect(deniedRows).toHaveLength(attempts.length * 2)
@@ -340,7 +344,9 @@ test("担当者でない人は管理者、指定の権限を持つ人、AI、機
   // 機械用資格情報は人の本人のセッションとして扱わない。
   const secret = "3".repeat(64)
   const secretHash = await new SystemPrincipalSecretService().hashRawSecret(secret)
-  if (secretHash instanceof Error) throw secretHash
+  if (secretHash instanceof Error) {
+    throw secretHash
+  }
   const account = crypto.randomUUID()
   const principal = crypto.randomUUID()
   const credential = crypto.randomUUID()
@@ -633,8 +639,9 @@ test("通報の中身、足した情報、版の理由、記録の本文は暗�
       ].map(rows),
     ),
   )
-  for (const value of [...Object.values(secrets), action, "employee"])
+  for (const value of [...Object.values(secrets), action, "employee"]) {
     expect(stored).not.toContain(value)
+  }
   const [content] = await rows("whistleblowing_reports")
   expect(Object.keys(JSON.parse(content!.content_json as string)).sort()).toEqual([
     "identity_type",
@@ -647,7 +654,9 @@ test("通報の中身、足した情報、版の理由、記録の本文は暗�
     as: designee,
     stepUp: true,
   })
-  for (const value of Object.values(secrets)) expect(JSON.stringify(read)).toContain(value)
+  for (const value of Object.values(secrets)) {
+    expect(JSON.stringify(read)).toContain(value)
+  }
 
   // 別の通報の行に、この通報の封筒を写しても開けない。
   const moved = crypto.randomUUID()

@@ -42,6 +42,7 @@ export class ArticleRepository {
     const day = query.as_of ?? this.c.var.revisions.today
     const who = this.c.var.revisions.employeeId
     const subject = query.subject ?? ""
+
     const rows = await this.c.var.revisions.read<ArticleSnapshot>(
       {
         ...storage,
@@ -60,9 +61,14 @@ export class ArticleRepository {
       },
       query,
     )
+
     return rows.map((row) => {
-      if (row.owner_id === this.c.var.revisions.employeeId) return row
+      if (row.owner_id === this.c.var.revisions.employeeId) {
+        return row
+      }
+
       const content = omitKeys(row.content, ["readers"])
+
       return { ...row, content }
     })
   }
@@ -71,6 +77,7 @@ export class ArticleRepository {
     const guards = this.c.var.revisions.access.guards
     const accountId = this.c.var.revisions.access.accountId
     const table = documentCatalogRevisions
+
     const batch2 = await db.batch<{ snapshot_json: string; revision: number }>([
       toD1Statement(
         db,
@@ -93,12 +100,16 @@ export class ArticleRepository {
       ),
       ...guards,
     ])
+
     const replay = batch2[0]
     const latest = batch2[1]
+
     const saved = replay?.results[0],
       current = latest?.results[0]
+
     const parse = (row: { snapshot_json: string }) =>
       articleSnapshotSchema.parse(JSON.parse(row.snapshot_json))
+
     return {
       replay: saved ? { snapshot: parse(saved), revision: saved.revision } : null,
       previous: current ? parse(current) : null,
@@ -118,7 +129,11 @@ export class ArticleRepository {
       reviewer_id: article.reviewerId,
       ...(article.reason === undefined ? {} : { reason: article.reason }),
     }
-    if (snapshot.editor_id !== this.c.var.revisions.employeeId) throw new Error("invalid_editor")
+
+    if (snapshot.editor_id !== this.c.var.revisions.employeeId) {
+      throw new Error("invalid_editor")
+    }
+
     const references =
       snapshot.action === "withdraw" || !snapshot.content.sources.length
         ? []
@@ -132,6 +147,7 @@ export class ArticleRepository {
               )} THEN 1 ELSE json_extract('', '$') END AS ok`,
             ),
           ]
+
     return this.c.var.revisions.save(storage, { command: snapshot, key, references })
   }
   /** 作成した人に見える最新の版。消す前に、決定の記録かと読んだ版を確かめる。 */
@@ -139,6 +155,7 @@ export class ArticleRepository {
     const db = this.c.env.DB
     const guards = this.c.var.revisions.access.guards
     const table = documentCatalogRevisions
+
     const result = (
       await db.batch<{ snapshot_json: string; revision: number }>([
         toD1Statement(
@@ -150,7 +167,9 @@ export class ArticleRepository {
         ...guards,
       ])
     )[0]
+
     const row = result?.results[0]
+
     return row
       ? {
           revision: row.revision,

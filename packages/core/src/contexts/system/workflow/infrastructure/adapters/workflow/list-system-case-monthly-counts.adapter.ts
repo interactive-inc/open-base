@@ -13,7 +13,10 @@ export class ListSystemCaseMonthlyCountsAdapter {
   async listSystemCaseMonthlyCounts(
     createdFrom: Date,
   ): Promise<ReadonlyArray<SystemCaseMonthlyCount> | Error> {
-    if (!Number.isSafeInteger(createdFrom.getTime())) return new Error("invalid System Case range")
+    if (!Number.isSafeInteger(createdFrom.getTime())) {
+      return new Error("invalid System Case range")
+    }
+
     try {
       const rows = await toD1Statement(
         this.c.env.DB,
@@ -23,6 +26,7 @@ export class ListSystemCaseMonthlyCountsAdapter {
        GROUP BY strftime('%Y-%m', created_at / 1000, 'unixepoch')
        ORDER BY month`,
       ).all<SystemCaseMonthlyCount>()
+
       return rows.results
     } catch (caught) {
       return caught instanceof Error

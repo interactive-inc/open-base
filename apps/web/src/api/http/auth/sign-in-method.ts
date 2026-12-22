@@ -7,6 +7,8 @@ export type SignInMethod = "password" | "passkey" | "oidc"
  */
 export function readSignInMethod(env: Readonly<Record<string, unknown>>): SignInMethod | null {
   const value = env.SIGN_IN_METHOD
-  if (value === undefined || value === "") return "passkey"
+  if (value === undefined || value === "") {
+    return "passkey"
+  }
   return value === "password" || value === "passkey" || value === "oidc" ? value : null
 }

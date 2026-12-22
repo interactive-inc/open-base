@@ -20,11 +20,17 @@ export default factory.createHandlers(
   async (c) => {
     const query = c.req.valid("json")
 
-    if (query.help) return c.text(help)
+    if (query.help) {
+      return c.text(help)
+    }
 
-    if (!query.code || !query.name) throw new UsageError("--code, --name が必要です")
+    if (!query.code || !query.name) {
+      throw new UsageError("--code, --name が必要です")
+    }
 
-    if (query["idempotency-key"] === undefined) throw new UsageError("--idempotency-key が必要です")
+    if (query["idempotency-key"] === undefined) {
+      throw new UsageError("--idempotency-key が必要です")
+    }
 
     const client = await createClient()
 

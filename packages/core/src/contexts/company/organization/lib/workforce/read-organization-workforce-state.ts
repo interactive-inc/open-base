@@ -59,23 +59,42 @@ export class ReadOrganizationWorkforceState {
   async execute(props: Props): Promise<ReadOrganizationWorkforceStateResult> {
     try {
       const reporting = await this.deps.reporting.readSnapshot(props.asOf)
-      if (!reporting.ok) return { kind: "unavailable", cause: reporting.cause }
+
+      if (!reporting.ok) {
+        return { kind: "unavailable", cause: reporting.cause }
+      }
+
       const organization = await this.deps.organization.readSnapshot(props.asOf)
-      if (!organization.ok) return { kind: "unavailable", cause: organization.cause }
+
+      if (!organization.ok) {
+        return { kind: "unavailable", cause: organization.cause }
+      }
+
       const organizationError = new ValidateOrganizationUnitSnapshotService().validate(
         organization.snapshot,
       )
-      if (organizationError !== null) return { kind: "invalid", error: organizationError }
+
+      if (organizationError !== null) {
+        return { kind: "invalid", error: organizationError }
+      }
 
       const workforce = await this.deps.workforce.readAllSnapshot(props.asOf)
-      if (!workforce.ok) return { kind: "unavailable", cause: workforce.cause }
+
+      if (!workforce.ok) {
+        return { kind: "unavailable", cause: workforce.cause }
+      }
+
       const workforceError = new ValidateWorkforceSchedulesService().validate({
         schedules: workforce.schedules,
         organizationUnitPeriods: organization.snapshot.units,
       })
-      if (workforceError !== null) return { kind: "invalid", error: workforceError }
+
+      if (workforceError !== null) {
+        return { kind: "invalid", error: workforceError }
+      }
 
       const employees: WorkforceStateProps[] = []
+
       for (const schedule of workforce.schedules) {
         const employee = WorkforceStateValue.resolve(
           {
@@ -88,14 +107,26 @@ export class ReadOrganizationWorkforceState {
           },
           props.asOf,
         )
-        if (employee instanceof Error) return { kind: "invalid", error: employee }
+
+        if (employee instanceof Error) {
+          return { kind: "invalid", error: employee }
+        }
+
         employees.push(employee)
       }
 
       const revision = await this.deps.organization.readRevision()
-      if (!revision.ok) return { kind: "unavailable", cause: revision.cause }
+
+      if (!revision.ok) {
+        return { kind: "unavailable", cause: revision.cause }
+      }
+
       const companyRevision = await this.deps.reporting.readRevision()
-      if (!companyRevision.ok) return { kind: "unavailable", cause: companyRevision.cause }
+
+      if (!companyRevision.ok) {
+        return { kind: "unavailable", cause: companyRevision.cause }
+      }
+
       if (
         revision.revision !== organization.snapshot.revision ||
         companyRevision.revision !== reporting.companyRevision
@@ -107,11 +138,15 @@ export class ReadOrganizationWorkforceState {
         states: employees,
         reportingRelations: reporting.relations,
       })
-      if (managementRelations instanceof Error)
+
+      if (managementRelations instanceof Error) {
         return { kind: "invalid", error: managementRelations }
+      }
+
       const accountLinks = workforce.schedules.flatMap((schedule) =>
         schedule.accountLink === null ? [] : [schedule.accountLink],
       )
+
       const authorityError = authorityProjection.validateOrganizationalAuthorityProjection({
         snapshot: {
           schemaVersion: 1,
@@ -126,7 +161,11 @@ export class ReadOrganizationWorkforceState {
         managementRelations,
         accountLinks,
       })
-      if (authorityError !== null) return { kind: "invalid", error: authorityError }
+
+      if (authorityError !== null) {
+        return { kind: "invalid", error: authorityError }
+      }
+
       return {
         kind: "found",
         organization: organization.snapshot,

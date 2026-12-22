@@ -31,8 +31,9 @@ async function createFixture(delegated = false) {
     target === undefined ||
     first === undefined ||
     last === undefined
-  )
+  ) {
     throw new Error("execution fixture is missing")
+  }
   const firstAssignment = {
     ...assignment,
     revision: 2,
@@ -76,7 +77,9 @@ async function createFixture(delegated = false) {
     approverRoles: [],
     workflow: { version: 1, steps },
   })
-  if (policy instanceof Error) throw policy
+  if (policy instanceof Error) {
+    throw policy
+  }
   const definition = ProcedureDefinitionEntity.create({
     key: "personnel_action_request",
     revision: 1,
@@ -89,9 +92,13 @@ async function createFixture(delegated = false) {
     createdByAccountId: c.creator.accountId,
     createdAt: c.at,
   })
-  if (definition instanceof Error) throw definition
+  if (definition instanceof Error) {
+    throw definition
+  }
   const published = await new SystemProcedureRepository(c.context).publish({}, definition, 0)
-  if (published !== true) throw published
+  if (published !== true) {
+    throw published
+  }
   const action: PersonnelActionRequestRecord["action"] = {
     kind: "leave_started",
     employeeCode: "SUBJECT",
@@ -108,13 +115,16 @@ async function createFixture(delegated = false) {
       dueAt: null,
       resolvedAt: c.at,
     })
-    if (task instanceof Error) throw task
+    if (task instanceof Error) {
+      throw task
+    }
     resolved.push(task.task)
   }
   const firstTask = resolved[0]
   const finalTask = resolved[1]
-  if (firstTask === undefined || finalTask === undefined)
+  if (firstTask === undefined || finalTask === undefined) {
     throw new Error("execution tasks are missing")
+  }
   const writer = new SystemD1WorkflowAdapter(c.context).withGuards({})
   const started = await new StartSystemProcedure(createContext(c.database), { writer }).execute({
     seriesId: crypto.randomUUID(),
@@ -127,14 +137,18 @@ async function createFixture(delegated = false) {
     createdAt: c.at,
     firstTask,
   })
-  if (started instanceof Error) throw started
+  if (started instanceof Error) {
+    throw started
+  }
   const next = decisionTaskService.create({
     task: finalTask,
     caseId: started.workflowCase.id,
     createdByAccountId: c.creator.accountId,
     proposalDigest: started.proposal.digest,
   })
-  if (next instanceof Error) throw next
+  if (next instanceof Error) {
+    throw next
+  }
   if (delegated) {
     await c.database
       .prepare(`INSERT INTO system_delegations
@@ -159,7 +173,9 @@ async function createFixture(delegated = false) {
       decidedAt: c.at,
       nextTask: task.key === firstTask.key ? next : null,
     })
-    if (approved instanceof Error) throw approved
+    if (approved instanceof Error) {
+      throw approved
+    }
   }
   const request: PersonnelActionRequestRecord = {
     id: crypto.randomUUID(),
@@ -205,7 +221,9 @@ describe("人事発令の全段階の実行資格", () => {
     const c = await createFixture()
     const input = { request: c.request, session: c.session, executedAt: c.at }
     const valid = await c.validator.prepare(input)
-    if (valid instanceof Error) throw valid
+    if (valid instanceof Error) {
+      throw valid
+    }
     await c.database
       .prepare("DELETE FROM system_principals WHERE account_id = ?1")
       .bind(c.session.accountId)
@@ -223,16 +241,20 @@ describe("人事発令の全段階の実行資格", () => {
       const c = await createFixture(delegated)
       const input = { request: c.request, session: c.session, executedAt: c.at }
       const valid = await c.validator.prepare(input)
-      if (valid instanceof Error) throw valid
+      if (valid instanceof Error) {
+        throw valid
+      }
       await c.database.batch([...valid])
-      if (delegated)
+      if (delegated) {
         await c.database
           .prepare(
             "UPDATE system_delegations SET revoked_at = ?1 WHERE id = '31d1558e-cfb2-420b-8201-a3ba4e6b1f45'",
           )
           .bind(c.at.getTime())
           .run()
-      else await c.write([{ ...c.firstAssignment, revision: 3, state: "void" }])
+      } else {
+        await c.write([{ ...c.firstAssignment, revision: 3, state: "void" }])
+      }
       const conflict = await c.database.batch([...valid]).then(
         () => null,
         (cause: unknown) => cause,

@@ -8,6 +8,7 @@ export class ErasureChangeValue {
 
   constructor(props: Props) {
     const value = ErasureChangeValue.schema.parse(props)
+
     this.candidate_id = value.candidate_id
     this.basis = value.basis
     Object.freeze(this)

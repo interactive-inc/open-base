@@ -51,7 +51,10 @@ export class SystemRoleCatalogRepository {
          LEFT JOIN system_iam_role_permissions permission ON permission.role_id = role.id
          ORDER BY role.key, role.id, permission.permission_key`,
       ).all<RoleRow>()
-      if (!rows.success) return new Error("failed to list System IAM roles")
+
+      if (!rows.success) {
+        return new Error("failed to list System IAM roles")
+      }
 
       return this.toRoles(rows.results)
     } catch (caught) {
@@ -70,11 +73,20 @@ export class SystemRoleCatalogRepository {
          WHERE role.id = ${roleId}
          ORDER BY permission.permission_key`,
       ).all<RoleRow>()
-      if (!rows.success) return new Error("failed to read System IAM role")
-      if (rows.results.length === 0) return null
+
+      if (!rows.success) {
+        return new Error("failed to read System IAM role")
+      }
+
+      if (rows.results.length === 0) {
+        return null
+      }
 
       const roles = this.toRoles(rows.results)
-      if (roles instanceof Error) return roles
+
+      if (roles instanceof Error) {
+        return roles
+      }
 
       return roles[0] ?? null
     } catch (caught) {
@@ -108,7 +120,9 @@ export class SystemRoleCatalogRepository {
         ),
         ...auditStatements,
       ]
+
       const executions = await this.c.env.DB.batch(statements)
+
       if (executions.length !== statements.length || executions.some((entry) => !entry.success)) {
         return new Error("System IAM role creation batch did not succeed")
       }
@@ -118,6 +132,7 @@ export class SystemRoleCatalogRepository {
       if (caught instanceof Error && caught.message.includes("integer overflow")) {
         return "forbidden"
       }
+
       if (caught instanceof Error && caught.message.toLowerCase().includes("unique")) {
         return "conflict"
       }
@@ -132,7 +147,9 @@ export class SystemRoleCatalogRepository {
     next: IamRoleEntity,
     auditStatements: ReadonlyArray<D1PreparedStatement>,
   ): Promise<SystemRoleMutation | Error> {
-    if (previous.kind === "managed") return "managed_role"
+    if (previous.kind === "managed") {
+      return "managed_role"
+    }
 
     try {
       const statements = [
@@ -175,7 +192,9 @@ export class SystemRoleCatalogRepository {
         this.prepareLastRootGuard(),
         ...auditStatements,
       ]
+
       const executions = await this.c.env.DB.batch(statements)
+
       if (executions.length !== statements.length || executions.some((entry) => !entry.success)) {
         return new Error("System IAM role update batch did not succeed")
       }
@@ -185,6 +204,7 @@ export class SystemRoleCatalogRepository {
       if (caught instanceof Error && caught.message.includes("integer overflow")) {
         return "forbidden"
       }
+
       if (caught instanceof Error && caught.message.includes("malformed JSON")) {
         return "conflict"
       }
@@ -198,7 +218,9 @@ export class SystemRoleCatalogRepository {
     role: IamRoleEntity,
     auditStatements: ReadonlyArray<D1PreparedStatement>,
   ): Promise<SystemRoleMutation | Error> {
-    if (role.kind === "managed") return "managed_role"
+    if (role.kind === "managed") {
+      return "managed_role"
+    }
 
     try {
       const statements = [
@@ -228,7 +250,9 @@ export class SystemRoleCatalogRepository {
         ),
         ...auditStatements,
       ]
+
       const executions = await this.c.env.DB.batch(statements)
+
       if (executions.length !== statements.length || executions.some((entry) => !entry.success)) {
         return new Error("System IAM role deletion batch did not succeed")
       }
@@ -238,6 +262,7 @@ export class SystemRoleCatalogRepository {
       if (caught instanceof Error && caught.message.includes("integer overflow")) {
         return "forbidden"
       }
+
       if (caught instanceof Error && caught.message.includes("malformed JSON")) {
         return "role_in_use"
       }
@@ -266,16 +291,24 @@ export class SystemRoleCatalogRepository {
 
   private toRoles(rows: ReadonlyArray<RoleRow>): ReadonlyArray<IamRoleEntity> | Error {
     const partsById = new Map<string, RoleParts>()
+
     for (const row of rows) {
-      if (typeof row.id !== "string") return new Error("System IAM role identifier is invalid")
+      if (typeof row.id !== "string") {
+        return new Error("System IAM role identifier is invalid")
+      }
 
       const existing = partsById.get(row.id)
       const parts = existing ?? { row, permissionKeys: new Set<string>() }
-      if (typeof row.permission_key === "string") parts.permissionKeys.add(row.permission_key)
+
+      if (typeof row.permission_key === "string") {
+        parts.permissionKeys.add(row.permission_key)
+      }
+
       partsById.set(row.id, parts)
     }
 
     const roles: Array<IamRoleEntity> = []
+
     for (const parts of partsById.values()) {
       const role = IamRoleEntity.create({
         id: parts.row.id,
@@ -294,7 +327,10 @@ export class SystemRoleCatalogRepository {
             ? new Date(parts.row.updated_at)
             : parts.row.updated_at,
       })
-      if (role instanceof Error) return role
+
+      if (role instanceof Error) {
+        return role
+      }
 
       roles.push(role)
     }

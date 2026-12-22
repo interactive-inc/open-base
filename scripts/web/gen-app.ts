@@ -76,7 +76,9 @@ export function exportedMethods(source: string): Method[] {
   const found: Method[] = []
   for (const method of METHODS) {
     const pattern = new RegExp(`^export const ${method}\\b`, "m")
-    if (pattern.test(source)) found.push(method)
+    if (pattern.test(source)) {
+      found.push(method)
+    }
   }
   return found
 }
@@ -95,20 +97,27 @@ export async function collectRegistrations(): Promise<RouteRegistration[]> {
   const root = resolve(SOURCE_ROOT, "routes")
   const contexts = new Set<string>(domains)
   const files = listRoutes(root)
-  for (const file of excludedRoutes)
-    if (!files.includes(file)) throw new Error("Missing excluded route: " + file)
+  for (const file of excludedRoutes) {
+    if (!files.includes(file)) {
+      throw new Error("Missing excluded route: " + file)
+    }
+  }
   for (const [index, file] of files.entries()) {
-    if (excludedRoutes.has(file)) continue
+    if (excludedRoutes.has(file)) {
+      continue
+    }
     const source = readFileSync(resolve(root, file), "utf8")
     const methods = exportedMethods(source)
-    if (!methods.length) continue
+    if (!methods.length) {
+      continue
+    }
     const declared = new Map(
       parseMethodDeclarations(source).map((entry) => [entry.method, entry.declared]),
     )
     const module = "@/routes/" + file.replace(/\.tsx?$/, "")
     const alias = "route" + index
     for (const url of contextUrls(file, contexts)) {
-      for (const method of methods)
+      for (const method of methods) {
         registrations.push({
           module,
           url,
@@ -116,6 +125,7 @@ export async function collectRegistrations(): Promise<RouteRegistration[]> {
           alias,
           authorization: declared.get(method) ?? null,
         })
+      }
     }
   }
   assertNoDuplicateRoutes(registrations)
@@ -160,7 +170,9 @@ function assertNoDuplicateRoutes(registrations: readonly RouteRegistration[]): v
 function covers(pattern: string, concrete: string): boolean {
   const patternSegments = pattern.split("/").filter(Boolean)
   const concreteSegments = concrete.split("/").filter(Boolean)
-  if (patternSegments.length !== concreteSegments.length) return false
+  if (patternSegments.length !== concreteSegments.length) {
+    return false
+  }
   return patternSegments.every(
     (segment, index) =>
       (segment.startsWith(":") && !segment.startsWith(":*")) || segment === concreteSegments[index],
@@ -174,10 +186,18 @@ function covers(pattern: string, concrete: string): boolean {
 function assertNoShadowedRoutes(sorted: readonly RouteRegistration[]): void {
   for (const [index, registration] of sorted.entries()) {
     for (const earlier of sorted.slice(0, index)) {
-      if (earlier.method !== registration.method) continue
-      if (!earlier.url.includes(":")) continue
-      if (earlier.url === registration.url) continue
-      if (!covers(earlier.url, registration.url)) continue
+      if (earlier.method !== registration.method) {
+        continue
+      }
+      if (!earlier.url.includes(":")) {
+        continue
+      }
+      if (earlier.url === registration.url) {
+        continue
+      }
+      if (!covers(earlier.url, registration.url)) {
+        continue
+      }
       throw new Error(
         `ルートが覆い隠されています: ${registration.method} ${registration.url}\n` +
           `  先に登録される ${earlier.url} が飲み込みます。\n` +
@@ -208,14 +228,19 @@ export function sortRegistrations(
     for (let index = 0; index < shared; index++) {
       const leftSegment = leftSegments[index] ?? ""
       const rightSegment = rightSegments[index] ?? ""
-      if (leftSegment === rightSegment) continue
+      if (leftSegment === rightSegment) {
+        continue
+      }
       const leftDynamic = leftSegment.startsWith(":")
       const rightDynamic = rightSegment.startsWith(":")
       // 同じ位置で静的と動的が競合したら、静的を先に登録する。
-      if (leftDynamic !== rightDynamic) return leftDynamic ? 1 : -1
+      if (leftDynamic !== rightDynamic) {
+        return leftDynamic ? 1 : -1
+      }
       if (leftDynamic && rightDynamic) {
-        if (leftSegment.startsWith(":*") !== rightSegment.startsWith(":*"))
+        if (leftSegment.startsWith(":*") !== rightSegment.startsWith(":*")) {
           return leftSegment.startsWith(":*") ? 1 : -1
+        }
         continue
       }
       return leftSegment < rightSegment ? -1 : 1
@@ -269,7 +294,9 @@ export function renderApp(registrations: readonly RouteRegistration[]): string {
   const routeParts: RouteRegistration[][] = []
   let currentPart: RouteRegistration[] = []
   const flushCurrentPart = () => {
-    if (currentPart.length === 0) return
+    if (currentPart.length === 0) {
+      return
+    }
     routeParts.push(currentPart)
     currentPart = []
   }
@@ -283,7 +310,9 @@ export function renderApp(registrations: readonly RouteRegistration[]): string {
       continue
     }
     currentPart.push(registration)
-    if (currentPart.length === ROUTES_PER_TYPE_PART) flushCurrentPart()
+    if (currentPart.length === ROUTES_PER_TYPE_PART) {
+      flushCurrentPart()
+    }
   }
   flushCurrentPart()
   const partDefinitions = routeParts.map((part, index) => renderRoutePart(part, index)).join("\n\n")
@@ -327,7 +356,9 @@ function renderRoutePart(part: readonly RouteRegistration[], index: number): str
   const method = only.method.toLowerCase()
   const prefix = `const routePart${index} = createRouteApp().${method}(`
   const oneLine = `${prefix}"${only.url}", ...${only.alias}.${only.method})`
-  if (oneLine.length <= 100) return oneLine
+  if (oneLine.length <= 100) {
+    return oneLine
+  }
 
   return `${prefix}\n  "${only.url}",\n  ...${only.alias}.${only.method},\n)`
 }
@@ -340,7 +371,9 @@ const RUNTIME_HEADER = `// このファイルは \`pnpm run gen:app\` が生成�
 function renderLoader(alias: string, module: string): string {
   const declaration = `const ${alias}: RouteModuleLoader =`
   const line = `${declaration} () => import("${module}")`
-  if (line.length <= LINE_WIDTH) return line
+  if (line.length <= LINE_WIDTH) {
+    return line
+  }
   // 整形器と同じく、宣言と矢印が1行に収まらなければ矢印の前でも折る。
   if (`${declaration} () =>`.length <= LINE_WIDTH) {
     return `${declaration} () =>\n  import("${module}")`
@@ -350,7 +383,9 @@ function renderLoader(alias: string, module: string): string {
 
 function renderRuntimeRoute(registration: RouteRegistration): string {
   const line = `  ["${registration.method}", "${registration.url}", ${registration.alias}],`
-  if (line.length <= LINE_WIDTH) return line
+  if (line.length <= LINE_WIDTH) {
+    return line
+  }
   return `  [\n    "${registration.method}",\n    "${registration.url}",\n    ${registration.alias},\n  ],`
 }
 
@@ -400,7 +435,9 @@ function renderRouteOperation(registration: RouteRegistration): string {
   const key = `"${registration.method} ${registration.url}"`
   const value = `"${registration.authorization ?? "undeclared"}"`
   const line = `  ${key}: ${value},`
-  if (line.length <= LINE_WIDTH) return line
+  if (line.length <= LINE_WIDTH) {
+    return line
+  }
   return `  ${key}:\n    ${value},`
 }
 

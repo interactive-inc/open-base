@@ -21,13 +21,23 @@ export class EmployeeResourceAdoptionCorrectionAdapter {
   ): ReadonlyArray<D1PreparedStatement> | CompanyValidationError {
     const statements: D1PreparedStatement[] = []
     const maximum = Math.max(0, ...props.confirmed.map((entry) => entry.corrections.length))
+
     for (const index of Array.from({ length: maximum }, (_, offset) => offset)) {
       const rows: string[] = []
+
       for (const entry of props.confirmed) {
         const resource = entry.corrections[index]
-        if (resource === undefined) continue
+
+        if (resource === undefined) {
+          continue
+        }
+
         const attributes = CanonicalSystemJsonValue.create(resource.attributes)
-        if (attributes instanceof Error) return this.invalid()
+
+        if (attributes instanceof Error) {
+          return this.invalid()
+        }
+
         rows.push(
           JSON.stringify({
             type: resource.type,
@@ -43,8 +53,13 @@ export class EmployeeResourceAdoptionCorrectionAdapter {
           }),
         )
       }
+
       const payload = `[${rows.join(",")}]`
-      if (new TextEncoder().encode(payload).length > 1_750_000) return this.invalid()
+
+      if (new TextEncoder().encode(payload).length > 1_750_000) {
+        return this.invalid()
+      }
+
       statements.push(
         toD1Statement(
           this.c.env.DB,
@@ -63,7 +78,11 @@ export class EmployeeResourceAdoptionCorrectionAdapter {
         ),
       )
     }
-    if (statements.length > 40) return this.invalid()
+
+    if (statements.length > 40) {
+      return this.invalid()
+    }
+
     return statements
   }
 

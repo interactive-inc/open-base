@@ -63,6 +63,7 @@ export class EntryChangeValue {
 
   constructor(props: Props) {
     const fields = EntryChangeValue.schema.parse(props)
+
     this.id = fields.id
     this.expected_revision = fields.expected_revision
     this.entry_date = fields.entry_date
@@ -185,6 +186,7 @@ export class EntryChangeValue {
       journalFieldRules.sumMinor(
         lines.filter((line) => line.side === side).map((line) => line.amount_minor),
       )
+
     return { debit: of("debit"), credit: of("credit") }
   }
 
@@ -193,6 +195,7 @@ export class EntryChangeValue {
     const source = EntryChangeValue.sides(entry.lines)
     const debit = source.debit
     const credit = source.credit
+
     return debit > 0n && debit === credit && debit <= BigInt(Number.MAX_SAFE_INTEGER)
   }
 
@@ -200,6 +203,7 @@ export class EntryChangeValue {
   static isConsistent(this: void, entry: JournalEntryFields) {
     const ids = entry.evidence.map((item) => item.attachment_id)
     const taxed = entry.lines.some((line) => line.tax !== null || line.role === "tax")
+
     return (
       (entry.tax !== null || !taxed) &&
       (entry.tax?.price_basis !== "inclusive" ||

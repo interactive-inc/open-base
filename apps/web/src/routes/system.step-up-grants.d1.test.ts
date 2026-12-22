@@ -47,7 +47,9 @@ describe("POST /system/step-up-grants", () => {
     const fixture = await SystemSessionTestContext.create()
     await seedIdentity(fixture)
     const accessToken = await issueAccessToken(fixture)
-    if (accessToken instanceof Error) throw accessToken
+    if (accessToken instanceof Error) {
+      throw accessToken
+    }
     const app = createApp(fixture, accessToken)
     const client = app.client
     const token = await createSystemIdentityToken(identityKey.signingKey, nowEpoch, {
@@ -114,7 +116,9 @@ describe("POST /system/step-up-grants (password の試行制限)", () => {
     const fixture = await SystemSessionTestContext.create()
     await seedPasswordIdentity(fixture)
     const accessToken = await issueAccessToken(fixture)
-    if (accessToken instanceof Error) throw accessToken
+    if (accessToken instanceof Error) {
+      throw accessToken
+    }
     const client = createApp(fixture, accessToken).client
 
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
@@ -149,7 +153,9 @@ describe("POST /system/step-up-grants (password の試行制限)", () => {
     const fixture = await SystemSessionTestContext.create()
     await seedPasswordIdentity(fixture)
     const accessToken = await issueAccessToken(fixture)
-    if (accessToken instanceof Error) throw accessToken
+    if (accessToken instanceof Error) {
+      throw accessToken
+    }
     // 第三者が同じ Account のログインを上限まで失敗させても、本人の再認証は締め出されない。
     for (let attempt = 0; attempt < 21; attempt += 1) {
       await fixture.database
@@ -212,7 +218,9 @@ describe("POST /system/step-up-grants (複数のpassword login ID)", () => {
     })
     await seedOtherAccountPasswordIdentity(fixture)
     const accessToken = await issueAccessToken(fixture)
-    if (accessToken instanceof Error) throw accessToken
+    if (accessToken instanceof Error) {
+      throw accessToken
+    }
     const client = createApp(fixture, accessToken).client
 
     const wrong = await client.system["step-up-grants"].$post({
@@ -349,7 +357,9 @@ function createApp(
     })
     .post("/system/step-up-grants", ...POST)
   app.onError((error, context) => {
-    if (!(error instanceof SystemHTTPException)) throw error
+    if (!(error instanceof SystemHTTPException)) {
+      throw error
+    }
     return context.json({ code: error.code, detail: error.detail }, error.status)
   })
   const request = (
@@ -399,7 +409,9 @@ async function issueAccessToken(fixture: SystemSessionTestContext): Promise<stri
     jwtSecret,
     sessionTtlMilliseconds: 604_800_000,
   })
-  if (applications instanceof Error) return applications
+  if (applications instanceof Error) {
+    return applications
+  }
   const issued = await applications.issue.execute({
     accountId,
     tokenVersion: 0,

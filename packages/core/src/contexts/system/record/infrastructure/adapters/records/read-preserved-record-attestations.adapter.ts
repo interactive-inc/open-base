@@ -31,20 +31,36 @@ export class ReadPreservedRecordAttestationsAdapter {
       const snapshot = await toD1Statement(this.c.env.DB, snapshotSql(input.caseId)).first<string>(
         "snapshot",
       )
-      if (snapshot === null) return new Error("record attestations are unavailable")
+
+      if (snapshot === null) {
+        return new Error("record attestations are unavailable")
+      }
+
       const rows = rowsSchema.safeParse(JSON.parse(snapshot))
-      if (!rows.success) return new Error("record attestations are invalid")
+
+      if (!rows.success) {
+        return new Error("record attestations are invalid")
+      }
+
       const attestations: HumanAttestationSnapshot[] = []
+
       for (const row of rows.data) {
         const attestation = restoreHumanAttestationSnapshotService.restore({
           ...row,
           decidedAt: new Date(row.decidedAt),
         })
-        if (attestation instanceof Error) return attestation
-        if (attestation.proposalDigest !== input.proposalDigest)
+
+        if (attestation instanceof Error) {
+          return attestation
+        }
+
+        if (attestation.proposalDigest !== input.proposalDigest) {
           return new Error("record attestation does not match executed proposal")
+        }
+
         attestations.push(attestation)
       }
+
       return Object.freeze({
         attestations: Object.freeze(
           attestations.map((attestation) => ({

@@ -33,23 +33,53 @@ export class DisclosePreservedRecordContent {
       omitKeys(props, ["accountId"]),
       props.accountId,
     )
-    if (command instanceof Error) return command
+
+    if (command instanceof Error) {
+      return command
+    }
+
     const record = await this.persistence.findRecord(command.recordId)
-    if (record instanceof Error) return record
-    if (record === null) return new PreservedRecordDisclosureDeniedError()
+
+    if (record instanceof Error) {
+      return record
+    }
+
+    if (record === null) {
+      return new PreservedRecordDisclosureDeniedError()
+    }
+
     const policy = await this.persistence.findPolicy(record.disclosurePolicyId)
-    if (policy instanceof Error) return policy
-    if (policy === null) return new PreservedRecordDisclosureDeniedError()
+
+    if (policy instanceof Error) {
+      return policy
+    }
+
+    if (policy === null) {
+      return new PreservedRecordDisclosureDeniedError()
+    }
+
     const request = { ...command, at: this.c.var.now() }
-    if (!policy.permits(request)) return new PreservedRecordDisclosureDeniedError()
+
+    if (!policy.permits(request)) {
+      return new PreservedRecordDisclosureDeniedError()
+    }
+
     const verified = await this.verifier.execute({
       options: { env: this.storage },
       record,
       expectedStatus: "linked",
     })
-    if (verified instanceof Error) return verified
+
+    if (verified instanceof Error) {
+      return verified
+    }
+
     const at = this.c.var.now()
-    if (!policy.permits({ ...request, at })) return new PreservedRecordDisclosureDeniedError()
+
+    if (!policy.permits({ ...request, at })) {
+      return new PreservedRecordDisclosureDeniedError()
+    }
+
     const audit = createAuditEvent(this.c.var.uuid(), {
       actorAccountId: props.accountId,
       action: SYSTEM_AUDIT_ACTIONS.systemRecordDisclosed,
@@ -68,14 +98,22 @@ export class DisclosePreservedRecordContent {
       metadataJson: JSON.stringify({ contentDigest: record.source.contentDigest }),
       occurredAt: at,
     })
-    if (audit instanceof Error) return audit
+
+    if (audit instanceof Error) {
+      return audit
+    }
+
     const guards = this.persistence.prepareGuards({
       policy,
       request: { ...request, at },
       attachment: verified.attachment,
       at,
     })
-    if (guards instanceof Error) return guards
+
+    if (guards instanceof Error) {
+      return guards
+    }
+
     const written = await this.persistence.write({
       policy,
       request: { ...request, at },
@@ -83,7 +121,11 @@ export class DisclosePreservedRecordContent {
       audit,
       at,
     })
-    if (written instanceof Error) return written
+
+    if (written instanceof Error) {
+      return written
+    }
+
     return Object.freeze({
       assertions: guards,
       recordId: record.id,

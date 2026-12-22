@@ -30,23 +30,31 @@ export const GET = systemFactory.createHandlers(
         stepUpToken: null,
       },
     )
-    if (authorization instanceof Error) throw new SystemWorkItemHttpError(authorization)
+    if (authorization instanceof Error) {
+      throw new SystemWorkItemHttpError(authorization)
+    }
     const systemWorkItemRepository = new SystemWorkItemRepository(context)
     const parameters = context.req.valid("param")
     const workItem = await systemWorkItemRepository.findCurrent(authorization, parameters.task)
-    if (workItem instanceof Error) throw new SystemWorkItemHttpError(workItem)
-    if (workItem === null) throw new SystemWorkItemHttpError(new SystemWorkItemError("not_found"))
+    if (workItem instanceof Error) {
+      throw new SystemWorkItemHttpError(workItem)
+    }
+    if (workItem === null) {
+      throw new SystemWorkItemHttpError(new SystemWorkItemError("not_found"))
+    }
     const attachmentAdapter = new AttachmentAdapter(context)
     const attachment = await attachmentAdapter.findById(parameters.attachmentId)
-    if (attachment instanceof Error)
+    if (attachment instanceof Error) {
       throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", attachment))
+    }
     if (
       attachment === null ||
       attachment.status !== "linked" ||
       attachment.wrappedDek === null ||
       attachment.wrappedDekIv === null
-    )
+    ) {
       throw new SystemWorkItemHttpError(new SystemWorkItemError("not_found"))
+    }
     const workGuard = systemWorkItemRepository.prepareReadAssertion(
       authorization,
       workItem.commandId,
@@ -58,19 +66,26 @@ export const GET = systemFactory.createHandlers(
       now: context.var.now(),
     })
     const initial = authorization.assertions()
-    if (initial instanceof Error) throw new SystemWorkItemHttpError(initial)
+    if (initial instanceof Error) {
+      throw new SystemWorkItemHttpError(initial)
+    }
     const verified = await evidence.verify([...initial, workGuard, evidenceGuard])
-    if (verified instanceof Error) throw new SystemWorkItemHttpError(verified)
+    if (verified instanceof Error) {
+      throw new SystemWorkItemHttpError(verified)
+    }
     const registry = AttachmentKekRegistry.fromEnv(context.env.ATTACHMENT_KEKS)
-    if (registry instanceof Error)
+    if (registry instanceof Error) {
       throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", registry))
+    }
     const kek = registry.resolve(attachment.kekVersion)
-    if (kek instanceof Error)
+    if (kek instanceof Error) {
       throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", kek))
+    }
     const attachmentObjectAdapter = new AttachmentObjectAdapter(context)
     const ciphertext = await attachmentObjectAdapter.get(context, attachment.objectKey)
-    if (ciphertext instanceof Error)
+    if (ciphertext instanceof Error) {
       throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", ciphertext))
+    }
     const plaintext = await decryptAttachment(
       ciphertext,
       {
@@ -85,12 +100,15 @@ export const GET = systemFactory.createHandlers(
       plaintext instanceof Error ||
       plaintext.byteLength !== attachment.byteSize ||
       (await toSha256Hex(plaintext)) !== attachment.plaintextSha256
-    )
+    ) {
       throw new SystemWorkItemHttpError(
         new SystemWorkItemError("unavailable", plaintext instanceof Error ? plaintext : undefined),
       )
+    }
     const assertions = authorization.assertions()
-    if (assertions instanceof Error) throw new SystemWorkItemHttpError(assertions)
+    if (assertions instanceof Error) {
+      throw new SystemWorkItemHttpError(assertions)
+    }
     const audit = createAuditEvent(context.var.uuid(), {
       actorAccountId: authorization.actor.accountId,
       action: SYSTEM_AUDIT_ACTIONS.systemWorkEvidenceRead,
@@ -112,16 +130,18 @@ export const GET = systemFactory.createHandlers(
       }),
       occurredAt: context.var.now(),
     })
-    if (audit instanceof Error)
+    if (audit instanceof Error) {
       throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", audit))
+    }
     const systemAuditEventRepository = new SystemAuditEventRepository(context)
     const saved = await systemAuditEventRepository.append(
       audit,
       [...assertions, workGuard, evidenceGuard],
       [...assertions, workGuard, evidenceGuard],
     )
-    if (saved instanceof Error)
+    if (saved instanceof Error) {
       throw new SystemWorkItemHttpError(new SystemWorkItemError("unavailable", saved))
+    }
     return new Response(plaintext, {
       status: 200,
       headers: {

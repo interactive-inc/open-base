@@ -66,7 +66,9 @@ function validateOrganizationUnitOverlaps(
 ): OrganizationInvariantViolation | null {
   for (const entry of periods.entries()) {
     for (const right of periods.slice(entry[0] + 1)) {
-      if (!new HalfOpenPeriod(entry[1]).overlaps(right)) continue
+      if (!new HalfOpenPeriod(entry[1]).overlaps(right)) {
+        continue
+      }
       if (entry[1].organizationUnitId === right.organizationUnitId) {
         return new OrganizationInvariantViolationValue({
           code: "organization_unit_overlap",
@@ -94,7 +96,9 @@ function validateOrganizationUnitParents(
   periods: ReadonlyArray<OrganizationUnitPeriod>,
 ): OrganizationInvariantViolation | null {
   for (const child of periods) {
-    if (child.parentOrganizationUnitId === null) continue
+    if (child.parentOrganizationUnitId === null) {
+      continue
+    }
     if (
       !new HalfOpenPeriod(child).isCoveredBy(
         periods.filter(

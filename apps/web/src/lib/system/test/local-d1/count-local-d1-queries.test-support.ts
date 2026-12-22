@@ -14,7 +14,9 @@ export function countLocalD1Queries(
   let queries = 0
   const add = (count: number) => {
     queries += count
-    for (let index = 0; index < count; index += 1) onQuery?.()
+    for (let index = 0; index < count; index += 1) {
+      onQuery?.()
+    }
   }
 
   const wrap = (statement: D1PreparedStatement): D1PreparedStatement => {

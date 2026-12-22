@@ -16,7 +16,9 @@ export async function readSystemAccountSnapshot(
   accountId: string,
 ): Promise<SystemAccountSnapshot | null | Error> {
   const id = zAccountId.safeParse(accountId)
-  if (!id.success) return new Error("Invalid System Account ID")
+  if (!id.success) {
+    return new Error("Invalid System Account ID")
+  }
   try {
     const row = await toD1Statement(
       database,
@@ -29,7 +31,9 @@ export async function readSystemAccountSnapshot(
       closed_at: number | null
       updated_at: number
     }>()
-    if (row === null) return null
+    if (row === null) {
+      return null
+    }
     if (
       !["active", "suspended", "locked"].includes(row.status) ||
       !Number.isSafeInteger(row.token_version) ||

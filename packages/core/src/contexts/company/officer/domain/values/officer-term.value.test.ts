@@ -6,7 +6,9 @@ import { officerResource } from "@open-base/core/company/officer/test/officer.te
 
 function term(overrides: Parameters<typeof officerResource>[0] = {}) {
   const resource = ResourceRevisionValue.create(officerResource(overrides))
-  if (resource instanceof Error) throw resource
+  if (resource instanceof Error) {
+    throw resource
+  }
   return resource
 }
 

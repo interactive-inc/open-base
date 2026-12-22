@@ -12,21 +12,27 @@ test("雇用の在籍状態と雇用形態を雇用名簿と同じ Company 版�
     now: fixture.at.toISOString(),
     timeZone: "Asia/Tokyo",
   })
-  if (effectiveOn instanceof Error) throw effectiveOn
+  if (effectiveOn instanceof Error) {
+    throw effectiveOn
+  }
 
   const directory = await readCompanyEmploymentDirectory({
     database: fixture.database,
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     effectiveOn,
   })
-  if (directory instanceof Error) throw directory
+  if (directory instanceof Error) {
+    throw directory
+  }
   const states = await readCompanyEmploymentStates({
     database: fixture.database,
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     effectiveOn,
     organizationRevision: directory.organizationRevision,
   })
-  if (states instanceof Error) throw states
+  if (states instanceof Error) {
+    throw states
+  }
 
   expect(states.items.length).toBeGreaterThan(0)
   expect(states).toEqual({
@@ -47,7 +53,9 @@ test("雇用が始まる前の有効日と不正な組織では雇用を補完�
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     effectiveOn: CalendarDateValue.restore("1900-01-01"),
   })
-  if (before instanceof Error) throw before
+  if (before instanceof Error) {
+    throw before
+  }
   expect(before.items).toEqual([])
 
   expect(

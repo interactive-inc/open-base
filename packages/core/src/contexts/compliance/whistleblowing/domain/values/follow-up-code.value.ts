@@ -35,19 +35,27 @@ export class FollowUpCodeValue {
   /** 新しい番号を作る。乱数は呼び出し側が渡す（試験では決まった値を渡す）。 */
   static generate(random: (length: number) => Uint8Array): FollowUpCodeValue {
     const bytes = random(BYTES)
-    if (bytes.length !== BYTES) throw new Error("follow-up code needs 20 random bytes")
+
+    if (bytes.length !== BYTES) {
+      throw new Error("follow-up code needs 20 random bytes")
+    }
+
     let bits = 0
     let value = 0
     let normalized = ""
+
     for (const byte of bytes) {
       value = (value << 8) | byte
       bits += 8
+
       while (bits >= 5) {
         normalized += ALPHABET[(value >>> (bits - 5)) & 31]
         bits -= 5
       }
+
       value &= (1 << bits) - 1
     }
+
     return new FollowUpCodeValue({ normalized })
   }
 
@@ -61,8 +69,17 @@ export class FollowUpCodeValue {
       .replace(/[\s-]/gu, "")
       .replace(/[IL]/gu, "1")
       .replace(/O/gu, "0")
-    if (normalized.length !== LENGTH) return null
-    for (const character of normalized) if (!ALPHABET.includes(character)) return null
+
+    if (normalized.length !== LENGTH) {
+      return null
+    }
+
+    for (const character of normalized) {
+      if (!ALPHABET.includes(character)) {
+        return null
+      }
+    }
+
     return new FollowUpCodeValue({ normalized })
   }
 
@@ -83,6 +100,7 @@ export class FollowUpCodeValue {
    */
   async seal(idempotencyKey: string) {
     const iv = crypto.getRandomValues(new Uint8Array(12))
+
     const sealed = new Uint8Array(
       await crypto.subtle.encrypt(
         { name: "AES-GCM", iv },
@@ -90,6 +108,7 @@ export class FollowUpCodeValue {
         new TextEncoder().encode(this.normalized),
       ),
     )
+
     return `${toBase64(iv)}.${toBase64(sealed)}`
   }
 
@@ -98,13 +117,18 @@ export class FollowUpCodeValue {
     const parts = sealed.split(".")
     const iv = parts[0]
     const body = parts[1]
-    if (!iv || !body) return null
+
+    if (!iv || !body) {
+      return null
+    }
+
     try {
       const plain = await crypto.subtle.decrypt(
         { name: "AES-GCM", iv: fromBase64(iv) },
         await sealingKey(idempotencyKey),
         fromBase64(body),
       )
+
       return FollowUpCodeValue.parse(new TextDecoder().decode(plain))
     } catch {
       return null
@@ -116,6 +140,7 @@ export class FollowUpCodeValue {
     const bytes = new Uint8Array(
       await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)),
     )
+
     return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("")
   }
 }

@@ -29,7 +29,9 @@ const NEEDS_RFC4180_QUOTES = /[",\r\n]/u
 
 function encodeField(this: void, value: string | number | null): string {
   let text = value === null ? "" : String(value)
-  if (FORMULA_PREFIX.test(text)) text = `'${text}`
+  if (FORMULA_PREFIX.test(text)) {
+    text = `'${text}`
+  }
 
   if (NEEDS_RFC4180_QUOTES.test(text)) {
     return `"${text.replaceAll('"', '""')}"`

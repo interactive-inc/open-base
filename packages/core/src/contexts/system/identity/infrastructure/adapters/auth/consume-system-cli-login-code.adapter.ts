@@ -23,12 +23,21 @@ export class ConsumeSystemCliLoginCodeAdapter {
        WHERE code_hash = ${codeHash} AND expires_at > ${now.getTime()}
        RETURNING account_id, token_version`,
       ).first<{ account_id: string; token_version: number }>()
-      if (row === null) return null
+
+      if (row === null) {
+        return null
+      }
+
       const accountId = zAccountId.safeParse(row.account_id)
-      if (!accountId.success) return new Error("invalid System AccountEntity ID")
+
+      if (!accountId.success) {
+        return new Error("invalid System AccountEntity ID")
+      }
+
       if (!Number.isSafeInteger(row.token_version) || row.token_version < 0) {
         return new Error("invalid System CLI login code token version")
       }
+
       return { accountId: accountId.data, tokenVersion: row.token_version }
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("failed to consume System CLI login code")

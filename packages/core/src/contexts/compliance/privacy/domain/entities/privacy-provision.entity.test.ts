@@ -95,7 +95,9 @@ test("記録の作り方と根拠、受領の確認が法の記録事項に合�
 
 test("向きは最初の版から変えない", () => {
   const first = PrivacyProvisionEntity.change(null, provisionOf(), today)
-  if (first instanceof ApplicationError) throw first
+  if (first instanceof ApplicationError) {
+    throw first
+  }
   const stored = recordOf(first)
   expect(
     failureOf(

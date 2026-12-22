@@ -52,6 +52,7 @@ export class SystemReconciliationRepository {
          WHERE run.exchange_id = ${exchangeId}
          GROUP BY run.id ORDER BY run.created_at DESC, run.id DESC`,
       ).all<ReconciliationRunRow>()
+
       return Object.freeze(rows.results.map((row) => Object.freeze({ ...row })))
     } catch (cause) {
       return cause instanceof Error ? cause : new Error("failed to find reconciliation runs")
@@ -66,30 +67,49 @@ export class SystemReconciliationRepository {
     if (run.exchangeId !== assertion.exchangeId || run.assertionId !== assertion.id) {
       return { kind: "conflict" }
     }
+
     const database = this.c.env.DB
+
     const runStatements = [
       runInsert(database, run),
       ...run.items.map((item) => itemInsert(database, run.id, item, this.c.var.uuid())),
       ...auditStatements,
     ]
+
     try {
       const exchange = await toD1Statement(
         database,
         sql`SELECT connector_id FROM system_integration_exchanges WHERE id = ${run.exchangeId} LIMIT 1`,
       ).first<{ connector_id: string }>()
+
       if (exchange === null || exchange.connector_id !== assertion.connectorId) {
         return { kind: "conflict" }
       }
+
       const stored = await findStoredAssertionRelation(database, assertion)
-      if (stored === "different") return { kind: "conflict" }
-      if (stored === "same") return await appendBatch(database, run, runStatements)
+
+      if (stored === "different") {
+        return { kind: "conflict" }
+      }
+
+      if (stored === "same") {
+        return await appendBatch(database, run, runStatements)
+      }
+
       const created = await appendBatch(database, run, [
         assertionInsert(database, assertion),
         ...runStatements,
       ])
-      if (created.kind !== "conflict") return created
+
+      if (created.kind !== "conflict") {
+        return created
+      }
+
       // 並行する照合が同じassertionを先に作った場合だけ、保存済みの事実との一致を確かめてrunを追加する。
-      if ((await findStoredAssertionRelation(database, assertion)) !== "same") return created
+      if ((await findStoredAssertionRelation(database, assertion)) !== "same") {
+        return created
+      }
+
       return await appendBatch(database, run, runStatements)
     } catch (cause) {
       return { kind: "unavailable", cause }
@@ -109,7 +129,9 @@ async function findStoredAssertionRelation(
        FROM system_external_assertions
        WHERE id = ${assertion.id} OR (connector_id = ${assertion.connectorId} AND external_key = ${assertion.externalKey} AND external_version = ${assertion.externalVersion})`,
   ).all<StoredAssertionRow>()
-  if (rows.results.length === 0) return "absent"
+  if (rows.results.length === 0) {
+    return "absent"
+  }
   return rows.results.every((row) => isSameAssertion(row, assertion)) ? "same" : "different"
 }
 

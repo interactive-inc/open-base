@@ -152,13 +152,14 @@ test("在籍する従業員と閉じていないアカウントのメールア�
         )
         .bind(identityId, email),
     ])
-    if (closed)
+    if (closed) {
       await db
         .prepare(
           "UPDATE system_accounts SET status = 'suspended', token_version = 1, closed_at = 200, updated_at = 200 WHERE id = ?",
         )
         .bind(accountId)
         .run()
+    }
   }
   await account("Agent@example.com", false, false)
   await account("revoked@example.com", true, false)
@@ -169,11 +170,12 @@ test("在籍する従業員と閉じていないアカウントのメールア�
       registrationOf({ links: [{ kind: "email", id: "agent@example.com" }] }),
     ),
   ).toMatchObject({ status: 409, body: { error: "person_internal_email" } })
-  for (const id of ["revoked@example.com", "closed@example.com"])
+  for (const id of ["revoked@example.com", "closed@example.com"]) {
     expect(
       (await send(registrations, registrationOf({ name: id, links: [{ kind: "email", id }] })))
         .status,
     ).toBe(200)
+  }
   // 社外の人物へ後から足すときも拒否し、版を足さない。
   const outside = await send("people", { ...record, links: [crm] })
   expect(outside.status).toBe(200)

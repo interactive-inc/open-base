@@ -101,6 +101,7 @@ export class MinutesEntity {
       "resolution_revisions",
       "corrects_revision",
     ])
+
     return command
   }
 
@@ -110,35 +111,53 @@ export class MinutesEntity {
     context: MinutesContext,
   ): MinutesEntity | ApplicationError {
     const command = new MinutesChangeValue(input)
-    if ((previous?.revision ?? 0) !== command.expected_revision)
+
+    if ((previous?.revision ?? 0) !== command.expected_revision) {
       return new ConflictError("resolution_minutes_revision_conflict")
+    }
+
     const meeting = context.meeting
-    if (!meeting) return new NotFoundError("resolution_meeting_not_found")
-    if (meeting.snapshot.status !== "held") return new ConflictError("resolution_meeting_not_held")
+
+    if (!meeting) {
+      return new NotFoundError("resolution_meeting_not_found")
+    }
+
+    if (meeting.snapshot.status !== "held") {
+      return new ConflictError("resolution_meeting_not_held")
+    }
+
     if (
       command.author_attendee_id !== null &&
       (meeting.snapshot.body === "audit_board" ||
         !meeting.snapshot.attendees.some(
           (attendee) => attendee.id === command.author_attendee_id && attendee.kind === "director",
         ))
-    )
+    ) {
       return new ConflictError("resolution_minutes_author_invalid")
+    }
 
     let correctsRevision: number | null = null
+
     if (!previous) {
-      if (command.correction_reason !== null)
+      if (command.correction_reason !== null) {
         return new ConflictError("resolution_minutes_correction_invalid")
+      }
     } else if (previous.snapshot.status === "confirmed") {
-      if (command.correction_reason === null || command.status !== "draft")
+      if (command.correction_reason === null || command.status !== "draft") {
         return new ConflictError("resolution_minutes_correction_invalid")
+      }
+
       correctsRevision = previous.revision
     } else {
-      if (command.correction_reason !== previous.snapshot.correction_reason)
+      if (command.correction_reason !== previous.snapshot.correction_reason) {
         return new ConflictError("resolution_minutes_correction_invalid")
+      }
+
       correctsRevision = previous.snapshot.corrects_revision
     }
 
     const agenda = new Set(meeting.snapshot.agenda.map((item) => item.id))
+
     const resolutions = context.resolutions
       .filter((resolution) => agenda.has(resolution.agenda_item_id))
       .map((resolution) => ({
@@ -148,16 +167,26 @@ export class MinutesEntity {
       .sort((left, right) => left.agenda_item_id.localeCompare(right.agenda_item_id))
 
     if (command.status === "confirmed") {
-      if (!previous || previous.snapshot.status !== "draft")
+      if (!previous || previous.snapshot.status !== "draft") {
         return new ConflictError("resolution_minutes_draft_required")
-      if (content(previous.snapshot) !== content(command))
+      }
+
+      if (content(previous.snapshot) !== content(command)) {
         return new ConflictError("resolution_minutes_content_changed")
-      if (previous.snapshot.meeting_revision !== meeting.revision)
+      }
+
+      if (previous.snapshot.meeting_revision !== meeting.revision) {
         return new ConflictError("resolution_minutes_meeting_changed")
-      if (resolutions.length !== agenda.size)
+      }
+
+      if (resolutions.length !== agenda.size) {
         return new ConflictError("resolution_minutes_results_missing")
-      if (JSON.stringify(previous.snapshot.resolution_revisions) !== JSON.stringify(resolutions))
+      }
+
+      if (JSON.stringify(previous.snapshot.resolution_revisions) !== JSON.stringify(resolutions)) {
         return new ConflictError("resolution_minutes_results_changed")
+      }
+
       if (
         meetingBodyRules.minutesRequireSignatures(meeting.snapshot.body) &&
         minutesSignaturesRules.unsignedSigners(
@@ -165,9 +194,13 @@ export class MinutesEntity {
           previous.revision,
           context.signatures,
         ).length > 0
-      )
+      ) {
         return new ConflictError("resolution_minutes_signatures_missing")
-      if (!context.decidedByHuman) return new ForbiddenError("resolution_human_decision_required")
+      }
+
+      if (!context.decidedByHuman) {
+        return new ForbiddenError("resolution_human_decision_required")
+      }
     }
 
     const fields = MinutesChangeValue.storedMinutesSchema.parse({
@@ -185,6 +218,7 @@ export class MinutesEntity {
       resolution_revisions: resolutions,
       corrects_revision: correctsRevision,
     })
+
     return new MinutesEntity({
       meetingRevision: fields.meeting_revision,
       resolutionRevisions: fields.resolution_revisions,

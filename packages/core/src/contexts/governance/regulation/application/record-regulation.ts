@@ -69,39 +69,58 @@ export class RecordRegulation {
     const replay = loaded.replay
     const latest = loaded.latest
     const recordedAt = loaded.recordedAt
-    if (replay)
+
+    if (replay) {
       return sameJson(RegulationEntity.commandOf(replay.snapshot), omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
-    if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision)
+    }
+
+    if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision) {
       return new ConflictError("regulation_revision_conflict")
+    }
+
     const change = props.change
     const renewal = props.renewal
+
     if (
       RegulationEntity.requiresRenewalOwner(latest, props) &&
       renewal !== null &&
       !(await this.deps.isActiveEmployee(renewal.owner_employee_id))
-    )
+    ) {
       return new ConflictError("regulation_renewal_owner_unavailable")
+    }
+
     const authorization =
       change.type === "established" && latest?.status === "draft" && recordedAt
         ? await this.deps.authorize(change.application_number, latest.drafted_by, recordedAt)
         : null
+
     const regulation = RegulationEntity.change(latest, omitKeys(props, ["key"]), {
       accountId: this.deps.accountId,
       approval: authorization?.approval ?? null,
     })
-    if (regulation instanceof ApplicationError) return regulation
+
+    if (regulation instanceof ApplicationError) {
+      return regulation
+    }
+
     const references = authorization ? [authorization.guard] : []
+
     if (regulation.addedDocuments.length > 0) {
       const documents = await this.deps.attachmentAdapter.documents({
         added: regulation.addedDocuments,
         accountId: this.deps.accountId,
         now: this.deps.now,
       })
-      if (documents instanceof ApplicationError) return documents
+
+      if (documents instanceof ApplicationError) {
+        return documents
+      }
+
       references.push(...documents)
     }
+
     return this.deps.regulationsRepository.save(regulation, props.key, references)
   }
 }

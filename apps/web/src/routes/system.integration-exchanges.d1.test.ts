@@ -537,7 +537,9 @@ async function issueSession(
     jwtSecret: "system-session-test-jwt-secret",
     sessionTtlMilliseconds: 604_800_000,
   })
-  if (applications instanceof Error) throw applications
+  if (applications instanceof Error) {
+    throw applications
+  }
   return requireIssuedSystemSession(
     await applications.issue.execute({
       accountId: requestedAccountId,
@@ -588,7 +590,9 @@ async function seedConnectorMachine(
 ): Promise<Readonly<{ credential_id: string; secret: string }>> {
   const secret = "2".repeat(64)
   const secretHash = await new SystemPrincipalSecretService().hashRawSecret(secret)
-  if (secretHash instanceof Error) throw secretHash
+  if (secretHash instanceof Error) {
+    throw secretHash
+  }
   await execSql(
     fixture.database,
     `INSERT INTO system_accounts (id, status, token_version, created_at, updated_at)

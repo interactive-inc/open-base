@@ -69,7 +69,7 @@ const handler = {
     } finally {
       const duration = Math.max(0, Date.now() - started)
       measure(env.OPERATION_METRICS, "cron", controller.cron, "worker", outcome, duration)
-      if (env.OPERATION_LOGS === "1")
+      if (env.OPERATION_LOGS === "1") {
         console.log(
           JSON.stringify({
             event: "scheduled_operation",
@@ -78,6 +78,7 @@ const handler = {
             duration_ms: duration,
           }),
         )
+      }
     }
   },
 }
@@ -104,12 +105,20 @@ async function scheduled(controller: ScheduledController, env: Environment) {
       runScheduledAttachmentPurge({ env, clock }),
       runScheduledWhistleblowingIntakeNotice({ env, clock }),
     ])
-    if (purged instanceof Error) throw purged
-    if (noticed instanceof Error) throw noticed
+    if (purged instanceof Error) {
+      throw purged
+    }
+    if (noticed instanceof Error) {
+      throw noticed
+    }
     return
   }
   const run = controller.cron === "47 * * * *" ? runScheduledAttachmentReconciliation : null
-  if (!run) throw new Error("Unknown schedule")
+  if (!run) {
+    throw new Error("Unknown schedule")
+  }
   const result = await run({ env, clock: () => new Date() })
-  if (result instanceof Error) throw result
+  if (result instanceof Error) {
+    throw result
+  }
 }

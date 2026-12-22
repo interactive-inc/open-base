@@ -32,7 +32,9 @@ export const DELETE = factory.createHandlers(
       unreferenced: facilities.unreferenced,
     })
     const result = await deleteAsset.execute({ id, expected_revision })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

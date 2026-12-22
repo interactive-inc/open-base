@@ -14,6 +14,7 @@ export class ReconcileInvoiceTaxService {
       result.lines.length === invoice.lines.length &&
       result.lines.every((line, index) => {
         const source = invoice.lines[index]
+
         return (
           line.index === index &&
           source?.tax.category === line.category &&
@@ -21,18 +22,26 @@ export class ReconcileInvoiceTaxService {
           source.tax.date_basis === line.date_basis
         )
       })
-    if (!matched) return new ConflictError("invoice_tax_mismatch")
+
+    if (!matched) {
+      return new ConflictError("invoice_tax_mismatch")
+    }
+
     const base = invoiceFieldRules.sumMinor(invoice.lines.map((line) => line.amount_minor))
+
     const expected =
       invoice.price_basis === "exclusive" ? result.consideration_minor : result.total_minor
+
     const groups = (pick: (group: InvoiceTaxResult["groups"][number]) => number) =>
       invoiceFieldRules.sumMinor(result.groups.map(pick))
+
     const balanced =
       base === BigInt(expected) &&
       groups((group) => group.consideration_minor) === BigInt(result.consideration_minor) &&
       groups((group) => group.tax_minor) === BigInt(result.tax_minor) &&
       groups((group) => group.total_minor) === BigInt(result.total_minor) &&
       BigInt(result.consideration_minor) + BigInt(result.tax_minor) === BigInt(result.total_minor)
+
     return balanced ? null : new ConflictError("invoice_tax_mismatch")
   }
 }

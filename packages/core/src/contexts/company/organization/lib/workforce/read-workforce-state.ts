@@ -47,12 +47,18 @@ export class ReadWorkforceState {
   async execute(props: Props): Promise<ReadWorkforceStateResult> {
     let organization
     let loaded: WorkforceLifecycleReadPortResult
+
     try {
       organization = await this.ports.organization.readSnapshot(props.asOf)
-      if (!organization.ok) return { kind: "unavailable", cause: organization.cause }
+
+      if (!organization.ok) {
+        return { kind: "unavailable", cause: organization.cause }
+      }
+
       const organizationError = new ValidateOrganizationUnitSnapshotService().validate(
         organization.snapshot,
       )
+
       if (organizationError !== null) {
         return { kind: "invalid_organization", error: organizationError }
       }
@@ -62,16 +68,26 @@ export class ReadWorkforceState {
       return { kind: "unavailable", cause }
     }
 
-    if (!loaded.ok) return { kind: "unavailable", cause: loaded.cause }
-    if (loaded.schedule === null) return { kind: "not_found" }
+    if (!loaded.ok) {
+      return { kind: "unavailable", cause: loaded.cause }
+    }
+
+    if (loaded.schedule === null) {
+      return { kind: "not_found" }
+    }
 
     let currentRevision
+
     try {
       currentRevision = await this.ports.organization.readRevision()
     } catch (cause) {
       return { kind: "unavailable", cause }
     }
-    if (!currentRevision.ok) return { kind: "unavailable", cause: currentRevision.cause }
+
+    if (!currentRevision.ok) {
+      return { kind: "unavailable", cause: currentRevision.cause }
+    }
+
     if (currentRevision.revision !== organization.snapshot.revision) {
       return { kind: "unavailable", cause: new WorkforceSnapshotChangedError() }
     }
@@ -80,9 +96,13 @@ export class ReadWorkforceState {
       schedule: loaded.schedule,
       organizationUnitPeriods: organization.snapshot.units,
     })
-    if (scheduleError !== null) return { kind: "invalid_schedule", error: scheduleError }
+
+    if (scheduleError !== null) {
+      return { kind: "invalid_schedule", error: scheduleError }
+    }
 
     const state = WorkforceStateValue.resolve(loaded.schedule, props.asOf)
+
     return state instanceof WorkforceStateResolutionError
       ? { kind: "invalid_schedule", error: state }
       : { kind: "found", state, organizationRevision: organization.snapshot.revision }

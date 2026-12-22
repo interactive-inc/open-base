@@ -21,8 +21,9 @@ test("検査計画は監査と原子的に保存され、再開・上書き拒�
     "system-record-source-freeze",
     "system-record-coverage",
     "system-record-retirement",
-  ])
+  ]) {
     await execSql(db, readSchemaSql(`${name}.sql`))
+  }
   const context = { env: { DB: db }, assertions: [db.prepare("SELECT 1")] }
   const freeze = RecordSourceFreezeEntity.create({
     id: crypto.randomUUID(),
@@ -35,9 +36,13 @@ test("検査計画は監査と原子的に保存され、再開・上書き拒�
     revision: 1,
     release: null,
   })
-  if (freeze instanceof Error) throw freeze
+  if (freeze instanceof Error) {
+    throw freeze
+  }
   const freezeAudit = freeze.audit(null)
-  if (freezeAudit instanceof Error) throw freezeAudit
+  if (freezeAudit instanceof Error) {
+    throw freezeAudit
+  }
   const freezes = new RecordSourceFreezeRepository(createContext(context.env.DB)).withAuthorization(
     context,
   )
@@ -60,7 +65,9 @@ test("検査計画は監査と原子的に保存され、再開・上書き拒�
     },
     null,
   )
-  if (page instanceof Error) throw page
+  if (page instanceof Error) {
+    throw page
+  }
   const pageAudit = SystemAuditEventEntity.restore({
     eventId: crypto.randomUUID(),
     actorAccountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
@@ -75,7 +82,9 @@ test("検査計画は監査と原子的に保存され、再開・上書き拒�
     metadataJson: null,
     occurredAtEpochMilliseconds: Date.parse(page.checkedAt),
   })
-  if (pageAudit instanceof Error) throw pageAudit
+  if (pageAudit instanceof Error) {
+    throw pageAudit
+  }
   expect(
     await new RecordCoveragePageRepository(createContext(context.env.DB)).append(
       context,
@@ -103,7 +112,9 @@ test("検査計画は監査と原子的に保存され、再開・上書き拒�
     createdAt: "2026-09-14T00:00:02.000Z",
     auditEventId: crypto.randomUUID(),
   })
-  if (plan instanceof Error) throw plan
+  if (plan instanceof Error) {
+    throw plan
+  }
   const repository = new RecordRetirementVerificationPlanRepository(
     createContext(context.env.DB),
   ).withAuthorization(context)
@@ -122,7 +133,9 @@ test("検査計画は監査と原子的に保存され、再開・上書き拒�
       ...verificationPlanFields(plan),
       ...changes,
     })
-    if (invalid instanceof Error) throw invalid
+    if (invalid instanceof Error) {
+      throw invalid
+    }
     expect(await repository.append(invalid)).toBeInstanceOf(Error)
     expect(
       z
@@ -162,14 +175,17 @@ test("検査計画は監査と原子的に保存され、再開・上書き拒�
   const restored = await new RecordRetirementVerificationPlanRepository(
     createContext(context.env.DB),
   ).find(context, plan.id)
-  if (restored instanceof Error || restored === null)
+  if (restored instanceof Error || restored === null) {
     throw new Error("plan not restored", { cause: restored })
+  }
   expect(restored.target(1)).toEqual(plan.target(1))
   const duplicate = await RecordRetirementVerificationPlanEntity.create({
     ...verificationPlanFields(plan),
     auditEventId: crypto.randomUUID(),
   })
-  if (duplicate instanceof Error) throw duplicate
+  if (duplicate instanceof Error) {
+    throw duplicate
+  }
   expect(await repository.append(duplicate)).toBe("conflict")
   expect(
     z
@@ -185,7 +201,7 @@ test("検査計画は監査と原子的に保存され、再開・上書き拒�
     "UPDATE system_record_retirement_plans SET digest='changed'",
     "DELETE FROM system_record_retirement_plans",
     "INSERT OR REPLACE INTO system_record_retirement_plans SELECT * FROM system_record_retirement_plans",
-  ])
+  ]) {
     expect(
       await db
         .prepare(sql)
@@ -195,15 +211,20 @@ test("検査計画は監査と原子的に保存され、再開・上書き拒�
           (cause: unknown) => cause,
         ),
     ).toBeInstanceOf(Error)
+  }
   const released = freeze.lift({
     at: "2026-09-14T00:00:03.000Z",
     actorAccountId: "5b3d7ccc-33e7-4afb-935e-d89535c31674",
     reason: "Resume",
     auditEventId: crypto.randomUUID(),
   })
-  if (released instanceof Error) throw released
+  if (released instanceof Error) {
+    throw released
+  }
   const releaseAudit = released.audit(freeze)
-  if (releaseAudit instanceof Error) throw releaseAudit
+  if (releaseAudit instanceof Error) {
+    throw releaseAudit
+  }
   expect(await freezes.write(released, releaseAudit, freeze)).toBe("written")
   const stale = await RecordRetirementVerificationPlanEntity.create({
     ...verificationPlanFields(plan),
@@ -211,7 +232,9 @@ test("検査計画は監査と原子的に保存され、再開・上書き拒�
     auditEventId: crypto.randomUUID(),
     createdAt: "2026-09-14T00:00:04.000Z",
   })
-  if (stale instanceof Error) throw stale
+  if (stale instanceof Error) {
+    throw stale
+  }
   expect(await repository.append(stale)).toBeInstanceOf(Error)
   expect(await repository.find(stale.id)).toBeNull()
   expect(

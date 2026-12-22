@@ -29,6 +29,7 @@ export class WhistleblowingExclusionReadAdapter {
       this.c.env.DB,
       sql`SELECT 1 AS excluded WHERE ${reportId} IN (${WhistleblowingExclusionReadAdapter.excludedReportIds(employeeId)})`,
     ).first<{ excluded: number }>()
+
     return row !== null
   }
 

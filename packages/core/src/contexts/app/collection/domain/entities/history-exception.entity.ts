@@ -47,15 +47,23 @@ export class HistoryExceptionEntity {
     Object.freeze(this)
   }
   static authorize(command: HistoryExceptionCommand, actor: AppActor, now: number) {
-    if (actor.credentialId || !actor.employeeId) return null
-    if (command.action === "read" ? actor.canManage : !actor.canManage) return null
+    if (actor.credentialId || !actor.employeeId) {
+      return null
+    }
+
+    if (command.action === "read" ? actor.canManage : !actor.canManage) {
+      return null
+    }
+
     if (
       command.action === "issue" &&
       (command.recipient === actor.accountId ||
         command.expiresAt <= now ||
         command.expiresAt > now + 900000)
-    )
+    ) {
       return null
+    }
+
     return new HistoryExceptionEntity({
       actor,
       now,
@@ -80,6 +88,7 @@ export class HistoryExceptionEntity {
       rule: "history.manager.v1",
       scope: "one_read",
     }
+
     return this.action === "issue"
       ? {
           ...details,

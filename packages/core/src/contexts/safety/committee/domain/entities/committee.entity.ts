@@ -56,13 +56,27 @@ export class CommitteeEntity {
     input: CommitteeChangeValue,
   ): CommitteeEntity | ApplicationError {
     const next = new CommitteeChangeValue(input)
-    if (!previous && (next.status !== "active" || next.reason !== null))
+
+    if (!previous && (next.status !== "active" || next.reason !== null)) {
       return new ConflictError("committee_first_revision_invalid")
-    if (previous && next.reason === null) return new ConflictError("committee_reason_required")
-    if (previous?.status === "dissolved") return new ConflictError("committee_dissolved")
-    if (previous && previous.kind !== next.kind) return new ConflictError("committee_kind_fixed")
-    if (next.members.filter((member) => member.seat === "chair").length !== 1)
+    }
+
+    if (previous && next.reason === null) {
+      return new ConflictError("committee_reason_required")
+    }
+
+    if (previous?.status === "dissolved") {
+      return new ConflictError("committee_dissolved")
+    }
+
+    if (previous && previous.kind !== next.kind) {
+      return new ConflictError("committee_kind_fixed")
+    }
+
+    if (next.members.filter((member) => member.seat === "chair").length !== 1) {
       return new ConflictError("committee_chair_invalid")
+    }
+
     return new CommitteeEntity({
       id: next.id,
       baseRevision: next.expected_revision,

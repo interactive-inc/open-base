@@ -96,7 +96,9 @@ export class AttachmentKekRegistry {
 
       const decoded = decodeBase64(entry[1])
 
-      if (decoded instanceof Error) return decoded
+      if (decoded instanceof Error) {
+        return decoded
+      }
 
       if (decoded.length !== KEK_BYTE_LENGTH) {
         return new SystemAttachmentError(

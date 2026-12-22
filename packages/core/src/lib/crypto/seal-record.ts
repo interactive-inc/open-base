@@ -11,14 +11,21 @@ export async function sealRecord(
   plain: ReadonlyArray<string>,
   binding: SealedBinding,
 ): Promise<Record<string, unknown> | UnavailableError> {
-  if ("sealed" in value)
+  if ("sealed" in value) {
     return new UnavailableError("記録が封筒の名前の項目を持ちます", "sealed_json_value_invalid")
+  }
   const kept: Record<string, unknown> = {}
   const secret: Record<string, unknown> = {}
-  for (const [key, item] of Object.entries(value))
-    if (plain.includes(key)) kept[key] = item
-    else secret[key] = item
+  for (const [key, item] of Object.entries(value)) {
+    if (plain.includes(key)) {
+      kept[key] = item
+    } else {
+      secret[key] = item
+    }
+  }
   const sealed = await sealer.seal(secret, binding)
-  if (sealed instanceof Error) return sealed
+  if (sealed instanceof Error) {
+    return sealed
+  }
   return { ...kept, sealed }
 }

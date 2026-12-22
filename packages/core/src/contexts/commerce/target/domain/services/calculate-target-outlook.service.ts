@@ -45,19 +45,28 @@ export class CalculateTargetOutlookService {
   calculateTargetOutlook(input: TargetOutlookInput): TargetOutlook | ConflictError {
     const target = input.target.record
     const probability = input.probability.record
-    if (target.scope.kind !== "company") return new ConflictError("target_outlook_unattributed")
-    if (probability.starts_on !== target.starts_on || probability.ends_on !== target.ends_on)
+
+    if (target.scope.kind !== "company") {
+      return new ConflictError("target_outlook_unattributed")
+    }
+
+    if (probability.starts_on !== target.starts_on || probability.ends_on !== target.ends_on) {
       return new ConflictError("target_probability_mismatch")
+    }
+
     const within = (day: string) => target.starts_on <= day && day <= target.ends_on
 
     const candidates = input.opportunities.filter((item) => within(item.expected_close_on))
     const open = candidates.filter((item) => !input.orderedOpportunityIds.has(item.id))
+
     const lines = [...open]
       .sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0))
       .map((item) => {
         const rate = probability.rates[item.stage]
+
         const weighted =
           item.amount_yen === null ? 0n : (BigInt(item.amount_yen) * BigInt(rate)) / 100n
+
         return {
           opportunity_id: item.id,
           opportunity_revision: item.revision,
@@ -68,22 +77,27 @@ export class CalculateTargetOutlookService {
           weighted_yen: Number(weighted),
         }
       })
+
     const forecast = lines.reduce((sum, line) => sum + BigInt(line.weighted_yen), 0n)
 
     const confirmed = input.orders.filter((order) => within(order.confirmed_on))
+
     const counted = confirmed
       .filter((order) => order.currency === "JPY")
       .sort((left, right) => (left.id < right.id ? -1 : left.id > right.id ? 1 : 0))
+
     const actual = counted.reduce((sum, order) => sum + BigInt(order.total_minor), 0n)
     const projected = actual + forecast
     const gap = BigInt(target.amount_yen) - projected
+
     if (
       !CalculateTargetOutlookService.safe(forecast) ||
       !CalculateTargetOutlookService.safe(actual) ||
       !CalculateTargetOutlookService.safe(projected) ||
       !CalculateTargetOutlookService.safe(gap)
-    )
+    ) {
       return new ConflictError("target_outlook_overflow")
+    }
 
     return {
       target: {

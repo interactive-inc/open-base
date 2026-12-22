@@ -16,9 +16,14 @@ export class ResolveDirectManagerIdAdapter {
     const snapshot = await new ReadCanonicalOrganizationStateAdapter(
       this.c,
     ).readCanonicalOrganizationState(CalendarDateValue.restore(asOf))
-    if (snapshot instanceof Error) return snapshot
+
+    if (snapshot instanceof Error) {
+      return snapshot
+    }
+
     const target = snapshot.employees.find((employee) => employee.employeeId === targetEmployeeId)
     const managerEmployeeId = target?.primaryAssignment?.managerEmployeeId ?? null
+
     return managerEmployeeId
   }
 }

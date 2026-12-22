@@ -35,6 +35,7 @@ export class ReadSystemWorkflowReferences {
     }>,
   ): Promise<ReadonlyArray<SystemWorkflowReference> | Error> {
     const numbers = [...new Set(input.numbers)]
+
     if (
       numbers.some((number) => !Number.isSafeInteger(number) || number <= 0) ||
       numbers.length > 10_000 ||
@@ -42,10 +43,14 @@ export class ReadSystemWorkflowReferences {
     ) {
       return new Error("invalid System workflow reference query")
     }
-    if (numbers.length === 0) return []
+
+    if (numbers.length === 0) {
+      return []
+    }
 
     try {
       const references: SystemWorkflowReference[] = []
+
       const offsets = Array.from(
         { length: Math.ceil(numbers.length / 80) },
         (_, index) => index * 80,
@@ -55,6 +60,7 @@ export class ReadSystemWorkflowReferences {
         const chunk = numbers.slice(offset, offset + 80)
         const actor = input.actorAccountId
         const at = input.at.getTime()
+
         const participant = input.includeAll
           ? sql`1 = 1`
           : sql`(proposal.created_by_account_id = ${actor}
@@ -104,6 +110,7 @@ export class ReadSystemWorkflowReferences {
                 )
               )
           ))`
+
         const rows = await toD1Statement(
           this.c.env.DB,
           sql`SELECT number.number, proposal.series_id, workflow_case.id AS case_id,
@@ -136,9 +143,11 @@ export class ReadSystemWorkflowReferences {
         for (const row of rows.results) {
           const digest = proposalDigestSchema.safeParse(row.digest)
           const status = systemCaseStatusSchema.safeParse(row.status)
+
           if (!digest.success || !status.success) {
             return new Error("System workflow contains invalid persisted data")
           }
+
           references.push({
             number: row.number,
             seriesId: row.series_id,

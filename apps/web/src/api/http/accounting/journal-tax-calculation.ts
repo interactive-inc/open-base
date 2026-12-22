@@ -21,21 +21,28 @@ export function calculateJournalTax(
 ) {
   return async (entry: EntryChangeValue): Promise<JournalTaxCalculation<D1PreparedStatement>> => {
     const setting = entry.tax
-    if (setting === null) return { result: null, guards: [] }
-    if (disabled.includes("tax") || !actor.permissionKeys.has("tax:read"))
+    if (setting === null) {
+      return { result: null, guards: [] }
+    }
+    if (disabled.includes("tax") || !actor.permissionKeys.has("tax:read")) {
       throw new HTTPException(403, { message: "tax_reference_forbidden" })
+    }
     const self =
       setting.rounding === null
         ? await new TaxRegistrations(withRevisionAccess(c, actor)).self()
         : null
     const rounding = setting.rounding ?? self?.invoice_rounding ?? null
-    if (rounding === null) return new ConflictError("journal_tax_rounding_unset")
+    if (rounding === null) {
+      return new ConflictError("journal_tax_rounding_unset")
+    }
     const calculator = new TaxCalculator()
     const calculate = (side: "debit" | "credit") => {
       const indices = entry.lines.flatMap((line, index) =>
         line.side === side && line.tax !== null ? [index] : [],
       )
-      if (indices.length === 0) return null
+      if (indices.length === 0) {
+        return null
+      }
       const result = calculator.invoice({
         currency: "JPY",
         price_basis: setting.price_basis,
@@ -45,8 +52,9 @@ export function calculateJournalTax(
           return { amount_minor: line.amount_minor, ...line.tax }
         }),
       })
-      if (result instanceof ApplicationError)
+      if (result instanceof ApplicationError) {
         return new ConflictError("journal_tax_invalid", undefined, { cause: result })
+      }
       const at = (position: number) => indices[position] ?? -1
       return {
         consideration_minor: result.consideration_minor,
@@ -59,8 +67,12 @@ export function calculateJournalTax(
     }
     const debit = calculate("debit")
     const credit = calculate("credit")
-    if (debit instanceof ApplicationError) return debit
-    if (credit instanceof ApplicationError) return credit
+    if (debit instanceof ApplicationError) {
+      return debit
+    }
+    if (credit instanceof ApplicationError) {
+      return credit
+    }
     return {
       result: {
         price_basis: setting.price_basis,

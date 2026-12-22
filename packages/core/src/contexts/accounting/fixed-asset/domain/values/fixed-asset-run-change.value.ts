@@ -19,6 +19,7 @@ export class FixedAssetRunChangeValue {
 
   constructor(props: Props) {
     const fields = FixedAssetRunChangeValue.schema.parse(props)
+
     this.id = fields.id
     this.expected_revision = fields.expected_revision
     this.fiscal_year = fields.fiscal_year

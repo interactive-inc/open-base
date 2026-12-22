@@ -16,7 +16,9 @@ type CheckableResponse = {
  * 成功時は本文を読まないので、呼び出し側の json() と二重読みにならない。
  */
 export async function ensureOk(response: CheckableResponse): Promise<void> {
-  if (response.ok) return
+  if (response.ok) {
+    return
+  }
 
   let detail: string
 

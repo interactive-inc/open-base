@@ -20,7 +20,11 @@ export class RequireSystemCaseAccess {
           at: input.at.getTime(),
         }),
       ).first<string>("snapshot")
-      if (snapshot === null) return new Error("case read snapshot is missing")
+
+      if (snapshot === null) {
+        return new Error("case read snapshot is missing")
+      }
+
       return (now: Date) =>
         toD1Statement(
           this.c.env.DB,

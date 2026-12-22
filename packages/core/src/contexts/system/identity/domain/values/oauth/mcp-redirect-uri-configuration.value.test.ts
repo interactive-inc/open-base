@@ -7,7 +7,9 @@ const restored = McpRedirectUriConfigurationValue.restore({
   callbackPath: "/callback",
 })
 
-if (restored instanceof Error) throw restored
+if (restored instanceof Error) {
+  throw restored
+}
 const configuration = restored
 
 const isAllowedMcpRedirectUri = (value: string) => configuration.isAllowed(value)

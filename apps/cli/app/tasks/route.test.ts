@@ -10,8 +10,11 @@ beforeAll(() => {
   process.env.BASE_CONFIG_DIR = directory
 })
 afterAll(() => {
-  if (originalConfig === undefined) delete process.env.BASE_CONFIG_DIR
-  else process.env.BASE_CONFIG_DIR = originalConfig
+  if (originalConfig === undefined) {
+    delete process.env.BASE_CONFIG_DIR
+  } else {
+    process.env.BASE_CONFIG_DIR = originalConfig
+  }
   rmSync(directory, { recursive: true, force: true })
 })
 const id = "00000000-0000-4000-8000-000000000001"

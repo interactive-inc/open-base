@@ -15,7 +15,9 @@ export const POST = factory.createHandlers(
   zValidator("json", WhistleblowingSubmissionValue.schema),
   async (c) => {
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
-    if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    if (!key.success) {
+      throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    }
     const reporter = anonymousReporter(c)
     const eventsRepository = new WhistleblowingAccessEventRepository(c)
     const reportsRepository = new WhistleblowingReportRepository(c)
@@ -31,7 +33,9 @@ export const POST = factory.createHandlers(
       ...c.req.valid("json"),
       key: key.data,
     })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

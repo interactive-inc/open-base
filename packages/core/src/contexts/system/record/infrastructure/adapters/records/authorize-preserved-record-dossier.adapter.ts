@@ -22,14 +22,21 @@ export class AuthorizePreservedRecordDossierAdapter {
   async authorize(options: OperationOptions, at: Date) {
     const authentication = options.authentication
     const recordAuthorization = new PreservedRecordAuthorizationAdapter(this.c)
+
     const read = await recordAuthorization.authorize({
       action: "export",
       authentication: authentication,
       at: at,
     })
-    if (read instanceof Error) return read
-    if (read === null || !read.permissionKeys.has(SystemFeaturePermission.PROCEDURE_READ.key))
+
+    if (read instanceof Error) {
+      return read
+    }
+
+    if (read === null || !read.permissionKeys.has(SystemFeaturePermission.PROCEDURE_READ.key)) {
       return new PreservedRecordDisclosureDeniedError()
+    }
+
     const human = await new AuthorizeHumanOperation(this.c).execute({
       accountId: authentication.accountId,
       tokenVersion: authentication.tokenVersion,
@@ -37,8 +44,15 @@ export class AuthorizePreservedRecordDossierAdapter {
       permissions: ["system:admin"],
       now: at,
     })
-    if (human instanceof Error) return human
-    if (human === "forbidden") return new PreservedRecordDisclosureDeniedError()
+
+    if (human instanceof Error) {
+      return human
+    }
+
+    if (human === "forbidden") {
+      return new PreservedRecordDisclosureDeniedError()
+    }
+
     const audit = await new AuthorizeSystemAuditDisclosure(this.c).prepare({
       accountId: authentication.accountId,
       tokenVersion: authentication.tokenVersion,
@@ -47,16 +61,25 @@ export class AuthorizePreservedRecordDossierAdapter {
       purpose: options.purpose,
       now: at,
     })
+
     if (audit instanceof Error) {
-      if (audit.kind === "forbidden") return new PreservedRecordDisclosureDeniedError()
+      if (audit.kind === "forbidden") {
+        return new PreservedRecordDisclosureDeniedError()
+      }
+
       return audit
     }
+
     return Object.freeze({
       permissionKeys: read.permissionKeys,
       auditDisclosure: audit,
       assertions: (now: Date) => {
         const assertions = read.assertions(now)
-        if (assertions instanceof Error) return assertions
+
+        if (assertions instanceof Error) {
+          return assertions
+        }
+
         return [
           ...assertions,
           ...human.assertions,

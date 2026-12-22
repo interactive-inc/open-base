@@ -40,8 +40,9 @@ export async function requireWhistleblowingHandler(
   const now = c.var.now()
   const db = c.env.DB
   const requestId = c.var.auditContext.requestId
-  if (!session || !authentication || authentication.accountId !== session.accountId)
+  if (!session || !authentication || authentication.accountId !== session.accountId) {
     throw new HTTPException(403, { message: "human_session_required" })
+  }
   const today = c.var.businessDateOf(now.toISOString())
   const events = new WhistleblowingAccessEventRepository(c)
   const deny = async (
@@ -71,8 +72,12 @@ export async function requireWhistleblowingHandler(
   }
   const authorization = new AuthorizeSystemRead(c)
   const proof = await authorization.execute({ authentication, at: now })
-  if (proof instanceof Error) throw new HTTPException(503, { message: "authorization_unavailable" })
-  if (proof === null) return deny()
+  if (proof instanceof Error) {
+    throw new HTTPException(503, { message: "authorization_unavailable" })
+  }
+  if (proof === null) {
+    return deny()
+  }
   const authoritySnapshot = new CompanyAuthoritySnapshotGuard(c)
   const companyGuard = await authoritySnapshot.execute({
     accountIds: [session.accountId],
@@ -80,8 +85,9 @@ export async function requireWhistleblowingHandler(
   })
   const directory = new OpenCompanyEmployeeDirectory(c)
   const people = await directory.findForAccountIds([session.accountId])
-  if (companyGuard instanceof Error || people instanceof Error)
+  if (companyGuard instanceof Error || people instanceof Error) {
     throw new HTTPException(503, { message: "employment_unavailable" })
+  }
   const employee = people.find((person) => person.accountId === session.accountId)?.employee
   const activeEmployee =
     employee !== undefined &&
@@ -94,20 +100,26 @@ export async function requireWhistleblowingHandler(
     activeEmployee,
     designations: activeEmployee ? await designations.latestFor(employee.id) : [],
   })
-  if (grant instanceof ApplicationError || employee === undefined) return deny()
+  if (grant instanceof ApplicationError || employee === undefined) {
+    return deny()
+  }
   const employeeId = String(employee.id)
   // 通報を指す要求は、担当者がその通報から外されていれば、無い通報と同じく見つからないとし、拒否を残す。
   // 外されたことが読み書きの間に記録されたときは、同じバッチの文が読み書きを取り消す。
   const exclusions = new WhistleblowingExclusionReadAdapter(c)
   if (reportId !== null) {
     const excluded = await exclusions.isExcluded(reportId, employeeId).catch(() => null)
-    if (excluded === null)
+    if (excluded === null) {
       throw new HTTPException(503, { message: "whistleblowing_exclusion_unavailable" })
-    if (excluded) return deny("handler", "whistleblowing_report_not_found")
+    }
+    if (excluded) {
+      return deny("handler", "whistleblowing_report_not_found")
+    }
   }
   const assertions = proof.assertions(now)
-  if (assertions instanceof Error)
+  if (assertions instanceof Error) {
     throw new HTTPException(403, { message: "authorization_changed" })
+  }
   return {
     db,
     ...whistleblowingContents(c),

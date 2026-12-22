@@ -112,7 +112,9 @@ async function setup(features = "counterparty,organization,tax,journal", permiss
     return application.id
   }
   const register = async () => {
-    for (const item of chart) expect((await send("accounts", item)).status).toBe(200)
+    for (const item of chart) {
+      expect((await send("accounts", item)).status).toBe(200)
+    }
   }
   /** 下書きを承認に回し、承認を受けた版を計上する。 */
   const post = async (draft: Json, options: Options = {}) => {
@@ -138,11 +140,12 @@ test("勘定科目は機能と権限を確かめ、番号を重複させず、�
   expect((await reader.call(`${root}/accounts`, undefined, undefined, "tax")).status).toBe(404)
   const { send, read } = await setup()
   const key = crypto.randomUUID()
-  for (let i = 0; i < 2; i++)
+  for (let i = 0; i < 2; i++) {
     expect(await (await send("accounts", receivable, { key })).json()).toEqual({
       id: receivable.id,
       revision: 1,
     })
+  }
   expect((await send("accounts", { ...receivable, name: "Other" }, { key })).status).toBe(409)
   const duplicate = await send("accounts", { ...cash, code: receivable.code })
   expect(duplicate.status).toBe(409)
@@ -158,8 +161,9 @@ test("勘定科目は機能と権限を確かめ、番号を重複させず、�
     { category: "liability" },
     { sub_accounts: [] },
     { expected_revision: 0 },
-  ])
+  ]) {
     expect((await send("accounts", { ...update, ...invalid })).status).toBe(409)
+  }
   expect((await send("accounts", { ...receivable, valid_until: "2019-01-01" })).status).toBe(400)
   const subs = [
     ...receivable.sub_accounts,
@@ -802,8 +806,9 @@ test("仕訳は日付、金額、取引先を範囲で組み合わせて検索�
   const early = sale(1000, { counterparty, entry_date: "2027-06-01" })
   const large = sale(5000, { counterparty, entry_date: "2027-06-15" })
   const anonymous = sale(5000, { entry_date: "2027-06-20" })
-  for (const item of [early, large, anonymous])
+  for (const item of [early, large, anonymous]) {
     expect((await send("entries", item)).status).toBe(200)
+  }
   const stale = await send(
     "entries",
     sale(1000, { counterparty: { ...counterparty, revision: 2 } }),
@@ -857,7 +862,9 @@ test("他のcontextは公開操作で仕訳の下書きを自分のバッチに�
   const draft = sale(3000, { source: { context: "expense", record_id: "EXP-1", revision: 2 } })
   const key = crypto.randomUUID()
   const prepared = await drafts.prepare(draft, key)
-  if (prepared instanceof ApplicationError) throw prepared
+  if (prepared instanceof ApplicationError) {
+    throw prepared
+  }
   expect(prepared).toMatchObject({ id: draft.id, revision: 1 })
   await db.batch([...prepared.statements])
   expect(audits).toEqual(["journal_entry"])

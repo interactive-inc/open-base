@@ -4,9 +4,11 @@ import { InquiryTransitionService } from "@open-base/core/support/inquiry/domain
 const inquiryTransitionService = new InquiryTransitionService()
 
 test("新規と再開からは対応、返事待ち、解決、終了へ進め、終了からは再開だけができる", () => {
-  for (const from of ["new", "reopened"] as const)
-    for (const to of ["in_progress", "waiting_on_customer", "resolved", "closed"] as const)
+  for (const from of ["new", "reopened"] as const) {
+    for (const to of ["in_progress", "waiting_on_customer", "resolved", "closed"] as const) {
       expect(inquiryTransitionService.canTransitionInquiry(from, to)).toBe(true)
+    }
+  }
   expect(inquiryTransitionService.canTransitionInquiry("closed", "reopened")).toBe(true)
   expect(inquiryTransitionService.canTransitionInquiry("closed", "in_progress")).toBe(false)
   expect(inquiryTransitionService.canTransitionInquiry("closed", "closed")).toBe(false)

@@ -21,7 +21,9 @@ function resource(type: ResourceRevisionValue["type"], id: string, attributes: C
     effectiveFrom: asOf,
     effectiveTo: null,
   })
-  if (value instanceof Error) throw value
+  if (value instanceof Error) {
+    throw value
+  }
   return value
 }
 function fixture() {
@@ -100,15 +102,21 @@ test.each(["unavailable", "unexpected", "inactive"])(
       {
         repository: f.repository,
         readActiveAccountIds: async (ids) => {
-          if (kind === "unavailable") return new Error("Account read failed")
-          if (kind === "unexpected") return new Set([...ids, "account:unexpected"])
+          if (kind === "unavailable") {
+            return new Error("Account read failed")
+          }
+          if (kind === "unexpected") {
+            return new Set([...ids, "account:unexpected"])
+          }
           return new Set(ids.filter((id) => id !== "b33d54c7-457c-4d51-9623-9298350e0e56"))
         },
       },
       f.input,
     )
-    if (kind === "inactive")
+    if (kind === "inactive") {
       expect(result).toMatchObject({ kind: "resolved", resolution: { candidates: [] } })
-    else expect(result.kind).toBe("unavailable")
+    } else {
+      expect(result.kind).toBe("unavailable")
+    }
   },
 )

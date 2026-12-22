@@ -75,36 +75,48 @@ export class EmployeeResourceAdoptionBatchEntity {
           (employee.corrections !== undefined &&
             (employee.corrections.length < 1 || employee.corrections.length > 20)),
       )
-    )
+    ) {
       return new CompanyValidationError(
         "一括接続の確認内容が不正です",
         "invalid_employee_resource_adoption_batch",
       )
+    }
 
     const employees: EmployeeResourceAdoptionBatchInput["employees"][number][] = []
+
     for (const employee of input.employees.toSorted((a, b) =>
       a.employeeId.localeCompare(b.employeeId),
     )) {
       const confirmed = { employeeId: employee.employeeId, snapshotDigest: employee.snapshotDigest }
+
       if (employee.corrections === undefined) {
-        if (employee.terminationBoundaryCorrection !== undefined)
+        if (employee.terminationBoundaryCorrection !== undefined) {
           return new CompanyValidationError(
             "終了境界の補正には確認した公開訂正版が必要です",
             "invalid_employee_resource_adoption_batch",
           )
+        }
+
         employees.push(Object.freeze(confirmed))
+
         continue
       }
+
       const corrections: ResourceRevisionInput[] = []
+
       for (const resource of employee.corrections) {
         const correction = ResourceRevisionValue.create(resource)
-        if (correction instanceof Error)
+
+        if (correction instanceof Error) {
           return new CompanyValidationError(
             "訂正内容が不正です",
             "invalid_employee_resource_adoption_batch",
           )
+        }
+
         corrections.push(correction.toProps())
       }
+
       const termination =
         employee.terminationBoundaryCorrection === undefined
           ? {}
@@ -113,10 +125,12 @@ export class EmployeeResourceAdoptionBatchEntity {
                 ...employee.terminationBoundaryCorrection,
               }),
             }
+
       employees.push(
         Object.freeze({ ...confirmed, ...termination, corrections: Object.freeze(corrections) }),
       )
     }
+
     return new EmployeeResourceAdoptionBatchEntity(
       Object.freeze({
         ...input,
@@ -134,11 +148,13 @@ export class EmployeeResourceAdoptionBatchEntity {
     commandId: string,
   ): EmployeeResourceAdoptionConfirmation | Error {
     const employee = this.employees.find((entry) => entry.employeeId === snapshot.value.employee.id)
-    if (employee === undefined)
+
+    if (employee === undefined) {
       return new CompanyValidationError(
         "確認対象に含まれない従業員です",
         "invalid_employee_resource_adoption_batch",
       )
+    }
 
     if (employee.corrections !== undefined) {
       const corrected = EmployeeResourceAdoptionCorrectionValue.create(snapshot, {
@@ -155,9 +171,14 @@ export class EmployeeResourceAdoptionBatchEntity {
         corrections: employee.corrections,
         terminationBoundaryCorrection: employee.terminationBoundaryCorrection,
       })
-      if (corrected instanceof Error) return corrected
+
+      if (corrected instanceof Error) {
+        return corrected
+      }
+
       return corrected
     }
+
     const command = EmployeeResourceAdoptionEntity.create({
       commandId,
       ...employee,
@@ -179,9 +200,17 @@ export class EmployeeResourceAdoptionBatchEntity {
         attributes: resource.attributes,
       })),
     })
-    if (command instanceof Error) return command
+
+    if (command instanceof Error) {
+      return command
+    }
+
     const error = command.validate(snapshot)
-    if (error !== null) return error
+
+    if (error !== null) {
+      return error
+    }
+
     return {
       command,
       termination: null,

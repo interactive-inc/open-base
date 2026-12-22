@@ -17,8 +17,9 @@ export function licenseContract(
     disabledDefaultApps: c.env.DISABLED_DEFAULT_APPS,
   })
 
-  if (disabled.includes("contract") || !actor.permissionKeys.has("contract:read"))
+  if (disabled.includes("contract") || !actor.permissionKeys.has("contract:read")) {
     throw new HTTPException(403, { message: "contract_reference_forbidden" })
+  }
   return [
     contract.execute({
       contract: reference,

@@ -217,16 +217,29 @@ describe("existing employee resource adoption", () => {
     const f = await createEmployeeAdoptionFixture()
     const input = await f.input()
     const resources = input.resources.map((r) => ({ ...r, attributes: { ...r.attributes } }))
-    if (fault === "name") resources[1]!.attributes.officialName = "Wrong"
-    if (fault === "email") resources[1]!.attributes.email = null
-    if (fault === "code") resources[2]!.attributes.employeeCode = "WRONG"
-    if (fault === "type")
-      for (const r of resources.filter((r) => r.type === "employment"))
+    if (fault === "name") {
+      resources[1]!.attributes.officialName = "Wrong"
+    }
+    if (fault === "email") {
+      resources[1]!.attributes.email = null
+    }
+    if (fault === "code") {
+      resources[2]!.attributes.employeeCode = "WRONG"
+    }
+    if (fault === "type") {
+      for (const r of resources.filter((r) => r.type === "employment")) {
         r.attributes.employmentType = "FULL_TIME"
-    if (fault === "owner")
+      }
+    }
+    if (fault === "owner") {
       resources[4]!.attributes.employeeId = "1953cffc-119b-42c7-bbab-82c56499e4ac"
-    if (fault === "person-gap") resources[0]!.effectiveFrom = "2021-01-01"
-    if (fault === "employee-gap") resources[2]!.effectiveFrom = "2021-01-01"
+    }
+    if (fault === "person-gap") {
+      resources[0]!.effectiveFrom = "2021-01-01"
+    }
+    if (fault === "employee-gap") {
+      resources[2]!.effectiveFrom = "2021-01-01"
+    }
     const selected = resources.filter(
       (r) =>
         !(fault === "missing-contract" && r.type === "employment") &&
@@ -337,7 +350,9 @@ describe("existing employee resource adoption", () => {
     const snapshot = await new EmployeeResourceAdoptionSnapshotAdapter(
       createContext(f.database),
     ).find(adoptionEmployeeId)
-    if (snapshot === null || snapshot instanceof Error) throw new Error("missing snapshot")
+    if (snapshot === null || snapshot instanceof Error) {
+      throw new Error("missing snapshot")
+    }
     expect(
       snapshot.value.employmentPeriods.some(
         (r) => r.employeeId === "1953cffc-119b-42c7-bbab-82c56499e4ac",
@@ -380,7 +395,9 @@ describe("existing employee resource adoption", () => {
     ).toMatchObject({ replayed: false })
     const input = await f.input()
     const contract = f.resources.find((resource) => resource.type === "employment")
-    if (contract === undefined) throw new Error("missing contract")
+    if (contract === undefined) {
+      throw new Error("missing contract")
+    }
     const resources = [
       ...input.resources,
       {

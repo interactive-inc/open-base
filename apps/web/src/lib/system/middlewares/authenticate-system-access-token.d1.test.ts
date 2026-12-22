@@ -44,7 +44,9 @@ describe("authenticateSystemAccessToken", () => {
       sessionTtlMilliseconds: 604_800_000,
     })
     expect(applications).not.toBeInstanceOf(Error)
-    if (applications instanceof Error) return
+    if (applications instanceof Error) {
+      return
+    }
     const issuance = requireIssuedSystemSession(
       await applications.issue.execute({
         accountId,

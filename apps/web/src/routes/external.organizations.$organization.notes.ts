@@ -54,9 +54,12 @@ export const POST = factory.createHandlers(
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
-    if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    if (command.organization_id !== c.req.valid("param").organization)
+    if (!key.success) {
+      throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    }
+    if (command.organization_id !== c.req.valid("param").organization) {
       throw new HTTPException(400, { message: "organization_mismatch" })
+    }
     const actor = await c.var.requireEmployedActor(
       "organization:note:write",
       "organization:read",
@@ -73,7 +76,9 @@ export const POST = factory.createHandlers(
       notesRepository,
     })
     const result = await recordOrganizationNote.execute({ ...command, key: key.data })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

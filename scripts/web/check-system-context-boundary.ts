@@ -71,8 +71,9 @@ function isModuleSpecifierLiteral(node: ts.Node): boolean {
 
 function vocabularySourceOf(node: ts.Node): string | null {
   // coreのpackage名は製品の識別子を含み得るため、core内と同じ `@/...` の形で語彙を調べる。
-  if (isModuleSpecifierLiteral(node) && ts.isStringLiteralLike(node))
+  if (isModuleSpecifierLiteral(node) && ts.isStringLiteralLike(node)) {
     return toCoreSourceSpecifier(node.text)
+  }
   return ts.isIdentifier(node) ||
     ts.isPrivateIdentifier(node) ||
     ts.isStringLiteralLike(node) ||
@@ -113,11 +114,13 @@ export function inspectSystemCapabilityRootEntries(
 function inspectSystemCapabilityLayout(): SystemBoundaryViolation[] {
   const violations: SystemBoundaryViolation[] = []
 
-  for (const SYSTEM_CONTEXT_ROOT of systemRoots)
+  for (const SYSTEM_CONTEXT_ROOT of systemRoots) {
     for (const layer of SYSTEM_CAPABILITY_LAYERS) {
       const layerRoot = resolve(SYSTEM_CONTEXT_ROOT, layer)
 
-      if (!existsSync(layerRoot)) continue
+      if (!existsSync(layerRoot)) {
+        continue
+      }
 
       violations.push(
         ...inspectSystemCapabilityRootEntries(
@@ -129,6 +132,7 @@ function inspectSystemCapabilityLayout(): SystemBoundaryViolation[] {
         ),
       )
     }
+  }
 
   return violations
 }
@@ -213,9 +217,12 @@ async function inspectSystemPath(
       if (
         path === resolve(SOURCE_ROOT, "routes") &&
         (!file.startsWith("system.") || composed.has(file.replace(/\.ts$/, "")))
-      )
+      ) {
         continue
-      if (file.startsWith("test/") || file.endsWith(".test-support.ts")) continue
+      }
+      if (file.startsWith("test/") || file.endsWith(".test-support.ts")) {
+        continue
+      }
       if (!/\.(?:test|spec)\.tsx?$/.test(file)) {
         files.push(resolve(path, file))
       }

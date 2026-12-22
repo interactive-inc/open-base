@@ -37,9 +37,11 @@ export class SystemSessionMaterialService {
   async hashRawToken(rawToken: string): Promise<SessionTokenHash | Error> {
     try {
       const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(rawToken))
+
       const hex = Array.from(new Uint8Array(digest), (byte) =>
         byte.toString(16).padStart(2, "0"),
       ).join("")
+
       const parsed = zSessionTokenHash.safeParse(hex)
 
       return parsed.success ? parsed.data : new Error("failed to hash System Session token")

@@ -49,13 +49,17 @@ function change(
     responsibilities: [],
     ...overrides,
   })
-  if (!(restored instanceof OrganizationWorkforceChangeEntity)) throw restored
+  if (!(restored instanceof OrganizationWorkforceChangeEntity)) {
+    throw restored
+  }
   return restored
 }
 
 function organization() {
   const restored = OrganizationStructureValue.restore({ revision: 0, asOf, units: [] })
-  if (!(restored instanceof OrganizationStructureValue)) throw restored
+  if (!(restored instanceof OrganizationStructureValue)) {
+    throw restored
+  }
   return restored
 }
 
@@ -64,7 +68,9 @@ describe("applyOrganizationWorkforceChange", () => {
     const result = new OrganizationWorkforceChangeService().apply(change(), organization(), [])
 
     expect(result).not.toBeInstanceOf(OrganizationChangeValidationError)
-    if (result instanceof OrganizationChangeValidationError) return
+    if (result instanceof OrganizationChangeValidationError) {
+      return
+    }
     expect(result.organization.revision).toBe(1)
     expect(result.organization.units).toHaveLength(1)
     expect(result.schedules).toEqual([])

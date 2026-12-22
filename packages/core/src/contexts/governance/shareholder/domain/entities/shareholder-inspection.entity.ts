@@ -66,28 +66,44 @@ export class ShareholderInspectionEntity {
     context: ShareholderInspectionContext,
   ): ShareholderInspectionEntity | ApplicationError {
     const next = new ShareholderInspectionValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("shareholder_inspection_revision_conflict")
+    }
+
     if (previous) {
-      if (previous.status !== "received") return new ConflictError("shareholder_inspection_closed")
+      if (previous.status !== "received") {
+        return new ConflictError("shareholder_inspection_closed")
+      }
+
       if (
         JSON.stringify(previous.requester) !== JSON.stringify(next.requester) ||
         JSON.stringify(previous.kinds) !== JSON.stringify(next.kinds) ||
         previous.stated_reason !== next.stated_reason ||
         previous.received_on !== next.received_on
-      )
+      ) {
         return new ConflictError("shareholder_inspection_content_fixed")
+      }
     }
-    if (next.received_on > context.today)
+
+    if (next.received_on > context.today) {
       return new ConflictError("shareholder_inspection_received_in_future")
-    if (next.responded_on !== null) {
-      if (next.responded_on < next.received_on)
-        return new ConflictError("shareholder_inspection_responded_before_received")
-      if (next.responded_on > context.today)
-        return new ConflictError("shareholder_inspection_responded_in_future")
     }
-    if (next.status === "refused" && !context.decidedByHuman)
+
+    if (next.responded_on !== null) {
+      if (next.responded_on < next.received_on) {
+        return new ConflictError("shareholder_inspection_responded_before_received")
+      }
+
+      if (next.responded_on > context.today) {
+        return new ConflictError("shareholder_inspection_responded_in_future")
+      }
+    }
+
+    if (next.status === "refused" && !context.decidedByHuman) {
       return new ForbiddenError("shareholder_human_decision_required")
+    }
+
     return new ShareholderInspectionEntity({
       id: next.id,
       baseRevision: next.expected_revision,

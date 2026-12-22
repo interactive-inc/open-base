@@ -64,7 +64,9 @@ function fake() {
   }> = {
     findReplay: async (keySha256) => stored.get(keySha256) ?? null,
     submit: async (input) => {
-      if (stored.has(input.keySha256)) return new ConflictError("idempotency_conflict")
+      if (stored.has(input.keySha256)) {
+        return new ConflictError("idempotency_conflict")
+      }
       submitted.push(input)
       stored.set(input.keySha256, {
         reportId: input.id,
@@ -107,7 +109,9 @@ test("受け付けは確認の番号を返し、番号のハッシュと暗号�
     ...submissionOf(),
     key,
   })
-  if (receipt instanceof ApplicationError) throw receipt
+  if (receipt instanceof ApplicationError) {
+    throw receipt
+  }
   expect(receipt).toEqual({
     received_on: today,
     follow_up_code: expect.stringMatching(/^([0-9A-Z]{4}-){7}[0-9A-Z]{4}$/u),
@@ -146,8 +150,12 @@ test("応答が届かなかった再送には同じ番号を返し、内容が�
     ...dependencies,
     random: fixedRandom(2),
   }).execute({ ...submissionOf(), key })
-  if (first instanceof ApplicationError) throw first
-  if (again instanceof ApplicationError) throw again
+  if (first instanceof ApplicationError) {
+    throw first
+  }
+  if (again instanceof ApplicationError) {
+    throw again
+  }
   expect(again).toEqual({ ...first, replayed: true })
   expect(submitted).toHaveLength(1)
   expect(
@@ -170,7 +178,9 @@ test("同じ冪等キーの同時の受け付けは先に残った方の番号�
     ...submissionOf(),
     key,
   })
-  if (winner instanceof ApplicationError) throw winner
+  if (winner instanceof ApplicationError) {
+    throw winner
+  }
   let first = true
   const racing = {
     ...context,

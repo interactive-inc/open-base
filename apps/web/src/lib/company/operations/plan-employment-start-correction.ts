@@ -31,7 +31,9 @@ export async function planEmploymentStartCorrection(
     employmentId: input.employmentId,
     throughRevision: input.expectedRevision,
   })
-  if (history === null || history instanceof Error) return history
+  if (history === null || history instanceof Error) {
+    return history
+  }
   const employment = CompanyEmploymentStartCorrectionValue.create({
     history: history.resources,
     correctsRevision: input.correctsRevision,
@@ -39,10 +41,14 @@ export async function planEmploymentStartCorrection(
     commandId: input.commandId,
     recordedAt: input.recordedAt,
   })
-  if (employment instanceof Error) return employment
+  if (employment instanceof Error) {
+    return employment
+  }
 
   const employeeId = history.resources[0]?.attributes["employeeId"]
-  if (typeof employeeId !== "string") return new CompanyResourceValidationError("invalid_resource")
+  if (typeof employeeId !== "string") {
+    return new CompanyResourceValidationError("invalid_resource")
+  }
   const employeeHistory = await readCompanyStartCorrectionHistory({
     database: input.database,
     organizationId: input.organizationId,
@@ -50,10 +56,16 @@ export async function planEmploymentStartCorrection(
     resourceId: employeeId,
     throughRevision: input.expectedRevision,
   })
-  if (employeeHistory === null) return new CompanyResourceValidationError("invalid_resource")
-  if (employeeHistory instanceof Error) return employeeHistory
+  if (employeeHistory === null) {
+    return new CompanyResourceValidationError("invalid_resource")
+  }
+  if (employeeHistory instanceof Error) {
+    return employeeHistory
+  }
   const personId = employeeHistory.resources[0]?.attributes["personId"]
-  if (typeof personId !== "string") return new CompanyResourceValidationError("invalid_resource")
+  if (typeof personId !== "string") {
+    return new CompanyResourceValidationError("invalid_resource")
+  }
   const personHistory = await readCompanyStartCorrectionHistory({
     database: input.database,
     organizationId: input.organizationId,
@@ -61,19 +73,27 @@ export async function planEmploymentStartCorrection(
     resourceId: personId,
     throughRevision: input.expectedRevision,
   })
-  if (personHistory === null) return new CompanyResourceValidationError("invalid_resource")
-  if (personHistory instanceof Error) return personHistory
+  if (personHistory === null) {
+    return new CompanyResourceValidationError("invalid_resource")
+  }
+  if (personHistory instanceof Error) {
+    return personHistory
+  }
 
   const person = CompanyWorkforceIdentityStartCorrectionValue.create(
     personHistory.resources,
     input.startsOn,
   )
-  if (person instanceof Error) return person
+  if (person instanceof Error) {
+    return person
+  }
   const employee = CompanyWorkforceIdentityStartCorrectionValue.create(
     employeeHistory.resources,
     input.startsOn,
   )
-  if (employee instanceof Error) return employee
+  if (employee instanceof Error) {
+    return employee
+  }
   return {
     resources: [...person.resources, ...employee.resources, ...employment.resources],
     corrections: [...person.corrections, ...employee.corrections, ...employment.corrections],

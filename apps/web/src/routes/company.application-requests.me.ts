@@ -17,7 +17,9 @@ import { toApplicationStatus } from "@/api/http/application-requests/lib/to-appl
 // @authorization owner - 本人のリソースに限定する
 export const GET = factory.createHandlers(verifyBearer, async (c) => {
   const session = c.var.session
-  if (session === null) throw new UnauthorizedError()
+  if (session === null) {
+    throw new UnauthorizedError()
+  }
   const limit = toBoundedInt({
     raw: c.req.query("limit"),
     fallback: DEFAULT_LIST_LIMIT,
@@ -47,10 +49,14 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
     offset,
     at: new Date(c.env.NOW ?? Date.now()),
   })
-  if (result instanceof Error) throw new InternalError("failed to list applications")
+  if (result instanceof Error) {
+    throw new InternalError("failed to list applications")
+  }
   const data = result.proposals.map((proposal) => {
     const payload = parseSystemApplicationBody(proposal)
-    if (payload instanceof Error) throw new InternalError("invalid application payload")
+    if (payload instanceof Error) {
+      throw new InternalError("invalid application payload")
+    }
     return {
       id: proposal.number,
       template_id: proposal.procedureNumber,

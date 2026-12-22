@@ -24,11 +24,15 @@ export async function listSystemAccountInvitations(
          WHERE accepted_by_account_id IS NULL
          ORDER BY created_at DESC LIMIT ${limit}`,
     ).all<SystemAccountInvitationStorageRow>()
-    if (!rows.success) return new Error("System account invitation list failed")
+    if (!rows.success) {
+      return new Error("System account invitation list failed")
+    }
     const records: SystemAccountInvitationRecord[] = []
     for (const row of rows.results) {
       const record = toSystemAccountInvitationRecord(row)
-      if (record instanceof Error) return record
+      if (record instanceof Error) {
+        return record
+      }
       records.push(record)
     }
     return records

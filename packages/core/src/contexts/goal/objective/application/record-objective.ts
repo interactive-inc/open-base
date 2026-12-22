@@ -59,48 +59,70 @@ export class RecordObjective {
       ...omitKeys(props, ["viewer", "today", "key"]),
       visibility: props.visibility ?? { organization: false, viewer_ids: [] },
     }
+
     const loaded = await this.deps.objectivesRepository.load(command.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
+
     if (replay) {
       const stored = omitKeys(replay.snapshot, ["created_by", "status"])
+
       return sameJson(stored, command)
         ? { id: stored.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
+
     const viewer = props.viewer
     const objective = ObjectiveEntity.change(latest, command, { employeeId: viewer.employeeId })
-    if (objective instanceof ApplicationError) return objective
+
+    if (objective instanceof ApplicationError) {
+      return objective
+    }
+
     if (
       objective.checksOrganization &&
       !(await this.deps.units.isActiveOn(command.organization_id, props.today))
-    )
+    ) {
       return new ConflictError("objective_organization_unavailable")
+    }
+
     if (
       objective.checksOwner &&
       !(await this.deps.employees.allActiveOn([command.owner_id], props.today))
-    )
+    ) {
       return new ConflictError("objective_owner_unavailable")
+    }
+
     if (
       objective.addedViewers.length > 0 &&
       !(await this.deps.employees.allActiveOn(objective.addedViewers, props.today))
-    )
+    ) {
       return new ConflictError("objective_viewer_unavailable")
+    }
+
     const references: WriteEffect[] = []
+
     if (objective.checksParent && command.parent) {
       const chain = await this.deps.objectivesRepository.ancestors(command.parent.id)
       const parent = chain[0]
+
       if (
         !parent ||
         parent.revision !== command.parent.revision ||
         parent.snapshot.status !== "active" ||
         !objectiveVisibilityService.canViewObjective(parent.snapshot, viewer)
-      )
+      ) {
         return new ConflictError("objective_parent_unavailable")
-      if (chain.some((step) => step.snapshot.id === command.id))
+      }
+
+      if (chain.some((step) => step.snapshot.id === command.id)) {
         return new ConflictError("objective_parent_cycle")
-      if (chain.length >= objectiveFieldsRules.MAX_OBJECTIVE_DEPTH)
+      }
+
+      if (chain.length >= objectiveFieldsRules.MAX_OBJECTIVE_DEPTH) {
         return new ConflictError("objective_hierarchy_too_deep")
+      }
+
       references.push(
         this.deps.objectivesRepository.requireVisible(command.parent, viewer),
         this.deps.objectivesRepository.requireUnchanged(
@@ -108,6 +130,7 @@ export class RecordObjective {
         ),
       )
     }
+
     return this.deps.objectivesRepository.save(objective, props.key, references)
   }
 }

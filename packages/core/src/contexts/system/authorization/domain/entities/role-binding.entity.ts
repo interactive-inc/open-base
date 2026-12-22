@@ -41,10 +41,12 @@ export class RoleBindingEntity {
     this.id = props.id
     this.accountId = props.accountId
     this.roleId = props.roleId
+
     this.resource =
       props.resource === null
         ? null
         : Object.freeze({ type: props.resource.type, id: props.resource.id })
+
     this.#createdAtEpochMilliseconds = props.createdAt.getTime()
     this.#revokedAtEpochMilliseconds = props.revokedAt?.getTime() ?? null
     Object.freeze(this)
@@ -53,7 +55,10 @@ export class RoleBindingEntity {
   static create(input: unknown): RoleBindingEntity | InvalidRoleBindingError {
     const parsed = propsSchema.safeParse(input)
 
-    if (!parsed.success) return new InvalidRoleBindingError("invalid_shape", parsed.error)
+    if (!parsed.success) {
+      return new InvalidRoleBindingError("invalid_shape", parsed.error)
+    }
+
     if (
       parsed.data.revokedAt !== null &&
       parsed.data.revokedAt.getTime() < parsed.data.createdAt.getTime()
@@ -86,15 +91,23 @@ export class RoleBindingEntity {
   }
 
   appliesTo(resource: RoleBindingResource | null): boolean {
-    if (this.resource === null) return true
-    if (resource === null) return false
+    if (this.resource === null) {
+      return true
+    }
+
+    if (resource === null) {
+      return false
+    }
 
     return this.resource.type === resource.type && this.resource.id === resource.id
   }
 
   revoke(at: Date): RoleBindingEntity | InvalidRoleBindingError {
     if (this.#revokedAtEpochMilliseconds !== null) {
-      if (!Number.isFinite(at.getTime())) return new InvalidRoleBindingError("invalid_shape")
+      if (!Number.isFinite(at.getTime())) {
+        return new InvalidRoleBindingError("invalid_shape")
+      }
+
       if (at.getTime() < this.#revokedAtEpochMilliseconds) {
         return new InvalidRoleBindingError("transition_before_last_update")
       }

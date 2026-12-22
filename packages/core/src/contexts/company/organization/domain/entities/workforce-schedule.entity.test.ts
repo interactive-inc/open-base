@@ -76,7 +76,9 @@ describe("WorkforceScheduleEntity", () => {
   test("連続した雇用状態・配属・責任をイミュータブルなscheduleへ復元する", () => {
     const schedule = WorkforceScheduleEntity.restore(fixture())
     expect(schedule).toBeInstanceOf(WorkforceScheduleEntity)
-    if (!(schedule instanceof WorkforceScheduleEntity)) return
+    if (!(schedule instanceof WorkforceScheduleEntity)) {
+      return
+    }
 
     expect(schedule.isActiveAt(CalendarDateValue.restore("2026-06-01"))).toBe(true)
     expect(schedule.findEmployment(schedule.employments[0]!.employmentId)).toEqual(
@@ -133,7 +135,9 @@ describe("WorkforceScheduleEntity", () => {
   test("基準日時点の状態をEntity自身が解決する", () => {
     const schedule = WorkforceScheduleEntity.restore(fixture())
     expect(schedule).toBeInstanceOf(WorkforceScheduleEntity)
-    if (!(schedule instanceof WorkforceScheduleEntity)) return
+    if (!(schedule instanceof WorkforceScheduleEntity)) {
+      return
+    }
 
     expect(schedule.resolveStateAt(CalendarDateValue.restore("2026-06-01"))).toEqual(
       expect.objectContaining({

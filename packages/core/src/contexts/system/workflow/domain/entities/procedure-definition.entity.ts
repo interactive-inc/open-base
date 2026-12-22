@@ -67,9 +67,17 @@ export class ProcedureDefinitionEntity {
     createdAt: Date
   }): ProcedureDefinitionEntity | InvalidSystemProposalError {
     const inputSchema = CanonicalSystemJsonValue.create(input.inputSchema)
-    if (inputSchema instanceof InvalidSystemProposalError) return inputSchema
+
+    if (inputSchema instanceof InvalidSystemProposalError) {
+      return inputSchema
+    }
+
     const decisionPolicy = CanonicalSystemJsonValue.create(input.decisionPolicy)
-    if (decisionPolicy instanceof InvalidSystemProposalError) return decisionPolicy
+
+    if (decisionPolicy instanceof InvalidSystemProposalError) {
+      return decisionPolicy
+    }
+
     const parsed = propsSchema.safeParse({
       key: input.key,
       revision: input.revision,
@@ -83,7 +91,10 @@ export class ProcedureDefinitionEntity {
       createdAt: input.createdAt,
     })
 
-    if (!parsed.success) return new InvalidSystemProposalError("invalid_shape")
+    if (!parsed.success) {
+      return new InvalidSystemProposalError("invalid_shape")
+    }
+
     if (!Number.isFinite(parsed.data.createdAt.getTime())) {
       return new InvalidSystemProposalError("invalid_chronology")
     }

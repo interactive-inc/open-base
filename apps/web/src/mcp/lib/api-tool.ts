@@ -47,10 +47,14 @@ export function registerApiTool<Shape extends z.ZodRawShape>(
     request: (args: z.output<z.ZodObject<Shape>>) => ApiCall
   },
 ) {
-  if ("output_path" in spec.input && !clients.getStore()?.download) return
+  if ("output_path" in spec.input && !clients.getStore()?.download) {
+    return
+  }
   const handler = async (args: z.output<z.ZodObject<Shape>>) => {
     const { path, outputPath, ...options } = spec.request(args)
-    if (outputPath !== undefined) return jsonResult(await apiDownload(path, outputPath, options))
+    if (outputPath !== undefined) {
+      return jsonResult(await apiDownload(path, outputPath, options))
+    }
     return jsonResult(await apiRequest(path, options))
   }
   server.registerTool(

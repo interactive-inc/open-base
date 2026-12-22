@@ -33,15 +33,19 @@ export class EmployeeResourceAdoptionTerminationValue {
   ): EmployeeResourceAdoptionTerminationValue | CompanyValidationError {
     const contract = source.employments.find((row) => row.id === input.employmentId)
     const periods = source.employmentPeriods.filter((row) => row.periodId === input.employmentId)
+
     const statuses = source.statusPeriods.filter(
       (row) => row.employmentPeriodId === input.employmentId,
     )
+
     const terminationDate =
       contract === undefined || contract.terminationDate === null
         ? null
         : CalendarDateValue.create(contract.terminationDate)
+
     const period = periods[0]
     const status = statuses[0]
+
     if (
       source.bindings.length !== 0 ||
       (source.lifecycleRevision !== 0 && source.lifecycleRevision !== 1) ||
@@ -76,13 +80,16 @@ export class EmployeeResourceAdoptionTerminationValue {
           resource.effectiveFrom === contract.hireDate &&
           resource.effectiveTo === input.endsOn,
       )
-    )
+    ) {
       return new CompanyValidationError(
         "退職期間の補正根拠が一致しません",
         "invalid_employee_termination_boundary_correction",
       )
+    }
+
     const employment = Object.freeze({ ...period, revision: 2, endsOn: input.endsOn })
     const correctedStatus = Object.freeze({ ...status, revision: 2, endsOn: input.endsOn })
+
     return new EmployeeResourceAdoptionTerminationValue(
       Object.freeze({
         source: Object.freeze({

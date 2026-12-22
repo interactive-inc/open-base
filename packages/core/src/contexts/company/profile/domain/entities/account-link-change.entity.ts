@@ -39,6 +39,7 @@ export class AccountLinkChangeEntity {
     change: Omit<CompanyChangeInput, "actorAccountId">,
   ) {
     const organizationId = change.resources[0]?.organizationId ?? ""
+
     if (
       !actor.canAccessOrganization(organizationId) ||
       !actor.hasCapability("company:write") ||
@@ -51,12 +52,15 @@ export class AccountLinkChangeEntity {
       ...change,
       actorAccountId: actor.accountId,
     })
+
     if (command instanceof CompanyResourceValidationError) {
       return command
     }
 
-    if (!command.matches(action, resourceTypes))
+    if (!command.matches(action, resourceTypes)) {
       return new CompanyResourceValidationError("invalid_change")
+    }
+
     return new AccountLinkChangeEntity({ entry: command })
   }
 }

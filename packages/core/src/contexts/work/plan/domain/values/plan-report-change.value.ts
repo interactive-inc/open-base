@@ -25,6 +25,7 @@ export class PlanReportChangeValue {
 
   constructor(props: Props) {
     const value = PlanReportChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.phase_id = value.phase_id

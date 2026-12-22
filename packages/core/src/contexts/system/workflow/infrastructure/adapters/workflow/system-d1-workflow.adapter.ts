@@ -48,6 +48,7 @@ export class SystemD1WorkflowAdapter {
       const results = await database.batch<{ number: number }>(
         this.prepareStartStatements(options, input),
       )
+
       const number = results.at(-1)?.results.at(0)?.number
 
       return number ?? new Error("system proposal number is missing")
@@ -109,6 +110,7 @@ export class SystemD1WorkflowAdapter {
     input: Parameters<SystemWorkflowWriter["cancel"]>[0],
   ): Promise<true | Error> {
     const database = this.c.env.DB
+
     try {
       const current = await toD1Statement(
         database,
@@ -122,10 +124,14 @@ export class SystemD1WorkflowAdapter {
          ORDER BY proposal.version DESC
          LIMIT 1`,
       ).first<{ id: string; status: string }>()
-      if (current === null)
+
+      if (current === null) {
         return new NotFoundError("application not found", "application_not_found")
-      if (current.status !== "pending")
+      }
+
+      if (current.status !== "pending") {
         return new ConflictError("application is already decided", "not_pending")
+      }
 
       await database.batch([
         ...(options.cancelGuards ?? []),
@@ -155,6 +161,7 @@ export class SystemD1WorkflowAdapter {
 
   async reassign(input: Parameters<SystemWorkflowWriter["reassign"]>[0]): Promise<true | Error> {
     const database = this.c.env.DB
+
     try {
       await database.batch([
         toD1Statement(
@@ -188,7 +195,10 @@ export class SystemD1WorkflowAdapter {
     input: Parameters<SystemWorkflowWriter["start"]>[0],
   ): ReadonlyArray<D1PreparedStatement> {
     const proposal = input.proposal
-    if (proposal.version === 1) return []
+
+    if (proposal.version === 1) {
+      return []
+    }
 
     return [
       toD1Statement(
@@ -237,7 +247,10 @@ export class SystemD1WorkflowAdapter {
     input: Parameters<SystemWorkflowWriter["start"]>[0],
   ): ReadonlyArray<D1PreparedStatement> {
     const proposal = input.proposal
-    if (proposal.version > 1) return []
+
+    if (proposal.version > 1) {
+      return []
+    }
 
     return [
       toD1Statement(
@@ -419,10 +432,13 @@ export class SystemD1WorkflowAdapter {
   private prepareNextTaskStatements(
     input: SystemWorkflowDecisionPersistence,
   ): ReadonlyArray<D1PreparedStatement> {
-    if (input.nextTask === null) return []
+    if (input.nextTask === null) {
+      return []
+    }
 
     const previous = input.attestation
     const task = input.nextTask
+
     const conditionalTaskInsert = toD1Statement(
       this.c.env.DB,
       sql`INSERT INTO system_decision_tasks
@@ -435,6 +451,7 @@ export class SystemD1WorkflowAdapter {
            WHERE case_id = ${task.task.caseId} AND task_key = ${previous.taskKey} AND round = ${previous.round} AND outcome = 'approved'
          )`,
     )
+
     const exclusions = task.exclusions.map((exclusion) =>
       toD1Statement(
         this.c.env.DB,
@@ -447,6 +464,7 @@ export class SystemD1WorkflowAdapter {
            )`,
       ),
     )
+
     const candidates = task.candidates.map((candidate) =>
       toD1Statement(
         this.c.env.DB,
@@ -465,6 +483,7 @@ export class SystemD1WorkflowAdapter {
            AND EXISTS (SELECT 1 FROM system_principals WHERE account_id = ${candidate.accountId} AND kind = 'human' AND created_at <= ${candidate.resolvedAt.getTime()})`,
       ),
     )
+
     const invariant = toD1Statement(
       this.c.env.DB,
       sql`SELECT CASE

@@ -41,6 +41,7 @@ export class SystemAccountProvisioningAdapter {
         sql`SELECT 1 AS found FROM system_identity_profiles
          WHERE lower(email) = lower(${email}) LIMIT 1`,
       ).first<number>("found")
+
       return row !== null
     } catch (cause) {
       return cause instanceof Error ? cause : new Error("failed to check registered email")
@@ -73,6 +74,7 @@ export class SystemAccountProvisioningAdapter {
          LEFT JOIN system_identity_profiles AS identity_profile
            ON identity_profile.identity_id = identity.id`,
       ).first<{ email: string | null; has_expected_role: number }>()
+
       return { email: row?.email ?? null, hasExpectedRole: row?.has_expected_role === 1 }
     } catch (cause) {
       return cause instanceof Error ? cause : new Error("failed to read account registration")
@@ -84,14 +86,24 @@ export class SystemAccountProvisioningAdapter {
     role: IamRoleEntity,
     now: Date,
   ): Promise<boolean | Error> {
-    if (role.resourceType !== null) return false
+    if (role.resourceType !== null) {
+      return false
+    }
+
     const authorization = await new SystemD1AuthorizationAdapter(this.c).resolveForAccount({
       accountId: actorAccountId,
       resource: null,
       at: now,
     })
-    if (authorization instanceof Error) return authorization
-    if (authorization === null) return false
+
+    if (authorization instanceof Error) {
+      return authorization
+    }
+
+    if (authorization === null) {
+      return false
+    }
+
     return (
       authorization.permissionKeys.has("system:admin") ||
       (authorization.permissionKeys.has("iam:write") &&
@@ -116,26 +128,35 @@ export class SystemAccountProvisioningAdapter {
   ): PreparedSystemAccountProvisioning | Error {
     const accountId = zAccountId.safeParse(this.c.var.uuid())
     const identityId = zIdentityId.safeParse(this.c.var.uuid())
+
     const subject = identitySubjectSchema.safeParse(
       input.provider === "passkey" ? accountId.data : input.subject,
     )
+
     const passwordHash = input.provider === "passkey" ? null : input.passwordHash
+
     if (!accountId.success || !identityId.success || !subject.success) {
       return new Error("invalid System provisioning identity")
     }
+
     if (
       !Number.isSafeInteger(input.now.getTime()) ||
       (input.provider === "password") !== (passwordHash !== null)
     ) {
       return new Error("invalid System provisioning input")
     }
+
     const afterJson = StableSystemAuditJsonValue.create({
       identity_id: identityId.data,
       identity_provider: input.provider,
       role_id: input.roleId,
       status: "active",
     })
-    if (afterJson instanceof Error) return afterJson
+
+    if (afterJson instanceof Error) {
+      return afterJson
+    }
+
     const auditEvent = createAuditEvent(this.c.var.uuid(), {
       actorAccountId: input.actorAccountId,
       action: SYSTEM_AUDIT_ACTIONS.systemAccountProvisioned,
@@ -149,13 +170,18 @@ export class SystemAccountProvisioningAdapter {
       metadataJson: null,
       occurredAt: input.now,
     })
-    if (auditEvent instanceof Error) return auditEvent
+
+    if (auditEvent instanceof Error) {
+      return auditEvent
+    }
 
     const database = this.c.env.DB
+
     const accountStatement = toD1Statement(
       database,
       accountChanges.registerAccount({ accountId: accountId.data, at: input.now.getTime() }),
     )
+
     const identityStatements = [
       toD1Statement(
         database,

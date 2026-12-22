@@ -40,8 +40,11 @@ export class TargetSnapshotRepository {
     const conditions = [
       TargetScopeSql.visible(sql`json_extract(current.snapshot_json, '$.target_id')`, employeeId),
     ]
-    if (query.target_id !== undefined)
+
+    if (query.target_id !== undefined) {
       conditions.push(sql`json_extract(current.snapshot_json, '$.target_id') = ${query.target_id}`)
+    }
+
     return this.c.var.revisions.read<TargetSnapshotRecord>(
       {
         ...storage,
@@ -62,6 +65,7 @@ export class TargetSnapshotRepository {
         compare: "first",
       })
     ).replay
+
     return replay ? parse(replay) : null
   }
 
@@ -78,6 +82,7 @@ export class TargetSnapshotRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     return (result?.results ?? []).map(parse)
   }
 

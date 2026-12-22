@@ -42,8 +42,13 @@ export class WhistleblowingReporterMessageRepository {
   ): Promise<z.infer<typeof contentSchema> | Error> {
     const stored = JSON.parse(contentJson) as { sealed?: unknown }
     const opened = await contents.open(stored.sealed, bindingOf(reportId, sequence))
-    if (opened instanceof Error) return opened
+
+    if (opened instanceof Error) {
+      return opened
+    }
+
     const parsed = contentSchema.safeParse(opened)
+
     return parsed.success ? parsed.data : new Error("whistleblowing_reporter_message_invalid")
   }
 
@@ -53,6 +58,7 @@ export class WhistleblowingReporterMessageRepository {
       this.c.env.DB,
       sql`SELECT coalesce(max(sequence), 0) + 1 AS next FROM ${messages} WHERE report_id = ${reportId}`,
     ).first<{ next: number }>()
+
     return row?.next ?? 1
   }
 
@@ -79,10 +85,13 @@ export class WhistleblowingReporterMessageRepository {
       { message: input.content.message, personnel_action_ids: input.content.personnel_action_ids },
       bindingOf(input.reportId, input.sequence),
     )
-    if (sealed instanceof Error)
+
+    if (sealed instanceof Error) {
       return new UnavailableError("whistleblowing_content_unavailable", undefined, {
         cause: sealed,
       })
+    }
+
     try {
       await this.c.env.DB.batch([
         input.purge,
@@ -100,17 +109,25 @@ export class WhistleblowingReporterMessageRepository {
         ),
         ...input.effects,
       ])
+
       return null
     } catch (error) {
-      if (!(error instanceof Error)) throw error
-      if (/UNIQUE constraint failed: whistleblowing_request_keys/i.test(error.message))
+      if (!(error instanceof Error)) {
+        throw error
+      }
+
+      if (/UNIQUE constraint failed: whistleblowing_request_keys/i.test(error.message)) {
         return new ConflictError("idempotency_conflict", undefined, { cause: error })
+      }
+
       if (
         /catalog_revision_conflict|UNIQUE constraint failed: whistleblowing_reporter_messages/i.test(
           error.message,
         )
-      )
+      ) {
         return new ConflictError("message_conflict", undefined, { cause: error })
+      }
+
       throw error
     }
   }

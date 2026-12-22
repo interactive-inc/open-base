@@ -41,8 +41,12 @@ export default factory.createHandlers(
     const flags = c.req.valid("json")
     const resource = c.req.param("resource")
     const operation = c.req.param("operation")
-    if (flags.help || !resource) return c.text(help)
-    if (resource !== "definitions" && resource !== "runs") throw new UsageError(help)
+    if (flags.help || !resource) {
+      return c.text(help)
+    }
+    if (resource !== "definitions" && resource !== "runs") {
+      throw new UsageError(help)
+    }
     const path = `/work/routines/${resource}`
     const {
       data,
@@ -110,8 +114,13 @@ export default factory.createHandlers(
       )
     }
     if (resource === "runs" && operation === "delete") {
-      if (id === undefined || reporter_account_id === undefined || Object.keys(flags).length !== 2)
+      if (
+        id === undefined ||
+        reporter_account_id === undefined ||
+        Object.keys(flags).length !== 2
+      ) {
         throw new UsageError(help)
+      }
       return c.text(
         JSON.stringify(
           await api(`${path}/${encodeURIComponent(id)}`, {

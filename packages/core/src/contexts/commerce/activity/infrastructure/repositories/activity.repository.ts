@@ -36,6 +36,7 @@ export class ActivityRepository {
   load(id: string, revision: number) {
     return this.c.var.revisions.snapshot(activityCatalogRevisions, { id, revision }, (value) => {
       const row = revisionSchema.parse(value)
+
       return ActivityEntity.restore({
         id: row.id,
         expectedRevision: row.expected_revision,
@@ -61,6 +62,7 @@ export class ActivityRepository {
       status: entity.status,
       ...(entity.reason === undefined ? {} : { reason: entity.reason }),
     }
+
     return this.c.var.revisions.save(storage, {
       command,
       key,

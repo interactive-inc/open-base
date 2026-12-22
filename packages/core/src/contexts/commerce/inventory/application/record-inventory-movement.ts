@@ -105,12 +105,19 @@ export class RecordInventoryMovement {
     const loaded = await this.deps.inventoryMovementRepository.load(props.id, props.key)
     const replay = loaded.replay
     const existing = loaded.existing
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
-    if (existing) return new ConflictError("inventory_movement_exists")
+    }
+
+    if (existing) {
+      return new ConflictError("inventory_movement_exists")
+    }
+
     const projected = inventoryLedgerRules.entriesOf(props, "")
+
     const pairs = [
       ...new Map(
         projected.map((entry) => [
@@ -119,17 +126,21 @@ export class RecordInventoryMovement {
         ]),
       ).values(),
     ]
+
     const locationIds = [...new Set(projected.map((entry) => entry.location_id))]
+
     const results = await Promise.all([
       this.deps.inventoryItemRepository.readVersions(projected.map((entry) => entry.item_id)),
       this.deps.inventoryLocationRepository.readVersions(locationIds),
       this.deps.inventoryStocktakeRepository.readAtLocations(locationIds),
       this.deps.inventoryEntryAdapter.readEntries({ pairs }),
     ])
+
     const items = results[0]
     const locations = results[1]
     const stocktakes = results[2]
     const entries = results[3]
+
     const movement = InventoryMovementEntity.record(omitKeys(props, ["key"]), {
       today: this.deps.today,
       items,
@@ -137,7 +148,11 @@ export class RecordInventoryMovement {
       stocktakes,
       entries,
     })
-    if (movement instanceof ApplicationError) return movement
+
+    if (movement instanceof ApplicationError) {
+      return movement
+    }
+
     return this.deps.inventoryMovementRepository.save(movement, props.key, [
       ...(this.deps.references ?? []),
       this.deps.inventoryEntryAdapter.requireCount({ pairs }, entries.length),

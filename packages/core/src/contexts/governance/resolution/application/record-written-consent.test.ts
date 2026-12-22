@@ -22,7 +22,9 @@ const entity = WrittenResolutionEntity.change(null, command, {
   articles: { revision: 1, board_written_resolution: true },
   consents: [],
 })
-if (entity instanceof ApplicationError) throw entity
+if (entity instanceof ApplicationError) {
+  throw entity
+}
 const proposals = {
   readLatest: async () => ({
     revision: 1,

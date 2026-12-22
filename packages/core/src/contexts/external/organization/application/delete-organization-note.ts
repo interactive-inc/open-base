@@ -26,9 +26,15 @@ export class DeleteOrganizationNote {
       new RevisionToDelete({ id: props.id, expected_revision: props.expected_revision }),
       props.organizationId,
     )
-    if (!(result instanceof ApplicationError)) return result
-    if (result.code === "catalog_record_unavailable")
+
+    if (!(result instanceof ApplicationError)) {
+      return result
+    }
+
+    if (result.code === "catalog_record_unavailable") {
       return new NotFoundError("organization_note_not_found", undefined, { cause: result })
+    }
+
     return new ConflictError("organization_note_revision_conflict", undefined, { cause: result })
   }
 }

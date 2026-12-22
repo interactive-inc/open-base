@@ -31,7 +31,9 @@ test("Company 版の競合と組織不在で他 context の batch 書込を戻�
       organizationId,
       expectedRevision,
     })
-    if (statement instanceof Error) throw statement
+    if (statement instanceof Error) {
+      throw statement
+    }
     return statement
   }
   const name = () =>

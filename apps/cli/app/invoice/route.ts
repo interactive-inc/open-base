@@ -55,27 +55,33 @@ export default factory.createHandlers(
     const second = c.req.param("operation")
     const names = Object.keys(query)
     const print = (value: unknown) => c.text(JSON.stringify(value, null, 2))
-    if (showHelp || first === undefined) return c.text(help)
+    if (showHelp || first === undefined) {
+      return c.text(help)
+    }
     if (first === "receivables") {
       if (
         second === undefined &&
         !data &&
         !key &&
         names.every((name) => receivables.includes(name))
-      )
+      ) {
         return print(await api("/accounting/invoices/receivables", { query }))
+      }
       throw new UsageError(help)
     }
     // `base invoice list` は請求書を、`base invoice payment list` は入金を扱う。
     const payment = first === "payment"
-    if (!payment && second !== undefined) throw new UsageError(help)
+    if (!payment && second !== undefined) {
+      throw new UsageError(help)
+    }
     const target = payment ? resources.payment : resources.invoice
     const operation = payment ? second : first
     const filters: readonly string[] = target.filters
     const listed = names.every((name) => filters.includes(name))
-    if (operation === "list" && !data && !key && listed)
+    if (operation === "list" && !data && !key && listed) {
       return print(await api(target.path, { query }))
-    if (operation === "save" && data && key && names.length === 0)
+    }
+    if (operation === "save" && data && key && names.length === 0) {
       return print(
         await api(target.path, {
           method: "POST",
@@ -83,6 +89,7 @@ export default factory.createHandlers(
           idempotencyKey: key,
         }),
       )
+    }
     throw new UsageError(help)
   },
 )

@@ -40,15 +40,23 @@ export class SystemOperationReceiptRepository {
           FROM system_operation_receipts WHERE operation_key = ${key.operationKey} AND scope_key = ${key.scopeKey} AND command_id = ${key.commandId}`,
         ),
       ])
+
       const result = results.at(-1)
+
       if (
         result === undefined ||
         results.length !== assertions.length + 1 ||
         results.some((entry) => !entry.success)
-      )
+      ) {
         return new Error("operation receipt is unavailable")
+      }
+
       const row = result.results[0] as Row | undefined
-      if (row === undefined) return null
+
+      if (row === undefined) {
+        return null
+      }
+
       const receipt = await SystemOperationReceiptEntity.create({
         operationKey: row.operation_key,
         scopeKey: row.scope_key,
@@ -59,9 +67,15 @@ export class SystemOperationReceiptRepository {
         recordedAt: row.recorded_at,
         result: JSON.parse(row.result_json),
       })
-      if (receipt instanceof Error) return receipt
-      if (receipt.resultDigest !== row.result_digest)
+
+      if (receipt instanceof Error) {
+        return receipt
+      }
+
+      if (receipt.resultDigest !== row.result_digest) {
         return new Error("operation result digest does not match")
+      }
+
       return receipt
     } catch (cause) {
       return new Error("failed to read operation receipt", { cause })
@@ -70,6 +84,7 @@ export class SystemOperationReceiptRepository {
 
   prepare(receipt: SystemOperationReceiptEntity): D1PreparedStatement {
     const props = receipt
+
     return toD1Statement(
       this.c.env.DB,
       sql`INSERT INTO system_operation_receipts

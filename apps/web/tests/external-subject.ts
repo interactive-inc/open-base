@@ -45,6 +45,8 @@ export async function withOrganizationSubject<T extends { id: string }>(
     .prepare("SELECT 1 FROM organization_revisions WHERE record_id=? LIMIT 1")
     .bind(party.id)
     .first()
-  if (known === null) await recordExternalOrganization(db, accountId, party.id)
+  if (known === null) {
+    await recordExternalOrganization(db, accountId, party.id)
+  }
   return { ...party, subject: { type: "organization" as const, id: party.id } }
 }

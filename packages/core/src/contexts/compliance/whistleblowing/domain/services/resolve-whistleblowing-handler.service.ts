@@ -32,12 +32,18 @@ export class ResolveWhistleblowingHandlerService {
   resolveWhistleblowingHandler(
     requester: WhistleblowingRequester,
   ): WhistleblowingHandlerGrant | ForbiddenError {
-    if (!requester.human || requester.machine || !requester.activeEmployee)
+    if (!requester.human || requester.machine || !requester.activeEmployee) {
       return new ForbiddenError("whistleblowing_handler_required")
+    }
+
     const effective = requester.designations.filter((designation) =>
       WhistleblowingDesignationEntity.isEffective(designation),
     )
-    if (effective.length === 0) return new ForbiddenError("whistleblowing_handler_required")
+
+    if (effective.length === 0) {
+      return new ForbiddenError("whistleblowing_handler_required")
+    }
+
     return {
       kinds: new Set(effective.flatMap((designation) => designation.kinds)),
       designationIds: effective.map((designation) => designation.id),

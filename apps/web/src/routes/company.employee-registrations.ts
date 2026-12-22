@@ -49,8 +49,12 @@ export const POST = factory.createHandlers(
       managerEmployeeCode: body.manager_employee_code ?? null,
     })
     const action = await resolvePersonnelActionInput(context, wire, body.expected_company_revision)
-    if (action instanceof CompanyOperationError) throw toCompanyHttpException(action)
-    if (action.kind !== "hire") throw new BadRequestError("hire action is required")
+    if (action instanceof CompanyOperationError) {
+      throw toCompanyHttpException(action)
+    }
+    if (action.kind !== "hire") {
+      throw new BadRequestError("hire action is required")
+    }
     const now = context.var.now()
     const registerEmployee = RegisterEmployee.create(context, now)
     const result = await registerEmployee.execute({
@@ -63,7 +67,9 @@ export const POST = factory.createHandlers(
       idempotencyKey,
       now,
     })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return context.json(
       {
         code: result.code,

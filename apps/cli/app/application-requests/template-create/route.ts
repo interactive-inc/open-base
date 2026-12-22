@@ -7,7 +7,9 @@ import { UsageError } from "@/lib/errors"
 export const help = `base application-requests template-create --code <c> --name <n> --category <cat> [--description <d>] [--schema <json>] [--approvers <r,r>]`
 
 function parseApprovers(value: string | undefined): string[] {
-  if (value === undefined) return []
+  if (value === undefined) {
+    return []
+  }
 
   return value
     .split(",")
@@ -31,7 +33,9 @@ export default factory.createHandlers(
   async (c) => {
     const query = c.req.valid("json")
 
-    if (query.help) return c.text(help)
+    if (query.help) {
+      return c.text(help)
+    }
 
     if (!query.code || !query.name || !query.category) {
       throw new UsageError("--code と --name と --category が必要です")

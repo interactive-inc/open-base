@@ -35,8 +35,12 @@ export class ResponseRepository {
     )
   }
   save(entity: ResponseEntity, key: string, references: readonly D1PreparedStatement[]) {
-    if (entity.employeeId !== this.c.var.revisions.employeeId) throw new Error("invalid_employee")
+    if (entity.employeeId !== this.c.var.revisions.employeeId) {
+      throw new Error("invalid_employee")
+    }
+
     const form = surveyCatalogRevisions
+
     const guard = toD1Statement(
       this.c.env.DB,
       sql`SELECT CASE WHEN EXISTS(
@@ -47,6 +51,7 @@ export class ResponseRepository {
       AND EXISTS(SELECT 1 FROM json_each(form.snapshot_json,'$.command.participants') p WHERE p.value=${this.c.var.revisions.employeeId})
     ) THEN 1 ELSE json_extract('', '$') END AS ok`,
     )
+
     const command = {
       id: entity.id,
       expected_revision: entity.baseRevision,
@@ -63,6 +68,7 @@ export class ResponseRepository {
       survey_id: entity.surveyId,
       status: entity.status,
     }
+
     return this.c.var.revisions.save(storage, {
       command,
       key,

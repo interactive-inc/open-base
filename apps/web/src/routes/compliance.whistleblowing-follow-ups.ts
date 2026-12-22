@@ -18,8 +18,9 @@ export const POST = factory.createHandlers(
   async (c) => {
     const header = c.req.header("idempotency-key")
     const key = header === undefined ? null : z.uuid().lowercase().safeParse(header)
-    if (key !== null && !key.success)
+    if (key !== null && !key.success) {
       throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    }
     const reporter = anonymousReporter(c)
     const eventsRepository = new WhistleblowingAccessEventRepository(c)
     const reportsRepository = new WhistleblowingReportRepository(c)
@@ -38,7 +39,9 @@ export const POST = factory.createHandlers(
       ...c.req.valid("json"),
       key: key?.data ?? null,
     })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

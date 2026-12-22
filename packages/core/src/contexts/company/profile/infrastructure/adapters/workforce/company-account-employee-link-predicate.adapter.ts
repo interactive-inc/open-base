@@ -22,7 +22,11 @@ export class CompanyAccountEmployeeLinkPredicateAdapter {
             now: date.now.toISOString(),
             timeZone: date.timeZone,
           })
-    if (asOf instanceof Error) throw asOf
+
+    if (asOf instanceof Error) {
+      throw asOf
+    }
+
     return sql`EXISTS (SELECT 1 FROM company_account_employee_resource_bindings effective_link
       JOIN company_resource_revisions link_revision
         ON link_revision.organization_id = effective_link.organization_id

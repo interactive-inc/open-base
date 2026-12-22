@@ -25,7 +25,9 @@ describe("CanonicalSystemJsonValue", () => {
     expect(serialized).toBe(
       '{"__proto__":{"requested":"root"},"constructor":"constructor","hasOwnProperty":"hasOwnProperty","nested":{"__proto__":{"requested":"child"}},"prototype":"prototype","toString":"toString","value":1}',
     )
-    if (typeof serialized !== "string") return
+    if (typeof serialized !== "string") {
+      return
+    }
     const normalized = JSON.parse(serialized)
     expect(Object.hasOwn(normalized, "__proto__")).toBe(true)
     expect(Object.hasOwn(normalized.nested, "__proto__")).toBe(true)
@@ -43,8 +45,12 @@ describe("CanonicalSystemJsonValue", () => {
 
     expect(left).toBeInstanceOf(CanonicalSystemJsonValue)
     expect(right).toBeInstanceOf(CanonicalSystemJsonValue)
-    if (!(left instanceof CanonicalSystemJsonValue) || !(right instanceof CanonicalSystemJsonValue))
+    if (
+      !(left instanceof CanonicalSystemJsonValue) ||
+      !(right instanceof CanonicalSystemJsonValue)
+    ) {
       return
+    }
     expect(left.toString()).not.toBe(right.toString())
     expect(left.equals(right)).toBe(false)
   })
@@ -76,6 +82,8 @@ describe("CanonicalSystemJsonValue", () => {
     const result = serializeCanonicalSystemJson({ value: "x".repeat(1_000_000) })
 
     expect(result).toBeInstanceOf(InvalidSystemProposalError)
-    if (result instanceof InvalidSystemProposalError) expect(result.code).toBe("payload_too_large")
+    if (result instanceof InvalidSystemProposalError) {
+      expect(result.code).toBe("payload_too_large")
+    }
   })
 })

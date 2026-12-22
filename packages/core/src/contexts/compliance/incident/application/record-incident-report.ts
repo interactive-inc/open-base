@@ -43,17 +43,28 @@ export class RecordIncidentReport {
     const loaded = await this.deps.reportsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const existing = loaded.existing
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key", "now", "decidedByHuman"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
-    if (existing) return new ConflictError("incident_report_exists")
+    }
+
+    if (existing) {
+      return new ConflictError("incident_report_exists")
+    }
+
     const state = await this.deps.incidentsRepository.readState(props.incident_id)
-    if (!state) return new NotFoundError("incident_not_found")
+
+    if (!state) {
+      return new NotFoundError("incident_not_found")
+    }
+
     const correction =
       props.corrects_id === null
         ? { corrected: null, alreadyCorrected: false }
         : await this.deps.reportsRepository.readCorrected(props.corrects_id)
+
     const report = IncidentReportEntity.append(omitKeys(props, ["key", "now", "decidedByHuman"]), {
       now: props.now,
       decidedByHuman: props.decidedByHuman,
@@ -61,7 +72,11 @@ export class RecordIncidentReport {
       discoveredAt: state.incident.discovered_at,
       ...correction,
     })
-    if (report instanceof ApplicationError) return report
+
+    if (report instanceof ApplicationError) {
+      return report
+    }
+
     return this.deps.reportsRepository.save(report, props.key, [
       this.deps.incidentsRepository.requireRevision(props.incident_id, state.revision),
     ])

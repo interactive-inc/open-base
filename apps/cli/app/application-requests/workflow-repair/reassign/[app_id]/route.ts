@@ -94,7 +94,9 @@ function parseCandidateEmployeeIds(raw: string): string[] | null {
   const seen = new Set<string>()
 
   for (const value of values) {
-    if (value.length > 255 || /^[A-Za-z0-9:_-]+$/.test(value) === false) return null
+    if (value.length > 255 || /^[A-Za-z0-9:_-]+$/.test(value) === false) {
+      return null
+    }
     const candidate = value
 
     if (seen.has(candidate) === false) {

@@ -19,6 +19,7 @@ export class RequireCurrentOfferings {
       revision: item.offering_revision,
       name: item.offering_name,
     }))
+
     return batchGuard(
       this.c.env.DB,
       sql`NOT EXISTS (

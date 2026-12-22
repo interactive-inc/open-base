@@ -83,22 +83,41 @@ export class ChangeWhistleblowingReport {
 
   async execute(props: Props) {
     const replay = await this.deps.reportsRepository.load(props.id, props.key, this.deps.access)
-    if (replay instanceof ApplicationError) return replay
-    if (replay)
+
+    if (replay instanceof ApplicationError) {
+      return replay
+    }
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key", "context"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
     const state = await this.deps.reportsRepository.readState(props.id, this.deps.access)
-    if (state instanceof ApplicationError) return state
-    if (!state) return new NotFoundError("whistleblowing_report_not_found")
-    if (state.revision !== props.expected_revision)
+
+    if (state instanceof ApplicationError) {
+      return state
+    }
+
+    if (!state) {
+      return new NotFoundError("whistleblowing_report_not_found")
+    }
+
+    if (state.revision !== props.expected_revision) {
       return new ConflictError("catalog_write_conflict")
+    }
+
     const revision = WhistleblowingReportRevisionEntity.change(
       state.status,
       omitKeys(props, ["key", "context"]),
       props.context,
     )
-    if (revision instanceof ApplicationError) return revision
+
+    if (revision instanceof ApplicationError) {
+      return revision
+    }
+
     return this.deps.reportsRepository.save(
       revision,
       props.key,

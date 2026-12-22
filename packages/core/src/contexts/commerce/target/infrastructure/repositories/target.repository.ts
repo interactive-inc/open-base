@@ -55,19 +55,28 @@ export class TargetRepository {
    */
   list(query: TargetQuery, employeeId: string) {
     const conditions: SQL[] = [TargetScopeSql.visible(sql`current.record_id`, employeeId)]
-    if (query.scope !== undefined)
+
+    if (query.scope !== undefined) {
       conditions.push(sql`json_extract(current.snapshot_json, '$.scope.kind') = ${query.scope}`)
-    if (query.organization_id !== undefined)
+    }
+
+    if (query.organization_id !== undefined) {
       conditions.push(
         sql`json_extract(current.snapshot_json, '$.scope.organization_id') = ${query.organization_id}`,
       )
-    if (query.employee_id !== undefined)
+    }
+
+    if (query.employee_id !== undefined) {
       conditions.push(
         sql`json_extract(current.snapshot_json, '$.scope.employee_id') = ${query.employee_id}`,
       )
-    if (query.active_on !== undefined)
+    }
+
+    if (query.active_on !== undefined) {
       conditions.push(sql`json_extract(current.snapshot_json, '$.starts_on') <= ${query.active_on}
         AND json_extract(current.snapshot_json, '$.ends_on') >= ${query.active_on}`)
+    }
+
     return this.c.var.revisions.read<TargetRecord>(
       {
         ...storage,
@@ -85,8 +94,10 @@ export class TargetRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { record: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -105,7 +116,9 @@ export class TargetRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = result?.results[0]
+
     return row ? { revision: row.revision, record: parse(row) } : null
   }
 

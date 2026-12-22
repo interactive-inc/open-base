@@ -121,7 +121,9 @@ function nextTask(
   const finalCandidate = DecisionTaskCandidateEntity.create(
     candidate("97d4c99b-22e3-4895-a7c9-255873cd66da", at),
   )
-  if (finalCandidate instanceof InvalidSystemWorkflowError) throw finalCandidate
+  if (finalCandidate instanceof InvalidSystemWorkflowError) {
+    throw finalCandidate
+  }
   const task = DecisionTaskEntity.create({
     caseId,
     key: "final-review",
@@ -133,7 +135,9 @@ function nextTask(
     openedAt: at,
     dueAt: null,
   })
-  if (task instanceof InvalidSystemWorkflowError) throw task
+  if (task instanceof InvalidSystemWorkflowError) {
+    throw task
+  }
 
   return {
     task,
@@ -182,37 +186,43 @@ describe("System workflow application", () => {
               excludedAccountIds: [],
             },
           })
-          if (started instanceof Error) throw started
-          if (phase === "represented")
+          if (started instanceof Error) {
+            throw started
+          }
+          if (phase === "represented") {
             await execSql(
               fixture.database,
               `INSERT INTO system_delegations
           (id, delegator_account_id, delegate_account_id, starts_at, ends_at, created_at)
           VALUES ('45957f75-2fc1-4f5d-8b9f-c17706538f58', 'e8bd8dd1-e8a4-4bea-8588-11cca10715ea', 'af28da7a-a120-4992-a8e2-992c936d18f1', 100, 300, 100)`,
             )
+          }
           const accountId =
             phase === "candidate"
               ? "af28da7a-a120-4992-a8e2-992c936d18f1"
               : "e8bd8dd1-e8a4-4bea-8588-11cca10715ea"
-          if (kind === "missing")
+          if (kind === "missing") {
             await fixture.database
               .prepare("DELETE FROM system_principals WHERE account_id = ?1")
               .bind(accountId)
               .run()
-          if (kind === "machine")
+          }
+          if (kind === "machine") {
             await fixture.database
               .prepare(
                 "UPDATE system_principals SET kind = 'agent', revision = revision + 1 WHERE account_id = ?1",
               )
               .bind(accountId)
               .run()
-          if (kind === "future")
+          }
+          if (kind === "future") {
             await fixture.database
               .prepare(
                 "UPDATE system_principals SET created_at = 220, updated_at = 220, revision = revision + 1 WHERE account_id = ?1",
               )
               .bind(accountId)
               .run()
+          }
           const operation =
             phase === "candidate"
               ? fixture.database
@@ -236,10 +246,13 @@ describe("System workflow application", () => {
             () => null,
             (cause: unknown) => cause,
           )
-          if (kind === "valid") expect(result).toBeNull()
-          else {
+          if (kind === "valid") {
+            expect(result).toBeNull()
+          } else {
             expect(result).toBeInstanceOf(Error)
-            if (!(result instanceof Error)) throw new Error("expected human decision rejection")
+            if (!(result instanceof Error)) {
+              throw new Error("expected human decision rejection")
+            }
             expect(result.message).toContain(
               phase === "candidate"
                 ? "system_decision_candidate_requires_human"
@@ -279,7 +292,9 @@ describe("System workflow application", () => {
         excludedAccountIds: [],
       },
     })
-    if (started instanceof Error) throw started
+    if (started instanceof Error) {
+      throw started
+    }
     await fixture.database
       .prepare(`INSERT INTO system_delegations
         (id, delegator_account_id, delegate_account_id, scope_context, scope_kind, scope_id, scope_version,
@@ -304,12 +319,16 @@ describe("System workflow application", () => {
     const validator = new RevalidateSystemExecutionAttestations(createContext(fixture.database))
     const input = { caseId: started.workflowCase.id, executedAt: new Date(300) }
     const before = await validator.prepare(input)
-    if (before instanceof Error) throw before
+    if (before instanceof Error) {
+      throw before
+    }
     expect(before.attestations).toHaveLength(1)
     expect(before.tasks[0]?.outcome).toBe("approved")
     await fixture.database.batch([before.guard])
     const expired = await validator.prepare({ ...input, executedAt: new Date(500) })
-    if (expired instanceof Error) throw expired
+    if (expired instanceof Error) {
+      throw expired
+    }
     expect(expired.attestations).toHaveLength(0)
     if (change === "delegation") {
       await execSql(
@@ -342,13 +361,14 @@ describe("System workflow application", () => {
         .prepare("DELETE FROM system_principals WHERE account_id = ?1")
         .bind(account)
         .run()
-      if (change === "recreated_actor")
+      if (change === "recreated_actor") {
         await execSql(
           fixture.database,
           `INSERT INTO system_principals
           (id, account_id, kind, name, connector_id, revision, created_at, updated_at)
           VALUES ('977d0e0a-4fa8-47ef-b5fe-b25f42a55c5a', 'af28da7a-a120-4992-a8e2-992c936d18f1', 'human', 'Replacement', NULL, 1, 250, 250)`,
         )
+      }
     }
     const conflict = await fixture.database.batch([before.guard]).then(
       () => null,
@@ -356,7 +376,9 @@ describe("System workflow application", () => {
     )
     expect(conflict).toBeInstanceOf(Error)
     const after = await validator.prepare(input)
-    if (after instanceof Error) throw after
+    if (after instanceof Error) {
+      throw after
+    }
     expect(after.attestations).toHaveLength(0)
   })
 
@@ -376,7 +398,9 @@ describe("System workflow application", () => {
               : "UPDATE system_principals SET kind = 'agent', revision = revision + 1 WHERE account_id = 'e8bd8dd1-e8a4-4bea-8588-11cca10715ea'",
         )
         .run()
-    if (phase === "candidate") await machine()
+    if (phase === "candidate") {
+      await machine()
+    }
     const at = new Date(200)
     const started = await new StartSystemProcedure(createContext(fixture.database), {
       writer: fixture.writer,
@@ -407,7 +431,9 @@ describe("System workflow application", () => {
       ).toBe(0)
       return
     }
-    if (started instanceof Error) throw started
+    if (started instanceof Error) {
+      throw started
+    }
     await machine()
     expect(
       await new ApproveSystemTask(createContext(fixture.database), {
@@ -457,22 +483,27 @@ describe("System workflow application", () => {
           excludedAccountIds: [],
         },
       })
-      if (started instanceof Error) throw started
-      if (kind === "missing")
+      if (started instanceof Error) {
+        throw started
+      }
+      if (kind === "missing") {
         await execSql(
           fixture.database,
           "DELETE FROM system_principals WHERE account_id = '97d4c99b-22e3-4895-a7c9-255873cd66da'",
         )
-      if (kind === "machine")
+      }
+      if (kind === "machine") {
         await execSql(
           fixture.database,
           "UPDATE system_principals SET kind = 'agent', revision = revision + 1 WHERE account_id = '97d4c99b-22e3-4895-a7c9-255873cd66da'",
         )
-      if (kind === "future")
+      }
+      if (kind === "future") {
         await execSql(
           fixture.database,
           "UPDATE system_principals SET created_at = 220, updated_at = 220, revision = revision + 1 WHERE account_id = '97d4c99b-22e3-4895-a7c9-255873cd66da'",
         )
+      }
       const result = await new ApproveSystemTask(createContext(fixture.database), {
         writer: fixture.writer,
       }).execute({
@@ -527,7 +558,9 @@ describe("System workflow application", () => {
         excludedAccountIds: [],
       },
     })
-    if (started instanceof Error) throw started
+    if (started instanceof Error) {
+      throw started
+    }
     const guardedWriter = new SystemD1WorkflowAdapter(createContext(fixture.database)).withGuards({
       decisionGuards: [fixture.database.prepare("SELECT json_extract('', '$')")],
     })
@@ -594,7 +627,9 @@ describe("System workflow application", () => {
         excludedAccountIds: [zAccountId.parse("af28da7a-a120-4992-a8e2-992c936d18f1")],
       },
     })
-    if (started instanceof Error) throw started
+    if (started instanceof Error) {
+      throw started
+    }
     await execSql(
       fixture.database,
       `INSERT INTO system_delegations
@@ -645,7 +680,9 @@ describe("System workflow application", () => {
       writer: fixture.writer,
     }).execute(command)
     expect(rejected).toBeInstanceOf(Error)
-    if (!(rejected instanceof Error)) throw new Error("expected excluded delegate rejection")
+    if (!(rejected instanceof Error)) {
+      throw new Error("expected excluded delegate rejection")
+    }
     expect(rejected.message).toContain("invalid human attestation")
     expect(
       await fixture.database
@@ -695,7 +732,9 @@ describe("System workflow application", () => {
     })
 
     expect(started).not.toBeInstanceOf(Error)
-    if (started instanceof Error) return
+    if (started instanceof Error) {
+      return
+    }
     expect(started.number).toBe(1)
     expect(started.proposal.id).toBe(proposalId)
     expect(started.workflowCase.id).toBe(systemCaseId)
@@ -812,13 +851,17 @@ describe("System workflow application", () => {
           excludedAccountIds: [],
         },
       })
-      if (started instanceof Error) throw started
+      if (started instanceof Error) {
+        throw started
+      }
       const next = hasNextTask
         ? nextTask(started.workflowCase.id, started.proposal.digest, new Date(230))
         : null
       for (const [index, voter] of order.entries()) {
         const accountId = accountIds[voter]
-        if (accountId === undefined) throw new Error("candidate missing")
+        if (accountId === undefined) {
+          throw new Error("candidate missing")
+        }
         const service =
           voter === 2
             ? new RejectSystemTask(createContext(fixture.database), { writer: fixture.writer })
@@ -842,17 +885,23 @@ describe("System workflow application", () => {
         const tasks = await new SystemD1ProposalAdapter(createContext(fixture.database)).listTasks(
           started.workflowCase.id,
         )
-        if (tasks instanceof Error) throw tasks
+        if (tasks instanceof Error) {
+          throw tasks
+        }
         expect(tasks).toHaveLength(index === 2 && hasNextTask ? 2 : 1)
       }
       const attestations = await new SystemD1ProposalAdapter(
         createContext(fixture.database),
       ).listAttestations(started.workflowCase.id)
-      if (attestations instanceof Error) throw attestations
+      if (attestations instanceof Error) {
+        throw attestations
+      }
       expect(attestations.filter((item) => item.action === "reject")).toHaveLength(1)
       if (next !== null) {
         const accountId = next.task.candidateAccountIds[0]
-        if (accountId === undefined) throw new Error("final candidate missing")
+        if (accountId === undefined) {
+          throw new Error("final candidate missing")
+        }
         expect(
           await new ApproveSystemTask(createContext(fixture.database), {
             writer: fixture.writer,
@@ -913,10 +962,14 @@ describe("System workflow application", () => {
           excludedAccountIds: [],
         },
       })
-      if (started instanceof Error) throw started
+      if (started instanceof Error) {
+        throw started
+      }
       for (const [index, action] of actions.entries()) {
         const accountId = accountIds[index]
-        if (accountId === undefined) throw new Error("candidate missing")
+        if (accountId === undefined) {
+          throw new Error("candidate missing")
+        }
         const service =
           action === "return"
             ? new ReturnSystemTask(createContext(fixture.database), { writer: fixture.writer })
@@ -940,7 +993,9 @@ describe("System workflow application", () => {
         const tasks = await new SystemD1ProposalAdapter(createContext(fixture.database)).listTasks(
           started.workflowCase.id,
         )
-        if (tasks instanceof Error) throw tasks
+        if (tasks instanceof Error) {
+          throw tasks
+        }
         expect(tasks).toHaveLength(1)
       }
     },
@@ -1001,7 +1056,9 @@ describe("System workflow application", () => {
         excludedAccountIds: [],
       },
     })
-    if (first instanceof Error) throw first
+    if (first instanceof Error) {
+      throw first
+    }
 
     const second = await start.execute({
       seriesId: first.proposal.seriesId,
@@ -1021,7 +1078,9 @@ describe("System workflow application", () => {
         excludedAccountIds: [],
       },
     })
-    if (second instanceof Error) throw second
+    if (second instanceof Error) {
+      throw second
+    }
 
     expect(second.number).toBe(first.number)
     await fixture.database
@@ -1086,7 +1145,9 @@ describe("System workflow application", () => {
         excludedAccountIds: [],
       },
     })
-    if (started instanceof Error) throw started
+    if (started instanceof Error) {
+      throw started
+    }
 
     expect(
       await new CancelSystemProcedure(createContext(fixture.database), {
@@ -1150,7 +1211,9 @@ describe("System workflow application", () => {
         excludedAccountIds: [],
       },
     })
-    if (started instanceof Error) throw started
+    if (started instanceof Error) {
+      throw started
+    }
 
     const rejected = await new RejectSystemTask(createContext(fixture.database), {
       writer: fixture.writer,

@@ -58,24 +58,41 @@ export class RecordCommittee {
     const loaded = await this.deps.committeesRepository.load(props.id, props.key)
     const replay = loaded.replay
     const state = loaded.state
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
-    if ((state?.revision ?? 0) !== props.expected_revision)
+    }
+
+    if ((state?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("catalog_write_conflict")
+    }
+
     const committee = CommitteeEntity.change(state?.committee ?? null, omitKeys(props, ["key"]))
-    if (committee instanceof ApplicationError) return committee
+
+    if (committee instanceof ApplicationError) {
+      return committee
+    }
+
     const references: WriteEffect[] = []
-    if (state)
+
+    if (state) {
       references.push(this.deps.committeesRepository.requireRevision(props.id, state.revision))
+    }
+
     if (props.status === "active") {
       const employees = await this.deps.checkEmployees(
         props.members.map((member) => member.employee_id),
       )
-      if (employees instanceof ApplicationError) return employees
+
+      if (employees instanceof ApplicationError) {
+        return employees
+      }
+
       references.push(...employees)
     }
+
     return this.deps.committeesRepository.save(committee, props.key, references)
   }
 }

@@ -16,7 +16,9 @@ function healthApprovalPayloadOf(
   designation: Pick<HealthDesignation, "id" | "employee_id" | "role" | "scopes" | "status">,
   revision: number,
 ): HealthApprovalPayload | null {
-  if (designation.status !== "proposed") return null
+  if (designation.status !== "proposed") {
+    return null
+  }
   return {
     health_action: "designate",
     health_designation_id: designation.id,

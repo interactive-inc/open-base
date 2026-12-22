@@ -29,6 +29,7 @@ export class ReplaceSystemScopedRoleBindingAdapter {
     const c = props
     const now = c.now.getTime()
     const expectedBindings = JSON.stringify(c.expectedBindings)
+
     const statements = [
       toD1Statement(
         this.c.env.DB,
@@ -160,19 +161,33 @@ export class ReplaceSystemScopedRoleBindingAdapter {
       ),
       ...c.auditStatements,
     ]
+
     try {
       const results = await this.c.env.DB.batch(statements)
+
       return results.length === statements.length && results.every((result) => result.success)
         ? "replaced"
         : new Error("System scoped role replacement batch did not succeed")
     } catch (caught) {
-      if (caught instanceof Error && caught.message.includes("system_scoped_role_binding_conflict"))
+      if (
+        caught instanceof Error &&
+        caught.message.includes("system_scoped_role_binding_conflict")
+      ) {
         return "conflict"
-      if (caught instanceof Error && caught.message.includes("integer overflow"))
+      }
+
+      if (caught instanceof Error && caught.message.includes("integer overflow")) {
         return "last_manager"
-      if (caught instanceof Error && caught.message.toLowerCase().includes("unique"))
+      }
+
+      if (caught instanceof Error && caught.message.toLowerCase().includes("unique")) {
         return "conflict"
-      if (caught instanceof Error && caught.message.includes("malformed JSON")) return "forbidden"
+      }
+
+      if (caught instanceof Error && caught.message.includes("malformed JSON")) {
+        return "forbidden"
+      }
+
       return caught instanceof Error ? caught : new Error("System scoped role replacement failed")
     }
   }

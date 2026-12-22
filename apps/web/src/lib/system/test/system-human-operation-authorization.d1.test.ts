@@ -7,8 +7,9 @@ import { AuthorizeHumanOperation } from "@open-base/core/system/authorization/in
 
 async function fixture() {
   const database = await createLocalD1Database({ schema: "" })
-  for (const schema of ["system-core.sql", "system-integration.sql", "system-principal.sql"])
+  for (const schema of ["system-core.sql", "system-integration.sql", "system-principal.sql"]) {
     await execSql(database, readSchemaSql(`${schema}`))
+  }
   await execSql(
     database,
     `INSERT INTO system_accounts (id, status, token_version, created_at, updated_at)
@@ -36,7 +37,9 @@ test("呼び出し側が選んだ権限で判定し、保存時の照合文を�
     ...input,
     permissions: ["records:write"],
   })
-  if (proof === "forbidden" || proof instanceof Error) throw new Error("authorization failed")
+  if (proof === "forbidden" || proof instanceof Error) {
+    throw new Error("authorization failed")
+  }
   expect(proof.principalId).toBe("308954f7-a233-4860-85cb-026577024347")
   await database.batch([...proof.assertions])
   expect(

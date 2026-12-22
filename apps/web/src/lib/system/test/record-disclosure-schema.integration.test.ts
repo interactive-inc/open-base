@@ -78,8 +78,9 @@ test("disclosure publication requires sequential immutable history and matching 
     { revision: 2, publishedAt: "2026-09-12T00:00:00.000Z" },
     { revision: 2, auditActor: "other" },
     { revision: 2, auditBody: "{}" },
-  ])
+  ]) {
     expect(() => publish(db, input)).toThrow()
+  }
   expect(db.prepare("SELECT count(*) AS count FROM system_audit_events").get()).toEqual({
     count: 1,
   })

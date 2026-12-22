@@ -42,7 +42,9 @@ export async function createCompanyGradeAssignmentTestContext() {
       types: ["grade-assignment"],
       effectiveOn: CalendarDateValue.restore(date),
     })
-    if (!snapshot.ok) throw snapshot.cause
+    if (!snapshot.ok) {
+      throw snapshot.cause
+    }
     return snapshot.resources
   }
   return { ...base, grade, appointment, read, expectedRevision }

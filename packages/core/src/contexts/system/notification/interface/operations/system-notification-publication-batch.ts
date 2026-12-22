@@ -31,10 +31,16 @@ export class SystemNotificationPublicationBatch {
   constructor(private readonly c: Context) {}
   execute(props: Props): readonly D1PreparedStatement[] | Error {
     const publications = []
+
     for (const publication of props.inputs) {
       const message = NotificationMessageEntity.create(publication.message)
-      if (message instanceof Error) return message
+
+      if (message instanceof Error) {
+        return message
+      }
+
       const deliveries = []
+
       for (const candidate of publication.deliveries) {
         const delivery = NotificationDeliveryEntity.create({
           ...candidate,
@@ -42,14 +48,25 @@ export class SystemNotificationPublicationBatch {
           readAt: null,
           dismissedAt: null,
         })
-        if (delivery instanceof Error) return delivery
+
+        if (delivery instanceof Error) {
+          return delivery
+        }
+
         deliveries.push(delivery)
       }
+
       const batch = NotificationDeliveryBatchValue.create(deliveries)
-      if (batch instanceof Error) return batch
+
+      if (batch instanceof Error) {
+        return batch
+      }
+
       publications.push({ message, deliveries: batch })
     }
+
     const notifications = new SystemNotificationRepository(this.c)
+
     return notifications.preparePublishBatch(publications)
   }
 }

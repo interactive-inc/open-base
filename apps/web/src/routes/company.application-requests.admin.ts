@@ -37,8 +37,12 @@ export const GET = factory.createHandlers(
   ),
   async (c) => {
     const session = c.var.session
-    if (session === null) throw new UnauthorizedError()
-    if (!session.hasPermission("application:read:all")) throw new ForbiddenError()
+    if (session === null) {
+      throw new UnauthorizedError()
+    }
+    if (!session.hasPermission("application:read:all")) {
+      throw new ForbiddenError()
+    }
     const query = c.req.valid("query")
     const limit = toBoundedInt({
       raw: query.limit,
@@ -78,7 +82,9 @@ export const GET = factory.createHandlers(
       offset,
       at: new Date(c.env.NOW ?? Date.now()),
     })
-    if (result instanceof Error) throw new InternalError("failed to list applications")
+    if (result instanceof Error) {
+      throw new InternalError("failed to list applications")
+    }
     const participants = await resolveCompanyAccountParticipants(
       c,
       result.proposals.map((proposal) => proposal.createdByAccountId),

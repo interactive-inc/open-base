@@ -32,7 +32,9 @@ test("同じ対の再公開は対応表を変えず、別の相手への付け�
   const links = c.resources.filter((resource) => resource.type === "account-employee-link")
   const first = links[0]
   const second = links[1]
-  if (first === undefined || second === undefined) throw new Error("link fixtures are missing")
+  if (first === undefined || second === undefined) {
+    throw new Error("link fixtures are missing")
+  }
   const before = await legacyLinks(c.database)
 
   await c.write([{ ...first, revision: 2 }])

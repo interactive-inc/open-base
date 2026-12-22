@@ -56,6 +56,7 @@ export class EmployeeProfileChangeEntity {
   static create(props: Props): EmployeeProfileChangeEntity | CompanyValidationError {
     const version = employeeProfileVersionSchema.safeParse(props.profile)
     const maximumLength = props.field === "officialName" ? 200 : 64
+
     if (
       !version.success ||
       !/^\S{1,200}$/.test(props.commandId) ||
@@ -71,6 +72,7 @@ export class EmployeeProfileChangeEntity {
     ) {
       return new CompanyValidationError("人物情報の変更内容が不正です", "invalid_employee_profile")
     }
+
     return new EmployeeProfileChangeEntity(
       Object.freeze({ ...props, profile: Object.freeze(version.data) }),
     )
@@ -78,6 +80,7 @@ export class EmployeeProfileChangeEntity {
 
   toResourceChange(snapshot: EmployeeProfileSnapshot) {
     const profile = this.profile
+
     if (
       snapshot.version.employeeId !== profile.employeeId ||
       snapshot.version.organizationRevision !== profile.organizationRevision ||
@@ -89,7 +92,9 @@ export class EmployeeProfileChangeEntity {
         "employee_profile_conflict",
       )
     }
+
     const person = snapshot.person
+
     return CompanyChangeValue.create({
       commandId: `employee-profile:${this.commandId}`,
       expectedRevision: profile.organizationRevision,

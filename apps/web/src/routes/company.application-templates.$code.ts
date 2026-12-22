@@ -26,11 +26,17 @@ import { z } from "zod"
 
 // @authorization authenticated - ログインしていれば誰でも読める共有データ
 export const GET = factory.createHandlers(verifyBearer, async (c) => {
-  if (c.var.session === null) throw new UnauthorizedError()
+  if (c.var.session === null) {
+    throw new UnauthorizedError()
+  }
   const code = validateCodeParam(c.req.param("code"), "application template")
   const definition = await loadSystemProcedure(c, code)
-  if (definition instanceof Error) throw new InternalError("failed to load template")
-  if (definition === null) throw new NotFoundError("template not found")
+  if (definition instanceof Error) {
+    throw new InternalError("failed to load template")
+  }
+  if (definition === null) {
+    throw new NotFoundError("template not found")
+  }
   const schema = parseSystemProcedureInputSchema(definition)
   const policy = parseSystemProcedurePolicy(definition)
   if (schema instanceof Error || policy instanceof Error) {
@@ -65,19 +71,28 @@ export const PUT = factory.createHandlers(
   ),
   async (c) => {
     const session = c.var.session
-    if (session === null) throw new UnauthorizedError()
-    if (!session.hasPermission("application_template:manage")) throw new ForbiddenError()
+    if (session === null) {
+      throw new UnauthorizedError()
+    }
+    if (!session.hasPermission("application_template:manage")) {
+      throw new ForbiddenError()
+    }
     const code = validateCodeParam(c.req.param("code"), "application template")
     const current = await loadSystemProcedure(c, code)
-    if (current instanceof Error) throw new InternalError("failed to load template")
-    if (current === null) throw new NotFoundError("template not found")
+    if (current instanceof Error) {
+      throw new InternalError("failed to load template")
+    }
+    if (current === null) {
+      throw new NotFoundError("template not found")
+    }
     const currentSchema = parseSystemProcedureInputSchema(current)
     if (
       ["ringi.request.authorize", "expense.request.authorize", "leave.request.authorize"].includes(
         current.completionOperationKey ?? "",
       )
-    )
+    ) {
       throw new ForbiddenError("対象業務の規程設定を使用してください")
+    }
     const currentPolicy = parseSystemProcedurePolicy(current)
     if (currentSchema instanceof Error || currentPolicy instanceof Error) {
       throw new InternalError("invalid template data")
@@ -98,7 +113,9 @@ export const PUT = factory.createHandlers(
       workflow: currentPolicy.workflow,
       workflowRevision: currentPolicy.workflowRevision,
     })
-    if (policy instanceof Error) throw new InternalError("failed to create procedure policy")
+    if (policy instanceof Error) {
+      throw new InternalError("failed to create procedure policy")
+    }
     const schemaJson = body.schema_json ?? {}
     const currentSchemaJson = CanonicalSystemJsonValue.create(currentSchema.value)
     const nextSchemaJson = CanonicalSystemJsonValue.create(schemaJson)
@@ -144,7 +161,9 @@ export const PUT = factory.createHandlers(
         ),
       )
     }
-    if (updated instanceof Error) throw new InternalError("failed to update template")
+    if (updated instanceof Error) {
+      throw new InternalError("failed to update template")
+    }
     const repository = systemProcedureRepository(c)
     const number = await repository.findNumber(updated.key)
     if (number instanceof Error || number === null) {
@@ -152,7 +171,9 @@ export const PUT = factory.createHandlers(
     }
 
     const schema = parseSystemProcedureInputSchema(updated)
-    if (schema instanceof Error) throw new InternalError("invalid template data")
+    if (schema instanceof Error) {
+      throw new InternalError("invalid template data")
+    }
 
     return c.json(
       zAppApplicationTemplateDetail.parse({
@@ -172,12 +193,20 @@ export const PUT = factory.createHandlers(
 // @authorization permission - 権限キーで判定する
 export const DELETE = factory.createHandlers(verifyBearer, async (c) => {
   const session = c.var.session
-  if (session === null) throw new UnauthorizedError()
-  if (!session.hasPermission("application_template:manage")) throw new ForbiddenError()
+  if (session === null) {
+    throw new UnauthorizedError()
+  }
+  if (!session.hasPermission("application_template:manage")) {
+    throw new ForbiddenError()
+  }
   const code = validateCodeParam(c.req.param("code"), "application template")
   const current = await loadSystemProcedure(c, code)
-  if (current instanceof Error) throw new InternalError("failed to load template")
-  if (current === null) throw new NotFoundError("template not found")
+  if (current instanceof Error) {
+    throw new InternalError("failed to load template")
+  }
+  if (current === null) {
+    throw new NotFoundError("template not found")
+  }
   if (current.completionOperationKey !== null) {
     throw toHttpException(
       new ApplicationConflictError("system template cannot be deleted", "system_template_locked"),
@@ -185,7 +214,9 @@ export const DELETE = factory.createHandlers(verifyBearer, async (c) => {
   }
   const repository = systemProcedureRepository(c)
   const inUse = await repository.hasProposals(current.key)
-  if (inUse instanceof Error) throw new InternalError("failed to inspect template use")
+  if (inUse instanceof Error) {
+    throw new InternalError("failed to inspect template use")
+  }
   if (inUse) {
     throw toHttpException(
       new ApplicationConflictError("template is in use by applications", "template_in_use"),
@@ -196,7 +227,9 @@ export const DELETE = factory.createHandlers(verifyBearer, async (c) => {
     expectedRevision: current.revision,
     retiredAt: new Date(c.env.NOW ?? Date.now()),
   })
-  if (retired instanceof ApplicationNotFoundError) throw new NotFoundError("template not found")
+  if (retired instanceof ApplicationNotFoundError) {
+    throw new NotFoundError("template not found")
+  }
   if (retired instanceof ApplicationConflictError) {
     throw toHttpException(
       new ApplicationConflictError(
@@ -206,7 +239,9 @@ export const DELETE = factory.createHandlers(verifyBearer, async (c) => {
       ),
     )
   }
-  if (retired instanceof Error) throw new InternalError("failed to retire template")
+  if (retired instanceof Error) {
+    throw new InternalError("failed to retire template")
+  }
 
   return c.body(null, 204)
 })

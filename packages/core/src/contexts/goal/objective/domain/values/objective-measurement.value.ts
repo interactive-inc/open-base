@@ -30,6 +30,7 @@ export class ObjectiveMeasurementValue {
 
   constructor(props: Props) {
     const value = ObjectiveMeasurementValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.indicator_id = value.indicator_id
@@ -39,7 +40,11 @@ export class ObjectiveMeasurementValue {
     this.evidence = value.evidence
     this.source = value.source
     this.action = value.action
-    if (value.reason !== undefined) this.reason = value.reason
+
+    if (value.reason !== undefined) {
+      this.reason = value.reason
+    }
+
     Object.freeze(this)
   }
 

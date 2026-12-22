@@ -20,10 +20,15 @@ export async function runScheduledAttachmentPurge(
   }>,
 ) {
   const enabled = input.env.ATTACHMENT_PURGE_SCHEDULE_ENABLED
-  if (enabled === undefined || enabled === "" || enabled === "false") return []
-  if (enabled !== "true") return new Error("attachment purge schedule configuration is invalid")
-  if (input.env.ATTACHMENTS === undefined)
+  if (enabled === undefined || enabled === "" || enabled === "false") {
+    return []
+  }
+  if (enabled !== "true") {
+    return new Error("attachment purge schedule configuration is invalid")
+  }
+  if (input.env.ATTACHMENTS === undefined) {
     return new Error("attachment purge schedule requires attachment storage")
+  }
 
   const now = input.clock()
   const threshold = new Date(now.getTime() - UNLINKED_ATTACHMENT_RETENTION_MILLISECONDS)
@@ -35,18 +40,30 @@ export async function runScheduledAttachmentPurge(
   })
 
   const stale = await repository.listStaleUnlinked(threshold, PURGE_LIMIT, now)
-  if (stale instanceof Error) return stale
+  if (stale instanceof Error) {
+    return stale
+  }
 
   const purged: Array<string> = []
   for (const row of stale) {
     const claimed = await repository.claimUnlinkedPurge(row.id, threshold, now)
-    if (claimed instanceof Error) return claimed
-    if (claimed === null) continue
+    if (claimed instanceof Error) {
+      return claimed
+    }
+    if (claimed === null) {
+      continue
+    }
     const deleted = await store.delete(claimed.objectKey)
-    if (deleted instanceof Error) return deleted
+    if (deleted instanceof Error) {
+      return deleted
+    }
     const removed = await repository.deleteUnlinked(claimed.id)
-    if (removed instanceof Error) return removed
-    if (removed) purged.push(claimed.id)
+    if (removed instanceof Error) {
+      return removed
+    }
+    if (removed) {
+      purged.push(claimed.id)
+    }
   }
 
   return purged

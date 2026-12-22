@@ -37,13 +37,16 @@ describe("仕訳の公開操作", () => {
       expect(operations, file).toEqual(expect.arrayContaining(required))
       for (const statement of statements) {
         expect(ts.isFunctionDeclaration(statement), file).toBe(false)
-        if (!ts.isVariableStatement(statement)) continue
+        if (!ts.isVariableStatement(statement)) {
+          continue
+        }
         for (const { initializer } of statement.declarationList.declarations) {
-          if (initializer)
+          if (initializer) {
             expect(
               ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer),
               file,
             ).toBe(false)
+          }
         }
       }
     }
@@ -57,8 +60,9 @@ describe("仕訳の公開操作", () => {
       expect(files).toContain(suite)
       const calls = new Set<string>()
       function collect(node: ts.Node) {
-        if (ts.isCallExpression(node) && ts.isIdentifier(node.expression))
+        if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
           calls.add(node.expression.text)
+        }
         ts.forEachChild(node, collect)
       }
       collect(parse(suite))
@@ -66,9 +70,12 @@ describe("仕訳の公開操作", () => {
         .statements.filter(ts.isFunctionDeclaration)
         .filter((fn) => fn.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword))
         .map((fn) => fn.name?.text)
-      if (file.endsWith("/queries/utils.ts"))
+      if (file.endsWith("/queries/utils.ts")) {
         expect(names).toEqual(expect.arrayContaining(["toYen", "toJournalAccountHead"]))
-      for (const name of names) expect(calls, suite).toContain(name)
+      }
+      for (const name of names) {
+        expect(calls, suite).toContain(name)
+      }
     }
   })
 })

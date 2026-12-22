@@ -40,17 +40,27 @@ export class PreservedRecordEntity {
 
   static create(input: unknown): PreservedRecordEntity | Error {
     const parsed = preservedRecordSnapshotSchema.safeParse(input)
-    if (!parsed.success) return parsed.error
+
+    if (!parsed.success) {
+      return parsed.error
+    }
+
     const source = PreservedRecordSourceValue.create(parsed.data.source)
-    if (source instanceof Error) return source
+
+    if (source instanceof Error) {
+      return source
+    }
+
     if (Date.parse(source.capturedAt) > Date.parse(parsed.data.finalizedAt)) {
       return new Error("record cannot be finalized before capture")
     }
+
     return new PreservedRecordEntity({ ...parsed.data, source })
   }
 
   matchesPreservation(preservation: AttachmentPreservationSnapshot): boolean {
     const held = preservation
+
     return (
       held.id === this.preservationId &&
       held.attachmentId === this.attachmentId &&

@@ -50,7 +50,9 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
     canApproveThanksRedemptions: session.hasPermission("thanks_redemption:approve"),
   })
 
-  if (counts instanceof ApplicationError) throw toHttpException(counts)
+  if (counts instanceof ApplicationError) {
+    throw toHttpException(counts)
+  }
 
   return c.json(
     {

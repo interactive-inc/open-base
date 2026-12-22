@@ -86,7 +86,9 @@ test("読んだ最新の版の工程を消し、無い工程、古い版、読�
     constructor: ConflictError,
     code: "plan_write_conflict",
   })
-  for (const item of [stale, missing]) expect(item.deleted).toEqual([])
+  for (const item of [stale, missing]) {
+    expect(item.deleted).toEqual([])
+  }
 })
 
 test("子、後の工程、作業報告の残る工程は消さない", async () => {
@@ -106,7 +108,9 @@ test("子、後の工程、作業報告の残る工程は消さない", async ()
     constructor: ConflictError,
     code: "plan_phase_has_reports",
   })
-  for (const item of [child, dependent, reported]) expect(item.deleted).toEqual([])
+  for (const item of [child, dependent, reported]) {
+    expect(item.deleted).toEqual([])
+  }
   // 読んだ後に足された参照を trigger が拒否したら、読み直して理由を返す。
   const raced = fake({ result: new ConflictError("plan_phase_referenced") })
   expect(await new DeletePlanPhase(unitContext, raced.context).execute(command)).toMatchObject({

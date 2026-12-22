@@ -48,7 +48,9 @@ async function adopt(
       ],
     }),
   )
-  if (snapshot instanceof Error) throw snapshot
+  if (snapshot instanceof Error) {
+    throw snapshot
+  }
   const command = OrganizationResourceAdoptionEntity.create({
     commandId: "adoption:1",
     organizationUnitId: COMPANY_ROOT_ORGANIZATION_UNIT_ID,
@@ -60,7 +62,9 @@ async function adopt(
     recordedAt: Date.parse("2026-09-13T00:00:00Z"),
     initializationConfirmation,
   })
-  if (command instanceof Error) throw command
+  if (command instanceof Error) {
+    throw command
+  }
   return command.toChanges(snapshot)
 }
 
@@ -73,7 +77,9 @@ test("旧初期データの仮期間を会社の確定履歴へ昇格させな�
 test("1970年という日付だけで確認済みの履歴を拒否しない", async () => {
   const changes = await adopt(false)
   expect(changes).not.toBeInstanceOf(Error)
-  if (changes instanceof Error) throw changes
+  if (changes instanceof Error) {
+    throw changes
+  }
   expect(changes).toHaveLength(1)
   expect(changes[0]?.resources[0]?.effectiveFrom).toBe(CalendarDateValue.restore("1970-01-01"))
 })
@@ -107,7 +113,9 @@ test.each(["initialization:organization:default", "initialization:company:root"]
       },
       operationId,
     )
-    if (changes instanceof Error) throw changes
+    if (changes instanceof Error) {
+      throw changes
+    }
     expect(changes).toHaveLength(1)
     expect(changes[0]?.resources).toMatchObject([
       { revision: 1, state: "void", effectiveFrom: "1970-01-01" },

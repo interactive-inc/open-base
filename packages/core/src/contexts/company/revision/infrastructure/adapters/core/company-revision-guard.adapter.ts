@@ -23,7 +23,10 @@ export class CompanyRevisionGuardAdapter {
 
   /** D1 と Drizzle の両方で、版の不一致・組織不在時は同じバッチの書き込みを取り消す。 */
   statement(target: RevisionTarget): D1PreparedStatement | Error {
-    if (!this.valid(target)) return new Error("Invalid Company organization revision guard")
+    if (!this.valid(target)) {
+      return new Error("Invalid Company organization revision guard")
+    }
+
     return toD1Statement(
       this.c.env.DB,
       sql`SELECT CASE WHEN EXISTS (
@@ -33,7 +36,10 @@ export class CompanyRevisionGuardAdapter {
   }
 
   prepare(target: RevisionTarget): BatchItem<"sqlite"> | Error {
-    if (!this.valid(target)) return new Error("Invalid Company organization revision guard")
+    if (!this.valid(target)) {
+      return new Error("Invalid Company organization revision guard")
+    }
+
     return this.c.var.database
       .select({
         revisionGuard: sql<number>`CASE WHEN

@@ -56,7 +56,9 @@ async function openRevision(
     JSON.parse(row.snapshot_json),
     bindingOf(id, row.revision),
   )
-  if (opened instanceof Error) return opened
+  if (opened instanceof Error) {
+    return opened
+  }
   const parsed = WhistleblowingReportRevisionValue.schema.safeParse(opened)
   return parsed.success ? parsed.data : new Error("whistleblowing_report_revision_invalid")
 }
@@ -96,6 +98,7 @@ export class WhistleblowingReportRevisionRepository {
 
   private summarySql(where: SQL, access: WhistleblowingReportAccess) {
     const kinds = JSON.stringify(access.kinds)
+
     return sql`SELECT * FROM (
       SELECT report.id AS id, json_extract(report.content_json, '$.kind') AS kind,
         json_extract(report.content_json, '$.identity_type') AS identity, report.received_on AS received_on,
@@ -112,8 +115,15 @@ export class WhistleblowingReportRevisionRepository {
   /** 受け持つ種類の通報を、受け付けた日の新しい順に一覧する。中身と通報者の情報は返さない。 */
   async list(query: WhistleblowingReportQuery, access: WhistleblowingReportAccess) {
     const filters: SQL[] = [sql`1`]
-    if (query.status !== undefined) filters.push(sql`status = ${query.status}`)
-    if (query.kind !== undefined) filters.push(sql`kind = ${query.kind}`)
+
+    if (query.status !== undefined) {
+      filters.push(sql`status = ${query.status}`)
+    }
+
+    if (query.kind !== undefined) {
+      filters.push(sql`kind = ${query.kind}`)
+    }
+
     const result = (
       await this.c.env.DB.batch<Summary>([
         toD1Statement(
@@ -124,13 +134,16 @@ export class WhistleblowingReportRevisionRepository {
         ...access.guards,
       ])
     )[0]
+
     const rows = result?.results ?? []
+
     await this.disclose(
       "listed",
       null,
       rows.map((row) => ({ type: "report", id: row.id, revision: row.revision })),
       access,
     )
+
     return rows
   }
 
@@ -160,6 +173,7 @@ export class WhistleblowingReportRevisionRepository {
       ),
       ...access.guards,
     ])
+
     const summary = batch2[0]
     const content = batch2[1]
     const history = batch2[2]
@@ -167,29 +181,37 @@ export class WhistleblowingReportRevisionRepository {
     const added = batch2[4]
     const row = summary?.results[0] as Summary | undefined
     const source = content?.results[0] as { content_json: string } | undefined
-    if (!row || !source) return null
+
+    if (!row || !source) {
+      return null
+    }
+
     const revisionRows = (history?.results ?? []) as Array<{
       revision: number
       actor_account_id: string
       recorded_at: string
       snapshot_json: string
     }>
+
     const entryRows = (recorded?.results ?? []) as Array<{
       record_id: string
       actor_account_id: string
       recorded_at: string
       snapshot_json: string
     }>
+
     const messageRows = (added?.results ?? []) as Array<{
       sequence: number
       received_on: string
       content_json: string
     }>
+
     const submission = await WhistleblowingReportRepository.openSubmission(
       access.contents,
       id,
       source.content_json,
     )
+
     const versions = await Promise.all(
       revisionRows.map(async (source) => {
         const metadata = omitKeys(source, ["snapshot_json"])
@@ -198,11 +220,17 @@ export class WhistleblowingReportRevisionRepository {
           ...metadata,
           snapshot_json: source.snapshot_json,
         })
-        if (opened instanceof Error) return opened
+
+        if (opened instanceof Error) {
+          return opened
+        }
+
         const snapshot = omitKeys(opened, ["expected_revision"])
+
         return { ...snapshot, ...metadata }
       }),
     )
+
     const recordedEntries = await Promise.all(
       entryRows.map(async (source) => {
         const metadata = omitKeys(source, ["snapshot_json"])
@@ -211,11 +239,17 @@ export class WhistleblowingReportRevisionRepository {
           record_id: metadata.record_id,
           snapshot_json: source.snapshot_json,
         })
-        if (opened instanceof Error) return opened
+
+        if (opened instanceof Error) {
+          return opened
+        }
+
         const snapshot = omitKeys(opened, ["expected_revision"])
+
         return { ...snapshot, ...metadata }
       }),
     )
+
     const reporterMessages = await Promise.all(
       messageRows.map(async (source) => {
         const metadata = omitKeys(source, ["content_json"])
@@ -226,16 +260,21 @@ export class WhistleblowingReportRevisionRepository {
           metadata.sequence,
           source.content_json,
         )
+
         return opened instanceof Error ? opened : { ...metadata, ...opened }
       }),
     )
+
     const failed = [submission, ...versions, ...recordedEntries, ...reporterMessages].find(
       (value) => value instanceof Error,
     )
-    if (failed || submission instanceof Error)
+
+    if (failed || submission instanceof Error) {
       return new UnavailableError("whistleblowing_content_unavailable", undefined, {
         cause: failed,
       })
+    }
+
     await this.disclose(
       "read",
       id,
@@ -250,6 +289,7 @@ export class WhistleblowingReportRevisionRepository {
       ],
       access,
     )
+
     return {
       ...row,
       submission,
@@ -272,20 +312,28 @@ export class WhistleblowingReportRevisionRepository {
       toD1Statement(this.c.env.DB, sql`SELECT content_json FROM ${reports} WHERE id = ${id}`),
       ...access.guards,
     ])
+
     const result = batch2[0]
     const content = batch2[1]
     const row = result?.results[0] as Summary | undefined
     const source = content?.results[0] as { content_json: string } | undefined
-    if (!row || !source) return null
+
+    if (!row || !source) {
+      return null
+    }
+
     const opened = await WhistleblowingReportRepository.openSubmission(
       access.contents,
       id,
       source.content_json,
     )
-    if (opened instanceof Error)
+
+    if (opened instanceof Error) {
       return new UnavailableError("whistleblowing_content_unavailable", undefined, {
         cause: opened,
       })
+    }
+
     return { kind: row.kind, status: row.status, revision: row.revision }
   }
 
@@ -309,16 +357,23 @@ export class WhistleblowingReportRevisionRepository {
           compare: "latest",
         })
     ).replay
-    if (!replay) return null
+
+    if (!replay) {
+      return null
+    }
+
     const snapshot = await openRevision(
       access.contents,
       JSON.parse(replay.snapshot_json).id,
       replay,
     )
-    if (snapshot instanceof Error)
+
+    if (snapshot instanceof Error) {
       return new UnavailableError("whistleblowing_content_unavailable", undefined, {
         cause: snapshot,
       })
+    }
+
     return { snapshot, revision: replay.revision }
   }
 
@@ -334,17 +389,22 @@ export class WhistleblowingReportRevisionRepository {
   ) {
     const id = revision.id
     const next = revision.baseRevision + 1
+
     const stored = await sealRecord(
       access.contents,
       this.toRecord(revision),
       PLAIN,
       bindingOf(id, next),
     )
-    if (stored instanceof Error)
+
+    if (stored instanceof Error) {
       return new UnavailableError("whistleblowing_content_unavailable", undefined, {
         cause: stored,
       })
+    }
+
     const expected = JSON.stringify(this.toRecord(revision))
+
     return this.c.var.revisions
       .forActor(
         toWhistleblowingRevisionAccess(access, [
@@ -359,6 +419,7 @@ export class WhistleblowingReportRevisionRepository {
           references,
           same: async (prior) => {
             const opened = await openRevision(access.contents, prior.record_id, prior)
+
             return !(opened instanceof Error) && JSON.stringify(opened) === expected
           },
         },

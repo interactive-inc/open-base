@@ -30,9 +30,12 @@ export function createCompanyDefinitionListHandlers(props: {
     ),
     async (context) => {
       const input = context.req.valid("json")
-      if (input.help) return context.text(props.help)
-      if (input["organization-id"] === undefined)
+      if (input.help) {
+        return context.text(props.help)
+      }
+      if (input["organization-id"] === undefined) {
         throw new UsageError("--organization-id が必要です")
+      }
       const client = await createClient()
       const response = await client.company.definitions.$get({
         header: { "x-company-organization-id": input["organization-id"] },

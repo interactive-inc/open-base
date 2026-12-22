@@ -42,7 +42,7 @@ describe("Company authority resolution HTTP", () => {
     const pending = new Set(["change"])
     const concurrent = new Proxy(database, {
       get(target, property) {
-        if (property === "batch")
+        if (property === "batch") {
           return async (statements: D1PreparedStatement[]) => {
             const rows = await target.batch(statements)
             if (pending.delete("change")) {
@@ -65,11 +65,14 @@ describe("Company authority resolution HTTP", () => {
                   },
                 ],
               })
-              if (change instanceof Error) throw change
+              if (change instanceof Error) {
+                throw change
+              }
               expect((await new RevisionFixture({ database }).write(change)).kind).toBe("applied")
             }
             return rows
           }
+        }
         const value = Reflect.get(target, property)
         return typeof value === "function" ? value.bind(target) : value
       },
@@ -227,7 +230,9 @@ function createApp() {
         capabilities: ["company:read"],
       }),
     )
-    if (context.env.DB === undefined) throw new Error("Missing test database")
+    if (context.env.DB === undefined) {
+      throw new Error("Missing test database")
+    }
     const execution = createContext(context.env.DB, () => new Date(context.env.NOW ?? Date.now()))
     context.set("database", execution.var.database)
     context.set("wallTime", execution.var.wallTime)
@@ -243,7 +248,9 @@ function createApp() {
     await next()
   })
   app.onError((error, context) => {
-    if (!(error instanceof CompanyHTTPException)) throw error
+    if (!(error instanceof CompanyHTTPException)) {
+      throw error
+    }
     return context.json({ code: error.code, detail: error.detail }, error.status)
   })
   return app.post("/company/authority-resolutions", ...POST)
@@ -262,12 +269,13 @@ async function seed(
        (id, revision, name, representative_name, created_at, updated_at)
      VALUES ('${organizationId}', 0, '', '', 1, 1);`,
   )
-  if (principal.kind !== "missing")
+  if (principal.kind !== "missing") {
     await database
       .prepare(`INSERT INTO system_principals (id, account_id, kind, name, connector_id, revision, created_at, updated_at)
       VALUES ('6fb1c67b-f36a-44c3-89e4-584eefce94ac', 'f916f832-e97a-448a-a4c4-399ca2b9d39d', ?, 'Example Human', NULL, 1, ?, ?)`)
       .bind(principal.kind, principal.principalCreatedAt, principal.principalCreatedAt)
       .run()
+  }
   const base = {
     organizationId,
     revision: 1,
@@ -341,17 +349,22 @@ async function seed(
     recordedAt: 1,
     resources,
   })
-  if (change instanceof Error) throw change
+  if (change instanceof Error) {
+    throw change
+  }
   const written = await new RevisionFixture({ database }).write(change)
-  if (written.kind !== "applied") throw new Error(`failed to seed: ${written.kind}`)
+  if (written.kind !== "applied") {
+    throw new Error(`failed to seed: ${written.kind}`)
+  }
 }
 
 /** 指定した表を読む文だけを、DB障害として失敗させる。 */
 function withUnavailableTable(database: D1Database, table: string): D1Database {
   return new Proxy(database, {
     get(target, property) {
-      if (property === "prepare")
+      if (property === "prepare") {
         return (sql: string) => target.prepare(sql.replaceAll(table, `missing_${table}`))
+      }
       const value: unknown = Reflect.get(target, property, target)
       return typeof value === "function" ? value.bind(target) : value
     },

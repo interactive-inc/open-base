@@ -9,8 +9,9 @@ const TARGET = "0058_resolution_audit_boards.sql"
 function migrate(database: DatabaseSync, filter: (file: string) => boolean) {
   for (const file of readdirSync(MIGRATIONS_ROOT)
     .filter((name) => name.endsWith(".sql") && filter(name))
-    .sort())
+    .sort()) {
     database.exec(readFileSync(resolve(MIGRATIONS_ROOT, file), "utf8"))
+  }
 }
 
 const id = (n: number) => `00000000-0000-4000-8000-${n.toString().padStart(12, "0")}`

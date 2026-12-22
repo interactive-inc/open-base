@@ -8,11 +8,17 @@ export class OpenCompanyRevisionRepository {
   readonly append: (change: CompanyChangeValue) => Promise<CompanyResourceWriteResult>
   constructor(c: Context, options: Parameters<CompanyRevisionRepository["save"]>[0]) {
     const repository = new CompanyRevisionRepository(c)
+
     this.append = async (change) => {
       const entry = CompanyRevisionEntity.create(change)
-      if (entry instanceof Error) return { kind: "invalid", error: entry }
+
+      if (entry instanceof Error) {
+        return { kind: "invalid", error: entry }
+      }
+
       return repository.save(options, entry)
     }
+
     Object.freeze(this)
   }
 }

@@ -63,10 +63,17 @@ export class GradeAssignmentHistoryRepository {
         FROM company_organizations o WHERE o.id = ${props.organizationId}
       `,
       ).first<{ current_revision: number; history_json: string }>()
-      if (row === null || props.organizationRevision > row.current_revision)
+
+      if (row === null || props.organizationRevision > row.current_revision) {
         return new CompanySnapshotRevisionError()
+      }
+
       const parsed = z.array(revisionSchema).safeParse(JSON.parse(row.history_json))
-      if (!parsed.success) return parsed.error
+
+      if (!parsed.success) {
+        return parsed.error
+      }
+
       for (const revision of parsed.data) {
         const resource = ResourceRevisionValue.create({
           organizationId: props.organizationId,
@@ -83,8 +90,12 @@ export class GradeAssignmentHistoryRepository {
             gradeId: revision.gradeId,
           },
         })
-        if (resource instanceof Error) return resource
+
+        if (resource instanceof Error) {
+          return resource
+        }
       }
+
       return {
         organizationId: props.organizationId,
         organizationRevision: props.organizationRevision,

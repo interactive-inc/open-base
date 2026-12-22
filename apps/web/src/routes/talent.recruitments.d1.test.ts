@@ -121,11 +121,12 @@ test("求人は機能と権限を確かめ、選考に関わる人が開いて�
       .status,
   ).toBe(400)
   const key = crypto.randomUUID()
-  for (let i = 0; i < 2; i++)
+  for (let i = 0; i < 2; i++) {
     expect(await (await call(postings, posting, key)).json()).toEqual({
       id: posting.id,
       revision: 1,
     })
+  }
   expect((await call(postings, { ...posting, name: "Other" }, key)).status).toBe(409)
   expect((await call(postings, posting)).status).toBe(409)
   const revised = {
@@ -159,11 +160,12 @@ test("候補者と応募は選考に関わる人だけが見て変え、閲覧�
   expect((await call(applications, { ...first, posting_revision: 2 })).status).toBe(404)
   expect((await call(applications, { ...first, posting_id: crypto.randomUUID() })).status).toBe(404)
   const key = crypto.randomUUID()
-  for (let i = 0; i < 2; i++)
+  for (let i = 0; i < 2; i++) {
     expect(await (await call(applications, first, key)).json()).toEqual({
       id: first.id,
       revision: 1,
     })
+  }
   const person = await outsider()
   expect(await list(applications, "", person)).toEqual([])
   expect(await list(applications, "?id=" + first.id, person)).toEqual([])
@@ -265,11 +267,12 @@ test("内定はSystemで承認を受けた案の版だけを出し、引き渡�
   expect((await call(applications, handover(crypto.randomUUID()))).status).toBe(409)
   const employee = String(fixture.people[3]!.employeeId)
   const key = crypto.randomUUID()
-  for (let i = 0; i < 2; i++)
+  for (let i = 0; i < 2; i++) {
     expect(await (await call(applications, handover(employee), key)).json()).toEqual({
       id: first.id,
       revision: 6,
     })
+  }
   expect((await call(applications, handover(employee))).status).toBe(409)
   const corrected = step(handover(employee), { type: "corrected" }, { reason: "Fix" })
   expect(
@@ -342,12 +345,13 @@ test("選考を終えた候補者を期限の後に消去し、消去した事�
     erase(old.candidate_id, undefined, key),
     erase(old.candidate_id, undefined, key),
   ])
-  for (const response of results)
+  for (const response of results) {
     expect(await response.json()).toMatchObject({
       candidate_id: old.candidate_id,
       basis: "retention_expired",
       application_ids: [old.id],
     })
+  }
   expect((await erase(old.candidate_id)).status).toBe(409)
   expect((await erase(old.candidate_id, "candidate_request", key)).status).toBe(409)
   const rows = await db

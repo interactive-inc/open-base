@@ -50,9 +50,11 @@ export class SystemTotpLoginChallengeEntity {
     input: unknown,
   ): SystemTotpLoginChallengeEntity | InvalidSystemTotpLoginChallengeError {
     const parsed = propsSchema.safeParse(input)
+
     if (!parsed.success) {
       return new InvalidSystemTotpLoginChallengeError("invalid_shape", parsed.error)
     }
+
     if (parsed.data.expiresAt.getTime() <= parsed.data.createdAt.getTime()) {
       return new InvalidSystemTotpLoginChallengeError("expiry_before_creation")
     }

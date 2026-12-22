@@ -19,6 +19,7 @@ export class EmployedActorAuditAdapter {
     const now = props.now
     const permission = props.permission
     const requestId = props.requestId
+
     return {
       disclose: async (
         target: string,
@@ -37,8 +38,11 @@ export class EmployedActorAuditAdapter {
           metadataJson: JSON.stringify({ records, request_id: requestId }),
           occurredAt: now,
         })
-        if (event instanceof Error)
+
+        if (event instanceof Error) {
           throw new UnavailableError("audit_unavailable", "audit_unavailable")
+        }
+
         try {
           await this.c.env.DB.batch([...props.guards, ...append.prepareAppend(event)])
         } catch {
@@ -59,8 +63,11 @@ export class EmployedActorAuditAdapter {
           metadataJson: JSON.stringify({ revision, request_id: requestId }),
           occurredAt: now,
         })
-        if (event instanceof Error)
+
+        if (event instanceof Error) {
           throw new UnavailableError("audit_unavailable", "audit_unavailable")
+        }
+
         return append.prepareAppend(event)
       },
     }

@@ -50,7 +50,9 @@ test("検証に反した項目の場所と理由だけを記録する", async ()
   const parsed = z.object({ lines: z.array(z.object({ amount: z.number() })) }).safeParse({
     lines: [{ amount: "private" }],
   })
-  if (parsed.success) throw new Error("unexpected")
+  if (parsed.success) {
+    throw new Error("unexpected")
+  }
   const result = await respond(parsed.error)
   expect(JSON.parse(result.lines[0] ?? "").errors[0]).toMatchObject({
     name: "ZodError",

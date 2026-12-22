@@ -16,16 +16,22 @@ test("雇用と Account 対応を同じ Company 版で読み、存在しない�
     now: fixture.at.toISOString(),
     timeZone: "Asia/Tokyo",
   })
-  if (effectiveOn instanceof Error) throw effectiveOn
+  if (effectiveOn instanceof Error) {
+    throw effectiveOn
+  }
   const employments = await readCompanyEmploymentsByEmployee({
     database: fixture.database,
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     employeeIds: [person.employeeId],
     effectiveOn,
   })
-  if (employments instanceof Error) throw employments
+  if (employments instanceof Error) {
+    throw employments
+  }
   const employmentId = employments.employmentIdsByEmployee.get(person.employeeId)?.[0]
-  if (employmentId === undefined) throw new Error("employment fixture is missing")
+  if (employmentId === undefined) {
+    throw new Error("employment fixture is missing")
+  }
 
   const found = await readCompanyEmploymentAccount({
     database: fixture.database,
@@ -34,7 +40,9 @@ test("雇用と Account 対応を同じ Company 版で読み、存在しない�
     effectiveOn,
     organizationRevision: employments.organizationRevision,
   })
-  if (found instanceof Error) throw found
+  if (found instanceof Error) {
+    throw found
+  }
   expect(found).toEqual({
     organizationRevision: employments.organizationRevision,
     employment: {
@@ -105,7 +113,9 @@ test("雇用と Account 対応を同じ Company 版で読み、存在しない�
     effectiveOn,
     organizationRevision: found.organizationRevision,
   })
-  if (directory instanceof Error) throw directory
+  if (directory instanceof Error) {
+    throw directory
+  }
   expect(directory.items.find((item) => item.employmentId === employmentId)).toMatchObject({
     employeeId: person.employeeId,
     personName: expect.any(String),

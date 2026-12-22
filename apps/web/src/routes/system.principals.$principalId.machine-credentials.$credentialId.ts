@@ -36,7 +36,9 @@ export const DELETE = systemFactory.createHandlers(
       throw new SystemForbiddenError()
     }
     const actorAccountId = zAccountId.safeParse(context.var.userId)
-    if (!actorAccountId.success) throw new SystemInvalidSessionError()
+    if (!actorAccountId.success) {
+      throw new SystemInvalidSessionError()
+    }
     const identifiers = context.req.valid("param")
     const metadata = StableSystemAuditJsonValue.create({ status: "revoked" })
     if (metadata === null || metadata instanceof Error) {
@@ -55,7 +57,9 @@ export const DELETE = systemFactory.createHandlers(
       metadataJson: null,
       occurredAt: now,
     })
-    if (event instanceof Error) throw new SystemPrincipalUnavailableError(event)
+    if (event instanceof Error) {
+      throw new SystemPrincipalUnavailableError(event)
+    }
     const systemMachineCredentialRepository = new SystemMachineCredentialRepository(context)
     const auditRepository = new SystemAuditEventRepository(context)
     const auditStatements = auditRepository.prepareAppend(event)
@@ -66,9 +70,15 @@ export const DELETE = systemFactory.createHandlers(
       now,
       auditStatements,
     )
-    if (result instanceof Error) throw new SystemPrincipalUnavailableError(result)
-    if (result === "not_found") throw new SystemPrincipalNotFoundError()
-    if (result === "forbidden") throw new SystemForbiddenError()
+    if (result instanceof Error) {
+      throw new SystemPrincipalUnavailableError(result)
+    }
+    if (result === "not_found") {
+      throw new SystemPrincipalNotFoundError()
+    }
+    if (result === "forbidden") {
+      throw new SystemForbiddenError()
+    }
 
     return context.body(null, 204)
   },

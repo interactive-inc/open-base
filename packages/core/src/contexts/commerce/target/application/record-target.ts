@@ -59,39 +59,59 @@ export class RecordTarget {
       objective: props.objective ?? null,
       visibility: props.visibility ?? { viewer_ids: [] },
     }
+
     const loaded = await this.deps.targetRepository.load(command.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
+
     if (replay) {
       const stored = omitKeys(replay.record, ["created_by", "status"])
+
       return sameJson(stored, command)
         ? { id: stored.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
+
     const target = TargetEntity.change(latest, command, {
       employeeId: this.deps.employeeId,
     })
-    if (target instanceof ApplicationError) return target
+
+    if (target instanceof ApplicationError) {
+      return target
+    }
+
     if (target.checksScope) {
       const scope = command.scope
+
       if (
         scope.kind === "organization" &&
         !(await this.deps.isActiveOrganization(scope.organization_id))
-      )
+      ) {
         return new ConflictError("target_organization_unavailable")
-      if (scope.kind === "employee" && !(await this.deps.areActiveEmployees([scope.employee_id])))
+      }
+
+      if (scope.kind === "employee" && !(await this.deps.areActiveEmployees([scope.employee_id]))) {
         return new ConflictError("target_employee_unavailable")
+      }
     }
-    if (target.checksOwner && !(await this.deps.areActiveEmployees([command.owner_id])))
+
+    if (target.checksOwner && !(await this.deps.areActiveEmployees([command.owner_id]))) {
       return new ConflictError("target_owner_unavailable")
+    }
+
     if (
       target.addedViewers.length > 0 &&
       !(await this.deps.areActiveEmployees(target.addedViewers))
-    )
+    ) {
       return new ConflictError("target_viewer_unavailable")
+    }
+
     const references: WriteEffect[] = []
-    if (target.checksObjective && command.objective)
+
+    if (target.checksObjective && command.objective) {
       references.push(await this.deps.requireObjective(command.objective))
+    }
+
     return this.deps.targetRepository.save(target, props.key, references)
   }
 }

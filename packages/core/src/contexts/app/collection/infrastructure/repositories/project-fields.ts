@@ -8,7 +8,9 @@ export function projectFields(collection: CollectionDefinition, row: AppRow) {
     links = []
   for (const field of collection.fields) {
     const value = row.values[field.id]
-    if (value === undefined) continue
+    if (value === undefined) {
+      continue
+    }
     if (value === null) {
       values.push([field.id, "null", null, null])
       continue
@@ -20,8 +22,12 @@ export function projectFields(collection: CollectionDefinition, row: AppRow) {
     values.push([field.id, JSON.stringify(value), typeof value === "number" ? value : null, claim])
     const list = Array.isArray(value) ? value : [value]
     for (const entry of list.entries()) {
-      if (field.kind === "employee") employees.push([field.id, entry[0], entry[1]])
-      if (field.kind === "record") links.push([field.id, entry[0], field.target, entry[1]])
+      if (field.kind === "employee") {
+        employees.push([field.id, entry[0], entry[1]])
+      }
+      if (field.kind === "record") {
+        links.push([field.id, entry[0], field.target, entry[1]])
+      }
     }
   }
   return { values, employees, links }

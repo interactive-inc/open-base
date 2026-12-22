@@ -11,11 +11,12 @@ export function isLatestCatalogRevision(
   row: Readonly<{ recordId: SQLiteColumn | string; revision: SQLiteColumn | number }>,
 ): SQL {
   const { table, head } = storage
-  if (head)
+  if (head) {
     return sql`EXISTS ${new QueryBuilder()
       .select({ one: sql`1` })
       .from(head)
       .where(sql`${head.recordId} = ${row.recordId} AND ${head.revision} = ${row.revision}`)}`
+  }
   const latest = alias(table, "catalog_latest")
   return sql`${row.revision} = (${new QueryBuilder()
     .select({ revision: sql<number>`max(${latest.revision})` })

@@ -23,14 +23,24 @@ export class ReadConfirmedOrder {
         .from(orders)
         .where(and(eq(orders.recordId, props.id), eq(orders.revision, 1))),
     ).first<string>("snapshot_json")
-    if (!row) return null
+
+    if (!row) {
+      return null
+    }
+
     const order = orderRecordSchema.parse(JSON.parse(row))
-    if (order.status !== "confirmed") return null
+
+    if (order.status !== "confirmed") {
+      return null
+    }
+
     const guard = batchGuard(
       this.c.env.DB,
       sql`(SELECT max(${orders.revision}) FROM ${orders} WHERE ${orders.recordId}=${props.id})=1`,
     )
+
     const line = order.agreement.lines[props.lineNumber - 1]
+
     return line
       ? {
           customerId: order.agreement.customer_id,

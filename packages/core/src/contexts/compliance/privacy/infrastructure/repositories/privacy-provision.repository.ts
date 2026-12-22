@@ -52,6 +52,7 @@ export class PrivacyProvisionRepository {
     const direction = query.direction
     const page = omitKeys(query, ["person_id", "employee_id", "organization_id", "direction"])
     const snapshot = sql`current.snapshot_json`
+
     const filters: SQL[] = [
       ...(person_id === undefined ? [] : [ofSubject(snapshot, { type: "person", person_id })]),
       ...(employee_id === undefined
@@ -66,6 +67,7 @@ export class PrivacyProvisionRepository {
         ? []
         : [sql`json_extract(current.snapshot_json, '$.direction') = ${direction}`]),
     ]
+
     return this.c.var.revisions.read<StoredPrivacyProvision>(
       {
         ...storage,
@@ -82,8 +84,10 @@ export class PrivacyProvisionRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -106,12 +110,16 @@ export class PrivacyProvisionRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     return rows?.results ?? []
   }
 
   /** 識別子と版を指定して記録を書き出す。返す前に、書き出した識別子と版を監査に残す。 */
   async export(references: ReadonlyArray<{ id: string; revision: number }>) {
-    if (references.length === 0) return []
+    if (references.length === 0) {
+      return []
+    }
+
     const rows = (
       await this.c.env.DB.batch<{ snapshot_json: string; revision: number }>([
         toD1Statement(
@@ -126,9 +134,12 @@ export class PrivacyProvisionRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     await this.c.var.revisions.access.disclose("privacy_provision_disclosure", references)
+
     return (rows?.results ?? []).map((row) => {
       const record = omitKeys(parse(row), ["expected_revision"])
+
       return { ...record, revision: row.revision }
     })
   }
@@ -153,6 +164,7 @@ export class PrivacyProvisionRepository {
       reason: provision.reason,
       retain_until: provision.retainUntil,
     }
+
     return this.c.var.revisions.save(storage, { command, key, references })
   }
 }

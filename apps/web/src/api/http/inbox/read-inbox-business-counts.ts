@@ -17,7 +17,9 @@ export async function readInboxBusinessCounts(
   const results = [] as (Partial<InboxBusinessCounts> | ApplicationError)[]
   const counts: InboxBusinessCounts = { ...EMPTY_INBOX_BUSINESS_COUNTS }
   for (const result of results) {
-    if (result instanceof ApplicationError) return result
+    if (result instanceof ApplicationError) {
+      return result
+    }
     Object.assign(counts, result)
   }
   return counts

@@ -27,10 +27,16 @@ export class SuppressWhistleblowingSummaryService {
    * 合成側はそのまま集計を断る。
    */
   parseWhistleblowingSummaryMinimum(value: string | undefined): number | Error {
-    if (value === undefined || value === "")
+    if (value === undefined || value === "") {
       return SuppressWhistleblowingSummaryService.WHISTLEBLOWING_SUMMARY_DEFAULT_MINIMUM
-    if (!/^[0-9]{1,4}$/u.test(value)) return new Error("whistleblowing summary minimum is invalid")
+    }
+
+    if (!/^[0-9]{1,4}$/u.test(value)) {
+      return new Error("whistleblowing summary minimum is invalid")
+    }
+
     const parsed = Number(value)
+
     return parsed >= SuppressWhistleblowingSummaryService.MINIMUM_RANGE.min &&
       parsed <= SuppressWhistleblowingSummaryService.MINIMUM_RANGE.max
       ? parsed
@@ -50,11 +56,14 @@ export class SuppressWhistleblowingSummaryService {
     const received = shown(counts.received)
     let inProgress = received === null ? null : shown(counts.inProgress)
     let closed = received === null ? null : shown(counts.closed)
+
     if ((inProgress === null) !== (closed === null)) {
       inProgress = null
       closed = null
     }
+
     const corrected = received === null ? null : shown(counts.corrected)
+
     return {
       received,
       in_progress: inProgress,
@@ -72,6 +81,7 @@ export class SuppressWhistleblowingSummaryService {
     const pad = (value: number) => String(value).padStart(2, "0")
     const from = `${year}-${pad(startMonth)}-01`
     const end = new Date(Date.UTC(year + 1, startMonth - 1, 1) - 86400000)
+
     return {
       year,
       from,

@@ -632,7 +632,9 @@ describe("SystemSessionMaterialService", () => {
     const rawToken = service.generateRawToken()
 
     expect(typeof rawToken).toBe("string")
-    if (rawToken instanceof Error) throw rawToken
+    if (rawToken instanceof Error) {
+      throw rawToken
+    }
     expect(rawToken).toMatch(/^[a-f0-9]{64}$/)
     expect(service.generateSessionId()).not.toBeInstanceOf(Error)
     expect(service.generateFamilyId()).not.toBeInstanceOf(Error)

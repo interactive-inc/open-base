@@ -37,9 +37,14 @@ export class TaxProfileRepository {
         sql`json_extract(current.snapshot_json,'$.subject_key')=${subjectKey} AND json_extract(current.snapshot_json,'$.status')='active'`,
       )
     )[0]
-    if (!row) return null
+
+    if (!row) {
+      return null
+    }
+
     const record_id = row.record_id
     const revision = row.revision
+
     const rest = omitKeys(row, [
       "record_id",
       "revision",
@@ -47,7 +52,9 @@ export class TaxProfileRepository {
       "recorded_at",
       "request_id",
     ])
+
     const snapshot = taxProfileSnapshotSchema.parse({ ...rest, expected_revision: revision - 1 })
+
     return { id: record_id, revision, snapshot }
   }
 
@@ -57,8 +64,10 @@ export class TaxProfileRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,

@@ -77,9 +77,17 @@ export class ProposalEntity {
     createdAt: Date
   }): Promise<ProposalEntity | InvalidSystemProposalError> {
     const body = CanonicalSystemJsonValue.create(input.body)
-    if (body instanceof InvalidSystemProposalError) return body
+
+    if (body instanceof InvalidSystemProposalError) {
+      return body
+    }
+
     const digest = await ProposalDigestValue.create(body)
-    if (digest instanceof InvalidSystemProposalError) return digest
+
+    if (digest instanceof InvalidSystemProposalError) {
+      return digest
+    }
+
     const parsed = propsSchema.safeParse({
       id: input.id,
       seriesId: input.seriesId,
@@ -93,7 +101,10 @@ export class ProposalEntity {
       createdAt: input.createdAt,
     })
 
-    if (!parsed.success) return new InvalidSystemProposalError("invalid_shape")
+    if (!parsed.success) {
+      return new InvalidSystemProposalError("invalid_shape")
+    }
+
     if (!Number.isFinite(parsed.data.createdAt.getTime())) {
       return new InvalidSystemProposalError("invalid_chronology")
     }
@@ -103,24 +114,34 @@ export class ProposalEntity {
 
   static async restore(input: unknown): Promise<ProposalEntity | InvalidSystemProposalError> {
     const parsed = propsSchema.safeParse(input)
-    if (!parsed.success) return new InvalidSystemProposalError("invalid_shape")
+
+    if (!parsed.success) {
+      return new InvalidSystemProposalError("invalid_shape")
+    }
+
     let body: unknown
+
     try {
       body = JSON.parse(parsed.data.bodyJson)
     } catch (cause) {
       return new InvalidSystemProposalError("invalid_json", { cause })
     }
+
     const canonical = CanonicalSystemJsonValue.create(body)
+
     if (
       canonical instanceof InvalidSystemProposalError ||
       canonical.toString() !== parsed.data.bodyJson
     ) {
       return new InvalidSystemProposalError("invalid_json")
     }
+
     const digest = await ProposalDigestValue.create(canonical)
+
     if (digest instanceof InvalidSystemProposalError || digest.toString() !== parsed.data.digest) {
       return new InvalidSystemProposalError("digest_mismatch")
     }
+
     if (!Number.isFinite(parsed.data.createdAt.getTime())) {
       return new InvalidSystemProposalError("invalid_chronology")
     }

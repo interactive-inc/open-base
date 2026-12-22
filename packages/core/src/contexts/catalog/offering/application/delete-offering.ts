@@ -26,16 +26,24 @@ export class DeleteOffering {
 
   async execute(props: Props) {
     const command = new RevisionToDelete(props)
+
     const result = await this.deps.offeringRepository.delete(
       command,
       this.deps.unreferenced(command.id),
     )
-    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable")
+
+    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
       return new NotFoundError("offering_unavailable", undefined, { cause: result })
-    if (result instanceof ApplicationError && result.code === "catalog_revision_conflict")
+    }
+
+    if (result instanceof ApplicationError && result.code === "catalog_revision_conflict") {
       return new ConflictError("offering_revision_conflict", undefined, { cause: result })
-    if (result instanceof ApplicationError)
+    }
+
+    if (result instanceof ApplicationError) {
       return new ConflictError("offering_referenced", undefined, { cause: result })
+    }
+
     return result
   }
 }

@@ -80,7 +80,9 @@ test("会社の各台帳は同じ会社版で取得でき、遡及更新後も�
         effectiveTo: revision === 1 ? null : CalendarDateValue.restore("2030-07-01"),
       })),
     })
-    if (command instanceof Error) throw command
+    if (command instanceof Error) {
+      throw command
+    }
     expect(await repository.write(command)).toMatchObject({ kind: "applied" })
   }
   const state = { authorized: true, employeeRead: true }
@@ -110,7 +112,9 @@ test("会社の各台帳は同じ会社版で取得でき、遡及更新後も�
     await next()
   })
   app.onError((error, context) => {
-    if (!(error instanceof CompanyHTTPException)) throw error
+    if (!(error instanceof CompanyHTTPException)) {
+      throw error
+    }
     return context.json({ code: error.code }, error.status)
   })
   app.get("/people", ...GET_0)

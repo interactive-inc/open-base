@@ -40,7 +40,10 @@ export class CompanyAccountProfileRepository implements CompanyAccountProfilePor
            FROM ${companyAccountProfiles}
            WHERE organization_id = ${props.organizationId} AND account_id = ${props.accountId}`,
       ).first<CompanyAccountProfileRow>()
-      if (row === null) return null
+
+      if (row === null) {
+        return null
+      }
 
       return CompanyAccountProfileEntity.create({
         organizationId: row.organization_id,
@@ -57,21 +60,26 @@ export class CompanyAccountProfileRepository implements CompanyAccountProfilePor
   async save(profile: CompanyAccountProfileEntity): Promise<void | Error> {
     try {
       const guard = new CompanyAccountProfileRenameGuardAdapter(this.c).build(profile.accountId)
+
       const update = toD1Statement(
         this.c.env.DB,
         sql`UPDATE ${companyAccountProfiles}
            SET display_name = ${profile.displayName}, updated_at = ${profile.updatedAt.getTime()}
            WHERE organization_id = ${profile.organizationId} AND account_id = ${profile.accountId}`,
       )
+
       const results = await this.c.env.DB.batch([toD1Statement(this.c.env.DB, guard), update])
+
       return results.length === 2 &&
         results.every((result) => result.success) &&
         results[1]?.meta.changes === 1
         ? undefined
         : new Error("Company Account Profile does not exist")
     } catch (caught) {
-      if (CompanyAccountProfileRenameGuardAdapter.isBlocked(caught))
+      if (CompanyAccountProfileRenameGuardAdapter.isBlocked(caught)) {
         return new CompanyAccountNameManagedByEmployeeError({ cause: caught })
+      }
+
       return caught instanceof Error ? caught : new Error("failed to write Company Account Profile")
     }
   }

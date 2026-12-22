@@ -62,6 +62,7 @@ export class JournalEntryRepository {
    */
   async list(query: JournalEntryQuery) {
     const field = (path: string) => sql`json_extract(current.snapshot_json, ${path})`
+
     const conditions: SQL[] = [
       ...(query.from === undefined ? [] : [sql`${field("$.entry_date")} >= ${query.from}`]),
       ...(query.to === undefined ? [] : [sql`${field("$.entry_date")} <= ${query.to}`]),
@@ -76,6 +77,7 @@ export class JournalEntryRepository {
         : [sql`${field("$.counterparty.id")} = ${query.counterparty_id}`]),
       ...(query.status === undefined ? [] : [sql`${field("$.status")} = ${query.status}`]),
     ]
+
     const rows = await this.c.var.revisions.read<JournalEntrySnapshot>(
       {
         ...storage,
@@ -85,10 +87,13 @@ export class JournalEntryRepository {
       },
       query,
     )
+
     const posted = rows.filter((row) => row.status === "posted").map((row) => row.record_id)
     const details = await this.postings(posted)
+
     return rows.map((row) => {
       const revision = row.revision
+
       const snapshot = omitKeys(row, [
         "record_id",
         "revision",
@@ -96,11 +101,14 @@ export class JournalEntryRepository {
         "recorded_at",
         "request_id",
       ])
+
       const parsed = journalEntrySnapshotSchema.parse({
         ...snapshot,
         expected_revision: revision - 1,
       })
+
       const posting = details.get(row.record_id)
+
       return {
         ...row,
         approval_payload: JournalEntryEntity.approvalPayloadOf(parsed),
@@ -117,7 +125,10 @@ export class JournalEntryRepository {
   }
 
   private async postings(ids: readonly string[]) {
-    if (ids.length === 0) return new Map<string, PostingRow>()
+    if (ids.length === 0) {
+      return new Map<string, PostingRow>()
+    }
+
     const statement = toD1Statement(
       this.c.env.DB,
       sql`SELECT p.entry_id, p.number, p.posted_at,
@@ -125,9 +136,11 @@ export class JournalEntryRepository {
         (SELECT json_group_array(n.entry_id) FROM ${postings} n WHERE n.replaces_entry_id = p.entry_id) AS replaced_by
       FROM ${postings} p WHERE p.entry_id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
     )
+
     const result = (
       await this.c.env.DB.batch<PostingRow>([statement, ...this.c.var.revisions.access.guards])
     )[0]
+
     return new Map((result?.results ?? []).map((row) => [row.entry_id, row]))
   }
 
@@ -137,8 +150,10 @@ export class JournalEntryRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -157,6 +172,7 @@ export class JournalEntryRepository {
         .orderBy(desc(entries.revision))
         .limit(1),
     )
+
     const reversal = toD1Statement(
       this.c.env.DB,
       new QueryBuilder()
@@ -164,15 +180,21 @@ export class JournalEntryRepository {
         .from(postings)
         .where(eq(postings.reversesEntryId, id)),
     )
+
     const batch2 = await this.c.env.DB.batch<{ snapshot_json?: string; entry_id?: string }>([
       latest,
       reversal,
       ...this.c.var.revisions.access.guards,
     ])
+
     const found = batch2[0]
     const reversed = batch2[1]
     const row = found?.results[0]
-    if (!row?.snapshot_json) return null
+
+    if (!row?.snapshot_json) {
+      return null
+    }
+
     return {
       snapshot: parse({ snapshot_json: row.snapshot_json }),
       reversed: (reversed?.results.length ?? 0) > 0,
@@ -186,6 +208,7 @@ export class JournalEntryRepository {
   statements(entry: JournalEntryEntity, key: string, references: readonly D1PreparedStatement[]) {
     const snapshot = entry.toSnapshot()
     const revision = snapshot.expected_revision + 1
+
     const columns = [
       entries.recordId,
       entries.revision,
@@ -195,6 +218,7 @@ export class JournalEntryRepository {
       entries.recordedAt,
       entries.snapshotJson,
     ].map((column) => sql.identifier(column.name))
+
     const values = [
       snapshot.id,
       revision,
@@ -204,6 +228,7 @@ export class JournalEntryRepository {
       this.c.var.revisions.access.now.toISOString(),
       JSON.stringify(snapshot),
     ]
+
     const insert = toD1Statement(
       this.c.env.DB,
       sql`INSERT INTO ${entries} (${sql.join(columns, sql`, `)}) VALUES (${sql.join(
@@ -211,6 +236,7 @@ export class JournalEntryRepository {
         sql`, `,
       )})`,
     )
+
     return [
       ...this.c.var.revisions.access.guards,
       ...references,
@@ -222,8 +248,10 @@ export class JournalEntryRepository {
   async save(entry: JournalEntryEntity, key: string, references: readonly D1PreparedStatement[]) {
     const snapshot = entry.toSnapshot()
     const revision = snapshot.expected_revision + 1
+
     try {
       await this.c.env.DB.batch(this.statements(entry, key, references))
+
       return { id: snapshot.id, revision }
     } catch (error) {
       const replay = toD1Statement(
@@ -242,6 +270,7 @@ export class JournalEntryRepository {
             ),
           ),
       )
+
       const result = (
         await this.c.env.DB.batch<{
           record_id: string
@@ -249,18 +278,30 @@ export class JournalEntryRepository {
           snapshot_json: string
         }>([replay, ...this.c.var.revisions.access.guards])
       )[0]
+
       const prior = result?.results[0]
-      if (prior)
+
+      if (prior) {
         return prior.snapshot_json === JSON.stringify(snapshot)
           ? { id: prior.record_id, revision: prior.revision }
           : new ConflictError("idempotency_key_reused")
+      }
+
       const message = error instanceof Error ? error.message : ""
       const failure = TRIGGER_FAILURES.find((code) => message.includes(code))
-      if (failure) return new ConflictError(failure, undefined, { cause: error })
-      if (references.length && /malformed JSON|integer overflow/i.test(message))
+
+      if (failure) {
+        return new ConflictError(failure, undefined, { cause: error })
+      }
+
+      if (references.length && /malformed JSON|integer overflow/i.test(message)) {
         return new ConflictError("reference_unavailable", undefined, { cause: error })
-      if (/constraint|catalog_revision_conflict/i.test(message))
+      }
+
+      if (/constraint|catalog_revision_conflict/i.test(message)) {
         return new ConflictError("journal_entry_write_conflict", undefined, { cause: error })
+      }
+
       throw error
     }
   }

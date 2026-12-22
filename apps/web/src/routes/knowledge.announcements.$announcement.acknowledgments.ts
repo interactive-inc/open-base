@@ -21,7 +21,9 @@ export const GET = factory.createHandlers(verifyBearer, zValidator("param", para
   const { announcement: id } = c.req.valid("param")
   const announcementRepository = new AnnouncementRepository(context)
   const latest = await announcementRepository.latest(id)
-  if (!latest) throw new HTTPException(404, { message: "announcement_not_found" })
+  if (!latest) {
+    throw new HTTPException(404, { message: "announcement_not_found" })
+  }
   const { snapshot, revision } = latest
   const announcementAcknowledgmentRepository = new AnnouncementAcknowledgmentRepository(context)
   const acknowledgments = await announcementAcknowledgmentRepository.list(id)
@@ -59,7 +61,9 @@ export const POST = factory.createHandlers(
   zValidator("json", acknowledgmentCommandSchema),
   async (c) => {
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
-    if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    if (!key.success) {
+      throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    }
     const actor = await c.var.requireEmployedActor("announcement:acknowledge", "announcement:read")
     const context = withRevisionAccess(c, actor)
     const { announcement: id } = c.req.valid("param")
@@ -78,7 +82,9 @@ export const POST = factory.createHandlers(
         today: c.var.businessDateOf(actor.now.toISOString()),
       },
     })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

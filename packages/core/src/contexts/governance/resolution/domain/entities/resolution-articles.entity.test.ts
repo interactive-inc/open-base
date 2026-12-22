@@ -14,7 +14,9 @@ const first = {
 
 test("定款の定めは会社に一つの記録へ版を足し、有効日を前の版より前にしない", () => {
   const saved = ResolutionArticlesEntity.change(null, first)
-  if (saved instanceof ApplicationError) throw saved
+  if (saved instanceof ApplicationError) {
+    throw saved
+  }
   expect(saved.id).toBe(ResolutionArticlesValue.RESOLUTION_ARTICLES_ID)
   const next = { ...first, expected_revision: 1, board_written_resolution: false }
   const resolutionArticlesEffectiveBackward = ResolutionArticlesEntity.change(first, {

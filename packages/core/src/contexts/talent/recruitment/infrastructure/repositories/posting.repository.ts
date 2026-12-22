@@ -35,8 +35,10 @@ export class PostingRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -59,11 +61,17 @@ export class PostingRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = result?.results[0]
-    if (!row) return null
+
+    if (!row) {
+      return null
+    }
+
     const shown = await this.c.var.revisions.snapshot(postings, { id, revision }, (value) =>
       postingSnapshotSchema.parse(value),
     )
+
     return shown ? { latest: { snapshot: parse(row), revision: row.revision }, shown } : null
   }
 
@@ -88,6 +96,7 @@ export class PostingRepository {
       change: posting.change,
       reason: posting.reason,
     }
+
     return this.c.var.revisions.save(storage, { command, key })
   }
 }

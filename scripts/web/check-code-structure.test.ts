@@ -4,6 +4,7 @@ import {
   inspectSingleRole,
   compareWithPending,
   inspectBorrowedShapes,
+  inspectDeps,
   inspectExecuteProps,
   inspectInterfaceRoot,
   inspectUnusedTypes,
@@ -48,15 +49,39 @@ test("引数の型の公開と、domainの外でのクラスのschemaの利用�
 test("executeは props: Props を一つだけ受け取る", () => {
   const inspect = (parameters: string) =>
     inspectExecuteProps("a.ts", `class A { async execute(${parameters}) {} }`)
-  for (const allowed of ["", "props: Props", "props: Props<T>"])
+  for (const allowed of ["", "props: Props", "props: Props<T>"]) {
     expect(inspect(allowed)).toEqual([])
+  }
   for (const rejected of [
     "id: string",
     "input: Props",
     "props: { id: string }",
     "props: Props, at: Date",
-  ])
+  ]) {
     expect(inspect(rejected)).toHaveLength(1)
+  }
+})
+
+test("Depsにはモジュールだけを並べる", () => {
+  const inspect = (deps: string) =>
+    inspectDeps(
+      "a.ts",
+      `import type { Actor } from "@open-base/core/a/b/domain/values/actor.value"\ntype Local = {}\ntype Deps = ${deps}`,
+    )
+  expect(inspect("Readonly<{ orders: OrderRepository; approval: VerifyApproval }>")).toEqual([])
+  for (const rejected of [
+    "Readonly<{ today: string }>",
+    "Readonly<{ now: Date }>",
+    "Readonly<{ actor: Actor }>",
+    "Readonly<{ checks: Local }>",
+    "Readonly<{ checks: Checks<WriteEffect> }>",
+    "Readonly<{ find: (id: string) => boolean }>",
+    "Readonly<{ find(id: string): boolean }>",
+    "Readonly<{ reader: Readonly<{ find: () => void }> }>",
+    "Readonly<{ orders: OrderRepository }> & Checks",
+  ]) {
+    expect(inspect(rejected)).toHaveLength(1)
+  }
 })
 
 test("使われていない型の公開を拒否する", () => {

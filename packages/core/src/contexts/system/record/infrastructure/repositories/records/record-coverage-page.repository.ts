@@ -37,7 +37,7 @@ export class RecordCoveragePageRepository {
     options: OperationOptions,
     id: string | Readonly<{ freezeId: string; recordKind: string; sequence: number }>,
   ) {
-    if (typeof id !== "string")
+    if (typeof id !== "string") {
       return this.read(
         options,
         toD1Statement(
@@ -46,6 +46,8 @@ export class RecordCoveragePageRepository {
           WHERE freeze_id=${id.freezeId} AND record_kind=${id.recordKind} AND sequence=${id.sequence}`,
         ),
       )
+    }
+
     return this.read(
       options,
       toD1Statement(
@@ -60,8 +62,12 @@ export class RecordCoveragePageRepository {
     page: RecordCoveragePageEntity,
     audit: SystemAuditEventProps,
   ): Promise<"written" | "conflict" | Error> {
-    if (options.assertions.length === 0) return new Error("coverage authorization required")
+    if (options.assertions.length === 0) {
+      return new Error("coverage authorization required")
+    }
+
     const value = coveragePageFields(page)
+
     try {
       const statements = [
         ...options.assertions,
@@ -74,16 +80,22 @@ export class RecordCoveragePageRepository {
         ),
         ...options.assertions,
       ]
+
       const results = await this.c.env.DB.batch(statements)
-      if (results.length !== statements.length || results.some((result) => !result.success))
+
+      if (results.length !== statements.length || results.some((result) => !result.success)) {
         return new Error("coverage page append failed")
+      }
+
       return "written"
     } catch (cause) {
       if (
         cause instanceof Error &&
         /record_coverage_(page_conflict|page_gap|entry_duplicate)/.test(cause.message)
-      )
+      ) {
         return "conflict"
+      }
+
       return new Error("coverage page append failed", { cause })
     }
   }
@@ -92,16 +104,27 @@ export class RecordCoveragePageRepository {
     options: OperationOptions,
     query: D1PreparedStatement,
   ): Promise<RecordCoveragePageEntity | null | Error> {
-    if (options.assertions.length === 0) return new Error("coverage authorization required")
+    if (options.assertions.length === 0) {
+      return new Error("coverage authorization required")
+    }
+
     try {
       const statements = [...options.assertions, query, ...options.assertions]
+
       const results = await this.c.env.DB.batch<{ snapshot_json: string; digest: string }>(
         statements,
       )
-      if (results.length !== statements.length || results.some((result) => !result.success))
+
+      if (results.length !== statements.length || results.some((result) => !result.success)) {
         return new Error("coverage page read failed")
+      }
+
       const row = results[options.assertions.length]?.results[0]
-      if (row === undefined) return null
+
+      if (row === undefined) {
+        return null
+      }
+
       return RecordCoveragePageEntity.restore(JSON.parse(row.snapshot_json), row.digest)
     } catch (cause) {
       return new Error("coverage page read failed", { cause })

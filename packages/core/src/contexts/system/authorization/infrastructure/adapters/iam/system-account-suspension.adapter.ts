@@ -20,16 +20,26 @@ export class SystemAccountSuspensionAdapter {
     protectedPermissionKeys: ReadonlyArray<string>
     now: Date
   }): ReadonlyArray<D1PreparedStatement> | Error {
-    if (!Number.isSafeInteger(input.now.getTime())) return new Error("invalid suspension time")
+    if (!Number.isSafeInteger(input.now.getTime())) {
+      return new Error("invalid suspension time")
+    }
+
     const protectedPermissionKeys = [...new Set(input.protectedPermissionKeys)]
+
     if (protectedPermissionKeys.length === 0 || protectedPermissionKeys.length > 100) {
       return new Error("invalid protected permission keys")
     }
+
     if (protectedPermissionKeys.some((key) => key.length === 0 || key.length > 200)) {
       return new Error("invalid protected permission keys")
     }
+
     const afterJson = StableSystemAuditJsonValue.create({ status: "suspended" })
-    if (afterJson instanceof Error) return afterJson
+
+    if (afterJson instanceof Error) {
+      return afterJson
+    }
+
     const auditEvent = createAuditEvent(this.c.var.uuid(), {
       actorAccountId: input.actorAccountId,
       action: SYSTEM_AUDIT_ACTIONS.systemAccountSuspended,
@@ -43,7 +53,11 @@ export class SystemAccountSuspensionAdapter {
       metadataJson: null,
       occurredAt: input.now,
     })
-    if (auditEvent instanceof Error) return auditEvent
+
+    if (auditEvent instanceof Error) {
+      return auditEvent
+    }
+
     const database = this.c.env.DB
     const protectedPermissions = JSON.stringify(protectedPermissionKeys)
 

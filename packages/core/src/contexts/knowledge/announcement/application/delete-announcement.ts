@@ -28,14 +28,20 @@ export class DeleteAnnouncement {
 
   async execute(props: Props) {
     const command = new RevisionToDelete(props)
+
     const result = await this.deps.announcementsRepository.delete(command, [
       this.deps.acknowledgmentsRepository.prepareDelete(command.id),
       this.deps.remindersRepository.prepareDelete(command.id),
     ])
-    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable")
+
+    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
       return new NotFoundError("announcement_not_found", undefined, { cause: result })
-    if (result instanceof ApplicationError)
+    }
+
+    if (result instanceof ApplicationError) {
       return new ConflictError("announcement_revision_conflict", undefined, { cause: result })
+    }
+
     return result
   }
 }

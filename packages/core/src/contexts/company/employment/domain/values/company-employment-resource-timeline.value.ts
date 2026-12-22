@@ -42,9 +42,14 @@ export class CompanyEmploymentResourceTimelineValue {
   ): CompanyEmploymentResourceTimelineValue | CompanyResourceValidationError {
     const revisions = history.toSorted((left, right) => left.revision - right.revision)
     const first = revisions[0]
-    if (first === undefined) return new CompanyResourceValidationError("invalid_resource")
+
+    if (first === undefined) {
+      return new CompanyResourceValidationError("invalid_resource")
+    }
+
     const employeeId = first.attributes["employeeId"]
     const employmentType = revisions.at(-1)?.attributes["employmentType"]
+
     if (
       typeof employeeId !== "string" ||
       (employmentType !== "FULL_TIME" && employmentType !== "PART_TIME")
@@ -54,6 +59,7 @@ export class CompanyEmploymentResourceTimelineValue {
 
     for (const entry of revisions.entries()) {
       const resource = entry[1]
+
       if (
         resource.type !== "employment" ||
         resource.organizationId !== first.organizationId ||
@@ -64,41 +70,65 @@ export class CompanyEmploymentResourceTimelineValue {
       ) {
         return new CompanyResourceValidationError("invalid_resource")
       }
-      if (resource.revision !== entry[0] + 1)
+
+      if (resource.revision !== entry[0] + 1) {
         return new CompanyResourceValidationError("invalid_revision")
+      }
     }
 
     const confirmed = CompanyResourceEffectiveHistoryValue.create(revisions)
-    if (confirmed instanceof Error) return confirmed
+
+    if (confirmed instanceof Error) {
+      return confirmed
+    }
+
     const effective = confirmed.resources.toSorted((left, right) =>
       left.effectiveFrom.localeCompare(right.effectiveFrom),
     )
+
     const periods: StatusPeriod[] = []
+
     for (const entry of effective.entries()) {
       const resource = entry[1]
       const status = resource.readText("status")
-      if (resource.state === "void") continue
-      if (status === "TERMINATED") {
-        if (periods.length === 0)
-          return new CompanyResourceValidationError("invalid_retirement_period")
+
+      if (resource.state === "void") {
         continue
       }
-      if (status !== "ACTIVE" && status !== "ON_LEAVE")
+
+      if (status === "TERMINATED") {
+        if (periods.length === 0) {
+          return new CompanyResourceValidationError("invalid_retirement_period")
+        }
+
+        continue
+      }
+
+      if (status !== "ACTIVE" && status !== "ON_LEAVE") {
         return new CompanyResourceValidationError("invalid_resource")
+      }
+
       const nextStart = effective[entry[0] + 1]?.effectiveFrom ?? null
+
       const endsOn =
         nextStart !== null && (resource.effectiveTo === null || nextStart < resource.effectiveTo)
           ? nextStart
           : resource.effectiveTo
+
       const previous = periods.at(-1)
+
       if (previous !== undefined && previous.endsOn !== resource.effectiveFrom) {
         return new CompanyResourceValidationError("invalid_period")
       }
+
       const currentStatus = status === "ACTIVE" ? "active" : "leave"
+
       if (previous !== undefined && previous.status === currentStatus) {
         periods[periods.length - 1] = { ...previous, endsOn }
+
         continue
       }
+
       periods.push({ startsOn: resource.effectiveFrom, endsOn, status: currentStatus })
     }
 

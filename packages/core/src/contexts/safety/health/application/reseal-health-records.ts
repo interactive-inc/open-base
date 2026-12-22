@@ -40,9 +40,14 @@ export class ResealHealthRecords {
   }
 
   async execute(props: Props): Promise<ResealResult | ApplicationError> {
-    if (!isResealInput(omitKeys(props, ["actor"])))
+    if (!isResealInput(omitKeys(props, ["actor"]))) {
       return new ValidationError("暗号化し直す入力が不正です", "health_reseal_invalid")
-    if (!props.actor.decidedByHuman) return new ForbiddenError("health_human_required")
+    }
+
+    if (!props.actor.decidedByHuman) {
+      return new ForbiddenError("health_human_required")
+    }
+
     return this.deps.healthRecordResealAdapter.reseal(
       omitKeys(props, ["actor"]),
       (reseal) =>

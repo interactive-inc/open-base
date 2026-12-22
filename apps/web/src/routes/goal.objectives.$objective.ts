@@ -34,7 +34,9 @@ export const DELETE = factory.createHandlers(
       unreferenced: (id) => objectiveDeletionGuards(c, id),
     })
     const result = await deleteObjective.execute({ id, expected_revision })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

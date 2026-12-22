@@ -55,7 +55,10 @@ export class LeaveRepository {
     )
   }
   save(entity: LeaveEntity, key: string, references: readonly D1PreparedStatement[]) {
-    if (entity.employeeId !== this.c.var.revisions.employeeId) throw new Error("invalid_employee")
+    if (entity.employeeId !== this.c.var.revisions.employeeId) {
+      throw new Error("invalid_employee")
+    }
+
     return this.c.var.revisions.save(storage, {
       command: LeaveRepository.revisionOf(entity),
       key,

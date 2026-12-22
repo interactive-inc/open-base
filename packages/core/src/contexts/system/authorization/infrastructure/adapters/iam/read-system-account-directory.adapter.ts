@@ -38,6 +38,7 @@ export class ReadSystemAccountDirectoryAdapter {
           email: string | null
         }
       >()
+
       for (let index = 0; index < accountIds.length; index += 100) {
         const result = await toD1Statement(
           this.c.env.DB,
@@ -52,19 +53,25 @@ export class ReadSystemAccountDirectoryAdapter {
            WHERE account.id IN (SELECT value FROM json_each(${JSON.stringify(accountIds.slice(index, index + 100))}))
            ORDER BY account.id, profile.email_verified DESC, identity.created_at, identity.id`,
         ).all<Row>()
-        if (!result.success) return new Error("failed to read System Account directory")
+
+        if (!result.success) {
+          return new Error("failed to read System Account directory")
+        }
 
         for (const row of result.results) {
           const createdAt =
             typeof row.created_at === "number" ? new Date(row.created_at) : row.created_at
+
           const updatedAt =
             typeof row.updated_at === "number" ? new Date(row.updated_at) : row.updated_at
+
           const closedAt =
             row.closed_at === null
               ? null
               : typeof row.closed_at === "number"
                 ? new Date(row.closed_at)
                 : row.closed_at
+
           const account = restoreAccountSnapshotService.restore({
             id: row.id,
             status: row.status,
@@ -73,24 +80,37 @@ export class ReadSystemAccountDirectoryAdapter {
             createdAt,
             updatedAt,
           })
-          if (account instanceof Error) return account
+
+          if (account instanceof Error) {
+            return account
+          }
+
           if (row.identity_id !== null && typeof row.identity_id !== "string") {
             return new Error("invalid System Identity ID")
           }
+
           if (row.email !== null && (typeof row.email !== "string" || row.email.length > 320)) {
             return new Error("invalid System Identity email")
           }
+
           const existing = entries.get(account.id)
+
           const entry = existing ?? {
             account,
             hasLoginIdentity: false,
             email: null,
           }
+
           entry.hasLoginIdentity ||= row.identity_id !== null
-          if (entry.email === null && typeof row.email === "string") entry.email = row.email
+
+          if (entry.email === null && typeof row.email === "string") {
+            entry.email = row.email
+          }
+
           entries.set(account.id, entry)
         }
       }
+
       return Object.freeze(
         [...entries.values()].map((item) =>
           Object.freeze({

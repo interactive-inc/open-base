@@ -12,9 +12,17 @@ export class SystemAccessTokenSecretValue {
   }
 
   static create(value: string): SystemAccessTokenSecretValue | InvalidSystemAccessTokenSecretError {
-    if (value.trim().length === 0) return new InvalidSystemAccessTokenSecretError("missing")
-    if (value.endsWith("-change-me")) return new InvalidSystemAccessTokenSecretError("placeholder")
-    if (value.length < 16) return new InvalidSystemAccessTokenSecretError("too_short")
+    if (value.trim().length === 0) {
+      return new InvalidSystemAccessTokenSecretError("missing")
+    }
+
+    if (value.endsWith("-change-me")) {
+      return new InvalidSystemAccessTokenSecretError("placeholder")
+    }
+
+    if (value.length < 16) {
+      return new InvalidSystemAccessTokenSecretError("too_short")
+    }
 
     return new SystemAccessTokenSecretValue({ value })
   }

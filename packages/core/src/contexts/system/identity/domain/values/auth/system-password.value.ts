@@ -15,8 +15,13 @@ export class SystemPasswordValue {
   }
 
   static create(value: string): SystemPasswordValue | InvalidSystemPasswordError {
-    if (value.length < 12) return new InvalidSystemPasswordError("password_too_short")
-    if (value.length > 200) return new InvalidSystemPasswordError("password_too_long")
+    if (value.length < 12) {
+      return new InvalidSystemPasswordError("password_too_short")
+    }
+
+    if (value.length > 200) {
+      return new InvalidSystemPasswordError("password_too_long")
+    }
 
     return new SystemPasswordValue({ value })
   }

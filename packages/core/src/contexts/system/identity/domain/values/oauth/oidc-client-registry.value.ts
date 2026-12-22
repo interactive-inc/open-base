@@ -29,10 +29,13 @@ export class OidcClientRegistryValue {
     }
 
     const descriptors = Object.getOwnPropertyDescriptors(input)
+
     if (Object.keys(descriptors).length > maximumIssuers) {
       return new InvalidOidcClientRegistryError()
     }
+
     const registry: Record<string, ReadonlyArray<OidcClient>> = Object.create(null)
+
     for (const entry of Object.entries(descriptors)) {
       if (
         entry[0].length < 1 ||
@@ -46,14 +49,18 @@ export class OidcClientRegistryValue {
 
       const clients: OidcClient[] = []
       const clientIds = new Set<string>()
+
       for (const value of entry[1].value) {
         const client = OidcClientRegistryValue.parseClient(value)
+
         if (client === null || clientIds.has(client.id)) {
           return new InvalidOidcClientRegistryError()
         }
+
         clientIds.add(client.id)
         clients.push(client)
       }
+
       registry[entry[0]] = Object.freeze(clients)
     }
 
@@ -71,6 +78,7 @@ export class OidcClientRegistryValue {
     }
 
     const client = this.find({ issuer: props.issuer, clientId: props.clientId })
+
     return client?.redirectUris.includes(props.redirectUri) === true ? client : null
   }
 
@@ -91,15 +99,20 @@ export class OidcClientRegistryValue {
     const clients = Object.hasOwn(this.#clientsByIssuer, props.issuer)
       ? this.#clientsByIssuer[props.issuer]
       : undefined
+
     return clients?.find((candidate) => candidate.id === props.clientId) ?? null
   }
 
   private static parseClient(value: unknown): OidcClient | null {
-    if (!OidcClientRegistryValue.isPlainRecord(value)) return null
+    if (!OidcClientRegistryValue.isPlainRecord(value)) {
+      return null
+    }
+
     const descriptors = Object.getOwnPropertyDescriptors(value)
     const id = OidcClientRegistryValue.readString(descriptors, "id")
     const name = OidcClientRegistryValue.readString(descriptors, "name")
     const redirectUris = OidcClientRegistryValue.readDataValue(descriptors, "redirectUris")
+
     if (
       id === null ||
       id.length < 1 ||
@@ -115,6 +128,7 @@ export class OidcClientRegistryValue {
     }
 
     const parsedRedirectUris: string[] = []
+
     for (const redirectUri of redirectUris) {
       if (
         typeof redirectUri !== "string" ||
@@ -123,21 +137,34 @@ export class OidcClientRegistryValue {
       ) {
         return null
       }
+
       parsedRedirectUris.push(redirectUri)
     }
+
     return Object.freeze({ id, name, redirectUris: Object.freeze(parsedRedirectUris) })
   }
 
   private static isAllowedRedirectUri(value: string): boolean {
-    if (value.length < 1 || value.length > 2_048) return false
+    if (value.length < 1 || value.length > 2_048) {
+      return false
+    }
+
     let parsed: URL
+
     try {
       parsed = new URL(value)
     } catch {
       return false
     }
-    if (parsed.username !== "" || parsed.password !== "" || parsed.hash !== "") return false
-    if (parsed.protocol === "https:") return true
+
+    if (parsed.username !== "" || parsed.password !== "" || parsed.hash !== "") {
+      return false
+    }
+
+    if (parsed.protocol === "https:") {
+      return true
+    }
+
     return (
       parsed.protocol === "http:" &&
       (parsed.hostname === "127.0.0.1" ||
@@ -148,17 +175,23 @@ export class OidcClientRegistryValue {
 
   private static readString(descriptors: PropertyDescriptorMap, key: string): string | null {
     const value = OidcClientRegistryValue.readDataValue(descriptors, key)
+
     return typeof value === "string" ? value : null
   }
 
   private static readDataValue(descriptors: PropertyDescriptorMap, key: string): unknown {
     const descriptor = descriptors[key]
+
     return descriptor !== undefined && "value" in descriptor ? descriptor.value : undefined
   }
 
   private static isPlainRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-    if (value === null || typeof value !== "object" || Array.isArray(value)) return false
+    if (value === null || typeof value !== "object" || Array.isArray(value)) {
+      return false
+    }
+
     const prototype = Object.getPrototypeOf(value)
+
     return prototype === Object.prototype || prototype === null
   }
 }

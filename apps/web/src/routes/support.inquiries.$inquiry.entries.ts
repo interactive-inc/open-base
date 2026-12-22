@@ -34,8 +34,9 @@ export const GET = factory.createHandlers(
     const query = c.req.valid("query")
     const inquiryRepository = new InquiryRepository(context)
     const state = await inquiryRepository.readState(inquiry)
-    if (!isInquiryVisibleService.isInquiryVisible(state, references.canReadEscalated))
+    if (!isInquiryVisibleService.isInquiryVisible(state, references.canReadEscalated)) {
       throw new HTTPException(404, { message: "inquiry_not_found" })
+    }
     const inquiryEntryRepository = new InquiryEntryRepository(context)
     const data = await inquiryEntryRepository.list(inquiry, query)
     return c.json({
@@ -53,9 +54,12 @@ export const POST = factory.createHandlers(
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
-    if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    if (command.inquiry_id !== c.req.valid("param").inquiry)
+    if (!key.success) {
+      throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    }
+    if (command.inquiry_id !== c.req.valid("param").inquiry) {
       throw new HTTPException(400, { message: "inquiry_mismatch" })
+    }
     const actor = await c.var.requireEmployedActor("inquiry:write", "inquiry:read")
     const references = new InquiryReferences(c, actor)
     const context = withRevisionAccess(c, actor)
@@ -70,7 +74,9 @@ export const POST = factory.createHandlers(
       key: key.data,
       canReadEscalated: references.canReadEscalated,
     })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

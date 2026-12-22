@@ -21,7 +21,9 @@ const created = ReviewSheetEntity.create(
   },
   at,
 )
-if (created instanceof ApplicationError) throw created
+if (created instanceof ApplicationError) {
+  throw created
+}
 const sheet = created
 const command = {
   idempotencyKey: crypto.randomUUID(),

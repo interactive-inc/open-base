@@ -31,8 +31,13 @@ export class BuildPriorityNotification {
       publicationKey: props.publicationKey,
       createdAt: props.at,
     })
-    if (message instanceof Error) return message
+
+    if (message instanceof Error) {
+      return message
+    }
+
     const deliveries = []
+
     for (const recipientAccountId of props.recipients) {
       const delivery = NotificationDeliveryEntity.create({
         id: this.c.var.uuid(),
@@ -42,11 +47,20 @@ export class BuildPriorityNotification {
         readAt: null,
         dismissedAt: null,
       })
-      if (delivery instanceof Error) return delivery
+
+      if (delivery instanceof Error) {
+        return delivery
+      }
+
       deliveries.push(delivery)
     }
+
     const batch = NotificationDeliveryBatchValue.create(deliveries)
-    if (batch instanceof Error) return batch
+
+    if (batch instanceof Error) {
+      return batch
+    }
+
     return new SystemNotificationRepository(this.c).preparePublishBatch([
       { message, deliveries: batch },
     ])

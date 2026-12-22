@@ -45,6 +45,7 @@ export class EmployeeProfileSnapshotAdapter {
   ): Promise<EmployeeProfileSnapshot | null | Error> {
     try {
       const at = input.organizationRevision
+
       // 版の選び方は別名と会社版の列だけを埋め込む固定の条件。値を含まない。
       const effective = sql.raw(
         new CompanyEffectiveResourceRevisionSql().execute({
@@ -52,6 +53,7 @@ export class EmployeeProfileSnapshotAdapter {
           organizationRevision: "snapshot.revision",
         }),
       )
+
       const row = await toD1Statement(
         this.c.env.DB,
         sql`WITH snapshot AS (
@@ -86,21 +88,35 @@ export class EmployeeProfileSnapshotAdapter {
       FROM snapshot CROSS JOIN employee CROSS JOIN person
       WHERE person.state = 'active' AND (person.effective_to IS NULL OR person.effective_to > ${input.effectiveOn})`,
       ).first<unknown>()
+
       if (row === null) {
         if (input.organizationRevision === undefined) {
           const binding = await toD1Statement(
             this.c.env.DB,
             sql`SELECT 1 AS present FROM ${companyWorkforceResourceBindings} WHERE employee_id = ${input.employeeId} AND resource_type = 'employee'`,
           ).first<unknown>()
-          if (binding !== null) return new Error("bound employee has no effective public profile")
+
+          if (binding !== null) {
+            return new Error("bound employee has no effective public profile")
+          }
         }
+
         return null
       }
+
       const parsed = rowSchema.safeParse(row)
-      if (!parsed.success) return parsed.error
+
+      if (!parsed.success) {
+        return parsed.error
+      }
+
       const values = parsed.data
       const attributes = attributesSchema.safeParse(JSON.parse(values.attributes_json))
-      if (!attributes.success) return attributes.error
+
+      if (!attributes.success) {
+        return attributes.error
+      }
+
       const person = ResourceRevisionValue.create({
         organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
         type: "person",
@@ -116,7 +132,11 @@ export class EmployeeProfileSnapshotAdapter {
           ...(attributes.data.phone === undefined ? {} : { phone: attributes.data.phone }),
         },
       })
-      if (person instanceof Error) return person
+
+      if (person instanceof Error) {
+        return person
+      }
+
       return {
         version: {
           employeeId: input.employeeId,

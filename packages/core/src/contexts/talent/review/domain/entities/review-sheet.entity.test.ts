@@ -4,7 +4,9 @@ import { ReviewSheetEntity } from "@open-base/core/talent/review/domain/entities
 
 /** 成功した値だけを取り出す。失敗が返ればテストを止める。 */
 function succeeded<T>(result: T): Exclude<T, ApplicationError> {
-  if (result instanceof ApplicationError) throw result
+  if (result instanceof ApplicationError) {
+    throw result
+  }
   return result as Exclude<T, ApplicationError>
 }
 
@@ -74,10 +76,11 @@ test("差戻し後だけ目標を訂正し、全目標の自己評価と上長�
 
 test("評価の直接呼び出しでも範囲外の点数と空の根拠を拒否する", () => {
   const review = sheet()
-  for (const score of [0, 6, 1.5, Number.NaN])
+  for (const score of [0, 6, 1.5, Number.NaN]) {
     expect(
       review.validateAssessments([{ goal_id: goal.id, score, comment: "根拠" }]),
     ).toMatchObject({ constructor: UnprocessableError, code: "invalid_assessment" })
+  }
   expect(review.validateAssessments([{ goal_id: goal.id, score: 4, comment: "  " }])).toMatchObject(
     { constructor: UnprocessableError, code: "invalid_assessment" },
   )

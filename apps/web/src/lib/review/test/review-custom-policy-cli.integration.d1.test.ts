@@ -296,7 +296,9 @@ test("独自の尺度と区分配分をCLIとMCPで作成・提出し、HTTPで�
       detail: { evaluation_summary: { weighted_score: 4.2, normalized_score: 53.33 } },
     })
   } finally {
-    for (const client of clients) await client.close()
+    for (const client of clients) {
+      await client.close()
+    }
     await server.stop()
     await rm(directory, { recursive: true, force: true })
   }

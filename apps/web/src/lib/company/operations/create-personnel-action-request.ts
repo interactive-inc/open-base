@@ -194,6 +194,7 @@ export class CreatePersonnelActionRequest {
   static create(context: Context & { readonly var: Pick<Variables, "session" | "auditContext"> }) {
     const requests = new PersonnelActionRequestRecordAdapter(context)
     const revisions = new CompanyRevisionGuardAdapter(context)
+
     return new CreatePersonnelActionRequest(context, {
       requests,
       revisions,
@@ -212,53 +213,70 @@ export class CreatePersonnelActionRequest {
 
   async execute(props: Props): Promise<CreatedPersonnelActionRequest | ApplicationError> {
     const action: PersonnelActionInput & Partial<Execution> = { ...props }
+
     delete action.idempotencyKey
     delete action.baseCompanyRevision
     delete action.baseEmployeeRevision
     delete action.baseOrganizationRevision
     delete action.createdAt
+
     const session = this.c.var.session
-    if (session === null) return new ForbiddenError("認証が必要です", "forbidden")
+
+    if (session === null) {
+      return new ForbiddenError("認証が必要です", "forbidden")
+    }
+
     if (!session.hasPermission("employee:lifecycle:request")) {
       return new ForbiddenError("人事変更を申請する権限がありません", "forbidden")
     }
+
     if (
       props.baseCompanyRevision !== undefined &&
       (!Number.isSafeInteger(props.baseCompanyRevision) || props.baseCompanyRevision < 0)
     ) {
       return new ValidationError("確認した会社版が不正です", "personnel_action_invalid_transition")
     }
+
     const positionReference = new ValidatePersonnelPositionReferenceService().validate({
       input: action,
       expectedCompanyRevision: props.baseCompanyRevision,
     })
+
     if (positionReference !== null) {
       return new ValidationError(positionReference.message, "personnel_action_invalid_transition")
     }
+
     if (action.kind === "initial_state") {
       return new ValidationError(
         "この人事変更は専用の登録経路を使用してください",
         "personnel_action_invalid_transition",
       )
     }
+
     if (!Number.isFinite(props.createdAt.getTime())) {
       return new ValidationError("申請日時が不正です", "personnel_action_invalid_transition")
     }
+
     const directory = new OpenCompanyEmployeeDirectory(this.c)
+
     const employeeCode =
       action.kind === "corrected" ? action.replacementAction.employeeCode : action.employeeCode
+
     const [target, requester] = await Promise.all([
       directory.findByCode(employeeCode),
       directory.findById(session.employeeId),
     ])
+
     if (target instanceof Error || requester instanceof Error) {
       return new UnexpectedError("人事変更申請の参加者を取得できません", {
         cause: target instanceof Error ? target : requester,
       })
     }
+
     if (requester === null || requester.employeeCode === null) {
       return new UnexpectedError("申請者のCompany従業員が見つかりません")
     }
+
     const completed = await this.findCompletedRequest({
       idempotencyKey: props.idempotencyKey,
       input: action,
@@ -268,19 +286,30 @@ export class CreatePersonnelActionRequest {
       baseEmployeeRevision: props.baseEmployeeRevision,
       baseOrganizationRevision: props.baseOrganizationRevision,
     })
-    if (completed instanceof ApplicationError) return completed
-    if (completed !== null) return completed
+
+    if (completed instanceof ApplicationError) {
+      return completed
+    }
+
+    if (completed !== null) {
+      return completed
+    }
+
     const prospective = action.kind === "hire"
+
     if (!prospective && target === null) {
       return new ValidationError(
         "対象従業員が見つかりません",
         "personnel_action_invalid_transition",
       )
     }
+
     if (prospective && target !== null) {
       return new ConflictError("従業員コードはすでに使用されています", "idempotency_conflict")
     }
+
     const targetDepartmentCode = "departmentCode" in action ? (action.departmentCode ?? null) : null
+
     const authority = await this.validateAuthority({
       requesterId: requester.id,
       requesterCode: requester.employeeCode,
@@ -288,37 +317,51 @@ export class CreatePersonnelActionRequest {
       prospective,
       targetDepartmentCode,
     })
-    if (authority instanceof ApplicationError) return authority
+
+    if (authority instanceof ApplicationError) {
+      return authority
+    }
+
     const revision = await this.validateRevision({
       targetId: target?.id ?? null,
       prospective,
       employeeRevision: props.baseEmployeeRevision,
       organizationRevision: props.baseOrganizationRevision,
     })
-    if (revision instanceof ApplicationError) return revision
+
+    if (revision instanceof ApplicationError) {
+      return revision
+    }
 
     const procedure = await new OpenSystemProcedures(this.c)
       .withGuards({})
       .find(CreatePersonnelActionRequest.procedureKey)
+
     if (procedure instanceof Error) {
       return new UnexpectedError("人事変更申請手続を取得できません", { cause: procedure })
     }
+
     if (
       procedure === null ||
       procedure.completionOperationKey !== CreatePersonnelActionRequest.operationKey
     ) {
       return new UnprocessableError("人事変更申請手続が構成されていません", "workflow_unresolvable")
     }
+
     let policyInput: unknown
+
     try {
       policyInput = JSON.parse(procedure.decisionPolicyJson)
     } catch (cause) {
       return new UnexpectedError("人事変更申請手続が不正です", { cause })
     }
+
     const policy = CompanyProcedureDecisionValue.parse(policyInput)
+
     if (policy instanceof Error) {
       return new UnexpectedError("人事変更申請手続が不正です", { cause: policy })
     }
+
     const task = await new ResolveCompanyProcedureTask(this.c).resolveCompanyProcedureTask({
       policy,
       payload: action,
@@ -337,29 +380,37 @@ export class CreatePersonnelActionRequest {
       targetDepartmentCode,
       excludedEmployeeIds: new Set(target === null ? [requester.id] : [requester.id, target.id]),
     })
+
     if (task instanceof Error || task === null) {
       return new UnprocessableError("適用可能な承認手順がありません", "workflow_unresolvable", {
         cause: task instanceof Error ? task : undefined,
       })
     }
+
     const accountId = await resolveActiveSystemAccountId(this.c, session.accountId)
+
     if (accountId instanceof Error) {
       return new UnexpectedError("申請者のSystemアカウントを解決できません", {
         cause: accountId,
       })
     }
+
     const requestId = props.idempotencyKey
     const seriesId = props.idempotencyKey
     const payload = CanonicalSystemJsonValue.create(action)
+
     if (payload instanceof Error) {
       return new UnexpectedError("人事変更申請を正規化できません", { cause: payload })
     }
+
     const fingerprint = await new FingerprintPersonnelActionService().fingerprint(
       target?.id ?? `prospective:${employeeCode}`,
       action,
       props.baseCompanyRevision,
     )
+
     const createdAtSeconds = Math.floor(props.createdAt.getTime() / 1_000)
+
     const audit = createCompanySystemAuditEvent(this.c.var.uuid(), {
       actorAccountId: String(accountId),
       actorEmployeeId: requester.id,
@@ -378,9 +429,11 @@ export class CreatePersonnelActionRequest {
       occurredAt: props.createdAt,
       requestAudit: this.c.var.auditContext,
     })
+
     if (audit instanceof Error) {
       return new UnexpectedError("人事変更申請の監査記録を作成できません", { cause: audit })
     }
+
     const subjectSnapshotJson =
       action.kind === "hire"
         ? JSON.stringify({
@@ -390,12 +443,16 @@ export class CreatePersonnelActionRequest {
         : null
 
     const systemWriter = new OpenSystemWorkflow(this.c).withGuards({ startGuards: task.guards })
+
     const writer: SystemWorkflowWriter = {
       start: async (input) => {
         const systemStatements = systemWriter.prepareStartStatements(input)
         const finalNumberRead = systemStatements.at(-1)
-        if (finalNumberRead === undefined)
+
+        if (finalNumberRead === undefined) {
           return new Error("System proposal number read is missing")
+        }
+
         const association = this.deps.requests.prepareInsert({
           id: requestId,
           systemProposalSeriesId: seriesId,
@@ -411,6 +468,7 @@ export class CreatePersonnelActionRequest {
           baseCompanyRevision: props.baseCompanyRevision ?? null,
           createdAt: createdAtSeconds,
         })
+
         const companyRevisionStatement =
           props.baseCompanyRevision === undefined
             ? null
@@ -418,9 +476,14 @@ export class CreatePersonnelActionRequest {
                 organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
                 expectedRevision: props.baseCompanyRevision,
               })
-        if (companyRevisionStatement instanceof Error) return companyRevisionStatement
+
+        if (companyRevisionStatement instanceof Error) {
+          return companyRevisionStatement
+        }
+
         const companyRevisionGuard =
           companyRevisionStatement === null ? [] : [companyRevisionStatement]
+
         try {
           const results = await this.c.env.DB.batch<{ number: number }>([
             ...companyRevisionGuard,
@@ -430,6 +493,7 @@ export class CreatePersonnelActionRequest {
             ...new OpenAuditWriter(this.c).prepareAppend(audit),
             finalNumberRead,
           ])
+
           return results.at(-1)?.results.at(0)?.number ?? new Error("proposal number is missing")
         } catch (cause) {
           return cause instanceof Error
@@ -441,6 +505,7 @@ export class CreatePersonnelActionRequest {
       cancel: (input) => systemWriter.cancel(input),
       reassign: (input) => systemWriter.reassign(input),
     }
+
     const started = await new StartSystemProcedure(this.c, { writer }).execute({
       seriesId,
       version: 1,
@@ -458,6 +523,7 @@ export class CreatePersonnelActionRequest {
         version: "1",
       },
     })
+
     if (started instanceof Error) {
       const completedAfterRace = await this.findCompletedRequest({
         idempotencyKey: props.idempotencyKey,
@@ -468,14 +534,21 @@ export class CreatePersonnelActionRequest {
         baseEmployeeRevision: props.baseEmployeeRevision,
         baseOrganizationRevision: props.baseOrganizationRevision,
       })
-      if (completedAfterRace !== null) return completedAfterRace
-      if (isAbortedByGuard(started))
+
+      if (completedAfterRace !== null) {
+        return completedAfterRace
+      }
+
+      if (isAbortedByGuard(started)) {
         return new ConflictError(
           "会社上の判断資格が変わったため申請を作成できません",
           "authority_changed",
         )
+      }
+
       return new UnexpectedError("人事変更申請を作成できません", { cause: started })
     }
+
     return {
       id: requestId,
       applicationId: started.number,
@@ -499,22 +572,35 @@ export class CreatePersonnelActionRequest {
     baseOrganizationRevision: number | null
   }): Promise<CreatedPersonnelActionRequest | ApplicationError | null> {
     const session = this.c.var.session
-    if (session === null) return new ForbiddenError("認証が必要です", "forbidden")
+
+    if (session === null) {
+      return new ForbiddenError("認証が必要です", "forbidden")
+    }
+
     const requests = new FindPersonnelActionRequestAdapter(this.c)
+
     const existing = await requests.findPersonnelActionRequest(session, {
       id: input.idempotencyKey,
     })
-    if (existing instanceof CompanyConflictError)
+
+    if (existing instanceof CompanyConflictError) {
       return new ConflictError(existing.message, existing.code)
+    }
+
     if (existing instanceof CompanyOperationError) {
       return new UnexpectedError("完了済み人事変更申請を検証できません", { cause: existing })
     }
-    if (existing === null) return null
+
+    if (existing === null) {
+      return null
+    }
+
     const fingerprint = await new FingerprintPersonnelActionService().fingerprint(
       existing.targetEmployeeId ?? `prospective:${input.employeeCode}`,
       input.input,
       input.baseCompanyRevision,
     )
+
     if (
       existing.payloadFingerprint !== fingerprint ||
       existing.requestedByEmployeeId !== input.requesterId ||
@@ -528,6 +614,7 @@ export class CreatePersonnelActionRequest {
         "idempotency_conflict",
       )
     }
+
     return {
       id: existing.id,
       applicationId: existing.applicationId,
@@ -549,29 +636,40 @@ export class CreatePersonnelActionRequest {
     targetDepartmentCode: string | null
   }): Promise<true | ApplicationError> {
     const session = this.c.var.session
-    if (session?.hasPermission("employee:lifecycle:read:all")) return true
+
+    if (session?.hasPermission("employee:lifecycle:read:all")) {
+      return true
+    }
+
     if (input.prospective) {
       const organizations = new CurrentOrganizationReadModelAdapter(this.c)
       const organization = await organizations.loadCurrentOrganization()
+
       if (organization instanceof Error) {
         return new UnexpectedError("組織スコープを解決できません", { cause: organization })
       }
+
       return input.targetDepartmentCode !== null &&
         organization.managerByDepartmentCode.get(input.targetDepartmentCode) === input.requesterCode
         ? true
         : new ForbiddenError("対象組織への入社を申請できません", "forbidden")
     }
+
     if (input.targetId === null) {
       return new ForbiddenError("対象従業員の人事変更を申請できません", "forbidden")
     }
+
     const organizationAuthority = new ResolveOrganizationAuthorityAdapter(this.c)
+
     const authority = await organizationAuthority.resolveOrganizationAuthority(
       input.requesterId,
       input.targetId,
     )
+
     if (authority instanceof Error) {
       return new UnexpectedError("組織スコープを解決できません", { cause: authority })
     }
+
     return authority.managementChain || authority.departmentManager
       ? true
       : new ForbiddenError("対象従業員の人事変更を申請できません", "forbidden")
@@ -586,22 +684,30 @@ export class CreatePersonnelActionRequest {
     if (!Number.isInteger(input.employeeRevision) || input.employeeRevision < 0) {
       return new ValidationError("人事revisionが不正です", "personnel_action_stale")
     }
+
     if (input.prospective) {
       const revision = await readCompanyOrganizationLifecycleRevision({ database: this.c.env.DB })
-      if (revision instanceof Error)
+
+      if (revision instanceof Error) {
         return new UnexpectedError("人事情報を確認できません", { cause: revision })
+      }
+
       return input.employeeRevision === 0 &&
         (input.organizationRevision === null || input.organizationRevision === revision)
         ? true
         : new ConflictError("人事情報が更新されています", "personnel_action_stale")
     }
+
     if (input.targetId === null) {
       return new ValidationError("対象従業員が不正です", "personnel_action_invalid_transition")
     }
+
     const state = await new GetLifecycleState(this.c).run({ employeeId: input.targetId })
+
     if (state instanceof CompanyOperationError) {
       return new UnexpectedError("従業員の人事状態を取得できません", { cause: state })
     }
+
     return state.employeeRevision === input.employeeRevision &&
       (input.organizationRevision === null ||
         state.organizationRevision === input.organizationRevision)

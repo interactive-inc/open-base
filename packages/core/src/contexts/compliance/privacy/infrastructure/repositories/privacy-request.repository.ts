@@ -62,14 +62,17 @@ export class PrivacyRequestRepository {
     const kind = query.kind
     const status = query.status
     const page = omitKeys(query, ["person_id", "employee_id", "kind", "status"])
+
     const field = (path: string, value: string | undefined) =>
       value === undefined ? [] : [sql`json_extract(current.snapshot_json, ${path}) = ${value}`]
+
     const filters: SQL[] = [
       ...field("$.requester.person_id", person_id),
       ...field("$.requester.employee_id", employee_id),
       ...field("$.kind", kind),
       ...field("$.status", status),
     ]
+
     const rows = await this.c.var.revisions.read<PrivacyRequestChange>(
       {
         ...storage,
@@ -78,6 +81,7 @@ export class PrivacyRequestRepository {
       },
       page,
     )
+
     return rows.map((row) => ({
       ...row,
       approval_payload: privacyApprovalRules.privacyApprovalPayloadOf({
@@ -92,6 +96,7 @@ export class PrivacyRequestRepository {
   async load(id: string, key: string) {
     const replay = (await this.c.var.revisions.load(requests, { id, key, compare: "latest" }))
       .replay
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       state: await this.readState(id),
@@ -122,8 +127,13 @@ export class PrivacyRequestRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = rows?.results[0]
-    if (!row) return null
+
+    if (!row) {
+      return null
+    }
+
     return {
       request: parse(row),
       revision: row.revision,
@@ -156,6 +166,7 @@ export class PrivacyRequestRepository {
       response: request.response,
       reason: request.reason,
     }
+
     return this.c.var.revisions.save(storage, { command, key, references })
   }
 }

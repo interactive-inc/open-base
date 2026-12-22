@@ -88,10 +88,12 @@ export class PrivacyActionEntity {
     context: PrivacyActionContext,
   ): PrivacyActionEntity | ApplicationError {
     const next = Object.freeze(privacyActionRules.storedPrivacyActionSchema.parse(input))
+
     const failure = privacyActionService.checkPrivacyAction(
       context,
       privacyActionService.actionShapeOf(next.action),
     )
+
     return (
       failure ??
       new PrivacyActionEntity({ id: next.id, requestId: next.request_id, action: next.action })

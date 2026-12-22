@@ -20,7 +20,9 @@ const sheet = ReviewSheetEntity.create(
   },
   "2026-10-01T00:00:00.000Z",
 )
-if (sheet instanceof ApplicationError) throw sheet
+if (sheet instanceof ApplicationError) {
+  throw sheet
+}
 
 test("再送の確かめでシートを読めない理由は、どれもシートが無いものとして答える", async () => {
   const session = {} as ReviewSession

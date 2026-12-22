@@ -37,11 +37,19 @@ export class AffiliationNoteEntity {
     input: AffiliationNoteCommand,
   ): AffiliationNoteEntity | ConflictError {
     const next = Object.freeze(AffiliationChangeValue.affiliationNoteCommandSchema.parse(input))
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("affiliation_note_revision_conflict")
-    if (previous?.status === "retracted") return new ConflictError("affiliation_note_retracted")
-    if (previous && (previous.id !== next.id || previous.affiliation_id !== next.affiliation_id))
+    }
+
+    if (previous?.status === "retracted") {
+      return new ConflictError("affiliation_note_retracted")
+    }
+
+    if (previous && (previous.id !== next.id || previous.affiliation_id !== next.affiliation_id)) {
       return new ConflictError("affiliation_note_subject_fixed")
+    }
+
     return new AffiliationNoteEntity({
       id: next.id,
       baseRevision: next.expected_revision,

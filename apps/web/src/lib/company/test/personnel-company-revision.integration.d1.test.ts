@@ -14,7 +14,9 @@ async function fixture() {
     var: { ...f.context.var, now: () => new Date("2030-06-01T00:00:00Z") },
   }
   const revisions = await new ReadEmployeeLifecycle(context).loadRevisions(employeeId)
-  if (revisions instanceof Error) throw revisions
+  if (revisions instanceof Error) {
+    throw revisions
+  }
   const command = {
     session: {
       accountId: zAccountId.parse(f.creator.accountId),
@@ -43,7 +45,9 @@ test("確認済み会社版の変更で人事発令全体を拒否し、同じ�
     expect(await f.persisted()).toEqual(before)
   }
   const applied = await f.applyAction.execute(f.command)
-  if (applied instanceof Error) throw applied
+  if (applied instanceof Error) {
+    throw applied
+  }
   expect(applied.replayed).toBe(false)
   const after = await f.persisted()
   expect(await f.applyAction.execute(f.command)).toMatchObject({
@@ -125,7 +129,9 @@ test("保存準備後の会社版変更でも発令・雇用・等級・監査�
   try {
     expect(await f.applyAction.execute(f.command)).toMatchObject({ code: "personnel_action_stale" })
     expect(injected).toBe(true)
-    if (beforeCommit === undefined) throw new Error("Concurrent write was not injected")
+    if (beforeCommit === undefined) {
+      throw new Error("Concurrent write was not injected")
+    }
     expect(await persistedWithAudit()).toEqual(beforeCommit)
     expect(await f.read("2030-07-01")).toHaveLength(1)
   } finally {

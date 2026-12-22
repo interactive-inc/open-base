@@ -42,7 +42,9 @@ async function fixture() {
         },
       ],
     })
-    if (command instanceof Error) throw command
+    if (command instanceof Error) {
+      throw command
+    }
     expect(await repository.write(command)).toMatchObject({ kind: "applied" })
   }
   return repository
@@ -66,7 +68,9 @@ test("同じ会社版と有効日で再読込しても将来改名・遡及訂�
       types: ["grade"],
       effectiveOn: CalendarDateValue.restore(day),
     })
-    if (!snapshot.ok) throw snapshot.cause
+    if (!snapshot.ok) {
+      throw snapshot.cause
+    }
     expect(snapshot.organizationRevision).toBe(revision)
     expect(
       snapshot.resources.map((resource) => resource.toProps().attributes.officialName),
@@ -81,7 +85,9 @@ test("日付未指定でも指定会社版のheadを返し、不明な版を最�
     organizationRevision: 2,
     types: ["grade"],
   })
-  if (!snapshot.ok) throw snapshot.cause
+  if (!snapshot.ok) {
+    throw snapshot.cause
+  }
   expect(snapshot.organizationRevision).toBe(2)
   expect(snapshot.resources.map((resource) => resource.toProps().attributes.officialName)).toEqual([
     "Future",
@@ -122,7 +128,9 @@ test("コードは会社版・有効日の資源を選んだ後で照合し、�
       types: ["grade"],
       codes: [code],
     })
-    if (!snapshot.ok) throw snapshot.cause
+    if (!snapshot.ok) {
+      throw snapshot.cause
+    }
     expect(
       snapshot.resources.map((resource) => resource.toProps().attributes.officialName),
     ).toEqual(expected === null ? [] : [expected])
@@ -138,7 +146,9 @@ test("コードは会社版・有効日の資源を選んだ後で照合し、�
       codes: ["GRADE"],
       ...query,
     })
-    if (!snapshot.ok) throw snapshot.cause
+    if (!snapshot.ok) {
+      throw snapshot.cause
+    }
     expect(snapshot.resources).toEqual([])
   }
   const quoted = await repository.findMany({
@@ -177,7 +187,9 @@ test("訂正による旧開始日の取消は前倒しした期間へ戻り、�
     recordedAt: 1,
     resources: [{ ...resource, revision: 1 }],
   })
-  if (initial instanceof Error) throw initial
+  if (initial instanceof Error) {
+    throw initial
+  }
   expect(await repository.write(initial)).toMatchObject({ kind: "applied" })
   const correction = CompanyChangeValue.createHistoryBatch({
     commandId: "grade:correct-start",
@@ -199,7 +211,9 @@ test("訂正による旧開始日の取消は前倒しした期間へ戻り、�
       { ...resource, revision: 3, effectiveFrom: CalendarDateValue.restore("2026-01-01") },
     ],
   })
-  if (correction instanceof Error) throw correction
+  if (correction instanceof Error) {
+    throw correction
+  }
   expect(await repository.write(correction)).toMatchObject({ kind: "applied" })
   for (const revision of [undefined, 2] as const) {
     const snapshot = await repository.findMany({
@@ -208,7 +222,9 @@ test("訂正による旧開始日の取消は前倒しした期間へ戻り、�
       types: ["grade"],
       effectiveOn: CalendarDateValue.restore("2026-03-01"),
     })
-    if (!snapshot.ok) throw snapshot.cause
+    if (!snapshot.ok) {
+      throw snapshot.cause
+    }
     expect(snapshot.resources.map((item) => item.toProps().effectiveFrom)).toEqual([
       CalendarDateValue.restore("2026-01-01"),
     ])
@@ -228,14 +244,18 @@ test("訂正による旧開始日の取消は前倒しした期間へ戻り、�
       },
     ],
   })
-  if (ordinaryCancellation instanceof Error) throw ordinaryCancellation
+  if (ordinaryCancellation instanceof Error) {
+    throw ordinaryCancellation
+  }
   expect(await repository.write(ordinaryCancellation)).toMatchObject({ kind: "applied" })
   const afterCancellation = await repository.findMany({
     organizationId,
     types: ["grade"],
     effectiveOn: CalendarDateValue.restore("2026-04-02"),
   })
-  if (!afterCancellation.ok) throw afterCancellation.cause
+  if (!afterCancellation.ok) {
+    throw afterCancellation.cause
+  }
   expect(afterCancellation.resources).toEqual([])
 })
 
@@ -261,7 +281,9 @@ test("単一revisionで開始日を前倒しする訂正も旧開始日の資源
     recordedAt: 1,
     resources: [original],
   })
-  if (first instanceof Error) throw first
+  if (first instanceof Error) {
+    throw first
+  }
   expect(await repository.write(first)).toMatchObject({ kind: "applied" })
   const correction = CompanyChangeValue.create({
     commandId: "grade:single-correct",
@@ -277,7 +299,9 @@ test("単一revisionで開始日を前倒しする訂正も旧開始日の資源
       { ...original, revision: 2, effectiveFrom: CalendarDateValue.restore("2026-01-01") },
     ],
   })
-  if (correction instanceof Error) throw correction
+  if (correction instanceof Error) {
+    throw correction
+  }
   expect(await repository.write(correction)).toMatchObject({ kind: "applied" })
   const beforeCorrection = await repository.findMany({
     organizationId,
@@ -285,7 +309,9 @@ test("単一revisionで開始日を前倒しする訂正も旧開始日の資源
     types: ["grade"],
     effectiveOn: CalendarDateValue.restore("2026-03-01"),
   })
-  if (!beforeCorrection.ok) throw beforeCorrection.cause
+  if (!beforeCorrection.ok) {
+    throw beforeCorrection.cause
+  }
   expect(beforeCorrection.resources.map((item) => item.toProps().effectiveFrom)).toEqual([
     CalendarDateValue.restore("2026-02-01"),
   ])
@@ -296,7 +322,9 @@ test("単一revisionで開始日を前倒しする訂正も旧開始日の資源
       types: ["grade"],
       effectiveOn: CalendarDateValue.restore("2026-03-01"),
     })
-    if (!snapshot.ok) throw snapshot.cause
+    if (!snapshot.ok) {
+      throw snapshot.cause
+    }
     expect(snapshot.resources.map((item) => item.toProps().effectiveFrom)).toEqual([
       CalendarDateValue.restore("2026-01-01"),
     ])

@@ -41,9 +41,16 @@ export class OrderEntity {
 
   /** 承認済みの見積から、新しい受注を確定する。 */
   static confirm(change: OrderChangeValue, approved: ApprovedQuotationValue): OrderEntity | null {
-    if (change.status !== "confirmed" || change.expectedRevision !== 0) return null
+    if (change.status !== "confirmed" || change.expectedRevision !== 0) {
+      return null
+    }
+
     const agreement = approved.agreementFor(change)
-    if (!agreement) return null
+
+    if (!agreement) {
+      return null
+    }
+
     return new OrderEntity({
       id: change.id,
       revision: 1,
@@ -64,8 +71,10 @@ export class OrderEntity {
       change.status !== "cancelled" ||
       change.expectedRevision !== this.revision ||
       !this.hasSameGrounds(change)
-    )
+    ) {
       return null
+    }
+
     return new OrderEntity({
       id: this.id,
       revision: 2,

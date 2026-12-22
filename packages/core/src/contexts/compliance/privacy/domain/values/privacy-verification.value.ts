@@ -31,6 +31,7 @@ export class PrivacyVerificationValue {
 
   constructor(props: Props) {
     const value = PrivacyVerificationValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.request_id = value.request_id

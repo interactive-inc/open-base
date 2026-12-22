@@ -49,17 +49,28 @@ export class PurchaseConditions {
     const notice = purchase.notice
     const scale = purchase.scale
     const kind = purchase.kind
-    if (notice === null) return null
+
+    if (notice === null) {
+      return null
+    }
+
     const version = PurchaseConditions.selectRuleVersion(notice.ordered_on)
-    if (!version) return null
+
+    if (!version) {
+      return null
+    }
+
     const outsourcing = kind !== "goods"
+
     const threshold =
       kind === "information" || kind === "service"
         ? version.subcontract.other
         : version.subcontract.production
+
     const large = threshold.large_capital_yen
     const small = threshold.small_capital_yen
     const employees = threshold.employees
+
     const subcontract =
       outsourcing &&
       PurchaseConditions.any(
@@ -77,10 +88,13 @@ export class PurchaseConditions {
           PurchaseConditions.within(scale.supplier_employees, employees),
         ),
       ) !== false
+
     const freelance = outsourcing && (scale.supplier_employees ?? 0) === 0
     const freelanceDue = freelance && (scale.self_employees === null || scale.self_employees > 0)
+
     const limited =
       subcontract || freelanceDue || (outsourcing && version.payment_limit_for_all_outsourcing)
+
     return {
       version: version.version,
       subcontract_act: subcontract,
@@ -96,6 +110,7 @@ export class PurchaseConditions {
   /** 最初に受領した日から数えた支払期日の上限。やり直しの後の受領でも最初の受領日を使う。 */
   static paymentLimitOn(purchase: OrderingFacts, rule: PurchaseRule | null) {
     const first = purchase.receipts[0]?.received_on
+
     return rule?.payment_limit_days && first
       ? PurchaseConditions.shiftDate(first, rule.payment_limit_days - 1)
       : null
@@ -107,19 +122,34 @@ export class PurchaseConditions {
     rule: PurchaseRule | null,
   ): ConflictError | null {
     const notice = purchase.notice
-    if (notice === null) return null
-    if (rule === null) return new ConflictError("purchase_rule_unavailable")
+
+    if (notice === null) {
+      return null
+    }
+
+    if (rule === null) {
+      return new ConflictError("purchase_rule_unavailable")
+    }
+
     const pending = new Set(notice.pending.map((entry) => entry.item))
-    if (rule.required_items.some((item) => notice[item] === null && !pending.has(item)))
+
+    if (rule.required_items.some((item) => notice[item] === null && !pending.has(item))) {
       return new ConflictError("purchase_notice_incomplete")
+    }
+
     const days = rule.payment_limit_days
     const due = notice.payment_due_on
-    if (days === null || due === null) return null
+
+    if (days === null || due === null) {
+      return null
+    }
+
     const limit =
       PurchaseConditions.paymentLimitOn(purchase, rule) ??
       (notice.delivery_due_on === null
         ? null
         : PurchaseConditions.shiftDate(notice.delivery_due_on, days - 1))
+
     return limit !== null && due > limit
       ? new ConflictError("purchase_payment_due_exceeds_limit")
       : null

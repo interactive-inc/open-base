@@ -16,7 +16,9 @@ const source = {
 
 test("元版と元記録日時がない場合、取得情報から補完しない", () => {
   const result = PreservedRecordSourceValue.create(source)
-  if (result instanceof Error) throw result
+  if (result instanceof Error) {
+    throw result
+  }
   expect(result.sourceRevision).toBeNull()
   expect(result.sourceRecordedAt).toBeNull()
   expect(result.capturedAt).toBe(source.capturedAt)
@@ -46,7 +48,9 @@ test("未提供の来歴は明示し、省略・空白・不正な値を受け�
 
 test("同じ元版でも内容・来歴・所有者が変われば同じ原記録として照合しない", () => {
   const original = PreservedRecordSourceValue.create(source)
-  if (original instanceof Error) throw original
+  if (original instanceof Error) {
+    throw original
+  }
   for (const changed of [
     { ...source, contentDigest: "b".repeat(64) },
     { ...source, ownerContext: "other-records" },
@@ -59,13 +63,17 @@ test("同じ元版でも内容・来歴・所有者が変われば同じ原記�
     { ...source, sourceRecordedAt: "2026-09-12T00:00:00.000Z" },
   ]) {
     const candidate = PreservedRecordSourceValue.create(changed)
-    if (candidate instanceof Error) throw candidate
+    if (candidate instanceof Error) {
+      throw candidate
+    }
     expect(original.matchesSource(candidate)).toBe(false)
   }
   const repeated = PreservedRecordSourceValue.create({
     ...source,
     capturedAt: "2026-09-14T00:00:00.000Z",
   })
-  if (repeated instanceof Error) throw repeated
+  if (repeated instanceof Error) {
+    throw repeated
+  }
   expect(original.matchesSource(repeated)).toBe(true)
 })

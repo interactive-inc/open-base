@@ -18,7 +18,9 @@ function createDelivery(
     dismissedAt: null,
   })
 
-  if (!(delivery instanceof NotificationDeliveryEntity)) throw delivery
+  if (!(delivery instanceof NotificationDeliveryEntity)) {
+    throw delivery
+  }
 
   return delivery
 }
@@ -39,7 +41,9 @@ describe("NotificationDeliveryBatchValue", () => {
     const batch = NotificationDeliveryBatchValue.create(input)
 
     expect(batch).toBeInstanceOf(NotificationDeliveryBatchValue)
-    if (!(batch instanceof NotificationDeliveryBatchValue)) return
+    if (!(batch instanceof NotificationDeliveryBatchValue)) {
+      return
+    }
 
     expect(batch.deliveries).toEqual([first, second])
     expect(Object.isFrozen(batch)).toBe(true)

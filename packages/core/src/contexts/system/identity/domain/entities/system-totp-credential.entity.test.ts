@@ -13,14 +13,18 @@ function pending() {
     secretCiphertext: "v1.ciphertext-placeholder",
     now: NOW,
   })
-  if (entity instanceof Error) throw entity
+  if (entity instanceof Error) {
+    throw entity
+  }
 
   return entity
 }
 
 function active() {
   const entity = pending().enable({ step: 10, recoveryCodeHashes: [HASH_A, HASH_B], now: NOW })
-  if (entity instanceof Error) throw entity
+  if (entity instanceof Error) {
+    throw entity
+  }
 
   return entity
 }
@@ -49,14 +53,18 @@ describe("SystemTotpCredentialEntity", () => {
     expect(active().useStep(9, NOW)).toBeInstanceOf(InvalidSystemTotpCredentialError)
 
     const used = active().useStep(11, NOW)
-    if (used instanceof Error) throw used
+    if (used instanceof Error) {
+      throw used
+    }
 
     expect(used.lastUsedStep).toBe(11)
   })
 
   test("復旧コードは 1 回だけ使え、使うと一覧から消える", () => {
     const consumed = active().consumeRecoveryCode(HASH_A, NOW)
-    if (consumed instanceof Error) throw consumed
+    if (consumed instanceof Error) {
+      throw consumed
+    }
 
     expect(consumed.recoveryCodeHashes).toEqual([HASH_B])
     expect(consumed.consumeRecoveryCode(HASH_A, NOW)).toBeInstanceOf(
@@ -67,7 +75,9 @@ describe("SystemTotpCredentialEntity", () => {
   test("更新のたびに updatedAt が前へ進む", () => {
     const enabled = active()
     const used = enabled.useStep(11, NOW)
-    if (used instanceof Error) throw used
+    if (used instanceof Error) {
+      throw used
+    }
 
     expect(used.updatedAt.getTime()).toBeGreaterThan(enabled.updatedAt.getTime())
   })

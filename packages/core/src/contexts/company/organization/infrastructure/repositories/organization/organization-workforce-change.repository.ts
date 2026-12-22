@@ -79,7 +79,11 @@ export class OrganizationWorkforceChangeRepository {
         request_fingerprint: string
         organization_unit_id: string | null
       }>()
-      if (existing === null) return null
+
+      if (existing === null) {
+        return null
+      }
+
       if (
         existing.status !== "COMPLETED" ||
         existing.request_fingerprint !== props.requestFingerprint ||
@@ -90,6 +94,7 @@ export class OrganizationWorkforceChangeRepository {
           "idempotency_conflict",
         )
       }
+
       return {
         resultingRevision: existing.resulting_revision,
         organizationUnitId: existing.organization_unit_id,
@@ -108,19 +113,34 @@ export class OrganizationWorkforceChangeRepository {
   > {
     try {
       const existing = await this.find({ operationId: change.operationId, requestFingerprint })
-      if (existing instanceof CompanyOperationError) return existing
-      if (existing !== null) return { ...existing, replayed: true }
+
+      if (existing instanceof CompanyOperationError) {
+        return existing
+      }
+
+      if (existing !== null) {
+        return { ...existing, replayed: true }
+      }
 
       const journal = await new CompanyOrganizationResourceJournalAdapter(this.c).prepare(change)
-      if (journal instanceof CompanyOperationError) return journal
+
+      if (journal instanceof CompanyOperationError) {
+        return journal
+      }
+
       const statements = new OrganizationUnitChangeStatementAdapter(this.c).prepare(
         change,
         requestFingerprint,
       )
+
       const completed = statements.at(-1)
-      if (completed === undefined)
+
+      if (completed === undefined) {
         return writeError(new Error("organization completion statement missing"))
+      }
+
       await this.c.env.DB.batch([...statements.slice(0, -1), ...journal, completed])
+
       return {
         resultingRevision: change.expectedRevision + change.periodCount,
         organizationUnitId: change.unitPeriods[0]?.organizationUnitId ?? "",
@@ -128,10 +148,15 @@ export class OrganizationWorkforceChangeRepository {
       }
     } catch (cause) {
       const raced = await this.find({ operationId: change.operationId, requestFingerprint })
+
       if (raced !== null && !(raced instanceof CompanyOperationError)) {
         return { ...raced, replayed: true }
       }
-      if (raced instanceof CompanyConflictError) return raced
+
+      if (raced instanceof CompanyConflictError) {
+        return raced
+      }
+
       return writeError(cause)
     }
   }

@@ -32,12 +32,16 @@ export async function readCompanyEmploymentStartDates(
     employmentIds,
     organizationRevision: input.organizationRevision,
   })
-  if (histories instanceof Error) return histories
+  if (histories instanceof Error) {
+    return histories
+  }
 
   const startsOnByEmployment = new Map<string, CalendarDate>()
   for (const employmentId of employmentIds) {
     const history = histories.get(employmentId)
-    if (history === undefined) return new Error("Company employment history is unavailable")
+    if (history === undefined) {
+      return new Error("Company employment history is unavailable")
+    }
     const timeline = CompanyEmploymentResourceTimelineValue.create(history)
     if (
       input.omitEmptyEmployments === true &&
@@ -48,8 +52,12 @@ export async function readCompanyEmploymentStartDates(
       console.warn("Company employment omitted because it has no valid period")
       continue
     }
-    if (timeline instanceof Error) return timeline
-    if (timeline.startsOn === null) return new Error("Company employment start is unavailable")
+    if (timeline instanceof Error) {
+      return timeline
+    }
+    if (timeline.startsOn === null) {
+      return new Error("Company employment start is unavailable")
+    }
     startsOnByEmployment.set(employmentId, timeline.startsOn)
   }
   return startsOnByEmployment

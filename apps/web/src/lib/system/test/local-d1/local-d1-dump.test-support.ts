@@ -23,9 +23,15 @@ export const localD1DumpSchema = z.strictObject({
 export type LocalD1Dump = z.infer<typeof localD1DumpSchema>
 
 function toCell(value: unknown): z.infer<typeof cellSchema> {
-  if (value === null || typeof value === "string" || typeof value === "number") return value
-  if (typeof value === "bigint") return Number(value)
-  if (typeof value === "boolean") return value ? 1 : 0
+  if (value === null || typeof value === "string" || typeof value === "number") {
+    return value
+  }
+  if (typeof value === "bigint") {
+    return Number(value)
+  }
+  if (typeof value === "boolean") {
+    return value ? 1 : 0
+  }
   const bytes =
     value instanceof ArrayBuffer
       ? new Uint8Array(value)
@@ -34,7 +40,9 @@ function toCell(value: unknown): z.infer<typeof cellSchema> {
         : value instanceof Uint8Array
           ? value
           : null
-  if (bytes === null) throw new Error(`unsupported D1 value: ${typeof value}`)
+  if (bytes === null) {
+    throw new Error(`unsupported D1 value: ${typeof value}`)
+  }
   return { bytes: Buffer.from(bytes).toString("base64") }
 }
 
@@ -62,7 +70,9 @@ export async function exportLocalD1(database: D1Database): Promise<LocalD1Dump> 
   const schema = objects.results.filter((object) => isUserObject(object.name))
   const rows: LocalD1Dump["rows"] = {}
   for (const object of schema) {
-    if (object.type !== "table") continue
+    if (object.type !== "table") {
+      continue
+    }
     // 生成列はSQLiteが計算するため書き出さない。読込みで値を入れると失敗する。
     const columns = await database
       .prepare("SELECT name, hidden FROM pragma_table_xinfo(?1)")
@@ -71,7 +81,9 @@ export async function exportLocalD1(database: D1Database): Promise<LocalD1Dump> 
     const stored = columns.results
       .filter((column) => column.hidden !== 2 && column.hidden !== 3)
       .map((column) => `"${column.name.replaceAll('"', '""')}"`)
-    if (stored.length === 0) continue
+    if (stored.length === 0) {
+      continue
+    }
     const read = await database
       .prepare(`SELECT ${stored.join(",")} FROM "${object.name}"`)
       .all<Record<string, unknown>>()
@@ -89,13 +101,16 @@ export async function exportLocalD1(database: D1Database): Promise<LocalD1Dump> 
  */
 export async function importLocalD1(database: D1Database, dump: LocalD1Dump): Promise<void> {
   const parsed = localD1DumpSchema.parse(dump)
-  for (const object of parsed.schema.filter((entry) => entry.type === "table"))
+  for (const object of parsed.schema.filter((entry) => entry.type === "table")) {
     await database.prepare(object.sql).run()
+  }
   const inserts: D1PreparedStatement[] = [database.prepare("PRAGMA defer_foreign_keys = ON")]
-  for (const [table, rows] of Object.entries(parsed.rows))
+  for (const [table, rows] of Object.entries(parsed.rows)) {
     for (const row of rows) {
       const columns = Object.keys(row)
-      if (columns.length === 0) continue
+      if (columns.length === 0) {
+        continue
+      }
       inserts.push(
         database
           .prepare(
@@ -104,8 +119,13 @@ export async function importLocalD1(database: D1Database, dump: LocalD1Dump): Pr
           .bind(...columns.map((column) => fromCell(row[column] ?? null))),
       )
     }
-  if (inserts.length > 1) await database.batch(inserts)
-  for (const type of ["index", "view", "trigger"] as const)
-    for (const object of parsed.schema.filter((entry) => entry.type === type))
+  }
+  if (inserts.length > 1) {
+    await database.batch(inserts)
+  }
+  for (const type of ["index", "view", "trigger"] as const) {
+    for (const object of parsed.schema.filter((entry) => entry.type === type)) {
       await database.prepare(object.sql).run()
+    }
+  }
 }

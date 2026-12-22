@@ -45,7 +45,9 @@ export const POST = companyFactory.createHandlers(
     "header",
     z.object({ "x-company-organization-id": z.string().regex(/^\S{1,255}$/) }),
     (validation) => {
-      if (!validation.success) throw new CompanyHeadersInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyHeadersInvalidError(validation.error)
+      }
     },
   ),
   zValidator(
@@ -71,14 +73,20 @@ export const POST = companyFactory.createHandlers(
       })
       .strict(),
     (validation) => {
-      if (!validation.success) throw new CompanyQueryInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyQueryInvalidError(validation.error)
+      }
     },
   ),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
+    if (actor === undefined) {
+      throw new CompanyAuthenticationRequiredError()
+    }
     const database = context.env.DB
-    if (database === undefined) throw new CompanyDatabaseUnavailableError()
+    if (database === undefined) {
+      throw new CompanyDatabaseUnavailableError()
+    }
     const c = { env: { ...context.env, DB: database }, var: context.var }
     const organizationId = context.req.valid("header")["x-company-organization-id"]
     if (
@@ -91,7 +99,9 @@ export const POST = companyFactory.createHandlers(
     const body = context.req.valid("json")
     const snapshots = new CompanyAuthoritySnapshotAdapter(c)
     const before = await snapshots.findSnapshot()
-    if (before instanceof Error) throw new CompanyReadUnavailableError(before)
+    if (before instanceof Error) {
+      throw new CompanyReadUnavailableError(before)
+    }
     const resolvedAt = context.var.companyClock?.() ?? new Date(context.env.NOW ?? Date.now())
     const companyGovernanceAuthorityResolutionAdapter =
       new CompanyGovernanceAuthorityResolutionAdapter(c)
@@ -131,7 +141,9 @@ export const POST = companyFactory.createHandlers(
         })),
       },
     )
-    if (result.kind === "unavailable") throw new CompanyReadUnavailableError(result.cause)
+    if (result.kind === "unavailable") {
+      throw new CompanyReadUnavailableError(result.cause)
+    }
     if (result.kind === "invalid") {
       throw new CompanyApplicationConflictError(result.error.code, result.error.message)
     }
@@ -142,15 +154,20 @@ export const POST = companyFactory.createHandlers(
       asOf: CalendarDateValue.restore(body.as_of),
       resolvedAt,
     })
-    if (participants instanceof Error) throw new CompanyReadUnavailableError(participants)
+    if (participants instanceof Error) {
+      throw new CompanyReadUnavailableError(participants)
+    }
 
     const after = await snapshots.findSnapshot()
-    if (after instanceof Error) throw new CompanyReadUnavailableError(after)
-    if (before !== after)
+    if (after instanceof Error) {
+      throw new CompanyReadUnavailableError(after)
+    }
+    if (before !== after) {
       throw new CompanyApplicationConflictError(
         "company_authority_snapshot_changed",
         "会社の資格情報が変更されました。再度照会してください",
       )
+    }
 
     context.header("etag", `"${result.resolution.snapshot.organizationRevision}"`)
     return context.json(result.resolution, 200)

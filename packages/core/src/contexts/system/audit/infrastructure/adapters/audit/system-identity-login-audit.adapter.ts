@@ -23,7 +23,10 @@ export class SystemIdentityLoginAuditAdapter {
       metadataJson: null,
       occurredAt,
     })
-    if (event instanceof Error) return event
+
+    if (event instanceof Error) {
+      return event
+    }
 
     const appended = await new SystemAuditEventRepository(this.c).append(event)
 

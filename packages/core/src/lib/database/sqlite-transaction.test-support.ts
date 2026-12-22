@@ -6,7 +6,9 @@ export function inTransaction(database: DatabaseSync, execute: () => void): void
     execute()
     database.exec("COMMIT")
   } catch (error) {
-    if (database.isTransaction) database.exec("ROLLBACK")
+    if (database.isTransaction) {
+      database.exec("ROLLBACK")
+    }
     throw error
   }
 }

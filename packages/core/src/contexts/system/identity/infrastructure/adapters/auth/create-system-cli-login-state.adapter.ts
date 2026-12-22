@@ -25,6 +25,7 @@ export class CreateSystemCliLoginStateAdapter {
          (state, port, cli_state, code_verifier, created_at, expires_at)
        VALUES (${input.state}, ${input.port}, ${input.cliState}, ${input.codeVerifier}, ${input.createdAt.getTime()}, ${input.expiresAt.getTime()})`,
       ).run()
+
       return null
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("failed to create System CLI login state")

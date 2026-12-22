@@ -138,24 +138,35 @@ export class CompleteApprovedPersonnelActionRequest<Effect> {
     const request = await this.deps.requests.findPersonnelActionRequest(props.session, {
       applicationId: props.applicationId,
     })
-    if (request instanceof CompanyOperationError) return request
+
+    if (request instanceof CompanyOperationError) {
+      return request
+    }
+
     if (request === null) {
       return new CompanyNotFoundError(
         "人事変更申請が見つかりません",
         "personnel_action_request_not_found",
       )
     }
+
     if (request.status !== "approved" || request.withdrawnAt !== null) {
       return new CompanyConflictError("人事変更申請は実行できません", "already_decided")
     }
-    if (request.appliedActionId !== null) return { actionId: request.appliedActionId }
+
+    if (request.appliedActionId !== null) {
+      return { actionId: request.appliedActionId }
+    }
 
     const executionGuards = await this.deps.execution.prepare({
       request,
       session: props.session,
       executedAt: props.completedAt,
     })
-    if (executionGuards instanceof CompanyOperationError) return executionGuards
+
+    if (executionGuards instanceof CompanyOperationError) {
+      return executionGuards
+    }
 
     const prepared = await this.deps.completion.prepare({
       session: props.session,
@@ -168,18 +179,26 @@ export class CompleteApprovedPersonnelActionRequest<Effect> {
       expectedCompanyRevision: request.baseCompanyRevision ?? undefined,
       expectedPayloadFingerprint: request.payloadFingerprint,
     })
-    if (prepared instanceof CompanyOperationError) return prepared
+
+    if (prepared instanceof CompanyOperationError) {
+      return prepared
+    }
+
     const accountId = await this.deps.accounts.execute({ accountIdInput: props.session.accountId })
+
     if (accountId instanceof Error) {
       return new CompanyUnexpectedError("実行者のSystemアカウントを解決できません", {
         cause: accountId,
       })
     }
+
     const caseId = systemCaseIdSchema.safeParse(request.systemCaseId)
     const digest = proposalDigestSchema.safeParse(request.proposalDigest)
+
     if (!caseId.success || !digest.success) {
       return new CompanyUnexpectedError("人事変更申請のSystem証跡が不正です")
     }
+
     const authorization = restoreExecutionAuthorizationSnapshot({
       id: this.c.var.uuid(),
       caseId: caseId.data,
@@ -190,9 +209,11 @@ export class CompleteApprovedPersonnelActionRequest<Effect> {
       expiresAt: new Date(props.completedAt.getTime() + 5 * 60 * 1_000),
       usedAt: null,
     })
+
     if (authorization instanceof Error) {
       return new CompanyUnexpectedError("System実行許可を作成できません", { cause: authorization })
     }
+
     const executed = await this.deps.persistence.executeAuthorized({
       authorization,
       proposalDigest: digest.data,
@@ -201,10 +222,12 @@ export class CompleteApprovedPersonnelActionRequest<Effect> {
       persistence: prepared.persistence,
       request: { id: request.id, applicationId: request.applicationId },
     })
+
     if (executed instanceof Error) {
       const replay = await this.deps.requests.findPersonnelActionRequest(props.session, {
         applicationId: props.applicationId,
       })
+
       if (
         !(replay instanceof CompanyOperationError) &&
         replay !== null &&
@@ -212,7 +235,11 @@ export class CompleteApprovedPersonnelActionRequest<Effect> {
       ) {
         return { actionId: replay.appliedActionId }
       }
-      if (executed instanceof CompanyOperationError) return executed
+
+      if (executed instanceof CompanyOperationError) {
+        return executed
+      }
+
       return new CompanyUnexpectedError("承認済み人事変更を実行できません", { cause: executed })
     }
 

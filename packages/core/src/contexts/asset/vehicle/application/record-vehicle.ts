@@ -45,21 +45,33 @@ export class RecordVehicle {
     const loaded = await this.deps.vehicleRepository.load(props.id, props.key)
     const replay = loaded.replay
     const state = loaded.state
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key", "context"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
-    if ((state?.revision ?? 0) !== props.expected_revision)
+    }
+
+    if ((state?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("catalog_write_conflict")
+    }
+
     const vehicle = VehicleEntity.change(
       state?.vehicle ?? null,
       omitKeys(props, ["key", "context"]),
       props.context,
     )
-    if (vehicle instanceof ApplicationError) return vehicle
+
+    if (vehicle instanceof ApplicationError) {
+      return vehicle
+    }
+
     const references: WriteEffect[] = []
-    if (state)
+
+    if (state) {
       references.push(this.deps.vehicleRepository.requireRevision(props.id, state.revision))
+    }
+
     return this.deps.vehicleRepository.save(vehicle, props.key, references)
   }
 }

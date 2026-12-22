@@ -23,10 +23,15 @@ export class DeleteLicenseAssignment {
 
   async execute(props: Props) {
     const result = await this.deps.licenseAssignmentRepository.delete(new RevisionToDelete(props))
-    if (result instanceof NotFoundError)
+
+    if (result instanceof NotFoundError) {
       return new NotFoundError("license_assignment_unavailable", undefined, { cause: result })
-    if (result instanceof ApplicationError)
+    }
+
+    if (result instanceof ApplicationError) {
       return new ConflictError("license_assignment_revision_conflict", undefined, { cause: result })
+    }
+
     return result
   }
 }

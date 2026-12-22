@@ -118,6 +118,7 @@ export class InvoicePaymentEntity {
   /** 保存した版から、版ごとに導いた項目を除いて依頼の形に戻す。再送の比較に使う。 */
   static commandOf(snapshot: InvoicePaymentSnapshot): Readonly<PaymentChangeValue> {
     const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
+
     return PaymentChangeValue.schema.parse(Object.fromEntries(entries))
   }
 
@@ -127,31 +128,49 @@ export class InvoicePaymentEntity {
     targets: readonly InvoiceReceivableTarget[],
   ): InvoicePaymentEntity | ConflictError {
     const next = new PaymentChangeValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("invoice_payment_revision_conflict")
-    if (previous?.status === "voided") return new ConflictError("invoice_payment_final")
-    if (previous && previous.id !== next.id)
+    }
+
+    if (previous?.status === "voided") {
+      return new ConflictError("invoice_payment_final")
+    }
+
+    if (previous && previous.id !== next.id) {
       return new ConflictError("invalid_invoice_payment_transition")
+    }
+
     const allowed = previous
       ? next.change.type !== "recorded" &&
         keepsReceipt(InvoicePaymentEntity.commandOf(previous), next)
       : next.change.type === "recorded"
-    if (!allowed) return new ConflictError("invalid_invoice_payment_transition")
+
+    if (!allowed) {
+      return new ConflictError("invalid_invoice_payment_transition")
+    }
+
     for (const allocation of next.allocations) {
       const target = targets.find((item) => item.id === allocation.invoice_id)
+
       if (
         !target ||
         target.kind !== "invoice" ||
         target.status !== "issued" ||
         target.counterparty_id !== next.counterparty.id
-      )
+      ) {
         return new ConflictError("invoice_allocation_invalid")
-      if (allocation.amount_minor > target.outstanding_minor)
+      }
+
+      if (allocation.amount_minor > target.outstanding_minor) {
         return new ConflictError("invoice_overallocated")
+      }
     }
+
     const allocated = invoiceFieldRules.sumMinor(
       next.allocations.map((allocation) => allocation.amount_minor),
     )
+
     const snapshot = invoicePaymentSnapshotSchema.parse({
       id: next.id,
       expected_revision: next.expected_revision,
@@ -167,6 +186,7 @@ export class InvoicePaymentEntity {
       allocated_minor: Number(allocated),
       unapplied_minor: next.amount_minor - Number(allocated),
     })
+
     return new InvoicePaymentEntity({
       id: snapshot.id,
       expectedRevision: snapshot.expected_revision,

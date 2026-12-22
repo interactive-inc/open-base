@@ -51,8 +51,13 @@ export class CompanyAssignmentResourceTimelineValue {
   ): CompanyAssignmentResourceTimelineValue | CompanyResourceValidationError {
     const ordered = history.toSorted((left, right) => left.revision - right.revision)
     const first = ordered[0]
-    if (first === undefined) return new CompanyResourceValidationError("invalid_resource")
+
+    if (first === undefined) {
+      return new CompanyResourceValidationError("invalid_resource")
+    }
+
     const owner = first.attributes["employeeId"]
+
     for (const entry of ordered.entries()) {
       if (
         entry[1].type !== "assignment" ||
@@ -60,28 +65,46 @@ export class CompanyAssignmentResourceTimelineValue {
         entry[1].organizationId !== first.organizationId ||
         typeof entry[1].attributes["employeeId"] !== "string" ||
         entry[1].attributes["employeeId"] !== owner
-      )
+      ) {
         return new CompanyResourceValidationError("invalid_resource")
-      if (entry[1].revision !== entry[0] + 1)
+      }
+
+      if (entry[1].revision !== entry[0] + 1) {
         return new CompanyResourceValidationError("invalid_revision")
+      }
     }
+
     const confirmed = CompanyResourceEffectiveHistoryValue.create(ordered)
-    if (confirmed instanceof Error) return confirmed
+
+    if (confirmed instanceof Error) {
+      return confirmed
+    }
+
     const effective = confirmed.resources.toSorted((left, right) =>
       left.effectiveFrom.localeCompare(right.effectiveFrom),
     )
+
     const segments: AssignmentSegment[] = []
+
     try {
       const employeeId = restoreOpaqueWorkforceId(
         "employee",
         typeof owner === "string" ? owner : "",
       )
+
       for (const entry of effective.entries()) {
-        if (entry[1].state === "void") continue
+        if (entry[1].state === "void") {
+          continue
+        }
+
         const assignmentType = entry[1].readText("assignmentType")
-        if (assignmentType !== "PRIMARY" && assignmentType !== "CONCURRENT")
+
+        if (assignmentType !== "PRIMARY" && assignmentType !== "CONCURRENT") {
           return new CompanyResourceValidationError("invalid_resource")
+        }
+
         const nextStart = effective[entry[0] + 1]?.effectiveFrom ?? null
+
         segments.push({
           employeeId,
           employmentId: restoreOpaqueWorkforceId(
@@ -103,6 +126,7 @@ export class CompanyAssignmentResourceTimelineValue {
           resourceRevision: entry[1].revision,
         })
       }
+
       return new CompanyAssignmentResourceTimelineValue({
         resourceId: first.id,
         employeeId,

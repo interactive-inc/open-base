@@ -30,7 +30,9 @@ export const verifyBearer = createMiddleware<HonoEnv>(async (c, next) => {
   if (account.kind === "unavailable" || account.kind === "invalid_link") {
     throw new UnauthorizedError("account authentication is unavailable")
   }
-  if (account.kind !== "found") throw new UnauthorizedError("account not found")
+  if (account.kind !== "found") {
+    throw new UnauthorizedError("account not found")
+  }
 
   const employeeAccess = new ResolveLiveEmployeeAccess(c)
   const access = await employeeAccess.resolveLiveEmployeeAccess(account.link.employeeId)

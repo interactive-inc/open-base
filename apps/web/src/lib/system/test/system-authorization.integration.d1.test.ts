@@ -49,7 +49,9 @@ describe("canonical System authorization", () => {
       zAccountId.parse("d5858208-e680-4db8-a05d-8bf4f900c24e"),
     )
     expect(graph).not.toBeInstanceOf(Error)
-    if (graph === null || graph instanceof Error) throw graph
+    if (graph === null || graph instanceof Error) {
+      throw graph
+    }
     expect(
       graph.roles.find((role) => role.id === "f1cc5a29-2cdd-4294-8233-37aed4312992")?.resourceType,
     ).toBeNull()
@@ -63,7 +65,9 @@ describe("canonical System authorization", () => {
       at: new Date(2000),
     })
     expect(global).not.toBeInstanceOf(Error)
-    if (global === null || global instanceof Error) throw global
+    if (global === null || global instanceof Error) {
+      throw global
+    }
     expect([...global.permissionKeys]).toEqual(["iam:read"])
     expect(global.roleKeys).toEqual(["system:operator"])
     expect([
@@ -78,7 +82,9 @@ describe("canonical System authorization", () => {
       at: new Date(2000),
     })
     expect(scoped).not.toBeInstanceOf(Error)
-    if (scoped === null || scoped instanceof Error) throw scoped
+    if (scoped === null || scoped instanceof Error) {
+      throw scoped
+    }
     expect([...scoped.permissionKeys].sort()).toEqual(["example:write", "iam:read"])
 
     await execSql(
@@ -123,7 +129,9 @@ describe("canonical System authorization", () => {
       const activeGraph = await adapter.loadForAccount(accountId)
       expect(activeGraph).not.toBeNull()
       expect(activeGraph).not.toBeInstanceOf(Error)
-      if (activeGraph === null || activeGraph instanceof Error) return
+      if (activeGraph === null || activeGraph instanceof Error) {
+        return
+      }
       expect(activeGraph.bindings[0]?.createdAt).toEqual(new Date(createdAt))
       expect(activeGraph.bindings[0]?.revokedAt).toBeNull()
 
@@ -136,7 +144,9 @@ describe("canonical System authorization", () => {
       const graph = await adapter.loadForAccount(accountId)
       expect(graph).not.toBeNull()
       expect(graph).not.toBeInstanceOf(Error)
-      if (graph === null || graph instanceof Error) return
+      if (graph === null || graph instanceof Error) {
+        return
+      }
       expect(graph.roles[0]?.createdAt).toEqual(new Date(createdAt))
       expect(graph.roles[0]?.updatedAt).toEqual(new Date(updatedAt))
       expect(graph.bindings[0]?.createdAt).toEqual(new Date(createdAt))
@@ -155,7 +165,9 @@ describe("canonical System authorization", () => {
         })
         expect(authorization).not.toBeNull()
         expect(authorization).not.toBeInstanceOf(Error)
-        if (authorization === null || authorization instanceof Error) return
+        if (authorization === null || authorization instanceof Error) {
+          return
+        }
         expect([...authorization.permissionKeys]).toEqual(boundary.permissions)
       }
     },

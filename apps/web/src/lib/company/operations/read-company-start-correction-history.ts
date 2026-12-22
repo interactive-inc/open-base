@@ -32,7 +32,9 @@ export async function readCompanyStartCorrectionHistory(
       throughRevision: organizationRevision ?? null,
       limit: 100,
     })
-    if (page instanceof Error) return page
+    if (page instanceof Error) {
+      return page
+    }
     organizationRevision = page.throughRevision
     resources.push(
       ...page.data.map(({ change, resource }) => ({
@@ -40,11 +42,16 @@ export async function readCompanyStartCorrectionHistory(
         correctsRevision: change.corrects_revision,
       })),
     )
-    if (!page.hasMore) break
-    if (resources.length >= 10_000 || page.nextAfterRevision <= afterRevision)
+    if (!page.hasMore) {
+      break
+    }
+    if (resources.length >= 10_000 || page.nextAfterRevision <= afterRevision) {
       return new CompanyResourceValidationError("invalid_resource")
+    }
     afterRevision = page.nextAfterRevision
   }
-  if (resources.length === 0) return null
+  if (resources.length === 0) {
+    return null
+  }
   return { organizationRevision: organizationRevision ?? 0, resources }
 }

@@ -49,7 +49,10 @@ export class EmployeeResourceAdoptionCorrectionValue {
       terminationBoundaryCorrection?: EmployeeResourceAdoptionTerminationInput
     }>,
   ): EmployeeResourceAdoptionCorrectionValue | Error {
-    if (input.corrections.length < 1 || input.corrections.length > 20) return this.invalid()
+    if (input.corrections.length < 1 || input.corrections.length > 20) {
+      return this.invalid()
+    }
+
     const source = snapshot.value.publicResources.map((resource) => ({
       organizationId: resource.organizationId,
       type: resource.type,
@@ -61,14 +64,20 @@ export class EmployeeResourceAdoptionCorrectionValue {
         resource.effectiveTo === null ? null : CalendarDateValue.restore(resource.effectiveTo),
       attributes: resource.attributes,
     }))
+
     const heads = new Map<string, ResourceRevisionInput>()
-    for (const resource of source.toSorted((a, b) => a.revision - b.revision))
+
+    for (const resource of source.toSorted((a, b) => a.revision - b.revision)) {
       heads.set(JSON.stringify([resource.type, resource.id]), resource)
+    }
+
     const canonical = (resources: ReadonlyArray<ResourceRevisionInput>) =>
       CanonicalSystemJsonValue.create(
         resources.toSorted((a, b) => a.type.localeCompare(b.type) || a.id.localeCompare(b.id)),
       )
+
     const expectedHeads = canonical([...heads.values()])
+
     const actualHeads = canonical(
       snapshot.value.publicHeads.map((resource) => ({
         ...resource,
@@ -77,53 +86,85 @@ export class EmployeeResourceAdoptionCorrectionValue {
           resource.effectiveTo === null ? null : CalendarDateValue.restore(resource.effectiveTo),
       })),
     )
+
     if (
       expectedHeads instanceof Error ||
       actualHeads instanceof Error ||
       expectedHeads.toString() !== actualHeads.toString()
-    )
+    ) {
       return this.invalid()
+    }
+
     const corrections: ResourceRevisionValue[] = []
+
     for (const resource of input.corrections.toSorted((a, b) => a.revision - b.revision)) {
       const entity = ResourceRevisionValue.create(resource)
       const key = JSON.stringify([resource.type, resource.id])
       const previous = heads.get(key)
+
       if (
         entity instanceof Error ||
         previous === undefined ||
         entity.organizationId !== previous.organizationId ||
         entity.revision !== previous.revision + 1
-      )
+      ) {
         return this.invalid()
+      }
+
       corrections.push(entity)
       heads.set(key, entity)
     }
+
     const history = [...source, ...corrections]
-    if (history.length > 100) return this.invalid()
+
+    if (history.length > 100) {
+      return this.invalid()
+    }
+
     const effective = CompanyResourceEffectiveHistoryValue.create(history)
-    if (effective instanceof Error) return this.invalid()
+
+    if (effective instanceof Error) {
+      return this.invalid()
+    }
+
     for (const employment of snapshot.value.employments) {
       const timeline = CompanyEmploymentResourceTimelineValue.create(
         history.filter(
           (resource) => resource.type === "employment" && resource.id === employment.id,
         ),
       )
-      if (timeline instanceof Error) return this.invalid()
+
+      if (timeline instanceof Error) {
+        return this.invalid()
+      }
     }
+
     // 照合用の有効区間だけを既存の人物・雇用ポリシーへ渡す。この版列は保存しない。
     const revisions = new Map<string, number>()
+
     const resources = effective.resources
       .toSorted((a, b) => a.revision - b.revision)
       .map((resource) => {
         const key = JSON.stringify([resource.type, resource.id])
         const revision = (revisions.get(key) ?? 0) + 1
+
         revisions.set(key, revision)
+
         return { ...resource.toProps(), revision }
       })
+
     const command = EmployeeResourceAdoptionEntity.create({ ...input.context, resources })
-    if (command instanceof Error) return command
+
+    if (command instanceof Error) {
+      return command
+    }
+
     const identity = command.validateSnapshotIdentity(snapshot)
-    if (identity !== null) return identity
+
+    if (identity !== null) {
+      return identity
+    }
+
     const termination =
       input.terminationBoundaryCorrection === undefined
         ? null
@@ -131,9 +172,17 @@ export class EmployeeResourceAdoptionCorrectionValue {
             snapshot.value,
             input.terminationBoundaryCorrection,
           )
-    if (termination instanceof Error) return termination
+
+    if (termination instanceof Error) {
+      return termination
+    }
+
     const error = command.validateFacts(termination?.source ?? snapshot.value)
-    if (error !== null) return error
+
+    if (error !== null) {
+      return error
+    }
+
     return new EmployeeResourceAdoptionCorrectionValue(
       Object.freeze({
         command,

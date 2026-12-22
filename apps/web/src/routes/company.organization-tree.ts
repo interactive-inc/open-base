@@ -19,13 +19,18 @@ type TreeNode = {
 // @authorization permission - company:read capabilityで組織ツリーを読む
 export const GET = companyFactory.createHandlers(async (context) => {
   const actor = context.var.companyActor
-  if (actor === undefined) throw new CompanyAuthenticationRequiredError()
+  if (actor === undefined) {
+    throw new CompanyAuthenticationRequiredError()
+  }
   if (
     !actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
     !actor.hasCapability("company:read")
-  )
+  ) {
     throw new CompanyReadForbiddenError()
-  if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+  }
+  if (context.env.DB === undefined) {
+    throw new CompanyDatabaseUnavailableError()
+  }
 
   const currentOrganizationReadModelAdapter = new CurrentOrganizationReadModelAdapter({
     env: {
@@ -38,7 +43,9 @@ export const GET = companyFactory.createHandlers(async (context) => {
     var: context.var,
   })
   const organization = await currentOrganizationReadModelAdapter.loadCurrentOrganization()
-  if (organization instanceof Error) throw new CompanyReadUnavailableError(organization)
+  if (organization instanceof Error) {
+    throw new CompanyReadUnavailableError(organization)
+  }
 
   const memberCounts = new Map<string, number>()
   for (const employee of organization.employeesByCode.values()) {
@@ -60,8 +67,11 @@ export const GET = companyFactory.createHandlers(async (context) => {
   for (const unit of organization.departments) {
     const node = nodes.get(unit.code)!
     const parent = unit.parentCode === null ? undefined : nodes.get(unit.parentCode)
-    if (parent === undefined) roots.push(node)
-    else parent.children.push(node)
+    if (parent === undefined) {
+      roots.push(node)
+    } else {
+      parent.children.push(node)
+    }
   }
 
   return context.json(roots, 200)

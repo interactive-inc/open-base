@@ -51,9 +51,11 @@ export class AccountEntity {
     if (!parsed.success) {
       return new InvalidAccountError("invalid_shape", parsed.error)
     }
+
     if (parsed.data.updatedAt.getTime() < parsed.data.createdAt.getTime()) {
       return new InvalidAccountError("update_before_creation")
     }
+
     if (
       parsed.data.closedAt !== null &&
       (parsed.data.status !== "suspended" ||
@@ -89,7 +91,9 @@ export class AccountEntity {
   }
 
   lock(at: Date): AccountEntity | InvalidAccountError {
-    if (this.status === "suspended") return this.withSameState(at)
+    if (this.status === "suspended") {
+      return this.withSameState(at)
+    }
 
     return this.withStatus("locked", at)
   }
@@ -99,7 +103,9 @@ export class AccountEntity {
   }
 
   private withStatus(status: AccountStatus, at: Date): AccountEntity | InvalidAccountError {
-    if (status === this.status) return this.withSameState(at)
+    if (status === this.status) {
+      return this.withSameState(at)
+    }
 
     return this.withSecurityChange(status, at)
   }
@@ -113,7 +119,10 @@ export class AccountEntity {
   private withSecurityChange(status: AccountStatus, at: Date): AccountEntity | InvalidAccountError {
     const timeError = this.getTransitionTimeError(at)
 
-    if (timeError !== null) return timeError
+    if (timeError !== null) {
+      return timeError
+    }
+
     if (this.tokenVersion === Number.MAX_SAFE_INTEGER) {
       return new InvalidAccountError("token_version_exhausted")
     }
@@ -127,8 +136,14 @@ export class AccountEntity {
   }
 
   private getTransitionTimeError(at: Date): InvalidAccountError | null {
-    if (this.#closedAtEpochMilliseconds !== null) return new InvalidAccountError("account_closed")
-    if (!Number.isFinite(at.getTime())) return new InvalidAccountError("invalid_shape")
+    if (this.#closedAtEpochMilliseconds !== null) {
+      return new InvalidAccountError("account_closed")
+    }
+
+    if (!Number.isFinite(at.getTime())) {
+      return new InvalidAccountError("invalid_shape")
+    }
+
     if (at.getTime() < this.#updatedAtEpochMilliseconds) {
       return new InvalidAccountError("transition_before_last_update")
     }

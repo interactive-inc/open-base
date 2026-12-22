@@ -28,15 +28,21 @@ export const POST = factory.createHandlers(
       access.permissions,
       access.now,
     )
-    if (!grant) throw new HTTPException(403)
-    if (command.action === "grant") await access.requireIntent({ ...command })
+    if (!grant) {
+      throw new HTTPException(403)
+    }
+    if (command.action === "grant") {
+      await access.requireIntent({ ...command })
+    }
     const agentGrantRepository = new AgentGrantRepository(c)
     const saved = await agentGrantRepository.save(
       grant,
       access.guards,
       access.auditRead(command.appId, command.action, { grantId: command.grantId }),
     )
-    if (!saved) throw new HTTPException(409)
+    if (!saved) {
+      throw new HTTPException(409)
+    }
     return c.json({ grantId: command.grantId, action: command.action })
   },
 )

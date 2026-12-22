@@ -18,7 +18,11 @@ export class EmployeeResourceAdoptionSnapshotAdapter {
         this.c.env.DB,
         employeeResourceAdoptionSnapshotSql({ scope: "one", employeeId }),
       ).first<{ snapshot_json: string }>()
-      if (row === null) return null
+
+      if (row === null) {
+        return null
+      }
+
       return EmployeeResourceAdoptionSnapshotValue.create(row.snapshot_json)
     } catch (cause) {
       return new Error("failed to read workforce adoption snapshot", { cause })
@@ -47,17 +51,26 @@ export class EmployeeResourceAdoptionSnapshotAdapter {
           SELECT CASE WHEN total.bytes <= ${maxBatchBytes} THEN snapshot_json ELSE NULL END AS snapshot_json
           FROM snapshots CROSS JOIN total`,
       ).all<{ snapshot_json: string | null }>()
+
       const snapshots: EmployeeResourceAdoptionSnapshotValue[] = []
+
       for (const row of rows.results) {
-        if (row.snapshot_json === null)
+        if (row.snapshot_json === null) {
           return new CompanyValidationError(
             "一括接続の確認履歴が大きすぎます",
             "employee_resource_adoption_batch_too_large",
           )
+        }
+
         const snapshot = await EmployeeResourceAdoptionSnapshotValue.create(row.snapshot_json)
-        if (snapshot instanceof Error) return snapshot
+
+        if (snapshot instanceof Error) {
+          return snapshot
+        }
+
         snapshots.push(snapshot)
       }
+
       return snapshots
     } catch (cause) {
       return new Error("failed to read workforce adoption snapshots", { cause })

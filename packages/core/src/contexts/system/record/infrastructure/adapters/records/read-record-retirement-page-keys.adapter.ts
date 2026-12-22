@@ -28,20 +28,32 @@ export class ReadRecordRetirementPageKeysAdapter {
 
   async read(options: OperationOptions, pageId: string) {
     const page = await new RecordCoveragePageRepository(this.c).find(options, pageId)
-    if (page instanceof Error) return page
-    if (page === null) return new Error("retirement coverage page missing")
+
+    if (page instanceof Error) {
+      return page
+    }
+
+    if (page === null) {
+      return new Error("retirement coverage page missing")
+    }
+
     try {
       const keys = await new ReadRecordKeyFingerprintsAdapter(this.c).read({
         env: options.env,
         assertions: options.assertions,
         query: versionsSql(pageId),
       })
-      if (keys instanceof Error) return keys
+
+      if (keys instanceof Error) {
+        return keys
+      }
+
       const guard = toD1Statement(
         this.c.env.DB,
         sql`SELECT CASE WHEN (SELECT json_group_array(version) FROM (${versionsSql(pageId)})) IS ${JSON.stringify(keys.versions)}
         THEN 1 ELSE json_extract('{}','retirement_storage_versions_changed') END`,
       )
+
       return Object.freeze({
         storageKeys: keys.fingerprints,
         assertions: Object.freeze([...options.assertions, guard]),

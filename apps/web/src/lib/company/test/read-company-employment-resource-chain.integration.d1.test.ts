@@ -47,7 +47,9 @@ test("雇用・従業員・人物の資源版を同じ会社版で取得する",
       },
     ],
   })
-  if (initial instanceof Error) throw initial
+  if (initial instanceof Error) {
+    throw initial
+  }
   expect(await repository.write(initial)).toMatchObject({ kind: "applied" })
 
   const before = await readCompanyEmploymentResourceChain({
@@ -88,7 +90,9 @@ test("雇用・従業員・人物の資源版を同じ会社版で取得する",
       },
     ],
   })
-  if (renamed instanceof Error) throw renamed
+  if (renamed instanceof Error) {
+    throw renamed
+  }
   expect(await repository.write(renamed)).toMatchObject({ kind: "applied" })
   expect(
     await readCompanyEmploymentResourceChain({

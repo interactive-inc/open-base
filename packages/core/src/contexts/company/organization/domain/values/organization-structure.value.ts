@@ -63,9 +63,11 @@ export class OrganizationStructureValue {
   private constructor(props: Props) {
     this.revision = props.revision
     this.asOf = props.asOf
+
     this.units = Object.freeze(
       props.units.map((period) => OrganizationStructureValue.freezePeriod(period)),
     )
+
     Object.freeze(this)
   }
 
@@ -84,6 +86,7 @@ export class OrganizationStructureValue {
     }
 
     const periodIds = new Set<string>()
+
     for (const period of snapshot.units) {
       if (
         !Number.isSafeInteger(period.revision) ||
@@ -102,12 +105,14 @@ export class OrganizationStructureValue {
           "organization unit period is not canonical",
         )
       }
+
       if (periodIds.has(period.periodId)) {
         return OrganizationStructureValue.violation(
           "duplicate_period",
           "organization snapshot contains more than one latest period version",
         )
       }
+
       periodIds.add(period.periodId)
 
       const parentIsValid =
@@ -115,6 +120,7 @@ export class OrganizationStructureValue {
           ? period.parentOrganizationUnitId === null
           : period.parentOrganizationUnitId !== null &&
             period.parentOrganizationUnitId !== period.organizationUnitId
+
       if (!parentIsValid) {
         return OrganizationStructureValue.violation(
           "invalid_parent",
@@ -125,21 +131,27 @@ export class OrganizationStructureValue {
 
     const entity = new OrganizationStructureValue(snapshot)
     const activePeriods = entity.activePeriods
+
     for (const entry of activePeriods.entries()) {
       for (const right of activePeriods.slice(entry[0] + 1)) {
-        if (!new HalfOpenPeriod(entry[1]).overlaps(right)) continue
+        if (!new HalfOpenPeriod(entry[1]).overlaps(right)) {
+          continue
+        }
+
         if (entry[1].organizationUnitId === right.organizationUnitId) {
           return OrganizationStructureValue.violation(
             "organization_unit_overlap",
             "organization unit periods overlap",
           )
         }
+
         if (entry[1].code === right.code) {
           return OrganizationStructureValue.violation(
             "organization_code_overlap",
             "organization unit codes overlap",
           )
         }
+
         if (entry[1].kind === "COMPANY" && right.kind === "COMPANY") {
           return OrganizationStructureValue.violation(
             "organization_unit_overlap",
@@ -150,7 +162,10 @@ export class OrganizationStructureValue {
     }
 
     for (const child of activePeriods) {
-      if (child.parentOrganizationUnitId === null) continue
+      if (child.parentOrganizationUnitId === null) {
+        continue
+      }
+
       if (
         !new HalfOpenPeriod(child).isCoveredBy(
           activePeriods.filter(
@@ -203,6 +218,7 @@ export class OrganizationStructureValue {
 
   private hasHierarchyCycleAt(date: CalendarDate): boolean {
     const parents = new Map<OrganizationUnitId, OrganizationUnitId>()
+
     for (const period of this.activePeriods) {
       if (
         new HalfOpenPeriod(period).containsDate(date) &&
@@ -211,6 +227,7 @@ export class OrganizationStructureValue {
         parents.set(period.organizationUnitId, period.parentOrganizationUnitId)
       }
     }
+
     return parentMapHasCycle(parents)
   }
 }

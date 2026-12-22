@@ -53,15 +53,29 @@ export class RecordCustomer {
   async execute(props: Props) {
     const command = { ...omitKeys(props, ["key"]), aliases: props.aliases ?? [] }
     const previous = await this.deps.customersRepository.load(command.id, command.expected_revision)
-    if (!previous && command.expected_revision !== 0)
+
+    if (!previous && command.expected_revision !== 0) {
       return new ConflictError("customer_revision_conflict")
+    }
+
     const entity = CustomerEntity.change(previous, command)
-    if (!entity) return new ConflictError("invalid_customer_transition")
-    if (previous) return this.deps.customersRepository.save(entity, props.key, [])
-    if (!(await this.deps.isKnownSubject(command.subject)))
+
+    if (!entity) {
+      return new ConflictError("invalid_customer_transition")
+    }
+
+    if (previous) {
+      return this.deps.customersRepository.save(entity, props.key, [])
+    }
+
+    if (!(await this.deps.isKnownSubject(command.subject))) {
       return new NotFoundError("counterparty_subject_not_found")
-    if (await this.deps.customersRepository.isSubjectTaken(command.id, command.subject.id))
+    }
+
+    if (await this.deps.customersRepository.isSubjectTaken(command.id, command.subject.id)) {
       return new ConflictError("counterparty_subject_taken")
+    }
+
     return this.deps.customersRepository.save(entity, props.key, [
       this.deps.requireKnownSubject(command.subject),
       this.deps.customersRepository.requireSubjectFree(command.id, command.subject.id),

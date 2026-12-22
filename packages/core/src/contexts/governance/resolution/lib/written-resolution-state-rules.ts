@@ -32,12 +32,16 @@ function writtenResolutionState(
   consents: ReadonlyArray<Pick<StoredWrittenConsent, "target_id" | "kind" | "declared_at">>,
   dateOf: (instant: string) => string,
 ): WrittenResolutionState {
-  if (proposal.status === "withdrawn") return { status: "withdrawn" }
+  if (proposal.status === "withdrawn") {
+    return { status: "withdrawn" }
+  }
   const auditors = new Set(proposal.auditors.map((auditor) => auditor.id))
   const objected = consents
     .filter((consent) => consent.kind === "objection" && auditors.has(consent.target_id))
     .map((consent) => consent.target_id)
-  if (objected.length > 0) return { status: "objected", objected_by: objected }
+  if (objected.length > 0) {
+    return { status: "objected", objected_by: objected }
+  }
   const consented = new Map(
     consents
       .filter((consent) => consent.kind === "consent")
@@ -46,7 +50,9 @@ function writtenResolutionState(
   const missing = proposal.targets
     .map((target) => target.id)
     .filter((targetId) => !consented.has(targetId))
-  if (missing.length > 0) return { status: "pending", missing }
+  if (missing.length > 0) {
+    return { status: "pending", missing }
+  }
   const resolvedAt = proposal.targets
     .map((target) => consented.get(target.id)!)
     .reduce((latest, at) => (Date.parse(at) > Date.parse(latest) ? at : latest))

@@ -12,19 +12,35 @@ export class OrganizationRevisionProjectionAdapter {
   constructor(private readonly c: Context) {}
   async prepare(change: CompanyChangeValue, fingerprint: string) {
     const invalid = await this.validateOrganization(change)
-    if (invalid !== null) return invalid
+
+    if (invalid !== null) {
+      return invalid
+    }
+
     const workforce = await new OpenCompanyWorkforceResourceProjection(this.c).prepare(
       change,
       fingerprint,
     )
-    if (workforce instanceof Error) return workforce
+
+    if (workforce instanceof Error) {
+      return workforce
+    }
+
     const accounts = new OpenCompanyAccountResourceProjection(this.c).prepare(change)
-    if (accounts instanceof Error) return accounts
+
+    if (accounts instanceof Error) {
+      return accounts
+    }
+
     const organization = await new CompanyOrganizationResourceProjectionAdapter(this.c).prepare(
       change,
       fingerprint,
     )
-    if (organization instanceof Error) return organization
+
+    if (organization instanceof Error) {
+      return organization
+    }
+
     return [...organization.beforeWorkforce, ...workforce, ...accounts, ...organization.statements]
   }
   private async validateOrganization(
@@ -34,8 +50,11 @@ export class OrganizationRevisionProjectionAdapter {
     { kind: "conflict" | "invalid" | "unavailable" }
   > | null> {
     const organizationId = change.resources[0]?.organizationId
-    if (organizationId === undefined)
+
+    if (organizationId === undefined) {
       return { kind: "unavailable", cause: new Error("empty organization change") }
+    }
+
     const types: ReadonlyArray<CompanyResourceType> = [
       "legal-entity",
       "site",
@@ -57,19 +76,34 @@ export class OrganizationRevisionProjectionAdapter {
       "collective-body-membership",
       "organizational-authority",
     ]
+
     const snapshot = await new ReadCompanyResources(this.c).findMany({ organizationId, types })
-    if (!snapshot.ok) return { kind: "unavailable", cause: snapshot.cause }
-    if (snapshot.organizationRevision !== change.expectedRevision)
+
+    if (!snapshot.ok) {
+      return { kind: "unavailable", cause: snapshot.cause }
+    }
+
+    if (snapshot.organizationRevision !== change.expectedRevision) {
       return { kind: "conflict", actualRevision: snapshot.organizationRevision }
+    }
+
     const reportingHistory = await new ReadCompanyResources(this.c).findReportingRelationHistory(
       organizationId,
       snapshot.organizationRevision,
     )
-    if (reportingHistory instanceof Error) return { kind: "unavailable", cause: reportingHistory }
+
+    if (reportingHistory instanceof Error) {
+      return { kind: "unavailable", cause: reportingHistory }
+    }
+
     // 取消済みの参照先は現在の一覧に現れない。任用側が指す識別子から過去の版をまとめて取得する。
     const ids = new Set<string>()
+
     for (const resource of [...snapshot.resources, ...change.resources]) {
-      if (resource.state !== "active") continue
+      if (resource.state !== "active") {
+        continue
+      }
+
       for (const key of [
         "employeeId",
         "employmentId",
@@ -82,21 +116,30 @@ export class OrganizationRevisionProjectionAdapter {
         "scopeId",
       ]) {
         const id = resource.readText(key)
-        if (id !== null) ids.add(id)
+
+        if (id !== null) {
+          ids.add(id)
+        }
       }
     }
+
     const periods = await new ReadCompanyResources(this.c).findReferencePeriods(
       organizationId,
       snapshot.organizationRevision,
       [...ids],
     )
+
     const error = new CompanyOrganizationService().validate(
       snapshot.resources,
       change,
       reportingHistory,
       periods,
     )
-    if (error !== null) return { kind: "invalid", error }
+
+    if (error !== null) {
+      return { kind: "invalid", error }
+    }
+
     return null
   }
 }

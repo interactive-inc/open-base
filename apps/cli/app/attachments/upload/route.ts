@@ -15,8 +15,12 @@ export default factory.createHandlers(
   ),
   async (c) => {
     const flags = c.req.valid("json")
-    if (flags.help !== undefined) return c.text(help)
-    if (flags.file === undefined) throw new UsageError("--file に預けるファイルを指定してください")
+    if (flags.help !== undefined) {
+      return c.text(help)
+    }
+    if (flags.file === undefined) {
+      throw new UsageError("--file に預けるファイルを指定してください")
+    }
 
     return c.json({ id: await uploadAttachment(flags.file) })
   },

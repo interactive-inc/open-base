@@ -54,8 +54,12 @@ const isJson = contentType.includes("application/json")
 const responseBody = isJson ? JSON.stringify(await res.json(), null, 2) : await res.text()
 
 if (!res.ok) {
-  if (responseBody) process.stderr.write(`${responseBody}\n`)
+  if (responseBody) {
+    process.stderr.write(`${responseBody}\n`)
+  }
   process.exit(1)
 }
 
-if (responseBody) process.stdout.write(`${responseBody}\n`)
+if (responseBody) {
+  process.stdout.write(`${responseBody}\n`)
+}

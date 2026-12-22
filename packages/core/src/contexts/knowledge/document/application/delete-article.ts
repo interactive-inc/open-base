@@ -27,18 +27,33 @@ export class DeleteArticle {
   async execute(props: Props) {
     const command = new RevisionToDelete(props)
     const latest = await this.deps.articleRepository.latest(command.id)
-    if (!latest) return new NotFoundError("article_unavailable")
-    if (ArticleEntity.isDecision(latest.snapshot.content))
+
+    if (!latest) {
+      return new NotFoundError("article_unavailable")
+    }
+
+    if (ArticleEntity.isDecision(latest.snapshot.content)) {
       return new ConflictError("decision_article_retained")
-    if (latest.revision !== command.expected_revision)
+    }
+
+    if (latest.revision !== command.expected_revision) {
       return new ConflictError("stale_article_revision")
+    }
+
     const result = await this.deps.articleRepository.delete(command)
-    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable")
+
+    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
       return new NotFoundError("article_unavailable", undefined, { cause: result })
-    if (result instanceof ApplicationError && result.code === "catalog_record_referenced")
+    }
+
+    if (result instanceof ApplicationError && result.code === "catalog_record_referenced") {
       return new ConflictError("article_referenced", undefined, { cause: result })
-    if (result instanceof ApplicationError)
+    }
+
+    if (result instanceof ApplicationError) {
       return new ConflictError("stale_article_revision", undefined, { cause: result })
+    }
+
     return result
   }
 }

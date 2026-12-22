@@ -15,15 +15,21 @@ test("元添付のメタデータとバイト列を不変にし、破損・余�
     linkedAt: "2026-09-01T01:00:00.000Z",
   }
   const record = await AttachmentRecordContentValue.create(metadata, bytes)
-  if (record instanceof Error) throw record
+  if (record instanceof Error) {
+    throw record
+  }
   bytes[0] = 0
   metadata.fileName = "renamed.pdf"
   expect(record.metadata.fileName).toBe("original.pdf")
   expect([...record.contentBytes()]).toEqual([97, 98, 99])
   const encoded = record.toBytes()
-  if (encoded instanceof Error) throw encoded
+  if (encoded instanceof Error) {
+    throw encoded
+  }
   const restored = await AttachmentRecordContentValue.restore(encoded)
-  if (restored instanceof Error) throw restored
+  if (restored instanceof Error) {
+    throw restored
+  }
   expect(restored.metadata).toEqual(record.metadata)
   expect(restored.contentBytes()).toEqual(record.contentBytes())
   const corrupted = new Uint8Array(encoded)

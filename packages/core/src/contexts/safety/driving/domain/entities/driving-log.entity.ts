@@ -53,15 +53,31 @@ export class DrivingLogEntity {
     context: Readonly<{ today: string; now: Date }>,
   ): DrivingLogEntity | ApplicationError {
     const next = new DrivingLogChangeValue(input)
-    if (!previous && (next.status !== "recorded" || next.reason !== null))
+
+    if (!previous && (next.status !== "recorded" || next.reason !== null)) {
       return new ConflictError("driving_log_first_revision_invalid")
-    if (previous && next.reason === null) return new ConflictError("driving_log_reason_required")
-    if (previous?.status === "voided") return new ConflictError("driving_log_voided")
-    if (previous && previous.driver_employee_id !== next.driver_employee_id)
+    }
+
+    if (previous && next.reason === null) {
+      return new ConflictError("driving_log_reason_required")
+    }
+
+    if (previous?.status === "voided") {
+      return new ConflictError("driving_log_voided")
+    }
+
+    if (previous && previous.driver_employee_id !== next.driver_employee_id) {
       return new ConflictError("driving_log_driver_fixed")
-    if (next.recorded_on !== context.today) return new ConflictError("driving_log_date_invalid")
-    if (Date.parse(next.ended_at) > context.now.getTime())
+    }
+
+    if (next.recorded_on !== context.today) {
+      return new ConflictError("driving_log_date_invalid")
+    }
+
+    if (Date.parse(next.ended_at) > context.now.getTime()) {
       return new ConflictError("driving_log_in_future")
+    }
+
     return new DrivingLogEntity({
       id: next.id,
       baseRevision: next.expected_revision,

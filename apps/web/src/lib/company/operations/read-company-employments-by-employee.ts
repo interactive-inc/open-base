@@ -42,10 +42,11 @@ export async function readCompanyEmploymentsByEmployee(
     includeEnded: input.includeEndedEmployments,
     organizationRevision: input.organizationRevision,
   })
-  if (!result.ok)
+  if (!result.ok) {
     return result.cause instanceof Error
       ? result.cause
       : new Error("Company employee employment read failed")
+  }
 
   const employmentIdsByEmployee = new Map<string, string[]>(
     employeeIds.map((employeeId) => [employeeId, []]),
@@ -55,7 +56,9 @@ export async function readCompanyEmploymentsByEmployee(
     const employeeId = employment.readText("employeeId")
     const status = employment.readText("status")
     const ids = employeeId === null ? undefined : employmentIdsByEmployee.get(employeeId)
-    if (ids === undefined) return new Error("Company employment has an unexpected employee")
+    if (ids === undefined) {
+      return new Error("Company employment has an unexpected employee")
+    }
     if (!isEmploymentStatus(status)) {
       return new Error("Company employment has an invalid status")
     }

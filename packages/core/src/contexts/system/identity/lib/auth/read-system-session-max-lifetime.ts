@@ -9,7 +9,9 @@ export const DEFAULT_SYSTEM_SESSION_MAX_LIFETIME_SECONDS = 2_592_000
 export function readSystemSessionMaxLifetimeMilliseconds(
   value: string | undefined,
 ): number | Error {
-  if (value === undefined) return DEFAULT_SYSTEM_SESSION_MAX_LIFETIME_SECONDS * 1_000
+  if (value === undefined) {
+    return DEFAULT_SYSTEM_SESSION_MAX_LIFETIME_SECONDS * 1_000
+  }
   if (!/^[1-9][0-9]{0,11}$/.test(value)) {
     return new Error("SYSTEM_SESSION_MAX_LIFETIME_SECONDS must be a positive integer")
   }

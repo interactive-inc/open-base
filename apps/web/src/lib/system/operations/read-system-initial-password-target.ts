@@ -23,7 +23,9 @@ export async function readSystemInitialPasswordTarget(
   accountId: string,
 ): Promise<SystemInitialPasswordTarget | Error> {
   const parsed = zAccountId.safeParse(accountId)
-  if (!parsed.success) return new Error("Invalid System Account ID")
+  if (!parsed.success) {
+    return new Error("Invalid System Account ID")
+  }
   try {
     const [account, identities, root] = await Promise.all([
       readSystemAccountSnapshot(database, parsed.data),
@@ -47,7 +49,9 @@ export async function readSystemInitialPasswordTarget(
              AND grant_row.permission_key = 'system:admin' LIMIT 1`,
       ).first<{ found: number }>(),
     ])
-    if (account instanceof Error) return account
+    if (account instanceof Error) {
+      return account
+    }
     const mappedIdentities: Array<{
       id: string
       email: string | null

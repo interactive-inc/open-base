@@ -24,6 +24,7 @@ export class OrganizationNoteRepository {
       query.department_id === undefined
         ? sql``
         : sql` AND json_extract(current.snapshot_json, '$.department_id') = ${query.department_id}`
+
     return this.c.var.revisions.read<OrganizationNoteCommand>(
       {
         ...storage,
@@ -40,8 +41,10 @@ export class OrganizationNoteRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -58,6 +61,7 @@ export class OrganizationNoteRepository {
       status: note.status,
       reason: note.reason,
     }
+
     return this.c.var.revisions.save(storage, {
       command,
       key,

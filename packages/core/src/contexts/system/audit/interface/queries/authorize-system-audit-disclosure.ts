@@ -39,8 +39,10 @@ export class AuthorizeSystemAuditDisclosure {
       input.tokenVersion < 0 ||
       !Number.isSafeInteger(input.now.getTime()) ||
       input.now.getTime() < 0
-    )
+    ) {
       return new SystemAuditDisclosureError("forbidden")
+    }
+
     const access: AuthorizationInput = {
       accountId: input.accountId,
       tokenVersion: input.tokenVersion,
@@ -48,6 +50,7 @@ export class AuthorizeSystemAuditDisclosure {
       permission: input.permission,
       sessionFamilyId: input.sessionFamilyId,
     }
+
     try {
       const batch = await this.c.env.DB.batch<{
         snapshot?: string
@@ -66,28 +69,50 @@ export class AuthorizeSystemAuditDisclosure {
           WHERE policy.scope IN ('*', ${input.accountId}) AND policy.revision = (SELECT MAX(revision) FROM system_audit_disclosure_policy_revisions latest WHERE latest.scope = policy.scope)`,
         ),
       ])
-      if (batch.length !== 3 || batch.some((result) => !result.success))
+
+      if (batch.length !== 3 || batch.some((result) => !result.success)) {
         return new SystemAuditDisclosureError("unavailable")
+      }
+
       const actor = batch[0]?.results.at(0)?.snapshot
-      if (actor === undefined) return new SystemAuditDisclosureError("forbidden")
+
+      if (actor === undefined) {
+        return new SystemAuditDisclosureError("forbidden")
+      }
+
       const epoch = batch[1]?.results.at(0)?.epoch
-      if (typeof epoch !== "number" || !Number.isSafeInteger(epoch) || epoch < 0)
+
+      if (typeof epoch !== "number" || !Number.isSafeInteger(epoch) || epoch < 0) {
         return new SystemAuditDisclosureError("unavailable")
+      }
+
       const policies: SystemAuditDisclosurePolicyEntity[] = []
+
       for (const row of batch[2]?.results ?? []) {
-        if (typeof row.snapshot_json !== "string")
+        if (typeof row.snapshot_json !== "string") {
           return new SystemAuditDisclosureError("unavailable")
+        }
+
         const policy = SystemAuditDisclosurePolicyEntity.create(JSON.parse(row.snapshot_json))
-        if (policy instanceof Error) return new SystemAuditDisclosureError("unavailable", policy)
+
+        if (policy instanceof Error) {
+          return new SystemAuditDisclosureError("unavailable", policy)
+        }
+
         policies.push(policy)
       }
+
       const value = SystemAuditDisclosureValue.evaluate({
         policies,
         accountId: input.accountId,
         purpose: input.purpose,
         at: input.now,
       })
-      if (value instanceof Error) return value
+
+      if (value instanceof Error) {
+        return value
+      }
+
       return Object.freeze({
         value,
         assertions: Object.freeze([

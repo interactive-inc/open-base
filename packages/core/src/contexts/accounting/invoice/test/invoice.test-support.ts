@@ -143,7 +143,9 @@ export function contextOf(
 /** 下書きの版を作る。作れなければ例外にする。 */
 export function draftSnapshot(command: Readonly<InvoiceChangeValue> = draftOf()): InvoiceSnapshot {
   const entity = InvoiceEntity.change(null, command, contextOf(command))
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   return entity.toSnapshot()
 }
 
@@ -181,6 +183,8 @@ export function approvalFor(
     author,
     submittedAt: "2027-04-10T00:00:00Z",
   })
-  if (!approval) throw new Error("approval rejected")
+  if (!approval) {
+    throw new Error("approval rejected")
+  }
   return approval
 }

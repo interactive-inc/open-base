@@ -26,7 +26,9 @@ export class BudgetIntegration {
       enabledOptInApps: c.env.ENABLED_OPT_IN_APPS,
       disabledDefaultApps: c.env.DISABLED_DEFAULT_APPS,
     })
+
     const today = c.var.businessDateOf(actor.now.toISOString())
+
     this.today = today
   }
   get accountId() {
@@ -38,8 +40,9 @@ export class BudgetIntegration {
   readonly today: ReturnType<HonoEnv["Variables"]["businessDateOf"]>
 
   private readonly requireJournal = () => {
-    if (this.disabled.includes("journal") || !this.actor.permissionKeys.has("journal:read"))
+    if (this.disabled.includes("journal") || !this.actor.permissionKeys.has("journal:read")) {
       throw new HTTPException(403, { message: "journal_reference_forbidden" })
+    }
   }
 
   /** 申請番号の承認を、下書きを記録した人と下書きの版を記録した時刻で確かめる。 */
@@ -75,7 +78,9 @@ export class BudgetIntegration {
   ) => {
     const units = new ReadOrganizationUnits(this.c)
     const active = await units.findActiveOn(organizationUnitId, this.today)
-    if (!active) return null
+    if (!active) {
+      return null
+    }
     const unit = active.unit
     return {
       id: organizationUnitId,
@@ -92,7 +97,9 @@ export class BudgetIntegration {
   readonly readActuals: ReadBudgetActuals = async (input) => {
     this.requireJournal()
     const facts = await new ReadPostedAccountTotals(this.c).execute(input)
-    if (facts instanceof ApplicationError) throw toHttpException(facts)
+    if (facts instanceof ApplicationError) {
+      throw toHttpException(facts)
+    }
     await this.actor.disclose(
       "journal_account",
       facts.accounts.map((account) => ({ id: account.id, revision: account.revision })),

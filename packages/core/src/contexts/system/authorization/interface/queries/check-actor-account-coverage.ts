@@ -33,6 +33,7 @@ export class CheckActorAccountCoverage {
         sql`${CheckActorAccountCoverage.actorCoversAccount(actorAccountId, targetAccountId)}
  THEN 1 ELSE 0 END AS ok`,
       ).first<number>("ok")
+
       return covered === 1
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("failed to check System Account coverage")

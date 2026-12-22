@@ -44,53 +44,96 @@ export class WithdrawRecordPreservationAdapter {
   }
   private async withdraw(options: OperationOptions, input: Command) {
     const authentication = input.authentication
-    if (authentication.machineCredentialId !== null)
+
+    if (authentication.machineCredentialId !== null) {
       return new RecordPreservationWithdrawalError("forbidden")
+    }
+
     const at = options.var.now()
+
     const proof = await new AuthorizeSystemRead(this.c).execute({
       authentication: authentication,
       at: at,
     })
-    if (proof instanceof Error) throw new RecordPreservationWithdrawalError("unavailable")
-    if (proof === null) throw new RecordPreservationWithdrawalError("forbidden")
+
+    if (proof instanceof Error) {
+      throw new RecordPreservationWithdrawalError("unavailable")
+    }
+
+    if (proof === null) {
+      throw new RecordPreservationWithdrawalError("forbidden")
+    }
+
     const assertions = proof.assertions(at)
-    if (assertions instanceof Error) throw new RecordPreservationWithdrawalError("forbidden")
+
+    if (assertions instanceof Error) {
+      throw new RecordPreservationWithdrawalError("forbidden")
+    }
+
     const reader = new OpenSystemProposals(this.c).withVisibility({
       visibleCompletionOperationKeys: ["system.record.preserve"],
     })
+
     const proposal = await reader.findByNumber(input.number)
-    if (proposal instanceof Error) throw new RecordPreservationWithdrawalError("unavailable")
-    if (proposal === null) throw new RecordPreservationWithdrawalError("not_found")
-    if (proposal.createdByAccountId !== authentication.accountId)
+
+    if (proposal instanceof Error) {
+      throw new RecordPreservationWithdrawalError("unavailable")
+    }
+
+    if (proposal === null) {
+      throw new RecordPreservationWithdrawalError("not_found")
+    }
+
+    if (proposal.createdByAccountId !== authentication.accountId) {
       throw new RecordPreservationWithdrawalError("forbidden")
-    if (proposal.status !== "pending" || proposal.digest !== input.proposalDigest)
+    }
+
+    if (proposal.status !== "pending" || proposal.digest !== input.proposalDigest) {
       throw new RecordPreservationWithdrawalError("conflict")
+    }
+
     const intent = recordPreservationIntentSchema.safeParse(JSON.parse(proposal.bodyJson))
-    if (!intent.success) throw new RecordPreservationWithdrawalError("unavailable")
+
+    if (!intent.success) {
+      throw new RecordPreservationWithdrawalError("unavailable")
+    }
+
     const source = PreservedRecordSourceValue.create(intent.data.source)
-    if (source instanceof Error) throw new RecordPreservationWithdrawalError("unavailable")
+
+    if (source instanceof Error) {
+      throw new RecordPreservationWithdrawalError("unavailable")
+    }
+
     if (
       source.ownerContext !== options.source.ownerContext ||
       source.recordKind !== options.source.recordKind ||
       source.recordId !== options.source.recordId ||
       source.sourceNamespace !== options.source.sourceNamespace
-    )
+    ) {
       throw new RecordPreservationWithdrawalError("not_found")
+    }
+
     const guard = await new RequireSystemCaseAccess(this.c).prepare({
       caseId: proposal.caseId,
       accountId: authentication.accountId,
       at,
     })
-    if (guard instanceof Error) throw new RecordPreservationWithdrawalError("unavailable")
+
+    if (guard instanceof Error) {
+      throw new RecordPreservationWithdrawalError("unavailable")
+    }
+
     const current = await reader.findByNumber(proposal.number)
+
     if (
       current === null ||
       current instanceof Error ||
       current.caseId !== proposal.caseId ||
       current.digest !== proposal.digest ||
       current.status !== "pending"
-    )
+    ) {
       throw new RecordPreservationWithdrawalError("conflict")
+    }
 
     const audit = createAuditEvent(this.c.var.uuid(), {
       actorAccountId: authentication.accountId,
@@ -108,7 +151,11 @@ export class WithdrawRecordPreservationAdapter {
       }),
       occurredAt: at,
     })
-    if (audit instanceof Error) throw new RecordPreservationWithdrawalError("unavailable")
+
+    if (audit instanceof Error) {
+      throw new RecordPreservationWithdrawalError("unavailable")
+    }
+
     const cancelled = await new OpenCancelSystemProcedure(this.c, {
       writer: new OpenSystemWorkflow(this.c).withGuards({
         cancelGuards: [...assertions, guard(at)],
@@ -119,7 +166,11 @@ export class WithdrawRecordPreservationAdapter {
       createdByAccountId: authentication.accountId,
       cancelledAt: at,
     })
-    if (cancelled !== true) throw new RecordPreservationWithdrawalError("conflict")
+
+    if (cancelled !== true) {
+      throw new RecordPreservationWithdrawalError("conflict")
+    }
+
     return { status: "cancelled" }
   }
 }

@@ -41,7 +41,9 @@ function change(previous: BudgetSnapshot | null, snapshot: BudgetSnapshot["chang
     organizationUnit: unit ? unitOf() : null,
     others: [],
   })
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   return entity.toSnapshot()
 }
 
@@ -94,7 +96,9 @@ test("最後に確定した版の科目と年度の月で実績を読み、補�
     { revision: 2, snapshot: confirmed },
   )
   const result = await query.execute({ asOf, id: confirmed.id, revision: undefined })
-  if (result instanceof ApplicationError) throw result
+  if (result instanceof ApplicationError) {
+    throw result
+  }
   expect(result.budget.revision).toBe(2)
   expect(finds).toEqual([undefined])
   expect(reads).toEqual([
@@ -130,7 +134,9 @@ test("無い予算、確定していない版、組織の単位の予算は実�
     draftOf({ scope: { kind: "organization", organization_id: unitId } }),
     { accountId: drafter, approval: null, organizationUnit: null, others: [] },
   )
-  if (unitDraft instanceof ApplicationError) throw unitDraft
+  if (unitDraft instanceof ApplicationError) {
+    throw unitDraft
+  }
   const unitConfirmed = change(
     unitDraft.toSnapshot(),
     { type: "confirmed", application_number: 7 },

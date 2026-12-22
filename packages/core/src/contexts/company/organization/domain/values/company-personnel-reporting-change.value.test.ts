@@ -35,13 +35,17 @@ function version(
       managerEmployeeId: manager,
     },
   })
-  if (resource instanceof Error) throw resource
+  if (resource instanceof Error) {
+    throw resource
+  }
   return resource
 }
 
 function periods(history: ReadonlyArray<ResourceRevisionValue>) {
   const value = CompanyReportingRelationTimelineValue.create(history)
-  if (value instanceof Error) throw value
+  if (value instanceof Error) {
+    throw value
+  }
   return value.readPeriods()
 }
 
@@ -58,7 +62,9 @@ describe("CompanyPersonnelReportingChangeValue", () => {
         { startsOn: april, endsOn: null },
       ],
     })
-    if (value instanceof Error) throw value
+    if (value instanceof Error) {
+      throw value
+    }
     expect(value.resources).toEqual([])
   })
 
@@ -71,7 +77,9 @@ describe("CompanyPersonnelReportingChangeValue", () => {
       coverage: [{ startsOn: january, endsOn: null }],
       replacement: { startsOn: april, endsOn: july, managerEmployeeId: "manager:current" },
     })
-    if (value instanceof Error) throw value
+    if (value instanceof Error) {
+      throw value
+    }
     expect(periods([...history, ...value.resources])).toEqual([
       {
         employeeId: scope.employeeId,
@@ -109,7 +117,9 @@ describe("CompanyPersonnelReportingChangeValue", () => {
       ],
       replacement: { startsOn: april, endsOn: july, managerEmployeeId: null },
     })
-    if (value instanceof Error) throw value
+    if (value instanceof Error) {
+      throw value
+    }
     expect(periods([...history, ...value.resources])).toEqual([
       {
         employeeId: scope.employeeId,
@@ -135,7 +145,9 @@ describe("CompanyPersonnelReportingChangeValue", () => {
       coverage: [{ startsOn: january, endsOn: null }],
       replacement: { startsOn: april, endsOn: july, managerEmployeeId: "manager:correct" },
     })
-    if (value instanceof Error) throw value
+    if (value instanceof Error) {
+      throw value
+    }
     expect(
       periods([...history, ...value.resources]).map((period) => [
         period.startsOn,

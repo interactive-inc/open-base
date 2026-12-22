@@ -11,14 +11,21 @@ import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/
 // @authorization owner - 本人が現在所属するCompany組織単位だけを返す
 export const GET = companyFactory.createHandlers(async (context) => {
   const actor = context.var.companyActor
-  if (actor === undefined) throw new CompanyAuthenticationRequiredError()
+  if (actor === undefined) {
+    throw new CompanyAuthenticationRequiredError()
+  }
   if (
     !actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
     !actor.hasCapability("company:read")
-  )
+  ) {
     throw new CompanyReadForbiddenError()
-  if (actor.employeeId === null) return context.json({ data: [] }, 200)
-  if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+  }
+  if (actor.employeeId === null) {
+    return context.json({ data: [] }, 200)
+  }
+  if (context.env.DB === undefined) {
+    throw new CompanyDatabaseUnavailableError()
+  }
 
   const currentOrganizationReadModelAdapter = new CurrentOrganizationReadModelAdapter({
     env: {
@@ -31,12 +38,16 @@ export const GET = companyFactory.createHandlers(async (context) => {
     var: context.var,
   })
   const organization = await currentOrganizationReadModelAdapter.loadCurrentOrganization()
-  if (organization instanceof Error) throw new CompanyReadUnavailableError(organization)
+  if (organization instanceof Error) {
+    throw new CompanyReadUnavailableError(organization)
+  }
 
   const viewer = [...organization.employeesByCode.values()].find(
     (employee) => employee.id === actor.employeeId,
   )
-  if (viewer === undefined) return context.json({ data: [] }, 200)
+  if (viewer === undefined) {
+    return context.json({ data: [] }, 200)
+  }
   const nameByCode = new Map(
     organization.departments.map((department) => [department.code, department.name] as const),
   )

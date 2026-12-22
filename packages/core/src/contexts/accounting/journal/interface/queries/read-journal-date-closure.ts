@@ -29,11 +29,13 @@ export class ReadJournalDateClosure {
    */
   async execute(props: Props) {
     const day = z.iso.date().parse(props.date)
+
     const result = (
       await this.c.env.DB.batch<{ period_key: string }>([
         toD1Statement(this.c.env.DB, this.closedOn(day)),
       ])
     )[0]
+
     return {
       closed_periods: (result?.results ?? []).map((row) => z.string().parse(row.period_key)),
       guard: batchGuard(this.c.env.DB, sql`NOT EXISTS (${this.closedOn(day)})`),

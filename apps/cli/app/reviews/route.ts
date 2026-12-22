@@ -50,31 +50,48 @@ export default factory.createHandlers(
     const resource = c.req.param("resource")
     const operation = c.req.param("operation")
     const id = c.req.param("id")
-    if (flags.help || resource === undefined || operation === undefined) return c.text(help)
-    if (resource !== "cycles" && resource !== "sheets") throw new UsageError(help)
-    if (id !== undefined && !z.string().uuid().safeParse(id).success)
+    if (flags.help || resource === undefined || operation === undefined) {
+      return c.text(help)
+    }
+    if (resource !== "cycles" && resource !== "sheets") {
+      throw new UsageError(help)
+    }
+    if (id !== undefined && !z.string().uuid().safeParse(id).success) {
       throw new UsageError("評価のUUIDを指定してください")
+    }
     if (operation === "decide") {
-      if (resource !== "sheets" || id === undefined) throw new UsageError(help)
-      if (Object.values(flags).some((value) => value !== undefined))
+      if (resource !== "sheets" || id === undefined) {
+        throw new UsageError(help)
+      }
+      if (Object.values(flags).some((value) => value !== undefined)) {
         throw new UsageError("decideには引数を指定できません")
+      }
       return c.text(decisionPageGuide("review_sheet", id))
     }
     const base = `/talent/reviews/${resource}`
     const isRead = ["list", "show", "history"].includes(operation)
     if (isRead) {
-      if (flags.data !== undefined || flags["idempotency-key"] !== undefined)
+      if (flags.data !== undefined || flags["idempotency-key"] !== undefined) {
         throw new UsageError("参照には保存用の引数を指定できません")
-      if ((operation === "list" && id !== undefined) || (operation !== "list" && id === undefined))
+      }
+      if (
+        (operation === "list" && id !== undefined) ||
+        (operation !== "list" && id === undefined)
+      ) {
         throw new UsageError(help)
-      if (operation === "history" && resource !== "sheets") throw new UsageError(help)
+      }
+      if (operation === "history" && resource !== "sheets") {
+        throw new UsageError(help)
+      }
       if (
         (operation !== "list" || resource !== "sheets") &&
         (flags.scope !== undefined || flags["cycle-id"] !== undefined)
-      )
+      ) {
         throw new UsageError("scopeとcycle-idはシート一覧だけに指定できます")
-      if (operation === "show" && (flags.limit !== undefined || flags.offset !== undefined))
+      }
+      if (operation === "show" && (flags.limit !== undefined || flags.offset !== undefined)) {
         throw new UsageError("詳細にはページ指定できません")
+      }
       const path =
         operation === "list"
           ? base
@@ -100,41 +117,49 @@ export default factory.createHandlers(
     if (
       operation !== "create" &&
       (resource !== "sheets" || (operation !== "command" && selected === undefined))
-    )
+    ) {
       throw new UsageError(help)
+    }
     if (
       (operation === "create" && id !== undefined) ||
       (operation !== "create" && id === undefined)
-    )
+    ) {
       throw new UsageError(help)
-    if (flags.data === undefined || flags["idempotency-key"] === undefined)
+    }
+    if (flags.data === undefined || flags["idempotency-key"] === undefined) {
       throw new UsageError("--data と --idempotency-key が必要です")
+    }
     if (
       flags.limit !== undefined ||
       flags.offset !== undefined ||
       flags.scope !== undefined ||
       flags["cycle-id"] !== undefined
-    )
+    ) {
       throw new UsageError("変更には参照用の引数を指定できません")
+    }
     const body = await readJsonObjectFile(flags.data)
     // 判断は人がブラウザーで行う。CLIからはAPIへ送らず、判断の画面を案内する。
-    if (body.operation === "decide" && id !== undefined)
+    if (body.operation === "decide" && id !== undefined) {
       throw new UsageError(
         `承認・差し戻し・却下はCLIから記録できません。\n${decisionPageGuide("review_sheet", id)}`,
       )
-    if (!z.string().trim().min(1).max(3000).safeParse(body.reason).success)
+    }
+    if (!z.string().trim().min(1).max(3000).safeParse(body.reason).success) {
       throw new InputError("reasonが必要です")
+    }
     if (
       operation !== "create" &&
       !z.number().int().positive().safeParse(body.expected_revision).success
-    )
+    ) {
       throw new InputError("expected_revisionが必要です")
+    }
     if (
       selected !== undefined &&
       body.operation !== undefined &&
       body.operation !== selected.operation
-    )
+    ) {
       throw new InputError("JSONと操作名が一致しません")
+    }
     const json = selected === undefined ? body : { ...body, ...selected }
     const path = operation === "create" ? base : `${base}/${id}/commands`
     return c.text(

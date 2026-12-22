@@ -25,11 +25,15 @@ export class ReadOrganizationUnits implements OrganizationUnitReadPort {
 
   async findActiveOn(id: string, on: CalendarDate) {
     const read = await this.readSnapshot(on)
-    if (!read.ok)
+
+    if (!read.ok) {
       throw new UnavailableError("organization_unavailable", "organization_unavailable", {
         cause: read.cause,
       })
+    }
+
     const unit = organizationUnitPeriods.findActiveOrganizationUnitOn(read.snapshot.units, id, on)
+
     return unit ? { unit, revision: read.snapshot.revision } : null
   }
 
@@ -43,14 +47,19 @@ export class ReadOrganizationUnits implements OrganizationUnitReadPort {
       .from(organizationChangeOperations)
       .where(eq(organizationChangeOperations.status, "PENDING"))
       .limit(1)
-    if (pending.length !== 0) throw new InvalidOrganizationLifecycleStateError()
+
+    if (pending.length !== 0) {
+      throw new InvalidOrganizationLifecycleStateError()
+    }
 
     const rows = await this.c.var.database
       .select({ revision: organizationLifecycleStates.revision })
       .from(organizationLifecycleStates)
       .where(eq(organizationLifecycleStates.id, 1))
       .limit(2)
+
     const revision = rows[0]?.revision
+
     if (
       rows.length !== 1 ||
       revision === undefined ||
@@ -59,6 +68,7 @@ export class ReadOrganizationUnits implements OrganizationUnitReadPort {
     ) {
       throw new InvalidOrganizationLifecycleStateError()
     }
+
     return revision
   }
 
@@ -73,6 +83,7 @@ export class ReadOrganizationUnits implements OrganizationUnitReadPort {
   async readSnapshot(asOf: CalendarDate): Promise<OrganizationUnitSnapshotReadResult> {
     try {
       const revision = await this.revision()
+
       const rows = await this.c.var.database
         .select()
         .from(organizationUnitPeriodVersions)
@@ -80,7 +91,10 @@ export class ReadOrganizationUnits implements OrganizationUnitReadPort {
           asc(organizationUnitPeriodVersions.periodId),
           asc(organizationUnitPeriodVersions.revision),
         )
-      if ((await this.revision()) !== revision) throw new WorkforceSnapshotChangedError()
+
+      if ((await this.revision()) !== revision) {
+        throw new WorkforceSnapshotChangedError()
+      }
 
       return {
         ok: true,

@@ -131,7 +131,9 @@ export const FATAL_UTF8_DECODER = new TextDecoder("utf-8", { fatal: true, ignore
 function parseSummaryRows(results: ReadonlyArray<unknown>): ReadonlyArray<AuditSummaryDatabaseRow> {
   return results.map((row) => {
     const parsed = auditSummaryDatabaseRowSchema.safeParse(row)
-    if (!parsed.success) throw auditErrors.unavailable(parsed.error)
+    if (!parsed.success) {
+      throw auditErrors.unavailable(parsed.error)
+    }
 
     return parsed.data
   })
@@ -140,7 +142,9 @@ function parseSummaryRows(results: ReadonlyArray<unknown>): ReadonlyArray<AuditS
 function parseDetailRows(results: ReadonlyArray<unknown>): ReadonlyArray<AuditDetailDatabaseRow> {
   return results.map((row) => {
     const parsed = auditDetailDatabaseRowSchema.safeParse(row)
-    if (!parsed.success) throw auditErrors.unavailable(parsed.error)
+    if (!parsed.success) {
+      throw auditErrors.unavailable(parsed.error)
+    }
 
     for (const json of [
       parsed.data.authorization_json,
@@ -148,7 +152,9 @@ function parseDetailRows(results: ReadonlyArray<unknown>): ReadonlyArray<AuditDe
       parsed.data.after_json,
       parsed.data.metadata_json,
     ]) {
-      if (json === null) continue
+      if (json === null) {
+        continue
+      }
       try {
         JSON.parse(json)
       } catch (error) {
@@ -165,7 +171,9 @@ function parseSummaryDescriptorRows(
 ): ReadonlyArray<AuditSummaryDescriptorRow> {
   return results.map((row) => {
     const parsed = auditSummaryDescriptorRowSchema.safeParse(row)
-    if (!parsed.success) throw auditErrors.unavailable(parsed.error)
+    if (!parsed.success) {
+      throw auditErrors.unavailable(parsed.error)
+    }
     if (parsed.data.storage_ok !== 1) {
       throw auditErrors.unavailable(new Error("audit summary storage class is invalid"))
     }
@@ -194,7 +202,9 @@ function parseExportDescriptorRows(
 ): ReadonlyArray<AuditExportDescriptorRow> {
   return results.map((row) => {
     const parsed = auditExportDescriptorRowSchema.safeParse(row)
-    if (!parsed.success) throw auditErrors.unavailable(parsed.error)
+    if (!parsed.success) {
+      throw auditErrors.unavailable(parsed.error)
+    }
     if (parsed.data.storage_ok !== 1) {
       throw auditErrors.unavailable(new Error("audit detail storage class is invalid"))
     }
@@ -251,8 +261,9 @@ function parseExportReadRows(
     const actorAccountId = base.data[3]
     const actorEmployeeId = base.data[4]
     const exactFlag = base.data[5]
-    if (ids.has(id))
+    if (ids.has(id)) {
       throw auditErrors.unavailable(new Error("audit compact export id is duplicated"))
+    }
     ids.add(id)
 
     const byteLengths = entry[1].slice(6, 6 + DETAIL_TEXT_COLUMNS.length).map((value) => {
@@ -273,8 +284,9 @@ function parseExportReadRows(
         continue
       }
       if (entry[1] === null) {
-        if (value !== null)
+        if (value !== null) {
           throw auditErrors.unavailable(new Error("audit compact null text changed"))
+        }
         continue
       }
       if (

@@ -38,8 +38,10 @@ export class PurchaseTransitionService {
   /** 版の記録の項目と、変えてよい項目を除いて、内容が同じかを比べる。 */
   sameTerms(a: PurchaseCommand, b: PurchaseCommand, allowed: readonly Field[] = []) {
     const omitted = new Set<string>([...PurchaseTransitionService.RECORD_FIELDS, ...allowed])
+
     const terms = (value: PurchaseCommand) =>
       JSON.stringify(Object.entries(value).filter((entry) => !omitted.has(entry[0])))
+
     return terms(a) === terms(b)
   }
 
@@ -53,16 +55,26 @@ export class PurchaseTransitionService {
 
   /** 受領のときに変えてよいのは、支払期日を早めるか、未定だった支払期日を決めることだけ。 */
   private static advancesPaymentDue(previous: PurchaseNotice | null, next: PurchaseNotice | null) {
-    if (!previous || !next) return previous === next
+    if (!previous || !next) {
+      return previous === next
+    }
+
     const rest = (notice: PurchaseNotice) => ({
       ...notice,
       payment_due_on: null,
       pending: notice.pending.filter((entry) => entry.item !== "payment_due_on"),
     })
-    if (!PurchaseTransitionService.same(rest(previous), rest(next))) return false
+
+    if (!PurchaseTransitionService.same(rest(previous), rest(next))) {
+      return false
+    }
+
     const pendingAfter = next.pending.some((entry) => entry.item === "payment_due_on")
-    if (previous.payment_due_on === null)
+
+    if (previous.payment_due_on === null) {
       return !pendingAfter || PurchaseTransitionService.same(previous, next)
+    }
+
     return next.payment_due_on !== null && next.payment_due_on <= previous.payment_due_on
   }
 
@@ -87,6 +99,7 @@ export class PurchaseTransitionService {
   private static respondsToLast(previous: PurchaseCommand, next: PurchaseCommand) {
     const open = previous.negotiations.at(-1)
     const answered = next.negotiations.at(-1)
+
     return (
       open !== undefined &&
       answered !== undefined &&
@@ -108,6 +121,7 @@ export class PurchaseTransitionService {
    */
   allowsTransition(previous: PurchaseCommand, next: PurchaseCommand, approvedTotal: number | null) {
     const active = PurchaseTransitionService.IN_PROGRESS.includes(previous.status)
+
     switch (next.change.type) {
       case "requested":
         return false
@@ -204,6 +218,7 @@ export class PurchaseTransitionService {
   /** 取引先と契約を照合する版。新しく依頼するか発注する版だけが、利用中の取引先と契約を要する。 */
   referenceCheck(next: PurchaseCommand) {
     const type = next.change.type
+
     return type === "requested" || type === "revised" || type === "ordered"
   }
 }

@@ -65,7 +65,9 @@ export class StoreAttachment {
       fileName: props.fileName,
     })
 
-    if (violation !== null) return StoreAttachment.toViolationError(violation)
+    if (violation !== null) {
+      return StoreAttachment.toViolationError(violation)
+    }
 
     return this.deps.writer.run(this.deps.storage, props)
   }

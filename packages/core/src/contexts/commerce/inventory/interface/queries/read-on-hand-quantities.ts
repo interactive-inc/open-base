@@ -16,7 +16,10 @@ export class ReadOnHandQuantities {
     Object.freeze(this)
   }
   async execute(props: Props) {
-    if (props.item_ids.length === 0) return []
+    if (props.item_ids.length === 0) {
+      return []
+    }
+
     // D1の結果はDrizzleの写像を通らないので、行は表の列名で読む。
     const result = (
       await this.c.env.DB.batch<{ item_id: string; location_id: string; quantity: number }>([
@@ -42,6 +45,7 @@ export class ReadOnHandQuantities {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     return result?.results ?? []
   }
 }

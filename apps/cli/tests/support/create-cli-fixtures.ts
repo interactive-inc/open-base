@@ -13,8 +13,11 @@ export function createCliFixtures(prefix: string) {
   })
 
   afterAll(() => {
-    if (original === undefined) delete process.env.BASE_CONFIG_DIR
-    else process.env.BASE_CONFIG_DIR = original
+    if (original === undefined) {
+      delete process.env.BASE_CONFIG_DIR
+    } else {
+      process.env.BASE_CONFIG_DIR = original
+    }
     rmSync(directory, { recursive: true, force: true })
   })
 

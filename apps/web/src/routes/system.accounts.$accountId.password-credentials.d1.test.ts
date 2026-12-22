@@ -46,7 +46,9 @@ async function createFixture(
     jwtSecret,
     sessionTtlMilliseconds: 604_800_000,
   })
-  if (applications instanceof Error) throw applications
+  if (applications instanceof Error) {
+    throw applications
+  }
   const issuance = requireIssuedSystemSession(
     await applications.issue.execute({
       accountId: actorAccountId,
@@ -61,10 +63,11 @@ async function createFixture(
     .use("*", systemDatabaseMiddleware)
     .use("*", async (context, next) => {
       context.set("now", () => now)
-      if (prepareAdditional !== undefined)
+      if (prepareAdditional !== undefined) {
         context.set("preparePasswordCredentialReset", (accountId) =>
           prepareAdditional(fixture.database, accountId),
         )
+      }
       await next()
     })
     .onError((error, context) =>
@@ -103,11 +106,12 @@ for (const failsDeletion of [false, true]) {
       fixture.database,
       `CREATE TABLE external_credentials (account_id TEXT PRIMARY KEY); INSERT INTO external_credentials (account_id) VALUES ('${targetAccountId}');`,
     )
-    if (failsDeletion)
+    if (failsDeletion) {
       await execSql(
         fixture.database,
         "CREATE TRIGGER reject_external_credential_delete BEFORE DELETE ON external_credentials BEGIN SELECT RAISE(ABORT, 'forced'); END;",
       )
+    }
 
     expect((await fixture.reset()).status).toBe(failsDeletion ? 503 : 204)
     expect(
@@ -121,7 +125,9 @@ for (const failsDeletion of [false, true]) {
         .bind(targetAccountId)
         .first<{ token_version: number }>(),
     ).toEqual({ token_version: failsDeletion ? 0 : 1 })
-    if (!failsDeletion) return
+    if (!failsDeletion) {
+      return
+    }
 
     expect(
       await fixture.database
@@ -174,11 +180,12 @@ async function seedIdentities(database: D1Database) {
         now.getTime() + 3_600_000,
       )
       .run()
-    if (state === "revoked")
+    if (state === "revoked") {
       await database
         .prepare("UPDATE system_identity_bindings SET revoked_at = 5 WHERE id = ?1")
         .bind(identityId)
         .run()
+    }
   }
   return oldHash
 }
@@ -194,7 +201,9 @@ test("管理者の再設定は有効なpassword Identity全件の旧パスワー
       )
       .bind(testLiteralId(`password-reset-${state}`))
       .first<{ password_hash: string; changed_at: number }>()
-    if (credential === null) throw new Error("expected credential")
+    if (credential === null) {
+      throw new Error("expected credential")
+    }
     const challenge = await fixture.database
       .prepare("SELECT used_at FROM system_password_reset_challenges WHERE identity_id = ?1")
       .bind(testLiteralId(`password-reset-${state}`))

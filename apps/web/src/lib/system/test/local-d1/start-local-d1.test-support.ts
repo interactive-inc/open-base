@@ -144,7 +144,9 @@ export async function startLocalD1(databases: LocalD1Databases): Promise<LocalD1
 
   const slotPath = (slot: number): string => {
     const slotFile = source?.slotFiles[slot]
-    if (slotFile === undefined) throw new Error(`local D1 slot ${slot} has no discovered file`)
+    if (slotFile === undefined) {
+      throw new Error(`local D1 slot ${slot} has no discovered file`)
+    }
     return join(current.persist, D1_OBJECT_DIRECTORY, slotFile)
   }
 
@@ -161,7 +163,9 @@ export async function startLocalD1(databases: LocalD1Databases): Promise<LocalD1
         copied.add(name)
       }
       const database = createLocalD1FetchClient(current.runtime, binding)
-      if (first) await verifyCopy(name, database, source.objectCount)
+      if (first) {
+        await verifyCopy(name, database, source.objectCount)
+      }
       return database
     },
     snapshot: async (from, to) => {
@@ -170,8 +174,12 @@ export async function startLocalD1(databases: LocalD1Databases): Promise<LocalD1
       if (source === undefined || target === undefined) {
         throw new Error("local D1 snapshot needs two declared migrated databases")
       }
-      if (!copied.has(from)) throw new Error(`local D1 "${from}" has not been opened`)
-      if (copied.has(to)) throw new Error(`local D1 "${to}" is already open`)
+      if (!copied.has(from)) {
+        throw new Error(`local D1 "${from}" has not been opened`)
+      }
+      if (copied.has(to)) {
+        throw new Error(`local D1 "${to}" is already open`)
+      }
       // 呼び出し側は要求を全て待ってから呼ぶ。進行中の書込みが無いため、本体とWALの組は一貫する。
       copyDatabaseFile(slotPath(source), slotPath(target))
       copied.add(to)
@@ -180,7 +188,9 @@ export async function startLocalD1(databases: LocalD1Databases): Promise<LocalD1
     dispose: async () => {
       for (const name of copied) {
         const slot = slotOf.get(name)
-        if (slot === undefined) continue
+        if (slot === undefined) {
+          continue
+        }
         for (const suffix of ["", "-wal", "-shm"]) {
           rmSync(`${slotPath(slot)}${suffix}`, { force: true })
         }
@@ -195,7 +205,9 @@ export async function startLocalD1(databases: LocalD1Databases): Promise<LocalD1
 export async function stopLocalD1(): Promise<void> {
   const current = shared === null ? null : await shared.catch(() => null)
   shared = null
-  if (current !== null) await current.runtime.dispose()
+  if (current !== null) {
+    await current.runtime.dispose()
+  }
   if (scratchRoot !== null) {
     rmSync(scratchRoot, { recursive: true, force: true })
     scratchRoot = null
@@ -225,7 +237,9 @@ async function reserve(migrated: number, empty: number): Promise<SharedRuntime> 
     shared = next
     // 失敗した起動を再利用せず、次の呼び出しで作り直す。
     next.catch(() => {
-      if (shared === next) shared = null
+      if (shared === next) {
+        shared = null
+      }
     })
     current = await next
   }
@@ -336,7 +350,9 @@ export async function startRuntime<T extends StartableRuntime>(
     })
     const outcome = await Promise.race([readiness, stalled])
     clearTimeout(timer)
-    if (outcome !== "stalled" && outcome.kind === "ready") return { runtime, persist }
+    if (outcome !== "stalled" && outcome.kind === "ready") {
+      return { runtime, persist }
+    }
     let failure: unknown
     if (outcome === "stalled") {
       failure = new Error(`local D1 runtime did not start within ${stallMs}ms`)
@@ -357,7 +373,9 @@ export async function startRuntime<T extends StartableRuntime>(
       failure,
       ...takeWorkerdStdioFailures(),
     )
-    if (attempt >= attempts) throw failure
+    if (attempt >= attempts) {
+      throw failure
+    }
     const delay = restartDelaysMs[Math.min(attempt - 1, restartDelaysMs.length - 1)] ?? 0
     await new Promise((resolve) => setTimeout(resolve, delay))
   }
@@ -401,12 +419,16 @@ function createRuntime(persist: string, d1Databases: Record<string, string>): Mi
 function buildTemplate(schema?: string): Promise<Template> {
   const key = schema ?? ""
   const existing = templates.get(key)
-  if (existing !== undefined) return existing
+  if (existing !== undefined) {
+    return existing
+  }
 
   const template = (async () => {
     const cache = templateCacheDirectory(schema)
     const cached = readCachedTemplate(cache)
-    if (cached !== null) return cached
+    if (cached !== null) {
+      return cached
+    }
     const slots = Array.from({ length: RUNTIME_MIGRATED_SLOT_COUNT }, (_, index) =>
       slotIdFor(index),
     )
@@ -423,8 +445,11 @@ function buildTemplate(schema?: string): Promise<Template> {
     const slotFiles: string[] = []
     try {
       const database = createLocalD1FetchClient(runtime, TEMPLATE_BINDING)
-      if (schema === undefined) await applyMigrations(database)
-      else await applySchema(database, schema)
+      if (schema === undefined) {
+        await applyMigrations(database)
+      } else {
+        await applySchema(database, schema)
+      }
       objectCount = await countSchemaObjects(database)
       // 枠のDBを1つずつ開き、Miniflareが作ったファイル名を記録する。ファイル名はidから決まる。
       for (const index of slots.keys()) {
@@ -452,7 +477,9 @@ function buildTemplate(schema?: string): Promise<Template> {
   templates.set(key, template)
   // 失敗したtemplateを再利用せず、次の呼び出しで作り直す。
   template.catch(() => {
-    if (templates.get(key) === template) templates.delete(key)
+    if (templates.get(key) === template) {
+      templates.delete(key)
+    }
   })
 
   return template
@@ -499,7 +526,9 @@ function miniflareVersion(): string {
 /** 公開済みのtemplateを読む。無いか形が合わなければ作り直させる。 */
 function readCachedTemplate(cache: string): Template | null {
   const metadataPath = join(cache, "template.json")
-  if (!existsSync(metadataPath)) return null
+  if (!existsSync(metadataPath)) {
+    return null
+  }
   const metadata: unknown = JSON.parse(readFileSync(metadataPath, "utf8"))
   if (
     typeof metadata !== "object" ||
@@ -518,7 +547,9 @@ function readCachedTemplate(cache: string): Template | null {
   const directory = join(cache, "persist")
   // 一時ディレクトリの掃除はファイルを1つずつ消すので、templateと枠のどれかだけが欠けることがある。
   const files = [metadata.file, ...metadata.slotFiles]
-  if (!files.every((file) => existsSync(join(directory, D1_OBJECT_DIRECTORY, file)))) return null
+  if (!files.every((file) => existsSync(join(directory, D1_OBJECT_DIRECTORY, file)))) {
+    return null
+  }
   const now = new Date()
   utimesSync(cache, now, now)
   return {
@@ -558,7 +589,9 @@ export function publishTemplate(cache: string, built: Template): Template {
     renameSync(staging, cache)
   } catch (error) {
     rmSync(staging, { recursive: true, force: true })
-    if (!existsSync(join(cache, "template.json"))) throw error
+    if (!existsSync(join(cache, "template.json"))) {
+      throw error
+    }
   }
   rmSync(built.directory, { recursive: true, force: true })
   removeStaleTemplates(root, cache)
@@ -570,9 +603,13 @@ function removeStaleTemplates(root: string, current: string): void {
   const threshold = Date.now() - TEMPLATE_CACHE_RETENTION_MS
   for (const entry of readdirSync(root)) {
     const path = join(root, entry)
-    if (path === current) continue
+    if (path === current) {
+      continue
+    }
     try {
-      if (statSync(path).mtimeMs < threshold) rmSync(path, { recursive: true, force: true })
+      if (statSync(path).mtimeMs < threshold) {
+        rmSync(path, { recursive: true, force: true })
+      }
     } catch {
       // 別のプロセスが同時に消したtemplateは、消えていれば目的を果たしている。
     }
@@ -582,7 +619,9 @@ function removeStaleTemplates(root: string, current: string): void {
 /** SQLite本体とWALを複製する。shmは開いた側のSQLiteが作り直す。 */
 function copyDatabaseFile(source: string, target: string): void {
   copyFileSync(source, target)
-  if (existsSync(`${source}-wal`)) copyFileSync(`${source}-wal`, `${target}-wal`)
+  if (existsSync(`${source}-wal`)) {
+    copyFileSync(`${source}-wal`, `${target}-wal`)
+  }
 }
 
 /** 複製がtemplateと同じschemaを持つことを確かめ、保存形式の変化を黙って見逃さない。 */
@@ -612,7 +651,9 @@ function databaseFiles(directory: string): string[] {
 /** migrations/ を番号順に、ファイル単位のbatchで適用する。 */
 async function applyMigrations(database: D1Database): Promise<void> {
   for (const statements of loadMigrationStatements()) {
-    if (statements.length === 0) continue
+    if (statements.length === 0) {
+      continue
+    }
     await database.batch(statements.map((statement) => database.prepare(statement)))
   }
 }
@@ -620,7 +661,9 @@ async function applyMigrations(database: D1Database): Promise<void> {
 /** 指定したschemaを、1つのbatchで適用する。 */
 async function applySchema(database: D1Database, schema: string): Promise<void> {
   const statements = splitSqlStatements(schema)
-  if (statements.length === 0) return
+  if (statements.length === 0) {
+    return
+  }
   await database.batch(statements.map((statement) => database.prepare(statement)))
 }
 
@@ -631,7 +674,9 @@ export const SCRATCH_OWNER_FILE = "owner.pid"
 const UNOWNED_SCRATCH_RETENTION_MS = 60 * 60 * 1000
 
 function scratchDirectory(): string {
-  if (scratchRoot !== null) return scratchRoot
+  if (scratchRoot !== null) {
+    return scratchRoot
+  }
 
   removeAbandonedScratchDirectories()
   const root = mkdtempSync(join(tmpdir(), "local-d1-test-"))
@@ -654,14 +699,20 @@ export function removeAbandonedScratchDirectories(
   const threshold = now - UNOWNED_SCRATCH_RETENTION_MS
   for (const entry of readdirSync(root)) {
     const directory = join(root, entry)
-    if (!entry.startsWith("local-d1-test-") || directory === TEMPLATE_CACHE_ROOT) continue
-    if (entry === "local-d1-test-template-cache") continue
+    if (!entry.startsWith("local-d1-test-") || directory === TEMPLATE_CACHE_ROOT) {
+      continue
+    }
+    if (entry === "local-d1-test-template-cache") {
+      continue
+    }
     try {
       const ownerPath = join(directory, SCRATCH_OWNER_FILE)
       const abandoned = existsSync(ownerPath)
         ? !isProcessAlive(Number(readFileSync(ownerPath, "utf8")))
         : statSync(directory).mtimeMs < threshold
-      if (abandoned) rmSync(directory, { recursive: true, force: true })
+      if (abandoned) {
+        rmSync(directory, { recursive: true, force: true })
+      }
     } catch {
       // 別のプロセスが同時に消した作業ディレクトリは、消えていれば目的を果たしている。
     }
@@ -669,7 +720,9 @@ export function removeAbandonedScratchDirectories(
 }
 
 function isProcessAlive(pid: number): boolean {
-  if (!Number.isSafeInteger(pid) || pid <= 0) return false
+  if (!Number.isSafeInteger(pid) || pid <= 0) {
+    return false
+  }
   try {
     process.kill(pid, 0)
     return true
@@ -680,7 +733,9 @@ function isProcessAlive(pid: number): boolean {
 }
 
 function loadMigrationStatements(): ReadonlyArray<ReadonlyArray<string>> {
-  if (migrationStatements !== null) return migrationStatements
+  if (migrationStatements !== null) {
+    return migrationStatements
+  }
 
   migrationStatements = readdirSync(CORE_MIGRATIONS_DIRECTORY)
     .filter((file) => file.endsWith(".sql"))

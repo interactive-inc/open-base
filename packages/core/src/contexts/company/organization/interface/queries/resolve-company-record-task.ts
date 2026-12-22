@@ -24,33 +24,57 @@ export class ResolveCompanyRecordTask {
   }
 
   async execute(props: Props) {
-    if (!Number.isSafeInteger(props.at.getTime()))
+    if (!Number.isSafeInteger(props.at.getTime())) {
       return new CompanyForbiddenError("記録手続きの申請時点を確認できません", "forbidden")
+    }
+
     const operation =
       props.proposal instanceof RecordRetirementProposalValue
         ? "system.record.retire"
         : "system.record.preserve"
+
     const definition = await new OpenSystemProcedures(this.c)
       .withGuards({})
       .find(props.procedureKey)
-    if (definition instanceof Error) return definition
-    if (definition === null || definition.completionOperationKey !== operation)
+
+    if (definition instanceof Error) {
+      return definition
+    }
+
+    if (definition === null || definition.completionOperationKey !== operation) {
       return new CompanyForbiddenError("対象操作の手続きが公開されていません", "forbidden")
+    }
+
     const policy = CompanyProcedureDecisionValue.parse(JSON.parse(definition.decisionPolicyJson))
-    if (policy instanceof Error) return policy
+
+    if (policy instanceof Error) {
+      return policy
+    }
+
     const applicantGuard = await new CompanyAuthoritySnapshotGuard(this.c).execute({
       accountIds: [props.applicantAccountId],
       employeeCodes: [],
     })
-    if (applicantGuard instanceof Error) return applicantGuard
+
+    if (applicantGuard instanceof Error) {
+      return applicantGuard
+    }
+
     const applicants = await new OpenCompanyEmployeeDirectory({
       env: this.c.env,
       var: { ...this.c.var, now: () => props.at },
     }).findForAccountIds([props.applicantAccountId])
-    if (applicants instanceof Error) return applicants
+
+    if (applicants instanceof Error) {
+      return applicants
+    }
+
     const applicant = applicants[0]?.employee
-    if (applicant === undefined)
+
+    if (applicant === undefined) {
       return new CompanyForbiddenError("記録手続きの申請者をCompanyで確認できません", "forbidden")
+    }
+
     const resolved = await new ResolveCompanyProcedureTask(this.c).resolveCompanyProcedureTask({
       policy,
       payload: JSON.parse(props.proposal.canonical.toString()),
@@ -68,9 +92,15 @@ export class ResolveCompanyRecordTask {
       authoritySubjectEmployeeId: null,
       targetDepartmentCode: null,
     })
-    if (resolved instanceof Error) return resolved
-    if (resolved === null)
+
+    if (resolved instanceof Error) {
+      return resolved
+    }
+
+    if (resolved === null) {
       return new CompanyForbiddenError("記録手続きの判断候補を確認できません", "forbidden")
+    }
+
     return Object.freeze({
       definition,
       applicant,

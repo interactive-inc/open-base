@@ -59,7 +59,9 @@ function people(state: {
       ) => {
         if (references.includes(guard)) {
           guarded.push(checked[checked.length - 1]!)
-          if (state.raced) return new ConflictError("reference_unavailable")
+          if (state.raced) {
+            return new ConflictError("reference_unavailable")
+          }
         }
         saved.push(entity)
         return { id: entity.id, revision: entity.baseRevision + 1 }

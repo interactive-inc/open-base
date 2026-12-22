@@ -7,7 +7,9 @@ export async function decryptSystemTotpSecret(
   keyMaterial: string,
 ): Promise<string | Error> {
   const cipher = await SystemTotpSecretCipher.open(keyMaterial)
-  if (cipher instanceof Error) return cipher
+  if (cipher instanceof Error) {
+    return cipher
+  }
 
   return cipher.decrypt(credential.secretCiphertext, credential.accountId)
 }

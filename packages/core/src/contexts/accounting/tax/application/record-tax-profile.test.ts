@@ -52,7 +52,9 @@ function fake(state: {
 
 function snapshot() {
   const entity = TaxProfileEntity.change(null, command)
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   return entity.toSnapshot()
 }
 

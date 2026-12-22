@@ -25,18 +25,22 @@ export default factory.createHandlers(
   ),
   async (c) => {
     const input = c.req.valid("json")
-    if (input.help) return c.text(help)
+    if (input.help) {
+      return c.text(help)
+    }
     if (input.data === undefined) {
-      if (!input["organization-unit-id"] || input["idempotency-key"] !== undefined)
+      if (!input["organization-unit-id"] || input["idempotency-key"] !== undefined) {
         throw new UsageError("参照は --organization-unit-id を指定してください")
+      }
       const client = await createClient()
       const response = await client.company["organization-resource-adoptions"].$get({
         query: { organization_unit_id: input["organization-unit-id"] },
       })
       return c.json(await response.json())
     }
-    if (input["organization-unit-id"] !== undefined || input["idempotency-key"] === undefined)
+    if (input["organization-unit-id"] !== undefined || input["idempotency-key"] === undefined) {
       throw new UsageError("保存は --data と --idempotency-key を指定してください")
+    }
     const body = z
       .object({
         organizationUnitId: z.string(),
@@ -66,7 +70,9 @@ export default factory.createHandlers(
       })
       .strict()
       .safeParse(await readJsonObjectFile(input.data))
-    if (!body.success) throw new InputError("確認済み組織JSONの形式が不正です")
+    if (!body.success) {
+      throw new InputError("確認済み組織JSONの形式が不正です")
+    }
     const client = await createClient()
     const response = await client.company["organization-resource-adoptions"].$post({
       header: { "idempotency-key": input["idempotency-key"] },

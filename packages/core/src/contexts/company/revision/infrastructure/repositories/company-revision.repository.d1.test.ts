@@ -78,7 +78,9 @@ function command(
     reason: "従業員台帳の変更",
     recordedAt: Date.parse("2026-09-06T00:00:00Z"),
   })
-  if (result instanceof Error) throw result
+  if (result instanceof Error) {
+    throw result
+  }
   return result
 }
 
@@ -125,7 +127,9 @@ test.each(["organization-reference", "employment-authority"] as const)(
     const journal = await new OpenCompanyResourceJournal(createContext(database)).prepare(
       command([invalid], 1),
     )
-    if (journal instanceof Error) throw journal
+    if (journal instanceof Error) {
+      throw journal
+    }
     await database.batch([...journal.statements, journal.commit])
     const before = (
       await database
@@ -155,7 +159,9 @@ test.each(["organization-reference", "employment-authority"] as const)(
       )
       .catch((cause: unknown) => cause)
     expect(attempted).toBeInstanceOf(Error)
-    if (!(attempted instanceof Error)) throw new Error("Invalid existing history was accepted")
+    if (!(attempted instanceof Error)) {
+      throw new Error("Invalid existing history was accepted")
+    }
     expect(attempted.message).toContain(
       kind === "organization-reference"
         ? "company_governance_organization_reference_invalid"
@@ -437,7 +443,9 @@ describe("Company workforce resourceの参照整合性", () => {
       organizationId: person.organizationId,
       types: ["person"],
     })
-    if (!result.ok) throw result.cause
+    if (!result.ok) {
+      throw result.cause
+    }
     expect(result.resources[0]?.readText("officialName")).toBe("Example Person")
   })
 
@@ -747,7 +755,9 @@ test.each([false, true])(
       const statement = prepare(query)
       const bind = statement.bind.bind(statement)
       statement.bind = (...values: unknown[]) => {
-        if (values.length > 100) throw new Error(`D1 bind limit exceeded: ${values.length}`)
+        if (values.length > 100) {
+          throw new Error(`D1 bind limit exceeded: ${values.length}`)
+        }
         return bind(...values)
       }
       return statement
@@ -759,7 +769,9 @@ test.each([false, true])(
       ...(dated ? { effectiveOn: effectiveFrom } : {}),
     })
     expect(result.ok).toBe(true)
-    if (!result.ok) throw result.cause
+    if (!result.ok) {
+      throw result.cause
+    }
     expect(result.organizationRevision).toBe(2)
     expect(result.resources.map((resource) => resource.id)).toEqual(
       records.map((record) => record.id),
@@ -778,6 +790,8 @@ test("IDの引用符とバックスラッシュを照会条件として保持す
     effectiveOn: effectiveFrom,
   })
   expect(result.ok).toBe(true)
-  if (!result.ok) throw result.cause
+  if (!result.ok) {
+    throw result.cause
+  }
   expect(result.resources.map((resource) => resource.id)).toEqual([quoted.id])
 })

@@ -12,7 +12,9 @@ import {
 test("records only assigned agent executions and retains idempotent history after retirement", async () => {
   const fixture = await createGovernanceTaskTestContext(await createLocalD1Database())
   const owner = fixture.people[0]
-  if (!owner) throw new Error("owner fixture unavailable")
+  if (!owner) {
+    throw new Error("owner fixture unavailable")
+  }
   const database = fixture.database
   const seedAgent = async () => {
     const accountId = crypto.randomUUID()
@@ -53,7 +55,9 @@ test("records only assigned agent executions and retains idempotent history afte
     reason: "Register work",
   })
   const created = await repository.saveDefinition(definitions, definition)
-  if (created instanceof ApplicationError) throw created
+  if (created instanceof ApplicationError) {
+    throw created
+  }
   expect(await repository.saveDefinition(definitions, definition)).toEqual(created)
   const run = executionInput.parse({
     id: crypto.randomUUID(),
@@ -80,7 +84,9 @@ test("records only assigned agent executions and retains idempotent history afte
     ai_assisted: true,
     trigger: "scheduled",
   })
-  if (manual instanceof ApplicationError) throw manual
+  if (manual instanceof ApplicationError) {
+    throw manual
+  }
   expect(await repository.record(agent, { ...run, summary: "Different" })).toMatchObject({
     constructor: ConflictError,
     code: "work_execution_conflict",
@@ -129,7 +135,9 @@ test("records only assigned agent executions and retains idempotent history afte
 test("実行履歴のない業務定義は全revisionごと削除でき、実行履歴のある定義は指定したときだけ消す", async () => {
   const fixture = await createGovernanceTaskTestContext(await createLocalD1Database())
   const owner = fixture.people[0]
-  if (!owner) throw new Error("owner fixture unavailable")
+  if (!owner) {
+    throw new Error("owner fixture unavailable")
+  }
   const database = fixture.database
   const execution = createContext(database)
   const repository = new WorkExecutionRepository(execution)
@@ -211,7 +219,9 @@ test("実行履歴のない業務定義は全revisionごと削除でき、実行
 test("実行履歴は訂正として参照されていなければ一件ずつ消せる", async () => {
   const fixture = await createGovernanceTaskTestContext(await createLocalD1Database())
   const owner = fixture.people[0]
-  if (!owner) throw new Error("owner fixture unavailable")
+  if (!owner) {
+    throw new Error("owner fixture unavailable")
+  }
   const database = fixture.database
   const now = new Date()
   const execution = createContext(database)
@@ -282,7 +292,9 @@ test("実行履歴は訂正として参照されていなければ一件ずつ�
 test("業務定義を別の定義へ置き換えると、実行履歴を移す先の最新の版へ移して元の定義を消し、報告した内容は変えない", async () => {
   const fixture = await createGovernanceTaskTestContext(await createLocalD1Database())
   const owner = fixture.people[0]
-  if (!owner) throw new Error("owner fixture unavailable")
+  if (!owner) {
+    throw new Error("owner fixture unavailable")
+  }
   const database = fixture.database
   const repository = new WorkExecutionRepository(createContext(database))
   const access: RoutineAccess = {
@@ -312,7 +324,9 @@ test("業務定義を別の定義へ置き換えると、実行履歴を移す�
     reason: "Rename",
   })
   const created = await repository.saveDefinition(access, target)
-  if (created instanceof ApplicationError) throw created
+  if (created instanceof ApplicationError) {
+    throw created
+  }
   await repository.saveDefinition(access, {
     ...target,
     expected_revision: 1,
@@ -420,8 +434,9 @@ test("業務定義を別の定義へ置き換えると、実行履歴を移す�
   const moved = await repository.executions(access, { slug: target.slug, limit: 10, offset: 0 })
   expect(moved).toHaveLength(2)
   // 移した実行は移す先の定義に付くが、報告した定義と版はそのまま残る。
-  for (const row of moved)
+  for (const row of moved) {
     expect(row).toMatchObject({ definition_id: created.id, slug: old.slug, definition_revision: 2 })
+  }
   const filed = await database
     .prepare("SELECT DISTINCT definition_revision FROM routine_runs")
     .all<{ definition_revision: number }>()

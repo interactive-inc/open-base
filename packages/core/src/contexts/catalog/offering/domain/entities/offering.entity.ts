@@ -51,13 +51,19 @@ export class OfferingEntity {
   }
   static change(previous: OfferingChangeValue | null, input: OfferingChangeValue) {
     const command = new OfferingChangeValue(input)
+
     if (
       previous
         ? previous.id !== command.id || previous.expected_revision + 1 !== command.expected_revision
         : command.expected_revision !== 0
-    )
+    ) {
       return null
-    if (previous && previous.type !== command.type) return null
+    }
+
+    if (previous && previous.type !== command.type) {
+      return null
+    }
+
     return new OfferingEntity({
       id: command.id,
       expectedRevision: command.expected_revision,

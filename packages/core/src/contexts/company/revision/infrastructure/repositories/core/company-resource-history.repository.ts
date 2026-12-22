@@ -49,25 +49,42 @@ export class CompanyResourceHistoryRepository {
           ORDER BY revision LIMIT ${query.limit + 1}`,
         ),
       ])
+
       const organization = z
         .array(z.object({ revision: z.number().int().nonnegative() }))
         .parse(pages[0]?.results)
+
       const currentRevision = organization[0]?.revision
-      if (currentRevision === undefined) return new Error("Company organization is unavailable")
+
+      if (currentRevision === undefined) {
+        return new Error("Company organization is unavailable")
+      }
+
       const throughRevision = query.throughRevision ?? currentRevision
-      if (throughRevision > currentRevision) return new CompanySnapshotRevisionError()
+
+      if (throughRevision > currentRevision) {
+        return new CompanySnapshotRevisionError()
+      }
 
       const records: Array<{
         change: CompanyChangeRecordEntity
         resource: ReturnType<ResourceRevisionValue["toProps"]>
       }> = []
+
       for (const row of z.array(z.unknown()).parse(pages[1]?.results)) {
         const change = CompanyChangeRecordEntity.restore(row)
-        if (change instanceof Error) return change
+
+        if (change instanceof Error) {
+          return change
+        }
+
         const resourceRow = resourceRowSchema.parse(row)
         const attributes: unknown = JSON.parse(resourceRow.attributes_json)
-        if (attributes === null || typeof attributes !== "object" || Array.isArray(attributes))
+
+        if (attributes === null || typeof attributes !== "object" || Array.isArray(attributes)) {
           return new Error("Invalid Company resource attributes")
+        }
+
         const resource = ResourceRevisionValue.create({
           organizationId: query.organizationId,
           type: change.resource_type,
@@ -79,11 +96,17 @@ export class CompanyResourceHistoryRepository {
             change.effective_to === null ? null : CalendarDateValue.restore(change.effective_to),
           attributes: attributes as CompanyJsonObject,
         })
-        if (resource instanceof Error) return resource
+
+        if (resource instanceof Error) {
+          return resource
+        }
+
         records.push({ change: change, resource: resource.toProps() })
       }
+
       const hasMore = records.length > query.limit
       const data = records.slice(0, query.limit)
+
       return {
         organizationId: query.organizationId,
         throughRevision,

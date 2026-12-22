@@ -14,10 +14,17 @@ export class SystemAccountEligibilityAdapter implements AccountEligibilityPort {
 
   async evaluate(accountId: SystemAccountId): Promise<AccountEligibilityPortResult> {
     const parsed = zAccountId.safeParse(accountId)
-    if (!parsed.success) return { ok: true, eligible: false }
+
+    if (!parsed.success) {
+      return { ok: true, eligible: false }
+    }
 
     const account = await readSystemAccountSnapshot(this.database, parsed.data)
-    if (account instanceof Error) return { ok: false, cause: account }
+
+    if (account instanceof Error) {
+      return { ok: false, cause: account }
+    }
+
     return { ok: true, eligible: account?.status === "active" }
   }
 }

@@ -27,14 +27,16 @@ export function projectReferences(
   return (kind: "customer" | "offering", id: string) => {
     // 参照の種類の名前は外部台帳との取り決めなので、機能キーと権限はcontextの名前へ写す。
     const context = kind === "customer" ? "counterparty" : "offering"
-    if (disabled.includes(context) || !permissions.has(`${context}:read`))
+    if (disabled.includes(context) || !permissions.has(`${context}:read`)) {
       throw new HTTPException(403, { message: "project_reference_forbidden" })
+    }
     const connector =
       kind === "customer"
         ? external?.env.PROJECT_CUSTOMER_CONNECTOR
         : external?.env.PROJECT_OFFERING_CONNECTOR
-    if (connector !== undefined && external)
+    if (connector !== undefined && external) {
       return validateExternal(c, external, connector, kind, id)
+    }
     const guard =
       kind === "customer"
         ? new RequireActiveCustomer(c).execute({ id, date })
@@ -52,11 +54,15 @@ async function validateExternal(
 ) {
   const failed = () => new HTTPException(503, { message: "project_directory_unavailable" })
   const directory = external.env.PROJECT_REFERENCE_DIRECTORY
-  if (!directory || !z.uuid().lowercase().safeParse(connector).success) throw failed()
+  if (!directory || !z.uuid().lowercase().safeParse(connector).success) {
+    throw failed()
+  }
   const registered = await new RequireOutboundConnector(c)
     .execute({ id: connector, guards: external.guards })
     .catch(() => null)
-  if (!registered) throw failed()
+  if (!registered) {
+    throw failed()
+  }
   const input = {
     connector_id: connector,
     kind,
@@ -93,13 +99,18 @@ async function validateExternal(
           signal: controller.signal,
         }),
       )
-      if (response.status !== 200) throw failed()
+      if (response.status !== 200) {
+        throw failed()
+      }
       return responseSchema.parse(await response.json())
     }
     const result = await Promise.race([lookup(), timeout]).catch(() => null)
-    if (!result) throw failed()
-    if (!result.active || !result.allowed)
+    if (!result) {
+      throw failed()
+    }
+    if (!result.active || !result.allowed) {
       throw new HTTPException(409, { message: "client_project_reference_unavailable" })
+    }
     return {
       guard: registered.guard,
       source: {

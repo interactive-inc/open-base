@@ -52,8 +52,10 @@ export class UpdateOrganizationUnit {
     if (
       !this.deps.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
       !this.deps.actor.hasPermission("org:write")
-    )
+    ) {
       return new CompanyForbiddenError()
+    }
+
     if (
       !Number.isSafeInteger(props.expectedOrganizationRevision) ||
       props.expectedOrganizationRevision < 0 ||
@@ -61,8 +63,13 @@ export class UpdateOrganizationUnit {
     ) {
       return new CompanyValidationError("確認した組織版と日付が必要です", "invalid_change")
     }
+
     const operationId = restoreOrganizationChangeOperationId(props.operationId)
-    if (operationId instanceof Error) return operationId
+
+    if (operationId instanceof Error) {
+      return operationId
+    }
+
     const requestFingerprint = await new FingerprintOrganizationUnitCommandService().fingerprint({
       kind: "update",
       expectedOrganizationRevision: props.expectedOrganizationRevision,
@@ -72,11 +79,16 @@ export class UpdateOrganizationUnit {
       officialName: props.officialName,
       parentCode: props.parentCode,
     })
+
     const completed = await this.deps.organizationWorkforceChangeRepository.find({
       operationId,
       requestFingerprint,
     })
-    if (completed instanceof CompanyOperationError) return completed
+
+    if (completed instanceof CompanyOperationError) {
+      return completed
+    }
+
     if (completed !== null) {
       return {
         id: completed.organizationUnitId,
@@ -86,10 +98,12 @@ export class UpdateOrganizationUnit {
         replayed: true,
       }
     }
+
     const resolvedDate = new ResolveCompanyBusinessDateService().resolve({
       now: Number.isFinite(props.now.getTime()) ? props.now.toISOString() : "",
       timeZone: this.c.env.COMPANY_TIME_ZONE,
     })
+
     if (typeof resolvedDate !== "string") {
       return new CompanyUnavailableError(
         "会社営業日を解決できません",
@@ -97,8 +111,10 @@ export class UpdateOrganizationUnit {
         { cause: resolvedDate },
       )
     }
+
     const asOf = CalendarDateValue.restore(resolvedDate)
     const snapshot = await this.deps.organizationWorkforceChangeRepository.readSnapshot(asOf)
+
     if (!snapshot.ok) {
       return new CompanyUnavailableError(
         "組織情報を取得できません",
@@ -106,6 +122,7 @@ export class UpdateOrganizationUnit {
         { cause: snapshot.cause },
       )
     }
+
     if (
       snapshot.snapshot.revision !== props.expectedOrganizationRevision ||
       asOf !== props.expectedAsOf
@@ -114,8 +131,12 @@ export class UpdateOrganizationUnit {
         operationId,
         requestFingerprint,
       })
-      if (replay instanceof CompanyOperationError) return replay
-      if (replay !== null)
+
+      if (replay instanceof CompanyOperationError) {
+        return replay
+      }
+
+      if (replay !== null) {
         return {
           id: replay.organizationUnitId,
           code: props.code,
@@ -123,30 +144,39 @@ export class UpdateOrganizationUnit {
           parentCode: props.parentCode,
           replayed: true,
         }
+      }
+
       return new CompanyConflictError(
         "組織情報または基準日が変わっています。一覧を再読み込みして内容を確認してください",
         "personnel_action_stale",
       )
     }
+
     const currentUnits = snapshot.snapshot.units.filter(
       (unit) => !unit.isVoid && new HalfOpenPeriod(unit).containsDate(asOf),
     )
+
     const current = currentUnits.find(
       (unit) => !unit.isVoid && unit.kind !== "COMPANY" && unit.code === props.code,
     )
+
     if (current === undefined) {
       return new CompanyNotFoundError("組織単位が見つかりません", "organization_unit_not_found")
     }
+
     const root = currentUnits.find((unit) => !unit.isVoid && unit.kind === "COMPANY")
+
     const parent =
       props.parentCode === null
         ? root
         : currentUnits.find((unit) => !unit.isVoid && unit.code === props.parentCode)
+
     if (parent === undefined) {
       return new CompanyNotFoundError("親組織が見つかりません", "organization_unit_not_found")
     }
 
     const recordedAt = props.now.getTime()
+
     const change = OrganizationWorkforceChangeEntity.restore({
       operationId,
       expectedRevision: props.expectedOrganizationRevision,
@@ -176,19 +206,26 @@ export class UpdateOrganizationUnit {
       assignments: [],
       responsibilities: [],
     })
+
     if (change instanceof Error) {
       return new CompanyValidationError("組織単位が不正です", "invalid_change", {
         cause: change,
       })
     }
+
     const validation = await this.deps.validator.execute({ change })
+
     if (validation.kind === "conflict" || validation.kind === "operation_conflict") {
       const replay = await this.deps.organizationWorkforceChangeRepository.find({
         operationId,
         requestFingerprint,
       })
-      if (replay instanceof CompanyOperationError) return replay
-      if (replay !== null)
+
+      if (replay instanceof CompanyOperationError) {
+        return replay
+      }
+
+      if (replay !== null) {
         return {
           id: replay.organizationUnitId,
           code: props.code,
@@ -196,13 +233,17 @@ export class UpdateOrganizationUnit {
           parentCode: props.parentCode,
           replayed: true,
         }
+      }
+
       return new CompanyConflictError("組織情報が更新されています", "personnel_action_stale")
     }
+
     if (validation.kind === "invalid") {
       return new CompanyValidationError("組織変更後の状態が不正です", "invalid_change", {
         cause: validation.error,
       })
     }
+
     if (validation.kind === "unavailable") {
       return new CompanyUnavailableError(
         "組織変更を検証できません",
@@ -210,11 +251,16 @@ export class UpdateOrganizationUnit {
         { cause: validation.cause },
       )
     }
+
     const appended = await this.deps.organizationWorkforceChangeRepository.append(
       change,
       requestFingerprint,
     )
-    if (appended instanceof CompanyOperationError) return appended
+
+    if (appended instanceof CompanyOperationError) {
+      return appended
+    }
+
     return {
       id: appended.organizationUnitId,
       code: current.code,

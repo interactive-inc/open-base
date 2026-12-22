@@ -15,7 +15,9 @@ test("会議の版は固定した版を持ち、会議体を変えず、取り�
   const first = meetingOf({ status: "scheduled", closed_at: null })
   const created = MeetingEntity.change(null, first, { today, frozen: frozenOf(first) })
   expect(created).toBeInstanceOf(MeetingEntity)
-  if (created instanceof ApplicationError) return
+  if (created instanceof ApplicationError) {
+    return
+  }
   expect(created.frozen.officers.map((officer) => officer.attendee_id)).toEqual(
     first.attendees.map((attendee) => attendee.id),
   )
@@ -126,7 +128,9 @@ test("従業員でない社外取締役と社外監査役、法人の会計参�
   }
   const saved = MeetingEntity.change(null, meeting, { today, frozen })
   expect(saved).toBeInstanceOf(MeetingEntity)
-  if (saved instanceof ApplicationError) return
+  if (saved instanceof ApplicationError) {
+    return
+  }
   expect(saved.frozen.officers.map((officer) => [officer.kind, officer.outside])).toEqual([
     ["director", true],
     ["auditor", true],
@@ -167,7 +171,9 @@ test("監査役会の出席者として任期を指すのは監査役だけで�
   const meeting = auditBoardMeetingOf()
   const created = MeetingEntity.change(null, meeting, { today, frozen: frozenOf(meeting) })
   expect(created).toBeInstanceOf(MeetingEntity)
-  if (created instanceof ApplicationError) return
+  if (created instanceof ApplicationError) {
+    return
+  }
   expect(created.frozen.officers.map((officer) => officer.kind)).toEqual([
     "auditor",
     "auditor",

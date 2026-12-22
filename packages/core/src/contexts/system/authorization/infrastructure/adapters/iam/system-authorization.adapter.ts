@@ -81,6 +81,7 @@ export class SystemD1AuthorizationAdapter {
   async loadForAccount(accountId: AccountId): Promise<SystemAuthorizationGraph | null | Error> {
     try {
       const rows = await this.statementForAccount(accountId).all<Record<string, unknown>>()
+
       return this.restoreForAccount(rows)
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("failed to resolve System authorization")
@@ -92,20 +93,32 @@ export class SystemD1AuthorizationAdapter {
     result: D1Result<Record<string, unknown>> | undefined,
   ): SystemAuthorizationGraph | null | Error {
     try {
-      if (result === undefined) return new Error("System IAM authorization rows are missing")
-      if (result.results[0]?.account_status !== "active") return null
+      if (result === undefined) {
+        return new Error("System IAM authorization rows are missing")
+      }
+
+      if (result.results[0]?.account_status !== "active") {
+        return null
+      }
+
       const rows = {
         results: result.results.filter((row) => row.binding_id !== null && row.role_id !== null),
       }
 
       const roleRows = new Map<string, { row: Record<string, unknown>; permissions: Set<string> }>()
       const bindingRows = new Map<string, Record<string, unknown>>()
+
       for (const row of rows.results) {
         if (typeof row.role_id !== "string" || typeof row.binding_id !== "string") {
           return new Error("System IAM authorization row is invalid")
         }
+
         const entry = roleRows.get(row.role_id) ?? { row, permissions: new Set<string>() }
-        if (typeof row.permission_key === "string") entry.permissions.add(row.permission_key)
+
+        if (typeof row.permission_key === "string") {
+          entry.permissions.add(row.permission_key)
+        }
+
         roleRows.set(row.role_id, entry)
         bindingRows.set(row.binding_id, row)
       }
@@ -122,6 +135,7 @@ export class SystemD1AuthorizationAdapter {
           updatedAt: toStoredDate(item.row.role_updated_at),
         }),
       )
+
       const bindings = [...bindingRows.values()].map((row) =>
         RoleBindingEntity.create({
           id: row.binding_id,
@@ -135,15 +149,21 @@ export class SystemD1AuthorizationAdapter {
           revokedAt: row.revoked_at === null ? null : toStoredDate(row.revoked_at),
         }),
       )
+
       const invalid = [...roles, ...bindings].find((value) => value instanceof Error)
-      if (invalid instanceof Error) return invalid
+
+      if (invalid instanceof Error) {
+        return invalid
+      }
 
       const restoredRoles = roles as Array<IamRoleEntity>
       const restoredBindings = bindings as Array<RoleBindingEntity>
       const rolesById = new Map(restoredRoles.map((role) => [role.id, role]))
+
       if (
         restoredBindings.some((binding) => {
           const role = rolesById.get(binding.roleId)
+
           return !role?.acceptsBindingResource(binding.resource?.type ?? null)
         })
       ) {
@@ -167,6 +187,7 @@ export class SystemD1AuthorizationAdapter {
     if (!Number.isSafeInteger(command.at.getTime())) {
       return new Error("System authorization time is invalid")
     }
+
     return this.resolveGraph(await this.loadForAccount(command.accountId), command)
   }
 
@@ -178,26 +199,47 @@ export class SystemD1AuthorizationAdapter {
     if (!Number.isSafeInteger(command.at.getTime())) {
       return new Error("System authorization time is invalid")
     }
-    if (graph === null || graph instanceof Error) return graph
+
+    if (graph === null || graph instanceof Error) {
+      return graph
+    }
 
     const rolesById = new Map(graph.roles.map((role) => [role.id, role]))
     const activeBindings = graph.bindings.filter((binding) => binding.isActiveAt(command.at))
+
     const effectiveRoles = new Map(
       activeBindings.flatMap((binding) => {
-        if (!binding.appliesTo(command.resource)) return []
+        if (!binding.appliesTo(command.resource)) {
+          return []
+        }
+
         const role = rolesById.get(binding.roleId)
+
         return role === undefined ? [] : [[role.id, role] as const]
       }),
     ).values()
+
     const roles = [...effectiveRoles]
     const scopedPermissionKeys = new Map<string, Set<string>>()
+
     for (const binding of activeBindings) {
-      if (binding.resource === null) continue
+      if (binding.resource === null) {
+        continue
+      }
+
       const role = rolesById.get(binding.roleId)
-      if (role === undefined) continue
+
+      if (role === undefined) {
+        continue
+      }
+
       const key = systemResourceScopeKeyService.create(binding.resource)
       const permissions = scopedPermissionKeys.get(key) ?? new Set<string>()
-      for (const permission of role.permissionKeys) permissions.add(permission)
+
+      for (const permission of role.permissionKeys) {
+        permissions.add(permission)
+      }
+
       scopedPermissionKeys.set(key, permissions)
     }
 
@@ -217,9 +259,15 @@ export class SystemD1AuthorizationAdapter {
  * そのまま返し、Entity の検証で拒否させる。
  */
 function toStoredDate(value: unknown): unknown {
-  if (typeof value === "number") return new Date(value)
-  if (typeof value !== "string") return value
+  if (typeof value === "number") {
+    return new Date(value)
+  }
+  if (typeof value !== "string") {
+    return value
+  }
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
+  if (Number.isNaN(date.getTime())) {
+    return value
+  }
   return date.toISOString().slice(0, 10) === value.slice(0, 10) ? date : value
 }

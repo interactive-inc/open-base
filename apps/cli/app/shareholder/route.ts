@@ -48,7 +48,9 @@ export default factory.createHandlers(
     const names = Object.keys(flags)
     const only = (...allowed: string[]) => names.every((name) => allowed.includes(name))
     const print = (value: unknown) => c.text(JSON.stringify(value, null, 2))
-    if (showHelp || operation === undefined) return c.text(help)
+    if (showHelp || operation === undefined) {
+      return c.text(help)
+    }
     const { shareholder, ...query } = flags
     const root = "/governance"
     const write = async (target: string) =>
@@ -63,27 +65,39 @@ export default factory.createHandlers(
     const writes = Boolean(data && key)
     const entry = (resource?: string) =>
       `${root}/shareholders/${encodeURIComponent(shareholder ?? "")}${resource ? `/${resource}` : ""}`
-    if (operation === "classes" && reads && only(...page, "history"))
+    if (operation === "classes" && reads && only(...page, "history")) {
       return print(await api(`${root}/shareholder-classes`, { query }))
-    if (operation === "class-save" && writes && names.length === 0)
+    }
+    if (operation === "class-save" && writes && names.length === 0) {
       return write(`${root}/shareholder-classes`)
-    if (operation === "list" && reads && only(...page))
+    }
+    if (operation === "list" && reads && only(...page)) {
       return print(await api(`${root}/shareholders`, { query }))
-    if (operation === "show" && reads && shareholder && only("shareholder"))
+    }
+    if (operation === "show" && reads && shareholder && only("shareholder")) {
       return print(await api(entry()))
-    if (operation === "save" && writes && names.length === 0) return write(`${root}/shareholders`)
-    if (operation === "link" && writes && shareholder && only("shareholder"))
+    }
+    if (operation === "save" && writes && names.length === 0) {
+      return write(`${root}/shareholders`)
+    }
+    if (operation === "link" && writes && shareholder && only("shareholder")) {
       return write(entry("links"))
-    if (operation === "movements" && reads && only(...page, "shareholder_id", "class_id"))
+    }
+    if (operation === "movements" && reads && only(...page, "shareholder_id", "class_id")) {
       return print(await api(`${root}/shareholder-movements`, { query }))
-    if (operation === "move" && writes && names.length === 0)
+    }
+    if (operation === "move" && writes && names.length === 0) {
       return write(`${root}/shareholder-movements`)
-    if (operation === "register" && reads && only("as_of"))
+    }
+    if (operation === "register" && reads && only("as_of")) {
       return print(await api(`${root}/shareholder-register`, { query }))
-    if (operation === "inspections" && reads && only(...page, "status", "history"))
+    }
+    if (operation === "inspections" && reads && only(...page, "status", "history")) {
       return print(await api(`${root}/shareholder-inspections`, { query }))
-    if (operation === "inspection" && writes && names.length === 0)
+    }
+    if (operation === "inspection" && writes && names.length === 0) {
       return write(`${root}/shareholder-inspections`)
+    }
     throw new UsageError(help)
   },
 )

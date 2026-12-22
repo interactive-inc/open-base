@@ -5,7 +5,11 @@ type DecisionTaskSnapshot = Readonly<Pick<DecisionTaskEntity, "evaluate">>
 export class RestoreDecisionTaskSnapshotService {
   restore(...input: Parameters<typeof DecisionTaskEntity.create>) {
     const record = DecisionTaskEntity.create(...input)
-    if (record instanceof Error) return record
+
+    if (record instanceof Error) {
+      return record
+    }
+
     return Object.freeze({ evaluate: record.evaluate.bind(record) } satisfies DecisionTaskSnapshot)
   }
 }

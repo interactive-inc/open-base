@@ -58,7 +58,11 @@ export class CompanyAssignmentJournalAdapter {
       const mutations = props.projection.mutations
         .filter((mutation) => mutation.periodType === "assignment")
         .filter((mutation) => mutation.after.employeeId === props.action.employeeId)
-      if (mutations.length === 0) return { resources: [], bindings: [], periodIds: new Set() }
+
+      if (mutations.length === 0) {
+        return { resources: [], bindings: [], periodIds: new Set() }
+      }
+
       const selected = await toD1Statement(
         this.c.env.DB,
         sql`SELECT period.*, binding.resource_id, binding.period_revision,
@@ -70,42 +74,61 @@ export class CompanyAssignmentJournalAdapter {
           SELECT max(latest.revision) FROM company_organization_assignment_period_versions latest WHERE latest.period_id = period.period_id)
         ORDER BY period.period_id`,
       ).all()
-      if (!selected.success) return new CompanyUnexpectedError("公開所属の対応を参照できません")
+
+      if (!selected.success) {
+        return new CompanyUnexpectedError("公開所属の対応を参照できません")
+      }
+
       const rows = z.array(rowSchema).safeParse(selected.results)
-      if (!rows.success)
+
+      if (!rows.success) {
         return new CompanyUnexpectedError("公開所属の対応が不正です", { cause: rows.error })
+      }
+
       if (
         rows.data.some(
           (row) =>
             row.revision !== row.period_revision || row.employee_id !== row.source_employee_id,
         )
-      )
+      ) {
         return new CompanyConflictError(
           "所属の対応する版が更新されています",
           "personnel_action_stale",
         )
+      }
+
       const byPeriod = new Map(rows.data.map((row) => [row.period_id, row]))
+
       const affected = new Set(
         mutations.flatMap((mutation) => {
           const binding = byPeriod.get(mutation.after.periodId)
+
           return binding === undefined ? [] : [binding.resource_id]
         }),
       )
+
       if (affected.size === 0 && props.prospectiveEmployee === undefined) {
         const employee = await toD1Statement(
           this.c.env.DB,
           sql`SELECT organization_id FROM company_workforce_resource_bindings
           WHERE resource_type = 'employee' AND resource_id = ${props.action.employeeId}`,
         ).first<{ organization_id: string }>()
-        if (employee === null) return { resources: [], bindings: [], periodIds: new Set() }
-        if (employee.organization_id !== COMPANY_DEFAULT_ORGANIZATION_ID)
+
+        if (employee === null) {
+          return { resources: [], bindings: [], periodIds: new Set() }
+        }
+
+        if (employee.organization_id !== COMPANY_DEFAULT_ORGANIZATION_ID) {
           return new CompanyValidationError(
             "従業員の会社が所属台帳と一致しません",
             "lifecycle_projection_mismatch",
           )
+        }
       }
+
       const periodsByResource = new Map<string, Map<string, OrgAssignmentPeriod>>()
       const periodIds = new Set(rows.data.map((row) => row.period_id))
+
       for (const resourceId of affected) {
         periodsByResource.set(
           resourceId,
@@ -116,26 +139,38 @@ export class CompanyAssignmentJournalAdapter {
           ),
         )
       }
+
       for (const mutation of mutations) {
         const binding = byPeriod.get(mutation.after.periodId)
-        if (binding === undefined && mutation.before !== null) continue
+
+        if (binding === undefined && mutation.before !== null) {
+          continue
+        }
+
         const period = mutation.after
+
         periodIds.add(period.periodId)
+
         const resourceId =
           binding?.resource_id ?? companyId.generateCompanyId("assignment", period.periodId)
+
         if (binding === undefined) {
           const unit = await toD1Statement(
             this.c.env.DB,
             sql`SELECT organization_id FROM company_organization_resource_bindings
             WHERE organization_unit_id = ${period.organizationUnitId}`,
           ).first<{ organization_id: string }>()
-          if (unit?.organization_id !== COMPANY_DEFAULT_ORGANIZATION_ID)
+
+          if (unit?.organization_id !== COMPANY_DEFAULT_ORGANIZATION_ID) {
             return new CompanyValidationError(
               "異動先の組織履歴が未接続です",
               "lifecycle_projection_mismatch",
             )
+          }
         }
+
         const group = periodsByResource.get(resourceId) ?? new Map<string, OrgAssignmentPeriod>()
+
         group.set(period.periodId, {
           periodId: restoreOpaqueWorkforceId("period", period.periodId),
           revision: period.revision,
@@ -154,36 +189,50 @@ export class CompanyAssignmentJournalAdapter {
           ),
           recordedAt: period.recordedAt * 1000,
         })
+
         periodsByResource.set(resourceId, group)
       }
+
       const resources: ResourceRevisionValue[] = []
       const bindings: D1PreparedStatement[] = []
+
       for (const entry of periodsByResource) {
         const history = await new OpenCompanyAssignmentResourceHistory(this.c).read({
           organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
           id: entry[0],
         })
-        if (history instanceof Error)
+
+        if (history instanceof Error) {
           return new CompanyUnexpectedError("公開所属の履歴を参照できません", { cause: history })
+        }
+
         const previous = rows.data.find((row) => row.resource_id === entry[0])
-        if ((previous?.resource_revision ?? 0) !== history.length)
+
+        if ((previous?.resource_revision ?? 0) !== history.length) {
           return new CompanyConflictError(
             "公開所属の版が更新されています",
             "personnel_action_stale",
           )
+        }
+
         const change = CompanyAssignmentJournalChangeValue.create({
           resourceId: entry[0],
           history,
           periods: [...entry[1].values()],
         })
-        if (change instanceof Error)
+
+        if (change instanceof Error) {
           return new CompanyValidationError(
             "発令後の所属履歴を作成できません",
             "lifecycle_projection_mismatch",
             { cause: change },
           )
+        }
+
         const revision = change.resources.at(-1)?.revision ?? history.length
+
         resources.push(...change.resources)
+
         bindings.push(
           toD1Statement(
             this.c.env.DB,
@@ -195,6 +244,7 @@ export class CompanyAssignmentJournalAdapter {
             }),
           ),
         )
+
         for (const period of entry[1].values()) {
           const source = [...history, ...change.resources]
             .filter((resource) => resource.effectiveFrom <= period.startsOn)
@@ -203,8 +253,11 @@ export class CompanyAssignmentJournalAdapter {
                 right.effectiveFrom.localeCompare(left.effectiveFrom) ||
                 right.revision - left.revision,
             )[0]
-          if (source === undefined)
+
+          if (source === undefined) {
             return new CompanyUnexpectedError("所属期間の公開履歴がありません")
+          }
+
           bindings.push(
             toD1Statement(
               this.c.env.DB,
@@ -218,6 +271,7 @@ export class CompanyAssignmentJournalAdapter {
           )
         }
       }
+
       return { resources, bindings, periodIds }
     } catch (cause) {
       return new CompanyUnexpectedError("公開所属の履歴を準備できません", { cause })

@@ -23,6 +23,7 @@ export class OrganizationResourceAdoptionSnapshotAdapter {
       const row = await toD1Statement(this.c.env.DB, this.query(organizationUnitId)).first<{
         snapshot_json: string
       }>()
+
       return row === null
         ? null
         : OrganizationResourceAdoptionSnapshotValue.create(row.snapshot_json)

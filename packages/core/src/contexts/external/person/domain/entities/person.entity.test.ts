@@ -29,7 +29,9 @@ test("人物は連絡先を持たず、版は一つずつ足す", () => {
     false,
   )
   const first = PersonEntity.change(null, person)
-  if (first instanceof ApplicationError) throw new Error(first.code)
+  if (first instanceof ApplicationError) {
+    throw new Error(first.code)
+  }
   const personRevisionConflict = PersonEntity.change(toPersonRecord(first), person)
   expect(personRevisionConflict).toBeInstanceOf(ConflictError)
   expect(personRevisionConflict).toMatchObject({ code: "person_revision_conflict" })
@@ -44,7 +46,9 @@ test("人物は連絡先を持たず、版は一つずつ足す", () => {
 
 test("メモの人物は変えず、取り下げたメモには版を足さない", () => {
   const first = PersonNoteEntity.change(null, note)
-  if (first instanceof ApplicationError) throw new Error(first.code)
+  if (first instanceof ApplicationError) {
+    throw new Error(first.code)
+  }
   const personNoteSubjectFixed = PersonNoteEntity.change(toPersonNoteRecord(first), {
     ...note,
     expected_revision: 1,
@@ -57,7 +61,9 @@ test("メモの人物は変えず、取り下げたメモには版を足さな�
     expected_revision: 1,
     status: "retracted",
   })
-  if (retracted instanceof ApplicationError) throw new Error(retracted.code)
+  if (retracted instanceof ApplicationError) {
+    throw new Error(retracted.code)
+  }
   const personNoteRetracted = PersonNoteEntity.change(toPersonNoteRecord(retracted), {
     ...note,
     expected_revision: 2,
@@ -69,9 +75,13 @@ test("メモの人物は変えず、取り下げたメモには版を足さな�
 test("人物の別名と外部リンクは省くと引き継ぎ、登録は氏名と読みを変えずに足りない分だけを足す", () => {
   const mail = { kind: "email", id: "you@example.com" }
   const first = PersonEntity.change(null, { ...person, aliases: ["A. Example"], links: [mail] })
-  if (first instanceof ApplicationError) throw new Error(first.code)
+  if (first instanceof ApplicationError) {
+    throw new Error(first.code)
+  }
   const next = PersonEntity.change(toPersonRecord(first), { ...person, expected_revision: 1 })
-  if (next instanceof ApplicationError) throw new Error(next.code)
+  if (next instanceof ApplicationError) {
+    throw new Error(next.code)
+  }
   expect(toPersonRecord(next)).toMatchObject({ aliases: ["A. Example"], links: [mail] })
   expect(
     PersonEntity.isSameRequest(toPersonRecord(first), { ...person, aliases: ["A. Example"] }),
@@ -88,7 +98,9 @@ test("人物の別名と外部リンクは省くと引き継ぎ、登録は氏�
     ...registration,
     name: "Alexander Example",
   })
-  if (absorbed === null || absorbed instanceof ApplicationError) throw new Error("not absorbed")
+  if (absorbed === null || absorbed instanceof ApplicationError) {
+    throw new Error("not absorbed")
+  }
   expect(toPersonRecord(absorbed)).toMatchObject({
     name: "Alex Example",
     kana: null,

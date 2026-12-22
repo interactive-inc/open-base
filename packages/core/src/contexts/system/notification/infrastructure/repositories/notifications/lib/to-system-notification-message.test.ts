@@ -20,7 +20,9 @@ describe("toSystemNotificationMessage", () => {
     })
 
     expect(message).not.toBeInstanceOf(Error)
-    if (message instanceof Error) return
+    if (message instanceof Error) {
+      return
+    }
     expect(message.source).toEqual({ type: "system:test.source", id: "source-1" })
     expect(message.action).toEqual({ type: "system:test.action", id: "target-1" })
     expect(message.resourceScope).toEqual({ type: "system:test.scope", id: "resource-1" })

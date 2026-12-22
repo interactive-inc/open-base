@@ -23,17 +23,24 @@ import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/
 // @authorization permission - company:read capabilityで組織単位を読む
 export const GET = companyFactory.createHandlers(
   zValidator("param", z.object({ code: z.string().trim().min(1).max(64) }), (validation) => {
-    if (!validation.success) throw new CompanyQueryInvalidError(validation.error)
+    if (!validation.success) {
+      throw new CompanyQueryInvalidError(validation.error)
+    }
   }),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
+    if (actor === undefined) {
+      throw new CompanyAuthenticationRequiredError()
+    }
     if (
       !actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
       !actor.hasCapability("company:read")
-    )
+    ) {
       throw new CompanyReadForbiddenError()
-    if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+    }
+    if (context.env.DB === undefined) {
+      throw new CompanyDatabaseUnavailableError()
+    }
 
     const currentOrganizationReadModelAdapter = new CurrentOrganizationReadModelAdapter({
       env: {
@@ -46,7 +53,9 @@ export const GET = companyFactory.createHandlers(
       var: context.var,
     })
     const organization = await currentOrganizationReadModelAdapter.loadCurrentOrganization()
-    if (organization instanceof Error) throw new CompanyReadUnavailableError(organization)
+    if (organization instanceof Error) {
+      throw new CompanyReadUnavailableError(organization)
+    }
     const unit = organization.departments.find(
       (candidate) => candidate.code === context.req.valid("param").code,
     )
@@ -72,10 +81,14 @@ export const GET = companyFactory.createHandlers(
 // @authorization permission - org:writeで組織単位の訂正revisionを追記する
 export const PUT = companyFactory.createHandlers(
   zValidator("header", z.object({ "idempotency-key": z.string() }), (validation) => {
-    if (!validation.success) throw new CompanyIdempotencyKeyRequiredError()
+    if (!validation.success) {
+      throw new CompanyIdempotencyKeyRequiredError()
+    }
   }),
   zValidator("param", z.object({ code: z.string().trim().min(1).max(64) }), (validation) => {
-    if (!validation.success) throw new CompanyQueryInvalidError(validation.error)
+    if (!validation.success) {
+      throw new CompanyQueryInvalidError(validation.error)
+    }
   }),
   zValidator(
     "json",
@@ -86,13 +99,19 @@ export const PUT = companyFactory.createHandlers(
       parent_code: z.string().trim().min(1).max(64).nullable().optional(),
     }),
     (validation) => {
-      if (!validation.success) throw new CompanyBodyInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyBodyInvalidError(validation.error)
+      }
     },
   ),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
-    if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+    if (actor === undefined) {
+      throw new CompanyAuthenticationRequiredError()
+    }
+    if (context.env.DB === undefined) {
+      throw new CompanyDatabaseUnavailableError()
+    }
     const operationId = context.req.valid("header")["idempotency-key"]
     const company = {
       env: {
@@ -119,7 +138,9 @@ export const PUT = companyFactory.createHandlers(
       parentCode: body.parent_code ?? null,
       now: context.var.companyClock?.() ?? new Date(),
     })
-    if (result instanceof CompanyOperationError) throw toHttpException(result)
+    if (result instanceof CompanyOperationError) {
+      throw toHttpException(result)
+    }
     return context.json(
       {
         id: result.id,
@@ -136,10 +157,14 @@ export const PUT = companyFactory.createHandlers(
 // @authorization permission - org:writeで組織単位の無効化revisionを追記する
 export const DELETE = companyFactory.createHandlers(
   zValidator("header", z.object({ "idempotency-key": z.string() }), (validation) => {
-    if (!validation.success) throw new CompanyIdempotencyKeyRequiredError()
+    if (!validation.success) {
+      throw new CompanyIdempotencyKeyRequiredError()
+    }
   }),
   zValidator("param", z.object({ code: z.string().trim().min(1).max(64) }), (validation) => {
-    if (!validation.success) throw new CompanyQueryInvalidError(validation.error)
+    if (!validation.success) {
+      throw new CompanyQueryInvalidError(validation.error)
+    }
   }),
   zValidator(
     "json",
@@ -148,13 +173,19 @@ export const DELETE = companyFactory.createHandlers(
       expected_as_of: z.iso.date(),
     }),
     (validation) => {
-      if (!validation.success) throw new CompanyBodyInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyBodyInvalidError(validation.error)
+      }
     },
   ),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
-    if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+    if (actor === undefined) {
+      throw new CompanyAuthenticationRequiredError()
+    }
+    if (context.env.DB === undefined) {
+      throw new CompanyDatabaseUnavailableError()
+    }
     const operationId = context.req.valid("header")["idempotency-key"]
     const company = {
       env: {
@@ -179,7 +210,9 @@ export const DELETE = companyFactory.createHandlers(
       code: context.req.valid("param").code,
       now: context.var.companyClock?.() ?? new Date(),
     })
-    if (result instanceof CompanyOperationError) throw toHttpException(result)
+    if (result instanceof CompanyOperationError) {
+      throw toHttpException(result)
+    }
     return context.body(null, 204)
   },
 )

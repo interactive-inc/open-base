@@ -24,12 +24,14 @@ export class AttachmentScanAdapter {
   }
 
   private static toScan(row: SystemAttachmentScanRow): AttachmentScan | SystemAttachmentError {
-    if (!attachmentScanPolicy.isState(row.state))
+    if (!attachmentScanPolicy.isState(row.state)) {
       return new SystemAttachmentError(
         "unexpected",
         "attachment_scan_unreadable",
         "添付の検査の状態を読めません",
       )
+    }
+
     return {
       attachmentId: row.attachmentId,
       state: row.state,
@@ -46,7 +48,9 @@ export class AttachmentScanAdapter {
         .from(systemAttachmentScans)
         .where(eq(systemAttachmentScans.attachmentId, attachmentId))
         .limit(1)
+
       const row = rows.at(0)
+
       return row === undefined ? null : AttachmentScanAdapter.toScan(row)
     } catch (cause) {
       return new SystemAttachmentError(
@@ -61,18 +65,28 @@ export class AttachmentScanAdapter {
   async findMany(
     attachmentIds: ReadonlyArray<string>,
   ): Promise<ReadonlyArray<AttachmentScan> | SystemAttachmentError> {
-    if (attachmentIds.length === 0) return []
+    if (attachmentIds.length === 0) {
+      return []
+    }
+
     try {
       const rows = await this.c.var.database
         .select()
         .from(systemAttachmentScans)
         .where(inArray(systemAttachmentScans.attachmentId, [...attachmentIds]))
+
       const scans: AttachmentScan[] = []
+
       for (const row of rows) {
         const scan = AttachmentScanAdapter.toScan(row)
-        if (scan instanceof Error) return scan
+
+        if (scan instanceof Error) {
+          return scan
+        }
+
         scans.push(scan)
       }
+
       return scans
     } catch (cause) {
       return new SystemAttachmentError(
@@ -91,13 +105,16 @@ export class AttachmentScanAdapter {
     reasonCode: string | null,
     at: Date,
   ): Promise<AttachmentScan | SystemAttachmentError> {
-    if (!attachmentScanPolicy.canTransition(from.state, to))
+    if (!attachmentScanPolicy.canTransition(from.state, to)) {
       return new SystemAttachmentError(
         "validation",
         "attachment_scan_transition_invalid",
         `添付の検査の状態を ${from.state} から ${to} へ変えられません`,
       )
+    }
+
     const updatedAt = at.getTime() < from.updatedAt.getTime() ? from.updatedAt : at
+
     try {
       const rows = await this.c.var.database
         .update(systemAttachmentScans)
@@ -115,13 +132,17 @@ export class AttachmentScanAdapter {
           ),
         )
         .returning()
+
       const row = rows.at(0)
-      if (row === undefined)
+
+      if (row === undefined) {
         return new SystemAttachmentError(
           "unexpected",
           "attachment_scan_conflict",
           "添付の検査の状態が先に変わりました",
         )
+      }
+
       return AttachmentScanAdapter.toScan(row)
     } catch (cause) {
       return new SystemAttachmentError(
@@ -146,17 +167,22 @@ export class AttachmentScanAdapter {
       at: Date
     }>,
   ): Promise<AttachmentScan | SystemAttachmentError> {
-    if (props.pending.state !== "pending")
+    if (props.pending.state !== "pending") {
       return new SystemAttachmentError(
         "validation",
         "attachment_scan_transition_invalid",
         "検査を待つ添付ではありません",
       )
+    }
+
     const scanner = props.scan.var?.attachmentScanner
-    if (scanner === undefined)
+
+    if (scanner === undefined) {
       return props.notConfigured
         ? this.transition(props.pending, "unscanned", null, props.at)
         : props.pending
+    }
+
     const result = await (async () => {
       try {
         return await scanner.scan(props.content)
@@ -164,8 +190,11 @@ export class AttachmentScanAdapter {
         return new Error("attachment scanner threw", { cause })
       }
     })()
-    if (result instanceof Error || (result.verdict !== "clean" && result.verdict !== "infected"))
+
+    if (result instanceof Error || (result.verdict !== "clean" && result.verdict !== "infected")) {
       return this.transition(props.pending, "failed", "scanner_unavailable", props.at)
+    }
+
     return this.transition(
       props.pending,
       result.verdict,

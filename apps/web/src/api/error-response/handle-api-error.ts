@@ -47,30 +47,40 @@ export function handleApiError<E extends Env>(error: Error, context: Context<E>)
   const requestId = readRequestId(context)
   /** 5xx なら記録し、応答に足す項目を返す。 */
   const trace = (status: number, kind: "expected" | "unhandled" = "expected") => {
-    if (status < 500) return {}
+    if (status < 500) {
+      return {}
+    }
     reportApiError(error, context, { kind, status, requestId })
     return requestId === undefined ? {} : { request_id: requestId }
   }
 
-  if (error instanceof UnavailableError && error.code === "routine_audit_unavailable")
+  if (error instanceof UnavailableError && error.code === "routine_audit_unavailable") {
     return context.json({ error: new HTTPException(503).message, ...trace(503) }, 503)
-  if (error instanceof ForbiddenError && error.code === "collection_forbidden")
+  }
+  if (error instanceof ForbiddenError && error.code === "collection_forbidden") {
     return context.json({ error: error.message }, 403)
-  if (error instanceof UnavailableError && error.code === "collection_unavailable")
+  }
+  if (error instanceof UnavailableError && error.code === "collection_unavailable") {
     return context.json({ error: error.message, ...trace(503) }, 503)
-  if (error instanceof ForbiddenError && DENIED_CODES.has(error.code))
+  }
+  if (error instanceof ForbiddenError && DENIED_CODES.has(error.code)) {
     return context.json({ error: error.code }, 403)
-  if (error instanceof UnavailableError && UNAVAILABLE_CODES.has(error.code))
+  }
+  if (error instanceof UnavailableError && UNAVAILABLE_CODES.has(error.code)) {
     return context.json({ error: error.code, ...trace(503) }, 503)
+  }
 
-  if (error instanceof SystemHTTPException)
+  if (error instanceof SystemHTTPException) {
     return context.json(
       { error: error.detail, code: error.code, ...error.metadata, ...trace(error.status) },
       error.status,
     )
+  }
 
   if (error instanceof CompanyHTTPException) {
-    if (error.etag !== null) context.header("etag", error.etag)
+    if (error.etag !== null) {
+      context.header("etag", error.etag)
+    }
 
     return context.json(
       {
@@ -91,11 +101,12 @@ export function handleApiError<E extends Env>(error: Error, context: Context<E>)
   // ユースケースの失敗は return で受け取って変換するが、照会の途中で投げたものも同じ応答にする。
   const failure = error instanceof ApplicationError ? toHttpException(error) : error
   if (failure instanceof HTTPException) {
-    if (failure.cause instanceof ApplicationError)
+    if (failure.cause instanceof ApplicationError) {
       return context.json(
         { error: failure.message, code: failure.cause.code, ...trace(failure.status) },
         failure.status,
       )
+    }
 
     if (failure.res) {
       trace(failure.status)

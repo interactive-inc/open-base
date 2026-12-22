@@ -34,7 +34,9 @@ async function expectRejected(result: Promise<unknown>, message?: string) {
     (error: unknown) => error,
   )
   expect(failure).toBeInstanceOf(Error)
-  if (message && failure instanceof Error) expect(failure.message).toContain(message)
+  if (message && failure instanceof Error) {
+    expect(failure.message).toContain(message)
+  }
 }
 
 async function setup(withTeams = false) {
@@ -98,7 +100,9 @@ async function setup(withTeams = false) {
     )
       .bind(account)
       .first<string>("subject")
-    if (!subject) throw new Error("missing subject")
+    if (!subject) {
+      throw new Error("missing subject")
+    }
     return issue(subject, resource)
   }
   const invoke = async (account: string, name: string, args: object) => {
@@ -134,7 +138,9 @@ async function setup(withTeams = false) {
       })
       .parse(await response.json())
     const text = body.result.content[0]!.text
-    if (body.result.isError) throw new Error(text)
+    if (body.result.isError) {
+      throw new Error(text)
+    }
     return JSON.parse(text)
   }
   const change = (commandId: string, command: object, who = admin.accountId) =>
@@ -146,7 +152,9 @@ async function setup(withTeams = false) {
       await readLocalFile(new URL("../../../../examples/library.json", import.meta.url), "utf8"),
     ),
   )
-  if (draft.action !== "draft") throw new Error("Expected a draft")
+  if (draft.action !== "draft") {
+    throw new Error("Expected a draft")
+  }
   const definition = draft.definition
   expect(await invoke(admin.accountId, "collection_change", { command: draft })).toMatchObject({
     sequence: 1,
@@ -453,7 +461,9 @@ test("機械資格の対象・代理元・取消を要求ごとに再検証し�
     crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "")
   const step = secret()
   const hash = await service.hashRawSecret(step)
-  if (hash instanceof Error) throw hash
+  if (hash instanceof Error) {
+    throw hash
+  }
   await DB.prepare(
     "INSERT INTO system_step_up_grants(id,account_id,token_hash,method,issued_at,expires_at) VALUES (?,?,?,'external_identity',?,?)",
   )
@@ -466,7 +476,9 @@ test("機械資格の対象・代理元・取消を要求ごとに再検証し�
       grantId = crypto.randomUUID()
     const raw = secret()
     const digest = await service.hashRawSecret(raw)
-    if (digest instanceof Error) throw digest
+    if (digest instanceof Error) {
+      throw digest
+    }
     await DB.batch([
       DB.prepare(
         "INSERT INTO system_accounts(id,status,token_version,created_at,updated_at) VALUES (?,'active',0,0,0)",
@@ -751,7 +763,9 @@ async function testArchive() {
   const store = {
     get: async (id: string) => data.get(id) ?? null,
     create: async (id: string, value: string) => {
-      if (data.has(id)) return false
+      if (data.has(id)) {
+        return false
+      }
       data.set(id, value)
       return true
     },
@@ -768,7 +782,9 @@ test("緊急閲覧は通知・受領・再認証を要求し、一人一回に�
   const caller = async (account: string) => {
     const step = crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "")
     const hash = await new SystemPrincipalSecretService().hashRawSecret(step)
-    if (hash instanceof Error) throw hash
+    if (hash instanceof Error) {
+      throw hash
+    }
     await DB.prepare(
       "INSERT INTO system_step_up_grants(id,account_id,token_hash,method,issued_at,expires_at) VALUES (?,?,?,'external_identity',?,?)",
     )
@@ -877,7 +893,9 @@ test("同姓同名の借り手を改名・兼務・異動後も従業員IDで区
     organizationId,
     types: ["person"],
   })
-  if (!found.ok) throw found.cause
+  if (!found.ok) {
+    throw found.cause
+  }
   const person = found.resources.find((r) => r.attributes.officialName === "Member 2")!
   const rename = async (revision: number, officialName: string) =>
     write([
@@ -943,7 +961,9 @@ test("同姓同名の借り手を改名・兼務・異動後も従業員IDで区
   const employmentId = await DB.prepare("SELECT id FROM company_employments WHERE employee_id=?")
     .bind(observer.employeeId)
     .first<string>("id")
-  if (!root || !employmentId) throw new Error("Missing employment")
+  if (!root || !employmentId) {
+    throw new Error("Missing employment")
+  }
   const base = {
     organizationId,
     revision: 1,
@@ -1336,8 +1356,9 @@ test("全体の運用ログは同時に呼ぶ二つのMCPの成否と内部API�
     log.mockRestore()
   }
   const serialized = JSON.stringify({ logs, metrics })
-  for (const secret of ["sensitive-", direct, connector, member.accountId])
+  for (const secret of ["sensitive-", direct, connector, member.accountId]) {
     expect(serialized).not.toContain(secret)
+  }
 }, 30000)
 
 test("取引先と商品の拡張を標準項目で絞り、未登録行を含めて追加項目順に取得する", async () => {

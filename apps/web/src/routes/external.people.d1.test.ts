@@ -93,7 +93,9 @@ test("人物へのメモは読む権限を絞り、本文を監査に入れず�
   expect(audits.results.map((row) => row.action)).toEqual(
     expect.arrayContaining(["person_note.record.saved", "person_note.records.read"]),
   )
-  for (const row of audits.results) expect(row.detail).not.toContain("planned move")
+  for (const row of audits.results) {
+    expect(row.detail).not.toContain("planned move")
+  }
   const disclosure = audits.results.find((row) => row.action === "person_note.records.read")
   expect(JSON.parse(disclosure!.detail)).toMatchObject({
     records: [

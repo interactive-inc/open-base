@@ -29,8 +29,11 @@ export class SystemDecisionTargetValue {
 
   static create(input: unknown): SystemDecisionTargetValue | InvalidSystemWorkflowError {
     const parsed = propsSchema.safeParse(input)
-    if (!parsed.success)
+
+    if (!parsed.success) {
       return new InvalidSystemWorkflowError("invalid_shape", { cause: parsed.error })
+    }
+
     return new SystemDecisionTargetValue(parsed.data)
   }
 

@@ -48,15 +48,24 @@ export async function grantSystemScopedRoleBindingWithEffects(
     input.forbiddenPermissionKey.length < 3 ||
     input.forbiddenPermissionKey.length > 100 ||
     !Number.isSafeInteger(input.now.getTime())
-  )
+  ) {
     return "forbidden"
+  }
 
   const context = createContext(input.database)
   const role = await new SystemRoleCatalogRepository(context).find(roleId.data)
-  if (role instanceof Error) return role
-  if (role === null) return "not_found"
-  if (!role.acceptsBindingResource(input.resourceType)) return "conflict"
-  if (role.permissionKeys.includes(input.forbiddenPermissionKey)) return "forbidden"
+  if (role instanceof Error) {
+    return role
+  }
+  if (role === null) {
+    return "not_found"
+  }
+  if (!role.acceptsBindingResource(input.resourceType)) {
+    return "conflict"
+  }
+  if (role.permissionKeys.includes(input.forbiddenPermissionKey)) {
+    return "forbidden"
+  }
 
   const allowed = await RevokeSystemScopedRoleBindingAdapter.canActorManage({
     database: input.database,
@@ -66,18 +75,26 @@ export async function grantSystemScopedRoleBindingWithEffects(
     requiredPermissionKey: input.requiredPermissionKey,
     targetRoleId: role.id,
   })
-  if (allowed instanceof Error) return allowed
-  if (!allowed) return "forbidden"
+  if (allowed instanceof Error) {
+    return allowed
+  }
+  if (!allowed) {
+    return "forbidden"
+  }
 
   const all = await new SystemRoleBindingRepository(context).findMany(target.data)
-  if (all instanceof Error) return all
+  if (all instanceof Error) {
+    return all
+  }
   const current = all.filter(
     (binding) =>
       binding.revokedAt === null &&
       binding.resource?.type === input.resourceType &&
       binding.resource.id === input.resourceId,
   )
-  if (current.some((binding) => binding.roleId !== role.id) || current.length > 1) return "conflict"
+  if (current.some((binding) => binding.roleId !== role.id) || current.length > 1) {
+    return "conflict"
+  }
   const existing = current[0] ?? null
 
   const auditStatements: D1PreparedStatement[] = []
@@ -87,7 +104,9 @@ export async function grantSystemScopedRoleBindingWithEffects(
       role_id: role.id,
       resource: { type: input.resourceType, id: input.resourceId },
     })
-    if (after instanceof Error) return after
+    if (after instanceof Error) {
+      return after
+    }
     const audit = createAuditEvent(context.var.uuid(), {
       actorAccountId: actor.data,
       action: SYSTEM_AUDIT_ACTIONS.systemIamRoleBindingCreated,
@@ -101,7 +120,9 @@ export async function grantSystemScopedRoleBindingWithEffects(
       metadataJson: null,
       occurredAt: input.now,
     })
-    if (audit instanceof Error) return audit
+    if (audit instanceof Error) {
+      return audit
+    }
     auditStatements.push(...new SystemAuditEventRepository(context).prepareAppend(audit))
   }
 

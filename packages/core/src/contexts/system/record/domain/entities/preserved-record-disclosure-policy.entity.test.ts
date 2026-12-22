@@ -29,7 +29,9 @@ const request = {
 
 test("本人・記録・用途・操作が一致する有効期間だけ開示を許す", () => {
   const policy = PreservedRecordDisclosurePolicyEntity.create(input)
-  if (policy instanceof Error) throw policy
+  if (policy instanceof Error) {
+    throw policy
+  }
   expect(policy.permits(request)).toBe(true)
   for (const denied of [
     { ...request, accountId: "98a22f43-e45d-43b9-9095-c0832b6e912b" },
@@ -39,8 +41,9 @@ test("本人・記録・用途・操作が一致する有効期間だけ開示�
     { ...request, at: new Date("2026-09-13T00:59:59.999Z") },
     { ...request, at: new Date(grant.validUntil) },
     { ...request, at: new Date(Number.NaN) },
-  ])
+  ]) {
     expect(policy.permits(denied)).toBe(false)
+  }
 })
 
 test("失効・未公開・候補なしを管理者や設定者の権限で補わない", () => {
@@ -50,7 +53,9 @@ test("失効・未公開・候補なしを管理者や設定者の権限で補�
     { ...input, grants: [] },
   ]) {
     const policy = PreservedRecordDisclosurePolicyEntity.create(denied)
-    if (policy instanceof Error) throw policy
+    if (policy instanceof Error) {
+      throw policy
+    }
     expect(policy.permits(request)).toBe(false)
     expect(policy.permits({ ...request, accountId: input.actorAccountId })).toBe(false)
   }
@@ -68,7 +73,9 @@ test("矛盾する期間・重複設定を拒否し、作成後の入力変更�
   ).toBeInstanceOf(Error)
   const mutableGrant = { ...grant, actions: ["read"], purposes: ["records-review"] }
   const policy = PreservedRecordDisclosurePolicyEntity.create({ ...input, grants: [mutableGrant] })
-  if (policy instanceof Error) throw policy
+  if (policy instanceof Error) {
+    throw policy
+  }
   mutableGrant.actions.push("export")
   mutableGrant.purposes.push("other-purpose")
   expect(policy.permits({ ...request, action: "export" })).toBe(false)

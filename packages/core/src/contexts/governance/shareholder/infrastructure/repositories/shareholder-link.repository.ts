@@ -36,8 +36,10 @@ export class ShareholderLinkRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -54,6 +56,7 @@ export class ShareholderLinkRepository {
       evidence_note: link.evidenceNote,
       reason: link.reason,
     }
+
     return this.c.var.revisions.save(storage, { command, key, references })
   }
 }

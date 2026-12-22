@@ -198,48 +198,88 @@ export class RecordHealthRecord {
   }
 
   async execute(props: Props) {
-    if (!this.deps.decidedByHuman) return new ForbiddenError("health_human_handler_required")
-    if (!this.deps.scopes.has(healthRecordRules.HEALTH_RECORD_SCOPES[props.type]))
+    if (!this.deps.decidedByHuman) {
+      return new ForbiddenError("health_human_handler_required")
+    }
+
+    if (!this.deps.scopes.has(healthRecordRules.HEALTH_RECORD_SCOPES[props.type])) {
       return new NotFoundError("health_record_not_found")
+    }
+
     const replay = await this.deps.recordsRepository.load(props.id, props.key, this.deps.access)
-    if (replay instanceof ApplicationError) return replay
-    if (replay)
+
+    if (replay instanceof ApplicationError) {
+      return replay
+    }
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
     const state = await this.deps.recordsRepository.readState(props.id, this.deps.access)
-    if (state instanceof ApplicationError) return state
-    if (props.expected_revision > 0 && !state) return new NotFoundError("health_record_not_found")
-    if ((state?.revision ?? 0) !== props.expected_revision)
+
+    if (state instanceof ApplicationError) {
+      return state
+    }
+
+    if (props.expected_revision > 0 && !state) {
+      return new NotFoundError("health_record_not_found")
+    }
+
+    if ((state?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("catalog_write_conflict")
+    }
+
     const roundId = props.type === "stress_check_result" ? props.round_id : null
+
     const roundExists =
       roundId === null
         ? true
         : await this.deps.recordsRepository.hasOpenRound(roundId, this.deps.access)
+
     const record = HealthRecordEntity.change(state, omitKeys(props, ["key"]), {
       today: this.deps.today,
       decidedByHuman: this.deps.decidedByHuman,
       roundExists,
     })
-    if (record instanceof ApplicationError) return record
+
+    if (record instanceof ApplicationError) {
+      return record
+    }
+
     const references: WriteEffect[] = [
       this.deps.recordsRepository.requireRevision(props.id, state?.revision ?? 0),
     ]
-    if (roundId !== null) references.push(this.deps.recordsRepository.requireOpenRound(roundId))
+
+    if (roundId !== null) {
+      references.push(this.deps.recordsRepository.requireOpenRound(roundId))
+    }
+
     if (props.type !== "stress_check_round") {
       const employee = await this.deps.checkEmployee(props.employee_id)
-      if (employee instanceof ApplicationError) return employee
+
+      if (employee instanceof ApplicationError) {
+        return employee
+      }
+
       references.push(...employee)
     }
+
     if (props.type === "interview" && props.working_time) {
       const workingTime = await this.deps.checkWorkingTime(
         props.employee_id,
         props.working_time.record_ids,
       )
-      if (workingTime instanceof ApplicationError) return workingTime
+
+      if (workingTime instanceof ApplicationError) {
+        return workingTime
+      }
+
       references.push(...workingTime)
     }
+
     return this.deps.recordsRepository.save(record, props.key, references, this.deps.access)
   }
 }

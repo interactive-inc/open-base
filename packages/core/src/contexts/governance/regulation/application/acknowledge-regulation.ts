@@ -31,27 +31,43 @@ export class AcknowledgeRegulation {
     const loaded = await this.deps.acknowledgmentsRepository.load({ ...target, key: props.key })
     const replay = loaded.replay
     const existing = loaded.existing
-    if (replay)
+
+    if (replay) {
       return replay.regulation_id === props.regulationId &&
         replay.revision === revision &&
         replay.employee_id === props.employeeId
         ? replay
         : new ConflictError("idempotency_key_reused")
-    if (existing) return existing
+    }
+
+    if (existing) {
+      return existing
+    }
+
     const version = (await this.deps.regulationsRepository.find(props.regulationId, revision))
       .target
+
     const events = await this.deps.eventsRepository.list(props.regulationId)
+
     const noticed = events.some(
       (event) =>
         event.kind === "notified" &&
         event.revision === revision &&
         regulationEventRules.isStandingEvent(event, events),
     )
-    if (version?.status !== "established" || !noticed)
+
+    if (version?.status !== "established" || !noticed) {
       return new NotFoundError("regulation_not_found")
+    }
+
     const saved = await this.deps.acknowledgmentsRepository.save(target, props.key)
-    if (!(saved instanceof ApplicationError)) return saved
+
+    if (!(saved instanceof ApplicationError)) {
+      return saved
+    }
+
     const again = await this.deps.acknowledgmentsRepository.load({ ...target, key: props.key })
+
     return again.replay ?? again.existing ?? saved
   }
 }

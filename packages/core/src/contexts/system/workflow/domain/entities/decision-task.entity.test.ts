@@ -29,7 +29,9 @@ function taskInput(overrides: Readonly<Record<string, unknown>> = {}) {
 function requireTask(input: unknown): DecisionTaskEntity {
   const task = DecisionTaskEntity.create(input)
   expect(task).toBeInstanceOf(DecisionTaskEntity)
-  if (task instanceof Error) throw task
+  if (task instanceof Error) {
+    throw task
+  }
 
   return task
 }
@@ -55,7 +57,9 @@ function requireAttestation(props: {
     decidedAt: OPENED_AT,
   })
   expect(attestation).toBeInstanceOf(HumanAttestationEntity)
-  if (attestation instanceof Error) throw attestation
+  if (attestation instanceof Error) {
+    throw attestation
+  }
 
   return attestation
 }

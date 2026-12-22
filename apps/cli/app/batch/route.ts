@@ -8,7 +8,9 @@ export const help = `base batch — バッチ状況を表示`
 export default factory.createHandlers(
   zValidator("json", z.object({ help: z.string().optional() })),
   async (c) => {
-    if (c.req.valid("json").help) return c.text(help)
+    if (c.req.valid("json").help) {
+      return c.text(help)
+    }
 
     const client = await createClient()
 

@@ -38,8 +38,9 @@ async function createDatabase(): Promise<D1Database> {
     ["corrected-void", "corrected", "2026-09-01", 100, '{"replacementKind":"hire"}'],
     ["corrected-transfer", "corrected", "2026-09-01", 100, '{"replacementKind":"transfer"}'],
   ]
-  for (const [id, kind, eventOn, recordedAt, summary] of rows)
+  for (const [id, kind, eventOn, recordedAt, summary] of rows) {
     await insert.bind(id, kind, eventOn, recordedAt, `fingerprint:${id}`, summary).run()
+  }
   return database
 }
 
@@ -52,7 +53,9 @@ describe("発効済みの入社・再入社・退職の発令の取得", () => {
       ...window,
       afterSequence: 0,
     })
-    if (actions instanceof Error) throw actions
+    if (actions instanceof Error) {
+      throw actions
+    }
 
     expect(actions.map((action) => action.actionId)).toEqual([
       "hire-due",
@@ -71,14 +74,18 @@ describe("発効済みの入社・再入社・退職の発令の取得", () => {
       limit: 2,
       afterSequence: 0,
     })
-    if (first instanceof Error) throw first
+    if (first instanceof Error) {
+      throw first
+    }
     const second = await listDueEmploymentLifecycleActions({
       database,
       ...window,
       limit: 2,
       afterSequence: first.at(-1)?.sequence ?? 0,
     })
-    if (second instanceof Error) throw second
+    if (second instanceof Error) {
+      throw second
+    }
 
     expect([...first, ...second].map((action) => action.actionId)).toEqual([
       "hire-due",
@@ -96,7 +103,7 @@ describe("発効済みの入社・再入社・退職の発令の取得", () => {
       { limit: 101 },
       { afterSequence: -1 },
       { observedOn: "2026/09/10" },
-    ])
+    ]) {
       expect(
         await listDueEmploymentLifecycleActions({
           database,
@@ -105,5 +112,6 @@ describe("発効済みの入社・再入社・退職の発令の取得", () => {
           ...invalid,
         }),
       ).toBeInstanceOf(Error)
+    }
   })
 })

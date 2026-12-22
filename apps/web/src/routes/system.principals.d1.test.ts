@@ -24,11 +24,15 @@ describe("System Principal HTTP", () => {
     const fixture = await SystemSessionTestContext.create()
     await seedRoot(fixture)
     const accessToken = await issueRootAccessToken(fixture)
-    if (accessToken instanceof Error) throw accessToken
+    if (accessToken instanceof Error) {
+      throw accessToken
+    }
     const rawStepUp = "1".repeat(64)
     const stepUpHash = await new SystemPrincipalSecretService().hashRawSecret(rawStepUp)
     expect(stepUpHash).not.toBeInstanceOf(Error)
-    if (stepUpHash instanceof Error) return
+    if (stepUpHash instanceof Error) {
+      return
+    }
     await fixture.database
       .prepare(`INSERT INTO system_step_up_grants
            (id, account_id, token_hash, method, issued_at, expires_at, last_used_at, revoked_at)
@@ -76,7 +80,9 @@ describe("System Principal HTTP", () => {
     expect(createdPrincipal.status).toBe(201)
     const principalBody = await createdPrincipal.json()
     expect("principal" in principalBody).toBe(true)
-    if (!("principal" in principalBody)) return
+    if (!("principal" in principalBody)) {
+      return
+    }
 
     const createdCredential = await client.system.principals[":principalId"][
       "machine-credentials"
@@ -88,7 +94,9 @@ describe("System Principal HTTP", () => {
     expect(createdCredential.status).toBe(201)
     const credentialBody = await createdCredential.json()
     expect("credential" in credentialBody && "secret" in credentialBody).toBe(true)
-    if (!("credential" in credentialBody) || !("secret" in credentialBody)) return
+    if (!("credential" in credentialBody) || !("secret" in credentialBody)) {
+      return
+    }
     expect(
       await fixture.database
         .prepare("SELECT secret_hash FROM system_machine_credentials WHERE id = ?1")
@@ -172,8 +180,12 @@ describe("System Principal HTTP", () => {
     )
     const operator = await createCredentialClient(fixture, operatorAccountId)
     const root = await createCredentialClient(fixture, rootAccountId)
-    if (operator instanceof Error) throw operator
-    if (root instanceof Error) throw root
+    if (operator instanceof Error) {
+      throw operator
+    }
+    if (root instanceof Error) {
+      throw root
+    }
     // 403はhandlerが例外で返すためclientの型に現れない。状態コードは数値で比べる。
     const issue = async (
       { client, rawStepUp }: CredentialClient,
@@ -243,10 +255,14 @@ async function createCredentialClient(
   accountId: typeof rootAccountId,
 ): Promise<CredentialClient | Error> {
   const accessToken = await issueAccessToken(fixture, accountId)
-  if (accessToken instanceof Error) return accessToken
+  if (accessToken instanceof Error) {
+    return accessToken
+  }
   const rawStepUp = crypto.randomUUID().replaceAll("-", "").repeat(2)
   const stepUpHash = await new SystemPrincipalSecretService().hashRawSecret(rawStepUp)
-  if (stepUpHash instanceof Error) return stepUpHash
+  if (stepUpHash instanceof Error) {
+    return stepUpHash
+  }
   await fixture.database
     .prepare(`INSERT INTO system_step_up_grants
          (id, account_id, token_hash, method, issued_at, expires_at, last_used_at, revoked_at)
@@ -308,7 +324,9 @@ async function issueAccessToken(
     jwtSecret,
     sessionTtlMilliseconds: 604_800_000,
   })
-  if (applications instanceof Error) return applications
+  if (applications instanceof Error) {
+    return applications
+  }
   const result = await applications.issue.execute({
     accountId,
     tokenVersion: 0,

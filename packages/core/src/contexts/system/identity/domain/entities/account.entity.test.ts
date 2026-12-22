@@ -21,7 +21,9 @@ function accountProps(overrides: Readonly<Record<string, unknown>> = {}) {
 function requireAccount(input: unknown): AccountEntity {
   const account = AccountEntity.create(input)
   expect(account).toBeInstanceOf(AccountEntity)
-  if (account instanceof Error) throw account
+  if (account instanceof Error) {
+    throw account
+  }
   return account
 }
 
@@ -44,7 +46,9 @@ describe("AccountEntity", () => {
     const active = requireAccount(accountProps())
     const suspended = active.suspend(CHANGED_AT)
     expect(suspended).toBeInstanceOf(AccountEntity)
-    if (suspended instanceof Error) throw suspended
+    if (suspended instanceof Error) {
+      throw suspended
+    }
 
     expect(suspended).toMatchObject({ status: "suspended", tokenVersion: 4 })
     expect(active).toMatchObject({ status: "active", tokenVersion: 3 })
@@ -55,7 +59,9 @@ describe("AccountEntity", () => {
     const account = requireAccount(accountProps())
     const invalidated = account.invalidateSessions(CHANGED_AT)
     expect(invalidated).toBeInstanceOf(AccountEntity)
-    if (invalidated instanceof Error) throw invalidated
+    if (invalidated instanceof Error) {
+      throw invalidated
+    }
 
     expect(invalidated).toMatchObject({ status: "active", tokenVersion: 4 })
     expect(invalidated.updatedAt).toEqual(CHANGED_AT)
@@ -87,11 +93,17 @@ describe("AccountEntity", () => {
   test("lock・管理停止・復旧はいずれも既存Sessionを失効する", () => {
     const active = requireAccount(accountProps())
     const locked = active.lock(CHANGED_AT)
-    if (locked instanceof Error) throw locked
+    if (locked instanceof Error) {
+      throw locked
+    }
     const suspended = locked.suspend(new Date(CHANGED_AT.getTime() + 1))
-    if (suspended instanceof Error) throw suspended
+    if (suspended instanceof Error) {
+      throw suspended
+    }
     const resumed = suspended.activate(new Date(CHANGED_AT.getTime() + 2))
-    if (resumed instanceof Error) throw resumed
+    if (resumed instanceof Error) {
+      throw resumed
+    }
 
     expect(locked).toMatchObject({ status: "locked", tokenVersion: 4 })
     expect(suspended).toMatchObject({ status: "suspended", tokenVersion: 5 })

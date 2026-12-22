@@ -37,7 +37,9 @@ function initial() {
     effectiveTo: null,
     attributes,
   })
-  if (value instanceof Error) throw value
+  if (value instanceof Error) {
+    throw value
+  }
   return value
 }
 function changes(
@@ -64,7 +66,9 @@ describe("期間訂正から公開雇用の追記を作る", () => {
       employment: { ...employment, endsOn: "2026-08-17" },
       statuses: [{ ...status, endsOn: "2026-08-17" }],
     })
-    if (result instanceof Error) throw result
+    if (result instanceof Error) {
+      throw result
+    }
     expect(result.resources[0]?.revision).toBe(3)
     expect(
       CompanyEmploymentResourceTimelineValue.create([...history, ...result.resources]),
@@ -93,7 +97,9 @@ describe("期間訂正から公開雇用の追記を作る", () => {
         { ...status, periodId: "status:return", startsOn: "2026-09-01" },
       ],
     })
-    if (result instanceof Error) throw result
+    if (result instanceof Error) {
+      throw result
+    }
     expect(result.resources.map((resource) => resource.revision)).toEqual([2, 3, 4])
     expect(
       CompanyEmploymentResourceTimelineValue.create([initial(), ...result.resources]),
@@ -111,7 +117,9 @@ describe("期間訂正から公開雇用の追記を作る", () => {
       employment: { ...employment, startsOn: "2026-02-01" },
       statuses: [{ ...status, startsOn: "2026-02-01" }],
     })
-    if (result instanceof Error) throw result
+    if (result instanceof Error) {
+      throw result
+    }
     expect(
       CompanyEmploymentResourceTimelineValue.create([initial(), ...result.resources]),
     ).toMatchObject({
@@ -142,7 +150,9 @@ describe("期間訂正から公開雇用の追記を作る", () => {
         },
       ],
     })
-    if (result instanceof Error) throw result
+    if (result instanceof Error) {
+      throw result
+    }
     const timeline = CompanyEmploymentResourceTimelineValue.create([
       ...history,
       ...result.resources,
@@ -174,7 +184,9 @@ describe("期間訂正から公開雇用の追記を作る", () => {
         { ...status, periodId: "status:leave", startsOn: "2026-07-01", status: "leave" },
       ],
     })
-    if (result instanceof Error) throw result
+    if (result instanceof Error) {
+      throw result
+    }
     expect(result.resources.map((resource) => resource.effectiveFrom.toString())).toEqual([
       "2025-12-01",
       "2026-01-01",
@@ -220,7 +232,9 @@ describe("期間訂正から公開雇用の追記を作る", () => {
         { ...status, periodId: "status:leave", startsOn: "2026-07-01", status: "leave" },
       ],
     })
-    if (result instanceof Error) throw result
+    if (result instanceof Error) {
+      throw result
+    }
     expect(
       result.resources.map((resource) => [resource.state, resource.effectiveFrom.toString()]),
     ).toEqual([
@@ -244,7 +258,9 @@ describe("期間訂正から公開雇用の追記を作る", () => {
   })
   test("期間取消は古い発効境界も取り消す", () => {
     const result = changes({ employment: { ...employment, isVoid: true }, statuses: [] })
-    if (result instanceof Error) throw result
+    if (result instanceof Error) {
+      throw result
+    }
     expect(
       CompanyEmploymentResourceTimelineValue.create([initial(), ...result.resources]),
     ).toMatchObject({ periods: [] })

@@ -8,26 +8,35 @@ import { provisionRetentionRules } from "@open-base/core/compliance/privacy/lib/
 
 /** 形の規則。法の記録の作り方と記録事項に合わない組み合わせを拒む。 */
 function shapeFailure(next: PrivacyProvisionChange, today: string): ApplicationError | null {
-  if (next.first_provided_on > next.last_provided_on)
+  if (next.first_provided_on > next.last_provided_on) {
     return new ConflictError("privacy_provision_dates_invalid")
-  if (next.recording_method === "each" && next.first_provided_on !== next.last_provided_on)
+  }
+  if (next.recording_method === "each" && next.first_provided_on !== next.last_provided_on) {
     return new ConflictError("privacy_provision_dates_invalid")
-  if (next.last_provided_on > today) return new ConflictError("privacy_provision_in_future")
+  }
+  if (next.last_provided_on > today) {
+    return new ConflictError("privacy_provision_in_future")
+  }
   // 契約書で代えられるのは本人の同意による提供（施行規則19条3項、23条3項）で、一括の記録はオプトアウトに使えない
   // （19条2項ただし書、23条2項ただし書）。
   const contract = next.recording_method === "contract"
-  if (contract !== (next.contract_reference !== null))
+  if (contract !== (next.contract_reference !== null)) {
     return new ConflictError("privacy_provision_method_invalid")
-  if (contract && next.legal_basis !== "consent")
+  }
+  if (contract && next.legal_basis !== "consent") {
     return new ConflictError("privacy_provision_method_invalid")
-  if (next.recording_method === "bulk" && next.legal_basis === "opt_out")
+  }
+  if (next.recording_method === "bulk" && next.legal_basis === "opt_out") {
     return new ConflictError("privacy_provision_method_invalid")
+  }
   // 受領では提供者の取得の経緯を確かめ（法30条1項2号）、オプトアウトによる受領では届出の公表を確かめる。
   const received = next.direction === "received"
-  if (received !== (next.acquisition !== null))
+  if (received !== (next.acquisition !== null)) {
     return new ConflictError("privacy_provision_acquisition_invalid")
-  if ((received && next.legal_basis === "opt_out") !== (next.opt_out_published !== null))
+  }
+  if ((received && next.legal_basis === "opt_out") !== (next.opt_out_published !== null)) {
     return new ConflictError("privacy_provision_acquisition_invalid")
+  }
   return null
 }
 type PrivacyProvisionCounterparty =
@@ -114,12 +123,21 @@ export class PrivacyProvisionEntity {
     today: string,
   ): PrivacyProvisionEntity | ApplicationError {
     const next = new PrivacyProvisionValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("privacy_provision_revision_conflict")
-    if (previous && (previous.id !== next.id || previous.direction !== next.direction))
+    }
+
+    if (previous && (previous.id !== next.id || previous.direction !== next.direction)) {
       return new ConflictError("privacy_provision_direction_fixed")
+    }
+
     const failure = shapeFailure(next, today)
-    if (failure) return failure
+
+    if (failure) {
+      return failure
+    }
+
     return new PrivacyProvisionEntity({
       id: next.id,
       baseRevision: next.expected_revision,

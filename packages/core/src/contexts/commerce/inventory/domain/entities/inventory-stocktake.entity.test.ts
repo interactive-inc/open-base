@@ -49,7 +49,9 @@ test("数えている途中の版は調整を作らず、確定の版は帳簿�
   const ledger = ledgerOf({ items: [item, other], locations: [main], movements: [receipt] })
   const counting = InventoryStocktakeEntity.change(null, draft, ledger)
   expect(counting).toBeInstanceOf(InventoryStocktakeEntity)
-  if (!(counting instanceof ApplicationError)) expect(counting.adjustment).toBeNull()
+  if (!(counting instanceof ApplicationError)) {
+    expect(counting.adjustment).toBeNull()
+  }
 
   const withDraft = ledgerOf({
     items: [item, other],
@@ -59,7 +61,9 @@ test("数えている途中の版は調整を作らず、確定の版は帳簿�
   })
   const fixedRevision = fix(draft)
   const fixed = InventoryStocktakeEntity.change(draft, fixedRevision, withDraft)
-  if (fixed instanceof ApplicationError) throw fixed
+  if (fixed instanceof ApplicationError) {
+    throw fixed
+  }
   expect(InventoryMovementRepository.revisionOf(fixed.adjustment!)).toMatchObject({
     id: fixedRevision.adjustment_id,
     kind: "adjustment",
@@ -78,7 +82,9 @@ test("数えている途中の版は調整を作らず、確定の版は帳簿�
     })),
   }
   const balanced = InventoryStocktakeEntity.change(draft, fix(matching), withDraft)
-  if (balanced instanceof ApplicationError) throw balanced
+  if (balanced instanceof ApplicationError) {
+    throw balanced
+  }
   expect(balanced.adjustment).toBeNull()
 })
 
@@ -95,7 +101,9 @@ test("確定の後の訂正は確定の版で、そのときの帳簿の数と�
       movements: [receipt],
     }),
   )
-  if (firstAdjustment instanceof ApplicationError || !firstAdjustment.adjustment) throw new Error()
+  if (firstAdjustment instanceof ApplicationError || !firstAdjustment.adjustment) {
+    throw new Error()
+  }
   const ledger = ledgerOf({
     items: [item, other],
     locations: [main],
@@ -110,7 +118,9 @@ test("確定の後の訂正は確定の版で、そのときの帳簿の数と�
     reason: "Recount",
   }
   const corrected = InventoryStocktakeEntity.change(first, correction, ledger)
-  if (corrected instanceof ApplicationError) throw corrected
+  if (corrected instanceof ApplicationError) {
+    throw corrected
+  }
   expect(InventoryMovementRepository.revisionOf(corrected.adjustment!)).toMatchObject({
     stocktake: { id: draft.id, revision: 3 },
     lines: [{ item_id: item.id, quantity: 1 }],

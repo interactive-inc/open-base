@@ -82,52 +82,79 @@ export class RecordClientProject {
       props.kind === "project"
         ? { ...omitKeys(props, ["key"]), offering_id: props.offering_id ?? null }
         : omitKeys(props, ["key"])
+
     if (
       command.kind === "project" &&
       command.expected_revision === 0 &&
       command.allocation &&
       this.deps.checks.usesExternalReferences
-    )
+    ) {
       return new ConflictError("project_allocation_local_only")
+    }
+
     const replay = await this.deps.clientProjectRepository.replay(props.key, command)
-    if (replay) return replay
+
+    if (replay) {
+      return replay
+    }
+
     const previous = await this.deps.clientProjectRepository.load(command)
-    if (previous instanceof ApplicationError) return previous
+
+    if (previous instanceof ApplicationError) {
+      return previous
+    }
+
     const prior = previous
     const references: WriteEffect[] = []
     const sources: { customer?: ReferenceSource; offering?: ReferenceSource } = {}
+
     if (command.kind === "project") {
       const before = prior?.kind === "project" ? prior : null
+
       if (before?.customerId !== command.customer_id) {
         const customer = await this.deps.checks.requireReference("customer", command.customer_id)
+
         references.push(customer.guard)
         sources.customer = customer.source
       }
+
       if (command.offering_id && before?.offeringId !== command.offering_id) {
         const offering = await this.deps.checks.requireReference("offering", command.offering_id)
+
         references.push(offering.guard)
         sources.offering = offering.source
       }
-      if (command.objective && !sameJson(before?.objective, command.objective))
+
+      if (command.objective && !sameJson(before?.objective, command.objective)) {
         references.push(await this.deps.checks.requireObjective(command.objective))
+      }
     }
+
     const entity = ClientProjectEntity.change(previous, command, sources)
-    if (entity instanceof ApplicationError) return entity
+
+    if (entity instanceof ApplicationError) {
+      return entity
+    }
+
     if (command.kind === "project" && command.allocation && !previous) {
       const order_id = command.allocation.order_id
       const line_number = command.allocation.line_number
       const check = await this.deps.checks.readAllocation(order_id, line_number)
+
       if (
         !check ||
         check.customerId !== command.customer_id ||
         check.offeringId !== command.offering_id
-      )
+      ) {
         return new ConflictError("order_reference_invalid")
+      }
+
       references.push(
         check.guard,
         this.deps.clientProjectRepository.requireCapacity(command.allocation, check.quantity),
       )
     }
+
     return this.deps.clientProjectRepository.save(entity, props.key, references)
   }
 }

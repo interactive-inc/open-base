@@ -7,7 +7,9 @@ describe("SystemAuditPageBoundaryValue", () => {
   test("書き出した文字列を読み戻すと同じ発生時刻とIDになる", () => {
     for (const occurredAtEpochMilliseconds of [1_767_225_600_000, 0, -1]) {
       const boundary = SystemAuditPageBoundaryValue.from({ occurredAtEpochMilliseconds, eventId })
-      if (boundary instanceof Error) throw boundary
+      if (boundary instanceof Error) {
+        throw boundary
+      }
 
       const parsed = SystemAuditPageBoundaryValue.parse(boundary.toString())
 
@@ -27,8 +29,9 @@ describe("SystemAuditPageBoundaryValue", () => {
       "1.0190a001-0000-0000-8000-000000000001",
       `99999999999999999.${eventId}`,
       `1 .${eventId}`,
-    ])
+    ]) {
       expect(SystemAuditPageBoundaryValue.parse(text)).toBeInstanceOf(Error)
+    }
     expect(
       SystemAuditPageBoundaryValue.from({ occurredAtEpochMilliseconds: 0.5, eventId }),
     ).toBeInstanceOf(Error)

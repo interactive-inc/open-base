@@ -53,22 +53,28 @@ export class StoreEncryptedAttachmentAdapter {
       command.ownerAccountId.trim().length === 0 ||
       command.contentType.trim().length === 0 ||
       !Number.isSafeInteger(command.now.getTime())
-    )
+    ) {
       return new Error("invalid encrypted attachment storage command")
+    }
+
     const notConfigured = attachmentScanPolicy.parseNotConfigured(
       options.env.ATTACHMENT_SCAN_NOT_CONFIGURED,
     )
 
-    if (notConfigured instanceof Error)
+    if (notConfigured instanceof Error) {
       return new SystemAttachmentError(
         "unavailable",
         "attachment_scan_setting_invalid",
         "添付の検査の設定が不正です",
         { cause: notConfigured },
       )
+    }
+
     const registry = AttachmentKekRegistry.fromEnv(options.env.ATTACHMENT_KEKS)
 
-    if (registry instanceof Error) return registry
+    if (registry instanceof Error) {
+      return registry
+    }
 
     const encrypted = await encryptAttachment(command.content, registry.current())
 
@@ -93,7 +99,9 @@ export class StoreEncryptedAttachmentAdapter {
       createdAt: command.now,
     })
 
-    if (reserved instanceof Error) return reserved
+    if (reserved instanceof Error) {
+      return reserved
+    }
 
     const stored = await new AttachmentObjectAdapter(this.c).put(
       options,
@@ -101,14 +109,19 @@ export class StoreEncryptedAttachmentAdapter {
       encrypted.ciphertext,
     )
 
-    if (stored instanceof Error) return stored
+    if (stored instanceof Error) {
+      return stored
+    }
 
     const pending = await repository.markPending(id)
 
-    if (pending instanceof Error) return pending
+    if (pending instanceof Error) {
+      return pending
+    }
 
     const scans = new AttachmentScanAdapter(this.c)
     const reservedScan = await scans.find(id)
+
     const scan =
       reservedScan instanceof Error || reservedScan === null
         ? null

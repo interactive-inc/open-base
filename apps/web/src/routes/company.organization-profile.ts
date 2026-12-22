@@ -22,27 +22,41 @@ import { companyFactory } from "@/lib/company/request-environment/factory"
 // @authorization permission - Company readと一つのorganization scopeで表示時点の情報を読む
 export const GET = companyFactory.createHandlers(async (context) => {
   const actor = context.var.companyActor
-  if (actor === undefined) throw new CompanyAuthenticationRequiredError()
-  if (!actor.hasCapability("company:read")) throw new CompanyReadForbiddenError()
-  if (actor.organizationIds.length !== 1 || actor.organizationIds[0] === "*")
+  if (actor === undefined) {
+    throw new CompanyAuthenticationRequiredError()
+  }
+  if (!actor.hasCapability("company:read")) {
+    throw new CompanyReadForbiddenError()
+  }
+  if (actor.organizationIds.length !== 1 || actor.organizationIds[0] === "*") {
     throw new CompanyOrganizationAmbiguousError()
+  }
   const database = context.env.DB
-  if (database === undefined) throw new CompanyDatabaseUnavailableError()
+  if (database === undefined) {
+    throw new CompanyDatabaseUnavailableError()
+  }
   const clock = context.var.companyClock
-  if (clock === undefined)
+  if (clock === undefined) {
     throw new CompanyOrganizationProfileReadFailedError(new Error("Company clock is unavailable"))
+  }
   const effectiveOn = context.var.companyBusinessDate.resolve({
     now: clock().toISOString(),
     timeZone: context.env.COMPANY_TIME_ZONE,
   })
-  if (effectiveOn instanceof Error) throw new CompanyOrganizationProfileReadFailedError(effectiveOn)
+  if (effectiveOn instanceof Error) {
+    throw new CompanyOrganizationProfileReadFailedError(effectiveOn)
+  }
   const d1OrganizationProfileAdapter = new D1OrganizationProfileAdapter({
     env: { ...context.env, DB: database },
     var: context.var,
   })
   const result = await d1OrganizationProfileAdapter.find(actor.organizationIds[0], effectiveOn)
-  if (result instanceof Error) throw new CompanyOrganizationProfileReadFailedError(result)
-  if (result === null) throw new CompanyOrganizationProfileNotConfiguredError()
+  if (result instanceof Error) {
+    throw new CompanyOrganizationProfileReadFailedError(result)
+  }
+  if (result === null) {
+    throw new CompanyOrganizationProfileNotConfiguredError()
+  }
   context.header("etag", `"${result.version.organizationRevision}"`)
   return context.json({
     name: result.name,
@@ -60,7 +74,9 @@ export const PUT = companyFactory.createHandlers(
     "header",
     z.object({ "idempotency-key": z.string().regex(/^\S{1,255}$/) }),
     (validation) => {
-      if (!validation.success) throw new CompanyHeadersInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyHeadersInvalidError(validation.error)
+      }
     },
   ),
   zValidator(
@@ -77,20 +93,27 @@ export const PUT = companyFactory.createHandlers(
       })
       .strict(),
     (validation) => {
-      if (!validation.success) throw new CompanyOrganizationProfileInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyOrganizationProfileInvalidError(validation.error)
+      }
     },
   ),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
+    if (actor === undefined) {
+      throw new CompanyAuthenticationRequiredError()
+    }
     const database = context.env.DB
-    if (database === undefined) throw new CompanyDatabaseUnavailableError()
+    if (database === undefined) {
+      throw new CompanyDatabaseUnavailableError()
+    }
     const c = { env: { ...context.env, DB: database }, var: context.var }
     const clock = context.var.companyClock
-    if (clock === undefined)
+    if (clock === undefined) {
       throw new CompanyOrganizationProfileWriteFailedError(
         new Error("Company clock is unavailable"),
       )
+    }
     const organizationProfileChangeRepository = new OrganizationProfileChangeRepository(c)
     const updateOrganizationProfile = new UpdateOrganizationProfile(c, {
       actor,
@@ -102,7 +125,9 @@ export const PUT = companyFactory.createHandlers(
       ...context.req.valid("json"),
       commandId: context.req.valid("header")["idempotency-key"],
     })
-    if (result instanceof CompanyOperationError) throw toHttpException(result)
+    if (result instanceof CompanyOperationError) {
+      throw toHttpException(result)
+    }
     context.header("etag", `"${result.organizationRevision}"`)
     return context.json(result)
   },

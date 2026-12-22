@@ -29,10 +29,14 @@ export class CheckAffiliationPeriodsService {
     candidate: Affiliation,
     affiliations: readonly Affiliation[],
   ): ConflictError | null {
-    if (candidate.status === "voided") return null
+    if (candidate.status === "voided") {
+      return null
+    }
+
     const others = affiliations.filter(
       (other) => other.id !== candidate.id && other.status === "active",
     )
+
     const overlaps = others.some(
       (other) =>
         other.person_id === candidate.person_id &&
@@ -42,18 +46,26 @@ export class CheckAffiliationPeriodsService {
           CheckAffiliationPeriodsService.halfOpen(candidate),
         ),
     )
-    if (overlaps) return new ConflictError("affiliation_overlap")
+
+    if (overlaps) {
+      return new ConflictError("affiliation_overlap")
+    }
+
     const ending = candidate.ending
+
     if (ending?.type === "transferred") {
       const next = others.find((other) => other.id === ending.next_id)
+
       if (
         !next ||
         next.person_id !== candidate.person_id ||
         next.organization_id !== candidate.organization_id ||
         next.starts_on !== candidate.ends_on
-      )
+      ) {
         return new ConflictError("affiliation_transfer_target_invalid")
+      }
     }
+
     return null
   }
 

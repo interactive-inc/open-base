@@ -34,8 +34,9 @@ export async function startDeviceLogin(baseUrl: string): Promise<DeviceAuthoriza
     body: JSON.stringify({ client_id: BASE_CLI_CLIENT_ID }),
     signal: AbortSignal.timeout(15_000),
   })
-  if (!response.ok)
+  if (!response.ok) {
     throw new ApiError(response.status, `ERR ${response.status} ${await response.text()}`)
+  }
   const code = zDeviceCode.parse(await response.json())
   const verificationUrl = new URL(code.verification_uri_complete ?? code.verification_uri, baseUrl)
   if (code.verification_uri_complete === undefined) {
@@ -73,16 +74,24 @@ export async function waitForDeviceLogin(
       signal: AbortSignal.timeout(15_000),
     })
     const body: unknown = await response.json().catch(() => ({}))
-    if (response.ok) return z.object({ access_token: z.string().min(1) }).parse(body).access_token
+    if (response.ok) {
+      return z.object({ access_token: z.string().min(1) }).parse(body).access_token
+    }
     const error = z.object({ error: z.string() }).safeParse(body)
     const code = error.success ? error.data.error : ""
-    if (code === "authorization_pending") continue
+    if (code === "authorization_pending") {
+      continue
+    }
     if (code === "slow_down") {
       interval += 5_000
       continue
     }
-    if (code === "access_denied") throw new ApiError(response.status, "ログインは拒否されました")
-    if (code === "expired_token") break
+    if (code === "access_denied") {
+      throw new ApiError(response.status, "ログインは拒否されました")
+    }
+    if (code === "expired_token") {
+      break
+    }
     throw new ApiError(response.status, `ERR ${response.status} ${JSON.stringify(body)}`)
   }
   throw new ApiError(400, "ログインの期限が切れました。もう一度 base login を実行してください")

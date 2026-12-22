@@ -66,6 +66,7 @@ export class SystemPasskeyEnrollmentAdapter {
     }>,
   ): Promise<PreparedSystemPasskeyEnrollment | Error> {
     const lifetime = input.lifetimeMilliseconds ?? 72 * 60 * 60 * 1_000
+
     if (
       !Number.isSafeInteger(input.now.getTime()) ||
       !Number.isSafeInteger(lifetime) ||
@@ -73,19 +74,31 @@ export class SystemPasskeyEnrollmentAdapter {
     ) {
       return new Error("passkey enrollment time is invalid")
     }
+
     const secrets = new SystemPrincipalSecretService()
     const token = secrets.generateRawSecret()
-    if (token instanceof Error) return token
+
+    if (token instanceof Error) {
+      return token
+    }
+
     const tokenHash = await secrets.hashRawSecret(token)
-    if (tokenHash instanceof Error) return tokenHash
+
+    if (tokenHash instanceof Error) {
+      return tokenHash
+    }
+
     const expiresAt = new Date(input.now.getTime() + lifetime)
+
     const metadata = StableSystemAuditJsonValue.create({
       reason: input.reason,
       expires_at: expiresAt.toISOString(),
     })
+
     if (metadata === null || metadata instanceof Error) {
       return metadata ?? new Error("passkey enrollment audit is empty")
     }
+
     const event = createAuditEvent(this.c.var.uuid(), {
       actorAccountId: input.issuedByAccountId,
       action: SYSTEM_AUDIT_ACTIONS.authPasskeyEnrollmentIssued,
@@ -99,7 +112,10 @@ export class SystemPasskeyEnrollmentAdapter {
       metadataJson: metadata.toString(),
       occurredAt: input.now,
     })
-    if (event instanceof Error) return event
+
+    if (event instanceof Error) {
+      return event
+    }
 
     const statements = [
       ...this.prepareIssue({
@@ -114,6 +130,7 @@ export class SystemPasskeyEnrollmentAdapter {
       }),
       ...new OpenAuditWriter(this.c).prepareAppend(event),
     ]
+
     return Object.freeze({ token, expiresAt, statements })
   }
 
@@ -121,6 +138,7 @@ export class SystemPasskeyEnrollmentAdapter {
   prepareIssue(issue: SystemPasskeyEnrollmentIssue): ReadonlyArray<D1PreparedStatement> {
     const database = this.c.env.DB
     const createdAt = issue.createdAt.getTime()
+
     return [
       toD1Statement(
         database,
@@ -154,6 +172,7 @@ export class SystemPasskeyEnrollmentAdapter {
            AND identity.revoked_at IS NULL
          LIMIT 1`,
       ).first<TargetRow>()
+
       return row === null ? null : toTarget(row)
     } catch (caught) {
       return caught instanceof Error
@@ -168,6 +187,7 @@ export class SystemPasskeyEnrollmentAdapter {
     now: Date,
   ): Promise<SystemPasskeyEnrollmentTarget | null | Error> {
     const at = now.getTime()
+
     try {
       const row = await toD1Statement(
         this.c.env.DB,
@@ -186,6 +206,7 @@ export class SystemPasskeyEnrollmentAdapter {
            AND enrollment.created_at <= ${at} AND enrollment.expires_at > ${at}
          LIMIT 1`,
       ).first<TargetRow>()
+
       return row === null ? null : toTarget(row)
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("failed to read passkey enrollment")
@@ -203,6 +224,7 @@ export class SystemPasskeyEnrollmentAdapter {
   ): Promise<"consumed" | null | Error> {
     const database = this.c.env.DB
     const consumedAt = now.getTime()
+
     const statements = [
       toD1Statement(
         database,
@@ -235,15 +257,22 @@ export class SystemPasskeyEnrollmentAdapter {
       ),
       ...auditStatements,
     ]
+
     try {
       const results = await database.batch(statements)
+
       if (results.length !== statements.length || results.some((result) => !result.success)) {
         return new Error("passkey enrollment batch did not succeed")
       }
+
       return "consumed"
     } catch (caught) {
       const stillUsable = await this.findUsable(tokenHash, now)
-      if (stillUsable === null) return null
+
+      if (stillUsable === null) {
+        return null
+      }
+
       return caught instanceof Error ? caught : new Error("failed to consume passkey enrollment")
     }
   }

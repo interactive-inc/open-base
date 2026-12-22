@@ -44,7 +44,9 @@ describe("GET /system/cli-authorizations", () => {
 
     expect(response.status).toBe(302)
     const location = response.headers.get("Location")
-    if (location === null) throw new Error("missing Location header")
+    if (location === null) {
+      throw new Error("missing Location header")
+    }
     const url = new URL(location)
     expect(`${url.origin}${url.pathname}`).toBe("https://identity-provider.example/login")
     expect(url.searchParams.get("callback")).toBe(

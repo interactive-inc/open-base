@@ -120,7 +120,9 @@ export function publicationStatements(
   publications: ReadonlyArray<SystemNotificationPublication>,
 ): ReadonlyArray<D1PreparedStatement> | Error {
   const payload = toPayload(publications)
-  if (payload instanceof Error) return payload
+  if (payload instanceof Error) {
+    return payload
+  }
   // 最後の検査は同じJSONを何度も読むため、値を一度だけ束縛してinputから参照する。
   const requestedMessages = sql`(SELECT messages FROM input)`
   const requestedDeliveries = sql`(SELECT deliveries FROM input)`

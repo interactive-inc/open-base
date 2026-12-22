@@ -20,33 +20,55 @@ export class AuthorizeEmployeeManagement {
 
   async execute(props: Props) {
     const now = this.c.var.now().toISOString()
+
     const asOf = new ResolveCompanyBusinessDateService().resolve({
       now,
       timeZone: this.c.env.COMPANY_TIME_ZONE,
     })
-    if (asOf instanceof Error) return asOf
-    if (props.actorEmployeeId === props.subjectEmployeeId) return null
+
+    if (asOf instanceof Error) {
+      return asOf
+    }
+
+    if (props.actorEmployeeId === props.subjectEmployeeId) {
+      return null
+    }
 
     const guard = await new CompanyAuthoritySnapshotGuard(this.c).execute({
       accountIds: [props.accountId],
       employeeCodes: [],
     })
-    if (guard instanceof Error) return guard
+
+    if (guard instanceof Error) {
+      return guard
+    }
 
     const context = { ...this.c, var: { ...this.c.var, now: () => new Date(now) } }
     const directory = new OpenCompanyEmployeeDirectory(context)
     const actors = await directory.findForAccountIds([props.accountId], asOf)
-    if (actors instanceof Error) return actors
+
+    if (actors instanceof Error) {
+      return actors
+    }
+
     const actor = actors[0]?.employee
-    if (actor?.id !== props.actorEmployeeId || actor.employment?.status !== "ACTIVE") return null
+
+    if (actor?.id !== props.actorEmployeeId || actor.employment?.status !== "ACTIVE") {
+      return null
+    }
 
     const subject = await directory.findById(props.subjectEmployeeId, asOf)
-    if (subject instanceof Error) return subject
+
+    if (subject instanceof Error) {
+      return subject
+    }
+
     if (
       subject === null ||
       (subject.employment?.status !== "ACTIVE" && subject.employment?.status !== "ON_LEAVE")
-    )
+    ) {
       return null
+    }
 
     const authority = await new ResolveCanonicalOrganizationAuthorityAdapter(
       context,
@@ -57,11 +79,18 @@ export class AuthorizeEmployeeManagement {
       targetDepartmentCode: null,
       asOf,
     })
-    if (authority instanceof Error) return authority
+
+    if (authority instanceof Error) {
+      return authority
+    }
+
     const candidate = authority.candidates.find(
       (entry) => entry.employeeId === actor.id && entry.accountId === props.accountId,
     )
-    if (candidate === undefined) return null
+
+    if (candidate === undefined) {
+      return null
+    }
 
     return { guard, snapshot: authority.snapshot, qualification: candidate.qualification }
   }

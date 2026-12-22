@@ -45,7 +45,9 @@ test("記録を許可した機械の権限ガードを返す", async () => {
     authentication,
     permission: "routine:record",
   })
-  if (result instanceof ApplicationError) throw result
+  if (result instanceof ApplicationError) {
+    throw result
+  }
   expect(result.guards).toEqual([guard])
   expect(result.machine).toBe(true)
 })

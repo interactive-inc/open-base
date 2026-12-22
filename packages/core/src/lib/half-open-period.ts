@@ -15,6 +15,7 @@ export class HalfOpenPeriod {
   static haveOverlap(periods: ReadonlyArray<Props>): boolean {
     return periods.some((left, index) => {
       const period = new HalfOpenPeriod(left)
+
       return periods.slice(index + 1).some((right) => period.overlaps(right))
     })
   }
@@ -42,14 +43,24 @@ export class HalfOpenPeriod {
 
   /** 隣接する期間をつなぎ、この期間の途中に空白がないことを確認する。空の期間は覆われない。 */
   isCoveredBy(periods: ReadonlyArray<Props>): boolean {
-    if (this.endsOn !== null && this.endsOn <= this.startsOn) return false
+    if (this.endsOn !== null && this.endsOn <= this.startsOn) {
+      return false
+    }
+
     const coveredUntil = periods
       .toSorted((left, right) => left.startsOn.localeCompare(right.startsOn))
       .reduce<string | null>((covered, period) => {
-        if (covered === null || period.startsOn > covered) return covered
-        if (period.endsOn === null) return null
+        if (covered === null || period.startsOn > covered) {
+          return covered
+        }
+
+        if (period.endsOn === null) {
+          return null
+        }
+
         return period.endsOn > covered ? period.endsOn : covered
       }, this.startsOn)
+
     return coveredUntil === null || (this.endsOn !== null && coveredUntil >= this.endsOn)
   }
 }

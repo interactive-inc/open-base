@@ -36,13 +36,17 @@ describe("初期状態の雇用区分", () => {
   test("有効な初期雇用には区分を要求し、その区分で契約を作る", () => {
     expect(project("active", null)).toMatchObject({ code: "personnel_action_invalid_transition" })
     const projected = project("active", "PART_TIME")
-    if (projected instanceof Error) throw projected
+    if (projected instanceof Error) {
+      throw projected
+    }
     expect(projected.newEmploymentType).toBe("PART_TIME")
     expect(projected.schedule.employments).toHaveLength(1)
   })
   test("既に退職した初期状態では区分を捏造せず、契約を作らない", () => {
     const projected = project("retired", null)
-    if (projected instanceof Error) throw projected
+    if (projected instanceof Error) {
+      throw projected
+    }
     expect(projected.newEmploymentType).toBeNull()
     expect(projected.schedule.employments).toHaveLength(0)
     expect(projected.mutations).toHaveLength(0)
@@ -100,7 +104,9 @@ function fixture() {
   })
   const manager = schedules[0]
   const worker = schedules[1]
-  if (manager === undefined || worker === undefined) throw new Error("schedule missing")
+  if (manager === undefined || worker === undefined) {
+    throw new Error("schedule missing")
+  }
   const departments: OrganizationUnitPeriod[] = [
     {
       periodId: restoreOpaqueWorkforceId("period", "period:company"),
@@ -156,7 +162,9 @@ describe("未接続の所属に記録した上長の退職", () => {
     ).toBeUndefined()
     const projected = new ProjectPersonnelActionService().project(context.props)
     expect(projected).not.toBeInstanceOf(Error)
-    if (projected instanceof Error) throw projected
+    if (projected instanceof Error) {
+      throw projected
+    }
     const mutations = projected.mutations.filter((mutation) => mutation.periodType === "assignment")
     expect(mutations.map((mutation) => mutation.after)).toMatchObject([
       {
@@ -216,7 +224,9 @@ describe("未接続の所属に記録した上長の退職", () => {
       schedule: manager,
       organizationSchedules: schedules,
     })
-    if (projected instanceof Error) throw projected
+    if (projected instanceof Error) {
+      throw projected
+    }
     expect(
       projected.mutations
         .filter((mutation) => mutation.periodType === "assignment")
@@ -246,7 +256,9 @@ describe("未接続の所属に記録した上長の退職", () => {
       ...context.props,
       organizationSchedules: [context.manager, worker],
     })
-    if (projected instanceof Error) throw projected
+    if (projected instanceof Error) {
+      throw projected
+    }
     expect(projected.mutations.filter((mutation) => mutation.periodType === "assignment")).toEqual(
       [],
     )
@@ -268,7 +280,9 @@ describe("未接続の所属に記録した上長の退職", () => {
       ...context.props,
       organizationSchedules: [context.manager, worker],
     })
-    if (projected instanceof Error) throw projected
+    if (projected instanceof Error) {
+      throw projected
+    }
     expect(
       projected.mutations
         .filter((mutation) => mutation.periodType === "assignment")
@@ -321,7 +335,9 @@ describe("未接続の所属に記録した上長の退職", () => {
       organizationSchedules: [context.manager, worker, manager],
       employees: [...context.props.employees, { id: managerId, code: "FUTURE" }],
     })
-    if (projected instanceof Error) throw projected
+    if (projected instanceof Error) {
+      throw projected
+    }
     const assignments = projected.mutations.filter(
       (mutation) => mutation.periodType === "assignment",
     )

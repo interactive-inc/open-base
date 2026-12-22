@@ -53,6 +53,7 @@ export class ContactChangeValue {
 
   constructor(props: Props) {
     const value = ContactChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.owner = value.owner
@@ -62,7 +63,11 @@ export class ContactChangeValue {
     this.valid_until = value.valid_until
     this.marketing_email = value.marketing_email
     this.status = value.status
-    if (value.reason !== undefined) this.reason = value.reason
+
+    if (value.reason !== undefined) {
+      this.reason = value.reason
+    }
+
     Object.freeze(this)
   }
 

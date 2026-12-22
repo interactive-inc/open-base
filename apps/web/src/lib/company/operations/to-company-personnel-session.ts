@@ -6,7 +6,9 @@ import { zAccountId } from "@open-base/core/system/identity/lib/authentication/a
 export function toCompanyPersonnelSession(
   actor: CompanyActorValue,
 ): CompanyPersonnelSession | null {
-  if (actor.employeeId === null) return null
+  if (actor.employeeId === null) {
+    return null
+  }
   return {
     accountId: zAccountId.parse(actor.accountId),
     employeeId: actor.employeeId,

@@ -91,7 +91,9 @@ test("休職、復職、退職、再入社が雇用の台帳へ書く行を固�
   }
   for (const [name, input] of steps) {
     const applied = await f.personnel(input, `characterization:${name}`)
-    if (applied instanceof Error) throw applied
+    if (applied instanceof Error) {
+      throw applied
+    }
     snapshots[name] = await readRevisions(f.database, employeeId)
   }
 
@@ -165,20 +167,25 @@ test("人事発令の採番で書かれた期間を持つ従業員でも、有�
           "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'company_employee_status_period_versions'",
         )
         .all<{ sql: string }>()
-      for (const guard of guards.results) await execSql(f.database, `DROP TRIGGER "${guard.name}"`)
+      for (const guard of guards.results) {
+        await execSql(f.database, `DROP TRIGGER "${guard.name}"`)
+      }
       await f.database
         .prepare(
           "UPDATE company_employee_status_period_versions SET period_id = 'past-action:status:1' WHERE employee_id = ?1",
         )
         .bind(f.creator.employeeId)
         .run()
-      for (const definition of definitions.results)
+      for (const definition of definitions.results) {
         await execSql(f.database, definition.sql.replaceAll("\n", " "))
+      }
     }
     const views: unknown[] = []
     for (const [name, input] of steps) {
       const applied = await f.personnel(input, `transition:${name}`)
-      if (applied instanceof Error) throw applied
+      if (applied instanceof Error) {
+        throw applied
+      }
       views.push(await effectivePeriods(f.database, f.creator.employeeId))
     }
     return views

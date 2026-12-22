@@ -29,11 +29,13 @@ export class TaxRateResolver {
   }
 
   private static qualifies(rule: TaxTransitionalRule, claim: NonNullable<TaxLine["transitional"]>) {
-    if (claim.type === "subscription")
+    if (claim.type === "subscription") {
       return (
         claim.concluded_on < rule.subscription.concluded_before &&
         claim.received_on < rule.subscription.received_before
       )
+    }
+
     return (
       claim.presented_on < rule.mail_order.presented_before &&
       claim.applied_on < rule.mail_order.applied_before
@@ -46,19 +48,29 @@ export class TaxRateResolver {
    */
   static resolveTaxRate(line: TaxLine): ResolvedTaxRate | UnprocessableError {
     const version = TaxRateResolver.selectTaxRateVersion(line.taxed_on)
-    if (!version) return new UnprocessableError("tax_rule_unavailable")
+
+    if (!version) {
+      return new UnprocessableError("tax_rule_unavailable")
+    }
+
     const category = line.category
     const transitional = line.transitional
+
     if (transitional) {
       const rule = version.transitional
-      if (!rule || rule.category !== category || !TaxRateResolver.qualifies(rule, transitional))
+
+      if (!rule || rule.category !== category || !TaxRateResolver.qualifies(rule, transitional)) {
         return new UnprocessableError("tax_transitional_not_applicable")
+      }
+
       return { version: version.id, category, rate: rule.rate, transitional: transitional.type }
     }
+
     const rate =
       category === "standard" || category === "reduced_food" || category === "reduced_newspaper"
         ? version.rates[category]
         : null
+
     return { version: version.id, category, rate, transitional: null }
   }
 }

@@ -70,26 +70,38 @@ export class ObjectiveIndicatorEntity {
     input: ObjectiveIndicatorCommand,
   ): ObjectiveIndicatorEntity | ApplicationError {
     const next = new ObjectiveIndicatorValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("objective_indicator_revision_conflict")
-    if (previous?.status === "retired") return new ConflictError("objective_indicator_retired")
+    }
+
+    if (previous?.status === "retired") {
+      return new ConflictError("objective_indicator_retired")
+    }
+
     if (!previous) {
-      if (next.action !== "define")
+      if (next.action !== "define") {
         return new ConflictError("invalid_objective_indicator_transition")
+      }
     } else {
       if (
         previous.id !== next.id ||
         previous.objective_id !== next.objective_id ||
         next.action === "define"
-      )
+      ) {
         return new ConflictError("invalid_objective_indicator_transition")
+      }
+
       if (next.action === "retire") {
         const kept = omitKeys(next, ["action", "reason", "expected_revision"])
         const before = omitKeys(previous, ["action", "reason", "expected_revision", "status"])
-        if (JSON.stringify(kept) !== JSON.stringify(before))
+
+        if (JSON.stringify(kept) !== JSON.stringify(before)) {
           return new ConflictError("invalid_objective_indicator_transition")
+        }
       }
     }
+
     return new ObjectiveIndicatorEntity({
       id: next.id,
       baseRevision: next.expected_revision,

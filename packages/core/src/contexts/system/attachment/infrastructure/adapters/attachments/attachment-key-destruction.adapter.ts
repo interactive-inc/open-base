@@ -32,12 +32,16 @@ export class AttachmentKeyDestructionAdapter implements AttachmentKeyDestruction
     scope: AttachmentErasureScope,
     at: Date,
   ): Promise<AttachmentErasureTargets | Error> {
-    if (!Number.isSafeInteger(at.getTime())) return new Error("erasure time is invalid")
+    if (!Number.isSafeInteger(at.getTime())) {
+      return new Error("erasure time is invalid")
+    }
+
     try {
       const target =
         scope.kind === "attachment"
           ? sql`attachment.id = ${scope.attachmentId}`
           : sql`attachment.owner_account_id = ${scope.accountId}`
+
       const rows = await toD1Statement(
         this.c.env.DB,
         sql`SELECT attachment.id AS id,
@@ -48,7 +52,11 @@ export class AttachmentKeyDestructionAdapter implements AttachmentKeyDestruction
          ORDER BY attachment.id
          LIMIT 1001`,
       ).all<TargetRow>()
-      if (rows.results.length > 1000) return new Error("too many attachments for one erasure")
+
+      if (rows.results.length > 1000) {
+        return new Error("too many attachments for one erasure")
+      }
+
       return {
         erasable: rows.results
           .filter((row) => row.erased === 0 && row.preserved === 0)
@@ -67,9 +75,12 @@ export class AttachmentKeyDestructionAdapter implements AttachmentKeyDestruction
   prepareDestroy(
     input: Readonly<{ attachmentIds: ReadonlyArray<string>; erasedAt: Date }>,
   ): ReadonlyArray<D1PreparedStatement> | Error {
-    if (input.attachmentIds.length === 0 || !Number.isSafeInteger(input.erasedAt.getTime()))
+    if (input.attachmentIds.length === 0 || !Number.isSafeInteger(input.erasedAt.getTime())) {
       return new Error("attachment key destruction input is invalid")
+    }
+
     const ids = JSON.stringify(input.attachmentIds)
+
     return [
       toD1Statement(
         this.c.env.DB,
@@ -106,6 +117,7 @@ export class AttachmentKeyDestructionAdapter implements AttachmentKeyDestruction
         this.c.env.DB,
         sql`SELECT CASE WHEN EXISTS (${openErasure(JSON.stringify(attachmentIds))}) THEN 1 ELSE 0 END AS found`,
       ).first<number>("found")
+
       return row === 1
     } catch (cause) {
       return new Error("failed to inspect open attachment erasures", { cause })

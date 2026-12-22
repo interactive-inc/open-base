@@ -16,7 +16,9 @@ test("処理中の要求はworkerdが落ちると待ち続けずに失敗する"
   const database = await local.database("in-flight")
   expect(await database.prepare("SELECT 1 AS one").first<number>("one")).toBe(1)
   const pid = runningWorkerdPids().at(-1)
-  if (pid === undefined) throw new Error("workerd is not running")
+  if (pid === undefined) {
+    throw new Error("workerd is not running")
+  }
 
   // 数秒かかる問い合わせを送り、応答の前にworkerdを止める。
   const pending = database

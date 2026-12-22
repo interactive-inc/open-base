@@ -18,6 +18,8 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
   }
   const systemDeliveryRepository = new SystemDeliveryRepository(context)
   const deadLetters = await systemDeliveryRepository.findDeadLetters()
-  if (deadLetters instanceof Error) throw new SystemDeliveryUnavailableError(deadLetters)
+  if (deadLetters instanceof Error) {
+    throw new SystemDeliveryUnavailableError(deadLetters)
+  }
   return context.json({ dead_letters: deadLetters }, 200)
 })

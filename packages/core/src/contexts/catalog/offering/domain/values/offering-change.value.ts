@@ -38,6 +38,7 @@ export class OfferingChangeValue {
 
   constructor(props: Props) {
     const change = offeringChange.parse(props)
+
     this.id = change.id
     this.expected_revision = change.expected_revision
     this.name = change.name
@@ -48,11 +49,16 @@ export class OfferingChangeValue {
     this.available_through = change.available_through
     this.plans = change.plans
     this.reason = change.reason
+
     for (const plan of this.plans ?? []) {
-      for (const price of plan.prices) Object.freeze(price)
+      for (const price of plan.prices) {
+        Object.freeze(price)
+      }
+
       Object.freeze(plan.prices)
       Object.freeze(plan)
     }
+
     Object.freeze(this.plans)
     Object.freeze(this)
   }

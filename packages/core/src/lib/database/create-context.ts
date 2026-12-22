@@ -4,7 +4,9 @@ import type { SystemD1Context } from "@open-base/core/lib/database/system-d1-con
 import { drizzle } from "drizzle-orm/d1"
 
 function hasExecutionContext(source: SystemD1Context): source is Context {
-  if (!("var" in source)) return false
+  if (!("var" in source)) {
+    return false
+  }
   const variables = source.var
   return (
     typeof variables === "object" &&
@@ -28,7 +30,9 @@ export function createContext(
   now: () => Date = () => new Date(),
 ): Context {
   const request = "env" in source ? source : { env: { DB: source } }
-  if (hasExecutionContext(request)) return request
+  if (hasExecutionContext(request)) {
+    return request
+  }
   const db = request.env.DB
   return {
     env: request.env,

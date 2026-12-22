@@ -32,16 +32,25 @@ export class CheckEntryCorrectionService {
    */
   checkEntryCorrection(entry: Entry, target: JournalCorrectionTarget | null): ConflictError | null {
     const corrects = entry.corrects
-    if (corrects === null) return null
+
+    if (corrects === null) {
+      return null
+    }
+
     const original = target?.snapshot
-    if (!original || original.id === entry.id || original.status !== "posted")
+
+    if (!original || original.id === entry.id || original.status !== "posted") {
       return new ConflictError("journal_correction_invalid")
-    if (corrects.kind === "reversal")
+    }
+
+    if (corrects.kind === "reversal") {
       return original.corrects?.kind !== "reversal" &&
         !target.reversed &&
         CheckEntryCorrectionService.mirrors(original, entry)
         ? null
         : new ConflictError("journal_correction_invalid")
+    }
+
     return entry.change.type === "posted" && !target.reversed
       ? new ConflictError("journal_replacement_unreversed")
       : null

@@ -39,7 +39,9 @@ test("Account 停止・role 変更・禁止権限の追加後は同じ batch の
       resourceType: "example:facility",
       forbiddenPermissionKeys: ["system:admin"],
     })
-    if (statement instanceof Error) throw statement
+    if (statement instanceof Error) {
+      throw statement
+    }
     return statement
   }
   const value = () =>

@@ -56,7 +56,9 @@ async function run(env: Env, error: Error, send = async () => new Response("{}")
     context as unknown as ExecutionContext,
   )
   await response.text()
-  while (pending.length > 0) await Promise.all(pending.splice(0))
+  while (pending.length > 0) {
+    await Promise.all(pending.splice(0))
+  }
   return { response, sent }
 }
 

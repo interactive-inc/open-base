@@ -154,20 +154,27 @@ export class CompanyAuditRecordValue {
     code: string,
   ): Output {
     let parsed: ReturnType<typeof schema.safeParse>
+
     try {
       parsed = schema.safeParse(value)
     } catch (error) {
       throw new CompanyValidationError(message, code, { cause: error })
     }
+
     if (!parsed.success) {
       throw new CompanyValidationError(message, code, { cause: parsed.error })
     }
+
     return parsed.data
   }
 
   private static serializeOptionalProjection(value: AuditJsonValue | undefined): string | null {
-    if (value === undefined) return null
+    if (value === undefined) {
+      return null
+    }
+
     const serialized = CanonicalSystemJsonValue.create(value)
+
     if (serialized instanceof Error) {
       throw new CompanyValidationError(
         "audit JSON contains an unsupported value",
@@ -177,12 +184,14 @@ export class CompanyAuditRecordValue {
         },
       )
     }
+
     if (new TextEncoder().encode(serialized.toString()).byteLength > 65_536) {
       throw new CompanyPayloadTooLargeError(
         "audit JSON exceeds the 64 KiB limit",
         "audit_payload_too_large",
       )
     }
+
     return serialized.toString()
   }
 
@@ -198,19 +207,23 @@ export class CompanyAuditRecordValue {
       "audit event input is invalid",
       "audit_invalid_event",
     )
+
     const auditContext = CompanyAuditRecordValue.parseManagedValue(
       CompanyAuditRecordValue.auditRequestContextSchema,
       context,
       "audit request context is invalid",
       "audit_invalid_context",
     )
+
     const eventTime = CompanyAuditRecordValue.parseManagedValue(
       CompanyAuditRecordValue.eventTimeSchema,
       eventInput.now,
       "audit event time is invalid",
       "audit_invalid_timestamp",
     )
+
     const timestamp = Date.prototype.getTime.call(eventTime)
+
     if (!Number.isFinite(timestamp)) {
       throw new CompanyValidationError("audit event time is invalid", "audit_invalid_timestamp")
     }
@@ -228,6 +241,7 @@ export class CompanyAuditRecordValue {
       metadataJson: CompanyAuditRecordValue.serializeOptionalProjection(input.metadata),
       occurredAt: eventTime,
     })
+
     if (event instanceof Error) {
       throw new CompanyValidationError("audit event input is invalid", "audit_invalid_event", {
         cause: event,

@@ -22,6 +22,7 @@ export class ShareClassValue {
 
   constructor(props: Props) {
     const value = ShareClassValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.name = value.name

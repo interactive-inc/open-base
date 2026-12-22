@@ -57,7 +57,9 @@ describe("System Identity HTTP", () => {
       sessionTtlMilliseconds: 604_800_000,
     })
     expect(applications).not.toBeInstanceOf(Error)
-    if (applications instanceof Error) return
+    if (applications instanceof Error) {
+      return
+    }
     const issuance = requireIssuedSystemSession(
       await applications.issue.execute({
         accountId: rootAccountId,
@@ -109,7 +111,9 @@ describe("System Identity HTTP", () => {
     expect(external.status).toBe(201)
     const externalBody = await external.json()
     expect("id" in externalBody).toBe(true)
-    if (!("id" in externalBody)) return
+    if (!("id" in externalBody)) {
+      return
+    }
 
     const password = await client.system.accounts[":accountId"].identities.$post({
       header: { "x-system-step-up": stepUpToken },
@@ -123,7 +127,9 @@ describe("System Identity HTTP", () => {
     expect(password.status).toBe(201)
     const passwordBody = await password.json()
     expect("id" in passwordBody).toBe(true)
-    if (!("id" in passwordBody)) return
+    if (!("id" in passwordBody)) {
+      return
+    }
     expect(
       await fixture.database
         .prepare("SELECT count(*) AS total FROM system_password_credentials")
@@ -154,7 +160,9 @@ describe("System Identity HTTP", () => {
     expect(listed.status).toBe(200)
     const listedBody = await listed.json()
     expect("total" in listedBody).toBe(true)
-    if (!("total" in listedBody)) return
+    if (!("total" in listedBody)) {
+      return
+    }
     expect(listedBody.total).toBe(2)
 
     const detailed = await client.system.accounts[":accountId"].identities[":identityId"].$get({

@@ -49,7 +49,9 @@ export default function authOptions({
       disableSignUp: true,
       password: {
         hash: (password) => {
-          if (pepper === null) throw new Error("password authentication is not configured")
+          if (pepper === null) {
+            throw new Error("password authentication is not configured")
+          }
           return hashPassword(password, pepper)
         },
         verify: ({ hash, password }) =>
@@ -70,7 +72,9 @@ export default function authOptions({
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
-        if (!isEnabledAuthPath(ctx.path, signInMethod)) throw APIError.from("NOT_FOUND", disabled)
+        if (!isEnabledAuthPath(ctx.path, signInMethod)) {
+          throw APIError.from("NOT_FOUND", disabled)
+        }
         if (requiresCurrentSession(ctx.path)) {
           const state = await getSessionFromCtx(ctx)
           if (state !== null) {
@@ -84,21 +88,23 @@ export default function authOptions({
                     state.session.userId,
                     signInMethod,
                   )
-            if (version instanceof Error)
+            if (version instanceof Error) {
               throw APIError.from("SERVICE_UNAVAILABLE", {
                 code: "AUTH_UNAVAILABLE",
                 message: "authentication unavailable",
               })
+            }
             if (
               version === null ||
               version !== state.session.accountTokenVersion ||
               (state.session.authenticationMethod !== "device" &&
                 state.session.authenticationMethod !== signInMethod)
-            )
+            ) {
               throw APIError.from("UNAUTHORIZED", {
                 code: "SESSION_REVOKED",
                 message: "sign in again",
               })
+            }
             if (
               ctx.path.startsWith("/passkey/") &&
               ctx.path !== "/passkey/list-user-passkeys" &&
@@ -109,11 +115,12 @@ export default function authOptions({
           }
         }
         if (ctx.path === "/sign-in/email") {
-          if (pepper === null)
+          if (pepper === null) {
             throw APIError.from("SERVICE_UNAVAILABLE", {
               code: "AUTH_UNAVAILABLE",
               message: "authentication unavailable",
             })
+          }
           const body: unknown = ctx.body
           if (
             typeof body === "object" &&
@@ -128,7 +135,9 @@ export default function authOptions({
           }
         }
         // CLIとMCPへの権限の受け渡しは、直前にサインインした本人だけが承認できる。
-        if (ctx.path !== "/device/approve") return
+        if (ctx.path !== "/device/approve") {
+          return
+        }
         const state = await getSessionFromCtx(ctx)
         if (state === null || !isFreshSignInSession(state.session, new Date())) {
           throw APIError.from("FORBIDDEN", freshSignInRequired)
@@ -146,8 +155,12 @@ export default function authOptions({
         create: {
           before: async (session, context) => {
             const method = readAuthSessionMethod(context?.path)
-            if (method === null || signInMethod === null) return false
-            if (method !== "device" && method !== signInMethod) return false
+            if (method === null || signInMethod === null) {
+              return false
+            }
+            if (method !== "device" && method !== signInMethod) {
+              return false
+            }
             const { readSystemAccountTokenVersion } =
               await import("@/lib/system/operations/read-system-account-token-version")
             // デバイス認証のセッションは、承認した本人がこの配備の方式でサインインできるかで照合する。
@@ -156,7 +169,9 @@ export default function authOptions({
               session.userId,
               signInMethod,
             )
-            if (tokenVersion === null || tokenVersion instanceof Error) return false
+            if (tokenVersion === null || tokenVersion instanceof Error) {
+              return false
+            }
             if (method === "password") {
               const body: unknown = context?.body
               if (
@@ -167,8 +182,9 @@ export default function authOptions({
                 typeof body.email !== "string" ||
                 !("password" in body) ||
                 typeof body.password !== "string"
-              )
+              ) {
                 return false
+              }
               const accounts = await passwordAccounts(database())
               const credential = await accounts.execute({ email: body.email })
               // 最初の照合中に資格情報が変わっても、古いパスワードへ新しい版のセッションを渡さない。
@@ -177,8 +193,9 @@ export default function authOptions({
                 credential instanceof Error ||
                 credential.accountId !== session.userId ||
                 !(await verifyPassword(body.password, credential.passwordHash, pepper))
-              )
+              ) {
                 return false
+              }
             }
             return {
               data: { ...session, accountTokenVersion: tokenVersion, authenticationMethod: method },
@@ -201,8 +218,9 @@ export default function authOptions({
         authenticatorSelection: { residentKey: "required", userVerification: "required" },
         authentication: {
           afterVerification: async ({ verification }) => {
-            if (!verification.authenticationInfo.userVerified)
+            if (!verification.authenticationInfo.userVerified) {
               throw APIError.from("UNAUTHORIZED", userVerificationRequired)
+            }
           },
         },
         registration: {
@@ -215,24 +233,31 @@ export default function authOptions({
               { env: { DB: database() } },
               { token: context ?? "", now: new Date() },
             )
-            if (enrollment instanceof Error)
+            if (enrollment instanceof Error) {
               throw APIError.from("INTERNAL_SERVER_ERROR", unavailable)
-            if (enrollment === null) throw APIError.from("BAD_REQUEST", invalidEnrollment)
+            }
+            if (enrollment === null) {
+              throw APIError.from("BAD_REQUEST", invalidEnrollment)
+            }
             return { id: enrollment.accountId, name: enrollment.email }
           },
           afterVerification: async ({ ctx, user, context, verification }) => {
-            if (!verification.registrationInfo?.userVerified)
+            if (!verification.registrationInfo?.userVerified) {
               throw APIError.from("BAD_REQUEST", userVerificationRequired)
+            }
             // サインイン済みの本人が追加するパスキーは、招待なしで登録できる。
-            if (context === null || context === undefined) return { userId: user.id }
+            if (context === null || context === undefined) {
+              return { userId: user.id }
+            }
             const { completeSystemPasskeyEnrollment } =
               await import("@/lib/system/operations/complete-system-passkey-enrollment")
             const enrollment = await completeSystemPasskeyEnrollment(
               { env: { DB: database() } },
               { token: context, now: new Date() },
             )
-            if (enrollment instanceof Error)
+            if (enrollment instanceof Error) {
               throw APIError.from("INTERNAL_SERVER_ERROR", unavailable)
+            }
             if (enrollment === null || enrollment.accountId !== user.id) {
               throw APIError.from("BAD_REQUEST", invalidEnrollment)
             }

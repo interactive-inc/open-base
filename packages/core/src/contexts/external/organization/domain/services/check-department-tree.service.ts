@@ -31,41 +31,68 @@ export class CheckDepartmentTreeService {
     departments: readonly Department[],
   ): ConflictError | null {
     const byId = new Map(departments.map((department) => [department.id, department]))
+
     for (const department of departments) {
-      if (department.organization_id !== organizationId)
+      if (department.organization_id !== organizationId) {
         return new ConflictError("department_parent_outside_organization")
+      }
+
       for (const period of department.periods) {
-        if (period.parent_id === null) continue
+        if (period.parent_id === null) {
+          continue
+        }
+
         const parent = byId.get(period.parent_id)
-        if (!parent) return new ConflictError("department_parent_outside_organization")
+
+        if (!parent) {
+          return new ConflictError("department_parent_outside_organization")
+        }
+
         if (
           !CheckDepartmentTreeService.halfOpen(period).isCoveredBy(
             parent.periods.map(CheckDepartmentTreeService.halfOpen),
           )
-        )
+        ) {
           return new ConflictError("department_parent_period_uncovered")
+        }
       }
+
       const ending = department.ending
+
       if (ending?.type === "merged") {
         const target = byId.get(ending.into_id)
         const endedOn = department.periods.at(-1)?.ends_on ?? null
-        if (!target || target.id === department.id || endedOn === null)
+
+        if (!target || target.id === department.id || endedOn === null) {
           return new ConflictError("department_merge_target_invalid")
-        if (this.departmentPeriodOn(target, endedOn) === null)
+        }
+
+        if (this.departmentPeriodOn(target, endedOn) === null) {
           return new ConflictError("department_merge_target_invalid")
+        }
       }
     }
+
     const dates = new Set(
       departments.flatMap((department) => department.periods.map((p) => p.starts_on)),
     )
+
     for (const date of dates) {
       const parents = new Map<string, string>()
+
       for (const department of departments) {
         const parent = this.departmentPeriodOn(department, date)?.parent_id
-        if (parent) parents.set(department.id, parent)
+
+        if (parent) {
+          parents.set(department.id, parent)
+        }
       }
-      if (parentMapHasCycle(parents)) return new ConflictError("department_cycle")
+
+      if (parentMapHasCycle(parents)) {
+        return new ConflictError("department_cycle")
+      }
     }
+
     return null
   }
 
@@ -73,6 +100,7 @@ export class CheckDepartmentTreeService {
   departmentChartOn(departments: readonly Department[], date: string) {
     return departments.flatMap((department) => {
       const period = this.departmentPeriodOn(department, date)
+
       return period
         ? [
             {

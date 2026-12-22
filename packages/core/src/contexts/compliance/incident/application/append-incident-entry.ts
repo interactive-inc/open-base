@@ -40,23 +40,38 @@ export class AppendIncidentEntry {
     const loaded = await this.deps.entriesRepository.load(props.id, props.key)
     const replay = loaded.replay
     const existing = loaded.existing
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key", "now"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
-    if (existing) return new ConflictError("incident_entry_exists")
+    }
+
+    if (existing) {
+      return new ConflictError("incident_entry_exists")
+    }
+
     const state = await this.deps.incidentsRepository.readState(props.incident_id)
-    if (!state) return new NotFoundError("incident_not_found")
+
+    if (!state) {
+      return new NotFoundError("incident_not_found")
+    }
+
     const correction =
       props.corrects_id === null
         ? { corrected: null, alreadyCorrected: false }
         : await this.deps.entriesRepository.readCorrected(props.corrects_id)
+
     const entry = IncidentEntryEntity.append(omitKeys(props, ["key", "now"]), {
       status: state.incident.status,
       now: props.now,
       ...correction,
     })
-    if (entry instanceof ApplicationError) return entry
+
+    if (entry instanceof ApplicationError) {
+      return entry
+    }
+
     return this.deps.entriesRepository.save(entry, props.key, [
       this.deps.incidentsRepository.requireRevision(props.incident_id, state.revision),
     ])

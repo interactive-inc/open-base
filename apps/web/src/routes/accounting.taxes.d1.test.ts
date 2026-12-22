@@ -64,12 +64,14 @@ test("登録情報は機能と権限を確かめ、自社は一つだけ登録�
     { registrations: [{ number: "T123", effective_on: "2023-10-01", expires_on: null }] },
     { taxable: "exempt" },
     { status: "voided" },
-  ])
+  ]) {
     expect((await call(profiles, { ...self, ...invalid })).status).toBe(400)
+  }
   expect((await call(profiles, { ...self, change: { type: "updated" } })).status).toBe(409)
   const key = crypto.randomUUID()
-  for (let i = 0; i < 2; i++)
+  for (let i = 0; i < 2; i++) {
     expect(await (await call(profiles, self, key)).json()).toEqual({ id: self.id, revision: 1 })
+  }
   expect((await call(profiles, { ...self, name: "Other" }, key)).status).toBe(409)
   expect((await call(profiles, self)).status).toBe(409)
   const second = { ...self, id: crypto.randomUUID() }
@@ -99,10 +101,11 @@ test("取引先の登録情報は取引先の機能と権限、版と名称を�
     { counterparty_revision: 2 },
     { counterparty_name: "Other" },
     { counterparty_id: crypto.randomUUID() },
-  ])
+  ]) {
     expect(
       (await call(profiles, { ...supplier, subject: { ...supplier.subject, ...invalid } })).status,
     ).toBe(409)
+  }
   expect((await call(profiles, { ...supplier, invoice_rounding: "floor" })).status).toBe(400)
   expect((await call(profiles, { ...supplier, confirmation: null })).status).toBe(400)
   expect((await call(profiles, supplier)).status).toBe(200)
@@ -195,8 +198,9 @@ test("変更、訂正、取消を版として足し、取り消した取引先�
   for (const sql of [
     "UPDATE tax_profile_revisions SET recorded_at='x' WHERE record_id=?",
     "DELETE FROM tax_profile_revisions WHERE record_id=?",
-  ])
+  ]) {
     await expect(db.prepare(sql).bind(supplier.id).run()).rejects.toThrow()
+  }
 })
 
 test("税額は自社の端数処理を使い、端数処理が無ければ計算せず、規則の無い日付は断る", async () => {

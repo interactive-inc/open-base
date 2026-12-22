@@ -20,7 +20,9 @@ export async function validateApplicationWorkflowReferences(
       // 承認者の従業員 code は、会社営業日の従業員名簿で解決できるものだけを許可する。
       const employee =
         selector.type === "employee" ? await directory.findByCode(selector.employee_code) : null
-      if (employee instanceof Error) throw employee
+      if (employee instanceof Error) {
+        throw employee
+      }
       if (selector.type === "employee" && employee === null) {
         throw new UnprocessableEntityError(
           `unknown employee in workflow: ${selector.employee_code}`,

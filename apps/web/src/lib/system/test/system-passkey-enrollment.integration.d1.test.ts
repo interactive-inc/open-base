@@ -47,7 +47,9 @@ async function issue(context: { env: { DB: D1Database } }, at: Date, lifetime?: 
     now: at,
     lifetimeMilliseconds: lifetime,
   })
-  if (issued instanceof Error || issued === "no_identity") throw new Error("not issued")
+  if (issued instanceof Error || issued === "no_identity") {
+    throw new Error("not issued")
+  }
   return issued.token
 }
 

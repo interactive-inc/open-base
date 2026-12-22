@@ -9,10 +9,14 @@ export async function verifyPassword(
   pepper: string,
 ): Promise<boolean> {
   const parts = stored.split("$")
-  if (parts.length !== 5 || parts[0] !== "pbkdf2" || parts[1] !== "sha256") return false
+  if (parts.length !== 5 || parts[0] !== "pbkdf2" || parts[1] !== "sha256") {
+    return false
+  }
 
   const iterations = Number.parseInt(parts[2]!, 10)
-  if (!Number.isFinite(iterations) || iterations <= 0 || iterations > MAX_ITERATIONS) return false
+  if (!Number.isFinite(iterations) || iterations <= 0 || iterations > MAX_ITERATIONS) {
+    return false
+  }
 
   const decode = (encoded: string): Uint8Array<ArrayBuffer> | null => {
     try {

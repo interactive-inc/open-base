@@ -71,15 +71,27 @@ export class RecordContact {
     const loaded = await this.deps.contactsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
     const contact = ContactEntity.change(latest, omitKeys(props, ["key"]))
-    if (contact instanceof ApplicationError) return contact
-    if (latest) return this.deps.contactsRepository.save(contact, props.key, [])
-    if (!(await this.deps.isKnownOwner(props.owner)))
+
+    if (contact instanceof ApplicationError) {
+      return contact
+    }
+
+    if (latest) {
+      return this.deps.contactsRepository.save(contact, props.key, [])
+    }
+
+    if (!(await this.deps.isKnownOwner(props.owner))) {
       return new NotFoundError("contact_owner_not_found")
+    }
+
     return this.deps.contactsRepository.save(contact, props.key, [
       this.deps.requireKnownOwner(props.owner),
     ])

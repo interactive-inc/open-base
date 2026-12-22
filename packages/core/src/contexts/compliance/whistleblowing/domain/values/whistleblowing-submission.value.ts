@@ -39,6 +39,7 @@ export class WhistleblowingSubmissionValue {
 
   constructor(props: Props) {
     const value = WhistleblowingSubmissionValue.schema.parse(props)
+
     this.kind = value.kind
     this.identity = value.identity
     this.relationship = value.relationship

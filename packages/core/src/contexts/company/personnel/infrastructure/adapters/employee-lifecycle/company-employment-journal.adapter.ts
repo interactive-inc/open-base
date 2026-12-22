@@ -66,31 +66,49 @@ export class CompanyEmploymentJournalAdapter {
           FROM company_workforce_resource_bindings WHERE resource_type = 'employment' AND employee_id = ${props.action.employeeId}`,
         ),
       ])
-      if (snapshot.length !== 3 || snapshot.some((result) => !result.success))
+
+      if (snapshot.length !== 3 || snapshot.some((result) => !result.success)) {
         return new CompanyUnexpectedError("公開雇用の版を参照できません")
+      }
+
       const employee = bindingRow.nullable().safeParse(snapshot[0]?.results[0] ?? null)
+
       const revision = z
         .object({ revision: z.number().int().nonnegative() })
         .nullable()
         .safeParse(snapshot[1]?.results[0] ?? null)
+
       const employments = z
         .array(bindingRow.extend({ resource_id: z.string() }))
         .safeParse(snapshot[2]?.results)
-      if (!employee.success || !revision.success || !employments.success)
+
+      if (!employee.success || !revision.success || !employments.success) {
         return new CompanyUnexpectedError("公開雇用の所有関係が不正です")
+      }
+
       if (employee.data === null) {
-        if (employments.data.length > 0)
+        if (employments.data.length > 0) {
           return new CompanyUnexpectedError("公開雇用のEmployee対応が欠けています")
+        }
+
         if (props.prospectiveEmployee !== undefined) {
-          if (props.projection.newEmploymentType === null)
+          if (props.projection.newEmploymentType === null) {
             return new CompanyUnexpectedError("新規雇用の区分がありません")
+          }
+
           const period = props.projection.schedule.employments[0]
-          if (period === undefined || props.projection.schedule.employments.length !== 1)
+
+          if (period === undefined || props.projection.schedule.employments.length !== 1) {
             return new CompanyUnexpectedError("新規従業員の雇用期間が不正です")
+          }
+
           // 新しい従業員は公開 resource を先に書き、従業員と雇用の表、期間はその投影として作る。
           const expectedRevision = revision.data?.revision
-          if (expectedRevision === undefined)
+
+          if (expectedRevision === undefined) {
             return new CompanyUnexpectedError("公開Companyの会社版を参照できません")
+          }
+
           const published = await new OpenPublishedInitialWorkforce(this.c).prepare({
             employeeId: props.action.employeeId,
             employmentId: period.employmentId,
@@ -119,17 +137,23 @@ export class CompanyEmploymentJournalAdapter {
             businessDate: props.businessDate,
             lifecycleRevision: props.revisions.employeeRevision + 1,
           })
-          if (published instanceof Error)
+
+          if (published instanceof Error) {
             return new CompanyUnexpectedError("公開Companyの初期記録を準備できません", {
               cause: published,
             })
+          }
+
           const accounts = new OpenCompanyAccountResourceProjection(this.c).prepare(
             published.change,
           )
-          if (accounts instanceof Error)
+
+          if (accounts instanceof Error) {
             return new CompanyUnexpectedError("Accountとの対応を準備できません", {
               cause: accounts,
             })
+          }
+
           return {
             identityStatements: [...published.identityStatements, ...accounts],
             openingEmploymentStatements: published.employmentStatements,
@@ -140,17 +164,21 @@ export class CompanyEmploymentJournalAdapter {
             organizationRevision: published.organizationRevision,
           }
         }
+
         // 接続の完了を記録した会社では、未接続の従業員への発令は旧台帳だけを変える経路になる。
         // 公開履歴と食い違う記録を作らないよう拒否し、記録の前なら保存時にも同じ条件を再検査する。
         const completed = await toD1Statement(
           this.c.env.DB,
           sql`SELECT 1 FROM company_workforce_connection_completions WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID}`,
         ).first()
-        if (completed !== null)
+
+        if (completed !== null) {
           return new CompanyValidationError(
             "公開履歴へ接続していない従業員には発令できません",
             "unconnected_employee",
           )
+        }
+
         return {
           statements: [
             toD1Statement(
@@ -166,6 +194,7 @@ export class CompanyEmploymentJournalAdapter {
           organizationRevision: null,
         }
       }
+
       if (
         revision.data === null ||
         employee.data.organization_id !== COMPANY_DEFAULT_ORGANIZATION_ID ||
@@ -175,14 +204,17 @@ export class CompanyEmploymentJournalAdapter {
             binding.organization_id !== employee.data?.organization_id ||
             binding.lifecycle_revision !== props.revisions.employeeRevision,
         )
-      )
+      ) {
         return new CompanyConflictError(
           "公開雇用と人事発令の版が一致しません",
           "personnel_action_stale",
         )
+      }
+
       const organizationId = employee.data.organization_id
       const resources: ResourceRevisionValue[] = []
       const bindings: D1PreparedStatement[] = []
+
       const statements: D1PreparedStatement[] = [
         toD1Statement(
           this.c.env.DB,
@@ -194,6 +226,7 @@ export class CompanyEmploymentJournalAdapter {
         ),
         abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
       ]
+
       const affected = new Set(
         props.projection.mutations.flatMap((mutation) =>
           mutation.periodType === "employment"
@@ -203,6 +236,7 @@ export class CompanyEmploymentJournalAdapter {
               : [],
         ),
       )
+
       for (const employmentId of affected) {
         const period = [
           ...props.projection.schedule.employments,
@@ -212,32 +246,44 @@ export class CompanyEmploymentJournalAdapter {
         ]
           .filter((candidate) => candidate.employmentId === employmentId)
           .toSorted((left, right) => right.revision - left.revision)[0]
-        if (period === undefined) return new CompanyUnexpectedError("変更後の雇用期間がありません")
+
+        if (period === undefined) {
+          return new CompanyUnexpectedError("変更後の雇用期間がありません")
+        }
+
         const history = await new OpenCompanyEmploymentResourceHistory(this.c).read({
           organizationId,
           id: employmentId,
         })
-        if (history instanceof Error)
+
+        if (history instanceof Error) {
           return new CompanyUnexpectedError("公開雇用の履歴を参照できません", { cause: history })
+        }
+
         const binding = employments.data.find((candidate) => candidate.resource_id === employmentId)
+
         if (
           (binding === undefined && history.length !== 0) ||
           (binding !== undefined && binding.resource_revision !== history.at(-1)?.revision)
-        )
+        ) {
           return new CompanyConflictError(
             "公開雇用の版が更新されています",
             "personnel_action_stale",
           )
+        }
+
         if (
           binding === undefined &&
           props.scheduleBefore.employments.some(
             (previous) => previous.employmentId === employmentId,
           )
-        )
+        ) {
           return new CompanyValidationError(
             "既存雇用と公開履歴の対応がありません",
             "lifecycle_projection_mismatch",
           )
+        }
+
         const changes = CompanyEmploymentJournalChangeValue.create({
           organizationId,
           history,
@@ -252,16 +298,23 @@ export class CompanyEmploymentJournalAdapter {
             status: "ACTIVE",
           },
         })
-        if (changes instanceof Error)
+
+        if (changes instanceof Error) {
           return new CompanyValidationError(
             "人事発令を公開雇用の履歴へ変換できません",
             "lifecycle_projection_mismatch",
             { cause: changes },
           )
+        }
+
         resources.push(...changes.resources)
+
         const resourceRevision = changes.resources.at(-1)?.revision ?? binding?.resource_revision
-        if (resourceRevision === undefined)
+
+        if (resourceRevision === undefined) {
           return new CompanyUnexpectedError("公開雇用の結果revisionがありません")
+        }
+
         bindings.push(
           toD1Statement(
             this.c.env.DB,
@@ -275,8 +328,10 @@ export class CompanyEmploymentJournalAdapter {
             }),
           ),
         )
+
         bindings.push(abortWhenPreviousStatementChangedNoRows(this.c.env.DB))
       }
+
       bindings.push(
         toD1Statement(
           this.c.env.DB,
@@ -287,6 +342,7 @@ export class CompanyEmploymentJournalAdapter {
           }),
         ),
       )
+
       return { statements, bindings, resources, organizationRevision: revision.data.revision }
     } catch (cause) {
       return new CompanyUnexpectedError("公開雇用の履歴を準備できません", { cause })

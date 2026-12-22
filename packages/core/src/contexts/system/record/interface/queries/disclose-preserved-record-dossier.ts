@@ -23,16 +23,28 @@ export class DisclosePreservedRecordDossier {
   }
 
   async execute(props: Props) {
-    if (!z.uuid().safeParse(props.recordId).success) return new Error("invalid record identifier")
+    if (!z.uuid().safeParse(props.recordId).success) {
+      return new Error("invalid record identifier")
+    }
+
     const prepared = await this.persistence.prepare(props.recordId, this.c.var.now())
-    if (prepared instanceof Error) return prepared
+
+    if (prepared instanceof Error) {
+      return prepared
+    }
+
     const verified = await this.verifier.execute({
       options: { env: this.storage },
       record: prepared.record,
       expectedStatus: "linked",
     })
-    if (verified instanceof Error) return verified
+
+    if (verified instanceof Error) {
+      return verified
+    }
+
     const at = this.c.var.now()
+
     const audit = createAuditEvent(this.c.var.uuid(), {
       actorAccountId: prepared.request.accountId,
       action: SYSTEM_AUDIT_ACTIONS.systemRecordDossierExported,
@@ -55,14 +67,22 @@ export class DisclosePreservedRecordDossier {
       }),
       occurredAt: at,
     })
-    if (audit instanceof Error) return audit
+
+    if (audit instanceof Error) {
+      return audit
+    }
+
     const written = await this.persistence.write({
       prepared,
       attachment: verified.attachment,
       audit,
       at,
     })
-    if (written instanceof Error) return written
+
+    if (written instanceof Error) {
+      return written
+    }
+
     return Object.freeze({
       version: 1,
       exportedAt: at.toISOString(),

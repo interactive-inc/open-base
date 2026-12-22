@@ -26,7 +26,9 @@ async function resolvePrincipal(
   }
 
   const authorization = readBearerAuthorization(c.req.header("authorization"))
-  if (authorization.kind !== "token") throw new UnauthorizedError(INVALID_TOKEN_MESSAGE)
+  if (authorization.kind !== "token") {
+    throw new UnauthorizedError(INVALID_TOKEN_MESSAGE)
+  }
   return await resolveSystemBearerPrincipal({ env: c.env }, { token: authorization.token, now })
 }
 
@@ -49,7 +51,9 @@ export async function authenticateSystemBearer(c: Context<HonoEnv>): Promise<voi
     )
   }
   // System operationの拒否理由（Account不在、非active、失効）は応答へ出さず、Account状態の推測を防ぐ。
-  if (principal.kind === "rejected") throw new UnauthorizedError(INVALID_TOKEN_MESSAGE)
+  if (principal.kind === "rejected") {
+    throw new UnauthorizedError(INVALID_TOKEN_MESSAGE)
+  }
 
   c.set("userId", principal.accountId)
   c.set("accountTokenVersion", principal.tokenVersion)

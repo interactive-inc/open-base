@@ -25,8 +25,9 @@ export async function readCompanyEmploymentPersonNames(
     employmentIds.length < 1 ||
     employmentIds.length > 100 ||
     !employmentIds.every((id) => ResourceRevisionValue.isIdentifier(id))
-  )
+  ) {
     return new Error("Invalid Company employment name query")
+  }
 
   const repository = new ReadCompanyResources(createContext(input.database))
   const employments = await repository.findMany({
@@ -37,13 +38,17 @@ export async function readCompanyEmploymentPersonNames(
     includeEnded: input.includeEndedEmployments,
     organizationRevision: input.organizationRevision,
   })
-  if (!employments.ok) return asError(employments.cause)
+  if (!employments.ok) {
+    return asError(employments.cause)
+  }
 
   const organizationRevision = employments.organizationRevision
   const employeeByEmployment = new Map<string, string>()
   for (const employment of employments.resources) {
     const employeeId = employment.readText("employeeId")
-    if (employeeId === null) return new Error("Company employment has no employee")
+    if (employeeId === null) {
+      return new Error("Company employment has no employee")
+    }
     employeeByEmployment.set(employment.id, employeeId)
   }
   if (employeeByEmployment.size === 0) {
@@ -57,11 +62,15 @@ export async function readCompanyEmploymentPersonNames(
     effectiveOn: input.effectiveOn,
     organizationRevision,
   })
-  if (!employees.ok) return asError(employees.cause)
+  if (!employees.ok) {
+    return asError(employees.cause)
+  }
   const personByEmployee = new Map<string, string>()
   for (const employee of employees.resources) {
     const personId = employee.readText("personId")
-    if (personId === null) return new Error("Company employee has no person")
+    if (personId === null) {
+      return new Error("Company employee has no person")
+    }
     personByEmployee.set(employee.id, personId)
   }
   if ([...employeeByEmployment.values()].some((id) => !personByEmployee.has(id))) {
@@ -75,11 +84,15 @@ export async function readCompanyEmploymentPersonNames(
     effectiveOn: input.effectiveOn,
     organizationRevision,
   })
-  if (!people.ok) return asError(people.cause)
+  if (!people.ok) {
+    return asError(people.cause)
+  }
   const nameByPerson = new Map<string, string>()
   for (const person of people.resources) {
     const name = person.readText("officialName")
-    if (name === null) return new Error("Company person has no official name")
+    if (name === null) {
+      return new Error("Company person has no official name")
+    }
     nameByPerson.set(person.id, name)
   }
 
@@ -87,7 +100,9 @@ export async function readCompanyEmploymentPersonNames(
   for (const [employmentId, employeeId] of employeeByEmployment) {
     const personId = personByEmployee.get(employeeId)
     const name = personId === undefined ? undefined : nameByPerson.get(personId)
-    if (name === undefined) return new Error("Company person is unavailable")
+    if (name === undefined) {
+      return new Error("Company person is unavailable")
+    }
     names.set(employmentId, name)
   }
   return { organizationRevision, names }

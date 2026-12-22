@@ -19,7 +19,9 @@ describe("NotificationMessageEntity", () => {
     const message = NotificationMessageEntity.create({ ...validProps, source, createdAt })
 
     expect(message).toBeInstanceOf(NotificationMessageEntity)
-    if (!(message instanceof NotificationMessageEntity)) return
+    if (!(message instanceof NotificationMessageEntity)) {
+      return
+    }
 
     expect(message).toMatchObject({
       id: testLiteralId("message-1"),
@@ -47,7 +49,9 @@ describe("NotificationMessageEntity", () => {
     const message = NotificationMessageEntity.create({ ...validProps, body: null, source: null })
 
     expect(message).toBeInstanceOf(NotificationMessageEntity)
-    if (!(message instanceof NotificationMessageEntity)) return
+    if (!(message instanceof NotificationMessageEntity)) {
+      return
+    }
     expect(message.body).toBeNull()
     expect(message.source).toBeNull()
     expect(message.action).toBeNull()
@@ -65,7 +69,9 @@ describe("NotificationMessageEntity", () => {
       priority: "high",
     })
     expect(message).toBeInstanceOf(NotificationMessageEntity)
-    if (!(message instanceof NotificationMessageEntity)) return
+    if (!(message instanceof NotificationMessageEntity)) {
+      return
+    }
     action.id = "facility-2"
     resourceScope.id = "facility-2"
     expect(message.action?.id).toBe("facility-1")

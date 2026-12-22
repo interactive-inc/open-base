@@ -71,10 +71,15 @@ export class InquiryLinkEntity {
     evidence: InquiryLinkEvidence,
   ): InquiryLinkEntity | ConflictError | UnprocessableError {
     const next = new InquiryLinkValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("inquiry_link_revision_conflict")
-    if (individualNumberRules.containsIndividualNumber(next.reason))
+    }
+
+    if (individualNumberRules.containsIndividualNumber(next.reason)) {
       return new UnprocessableError("inquiry_individual_number_detected")
+    }
+
     if (
       previous &&
       (previous.id !== next.id ||
@@ -82,26 +87,40 @@ export class InquiryLinkEntity {
         previous.basis !== next.basis ||
         previous.evidence !== next.evidence ||
         JSON.stringify(previous.target) !== JSON.stringify(next.target))
-    )
+    ) {
       return new ConflictError("inquiry_link_subject_fixed")
+    }
+
     if (
       previous
         ? !NEXT[previous.status].includes(next.status)
         : !["proposed", "confirmed"].includes(next.status)
-    )
+    ) {
       return new ConflictError("inquiry_link_transition_invalid")
-    if (inquiry.requester.type !== "unknown" || inquiry.id !== next.inquiry_id)
+    }
+
+    if (inquiry.requester.type !== "unknown" || inquiry.id !== next.inquiry_id) {
       return new ConflictError("inquiry_requester_not_unknown")
+    }
+
     if (next.status === "confirmed") {
-      if (next.basis === "human_confirmed" && !evidence.confirmedByHuman)
+      if (next.basis === "human_confirmed" && !evidence.confirmedByHuman) {
         return new ConflictError("inquiry_link_human_confirmation_required")
+      }
+
       if (next.basis === "corporate_number_match") {
         const given = inquiry.requester.corporate_number
-        if (given === null) return new ConflictError("inquiry_link_corporate_number_missing")
-        if (given !== evidence.organizationCorporateNumber)
+
+        if (given === null) {
+          return new ConflictError("inquiry_link_corporate_number_missing")
+        }
+
+        if (given !== evidence.organizationCorporateNumber) {
           return new ConflictError("inquiry_link_corporate_number_mismatch")
+        }
       }
     }
+
     return new InquiryLinkEntity({
       id: next.id,
       baseRevision: next.expected_revision,

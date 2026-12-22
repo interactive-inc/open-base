@@ -67,7 +67,7 @@ test("CLI lists and saves objectives, indicators and measurements with an idempo
       (await run(["objective", "measurement", "save", "--data", file, "--idempotency-key", key]))
         .code,
     ).toBe(0)
-    for (const resource of [[], ["indicator"], ["measurement"]])
+    for (const resource of [[], ["indicator"], ["measurement"]]) {
       expect(
         (
           await run([
@@ -81,6 +81,7 @@ test("CLI lists and saves objectives, indicators and measurements with an idempo
           ])
         ).code,
       ).toBe(0)
+    }
     // 削除には見ていた版が要る。
     expect((await run(["objective", "delete", "--id", objective])).code).not.toBe(0)
     // 書き込みには冪等キーが要り、一覧はそれぞれの絞り込みだけを受ける。

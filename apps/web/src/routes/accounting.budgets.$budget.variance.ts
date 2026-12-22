@@ -29,7 +29,9 @@ export const GET = factory.createHandlers(
       asOf: integration.asOf,
       revision: c.req.valid("query").revision,
     })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     await actor.disclose("budget", [{ id, revision: result.budget.revision }])
     return c.json(result)
   },

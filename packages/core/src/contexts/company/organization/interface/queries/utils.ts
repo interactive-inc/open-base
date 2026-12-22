@@ -43,10 +43,15 @@ export class OrganizationPeriodProjection {
     rows: ReadonlyArray<TRow>,
   ): ReadonlyArray<TRow> {
     const latest = new Map<string, TRow>()
+
     for (const row of rows) {
       const current = latest.get(row.periodId)
-      if (current === undefined || current.revision < row.revision) latest.set(row.periodId, row)
+
+      if (current === undefined || current.revision < row.revision) {
+        latest.set(row.periodId, row)
+      }
     }
+
     return [...latest.values()].sort(
       (left, right) =>
         left.startsOn.localeCompare(right.startsOn) || left.periodId.localeCompare(right.periodId),
@@ -75,6 +80,7 @@ export class OrganizationPeriodProjection {
       if (!orgAssignmentTypes.includes(row.assignmentType as OrgAssignmentType)) {
         throw new InvalidOrganizationPeriodProjectionError()
       }
+
       return {
         ...OrganizationPeriodProjection.common(row),
         assignmentType: row.assignmentType as OrgAssignmentType,
@@ -94,6 +100,7 @@ export class OrganizationPeriodProjection {
       if (!isValidOrgResponsibilityType(row.responsibilityType)) {
         throw new InvalidOrganizationPeriodProjectionError()
       }
+
       return {
         ...OrganizationPeriodProjection.common(row),
         responsibilityType: row.responsibilityType,

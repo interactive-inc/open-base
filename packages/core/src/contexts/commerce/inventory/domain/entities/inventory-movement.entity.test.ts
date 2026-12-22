@@ -76,7 +76,9 @@ test("移動は出す置き場の減と入れる置き場の増に分け、出�
     ledger,
   )
   expect(moved).toBeInstanceOf(InventoryMovementEntity)
-  if (moved instanceof ApplicationError) return
+  if (moved instanceof ApplicationError) {
+    return
+  }
   expect(moved.entries.map((entry) => [entry.location_id, entry.quantity])).toEqual([
     [main.id, -4],
     [shop.id, 4],

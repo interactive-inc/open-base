@@ -19,12 +19,17 @@ export async function publishSystemProcedure(
     completionOperationKey: string | null
   }>,
 ): Promise<ProcedureDefinitionEntity | Error> {
-  if (["ringi_request", "expense_request"].includes(input.code))
+  if (["ringi_request", "expense_request"].includes(input.code)) {
     return new Error("App procedure requires its dedicated configuration route")
+  }
   const session = c.var.session
-  if (session === null) return new Error("authenticated session is missing")
+  if (session === null) {
+    return new Error("authenticated session is missing")
+  }
   const accountId = await resolveActiveSystemAccountId(c, session.accountId)
-  if (accountId instanceof Error) return accountId
+  if (accountId instanceof Error) {
+    return accountId
+  }
 
   return new PublishSystemProcedure(c, {
     systemProcedureRepository: systemProcedureRepository(c),

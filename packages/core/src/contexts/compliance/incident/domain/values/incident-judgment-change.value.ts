@@ -45,6 +45,7 @@ export class IncidentJudgmentChange {
 
   constructor(props: Props) {
     const value = schema.parse(props)
+
     this.incident_id = value.incident_id
     this.expected_revision = value.expected_revision
     this.incident_revision = value.incident_revision

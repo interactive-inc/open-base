@@ -72,7 +72,9 @@ describe("System route error boundary", () => {
           if (status !== undefined) {
             const numbers: number[] = []
             const collectNumbers = (child: ts.Node): void => {
-              if (ts.isNumericLiteral(child)) numbers.push(Number(child.text))
+              if (ts.isNumericLiteral(child)) {
+                numbers.push(Number(child.text))
+              }
               ts.forEachChild(child, collectNumbers)
             }
             collectNumbers(status)

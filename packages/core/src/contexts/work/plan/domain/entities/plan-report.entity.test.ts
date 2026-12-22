@@ -62,7 +62,9 @@ test("記録は工程の今の担当者が今日までの日に行い、案件�
 
 test("訂正と取消は本人だけが日を変えずに行い、取り消した報告には版を足さない", () => {
   const recorded = PlanReportEntity.change(null, command, context)
-  if (recorded instanceof ApplicationError) throw recorded
+  if (recorded instanceof ApplicationError) {
+    throw recorded
+  }
   const previous = recordOf(recorded)
   const correct = { ...command, expected_revision: 1, action: "correct" as const, minutes: 300 }
   // 担当を外れた後も、自分の報告は訂正できる。
@@ -84,7 +86,9 @@ test("訂正と取消は本人だけが日を変えずに行い、取り消し�
     code: "invalid_plan_report_transition",
   })
   const done = PlanReportEntity.change(previous, voided, context)
-  if (done instanceof ApplicationError) throw done
+  if (done instanceof ApplicationError) {
+    throw done
+  }
   expect(done.status).toBe("void")
   expect(
     PlanReportEntity.change(recordOf(done), { ...correct, expected_revision: 2 }, context),
@@ -93,7 +97,9 @@ test("訂正と取消は本人だけが日を変えずに行い、取り消し�
 
 test("訂正で報告を同じ案件の別の工程へ移せ、移す先は本人が今担当する有効な工程に限る", () => {
   const recorded = PlanReportEntity.change(null, command, context)
-  if (recorded instanceof ApplicationError) throw recorded
+  if (recorded instanceof ApplicationError) {
+    throw recorded
+  }
   const previous = recordOf(recorded)
   const target: PlanPhaseSnapshot = { ...phase, id: crypto.randomUUID(), name: "Test" }
   const move = {

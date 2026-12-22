@@ -53,57 +53,106 @@ export class EmployeeResourceAdoptionBatchRepository {
       actorAccountId: command.actorAccountId,
       recordedAt: null,
     })
-    if (canonical instanceof Error) return this.unavailable(canonical)
+
+    if (canonical instanceof Error) {
+      return this.unavailable(canonical)
+    }
+
     const digest = await ProposalDigestValue.create(canonical)
-    if (digest instanceof Error) return this.unavailable(digest)
+
+    if (digest instanceof Error) {
+      return this.unavailable(digest)
+    }
+
     const fingerprint = digest.toString()
     const snapshots = new EmployeeResourceAdoptionSnapshotAdapter(this.c)
     const employeeIds = command.employees.map((employee) => employee.employeeId)
+
     try {
       const replay = await this.replay(command, fingerprint)
-      if (replay !== null) return replay
+
+      if (replay !== null) {
+        return replay
+      }
+
       const today = new ResolveCompanyBusinessDateService().resolve({
         now: new Date(command.recordedAt).toISOString(),
         timeZone: this.c.env.COMPANY_TIME_ZONE,
       })
-      if (today instanceof Error) return this.unavailable(today)
-      if (today !== command.observedOn) return this.conflict()
+
+      if (today instanceof Error) {
+        return this.unavailable(today)
+      }
+
+      if (today !== command.observedOn) {
+        return this.conflict()
+      }
+
       const sources = await snapshots.findMany(employeeIds)
-      if (sources instanceof CompanyValidationError) return sources
-      if (sources instanceof Error) return this.unavailable(sources)
-      if (sources.length !== employeeIds.length)
+
+      if (sources instanceof CompanyValidationError) {
+        return sources
+      }
+
+      if (sources instanceof Error) {
+        return this.unavailable(sources)
+      }
+
+      if (sources.length !== employeeIds.length) {
         return new CompanyNotFoundError("従業員が見つかりません", "employee_not_found")
+      }
 
       const confirmed: Confirmed[] = []
+
       for (const entry of sources.entries()) {
         const employee = command.confirm(
           entry[1],
           `employee-adoption-batch:${fingerprint}:${entry[0]}`,
         )
-        if (employee instanceof CompanyValidationError || employee instanceof CompanyConflictError)
+
+        if (
+          employee instanceof CompanyValidationError ||
+          employee instanceof CompanyConflictError
+        ) {
           return employee
-        if (employee instanceof Error) return this.unavailable(employee)
+        }
+
+        if (employee instanceof Error) {
+          return this.unavailable(employee)
+        }
+
         confirmed.push({ ...employee, snapshot: entry[1] })
       }
+
       const payloads = this.preparePayloads(
         confirmed,
         fingerprint,
         command.expectedRevision + command.revisionCount,
       )
-      if (payloads instanceof Error) return payloads
+
+      if (payloads instanceof Error) {
+        return payloads
+      }
+
       const organizationRevision = command.expectedRevision + command.revisionCount
+
       const correctionStatements = new EmployeeResourceAdoptionCorrectionAdapter(this.c).prepare({
         confirmed,
         commandId: `employee-adoption-batch:${command.commandId}`,
         partCommandPrefix: `employee-adoption-batch-part:${fingerprint}`,
         organizationRevision: command.expectedRevision + 1,
       })
-      if (correctionStatements instanceof Error) return correctionStatements
+
+      if (correctionStatements instanceof Error) {
+        return correctionStatements
+      }
+
       const terminationStatements = confirmed.some((entry) => entry.termination !== null)
         ? payloads.flatMap((payload) =>
             new EmployeeResourceAdoptionTerminationAdapter(this.c).prepare(payload),
           )
         : []
+
       const statements: D1PreparedStatement[] = [
         ...payloads.map((payload) => snapshots.prepareBatchGuard(payload)),
         toD1Statement(
@@ -122,14 +171,24 @@ export class EmployeeResourceAdoptionBatchRepository {
         ...this.prepareRevisions(command, fingerprint),
         ...payloads.map((payload) => this.prepareReceipts(payload)),
       ]
-      if (statements.length > 100) return this.tooLarge()
+
+      if (statements.length > 100) {
+        return this.tooLarge()
+      }
+
       await this.c.env.DB.batch(statements)
+
       return { employeeIds, organizationRevision, replayed: false }
     } catch (cause) {
       try {
         const replay = await this.replay(command, fingerprint)
-        if (replay !== null) return replay
+
+        if (replay !== null) {
+          return replay
+        }
+
         const current = await snapshots.findMany(employeeIds)
+
         if (
           !(current instanceof Error) &&
           (current.length !== employeeIds.length ||
@@ -139,11 +198,13 @@ export class EmployeeResourceAdoptionBatchRepository {
                   (employee) => employee.employeeId === snapshot.value.employee.id,
                 )?.snapshotDigest !== snapshot.digest,
             ))
-        )
+        ) {
           return this.conflict()
+        }
       } catch {
         return this.unavailable(cause)
       }
+
       return this.unavailable(cause)
     }
   }
@@ -155,11 +216,16 @@ export class EmployeeResourceAdoptionBatchRepository {
   ): ReadonlyArray<string> | CompanyValidationError {
     const chunks: Array<{ rows: string[]; bytes: number }> = [{ rows: [], bytes: 2 }]
     const size = { total: 0 }
+
     for (const entry of confirmed) {
       const latest = new Map<string, (typeof entry.heads)[number]>()
+
       for (const resource of entry.heads) {
-        if (resource.type !== "person") latest.set(`${resource.type}:${resource.id}`, resource)
+        if (resource.type !== "person") {
+          latest.set(`${resource.type}:${resource.id}`, resource)
+        }
       }
+
       const row = JSON.stringify({
         commandId: entry.command.commandId,
         employeeId: entry.command.employeeId,
@@ -195,23 +261,39 @@ export class EmployeeResourceAdoptionBatchRepository {
           revision: resource.revision,
         })),
       })
+
       const bytes = new TextEncoder().encode(row).length + 1
+
       size.total += bytes
-      if (bytes + 2 > 1_750_000 || size.total > EMPLOYEE_RESOURCE_ADOPTION_BATCH_MAX_BYTES)
+
+      if (bytes + 2 > 1_750_000 || size.total > EMPLOYEE_RESOURCE_ADOPTION_BATCH_MAX_BYTES) {
         return this.tooLarge()
-      if (chunks[chunks.length - 1]!.bytes + bytes > 1_750_000) chunks.push({ rows: [], bytes: 2 })
+      }
+
+      if (chunks[chunks.length - 1]!.bytes + bytes > 1_750_000) {
+        chunks.push({ rows: [], bytes: 2 })
+      }
+
       const chunk = chunks[chunks.length - 1]!
+
       chunk.rows.push(row)
       chunk.bytes += bytes
     }
+
     // 各chunkは照合・接続・証跡の3文。同じbatch内で33文以下に収める。
-    if (chunks.length > 10) return this.tooLarge()
+    if (chunks.length > 10) {
+      return this.tooLarge()
+    }
+
     const payloads = chunks.map((chunk) => `[${chunk.rows.join(",")}]`)
+
     if (
       payloads.reduce((total, payload) => total + new TextEncoder().encode(payload).length, 0) >
       EMPLOYEE_RESOURCE_ADOPTION_BATCH_MAX_BYTES
-    )
+    ) {
       return this.tooLarge()
+    }
+
     return payloads
   }
 
@@ -220,9 +302,11 @@ export class EmployeeResourceAdoptionBatchRepository {
     fingerprint: string,
   ): ReadonlyArray<D1PreparedStatement> {
     const statements: D1PreparedStatement[] = []
+
     for (const index of Array.from({ length: command.revisionCount }, (_, offset) => offset)) {
       const expectedRevision = command.expectedRevision + index
-      if (index > 0)
+
+      if (index > 0) {
         statements.push(
           toD1Statement(
             this.c.env.DB,
@@ -235,6 +319,8 @@ export class EmployeeResourceAdoptionBatchRepository {
             }),
           ),
         )
+      }
+
       statements.push(
         toD1Statement(
           this.c.env.DB,
@@ -250,6 +336,7 @@ export class EmployeeResourceAdoptionBatchRepository {
         ),
       )
     }
+
     return statements
   }
 
@@ -291,15 +378,22 @@ export class EmployeeResourceAdoptionBatchRepository {
       sql`SELECT fingerprint, organization_revision FROM company_command_receipts
       WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND command_id = ${`employee-adoption-batch:${command.commandId}`}`,
     ).first()
-    if (row === null) return null
+
+    if (row === null) {
+      return null
+    }
+
     const receipt = z
       .object({ fingerprint: z.string(), organization_revision: z.number().int().positive() })
       .parse(row)
+
     if (
       receipt.fingerprint !== fingerprint ||
       receipt.organization_revision !== command.expectedRevision + 1
-    )
+    ) {
       return this.conflict()
+    }
+
     return {
       employeeIds: command.employees.map((employee) => employee.employeeId),
       organizationRevision: command.expectedRevision + command.revisionCount,

@@ -40,11 +40,19 @@ export class ShareholderEntity {
     input: ShareholderChangeValue,
   ): ShareholderEntity | ApplicationError {
     const next = new ShareholderChangeValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("shareholder_revision_conflict")
-    if (previous && previous.kind !== next.kind) return new ConflictError("shareholder_kind_fixed")
-    if (previous && next.effective_on < previous.effective_on)
+    }
+
+    if (previous && previous.kind !== next.kind) {
+      return new ConflictError("shareholder_kind_fixed")
+    }
+
+    if (previous && next.effective_on < previous.effective_on) {
       return new ConflictError("shareholder_effective_backward")
+    }
+
     return new ShareholderEntity({
       id: next.id,
       baseRevision: next.expected_revision,

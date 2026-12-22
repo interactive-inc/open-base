@@ -39,7 +39,9 @@ async function grantPermission(
   kind: string,
   permission: string,
 ) {
-  if (kind === "none") return
+  if (kind === "none") {
+    return
+  }
   const roleId = crypto.randomUUID()
   const scoped = kind === "scoped" || kind === "scoped-oidc"
   const resourceType = scoped ? "system:identity_provider" : null
@@ -87,7 +89,9 @@ describe("外部identityとCompany正本の同期", () => {
     })
     expect(await reader.findMany({ asOf: CalendarDateValue.restore("2030-06-30") })).toEqual([])
     const active = await reader.findMany({ asOf: CalendarDateValue.restore("2030-07-01") })
-    if (active instanceof Error) throw active
+    if (active instanceof Error) {
+      throw active
+    }
     expect(active).toHaveLength(1)
     expect(
       (
@@ -348,7 +352,9 @@ describe("外部identityとCompany正本の同期", () => {
     "異なるメールの複数新規作成を適用する（既存identityの再取得: %s）",
     async (includeExisting) => {
       const c = await createExternalIdentityImportTestContext()
-      if (includeExisting) expect((await c.application.execute(c.input)).kind).toBe("applied")
+      if (includeExisting) {
+        expect((await c.application.execute(c.input)).kind).toBe("applied")
+      }
       const identity = c.input.identities[0]!
       expect(
         await c.application.execute({
@@ -544,7 +550,9 @@ describe("外部identityとCompany正本の同期", () => {
     let hidden = false
     const database = new Proxy(c.database, {
       get(target, property, receiver) {
-        if (property !== "prepare") return Reflect.get(target, property, receiver)
+        if (property !== "prepare") {
+          return Reflect.get(target, property, receiver)
+        }
         return (sql: string) => {
           if (!hidden && /FROM "?company_external_identity_imports"?/.test(sql)) {
             hidden = true
@@ -594,7 +602,9 @@ describe("外部identityとCompany正本の同期", () => {
       types: ["person", "employee", "employment"],
       effectiveOn: CalendarDateValue.restore("2026-01-01"),
     })
-    if (!resources.ok) throw resources.cause
+    if (!resources.ok) {
+      throw resources.cause
+    }
     expect(resources.resources.map((resource) => resource.type).sort()).toEqual([
       "employee",
       "employment",
@@ -690,7 +700,9 @@ describe("外部identityとCompany正本の同期", () => {
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: ["person"],
     })
-    if (!resources.ok) throw resources.cause
+    if (!resources.ok) {
+      throw resources.cause
+    }
     expect(resources.resources[0]?.attributes).toMatchObject({
       officialName: "Updated Person",
       email: "updated@example.com",
@@ -715,8 +727,12 @@ describe("外部identityとCompany正本の同期", () => {
         expectedRevision: c.input.expectedRevision + 2,
         commandId: "import:old",
       }
-      if (kind === "command") old.commandId = c.input.commandId
-      if (kind === "organization") old.expectedRevision = c.input.expectedRevision
+      if (kind === "command") {
+        old.commandId = c.input.commandId
+      }
+      if (kind === "organization") {
+        old.expectedRevision = c.input.expectedRevision
+      }
       expect(await c.application.execute(old)).toMatchObject({ kind: "conflict" })
       expect(
         await c.database
@@ -764,7 +780,9 @@ describe("外部identityとCompany正本の同期", () => {
   test("batch途中の不正な新規雇用で先頭のAccountも保存しない", async () => {
     const c = await createExternalIdentityImportTestContext()
     const first = c.input.identities[0]
-    if (first === undefined) throw new Error("fixture identity missing")
+    if (first === undefined) {
+      throw new Error("fixture identity missing")
+    }
     expect(
       await c.application.execute({
         ...c.input,

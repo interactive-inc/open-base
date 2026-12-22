@@ -29,16 +29,28 @@ export class ReadBudgetVariance {
 
   async execute(props: Props) {
     const found = await this.budgetRepository.find(props.id, props.revision)
-    if (!found) return new NotFoundError("budget_unavailable")
+
+    if (!found) {
+      return new NotFoundError("budget_unavailable")
+    }
+
     const chosen = found.chosen
-    if (!chosen || chosen.snapshot.confirmation?.revision !== chosen.revision)
+
+    if (!chosen || chosen.snapshot.confirmation?.revision !== chosen.revision) {
       return new ConflictError("budget_not_confirmed")
+    }
+
     const snapshot = chosen.snapshot
-    if (snapshot.scope.kind !== "company") return new ConflictError("budget_actuals_unattributed")
+
+    if (snapshot.scope.kind !== "company") {
+      return new ConflictError("budget_actuals_unattributed")
+    }
+
     const journal = await this.readActuals({
       accountIds: [...new Set(snapshot.lines.map((line) => line.account_id))],
       months: budgetMonthRules.list(snapshot.fiscal_year),
     })
+
     return new CompareBudgetActualsService().compareBudgetActuals({
       budget: chosen,
       journal,

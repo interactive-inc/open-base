@@ -17,6 +17,8 @@ export const GET = factory.createHandlers(verifyBearer, zValidator("param", para
   const { meeting: id } = c.req.valid("param")
   const readMeeting = new ReadMeeting(context)
   const result = await readMeeting.execute({ id })
-  if (!result) throw new HTTPException(404, { message: "resolution_meeting_not_found" })
+  if (!result) {
+    throw new HTTPException(404, { message: "resolution_meeting_not_found" })
+  }
   return c.json(result)
 })

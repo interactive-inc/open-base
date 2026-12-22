@@ -24,7 +24,9 @@ function contentOf(source: AccountChangeValue) {
 
 /** 変更の版は番号と区分を変えず、使っていた補助科目の番号を消さない。 */
 function allowsTransition(previous: JournalAccountSnapshot, next: AccountChangeValue) {
-  if (previous.code !== next.code || previous.category !== next.category) return false
+  if (previous.code !== next.code || previous.category !== next.category) {
+    return false
+  }
   switch (next.change.type) {
     case "registered":
       return false
@@ -107,9 +109,16 @@ export class JournalAccountEntity {
 
   /** 科目と補助科目がその日に使えるか。取り消した科目は使えない。 */
   static usableOn(account: JournalAccountSnapshot, subAccountCode: string | null, on: string) {
-    if (account.status !== "active" || !journalFieldRules.isValidOn(account, on)) return false
-    if (subAccountCode === null) return true
+    if (account.status !== "active" || !journalFieldRules.isValidOn(account, on)) {
+      return false
+    }
+
+    if (subAccountCode === null) {
+      return true
+    }
+
     const sub = account.sub_accounts.find((item) => item.code === subAccountCode)
+
     return sub !== undefined && journalFieldRules.isValidOn(sub, on)
   }
 
@@ -119,14 +128,29 @@ export class JournalAccountEntity {
     context: Readonly<{ codeTaken: boolean }>,
   ): JournalAccountEntity | ConflictError {
     const next = new AccountChangeValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("journal_account_revision_conflict")
-    if (previous?.status === "voided") return new ConflictError("journal_account_voided")
-    if (previous && previous.id !== next.id)
+    }
+
+    if (previous?.status === "voided") {
+      return new ConflictError("journal_account_voided")
+    }
+
+    if (previous && previous.id !== next.id) {
       return new ConflictError("invalid_journal_account_transition")
-    if (!previous && context.codeTaken) return new ConflictError("journal_account_code_taken")
+    }
+
+    if (!previous && context.codeTaken) {
+      return new ConflictError("journal_account_code_taken")
+    }
+
     const allowed = previous ? allowsTransition(previous, next) : next.change.type === "registered"
-    if (!allowed) return new ConflictError("invalid_journal_account_transition")
+
+    if (!allowed) {
+      return new ConflictError("invalid_journal_account_transition")
+    }
+
     return new JournalAccountEntity({
       id: next.id,
       expectedRevision: next.expected_revision,

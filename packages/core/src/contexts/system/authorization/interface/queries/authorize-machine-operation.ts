@@ -29,6 +29,7 @@ export class AuthorizeMachineOperation {
     ) {
       return "forbidden"
     }
+
     const state = await new ReadAccessTokenState(this.c).resolve({
       accountId: input.actor.accountId,
       tokenVersion: input.actor.tokenVersion,
@@ -37,20 +38,33 @@ export class AuthorizeMachineOperation {
       sessionFamilyId: null,
       at: input.now,
     })
-    if (state instanceof Error) return state
-    if (state.kind === "rejected" || state.machine === null) return "forbidden"
+
+    if (state instanceof Error) {
+      return state
+    }
+
+    if (state.kind === "rejected" || state.machine === null) {
+      return "forbidden"
+    }
+
     const authorization = await new SystemD1AuthorizationAdapter(this.c).resolveForAccount({
       accountId: input.actor.accountId,
       resource: input.resource,
       at: input.now,
     })
-    if (authorization instanceof Error) return authorization
+
+    if (authorization instanceof Error) {
+      return authorization
+    }
+
     if (
       authorization === null ||
       (!authorization.permissionKeys.has("system:admin") &&
         input.permissions.some((permission) => !authorization.permissionKeys.has(permission)))
-    )
+    ) {
       return "forbidden"
+    }
+
     return [
       toD1Statement(
         this.c.env.DB,

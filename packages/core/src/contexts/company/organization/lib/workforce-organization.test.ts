@@ -88,7 +88,9 @@ function schedule(
     },
   }
   const restored = WorkforceScheduleEntity.restore(props)
-  if (!(restored instanceof WorkforceScheduleEntity)) throw new Error(restored.code)
+  if (!(restored instanceof WorkforceScheduleEntity)) {
+    throw new Error(restored.code)
+  }
   return restored
 }
 
@@ -114,7 +116,9 @@ function organization(): OrganizationStructureValue {
     asOf: CalendarDateValue.restore("2026-06-01"),
     units: [unit, concurrentUnit],
   })
-  if (!(restored instanceof OrganizationStructureValue)) throw new Error(restored.code)
+  if (!(restored instanceof OrganizationStructureValue)) {
+    throw new Error(restored.code)
+  }
   return restored
 }
 

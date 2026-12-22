@@ -78,7 +78,9 @@ async function fixture() {
       { env: { DB: database } },
       { accountId, reason: "recovery", issuedByAccountId: null, now: new Date() },
     )
-    if (result instanceof Error || result === "no_identity") throw new Error("invitation failed")
+    if (result instanceof Error || result === "no_identity") {
+      throw new Error("invitation failed")
+    }
     return result.token
   }
   const enroll = async (client: ReturnType<typeof browser>, token: string, userVerified = true) => {

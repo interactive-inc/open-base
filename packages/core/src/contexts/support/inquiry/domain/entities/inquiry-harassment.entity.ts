@@ -56,30 +56,47 @@ export class InquiryHarassmentEntity {
     escalationRole: string | null,
   ): InquiryHarassmentEntity | ConflictError | UnprocessableError {
     const next = new InquiryHarassmentValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("inquiry_harassment_revision_conflict")
-    if (individualNumberRules.containsIndividualNumber(next.reason))
+    }
+
+    if (individualNumberRules.containsIndividualNumber(next.reason)) {
       return new UnprocessableError("inquiry_individual_number_detected")
+    }
+
     if (
       previous &&
       (previous.id !== next.id ||
         previous.inquiry_id !== next.inquiry_id ||
         previous.raised_on !== next.raised_on ||
         previous.raised_by_employee_id !== next.raised_by_employee_id)
-    )
+    ) {
       return new ConflictError("inquiry_harassment_subject_fixed")
+    }
+
     if (
       previous
         ? previous.action !== "flagged" || next.action !== "escalated"
         : next.action !== "flagged"
-    )
+    ) {
       return new ConflictError("inquiry_harassment_transition_invalid")
-    if (next.raised_on > today) return new ConflictError("inquiry_harassment_raised_in_future")
-    if (next.action === "escalated") {
-      if (escalationRole === null) return new ConflictError("inquiry_escalation_role_unset")
-      if (next.escalated_to !== escalationRole)
-        return new ConflictError("inquiry_escalation_role_mismatch")
     }
+
+    if (next.raised_on > today) {
+      return new ConflictError("inquiry_harassment_raised_in_future")
+    }
+
+    if (next.action === "escalated") {
+      if (escalationRole === null) {
+        return new ConflictError("inquiry_escalation_role_unset")
+      }
+
+      if (next.escalated_to !== escalationRole) {
+        return new ConflictError("inquiry_escalation_role_mismatch")
+      }
+    }
+
     return new InquiryHarassmentEntity({
       id: next.id,
       baseRevision: next.expected_revision,

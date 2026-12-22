@@ -39,7 +39,9 @@ describe("CompanyChangeValue", () => {
       resources: [employee],
     })
     expect(change).toBeInstanceOf(CompanyChangeValue)
-    if (!(change instanceof CompanyChangeValue)) return
+    if (!(change instanceof CompanyChangeValue)) {
+      return
+    }
     expect(Object.isFrozen(change)).toBe(true)
     expect(Object.isFrozen(change.resources)).toBe(true)
   })
@@ -56,7 +58,9 @@ describe("CompanyChangeValue", () => {
       resources: [employee],
     })
     expect(change).toBeInstanceOf(CompanyChangeValue)
-    if (!(change instanceof CompanyChangeValue)) return
+    if (!(change instanceof CompanyChangeValue)) {
+      return
+    }
     expect(change.evidenceReferences).toEqual([reference])
     expect(Object.isFrozen(change.evidenceReferences[0])).toBe(true)
     expect(
@@ -91,7 +95,9 @@ describe("CompanyChangeValue", () => {
     }
     const change = CompanyChangeValue.create(withEvidence)
     expect(change).toBeInstanceOf(CompanyChangeValue)
-    if (!(change instanceof CompanyChangeValue)) return
+    if (!(change instanceof CompanyChangeValue)) {
+      return
+    }
     expect(change.corrections).toEqual(props.corrections)
     expect(Object.isFrozen(change.corrections[0])).toBe(true)
     for (const corrections of [

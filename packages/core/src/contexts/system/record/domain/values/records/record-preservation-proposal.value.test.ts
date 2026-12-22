@@ -71,14 +71,17 @@ async function proposal(
     auditEventId: options.policyAuditId ?? crypto.randomUUID(),
     grants: options.grants ?? [],
   })
-  if (record instanceof Error || preservation instanceof Error || disclosure instanceof Error)
+  if (record instanceof Error || preservation instanceof Error || disclosure instanceof Error) {
     throw new Error("invalid proposal fixture")
+  }
   return RecordPreservationProposalValue.create({ record, preservation, disclosure })
 }
 
 test("approval digest binds source, preservation and disclosure intent", async () => {
   const original = await proposal()
-  if (original instanceof Error) throw original
+  if (original instanceof Error) {
+    throw original
+  }
   for (const changed of [
     { record: { ...input, source: { ...input.source, sourceNamespace: "other-source" } } },
     { record: { ...input, source: { ...input.source, contentDigest: "c".repeat(64) } } },
@@ -102,7 +105,9 @@ test("approval digest binds source, preservation and disclosure intent", async (
     },
   ]) {
     const different = await proposal(changed)
-    if (different instanceof Error) throw different
+    if (different instanceof Error) {
+      throw different
+    }
     expect(different.digest.equals(original.digest)).toBe(false)
   }
 })
@@ -114,7 +119,9 @@ test("execution-generated audit IDs and finalization time do not change approval
     record: { ...input, finalizedAt: later, auditEventId: crypto.randomUUID() },
     hold: { ...hold, createdAt: later, auditEventId: crypto.randomUUID() },
   })
-  if (original instanceof Error || executed instanceof Error) throw new Error("missing proposal")
+  if (original instanceof Error || executed instanceof Error) {
+    throw new Error("missing proposal")
+  }
   expect(executed.digest.equals(original.digest)).toBe(true)
   expect(JSON.parse(original.canonical.toString()).source.sourceRevision).toBeNull()
 })
@@ -125,10 +132,14 @@ test("proposal rejects disclosure that is not published by finalization", async 
 
 test("approved intent restores without fabricated execution metadata and rejects unexpected authority fields", async () => {
   const original = await proposal()
-  if (original instanceof Error) throw original
+  if (original instanceof Error) {
+    throw original
+  }
   const body = JSON.parse(original.canonical.toString())
   const restored = await RecordPreservationProposalValue.restore(body)
-  if (restored instanceof Error) throw restored
+  if (restored instanceof Error) {
+    throw restored
+  }
   expect(restored.digest.equals(original.digest)).toBe(true)
   for (const invalid of [
     { ...body, auditEventId: crypto.randomUUID() },
@@ -157,13 +168,16 @@ test("approved intent restores without fabricated execution metadata and rejects
         ],
       },
     },
-  ])
+  ]) {
     expect(await RecordPreservationProposalValue.restore(invalid)).toBeInstanceOf(Error)
+  }
 })
 
 test("execution derives fresh audit metadata while preserving approved intent and rejecting another actor or expired retention", async () => {
   const original = await proposal()
-  if (original instanceof Error) throw original
+  if (original instanceof Error) {
+    throw original
+  }
   const at = new Date(input.finalizedAt)
   const command = original.toFinalization({
     uuid: () => crypto.randomUUID(),
@@ -175,7 +189,9 @@ test("execution derives fresh audit metadata while preserving approved intent an
     actorAccountId: input.actorAccountId,
     at: new Date(at.getTime() + 1000),
   })
-  if (command instanceof Error || retry instanceof Error) throw new Error("missing finalization")
+  if (command instanceof Error || retry instanceof Error) {
+    throw new Error("missing finalization")
+  }
   expect(command.record.finalizedAt).toBe(at.toISOString())
   expect(command.record.source.fields()).toEqual(input.source)
   expect(
@@ -187,7 +203,9 @@ test("execution derives fresh audit metadata while preserving approved intent an
     ]).size,
   ).toBe(4)
   const reconstructed = await RecordPreservationProposalValue.create(retry)
-  if (reconstructed instanceof Error) throw reconstructed
+  if (reconstructed instanceof Error) {
+    throw reconstructed
+  }
   expect(reconstructed.digest.equals(original.digest)).toBe(true)
   expect(
     original.toFinalization({
@@ -219,7 +237,9 @@ test("execution derives fresh audit metadata while preserving approved intent an
       reason: hold.reason,
     },
   })
-  if (retention instanceof Error) throw retention
+  if (retention instanceof Error) {
+    throw retention
+  }
   expect(
     retention.toFinalization({
       uuid: () => crypto.randomUUID(),
@@ -231,9 +251,13 @@ test("execution derives fresh audit metadata while preserving approved intent an
 
 test("request composition pins server source, storage and actor without accepting execution metadata", async () => {
   const original = await proposal()
-  if (original instanceof Error) throw original
+  if (original instanceof Error) {
+    throw original
+  }
   const source = PreservedRecordSourceValue.create(input.source)
-  if (source instanceof Error) throw source
+  if (source instanceof Error) {
+    throw source
+  }
   const request = {
     reason: input.reason,
     preservation: { kind: hold.kind, retainUntil: hold.retainUntil, reason: hold.reason },
@@ -251,7 +275,9 @@ test("request composition pins server source, storage and actor without acceptin
     disclosurePolicyId: input.disclosurePolicyId,
   }
   const composed = await RecordPreservationProposalValue.fromRequest(trusted)
-  if (composed instanceof Error) throw composed
+  if (composed instanceof Error) {
+    throw composed
+  }
   expect(composed.digest.equals(original.digest)).toBe(true)
   expect(composed.matchesRequest(request)).toBe(true)
   expect(composed.matchesRequest({ ...request, reason: ` ${request.reason} ` })).toBe(true)
@@ -286,7 +312,9 @@ test("request composition pins server source, storage and actor without acceptin
   expect(composed.matchesRequest({ ...request, actorAccountId: input.actorAccountId })).toBe(false)
   expect(composed.matchesRequest(null)).toBe(false)
   const replay = await RecordPreservationProposalValue.fromRequest(trusted)
-  if (replay instanceof Error) throw replay
+  if (replay instanceof Error) {
+    throw replay
+  }
   expect(replay.canonical.toString()).toBe(composed.canonical.toString())
   for (const injected of [
     { actorAccountId: "b9a2c0c4-a088-4df7-8cf4-59447b86c1cf" },
@@ -295,13 +323,14 @@ test("request composition pins server source, storage and actor without acceptin
     { approved: true },
     { finalizedAt: input.finalizedAt },
     { disclosure: { ...request.disclosure, revision: 2 } },
-  ])
+  ]) {
     expect(
       await RecordPreservationProposalValue.fromRequest({
         ...trusted,
         request: { ...request, ...injected },
       }),
     ).toBeInstanceOf(Error)
+  }
   expect(
     await RecordPreservationProposalValue.fromRequest({
       ...trusted,
@@ -314,11 +343,15 @@ test("executed retention replay identity does not require a fresh finalization t
   const original = await proposal({
     hold: { ...hold, kind: "retention", retainUntil: "2026-09-14T00:00:00.000Z" },
   })
-  if (original instanceof Error) throw original
+  if (original instanceof Error) {
+    throw original
+  }
   const restored = await RecordPreservationProposalValue.restore(
     JSON.parse(original.canonical.toString()),
   )
-  if (restored instanceof Error) throw restored
+  if (restored instanceof Error) {
+    throw restored
+  }
   for (const at of ["2026-09-14T00:00:00.000Z", "2026-09-15T00:00:00.000Z"]) {
     expect(
       restored.toFinalization({

@@ -90,8 +90,9 @@ function fake(result: ResealResult | UnavailableError) {
           audit: (summary: ResealSummary) => object,
         ) => {
           calls.push(input)
-          if (!(result instanceof Error) && result.toKeyId !== null)
+          if (!(result instanceof Error) && result.toKeyId !== null) {
             audit({ fromKeyId: input.fromKeyId, toKeyId: result.toKeyId, rows: 3 })
+          }
           return result
         },
       }),

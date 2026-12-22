@@ -34,7 +34,9 @@ const parent: PlanPhaseSnapshot = {
 
 const registered = () => {
   const entity = PlanPhaseEntity.change(null, command, null)
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   return recordOf(entity)
 }
 
@@ -122,7 +124,9 @@ test("変更は案件、親、種類を変えず、取消は内容を変えず�
     code: "invalid_plan_phase_transition",
   })
   const cancelled = PlanPhaseEntity.change(previous, cancel, null)
-  if (cancelled instanceof ApplicationError) throw cancelled
+  if (cancelled instanceof ApplicationError) {
+    throw cancelled
+  }
   expect(cancelled.status).toBe("cancelled")
   expect(cancelled.checksAssignee).toBe(false)
   expect(

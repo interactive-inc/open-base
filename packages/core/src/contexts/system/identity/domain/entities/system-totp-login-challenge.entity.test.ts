@@ -14,7 +14,9 @@ describe("SystemTotpLoginChallengeEntity", () => {
       tokenVersion: 3,
       now,
     })
-    if (challenge instanceof Error) throw challenge
+    if (challenge instanceof Error) {
+      throw challenge
+    }
 
     expect(challenge.failedAttempts).toBe(0)
     expect(challenge.expiresAt.getTime() - now.getTime()).toBe(5 * 60 * 1_000)
@@ -31,7 +33,9 @@ describe("SystemTotpLoginChallengeEntity", () => {
       createdAt: now,
       expiresAt: new Date(now.getTime() + 60_000),
     })
-    if (challenge instanceof Error) throw challenge
+    if (challenge instanceof Error) {
+      throw challenge
+    }
 
     expect(challenge.acceptsCodeAt(now)).toBe(false)
   })

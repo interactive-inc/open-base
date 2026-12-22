@@ -32,17 +32,31 @@ export class VerifyAttachmentContentAdapter {
       props.attachment.erasedAt !== null ||
       props.attachment.wrappedDek === null ||
       props.attachment.wrappedDekIv === null
-    )
+    ) {
       return new Error("attachment content is unavailable")
+    }
+
     const registry = AttachmentKekRegistry.fromEnv(props.options.env.ATTACHMENT_KEKS)
-    if (registry instanceof Error) return registry
+
+    if (registry instanceof Error) {
+      return registry
+    }
+
     const key = registry.resolve(props.attachment.kekVersion)
-    if (key instanceof Error) return key
+
+    if (key instanceof Error) {
+      return key
+    }
+
     const ciphertext = await new AttachmentObjectAdapter(this.c).get(
       props.options,
       props.attachment.objectKey,
     )
-    if (ciphertext instanceof Error) return ciphertext
+
+    if (ciphertext instanceof Error) {
+      return ciphertext
+    }
+
     const content = await decryptAttachment(
       ciphertext,
       {
@@ -53,12 +67,18 @@ export class VerifyAttachmentContentAdapter {
       },
       key,
     )
-    if (content instanceof Error) return content
+
+    if (content instanceof Error) {
+      return content
+    }
+
     if (
       content.byteLength !== props.attachment.byteSize ||
       (await toSha256Hex(content)) !== props.attachment.plaintextSha256
-    )
+    ) {
       return new Error("attachment content digest or size does not match")
+    }
+
     return content
   }
 }

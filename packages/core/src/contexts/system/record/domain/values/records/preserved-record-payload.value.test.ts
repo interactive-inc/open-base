@@ -16,7 +16,9 @@ const sourceInput = {
   contentDigest: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
 }
 const source = PreservedRecordSourceValue.create(sourceInput)
-if (source instanceof Error) throw source
+if (source instanceof Error) {
+  throw source
+}
 const payload = { version: 1, source: sourceInput, contentBase64: "YWJj" }
 
 test("原記録のバイト列を復元し、元にない来歴はnullのまま保持する", async () => {
@@ -24,7 +26,9 @@ test("原記録のバイト列を復元し、元にない来歴はnullのまま�
     new TextEncoder().encode(JSON.stringify(payload)),
     source,
   )
-  if (restored instanceof Error) throw restored
+  if (restored instanceof Error) {
+    throw restored
+  }
   expect([...restored.content.toBytes()]).toEqual([97, 98, 99])
   expect(restored.source.sourceRevision).toBeNull()
   expect(restored.source.sourceRecordedAt).toBeNull()
@@ -55,11 +59,17 @@ test("未知の保存形式・異なる出所・取得日時・不正な本文�
 
 test("binary形式は長さ・出所・本文の改変を拒否し、別形式として解釈し直さない", async () => {
   const record = await PreservedRecordPayloadValue.create(source, new TextEncoder().encode("abc"))
-  if (record instanceof Error) throw record
+  if (record instanceof Error) {
+    throw record
+  }
   const bytes = record.toBinary()
-  if (bytes instanceof Error) throw bytes
+  if (bytes instanceof Error) {
+    throw bytes
+  }
   const restored = await PreservedRecordPayloadValue.restore(bytes, source, "binary")
-  if (restored instanceof Error) throw restored
+  if (restored instanceof Error) {
+    throw restored
+  }
   expect([...restored.content.toBytes()]).toEqual([97, 98, 99])
   const changed = new Uint8Array(bytes)
   changed[changed.length - 1] = 0
@@ -96,15 +106,23 @@ test("通常添付の25MiB上限までbinary保全して復元し、保全本文
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("")
   const largeSource = PreservedRecordSourceValue.create({ ...sourceInput, contentDigest: digest })
-  if (largeSource instanceof Error) throw largeSource
+  if (largeSource instanceof Error) {
+    throw largeSource
+  }
   const record = await PreservedRecordPayloadValue.create(largeSource, bytes)
-  if (record instanceof Error) throw record
+  if (record instanceof Error) {
+    throw record
+  }
   const encoded = record.toBinary()
-  if (encoded instanceof Error) throw encoded
+  if (encoded instanceof Error) {
+    throw encoded
+  }
   expect(encoded.byteLength).toBeGreaterThan(bytes.byteLength)
   expect(encoded.byteLength).toBeLessThan(bytes.byteLength + 16 * 1024 + 8)
   const restored = await PreservedRecordPayloadValue.restore(encoded, largeSource, "binary")
-  if (restored instanceof Error) throw restored
+  if (restored instanceof Error) {
+    throw restored
+  }
   const content = restored.content.toBytes()
   expect(content.byteLength).toBe(bytes.byteLength)
   expect(content[0]).toBe(255)

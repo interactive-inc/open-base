@@ -52,17 +52,25 @@ export class AffiliationEntity {
     input: AffiliationChangeValue,
   ): AffiliationEntity | ConflictError {
     const next = new AffiliationChangeValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("affiliation_revision_conflict")
-    if (previous?.status === "voided") return new ConflictError("affiliation_voided")
+    }
+
+    if (previous?.status === "voided") {
+      return new ConflictError("affiliation_voided")
+    }
+
     if (
       previous &&
       (previous.id !== next.id ||
         previous.person_id !== next.person_id ||
         previous.organization_id !== next.organization_id ||
         previous.department_id !== next.department_id)
-    )
+    ) {
       return new ConflictError("affiliation_subject_fixed")
+    }
+
     return new AffiliationEntity({
       id: next.id,
       baseRevision: next.expected_revision,

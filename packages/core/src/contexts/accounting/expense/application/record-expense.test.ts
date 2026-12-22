@@ -90,8 +90,9 @@ function preparation(overrides: Partial<ExpenseReferences<WriteEffect>> = {}) {
     },
     draft: async (expense, prior) => {
       calls.push(["draft"])
-      if (expense.payee.counterparty)
+      if (expense.payee.counterparty) {
         calls.push(["prior", await prior(expense.payee.counterparty.id, "2027-04-01")])
+      }
       return { ...taxingOf(expense), guards: [taxGuard] }
     },
     references: async (expense) => (expense.checksPayee ? [reference] : []),

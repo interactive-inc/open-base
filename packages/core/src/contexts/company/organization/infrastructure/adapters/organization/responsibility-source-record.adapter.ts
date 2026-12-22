@@ -78,6 +78,7 @@ export class ResponsibilitySourceRecordAdapter {
         AND source_kind = ${input.sourceKind} AND source_namespace = ${input.sourceNamespace} AND freeze_id = ${input.freezeId}
       ORDER BY CAST(source_id AS INTEGER), source_id`,
     ).all()
+
     return rows.results
   }
 

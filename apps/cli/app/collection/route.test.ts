@@ -10,8 +10,11 @@ beforeAll(() => {
   process.env.BASE_CONFIG_DIR = directory
 })
 afterAll(() => {
-  if (originalConfig === undefined) delete process.env.BASE_CONFIG_DIR
-  else process.env.BASE_CONFIG_DIR = originalConfig
+  if (originalConfig === undefined) {
+    delete process.env.BASE_CONFIG_DIR
+  } else {
+    process.env.BASE_CONFIG_DIR = originalConfig
+  }
   rmSync(directory, { recursive: true, force: true })
 })
 function request(path: string, body: unknown) {
@@ -53,8 +56,9 @@ test("現場アプリの全操作で同じHTTP入口にJSONを渡し、高リス
       expect(req.headers.get("x-system-step-up")).toBe(elevated ? "b".repeat(64) : null)
       expect(await req.json()).toEqual(command)
     }
-    for (const action of ["grants", "exceptions", "unknown"])
+    for (const action of ["grants", "exceptions", "unknown"]) {
       expect((await request("/collection/" + action, { data: path })).status).toBe(400)
+    }
     expect(captured.requests).toHaveLength(5)
   } finally {
     captured.interception.mockRestore()

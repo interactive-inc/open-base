@@ -47,16 +47,25 @@ export class EraseInquiry {
 
   async execute(props: Props) {
     const state = await this.deps.inquiriesRepository.readState(props.inquiry_id)
-    if (!state || !isInquiryVisibleService.isInquiryVisible(state, this.deps.canReadEscalated))
+
+    if (!state || !isInquiryVisibleService.isInquiryVisible(state, this.deps.canReadEscalated)) {
       return new NotFoundError("inquiry_not_found")
+    }
+
     const loaded = await this.deps.erasuresRepository.load(props.inquiry_id, props.key)
     const replay = loaded.replay
     const erased = loaded.erased
-    if (replay)
+
+    if (replay) {
       return replay.inquiry_id === props.inquiry_id && replay.basis === props.basis
         ? replay
         : new ConflictError("idempotency_key_reused")
-    if (erased) return new ConflictError("inquiry_erased")
+    }
+
+    if (erased) {
+      return new ConflictError("inquiry_erased")
+    }
+
     const erasure = InquiryErasureEntity.plan(
       omitKeys(props, ["key"]),
       {
@@ -67,7 +76,11 @@ export class EraseInquiry {
       this.deps.today,
       this.deps.retentionDays,
     )
-    if (erasure instanceof ApplicationError) return erasure
+
+    if (erasure instanceof ApplicationError) {
+      return erasure
+    }
+
     return this.deps.erasuresRepository.save(erasure, props.key)
   }
 }

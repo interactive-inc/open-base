@@ -15,12 +15,17 @@ export function splitAssignmentManagerPeriod(props: Props): ReadonlyArray<OrgAss
       ? assignment.endsOn
       : props.endsOn
 
-  if (endsOn !== null && startsOn >= endsOn) return []
+  if (endsOn !== null && startsOn >= endsOn) {
+    return []
+  }
 
   const periods: OrgAssignmentPeriod[] = []
-  if (assignment.startsOn < startsOn) periods.push({ ...assignment, endsOn: startsOn })
+  if (assignment.startsOn < startsOn) {
+    periods.push({ ...assignment, endsOn: startsOn })
+  }
   periods.push({ ...assignment, startsOn, endsOn, managerEmployeeId: null })
-  if (endsOn !== null && (assignment.endsOn === null || endsOn < assignment.endsOn))
+  if (endsOn !== null && (assignment.endsOn === null || endsOn < assignment.endsOn)) {
     periods.push({ ...assignment, startsOn: endsOn })
+  }
   return periods
 }

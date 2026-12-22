@@ -35,6 +35,7 @@ export class OrderChangeValue {
 
   constructor(props: Props) {
     const value = schema.parse(props)
+
     this.id = value.id
     this.expectedRevision = value.expected_revision
     this.quotationId = value.quotation_id

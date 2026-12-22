@@ -45,6 +45,7 @@ export class ValidatePersonnelOrganizationChange {
       for (const mutation of props.projection.mutations) {
         if (mutation.periodType === "assignment") {
           const period = mutation.after
+
           assignments.push({
             periodId: restoreOpaqueWorkforceId("period", period.periodId),
             revision: period.revision,
@@ -60,11 +61,16 @@ export class ValidatePersonnelOrganizationChange {
             recordedByActionId: operationId,
             recordedAt,
           })
+
           continue
         }
-        if (mutation.periodType !== "responsibility") continue
+
+        if (mutation.periodType !== "responsibility") {
+          continue
+        }
 
         const period = mutation.after
+
         responsibilities.push({
           periodId: restoreOpaqueWorkforceId("period", period.periodId),
           revision: period.revision,
@@ -106,18 +112,27 @@ export class ValidatePersonnelOrganizationChange {
 
   async execute(props: Props): Promise<CompanyOperationError | null> {
     const change = this.canonicalOrganizationChange(props)
-    if (change instanceof CompanyOperationError) return change
+
+    if (change instanceof CompanyOperationError) {
+      return change
+    }
 
     const currentWorkforce = props.workforce
+
     const workforce: WorkforceSnapshotReadPort = {
       async readAllSnapshot(asOf) {
         const current = await currentWorkforce.readAllSnapshot(asOf)
-        if (!current.ok) return current
+
+        if (!current.ok) {
+          return current
+        }
 
         const employeeId = props.employeeId
+
         const lifecycle = workforceSchedule
           .workforceScheduleFromLifecycle([props.projection.schedule])
           .find((schedule) => schedule.employeeId === employeeId)
+
         if (lifecycle === undefined) {
           return {
             ok: false as const,
@@ -125,8 +140,10 @@ export class ValidatePersonnelOrganizationChange {
           }
         }
 
-        if (!current.schedules.some((schedule) => schedule.employee.id === employeeId))
+        if (!current.schedules.some((schedule) => schedule.employee.id === employeeId)) {
           return { ok: false, cause: new Error("employee workforce snapshot is missing") }
+        }
+
         return {
           ok: true,
           schedules: current.schedules.map((schedule) =>
@@ -145,13 +162,19 @@ export class ValidatePersonnelOrganizationChange {
         workforce,
       },
     })
-    if (result.kind === "valid") return null
+
+    if (result.kind === "valid") {
+      return null
+    }
+
     if (result.kind === "conflict") {
       return new CompanyConflictError("組織情報が更新されています", "personnel_action_stale")
     }
+
     if (result.kind === "operation_conflict") {
       return new CompanyConflictError("組織変更IDが再利用されています", "personnel_action_stale")
     }
+
     if (result.kind === "invalid") {
       return new CompanyValidationError(
         "人事発令後の組織状態が不正です",
@@ -159,6 +182,7 @@ export class ValidatePersonnelOrganizationChange {
         { cause: result.error },
       )
     }
+
     return new CompanyUnavailableError(
       "組織変更を安全に検証できません",
       "organization_change_unavailable",

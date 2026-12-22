@@ -61,7 +61,9 @@ const command = {
 test("写しは有効な目標を管理できる人が最新の版を指定したときだけ取れる", () => {
   const target = { revision: 1, record }
   const taken = TargetSnapshotEntity.take(command, { employeeId: creator, target, outlook })
-  if (taken instanceof ApplicationError) throw taken
+  if (taken instanceof ApplicationError) {
+    throw taken
+  }
   expect(TargetSnapshotRepository.revisionOf(taken)).toMatchObject({
     expected_revision: 0,
     taken_by: creator,

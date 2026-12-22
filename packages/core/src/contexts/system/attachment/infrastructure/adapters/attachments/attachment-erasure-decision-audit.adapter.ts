@@ -26,17 +26,24 @@ export class AttachmentErasureDecisionAuditAdapter {
     if (
       input.proposal.completionOperationKey !==
       AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY
-    )
+    ) {
       return new AttachmentErasureError("invalid")
+    }
+
     let body: unknown
+
     try {
       body = JSON.parse(input.proposal.bodyJson)
     } catch (cause) {
       return new AttachmentErasureError("unavailable", { cause })
     }
+
     const request = AttachmentErasureRequestValue.restore(body)
-    if (request instanceof Error)
+
+    if (request instanceof Error) {
       return new AttachmentErasureError("unavailable", { cause: request })
+    }
+
     const audit = createAuditEvent(this.c.var.uuid(), {
       actorAccountId: input.actorAccountId,
       action: SYSTEM_AUDIT_ACTIONS.systemAttachmentErasureDecided,
@@ -57,7 +64,11 @@ export class AttachmentErasureDecisionAuditAdapter {
       metadataJson: null,
       occurredAt: input.decidedAt,
     })
-    if (audit instanceof Error) return new AttachmentErasureError("invalid", { cause: audit })
+
+    if (audit instanceof Error) {
+      return new AttachmentErasureError("invalid", { cause: audit })
+    }
+
     return new OpenAuditWriter(this.c).prepareAppend(audit)
   }
 }

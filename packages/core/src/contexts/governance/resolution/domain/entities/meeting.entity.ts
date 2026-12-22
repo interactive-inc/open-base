@@ -86,6 +86,7 @@ export class MeetingEntity {
   /** 保存した版から、受け取った内容だけを取り出す。冪等な再送で受け取った内容と比べるため。 */
   static commandOf(stored: StoredMeetingCommand): Readonly<MeetingChangeValue> {
     const command = omitKeys(stored, ["frozen"])
+
     return command
   }
 
@@ -95,27 +96,42 @@ export class MeetingEntity {
     context: MeetingContext,
   ): MeetingEntity | ApplicationError {
     const command = new MeetingChangeValue(input)
-    if ((previous?.revision ?? 0) !== command.expected_revision)
+
+    if ((previous?.revision ?? 0) !== command.expected_revision) {
       return new ConflictError("resolution_meeting_revision_conflict")
-    if (previous) {
-      if (previous.snapshot.body !== command.body)
-        return new ConflictError("resolution_meeting_body_fixed")
-      if (previous.snapshot.status === "cancelled")
-        return new ConflictError("resolution_meeting_closed")
-      if (previous.snapshot.status === "held" && command.status !== "held")
-        return new ConflictError("resolution_meeting_status_invalid")
     }
-    if (command.status === "held" && command.held_on > context.today)
+
+    if (previous) {
+      if (previous.snapshot.body !== command.body) {
+        return new ConflictError("resolution_meeting_body_fixed")
+      }
+
+      if (previous.snapshot.status === "cancelled") {
+        return new ConflictError("resolution_meeting_closed")
+      }
+
+      if (previous.snapshot.status === "held" && command.status !== "held") {
+        return new ConflictError("resolution_meeting_status_invalid")
+      }
+    }
+
+    if (command.status === "held" && command.held_on > context.today) {
       return new ConflictError("resolution_meeting_held_in_future")
+    }
+
     if (
       !resolutionReferencesService.frozenMatchesReferences(
         resolutionReferencesService.meetingReferences(command),
         context.frozen,
       )
-    )
+    ) {
       throw new Error("frozen references do not match the attendees")
-    if (frozenReferencesRules.duplicateOfficerHolders(context.frozen.officers).length > 0)
+    }
+
+    if (frozenReferencesRules.duplicateOfficerHolders(context.frozen.officers).length > 0) {
       return new ConflictError("resolution_officer_holder_duplicate")
+    }
+
     const next = storedMeetingRules.schema.parse({
       id: command.id,
       expected_revision: command.expected_revision,
@@ -133,6 +149,7 @@ export class MeetingEntity {
       reason: command.reason,
       frozen: context.frozen,
     })
+
     return new MeetingEntity({
       frozen: next.frozen,
       id: next.id,

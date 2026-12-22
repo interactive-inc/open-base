@@ -56,7 +56,9 @@ function prepareResourceScopeInsert(
   message: NotificationMessageEntity,
 ): D1PreparedStatement {
   const scope = message.resourceScope
-  if (scope === null) throw new Error("notification resource scope is missing")
+  if (scope === null) {
+    throw new Error("notification resource scope is missing")
+  }
   if (message.publicationKey !== null) {
     return toD1Statement(
       database,
@@ -213,7 +215,9 @@ export function notificationPublicationStatements(
   deliveries: NotificationDeliveryBatchValue,
 ): ReadonlyArray<D1PreparedStatement> | Error {
   const payload = toDeliveryPayload(deliveries)
-  if (payload instanceof Error) return payload
+  if (payload instanceof Error) {
+    return payload
+  }
   return [
     prepareMessageInsert(database, message),
     ...(message.resourceScope === null ? [] : [prepareResourceScopeInsert(database, message)]),

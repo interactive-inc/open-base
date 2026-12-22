@@ -40,8 +40,10 @@ export class ApplicationRepository {
       },
       query,
     )
+
     return rows.map((row) => {
       const revision = row.revision
+
       const snapshot = omitKeys(row, [
         "record_id",
         "revision",
@@ -49,10 +51,12 @@ export class ApplicationRepository {
         "recorded_at",
         "request_id",
       ])
+
       const parsed = applicationSnapshotSchema.parse({
         ...snapshot,
         expected_revision: revision - 1,
       })
+
       return { ...row, approval_payload: ApplicationEntity.approvalPayload(parsed) }
     })
   }
@@ -63,8 +67,10 @@ export class ApplicationRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -95,6 +101,7 @@ export class ApplicationRepository {
       condition_differences: application.conditionDifferences,
       erase_due_on: application.eraseDueOn,
     }
+
     return this.c.var.revisions.save(storage, {
       command,
       key,

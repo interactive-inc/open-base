@@ -34,8 +34,12 @@ export const GET = systemFactory.createHandlers(
     const principal = await systemPrincipalRepository.find({
       principalId: context.req.valid("param").principalId,
     })
-    if (principal instanceof Error) throw new SystemPrincipalUnavailableError(principal)
-    if (principal === null) throw new SystemPrincipalNotFoundError()
+    if (principal instanceof Error) {
+      throw new SystemPrincipalUnavailableError(principal)
+    }
+    if (principal === null) {
+      throw new SystemPrincipalNotFoundError()
+    }
 
     return context.json({ principal: systemPrincipalResponse(principal) }, 200)
   },
@@ -62,15 +66,25 @@ export const PATCH = systemFactory.createHandlers(
       throw new SystemForbiddenError()
     }
     const actorAccountId = zAccountId.safeParse(context.var.userId)
-    if (!actorAccountId.success) throw new SystemInvalidSessionError()
+    if (!actorAccountId.success) {
+      throw new SystemInvalidSessionError()
+    }
     const body = context.req.valid("json")
     const repository = new SystemPrincipalRepository(context)
     const current = await repository.find({ principalId: context.req.valid("param").principalId })
-    if (current instanceof Error) throw new SystemPrincipalUnavailableError(current)
-    if (current === null) throw new SystemPrincipalNotFoundError()
-    if (current.revision !== body.expected_revision) throw new SystemPrincipalConflictError()
+    if (current instanceof Error) {
+      throw new SystemPrincipalUnavailableError(current)
+    }
+    if (current === null) {
+      throw new SystemPrincipalNotFoundError()
+    }
+    if (current.revision !== body.expected_revision) {
+      throw new SystemPrincipalConflictError()
+    }
     const changed = current.withName(body.name, now)
-    if (changed instanceof Error) throw new SystemPrincipalInvalidError(changed)
+    if (changed instanceof Error) {
+      throw new SystemPrincipalInvalidError(changed)
+    }
     const before = StableSystemAuditJsonValue.create(systemPrincipalResponse(current))
     const after = StableSystemAuditJsonValue.create(systemPrincipalResponse(changed))
     if (before === null || after === null || before instanceof Error || after instanceof Error) {
@@ -91,7 +105,9 @@ export const PATCH = systemFactory.createHandlers(
       metadataJson: null,
       occurredAt: now,
     })
-    if (event instanceof Error) throw new SystemPrincipalUnavailableError(event)
+    if (event instanceof Error) {
+      throw new SystemPrincipalUnavailableError(event)
+    }
     const systemPrincipalRepository = new SystemPrincipalRepository(context)
     const auditRepository = new SystemAuditEventRepository(context)
     const auditStatements = auditRepository.prepareAppend(event)
@@ -101,10 +117,18 @@ export const PATCH = systemFactory.createHandlers(
       body.expected_revision,
       auditStatements,
     )
-    if (update instanceof Error) throw new SystemPrincipalUnavailableError(update)
-    if (update === "not_found") throw new SystemPrincipalNotFoundError()
-    if (update === "conflict") throw new SystemPrincipalConflictError()
-    if (update === "forbidden") throw new SystemForbiddenError()
+    if (update instanceof Error) {
+      throw new SystemPrincipalUnavailableError(update)
+    }
+    if (update === "not_found") {
+      throw new SystemPrincipalNotFoundError()
+    }
+    if (update === "conflict") {
+      throw new SystemPrincipalConflictError()
+    }
+    if (update === "forbidden") {
+      throw new SystemForbiddenError()
+    }
 
     return context.json({ principal: systemPrincipalResponse(changed) }, 200)
   },

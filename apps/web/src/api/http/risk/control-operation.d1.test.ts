@@ -29,7 +29,9 @@ function authenticate(c: Context<HonoEnv>, principal: Principal) {
     clientIp: null,
     externalRequestId: null,
   })
-  if (principal === "anonymous") return
+  if (principal === "anonymous") {
+    return
+  }
   c.set("userId", accountId)
   c.set("bearerReadAuthentication", {
     accountId,
@@ -57,7 +59,9 @@ async function setup(database?: D1Database) {
     (name: string, approve = false) =>
     (c: Context<HonoEnv>) => {
       executed.push(name)
-      if (approve) requestControls.mark(c, "approval")
+      if (approve) {
+        requestControls.mark(c, "approval")
+      }
       return c.json({ ok: true })
     }
   const app = factory
@@ -248,11 +252,14 @@ describe("操作の入口の危険度の統制", () => {
     let stepUpUses = 0
     const counting = new Proxy(real, {
       get(target, property) {
-        if (property === "prepare")
+        if (property === "prepare") {
           return (query: string) => {
-            if (/UPDATE system_step_up_grants/.test(query)) stepUpUses += 1
+            if (/UPDATE system_step_up_grants/.test(query)) {
+              stepUpUses += 1
+            }
             return target.prepare(query)
           }
+        }
         const value = Reflect.get(target, property)
         return typeof value === "function" ? value.bind(target) : value
       },
@@ -335,10 +342,11 @@ describe("操作の入口の危険度の統制", () => {
     const real = await createLocalD1Database()
     const failing = new Proxy(real, {
       get(target, property) {
-        if (property === "batch")
+        if (property === "batch") {
           return async () => {
             throw new Error("audit storage is unavailable")
           }
+        }
         const value = Reflect.get(target, property)
         return typeof value === "function" ? value.bind(target) : value
       },

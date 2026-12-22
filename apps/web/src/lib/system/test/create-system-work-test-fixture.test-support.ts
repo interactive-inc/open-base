@@ -17,8 +17,9 @@ export async function createSystemWorkTestFixture() {
     "system-principal",
     "system-attachment",
     "tasks",
-  ])
+  ]) {
     await execSql(db, readSchemaSql(`${file}.sql`))
+  }
   const clock = { now: new Date() }
   const issuedAt = clock.now.getTime() - 1000
   const stepUpToken =
@@ -59,11 +60,12 @@ export async function createSystemWorkTestFixture() {
           "system:work:perform",
           "system:work:review",
           "system:work:manage",
-        ])
+        ]) {
       await db
         .prepare("INSERT INTO system_iam_role_permissions (role_id, permission_key) VALUES (?1,?2)")
         .bind(roleId, permission)
         .run()
+    }
     await db
       .prepare(
         "INSERT INTO system_role_bindings (id,account_id,role_id,created_at) VALUES (?1,?2,?3,100)",
@@ -72,10 +74,14 @@ export async function createSystemWorkTestFixture() {
       .run()
     if (account !== "worker") {
       const raw = await new SystemPrincipalSecretService().hashRawSecret(`${stepUpToken}${account}`)
-      if (raw instanceof Error) throw raw
+      if (raw instanceof Error) {
+        throw raw
+      }
       stepUpTokens.set(accountId, raw)
       const hash = await new SystemPrincipalSecretService().hashRawSecret(raw)
-      if (hash instanceof Error) throw hash
+      if (hash instanceof Error) {
+        throw hash
+      }
       await db
         .prepare(`INSERT INTO system_step_up_grants (id,account_id,token_hash,method,issued_at,expires_at,last_used_at)
         VALUES (?1,?2,?3,'password',?4,?5,?4)`)
@@ -137,7 +143,9 @@ export async function createSystemWorkTestFixture() {
       permission,
       stepUpToken: protectedOperation ? (stepUpTokens.get(testAccountId(account)) ?? "") : null,
     })
-    if (authorization instanceof Error) throw authorization
+    if (authorization instanceof Error) {
+      throw authorization
+    }
     const repository = new SystemWorkItemRepository(createContext(db))
     return {
       authorization,

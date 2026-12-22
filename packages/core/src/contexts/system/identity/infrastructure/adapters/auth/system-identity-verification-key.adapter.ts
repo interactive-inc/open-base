@@ -51,6 +51,7 @@ export class SystemIdentityVerificationKeyAdapter {
 
     try {
       const issuer = new URL(options.issuer)
+
       if (
         !new SystemIdentityIssuerValue({ issuer }).isSecure ||
         issuer.username !== "" ||
@@ -64,13 +65,17 @@ export class SystemIdentityVerificationKeyAdapter {
 
       const url = new URL("/.well-known/jwks.json", issuer.origin)
       const cached = remoteKeys.get(url.href)
-      if (cached !== undefined) return cached
+
+      if (cached !== undefined) {
+        return cached
+      }
 
       const key = createRemoteJWKSet(url, {
         timeoutDuration: 5_000,
         cooldownDuration: 30_000,
         cacheMaxAge: 5 * 60 * 1_000,
       })
+
       remoteKeys.set(url.href, key)
 
       return key

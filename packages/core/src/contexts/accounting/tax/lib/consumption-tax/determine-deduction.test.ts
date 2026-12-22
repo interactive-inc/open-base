@@ -19,7 +19,9 @@ const ratioOn = (taxed_on: string) => {
   const result = TaxDeductionCalculator.determineDeduction(
     purchase({ taxed_on, period: { starts_on: "2019-04-01", prior_inclusive_minor: 0 } }),
   )
-  if (result instanceof ApplicationError) return result
+  if (result instanceof ApplicationError) {
+    return result
+  }
   return [result.rule_version, result.portions[0]?.ratio.numerator]
 }
 
@@ -61,16 +63,18 @@ test("帳簿と請求書等を保存しない仕入と、課税でない仕入�
   for (const input of [
     purchase({ supplier: "registered", period: null, records_kept: false }),
     purchase({ records_kept: false }),
-  ])
+  ]) {
     expect(TaxDeductionCalculator.determineDeduction(input)).toMatchObject({
       reason: "records_missing",
       portions: [{ inclusive_minor: 11000, ratio: { numerator: 0, denominator: 1 } }],
     })
-  for (const category of ["exempt", "out_of_scope", "zero_rated"] as const)
+  }
+  for (const category of ["exempt", "out_of_scope", "zero_rated"] as const) {
     expect(TaxDeductionCalculator.determineDeduction(purchase({ category }))).toMatchObject({
       reason: "not_taxable",
       portions: [{ ratio: { numerator: 0 } }],
     })
+  }
 })
 
 test("2026年10月1日以後に始まる課税期間は、一つの相手から年1億円を超えた部分に割合を当てない", () => {

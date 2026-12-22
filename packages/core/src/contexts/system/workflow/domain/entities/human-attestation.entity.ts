@@ -67,13 +67,17 @@ export class HumanAttestationEntity {
   static create(input: unknown): HumanAttestationEntity | InvalidSystemWorkflowError {
     const parsed = propsSchema.safeParse(input)
 
-    if (!parsed.success) return new InvalidSystemWorkflowError("invalid_shape", parsed.error)
+    if (!parsed.success) {
+      return new InvalidSystemWorkflowError("invalid_shape", parsed.error)
+    }
+
     if (
       parsed.data.actorAccountId !== parsed.data.representedAccountId &&
       parsed.data.delegationId === null
     ) {
       return new InvalidSystemWorkflowError("attestation_mismatch")
     }
+
     if (
       parsed.data.actorAccountId === parsed.data.representedAccountId &&
       parsed.data.delegationId !== null

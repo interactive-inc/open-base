@@ -77,42 +77,76 @@ export class PlanReportEntity {
     context: PlanReportChangeContext,
   ): PlanReportEntity | ApplicationError {
     const next = new PlanReportChangeValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("plan_report_revision_conflict")
+    }
+
     if (!previous) {
-      if (next.action !== "record") return new ConflictError("invalid_plan_report_transition")
-      if (context.phase.id !== next.phase_id)
+      if (next.action !== "record") {
         return new ConflictError("invalid_plan_report_transition")
-      if (context.phase.status !== "active") return new ConflictError("plan_phase_cancelled")
-      if (context.phase.assignee_id !== context.employeeId)
+      }
+
+      if (context.phase.id !== next.phase_id) {
+        return new ConflictError("invalid_plan_report_transition")
+      }
+
+      if (context.phase.status !== "active") {
+        return new ConflictError("plan_phase_cancelled")
+      }
+
+      if (context.phase.assignee_id !== context.employeeId) {
         return new ConflictError("plan_reporter_not_assigned")
-      if (next.reported_on > context.today) return new ConflictError("plan_report_in_future")
+      }
+
+      if (next.reported_on > context.today) {
+        return new ConflictError("plan_report_in_future")
+      }
     } else {
-      if (previous.reporter_id !== context.employeeId)
+      if (previous.reporter_id !== context.employeeId) {
         return new ConflictError("plan_reporter_required")
-      if (previous.status !== "recorded") return new ConflictError("plan_report_void")
+      }
+
+      if (previous.status !== "recorded") {
+        return new ConflictError("plan_report_void")
+      }
+
       if (
         previous.id !== next.id ||
         next.action === "record" ||
         previous.reported_on !== next.reported_on
-      )
+      ) {
         return new ConflictError("invalid_plan_report_transition")
+      }
+
       if (
         next.action === "void" &&
         (previous.phase_id !== next.phase_id ||
           previous.minutes !== next.minutes ||
           previous.work !== next.work ||
           previous.issues !== next.issues)
-      )
+      ) {
         return new ConflictError("invalid_plan_report_transition")
+      }
+
       if (previous.phase_id !== next.phase_id) {
-        if (context.phase.id !== next.phase_id || context.phase.project_id !== previous.project_id)
+        if (
+          context.phase.id !== next.phase_id ||
+          context.phase.project_id !== previous.project_id
+        ) {
           return new ConflictError("invalid_plan_report_transition")
-        if (context.phase.status !== "active") return new ConflictError("plan_phase_cancelled")
-        if (context.phase.assignee_id !== context.employeeId)
+        }
+
+        if (context.phase.status !== "active") {
+          return new ConflictError("plan_phase_cancelled")
+        }
+
+        if (context.phase.assignee_id !== context.employeeId) {
           return new ConflictError("plan_reporter_not_assigned")
+        }
       }
     }
+
     return new PlanReportEntity({
       id: next.id,
       baseRevision: next.expected_revision,

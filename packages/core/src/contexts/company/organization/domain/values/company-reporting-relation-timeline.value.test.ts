@@ -28,13 +28,17 @@ function relation(id: string, manager: string, overrides: Partial<ResourceRevisi
     },
     ...overrides,
   })
-  if (resource instanceof Error) throw resource
+  if (resource instanceof Error) {
+    throw resource
+  }
   return resource
 }
 
 function hasCycle(history: ReadonlyArray<ResourceRevisionValue>) {
   const timeline = CompanyReportingRelationTimelineValue.create(history)
-  if (timeline instanceof Error) throw timeline
+  if (timeline instanceof Error) {
+    throw timeline
+  }
   return timeline.hasManagementCycle()
 }
 

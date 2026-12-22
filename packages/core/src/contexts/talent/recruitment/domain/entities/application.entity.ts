@@ -159,18 +159,27 @@ export class ApplicationEntity {
     context: ApplicationContext,
   ): ApplicationEntity | ApplicationError {
     const next = new ApplicationChangeValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("recruitment_application_revision_conflict")
+    }
+
     const posting = context.posting
+
     if (
       posting.snapshot.id !== next.posting_id ||
       !posting.snapshot.selectors.includes(context.employeeId)
-    )
+    ) {
       return new ForbiddenError("recruitment_selector_required")
+    }
+
     if (previous) {
-      if (previous.id !== next.id || previous.status === "handed_over")
+      if (previous.id !== next.id || previous.status === "handed_over") {
         return new ConflictError("invalid_recruitment_application_transition")
+      }
+
       const command = ApplicationEntity.commandOf(previous)
+
       if (
         !applicationTransitionService.allowsApplicationTransition(
           command,
@@ -178,23 +187,35 @@ export class ApplicationEntity {
           posting.snapshot,
           context.employeeId,
         )
-      )
+      ) {
         return new ConflictError("invalid_recruitment_application_transition")
+      }
     } else {
-      if (posting.snapshot.status !== "open") return new ConflictError("recruitment_posting_closed")
+      if (posting.snapshot.status !== "open") {
+        return new ConflictError("recruitment_posting_closed")
+      }
+
       if (
         next.change.type !== "applied" ||
         next.posting_revision !== posting.revision ||
         next.stage !== posting.snapshot.stages[0] ||
         next.evaluations.length > 0 ||
         next.offer !== null
-      )
+      ) {
         return new ConflictError("invalid_recruitment_application_transition")
+      }
     }
-    if (context.shown.id !== next.posting_id)
+
+    if (context.shown.id !== next.posting_id) {
       return new ConflictError("invalid_recruitment_application_transition")
+    }
+
     const approval = ApplicationEntity.approve(previous, next, context.approval)
-    if (approval instanceof ApplicationError) return approval
+
+    if (approval instanceof ApplicationError) {
+      return approval
+    }
+
     const snapshot = applicationSnapshotSchema.parse({
       id: next.id,
       expected_revision: next.expected_revision,
@@ -224,9 +245,13 @@ export class ApplicationEntity {
             ),
       erase_due_on: ApplicationEntity.eraseDueOn(previous, next, posting.snapshot.retention_days),
     })
+
     const payload = ApplicationEntity.approvalPayload(snapshot)
-    if (payload && payload.offer_terms.length > MAX_TERMS_LENGTH)
+
+    if (payload && payload.offer_terms.length > MAX_TERMS_LENGTH) {
       return new ConflictError("recruitment_offer_terms_too_long")
+    }
+
     return new ApplicationEntity({
       id: snapshot.id,
       baseRevision: snapshot.expected_revision,
@@ -254,6 +279,7 @@ export class ApplicationEntity {
   /** 保存した版から、版ごとに導いた項目を除いて依頼の形に戻す。再送の比較に使う。 */
   static commandOf(snapshot: ApplicationSnapshot): Readonly<ApplicationChangeValue> {
     const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
+
     return ApplicationChangeValue.schema.parse(Object.fromEntries(entries))
   }
 
@@ -262,7 +288,10 @@ export class ApplicationEntity {
    * 承認の記録はSystemに残り、候補者の消去の対象にならないため。
    */
   static approvalPayload(snapshot: ApplicationSnapshot) {
-    if (snapshot.status !== "offer_proposed" || snapshot.offer === null) return null
+    if (snapshot.status !== "offer_proposed" || snapshot.offer === null) {
+      return null
+    }
+
     return {
       application_id: snapshot.id,
       application_revision: snapshot.expected_revision + 1,
@@ -281,10 +310,16 @@ export class ApplicationEntity {
     next: ApplicationChangeValue,
     approval: ApprovedSubmission | null,
   ) {
-    if (next.change.type !== "offered") return previous?.approval ?? null
+    if (next.change.type !== "offered") {
+      return previous?.approval ?? null
+    }
+
     const payload = previous && ApplicationEntity.approvalPayload(previous)
-    if (!payload || !approval?.matches(next.change.application_number, payload))
+
+    if (!payload || !approval?.matches(next.change.application_number, payload)) {
       return new ConflictError("recruitment_offer_approval_invalid")
+    }
+
     return {
       application_number: next.change.application_number,
       offer_revision: payload.application_revision,
@@ -300,10 +335,14 @@ export class ApplicationEntity {
     next: ApplicationChangeValue,
     retentionDays: number,
   ) {
-    if (!ApplicationChangeValue.CLOSED_STATUSES.includes(next.status) || next.closed_on === null)
+    if (!ApplicationChangeValue.CLOSED_STATUSES.includes(next.status) || next.closed_on === null) {
       return null
-    if (previous?.erase_due_on && previous.closed_on === next.closed_on)
+    }
+
+    if (previous?.erase_due_on && previous.closed_on === next.closed_on) {
       return previous.erase_due_on
+    }
+
     return addDays(next.closed_on, retentionDays)
   }
 }

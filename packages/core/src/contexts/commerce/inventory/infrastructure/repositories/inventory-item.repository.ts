@@ -52,6 +52,7 @@ export class InventoryItemRepository {
   ) {
     const offering_id = query.offering_id
     const page = omitKeys(query, ["offering_id"])
+
     return this.c.var.revisions.read<InventoryItemCommand>(
       {
         ...storage,
@@ -71,10 +72,14 @@ export class InventoryItemRepository {
    * 返す記録を決めた呼び出し側。
    */
   async readVersions(ids: readonly string[]): Promise<Map<string, StoredInventoryItem[]>> {
-    if (ids.length === 0) return new Map()
+    if (ids.length === 0) {
+      return new Map()
+    }
+
     const silent = { ...this.c.var.revisions.access, disclose: async () => {} }
     const scope = sql`current.record_id IN (SELECT value FROM json_each(${JSON.stringify([...new Set(ids)])}))`
     const rows: StoredInventoryItem[] = []
+
     for (let offset = 0; ; offset += PAGE) {
       const page = await this.c.var.revisions
         .forActor(silent)
@@ -82,8 +87,12 @@ export class InventoryItemRepository {
           { ...storage, predicate: () => sql`0`, scope },
           { offset, limit: PAGE, history: true },
         )
+
       rows.push(...page)
-      if (page.length < PAGE) return inventoryLedgerRules.groupVersions(rows)
+
+      if (page.length < PAGE) {
+        return inventoryLedgerRules.groupVersions(rows)
+      }
     }
   }
 
@@ -98,8 +107,10 @@ export class InventoryItemRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,

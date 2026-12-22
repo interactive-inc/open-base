@@ -23,7 +23,9 @@ test.each(["office-assignment", "organizational-authority"] as const)(
       `authority:${type}:retire`,
     )
     expect(retired).toMatchObject({ replayed: false })
-    if (retired instanceof Error) throw retired
+    if (retired instanceof Error) {
+      throw retired
+    }
     const repository = new RevisionFixture({ database: f.database })
     for (const [date, count] of [
       ["2030-06-30", 1],
@@ -34,7 +36,9 @@ test.each(["office-assignment", "organizational-authority"] as const)(
         types: [type],
         effectiveOn: CalendarDateValue.restore(date),
       })
-      if (!snapshot.ok) throw snapshot.cause
+      if (!snapshot.ok) {
+        throw snapshot.cause
+      }
       expect(snapshot.resources).toHaveLength(count)
     }
     const saved = await f.persisted()
@@ -74,7 +78,9 @@ test.each(["office-assignment", "organizational-authority"] as const)(
         types: [type],
         effectiveOn: CalendarDateValue.restore(date),
       })
-      if (!snapshot.ok) throw snapshot.cause
+      if (!snapshot.ok) {
+        throw snapshot.cause
+      }
       expect(snapshot.resources).toHaveLength(count)
     }
     expect(
@@ -93,7 +99,9 @@ test.each(["office-assignment", "organizational-authority"] as const)(
       types: [type],
       effectiveOn: CalendarDateValue.restore("2030-09-01"),
     })
-    if (!rehired.ok) throw rehired.cause
+    if (!rehired.ok) {
+      throw rehired.cause
+    }
     expect(rehired.resources).toEqual([])
   },
 )
@@ -107,11 +115,15 @@ test.each(["office-assignment", "organizational-authority"] as const)(
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: ["employment"],
     })
-    if (!snapshot.ok) throw snapshot.cause
+    if (!snapshot.ok) {
+      throw snapshot.cause
+    }
     const employment = snapshot.resources.find(
       (resource) => resource.id === f.assignment.attributes.employmentId,
     )
-    if (employment === undefined) throw new Error("employment missing")
+    if (employment === undefined) {
+      throw new Error("employment missing")
+    }
     const shortened = {
       organizationId: employment.organizationId,
       id: employment.id,
@@ -147,7 +159,9 @@ test.each(["office-assignment", "organizational-authority"] as const)(
         },
       ],
     })
-    if (futureEnd instanceof Error) throw futureEnd
+    if (futureEnd instanceof Error) {
+      throw futureEnd
+    }
     expect(await repository.write(futureEnd)).toMatchObject({ kind: "applied" })
     const assignment = { ...f.assignment, revision: 2, effectiveTo: "2030-07-01" }
     if (type === "office-assignment") {
@@ -256,7 +270,9 @@ test.each(["office-assignment", "organizational-authority"] as const)(
         },
       ],
     })
-    if (invalid instanceof Error) throw invalid
+    if (invalid instanceof Error) {
+      throw invalid
+    }
     expect(await repository.write(invalid)).toMatchObject({ kind: "invalid" })
     expect(await f.persisted()).toEqual(saved)
   },
@@ -281,17 +297,23 @@ test.each(["office-assignment", "organizational-authority"] as const)(
     expect(await f.persisted()).toEqual(before)
     await execSql(f.database, "DROP TRIGGER reject_authority_exit")
     const retired = await f.personnel(retirement, "authority:failed-exit")
-    if (retired instanceof Error) throw retired
+    if (retired instanceof Error) {
+      throw retired
+    }
     const repository = new RevisionFixture({ database: f.database })
     const history = await new ReadCompanyResources(
       createContext(f.database),
     ).findEmploymentDependentHistory(COMPANY_DEFAULT_ORGANIZATION_ID, await f.companyRevision())
-    if (history instanceof Error) throw history
+    if (history instanceof Error) {
+      throw history
+    }
     const head = history
       .filter((resource) => resource.id === f.appointment.id)
       .toSorted((left, right) => left.revision - right.revision)
       .at(-1)
-    if (head === undefined) throw new Error("appointment history missing")
+    if (head === undefined) {
+      throw new Error("appointment history missing")
+    }
     const edit = CompanyChangeValue.create({
       commandId: "authority:manual-exit-edit",
       expectedRevision: await f.companyRevision(),
@@ -311,7 +333,9 @@ test.each(["office-assignment", "organizational-authority"] as const)(
         },
       ],
     })
-    if (edit instanceof Error) throw edit
+    if (edit instanceof Error) {
+      throw edit
+    }
     expect(await repository.write(edit)).toMatchObject({ kind: "applied" })
     const edited = await f.persisted()
     expect(

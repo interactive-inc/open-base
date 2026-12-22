@@ -80,24 +80,35 @@ export class ContactEntity {
     input: ContactChangeValue,
   ): ContactEntity | ConflictError {
     const next = new ContactChangeValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("contact_revision_conflict")
-    if (previous?.status === "voided") return new ConflictError("contact_voided")
+    }
+
+    if (previous?.status === "voided") {
+      return new ConflictError("contact_voided")
+    }
+
     if (
       previous &&
       (previous.id !== next.id ||
         JSON.stringify(previous.owner) !== JSON.stringify(next.owner) ||
         previous.channel.type !== next.channel.type)
-    )
+    ) {
       return new ConflictError("contact_subject_fixed")
+    }
+
     const before = previous?.marketing_email ?? null
     const after = next.marketing_email
+
     if (
       before &&
       (regresses(before.consent, after?.consent ?? null) ||
         regresses(before.refusal, after?.refusal ?? null))
-    )
+    ) {
       return new ConflictError("contact_marketing_record_removed")
+    }
+
     return new ContactEntity({
       id: next.id,
       baseRevision: next.expected_revision,

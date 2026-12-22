@@ -17,7 +17,9 @@ import {
 const contentOf = (extra: Partial<FixedAssetContent> = {}) => assetOf(extra) as FixedAssetContent
 const ruleFor = (content: FixedAssetContent) => {
   const rule = FixedAssetRuleResolver.resolveFixedAssetRule(content)
-  if (rule instanceof ApplicationError) throw rule
+  if (rule instanceof ApplicationError) {
+    throw rule
+  }
   return rule as FixedAssetRule
 }
 const year = (start: number) => ({

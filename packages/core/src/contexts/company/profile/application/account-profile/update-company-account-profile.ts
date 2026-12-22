@@ -21,13 +21,23 @@ export class UpdateCompanyAccountProfile {
         organizationId: props.organizationId,
         accountId: props.accountId,
       })
-    if (current instanceof Error || current === null) return current
+
+    if (current instanceof Error || current === null) {
+      return current
+    }
 
     const updated = current.rename(props.displayName, props.now)
-    if (updated instanceof Error) return updated
-    if (updated.displayName === current.displayName) return current
+
+    if (updated instanceof Error) {
+      return updated
+    }
+
+    if (updated.displayName === current.displayName) {
+      return current
+    }
 
     const saved = await this.deps.companyAccountProfileRepository.save(updated)
+
     return saved instanceof Error ? saved : updated
   }
 }

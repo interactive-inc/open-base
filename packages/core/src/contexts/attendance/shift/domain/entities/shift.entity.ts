@@ -28,12 +28,15 @@ export const shiftSnapshotSchema = z.strictObject({
 export type ShiftSnapshot = z.infer<typeof shiftSnapshotSchema>
 
 function duration(start: string, end: string, breaks: ShiftSnapshot["breaks"]) {
-  if (start >= end) return null
+  if (start >= end) {
+    return null
+  }
   let cursor = start
   let total = Date.parse(end) - Date.parse(start)
   for (const pause of breaks) {
-    if (!pause.end || pause.start < cursor || pause.end <= pause.start || pause.end > end)
+    if (!pause.end || pause.start < cursor || pause.end <= pause.start || pause.end > end) {
       return null
+    }
     total -= Date.parse(pause.end) - Date.parse(pause.start)
     cursor = pause.end
   }
@@ -123,16 +126,20 @@ export class ShiftEntity {
     approval?: ApprovedSubmission,
   ) {
     const command = new ShiftChangeValue(input)
+
     if (
       command.action === "apply" &&
       (!previous?.approval_payload ||
         !approval?.matches(command.application_number, previous.approval_payload))
-    )
+    ) {
       return null
+    }
+
     const time = now.toISOString()
     const id = command.id
     const action = command.action
     const expected_revision = command.expected_revision
+
     if (
       previous
         ? previous.id !== id ||
@@ -140,8 +147,10 @@ export class ShiftEntity {
           previous.expected_revision + 1 !== expected_revision ||
           previous.status === "void"
         : expected_revision !== 0
-    )
+    ) {
       return null
+    }
+
     const state: ShiftSnapshot = {
       ...(previous ?? {
         employee_id: employeeId,
@@ -159,32 +168,55 @@ export class ShiftEntity {
       command,
       expected_revision,
     }
+
     if (state.pending) {
       if (action === "withdraw") {
-        if (state.status === "missing") state.status = "void"
+        if (state.status === "missing") {
+          state.status = "void"
+        }
       } else if (action === "apply") {
         const pending = state.pending
+
         if (pending.action === "void") {
           state.status = "void"
           state.worked_ms = null
         } else {
           const t = pending.timeline
-          if (!t) return null
+
+          if (!t) {
+            return null
+          }
+
           const worked = duration(t.starts_at, t.ends_at, t.breaks)
-          if (worked === null) return null
+
+          if (worked === null) {
+            return null
+          }
+
           Object.assign(state, t, {
             status: "closed",
             worked_ms: worked,
             business_date: calendarDate(t.starts_at, state.time_zone),
           })
         }
-      } else return null
+      } else {
+        return null
+      }
+
       state.pending = null
       state.approval_payload = null
     } else if (action === "correct" || action === "close" || action === "void") {
-      if (action === "void" && !previous) return null
-      if (action === "close" && (state.status !== "recorded" || !state.starts_at || !state.ends_at))
+      if (action === "void" && !previous) {
         return null
+      }
+
+      if (
+        action === "close" &&
+        (state.status !== "recorded" || !state.starts_at || !state.ends_at)
+      ) {
+        return null
+      }
+
       const timeline =
         action === "void"
           ? null
@@ -194,13 +226,17 @@ export class ShiftEntity {
               ends_at: state.ends_at,
               breaks: state.breaks,
             }))
+
       if (
         timeline &&
         (timeline.ends_at > time ||
           duration(timeline.starts_at, timeline.ends_at, timeline.breaks) === null)
-      )
+      ) {
         return null
+      }
+
       state.pending = { action, timeline }
+
       const record = JSON.stringify({
         type: "shift",
         id,
@@ -216,29 +252,47 @@ export class ShiftEntity {
         request: state.pending,
         reason: command.reason,
       })
-      if (JSON.stringify({ attendance_record: record }).length > 10000) return null
+
+      if (JSON.stringify({ attendance_record: record }).length > 10000) {
+        return null
+      }
+
       state.approval_payload = { attendance_record: record }
     } else if (action === "clock_in" && !previous) {
       state.starts_at = time
       state.status = "working"
     } else if (action === "break_start" && state.status === "working" && state.starts_at) {
-      if (time <= (state.breaks.at(-1)?.end ?? state.starts_at) || state.breaks.length >= 48)
+      if (time <= (state.breaks.at(-1)?.end ?? state.starts_at) || state.breaks.length >= 48) {
         return null
+      }
+
       state.breaks = [...state.breaks, { start: time, end: null }]
       state.status = "break"
     } else if (action === "break_end" && state.status === "break") {
       const last = state.breaks.at(-1)
-      if (!last || last.end || time <= last.start) return null
+
+      if (!last || last.end || time <= last.start) {
+        return null
+      }
+
       state.breaks = [...state.breaks.slice(0, -1), { start: last.start, end: time }]
       state.status = "working"
     } else if (action === "clock_out" && state.status === "working" && state.starts_at) {
       const worked = duration(state.starts_at, time, state.breaks)
-      if (worked === null) return null
+
+      if (worked === null) {
+        return null
+      }
+
       state.ends_at = time
       state.worked_ms = worked
       state.status = "recorded"
-    } else return null
+    } else {
+      return null
+    }
+
     const fields: Readonly<ShiftSnapshot> = shiftSnapshotSchema.parse(state)
+
     return new ShiftEntity({
       id: fields.id,
       expectedRevision: fields.expected_revision,

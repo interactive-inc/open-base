@@ -40,20 +40,31 @@ export class TakeTargetSnapshot {
 
   async execute(props: Props) {
     const replay = await this.deps.targetSnapshotRepository.replay(props.id, props.key)
+
     if (replay) {
       const stored = omitKeys(replay, ["expected_revision", "taken_by", "outlook"])
+
       return sameJson(stored, omitKeys(props, ["key"]))
         ? { id: props.id, revision: 1 }
         : new ConflictError("idempotency_key_reused")
     }
+
     const built = await buildTargetOutlook(this.deps, props.target_id, "manage")
-    if (built instanceof ApplicationError) return built
+
+    if (built instanceof ApplicationError) {
+      return built
+    }
+
     const snapshot = TargetSnapshotEntity.take(omitKeys(props, ["key"]), {
       employeeId: this.deps.employeeId,
       target: built.target,
       outlook: built.outlook,
     })
-    if (snapshot instanceof ApplicationError) return snapshot
+
+    if (snapshot instanceof ApplicationError) {
+      return snapshot
+    }
+
     return this.deps.targetSnapshotRepository.save(snapshot, props.key, [
       this.deps.targetRepository.requireManageable(
         props.target_id,

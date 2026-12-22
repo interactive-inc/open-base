@@ -22,7 +22,9 @@ export async function listSystemAccountResourceIds(
   const bindings = await new SystemRoleBindingRepository(createContext(input.database)).findMany(
     accountId.data,
   )
-  if (bindings instanceof Error) return bindings
+  if (bindings instanceof Error) {
+    return bindings
+  }
 
   return Object.freeze(
     bindings.flatMap((binding) =>

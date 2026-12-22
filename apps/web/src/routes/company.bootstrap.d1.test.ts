@@ -108,12 +108,15 @@ async function fixture() {
     now: clock.now.toISOString(),
     timeZone: environment.COMPANY_TIME_ZONE,
   })
-  if (observedOn instanceof Error) throw observedOn
+  if (observedOn instanceof Error) {
+    throw observedOn
+  }
   const app = factory
     .createApp()
     .onError((error, context) => {
-      if (!(error instanceof SystemHTTPException || error instanceof CompanyHTTPException))
+      if (!(error instanceof SystemHTTPException || error instanceof CompanyHTTPException)) {
         throw error
+      }
       return context.json({ code: error.code, detail: error.detail }, error.status, {
         "content-type": "application/problem+json",
       })
@@ -239,13 +242,17 @@ describe("Company bootstrap through System authentication", () => {
       },
     }
     const revisions = await new ReadEmployeeLifecycle(context).loadRevisions(employeeId)
-    if (revisions instanceof Error) throw revisions
+    if (revisions instanceof Error) {
+      throw revisions
+    }
     const code = await f.database
       .prepare(
         "SELECT code FROM company_organization_unit_period_versions WHERE kind = 'COMPANY' LIMIT 1",
       )
       .first<string>("code")
-    if (code === null) throw new Error("root code missing")
+    if (code === null) {
+      throw new Error("root code missing")
+    }
     const command = {
       session: {
         accountId: zAccountId.parse(created.account_id),
@@ -267,7 +274,9 @@ describe("Company bootstrap through System authentication", () => {
         .prepare("SELECT token_version FROM system_accounts WHERE id = ?1")
         .bind(created.account_id)
         .first<number>("token_version")
-      if (tokenVersion === null) throw new Error("missing bootstrap account")
+      if (tokenVersion === null) {
+        throw new Error("missing bootstrap account")
+      }
       const authorization = await new AuthorizeHumanOperation(createContext(f.database)).execute({
         accountId: created.account_id,
         tokenVersion,
@@ -275,9 +284,12 @@ describe("Company bootstrap through System authentication", () => {
         permissions: ["employee:write"],
         now: f.clock.now,
       })
-      if (authorization instanceof Error) throw authorization
-      if (authorization === "forbidden")
+      if (authorization instanceof Error) {
+        throw authorization
+      }
+      if (authorization === "forbidden") {
         throw new Error("bootstrap account cannot issue personnel action")
+      }
       return createDirectPersonnelAction(context, authorization.assertions)
     }
     const stale = await authorize()
@@ -416,7 +428,9 @@ describe("Company bootstrap through System authentication", () => {
     const action = await f.database
       .prepare("SELECT payload_fingerprint, summary_json FROM company_personnel_actions")
       .first<{ payload_fingerprint: string; summary_json: string }>()
-    if (action === null) throw new Error("initial action missing")
+    if (action === null) {
+      throw new Error("initial action missing")
+    }
     expect(JSON.parse(action.summary_json)).toMatchObject({
       employmentType: "PART_TIME",
       actorAccountId: created.account_id,
@@ -467,7 +481,9 @@ describe("Company bootstrap through System authentication", () => {
         ["assignment-binding", "BEFORE INSERT ON company_assignment_period_bindings"],
       ])
       const definition = definitions.get(stage)
-      if (definition === undefined) throw new Error("stage missing")
+      if (definition === undefined) {
+        throw new Error("stage missing")
+      }
       await execSql(
         f.database,
         `CREATE TRIGGER reject_initial_company ${definition} BEGIN SELECT RAISE(ABORT, 'storage unavailable'); END;`,
@@ -496,7 +512,9 @@ describe("Company bootstrap through System authentication", () => {
       .prepare("DELETE FROM company_bootstrap_receipts")
       .run()
       .catch((cause: unknown) => cause)
-    if (!(erased instanceof Error)) throw new Error("bootstrap receipt was deleted")
+    if (!(erased instanceof Error)) {
+      throw new Error("bootstrap receipt was deleted")
+    }
     expect(erased.message).toContain("immutable")
   })
 
@@ -532,7 +550,9 @@ describe("Company bootstrap through System authentication", () => {
       )
       .bind(declaration.reason)
       .first<{ actual: string; expected: string }>()
-    if (proof === null) throw new Error("initial authority proof missing")
+    if (proof === null) {
+      throw new Error("initial authority proof missing")
+    }
     expect(proof.actual).toBe(proof.expected)
   })
 
@@ -619,12 +639,14 @@ describe("Company bootstrap through System authentication", () => {
         const guard = prepare(snapshot)
         const batch = f.database.batch.bind(f.database)
         vi.spyOn(f.database, "batch").mockImplementationOnce(async (statements) => {
-          if (kind === "organization") expect(Number((await f.createUnit()).status)).toBe(201)
-          else
+          if (kind === "organization") {
+            expect(Number((await f.createUnit()).status)).toBe(201)
+          } else {
             await execSql(
               f.database,
               `UPDATE company_organizations SET representative_name = 'Changed Representative' WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
             )
+          }
           return batch(statements)
         })
         return guard
@@ -666,10 +688,14 @@ async function responsibilityLifecycleFixture() {
       "SELECT code FROM company_organization_unit_period_versions WHERE kind = 'COMPANY' LIMIT 1",
     )
     .first<string>("code")
-  if (code === null) throw new Error("root code missing")
+  if (code === null) {
+    throw new Error("root code missing")
+  }
   const apply = async (input: PersonnelActionInput, key: string) => {
     const revisions = await new ReadEmployeeLifecycle(context).loadRevisions(employeeId)
-    if (revisions instanceof Error) throw revisions
+    if (revisions instanceof Error) {
+      throw revisions
+    }
     return createDirectPersonnelAction(context, []).execute({
       session: {
         accountId: zAccountId.parse(created.account_id),
@@ -700,18 +726,24 @@ async function responsibilityLifecycleFixture() {
       )
       .bind(employeeId, responsibilityType)
       .first<string>("resource_id")
-    if (id === null) throw new Error("public responsibility missing")
+    if (id === null) {
+      throw new Error("public responsibility missing")
+    }
     const history = await new ReadCompanyResources(
       createContext(f.database),
     ).findEmploymentDependentHistory(
       COMPANY_DEFAULT_ORGANIZATION_ID,
       (await f.state())?.revision ?? 0,
     )
-    if (history instanceof Error) throw history
+    if (history instanceof Error) {
+      throw history
+    }
     const resource = history
       .filter((resource) => resource.type === "responsibility-assignment" && resource.id === id)
       .toSorted((left, right) => right.revision - left.revision)[0]
-    if (resource === undefined) throw new Error("public responsibility history missing")
+    if (resource === undefined) {
+      throw new Error("public responsibility history missing")
+    }
     return {
       organizationId: resource.organizationId,
       type: "responsibility-assignment" as const,
@@ -755,7 +787,9 @@ async function responsibilityLifecycleFixture() {
       types: ["responsibility-assignment"],
       effectiveOn: CalendarDateValue.restore(date),
     })
-    if (!snapshot.ok) throw snapshot.cause
+    if (!snapshot.ok) {
+      throw snapshot.cause
+    }
     return snapshot.resources
   }
   return {
@@ -803,7 +837,9 @@ test("人事担当の退職と訂正で責務の種類と終了日を保持す�
     "responsibility:retire",
   )
   expect(retired).toMatchObject({ replayed: false })
-  if (retired instanceof Error) throw retired
+  if (retired instanceof Error) {
+    throw retired
+  }
   const tomorrow = new Date(`${f.observedOn}T00:00:00Z`)
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1)
   const replacementOn = tomorrow.toISOString().slice(0, 10)
@@ -824,7 +860,9 @@ test("人事担当の退職と訂正で責務の種類と終了日を保持す�
     },
     "responsibility:correct",
   )
-  if (corrected instanceof Error) throw corrected
+  if (corrected instanceof Error) {
+    throw corrected
+  }
   expect(corrected).toMatchObject({ replayed: false })
   tomorrow.setUTCDate(tomorrow.getUTCDate() + 1)
   expect(await f.responsibilities()).toMatchObject([
@@ -878,7 +916,9 @@ test("退職では在籍終了後の責任者予約も取消し、別種の責�
     "responsibility:retire-future",
   )
   expect(retired).toMatchObject({ replayed: false })
-  if (retired instanceof Error) throw retired
+  if (retired instanceof Error) {
+    throw retired
+  }
   expect(await f.responsibilities()).toMatchObject([
     { responsibility_type: "MANAGER", starts_on: futureOn, is_void: 1 },
     { responsibility_type: "PEOPLE_OPERATIONS", ends_on: futureOn, is_void: 0 },
@@ -953,7 +993,9 @@ test("部署責任者を終了しても先に任用された別種の責務を�
 test("申請の実行準備も人事担当の責務を正しい種類で終了する", async () => {
   const f = await responsibilityLifecycleFixture()
   const revisions = await new ReadEmployeeLifecycle(f.context).loadRevisions(f.employeeId)
-  if (revisions instanceof Error) throw revisions
+  if (revisions instanceof Error) {
+    throw revisions
+  }
   const input = {
     kind: "retired",
     employeeCode: declaration.code,
@@ -977,7 +1019,9 @@ test("申請の実行準備も人事担当の責務を正しい種類で終了�
     ),
   })
   expect(prepared).not.toBeInstanceOf(Error)
-  if (prepared instanceof Error) throw prepared
+  if (prepared instanceof Error) {
+    throw prepared
+  }
   expect(prepared.persistence.projection.schedule.responsibilities).toMatchObject([
     { responsibilityType: "PEOPLE_OPERATIONS" },
   ])
@@ -992,7 +1036,9 @@ test("初期化した責務を公開資格として解決し、確認前の資�
     )
     .bind(resource.id)
     .first<string>("organization_unit_id")
-  if (binding === null) throw new Error("organization missing")
+  if (binding === null) {
+    throw new Error("organization missing")
+  }
   const resolved = await new CompanyGovernanceAuthorityResolutionAdapter(
     createContext(f.database),
   ).resolve(
@@ -1051,7 +1097,9 @@ test("公開責務の終了と再送が同じ期間台帳へ反映され、以�
     },
     "responsibility:public-manager",
   )
-  if (started instanceof Error) throw started
+  if (started instanceof Error) {
+    throw started
+  }
   const manager = await f.publicResource("MANAGER")
   expect(manager.state).toBe("active")
   expect(await f.publicOn(f.observedOn)).toHaveLength(2)
@@ -1082,7 +1130,9 @@ test("退職・訂正で公開責務と期間台帳を一緒に変更し、再�
     { kind: "retired", employeeCode: declaration.code, retirementOn },
     "responsibility:public-retire",
   )
-  if (retired instanceof Error) throw retired
+  if (retired instanceof Error) {
+    throw retired
+  }
   expect(await f.publicOn(retirementOn)).toHaveLength(1)
   expect(await f.publicOn(correctedOn)).toEqual([])
   expect(
@@ -1276,7 +1326,9 @@ test("人事発令の後で公開責務を編集した場合、過去発令の�
     },
     "responsibility:correct-basis",
   )
-  if (started instanceof Error) throw started
+  if (started instanceof Error) {
+    throw started
+  }
   const source = await f.publicResource("MANAGER")
   expect(
     Number(
@@ -1329,7 +1381,9 @@ test("期間台帳だけを変える人事発令を拒否し、復旧後に同�
     .spyOn(CompanyResponsibilityJournalAdapter.prototype, "prepare")
     .mockImplementationOnce(async (props) => {
       const prepared = await prepare(props)
-      if (prepared instanceof Error) return prepared
+      if (prepared instanceof Error) {
+        return prepared
+      }
       return { ...prepared, resources: [], bindings: [] }
     })
   const input = {
@@ -1371,13 +1425,17 @@ test.each(["responsibility", "authority-scope"] as const)(
       types: [type],
       effectiveOn: CalendarDateValue.restore(f.observedOn),
     })
-    if (!definitions.ok) throw definitions.cause
+    if (!definitions.ok) {
+      throw definitions.cause
+    }
     const id =
       type === "responsibility"
         ? source.attributes.responsibilityId
         : source.attributes.authorityScopeId
     const definition = definitions.resources.find((resource) => resource.id === id)
-    if (definition === undefined) throw new Error("definition missing")
+    if (definition === undefined) {
+      throw new Error("definition missing")
+    }
     const before = await f.state()
     const envelope = {
       organizationId: definition.organizationId,

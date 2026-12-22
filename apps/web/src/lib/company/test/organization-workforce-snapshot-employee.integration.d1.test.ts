@@ -11,11 +11,15 @@ test("労働力 snapshot の従業員の値は公開した Person と従業員�
   const f = await createCompanyAssignmentResourceTestContext()
   await f.assignEmployeeCode(f.creator.employeeId, "EMPLOYEE-001")
   const snapshot = await new ReadOrganizationWorkforceSnapshot(f.context).readAllSnapshot()
-  if (!snapshot.ok) throw snapshot.cause
+  if (!snapshot.ok) {
+    throw snapshot.cause
+  }
   const schedule = snapshot.schedules.find(
     (candidate) => candidate.employee.id === f.creator.employeeId,
   )
-  if (schedule === undefined) throw new Error("creator schedule is missing")
+  if (schedule === undefined) {
+    throw new Error("creator schedule is missing")
+  }
 
   const published = await f.database
     .prepare(
@@ -47,7 +51,9 @@ test("労働力 snapshot の従業員の値は公開した Person と従業員�
       email: string | null
       phone: string | null
     }>()
-  if (published === null) throw new Error("published employee is missing")
+  if (published === null) {
+    throw new Error("published employee is missing")
+  }
 
   expect(schedule.employee).toEqual({
     id: f.creator.employeeId,
@@ -67,7 +73,9 @@ test("公開履歴へ接続済みの従業員は、表の列が食い違って�
     .bind(f.creator.employeeId)
     .run()
   const snapshot = await new ReadOrganizationWorkforceSnapshot(f.context).readAllSnapshot()
-  if (!snapshot.ok) throw snapshot.cause
+  if (!snapshot.ok) {
+    throw snapshot.cause
+  }
 
   expect(
     snapshot.schedules.find((candidate) => candidate.employee.id === f.creator.employeeId)?.employee
@@ -84,7 +92,9 @@ test("公開履歴へ未接続の従業員は、接続までの原記録とし�
     )
     .run()
   const snapshot = await new ReadOrganizationWorkforceSnapshot(f.context).readAllSnapshot()
-  if (!snapshot.ok) throw snapshot.cause
+  if (!snapshot.ok) {
+    throw snapshot.cause
+  }
 
   expect(
     snapshot.schedules.find(

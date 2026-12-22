@@ -20,13 +20,18 @@ import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/
 // @authorization permission - Company Actor の company:read capabilityで組織単位を読む
 export const GET = companyFactory.createHandlers(async (context) => {
   const actor = context.var.companyActor
-  if (actor === undefined) throw new CompanyAuthenticationRequiredError()
+  if (actor === undefined) {
+    throw new CompanyAuthenticationRequiredError()
+  }
   if (
     !actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
     !actor.hasCapability("company:read")
-  )
+  ) {
     throw new CompanyReadForbiddenError()
-  if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+  }
+  if (context.env.DB === undefined) {
+    throw new CompanyDatabaseUnavailableError()
+  }
 
   const currentOrganizationReadModelAdapter = new CurrentOrganizationReadModelAdapter({
     env: {
@@ -39,7 +44,9 @@ export const GET = companyFactory.createHandlers(async (context) => {
     var: context.var,
   })
   const organization = await currentOrganizationReadModelAdapter.loadCurrentOrganization()
-  if (organization instanceof Error) throw new CompanyReadUnavailableError(organization)
+  if (organization instanceof Error) {
+    throw new CompanyReadUnavailableError(organization)
+  }
 
   return context.json(
     organization.departments.map((unit) => ({
@@ -65,16 +72,24 @@ export const POST = companyFactory.createHandlers(
       parent_code: z.string().trim().min(1).max(64).nullable().optional(),
     }),
     (validation) => {
-      if (!validation.success) throw new CompanyBodyInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyBodyInvalidError(validation.error)
+      }
     },
   ),
   zValidator("header", z.object({ "idempotency-key": z.string() }), (validation) => {
-    if (!validation.success) throw new CompanyIdempotencyKeyRequiredError()
+    if (!validation.success) {
+      throw new CompanyIdempotencyKeyRequiredError()
+    }
   }),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
-    if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+    if (actor === undefined) {
+      throw new CompanyAuthenticationRequiredError()
+    }
+    if (context.env.DB === undefined) {
+      throw new CompanyDatabaseUnavailableError()
+    }
     const operationId = context.req.valid("header")["idempotency-key"]
     const company = {
       env: {
@@ -99,7 +114,9 @@ export const POST = companyFactory.createHandlers(
       parentCode: body.parent_code ?? null,
       now: context.var.companyClock?.() ?? new Date(),
     })
-    if (result instanceof CompanyOperationError) throw toHttpException(result)
+    if (result instanceof CompanyOperationError) {
+      throw toHttpException(result)
+    }
     return context.json(
       {
         id: result.id,

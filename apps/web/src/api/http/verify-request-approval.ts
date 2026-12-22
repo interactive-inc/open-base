@@ -14,7 +14,11 @@ export class VerifyRequestApproval extends VerifyApprovedSubmission {
 
   override async execute(props: Props) {
     const result = await super.execute(props)
-    if (!(result instanceof ApplicationError)) requestControls.mark(this.c, "approval")
+
+    if (!(result instanceof ApplicationError)) {
+      requestControls.mark(this.c, "approval")
+    }
+
     return result
   }
 }

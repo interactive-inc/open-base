@@ -45,7 +45,11 @@ export class RegulationEventRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
-    if (!result) throw new Error("regulation_events_unavailable")
+
+    if (!result) {
+      throw new Error("regulation_events_unavailable")
+    }
+
     return result.results
   }
 
@@ -68,6 +72,7 @@ export class RegulationEventRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     return result?.results[0] ?? null
   }
 
@@ -85,7 +90,9 @@ export class RegulationEventRepository {
       this.c.env.DB,
       sql`(SELECT max(${regulations.revision}) FROM ${regulations} WHERE ${regulations.recordId} = ${event.regulation_id}) = ${headRevision}`,
     )
+
     const recordedAt = this.c.var.revisions.access.now.toISOString()
+
     const names = [
       events.id,
       events.regulationId,
@@ -101,6 +108,7 @@ export class RegulationEventRepository {
       events.idempotencyKey,
       events.recordedAt,
     ].map((column) => sql.identifier(column.name))
+
     const values = [
       event.id,
       event.regulation_id,
@@ -116,6 +124,7 @@ export class RegulationEventRepository {
       key,
       recordedAt,
     ]
+
     const insert = toD1Statement(
       this.c.env.DB,
       sql`INSERT INTO ${events} (${sql.join(names, sql`, `)}) VALUES (${sql.join(
@@ -123,6 +132,7 @@ export class RegulationEventRepository {
         sql`, `,
       )})`,
     )
+
     try {
       await this.c.env.DB.batch([
         ...this.c.var.revisions.access.guards,
@@ -135,13 +145,16 @@ export class RegulationEventRepository {
           event.revision,
         ),
       ])
+
       return { ...event, recorded_at: recordedAt }
     } catch (error) {
       if (
         error instanceof Error &&
         /malformed JSON|regulation_event_rejected|constraint/i.test(error.message)
-      )
+      ) {
         return new ConflictError("regulation_changed")
+      }
+
       throw error
     }
   }

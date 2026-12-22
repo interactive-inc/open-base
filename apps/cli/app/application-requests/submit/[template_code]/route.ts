@@ -15,13 +15,19 @@ export default factory.createHandlers(
   async (c) => {
     const query = c.req.valid("json")
 
-    if (query.help) return c.text(help)
+    if (query.help) {
+      return c.text(help)
+    }
 
     const templateCode = c.req.valid("param").template_code
 
-    if (!templateCode) throw new UsageError("引数 <code> が必要です")
+    if (!templateCode) {
+      throw new UsageError("引数 <code> が必要です")
+    }
 
-    if (!query.data) throw new UsageError("--data <file> が必要です")
+    if (!query.data) {
+      throw new UsageError("--data <file> が必要です")
+    }
 
     const payload = await readJsonFile(query.data as string)
 

@@ -45,8 +45,13 @@ export class AccountSessionService {
     | Readonly<{ kind: "accepted"; account: AccountEntity }>
     | Readonly<{ kind: "rejected"; reason: AccountSessionRejection | "account_not_found" }>
     | Error {
-    if (account instanceof Error) return account
-    if (account === null) return { kind: "rejected", reason: "account_not_found" }
+    if (account instanceof Error) {
+      return account
+    }
+
+    if (account === null) {
+      return { kind: "rejected", reason: "account_not_found" }
+    }
 
     const rejection = this.rejection({
       accountStatus: account.status,

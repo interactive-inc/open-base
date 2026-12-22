@@ -23,8 +23,9 @@ async function fixture(subjectContext?: string) {
     "system-decision-policy",
     "system-procedure",
     "system-procedure-delegation",
-  ])
+  ]) {
     await execSql(f.db, readSchemaSql(`${name}.sql`))
+  }
   await execSql(
     f.db,
     `
@@ -75,7 +76,9 @@ async function fixture(subjectContext?: string) {
       ? {}
       : { subject: { context: subjectContext, kind: "entry", id: "entry", version: "1" } }),
   })
-  if (first instanceof Error) throw first
+  if (first instanceof Error) {
+    throw first
+  }
   const second = await start.execute({
     seriesId: first.proposal.seriesId,
     version: 2,
@@ -90,7 +93,9 @@ async function fixture(subjectContext?: string) {
       ? {}
       : { subject: { context: subjectContext, kind: "entry", id: "entry", version: "2" } }),
   })
-  if (second instanceof Error) throw second
+  if (second instanceof Error) {
+    throw second
+  }
   f.clock.now = new Date(f.clock.now.getTime() + 2)
   const secret = "proposal-history-test-secret"
   const app = systemFactory
@@ -118,7 +123,9 @@ async function fixture(subjectContext?: string) {
       secret,
       new Date(f.claims(account).issuedAtMs),
     )
-    if (token instanceof Error) throw token
+    if (token instanceof Error) {
+      throw token
+    }
     headers.set(account, { authorization: `Bearer ${token}` })
   }
   const request = (account: string, version = 1) =>

@@ -269,7 +269,9 @@ test("見通しを読むと、取った写しを今の実績と比べて返す",
     ...preparation,
     targetId: target.id,
   })
-  if (result instanceof ApplicationError) throw result
+  if (result instanceof ApplicationError) {
+    throw result
+  }
   expect(result.outlook.projected_yen).toBe(140000)
   expect(result.comparisons).toEqual([
     expect.objectContaining({

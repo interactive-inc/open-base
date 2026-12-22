@@ -46,32 +46,47 @@ export class RecordLicenseAssignment {
     const loaded = await this.deps.licenseAssignmentRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
+
     if (replay) {
       const stored = omitKeys(replay.snapshot, ["assigned_by", "revoked_by"])
+
       return sameJson(stored, omitKeys(props, ["key"]))
         ? { id: stored.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
-    if ((latest?.expected_revision ?? -1) + 1 !== props.expected_revision)
+
+    if ((latest?.expected_revision ?? -1) + 1 !== props.expected_revision) {
       return new ConflictError("license_assignment_revision_conflict")
+    }
+
     const context = {
       today: this.deps.today,
       employeeId: this.deps.employeeId,
     }
+
     if (props.expected_revision === 1) {
       const revoked = LicenseAssignmentEntity.revoke(latest, omitKeys(props, ["key"]), context)
+
       return revoked instanceof ApplicationError
         ? revoked
         : this.deps.licenseAssignmentRepository.save(revoked, props.key, [])
     }
+
     const usage = await this.deps.licenseAssignmentRepository.usage(
       props.license_id,
       props.employee_id,
     )
+
     const assigned = LicenseAssignmentEntity.assign(omitKeys(props, ["key"]), usage, context)
-    if (assigned instanceof ApplicationError) return assigned
-    if (!(await this.deps.isActiveEmployee(props.employee_id)))
+
+    if (assigned instanceof ApplicationError) {
+      return assigned
+    }
+
+    if (!(await this.deps.isActiveEmployee(props.employee_id))) {
       return new ConflictError("license_assignee_unavailable")
+    }
+
     return this.deps.licenseAssignmentRepository.save(assigned, props.key, [])
   }
 }

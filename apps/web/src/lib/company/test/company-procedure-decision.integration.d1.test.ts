@@ -26,7 +26,9 @@ async function fixture(requiredParticipants = 2) {
   const c = await createGovernanceTaskTestContext()
   if (requiredParticipants !== 2) {
     const body = c.resources.find((resource) => resource.type === "collective-body")
-    if (body === undefined) throw new Error("collective body missing")
+    if (body === undefined) {
+      throw new Error("collective body missing")
+    }
     await c.write([
       {
         ...body,
@@ -37,13 +39,17 @@ async function fixture(requiredParticipants = 2) {
   }
   const first = c.people[1]
   const second = c.people[2]
-  if (first === undefined || second === undefined) throw new Error("reviewers missing")
+  if (first === undefined || second === undefined) {
+    throw new Error("reviewers missing")
+  }
   const finalStep = { ...c.step, key: "zz-final-review", name: "Final review" }
   const policy = CompanyProcedureDecisionValue.create({
     approverRoles: [],
     workflow: { version: 1, steps: [c.step, finalStep] },
   })
-  if (policy instanceof Error) throw policy
+  if (policy instanceof Error) {
+    throw policy
+  }
   const definition = ProcedureDefinitionEntity.create({
     key: "authority_review",
     revision: 1,
@@ -56,9 +62,13 @@ async function fixture(requiredParticipants = 2) {
     createdByAccountId: c.creator.accountId,
     createdAt: c.at,
   })
-  if (definition instanceof Error) throw definition
+  if (definition instanceof Error) {
+    throw definition
+  }
   const published = await new SystemProcedureRepository(c.context).publish({}, definition, 0)
-  if (published !== true) throw published
+  if (published !== true) {
+    throw published
+  }
   const task = await new ResolveCompanyGovernanceTaskAdapter(c.context).resolve({
     step: c.step,
     payload: { amount: 500 },
@@ -68,7 +78,9 @@ async function fixture(requiredParticipants = 2) {
     dueAt: null,
     resolvedAt: c.at,
   })
-  if (task instanceof Error) throw task
+  if (task instanceof Error) {
+    throw task
+  }
   const started = await new StartSystemProcedure(createContext(c.database), {
     writer: new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
       ...c.context,
@@ -85,11 +97,15 @@ async function fixture(requiredParticipants = 2) {
     createdAt: c.at,
     firstTask: task.task,
   })
-  if (started instanceof Error) throw started
+  if (started instanceof Error) {
+    throw started
+  }
   const query = new SystemD1ProposalAdapter(c.context).withVisibility({})
   const read = async () => {
     const proposal = await query.findByNumber(started.number)
-    if (proposal instanceof Error || proposal === null) throw proposal
+    if (proposal instanceof Error || proposal === null) {
+      throw proposal
+    }
     return proposal
   }
   const prepare = async (person: typeof first, action: "approve" | "reject" = "approve") => {
@@ -113,7 +129,9 @@ async function fixture(requiredParticipants = 2) {
   }
   const approve = async (person: typeof first) => {
     const prepared = await prepare(person)
-    if (prepared instanceof CompanyOperationError) throw prepared
+    if (prepared instanceof CompanyOperationError) {
+      throw prepared
+    }
     const saved = await new ApproveSystemTask(createContext(c.database), {
       writer: new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
         ...c.context,
@@ -121,7 +139,9 @@ async function fixture(requiredParticipants = 2) {
         approvalGuards: prepared.approvalGuards,
       }),
     }).execute({ ...prepared, comment: null, decidedAt: c.at })
-    if (saved instanceof Error) throw saved
+    if (saved instanceof Error) {
+      throw saved
+    }
     return saved
   }
   return { ...c, first, second, read, prepare, approve, finalStep, query, started }
@@ -143,9 +163,13 @@ test("同じ時刻に進む二段階の合議で、最後に表示する判断�
 test("準備後の会社資格変更は判断と後続段階を巻き戻す", async () => {
   const c = await fixture()
   const prepared = await c.prepare(c.first)
-  if (prepared instanceof CompanyOperationError) throw prepared
+  if (prepared instanceof CompanyOperationError) {
+    throw prepared
+  }
   const membership = c.resources.find((resource) => resource.id === "membership:0")
-  if (membership === undefined) throw new Error("membership missing")
+  if (membership === undefined) {
+    throw new Error("membership missing")
+  }
   await c.write([
     { ...membership, revision: 2, attributes: { ...membership.attributes, voting: false } },
   ])
@@ -166,13 +190,17 @@ test("準備後の会社資格変更は判断と後続段階を巻き戻す", as
 test("最後の反対票で参加定足数を満たすと、次段階を開始し最終段階だけ案件を承認する", async () => {
   const c = await fixture(3)
   const third = c.people[3]
-  if (third === undefined) throw new Error("third reviewer missing")
+  if (third === undefined) {
+    throw new Error("third reviewer missing")
+  }
   for (const taskKey of [c.step.key, c.finalStep.key]) {
     expect((await c.read()).currentTaskKey).toBe(taskKey)
     expect(await c.approve(c.first)).toEqual({ caseStatus: "pending", taskOutcome: "pending" })
     expect(await c.approve(c.second)).toEqual({ caseStatus: "pending", taskOutcome: "pending" })
     const prepared = await c.prepare(third, "reject")
-    if (prepared instanceof Error) throw prepared
+    if (prepared instanceof Error) {
+      throw prepared
+    }
     expect(prepared.action).toBe("reject")
     expect(prepared.nextTask?.task.key ?? null).toBe(
       taskKey === c.step.key ? c.finalStep.key : null,
@@ -191,17 +219,23 @@ test("最後の反対票で参加定足数を満たすと、次段階を開始�
   }
   expect((await c.read()).status).toBe("approved")
   const attestations = await c.query.listAttestations(c.started.workflowCase.id)
-  if (attestations instanceof Error) throw attestations
+  if (attestations instanceof Error) {
+    throw attestations
+  }
   expect(attestations.filter((item) => item.action === "reject")).toHaveLength(2)
 })
 
 test("反対票の準備後に賛成票が増えても、成立した合議の次段階を飛ばさない", async () => {
   const c = await fixture(3)
   const third = c.people[3]
-  if (third === undefined) throw new Error("third reviewer missing")
+  if (third === undefined) {
+    throw new Error("third reviewer missing")
+  }
   expect(await c.approve(c.first)).toEqual({ caseStatus: "pending", taskOutcome: "pending" })
   const prepared = await c.prepare(third, "reject")
-  if (prepared instanceof Error) throw prepared
+  if (prepared instanceof Error) {
+    throw prepared
+  }
   expect(prepared.nextTask?.task.key).toBe(c.finalStep.key)
   expect(await c.approve(c.second)).toEqual({ caseStatus: "pending", taskOutcome: "pending" })
   expect(
@@ -231,7 +265,9 @@ test.each(["pending", "rejected", "approved"] as const)(
   async (outcome) => {
     const c = await fixture(3)
     const third = c.people[3]
-    if (third === undefined) throw new Error("third reviewer missing")
+    if (third === undefined) {
+      throw new Error("third reviewer missing")
+    }
     const original = captureMethod(
       ResolveCompanyProcedureTask.prototype,
       "resolveCompanyProcedureTask",
@@ -240,9 +276,13 @@ test.each(["pending", "rejected", "approved"] as const)(
       .spyOn(ResolveCompanyProcedureTask.prototype, "resolveCompanyProcedureTask")
       .mockImplementation(async function (this: ResolveCompanyProcedureTask, input) {
         const next = await original(this, input)
-        if (next === null || next instanceof Error) throw new Error("next task missing")
+        if (next === null || next instanceof Error) {
+          throw new Error("next task missing")
+        }
         const candidate = next.task.candidates[0]
-        if (candidate === undefined) throw new Error("next candidate missing")
+        if (candidate === undefined) {
+          throw new Error("next candidate missing")
+        }
         // 会社側の解決は成功させ、共通基盤の候補数上限で段階の作成を失敗させる。
         return {
           ...next,
@@ -258,12 +298,16 @@ test.each(["pending", "rejected", "approved"] as const)(
     restoreNext = () => resolver.mockRestore()
     const prepared = await c.prepare(third, "reject")
     expect(prepared).not.toBeInstanceOf(Error)
-    if (prepared instanceof Error) throw prepared
+    if (prepared instanceof Error) {
+      throw prepared
+    }
     expect(prepared.nextTask).toBeNull()
     resolver.mockRestore()
     if (outcome === "rejected") {
       const first = await c.prepare(c.first, "reject")
-      if (first instanceof Error) throw first
+      if (first instanceof Error) {
+        throw first
+      }
       expect(
         await new RejectSystemTask(createContext(c.database), {
           writer: new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
@@ -284,10 +328,15 @@ test.each(["pending", "rejected", "approved"] as const)(
         approvalGuards: prepared.approvalGuards,
       }),
     }).execute({ ...prepared, comment: null, decidedAt: c.at })
-    if (outcome === "approved") expect(result).toBeInstanceOf(Error)
-    else expect(result).toEqual({ caseStatus: outcome, taskOutcome: outcome })
+    if (outcome === "approved") {
+      expect(result).toBeInstanceOf(Error)
+    } else {
+      expect(result).toEqual({ caseStatus: outcome, taskOutcome: outcome })
+    }
     const attestations = await c.query.listAttestations(c.started.workflowCase.id)
-    if (attestations instanceof Error) throw attestations
+    if (attestations instanceof Error) {
+      throw attestations
+    }
     expect(attestations).toHaveLength(outcome === "pending" ? 1 : 2)
     expect(attestations.filter((item) => item.action === "reject")).toHaveLength(
       outcome === "approved" ? 0 : outcome === "rejected" ? 2 : 1,
@@ -305,7 +354,9 @@ test.each([false, true])(
     const c = await fixture(3)
     if (alreadyRejected) {
       const prepared = await c.prepare(c.first, "reject")
-      if (prepared instanceof Error) throw prepared
+      if (prepared instanceof Error) {
+        throw prepared
+      }
       expect(
         await new RejectSystemTask(createContext(c.database), {
           writer: new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
@@ -322,7 +373,9 @@ test.each([false, true])(
     restoreNext = () => resolver.mockRestore()
     const prepared = await c.prepare(c.second, "reject")
     expect(prepared).not.toBeInstanceOf(Error)
-    if (prepared instanceof Error) throw prepared
+    if (prepared instanceof Error) {
+      throw prepared
+    }
     const result = await new RejectSystemTask(createContext(c.database), {
       writer: new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
         ...c.context,
@@ -342,7 +395,9 @@ test.each([false, true])(
 test("次段階の解決失敗は準備後の賛成票で承認に変わる反対票を巻き戻す", async () => {
   const c = await fixture(3)
   const third = c.people[3]
-  if (third === undefined) throw new Error("third reviewer missing")
+  if (third === undefined) {
+    throw new Error("third reviewer missing")
+  }
   expect(await c.approve(c.first)).toEqual({ caseStatus: "pending", taskOutcome: "pending" })
   const resolver = vi
     .spyOn(ResolveCompanyProcedureTask.prototype, "resolveCompanyProcedureTask")
@@ -350,7 +405,9 @@ test("次段階の解決失敗は準備後の賛成票で承認に変わる反�
   restoreNext = () => resolver.mockRestore()
   const prepared = await c.prepare(third, "reject")
   expect(prepared).not.toBeInstanceOf(Error)
-  if (prepared instanceof Error) throw prepared
+  if (prepared instanceof Error) {
+    throw prepared
+  }
   resolver.mockRestore()
   expect(await c.approve(c.second)).toEqual({ caseStatus: "pending", taskOutcome: "pending" })
   expect(
@@ -371,7 +428,9 @@ test.each([false, true])(
   async (approving) => {
     const c = await fixture(3)
     const third = c.people[3]
-    if (third === undefined) throw new Error("third reviewer missing")
+    if (third === undefined) {
+      throw new Error("third reviewer missing")
+    }
     const original = captureMethod(
       ResolveCompanyProcedureTask.prototype,
       "resolveCompanyProcedureTask",
@@ -380,7 +439,9 @@ test.each([false, true])(
       .spyOn(ResolveCompanyProcedureTask.prototype, "resolveCompanyProcedureTask")
       .mockImplementation(async function (this: ResolveCompanyProcedureTask, input) {
         const next = await original(this, input)
-        if (next === null || next instanceof Error) return next
+        if (next === null || next instanceof Error) {
+          return next
+        }
         return {
           ...next,
           guards: [
@@ -399,7 +460,9 @@ test.each([false, true])(
       })
     restoreNext = () => resolver.mockRestore()
     const prepared = await c.prepare(third, "reject")
-    if (prepared instanceof Error) throw prepared
+    if (prepared instanceof Error) {
+      throw prepared
+    }
     resolver.mockRestore()
     if (approving) {
       await c.approve(c.first)
@@ -412,8 +475,11 @@ test.each([false, true])(
         approvalGuards: prepared.approvalGuards,
       }),
     }).execute({ ...prepared, comment: null, decidedAt: c.at })
-    if (approving) expect(result).toBeInstanceOf(Error)
-    else expect(result).toEqual({ caseStatus: "pending", taskOutcome: "pending" })
+    if (approving) {
+      expect(result).toBeInstanceOf(Error)
+    } else {
+      expect(result).toEqual({ caseStatus: "pending", taskOutcome: "pending" })
+    }
     expect(await c.query.listAttestations(c.started.workflowCase.id)).toHaveLength(
       approving ? 2 : 1,
     )

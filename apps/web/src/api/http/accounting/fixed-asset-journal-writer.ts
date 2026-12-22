@@ -25,13 +25,16 @@ const accountsSchema = z.strictObject({
  * 形が違えば例外。
  */
 function parseFixedAssetJournalAccounts(value: string | undefined) {
-  if (value === undefined || value.trim() === "") return null
+  if (value === undefined || value.trim() === "") {
+    return null
+  }
   const pairs = value.split(",").map((pair) => pair.trim().split("="))
   const parsed = accountsSchema.safeParse(
     Object.fromEntries(pairs.map(([key, account]) => [key?.trim(), account?.trim()])),
   )
-  if (!parsed.success || pairs.some((pair) => pair.length !== 2))
+  if (!parsed.success || pairs.some((pair) => pair.length !== 2)) {
     throw new HTTPException(503, { message: "fixed_asset_journal_unavailable" })
+  }
   return parsed.data
 }
 
@@ -46,9 +49,13 @@ export function createFixedAssetJournalWriter(
   setting: string | undefined,
 ): FixedAssetJournalWriter<D1PreparedStatement> | null {
   const journal = new FixedAssetJournal()
-  if (disabled.includes("journal")) return null
+  if (disabled.includes("journal")) {
+    return null
+  }
   const accounts = parseFixedAssetJournalAccounts(setting)
-  if (!accounts) return null
+  if (!accounts) {
+    return null
+  }
   return {
     entryId: c.var.uuid(),
     open: async (draft, key) => {

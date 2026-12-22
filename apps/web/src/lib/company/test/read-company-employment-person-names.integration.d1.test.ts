@@ -58,7 +58,9 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
     recordedAt: 1,
     resources,
   })
-  if (first instanceof Error) throw first
+  if (first instanceof Error) {
+    throw first
+  }
   expect(await repository.write(first)).toMatchObject({
     kind: "applied",
     organizationRevision: 1,
@@ -70,7 +72,9 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
     employmentIds: ["e7173538-06d6-4031-9c04-9915e8eaebbc", "employment:missing"],
     effectiveOn,
   })
-  if (previous instanceof Error) throw previous
+  if (previous instanceof Error) {
+    throw previous
+  }
   expect(previous.organizationRevision).toBe(1)
   expect([...previous.names]).toEqual([["e7173538-06d6-4031-9c04-9915e8eaebbc", "Old Name"]])
 
@@ -81,7 +85,9 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
     effectiveOn: CalendarDateValue.restore("2029-12-31"),
     organizationRevision: previous.organizationRevision,
   })
-  if (beforeHire instanceof Error) throw beforeHire
+  if (beforeHire instanceof Error) {
+    throw beforeHire
+  }
   expect([...beforeHire.names]).toEqual([])
 
   const beforeHireWithEnded = await readCompanyEmploymentPersonNames({
@@ -92,7 +98,9 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
     includeEndedEmployments: true,
     organizationRevision: previous.organizationRevision,
   })
-  if (beforeHireWithEnded instanceof Error) throw beforeHireWithEnded
+  if (beforeHireWithEnded instanceof Error) {
+    throw beforeHireWithEnded
+  }
   expect([...beforeHireWithEnded.names]).toEqual([])
 
   const correction = CompanyChangeValue.create({
@@ -109,7 +117,9 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
       },
     ],
   })
-  if (correction instanceof Error) throw correction
+  if (correction instanceof Error) {
+    throw correction
+  }
   expect(await repository.write(correction)).toMatchObject({
     kind: "applied",
     organizationRevision: 2,
@@ -121,7 +131,9 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
     employmentIds: ["e7173538-06d6-4031-9c04-9915e8eaebbc"],
     effectiveOn,
   })
-  if (current instanceof Error) throw current
+  if (current instanceof Error) {
+    throw current
+  }
   expect(current.organizationRevision).toBe(2)
   expect(current.names.get("e7173538-06d6-4031-9c04-9915e8eaebbc")).toBe("New Name")
 
@@ -132,7 +144,9 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
     effectiveOn,
     organizationRevision: previous.organizationRevision,
   })
-  if (historical instanceof Error) throw historical
+  if (historical instanceof Error) {
+    throw historical
+  }
   expect(historical.organizationRevision).toBe(1)
   expect(historical.names.get("e7173538-06d6-4031-9c04-9915e8eaebbc")).toBe("Old Name")
 
@@ -159,7 +173,9 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
       },
     ],
   })
-  if (closure instanceof Error) throw closure
+  if (closure instanceof Error) {
+    throw closure
+  }
   expect(await repository.write(closure)).toMatchObject({
     kind: "applied",
     organizationRevision: 3,
@@ -171,7 +187,9 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
     employmentIds: ["e7173538-06d6-4031-9c04-9915e8eaebbc"],
     effectiveOn,
   })
-  if (activeOnly instanceof Error) throw activeOnly
+  if (activeOnly instanceof Error) {
+    throw activeOnly
+  }
   expect([...activeOnly.names]).toEqual([])
 
   const endedForAttribution = await readCompanyEmploymentPersonNames({
@@ -181,7 +199,9 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
     effectiveOn,
     includeEndedEmployments: true,
   })
-  if (endedForAttribution instanceof Error) throw endedForAttribution
+  if (endedForAttribution instanceof Error) {
+    throw endedForAttribution
+  }
   expect(endedForAttribution.organizationRevision).toBe(3)
   expect(endedForAttribution.names.get("e7173538-06d6-4031-9c04-9915e8eaebbc")).toBe("New Name")
   const currentDirectory = await readCompanyEmploymentDirectory({
@@ -190,7 +210,9 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
     effectiveOn,
     organizationRevision: 3,
   })
-  if (currentDirectory instanceof Error) throw currentDirectory
+  if (currentDirectory instanceof Error) {
+    throw currentDirectory
+  }
   expect(currentDirectory.items).toEqual([])
   const endedDirectory = await readCompanyEmploymentDirectory({
     database,
@@ -199,7 +221,9 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
     includeEndedEmployments: true,
     organizationRevision: 3,
   })
-  if (endedDirectory instanceof Error) throw endedDirectory
+  if (endedDirectory instanceof Error) {
+    throw endedDirectory
+  }
   expect(endedDirectory.items).toMatchObject([
     {
       employmentId: "e7173538-06d6-4031-9c04-9915e8eaebbc",
@@ -217,7 +241,9 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
     includeEndedEmployments: true,
     organizationRevision: 3,
   })
-  if (unrelated instanceof Error) throw unrelated
+  if (unrelated instanceof Error) {
+    throw unrelated
+  }
   expect(unrelated.items).toEqual([])
   expect(
     await readCompanyEmploymentDirectory({
@@ -236,7 +262,9 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
     includeEndedEmployments: true,
     organizationRevision: 3,
   })
-  if (pinnedEnded instanceof Error) throw pinnedEnded
+  if (pinnedEnded instanceof Error) {
+    throw pinnedEnded
+  }
   expect([...pinnedEnded.names]).toEqual([["e7173538-06d6-4031-9c04-9915e8eaebbc", "New Name"]])
 
   const currentEmployment = await readCompanyEmploymentsByEmployee({
@@ -245,7 +273,9 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
     employeeIds: ["9e174baf-3240-4253-9cba-16bc3e431cca", "employee:missing"],
     effectiveOn,
   })
-  if (currentEmployment instanceof Error) throw currentEmployment
+  if (currentEmployment instanceof Error) {
+    throw currentEmployment
+  }
   expect([...currentEmployment.employmentIdsByEmployee]).toEqual([
     ["9e174baf-3240-4253-9cba-16bc3e431cca", []],
     ["employee:missing", []],
@@ -259,7 +289,9 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
     includeEndedEmployments: true,
     organizationRevision: 3,
   })
-  if (pastEmployment instanceof Error) throw pastEmployment
+  if (pastEmployment instanceof Error) {
+    throw pastEmployment
+  }
   expect(pastEmployment.organizationRevision).toBe(3)
   expect([...pastEmployment.employmentIdsByEmployee]).toEqual([
     ["9e174baf-3240-4253-9cba-16bc3e431cca", ["e7173538-06d6-4031-9c04-9915e8eaebbc"]],
@@ -273,7 +305,9 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
     effectiveOn,
     organizationRevision: 2,
   })
-  if (priorEmployment instanceof Error) throw priorEmployment
+  if (priorEmployment instanceof Error) {
+    throw priorEmployment
+  }
   expect(
     priorEmployment.employmentIdsByEmployee.get("9e174baf-3240-4253-9cba-16bc3e431cca"),
   ).toEqual(["e7173538-06d6-4031-9c04-9915e8eaebbc"])
@@ -292,7 +326,9 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
       },
     ],
   })
-  if (rehire instanceof Error) throw rehire
+  if (rehire instanceof Error) {
+    throw rehire
+  }
   expect(await repository.write(rehire)).toMatchObject({
     kind: "applied",
     organizationRevision: 4,
@@ -304,7 +340,9 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
     employeeIds: ["9e174baf-3240-4253-9cba-16bc3e431cca"],
     effectiveOn,
   })
-  if (afterRehire instanceof Error) throw afterRehire
+  if (afterRehire instanceof Error) {
+    throw afterRehire
+  }
   expect(afterRehire.employmentIdsByEmployee.get("9e174baf-3240-4253-9cba-16bc3e431cca")).toEqual([
     "f1a2b3c4-d5e6-4f70-8a9b-0c1d2e3f4a5b",
   ])
@@ -315,7 +353,9 @@ test("雇用から人物氏名を同じ会社版で引き、改名後も旧版�
     effectiveOn,
     includeEndedEmployments: true,
   })
-  if (allRecordedEmployments instanceof Error) throw allRecordedEmployments
+  if (allRecordedEmployments instanceof Error) {
+    throw allRecordedEmployments
+  }
   expect(
     allRecordedEmployments.employmentIdsByEmployee.get("9e174baf-3240-4253-9cba-16bc3e431cca"),
   ).toEqual(["e7173538-06d6-4031-9c04-9915e8eaebbc", "f1a2b3c4-d5e6-4f70-8a9b-0c1d2e3f4a5b"])
@@ -360,7 +400,9 @@ test("雇用状態が後日変わっても開始日は最初の確定期間か�
       employment,
     ],
   })
-  if (initial instanceof Error) throw initial
+  if (initial instanceof Error) {
+    throw initial
+  }
   expect(await repository.write(initial)).toMatchObject({
     kind: "applied",
     organizationRevision: 1,
@@ -381,7 +423,9 @@ test("雇用状態が後日変わっても開始日は最初の確定期間か�
       },
     ],
   })
-  if (leave instanceof Error) throw leave
+  if (leave instanceof Error) {
+    throw leave
+  }
   expect(await repository.write(leave)).toMatchObject({ kind: "applied", organizationRevision: 2 })
 
   const current = await readCompanyEmploymentDirectory({
@@ -390,7 +434,9 @@ test("雇用状態が後日変わっても開始日は最初の確定期間か�
     effectiveOn,
     organizationRevision: 2,
   })
-  if (current instanceof Error) throw current
+  if (current instanceof Error) {
+    throw current
+  }
   expect(current.items).toMatchObject([
     {
       employmentId: "e7173538-06d6-4031-9c04-9915e8eaebbc",
@@ -404,7 +450,9 @@ test("雇用状態が後日変わっても開始日は最初の確定期間か�
     effectiveOn,
     organizationRevision: 1,
   })
-  if (historical instanceof Error) throw historical
+  if (historical instanceof Error) {
+    throw historical
+  }
   expect(historical.items).toMatchObject([
     {
       employmentId: "e7173538-06d6-4031-9c04-9915e8eaebbc",

@@ -66,11 +66,23 @@ export class VehicleEntity {
     context: Readonly<{ today: string }>,
   ): VehicleEntity | ApplicationError {
     const next = new VehicleChangeValue(input)
-    if (!previous && next.status === "disposed")
+
+    if (!previous && next.status === "disposed") {
       return new ConflictError("vehicle_first_revision_invalid")
-    if (previous?.status === "disposed") return new ConflictError("vehicle_disposed")
-    if (previous && previous.kind !== next.kind) return new ConflictError("vehicle_kind_fixed")
-    if (next.effective_on > context.today) return new ConflictError("vehicle_effective_in_future")
+    }
+
+    if (previous?.status === "disposed") {
+      return new ConflictError("vehicle_disposed")
+    }
+
+    if (previous && previous.kind !== next.kind) {
+      return new ConflictError("vehicle_kind_fixed")
+    }
+
+    if (next.effective_on > context.today) {
+      return new ConflictError("vehicle_effective_in_future")
+    }
+
     return new VehicleEntity({
       id: next.id,
       expectedRevision: next.expected_revision,

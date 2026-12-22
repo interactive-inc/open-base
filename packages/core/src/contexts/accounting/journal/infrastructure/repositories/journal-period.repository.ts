@@ -27,8 +27,10 @@ export class JournalPeriodRepository {
       },
       query,
     )
+
     return rows.map((row) => {
       const revision = row.revision
+
       const snapshot = omitKeys(row, [
         "record_id",
         "revision",
@@ -36,10 +38,12 @@ export class JournalPeriodRepository {
         "recorded_at",
         "request_id",
       ])
+
       const parsed = journalPeriodSnapshotSchema.parse({
         ...snapshot,
         expected_revision: revision - 1,
       })
+
       return { ...row, approval_payload: JournalPeriodEntity.approvalPayloadOf(parsed) }
     })
   }
@@ -50,8 +54,10 @@ export class JournalPeriodRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -62,6 +68,7 @@ export class JournalPeriodRepository {
   /** 範囲が重なる期間の最新の版。締めの照合に使い、利用者には返さない。 */
   async findOverlapping(startsOn: string, endsOn: string): Promise<JournalPeriodSnapshot[]> {
     const latest = alias(periods, "latest")
+
     const statement = toD1Statement(
       this.c.env.DB,
       new QueryBuilder()
@@ -81,13 +88,18 @@ export class JournalPeriodRepository {
           ),
         ),
     )
+
     const result = (
       await this.c.env.DB.batch<{ snapshot_json: string }>([
         statement,
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
-    if (!result) throw new Error("journal_period_read_unavailable")
+
+    if (!result) {
+      throw new Error("journal_period_read_unavailable")
+    }
+
     return result.results.map(parse)
   }
 

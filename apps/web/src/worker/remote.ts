@@ -30,8 +30,9 @@ export async function remote(
         environment.SERVICE_BINDING_ACCESS_TOKEN_AUDIENCE,
         environment.IDENTITY_AUDIENCE,
       ].includes(resource))
-  )
+  ) {
     return new Response(null, { status: 503 })
+  }
   const challenge = () =>
     new Response(null, {
       status: 401,
@@ -40,11 +41,15 @@ export async function remote(
       },
     })
   const token = request.headers.get("authorization")?.match(/^Bearer ([^\s]+)$/i)?.[1]
-  if (!token) return challenge()
+  if (!token) {
+    return challenge()
+  }
   if (connector) {
     // 署名とIdentityの検証は下のSystem操作で行う。複数の宛先を持つ資格はここで除外する。
     try {
-      if (decodeJwt(token).aud !== resource) return challenge()
+      if (decodeJwt(token).aud !== resource) {
+        return challenge()
+      }
     } catch {
       return challenge()
     }
@@ -58,23 +63,31 @@ export async function remote(
     { env },
     signedInSession ? { signedInSession, now } : { token, now },
   )
-  if (principal.kind === "unavailable") return new Response(null, { status: 503 })
+  if (principal.kind === "unavailable") {
+    return new Response(null, { status: 503 })
+  }
   if (
     principal.kind !== "authorized" ||
     (connector && !principal.readAuthentication.identityBindingId)
-  )
+  ) {
     return challenge()
-  if (request.method !== "POST")
+  }
+  if (request.method !== "POST") {
     return new Response(null, { status: 405, headers: { Allow: "POST" } })
+  }
   return clients.run(
     {
       origin,
       async send(path, options) {
         const internal = buildRequest(path, options, origin, token)
         const ray = request.headers.get("cf-ray")
-        if (ray) internal.headers.set("cf-ray", ray)
+        if (ray) {
+          internal.headers.set("cf-ray", ray)
+        }
         const ip = request.headers.get("cf-connecting-ip")
-        if (ip) internal.headers.set("cf-connecting-ip", ip)
+        if (ip) {
+          internal.headers.set("cf-connecting-ip", ip)
+        }
         return requestChannel.run(connector ? "connector" : "mcp", () => dispatch(internal, env))
       },
     },

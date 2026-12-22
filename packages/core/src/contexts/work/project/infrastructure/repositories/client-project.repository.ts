@@ -41,9 +41,11 @@ export class ClientProjectRepository {
 
   async list(query: Query) {
     const db = this.c.env.DB
+
     const source = query.history
       ? sql`${projectRecords} r JOIN ${projectRevisions} v ON r.id = v.record_id`
       : sql`project_current v JOIN ${projectRecords} r ON r.id = v.record_id`
+
     const statement = toD1Statement(
       db,
       sql`
@@ -66,12 +68,17 @@ export class ClientProjectRepository {
       ORDER BY r.id, v.revision DESC LIMIT ${query.limit} OFFSET ${query.offset}
     `,
     )
+
     const result = (await db.batch<Row>([statement, ...this.c.var.revisions.access.guards]))[0]
+
     return result!.results.map((row) => this.present(row))
   }
 
   async load(command: ClientProjectChange) {
-    if (command.expected_revision === 0) return null
+    if (command.expected_revision === 0) {
+      return null
+    }
+
     const result = (
       await this.c.env.DB.batch<{ snapshot_json: string }>([
         toD1Statement(
@@ -81,8 +88,13 @@ export class ClientProjectRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const prior = result?.results[0]
-    if (!prior) return new ConflictError("client_project_write_conflict")
+
+    if (!prior) {
+      return new ConflictError("client_project_write_conflict")
+    }
+
     return ClientProjectEntity.restore(JSON.parse(prior.snapshot_json))
   }
   requireCapacity(
@@ -106,6 +118,7 @@ export class ClientProjectRepository {
     const db = this.c.env.DB
     const snapshot = JSON.stringify(this.toRecord(entity))
     const revision = command.expected_revision + 1
+
     const create = toD1Statement(
       db,
       this.c.var.database.insert(projectRecords).values({
@@ -114,6 +127,7 @@ export class ClientProjectRepository {
         employeeId: this.c.var.revisions.employeeId,
       }),
     )
+
     // 工数の記録は本人の記録にだけ版を足せる。条件に合わないと record_id が NULL になり、追記は失敗する。
     const append = toD1Statement(
       db,
@@ -127,22 +141,33 @@ export class ClientProjectRepository {
       )
     `,
     )
+
     const writes = command.expected_revision === 0 ? [create, append] : [append]
+
     try {
       await db.batch([...this.c.var.revisions.access.guards, ...references, ...writes])
+
       return { id: command.id, revision }
     } catch (error) {
       const replay = await this.replay(key, command)
-      if (replay !== null) return replay
-      if (references.length && error instanceof Error && /malformed JSON/i.test(error.message))
+
+      if (replay !== null) {
+        return replay
+      }
+
+      if (references.length && error instanceof Error && /malformed JSON/i.test(error.message)) {
         return new ConflictError("client_project_reference_unavailable", undefined, {
           cause: error,
         })
+      }
+
       if (
         !(error instanceof Error) ||
         !/constraint|client_project_revision_conflict/i.test(error.message)
-      )
+      ) {
         return new UnavailableError("client_project_write_unavailable", undefined, { cause: error })
+      }
+
       return new ConflictError("client_project_write_conflict", undefined, { cause: error })
     }
   }
@@ -158,6 +183,7 @@ export class ClientProjectRepository {
     references: readonly D1PreparedStatement[] = [],
   ) {
     const db = this.c.env.DB
+
     return this.c.var.revisions.delete(
       { table: projectRevisions, target: null },
       {
@@ -181,32 +207,50 @@ export class ClientProjectRepository {
       this.c.env.DB,
       sql`SELECT record_id AS id, revision, snapshot_json FROM ${projectRevisions} WHERE actor_account_id = ${this.c.var.revisions.access.accountId} AND idempotency_key = ${key}`,
     )
+
     const result = (
       await this.c.env.DB.batch<{ id: string; revision: number; snapshot_json: string }>([
         statement,
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const prior = result?.results[0]
-    if (prior === undefined) return null
+
+    if (prior === undefined) {
+      return null
+    }
+
     const stored = ClientProjectEntity.restore(JSON.parse(prior.snapshot_json))
-    if (stored instanceof ApplicationError) return stored
-    if (!sameJson(this.toFields(stored), command))
+
+    if (stored instanceof ApplicationError) {
+      return stored
+    }
+
+    if (!sameJson(this.toFields(stored), command)) {
       return new ConflictError("idempotency_key_reused")
+    }
+
     return { id: prior.id, revision: prior.revision }
   }
 
   private present(row: Row) {
     const entity = ClientProjectEntity.restore(JSON.parse(row.snapshot_json))
+
     // 保存した版を読めなければ、一覧の全体を中断する。
-    if (entity instanceof ApplicationError) throw entity
+    if (entity instanceof ApplicationError) {
+      throw entity
+    }
+
     const command = this.toRecord(entity)
     const record = omitKeys(command, ["expected_revision", "reason"])
     const actual = row.actual_minutes
+
     const forecast =
       command.kind === "project" && actual !== null && command.remaining_minutes !== null
         ? actual + command.remaining_minutes
         : null
+
     return {
       ...record,
       revision: row.revision,
@@ -265,6 +309,7 @@ export class ClientProjectRepository {
   }
   private toRecord(entity: ClientProjectEntity) {
     const fields = this.toFields(entity)
+
     return entity.provenance ? { ...fields, reference_sources: entity.provenance } : fields
   }
 }

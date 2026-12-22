@@ -9,7 +9,9 @@ export type ProposalSnapshot = Readonly<
 
 export async function restoreProposalSnapshot(...input: Parameters<typeof ProposalEntity.restore>) {
   const record = await ProposalEntity.restore(...input)
-  if (record instanceof Error) return record
+  if (record instanceof Error) {
+    return record
+  }
   return Object.freeze({
     bodyJson: record.bodyJson,
     get createdAt() {

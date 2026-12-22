@@ -18,6 +18,8 @@ export const GET = factory.createHandlers(verifyBearer, zValidator("param", para
   const { target: id } = c.req.valid("param")
   const readTargetOutlook = new ReadTargetOutlook(context)
   const result = await readTargetOutlook.execute({ targetId: id, ...references.outlook })
-  if (result instanceof ApplicationError) throw toHttpException(result)
+  if (result instanceof ApplicationError) {
+    throw toHttpException(result)
+  }
   return c.json(result)
 })

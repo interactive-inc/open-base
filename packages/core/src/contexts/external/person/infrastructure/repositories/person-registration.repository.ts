@@ -30,6 +30,7 @@ export class PersonRegistrationRepository {
           ),
         ),
     )
+
     const result = (
       await this.c.env.DB.batch<{
         idempotency_key: string
@@ -39,7 +40,9 @@ export class PersonRegistrationRepository {
         outcome: PersonRegistrationEntity["outcome"]
       }>([statement, ...this.c.var.revisions.access.guards])
     )[0]
+
     const row = result?.results[0]
+
     return row
       ? new PersonRegistrationEntity({
           idempotencyKey: row.idempotency_key,
@@ -58,6 +61,7 @@ export class PersonRegistrationRepository {
     const person_id = receipt.personId
     const revision = receipt.revision
     const outcome = receipt.outcome
+
     return toD1Statement(
       this.c.env.DB,
       sql`INSERT INTO ${receipts} (${sql.join(
@@ -84,11 +88,15 @@ export class PersonRegistrationRepository {
         ...references,
         this.prepareSave(receipt),
       ])
+
       return receipt.result
     } catch (error) {
       const stale = references.length > 0 && /malformed JSON/i.test(String(error))
-      if (stale || (error instanceof Error && /constraint/i.test(error.message)))
+
+      if (stale || (error instanceof Error && /constraint/i.test(error.message))) {
         return new ConflictError("catalog_write_conflict", undefined, { cause: error })
+      }
+
       throw error
     }
   }

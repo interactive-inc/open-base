@@ -49,8 +49,10 @@ export class UpdateEmployeeName {
     if (
       !this.deps.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
       !this.deps.actor.hasPermission("employee:write:basic")
-    )
+    ) {
       return new CompanyForbiddenError()
+    }
+
     const command = EmployeeProfileChangeEntity.create({
       commandId: props.commandId,
       profile: props.profile,
@@ -61,7 +63,11 @@ export class UpdateEmployeeName {
       value: props.officialName,
       employeeCode: props.code,
     })
-    if (command instanceof Error) return command
+
+    if (command instanceof Error) {
+      return command
+    }
+
     return this.deps.employeeProfileRepository.update(
       this.deps.companyRevisionRepository.append,
       command,

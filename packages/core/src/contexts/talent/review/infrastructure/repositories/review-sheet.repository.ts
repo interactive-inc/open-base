@@ -21,6 +21,7 @@ export class ReviewSheetRepository {
         .where(eq(reviewSheets.id, id))
         .limit(1)
     )[0]
+
     return row === undefined ? null : ReviewSheetEntity.restore(JSON.parse(row.snapshotJson))
   }
   async list(accountId: string, cycleId: string | undefined, all: boolean, limit = 50, offset = 0) {
@@ -36,12 +37,19 @@ export class ReviewSheetRepository {
       .orderBy(desc(reviewSheets.updatedAt), asc(reviewSheets.id))
       .limit(limit)
       .offset(offset)
+
     const records = []
+
     for (const row of rows) {
       const record = restoreRecord(row.snapshotJson)
-      if (record instanceof ApplicationError) return record
+
+      if (record instanceof ApplicationError) {
+        return record
+      }
+
       records.push(record)
     }
+
     return records
   }
   async replay(accountId: string, command: ReviewCommand) {
@@ -60,14 +68,22 @@ export class ReviewSheetRepository {
         )
         .limit(1)
     )[0]
-    if (row === undefined) return null
-    if (row.commandDigest !== command.digest) return new ConflictError("idempotency_key_reused")
+
+    if (row === undefined) {
+      return null
+    }
+
+    if (row.commandDigest !== command.digest) {
+      return new ConflictError("idempotency_key_reused")
+    }
+
     return restoreRecord(row.snapshotJson)
   }
   /** 権限と版が変わっていないことを確かめる。変わっていなければ null。 */
   async verify(guards: ReadonlyArray<D1PreparedStatement>): Promise<ConflictError | null> {
     try {
       await this.c.env.DB.batch([...guards])
+
       return null
     } catch (error) {
       return new ConflictError("review_authorization_changed", undefined, { cause: error })
@@ -90,18 +106,26 @@ export class ReviewSheetRepository {
   ) {
     const db = this.c.env.DB,
       data = toReviewSheetRecord(sheet)
+
     const audit = this.c.var.auditContext
-    if (!audit) return new UnavailableError("review_audit_unavailable")
+
+    if (!audit) {
+      return new UnavailableError("review_audit_unavailable")
+    }
+
     const snapshot = JSON.stringify(data)
     let expression = sql`${snapshot}`
+
     if (reflection?.kind === "submission") {
       // 申請の番号は System が採番する。同じバッチで採番された番号を記録へ写す。
       expression = sql`json_set(${snapshot}, '$.approval.number', (SELECT number FROM system_proposal_numbers WHERE series_id = ${reflection.seriesId}))`
     } else if (reflection?.kind === "decision") {
       const phase = reflection.phase
       const approved = phase === "goals" ? "goals_approved" : "finalized"
+
       expression = sql`json_set(${snapshot}, '$.status', (SELECT CASE status WHEN 'approved' THEN ${approved} WHEN 'returned' THEN ${`${phase}_returned`} WHEN 'rejected' THEN ${`${phase}_rejected`} ELSE ${`${phase}_pending`} END FROM system_cases WHERE id = ${reflection.caseId}))`
     }
+
     const write =
       expectedRevision === 0
         ? sql`WITH snapshot(value) AS (SELECT ${expression})
@@ -111,6 +135,7 @@ export class ReviewSheetRepository {
           UPDATE ${reviewSheets} SET (revision, status, snapshot_json, updated_at) =
           (SELECT json_extract(value, '$.revision'), json_extract(value, '$.status'), value, json_extract(value, '$.updated_at') FROM snapshot)
           WHERE id = ${data.id} AND revision = ${expectedRevision}`
+
     return [
       toD1Statement(db, write),
       abortWhenPreviousStatementChangedNoRows(db),
@@ -136,16 +161,33 @@ export class ReviewSheetRepository {
   ) {
     const verified = async () => {
       const replay = await this.replay(accountId, command)
-      if (replay === null || replay instanceof ApplicationError) return replay
+
+      if (replay === null || replay instanceof ApplicationError) {
+        return replay
+      }
+
       const revealed = await reveal()
-      if (revealed instanceof ApplicationError) return revealed
+
+      if (revealed instanceof ApplicationError) {
+        return revealed
+      }
+
       return (await this.verify([...guards, ...revealed])) ?? replay
     }
+
     const replay = await verified()
-    if (replay !== null) return replay
+
+    if (replay !== null) {
+      return replay
+    }
+
     try {
       const statements = this.statements(accountId, sheet, expectedRevision, command)
-      if (statements instanceof ApplicationError) throw statements
+
+      if (statements instanceof ApplicationError) {
+        throw statements
+      }
+
       await this.c.env.DB.batch([...guards, ...statements])
     } catch (error) {
       return (
@@ -153,10 +195,12 @@ export class ReviewSheetRepository {
         new ConflictError("review_write_conflict", undefined, { cause: error })
       )
     }
+
     return toReviewSheetRecord(sheet)
   }
   async history(id: string, limit = 50, offset = 0) {
     const t = reviewSheetRevisions
+
     const rows = await this.c.var.database
       .select({
         revision: t.revision,
@@ -173,6 +217,7 @@ export class ReviewSheetRepository {
       .orderBy(asc(t.revision))
       .limit(limit)
       .offset(offset)
+
     return rows.map((source) => ({
       ...omitKeys(source, ["detail_json", "snapshot_json"]),
       detail: JSON.parse(source.detail_json),

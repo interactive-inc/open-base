@@ -93,20 +93,35 @@ export class RecordMeeting {
     const loaded = await this.deps.meetingsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
-    if (replay)
+
+    if (replay) {
       return sameJson(MeetingEntity.commandOf(replay.snapshot), omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
     const references = resolutionReferencesService.meetingReferences(props)
     const officers = await this.deps.officerAdapter.freeze(references.officers, props.held_on)
-    if (officers instanceof ApplicationError) return officers
+
+    if (officers instanceof ApplicationError) {
+      return officers
+    }
+
     const prepared = await this.deps.freezeShareholders(references.shareholders, props.held_on)
-    if (prepared instanceof ApplicationError) return prepared
+
+    if (prepared instanceof ApplicationError) {
+      return prepared
+    }
+
     const meeting = MeetingEntity.change(latest, omitKeys(props, ["key"]), {
       today: this.deps.today,
       frozen: { officers, shareholders: prepared.shareholders },
     })
-    if (meeting instanceof ApplicationError) return meeting
+
+    if (meeting instanceof ApplicationError) {
+      return meeting
+    }
+
     return this.deps.meetingsRepository.save(meeting, props.key, prepared.statements)
   }
 }

@@ -26,7 +26,9 @@ test("開催した会議の議題に結果を記録し、記録したときの�
     context(meeting),
   )
   expect(adopted).toBeInstanceOf(MeetingResolutionEntity)
-  if (adopted instanceof ApplicationError) return
+  if (adopted instanceof ApplicationError) {
+    return
+  }
   expect(adopted.meetingRevision).toBe(2)
   expect(
     MeetingResolutionEntity.change(null, resolutionOf(meeting, 1), context(meeting)),
@@ -132,7 +134,9 @@ test("結果の種類、会議の状態、議題、特別の利害関係、議�
 test("版の競合と会議を変える版を拒む", () => {
   const meeting = meetingOf()
   const first = MeetingResolutionEntity.change(null, resolutionOf(meeting, 0), context(meeting))
-  if (first instanceof ApplicationError) throw first
+  if (first instanceof ApplicationError) {
+    throw first
+  }
   const previous = {
     revision: 1,
     snapshot: {

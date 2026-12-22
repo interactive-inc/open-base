@@ -128,7 +128,9 @@ function buildPersonnelActionStatements(
     props.command.input.kind === "corrected"
       ? props.command.input.replacementAction
       : props.command.input
-  if (c.var.auditContext === undefined) return unexpected(new Error("Missing request audit"))
+  if (c.var.auditContext === undefined) {
+    return unexpected(new Error("Missing request audit"))
+  }
   const audit = createCompanySystemAuditEvent(c.var.uuid(), {
     actorAccountId: props.command.session.accountId,
     actorEmployeeId: props.command.session.employeeId,
@@ -176,8 +178,9 @@ function buildPersonnelActionStatements(
 
   // 新しい従業員は、公開した人と従業員からの投影として作る。発令の行が参照するので先に置く。
   if (props.prospectiveEmployee !== undefined) {
-    if (identityStatements.length === 0)
+    if (identityStatements.length === 0) {
       return new CompanyUnexpectedError("新しい従業員の公開記録がありません")
+    }
     statements.push(...identityStatements)
   }
 

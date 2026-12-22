@@ -28,12 +28,15 @@ export class ContractReferences {
   }
   readonly requireCounterparty = (contract: ContractEntity) => {
     const counterpartyCheck = contract.counterpartyCheck
-    if (counterpartyCheck === "none") return []
+    if (counterpartyCheck === "none") {
+      return []
+    }
     if (
       this.disabled.includes("counterparty") ||
       !this.actor.permissionKeys.has("counterparty:read")
-    )
+    ) {
       throw new HTTPException(403, { message: "counterparty_reference_forbidden" })
+    }
     const id = contract.counterpartyId
     return [
       ...(counterpartyCheck === "active"
@@ -53,7 +56,9 @@ export class ContractReferences {
     ]
   }
   readonly requireDocuments = async (contract: ContractEntity) => {
-    if (!contract.addedDocuments.length) return []
+    if (!contract.addedDocuments.length) {
+      return []
+    }
     const attachmentEvidence = new SystemAttachmentEvidence(this.c)
     const prepared = await attachmentEvidence.prepare({
       attachmentIds: contract.addedDocuments.map((document) => document.attachment_id),
@@ -69,8 +74,9 @@ export class ContractReferences {
       at: this.actor.now,
     })
     if (prepared instanceof Error) {
-      if (prepared.kind === "unexpected" || prepared.kind === "unavailable")
+      if (prepared.kind === "unexpected" || prepared.kind === "unavailable") {
         throw new HTTPException(503, { message: "contract_document_unavailable" })
+      }
       throw new HTTPException(409, { message: "contract_document_invalid" })
     }
     return [...prepared.guards, ...prepared.effects]

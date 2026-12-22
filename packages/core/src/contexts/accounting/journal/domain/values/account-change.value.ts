@@ -33,6 +33,7 @@ export class AccountChangeValue {
 
   constructor(props: Props) {
     const fields = AccountChangeValue.schema.parse(props)
+
     this.id = fields.id
     this.expected_revision = fields.expected_revision
     this.code = fields.code
@@ -96,6 +97,7 @@ export class AccountChangeValue {
 
   static isConsistent(this: void, account: JournalAccountFields) {
     const codes = account.sub_accounts.map((sub) => sub.code)
+
     return (
       journalFieldRules.isValidPeriod(account) &&
       new Set(codes).size === codes.length &&

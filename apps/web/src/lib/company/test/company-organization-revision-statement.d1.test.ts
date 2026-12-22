@@ -30,7 +30,9 @@ function guard(database: D1Database, organizationId: string, expectedRevision: n
     organizationId,
     expectedRevision,
   })
-  if (statement instanceof Error) throw statement
+  if (statement instanceof Error) {
+    throw statement
+  }
   return statement
 }
 
@@ -51,13 +53,14 @@ test("会社版の不一致と組織の不在では、同じbatchの書込みを
   for (const [organizationId, revision] of [
     [COMPANY_DEFAULT_ORGANIZATION_ID, 6],
     ["01900060-0000-7000-8000-12268fccf2cc", 7],
-  ] as const)
+  ] as const) {
     await expect(
       database.batch([
         database.prepare("INSERT INTO effects VALUES (2)"),
         guard(database, organizationId, revision),
       ]),
     ).rejects.toThrow("malformed JSON")
+  }
 
   expect(await database.prepare("SELECT count(*) AS n FROM effects").first<number>("n")).toBe(0)
 })

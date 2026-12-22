@@ -28,14 +28,23 @@ export class ReadSubmittedQuotation {
         .from(quotations)
         .where(and(eq(quotations.recordId, props.id), eq(quotations.revision, props.revision))),
     ).first<{ snapshot_json: string; recorded_at: string; actor_account_id: string }>()
-    if (!row) return null
+
+    if (!row) {
+      return null
+    }
+
     const quote = QuotationChangeValue.schema.parse(JSON.parse(row.snapshot_json))
     const payload = QuotationEntity.approvalPayload(quote)
-    if (!payload) return null
+
+    if (!payload) {
+      return null
+    }
+
     const guard = batchGuard(
       this.c.env.DB,
       sql`(SELECT max(${quotations.revision}) FROM ${quotations} WHERE ${quotations.recordId}=${props.id})=${props.revision}`,
     )
+
     return {
       quote,
       payload,

@@ -26,7 +26,9 @@ export const POST = systemFactory.createHandlers(
         stepUpToken: null,
       },
     )
-    if (authorization instanceof Error) throw new SystemWorkItemHttpError(authorization)
+    if (authorization instanceof Error) {
+      throw new SystemWorkItemHttpError(authorization)
+    }
     const systemWorkItemRepository = new SystemWorkItemRepository(context)
     const createSystemWorkItem = new CreateSystemWorkItem(context, {
       authorization,
@@ -37,7 +39,9 @@ export const POST = systemFactory.createHandlers(
       ...context.req.valid("json"),
       kind: "create",
     })
-    if (saved instanceof Error) throw new SystemWorkItemHttpError(saved)
+    if (saved instanceof Error) {
+      throw new SystemWorkItemHttpError(saved)
+    }
     return context.json(
       systemWorkCommandResponseSchema.parse({
         workItem: saved.workItem,
@@ -70,14 +74,18 @@ export const GET = systemFactory.createHandlers(
         stepUpToken: null,
       },
     )
-    if (authorization instanceof Error) throw new SystemWorkItemHttpError(authorization)
+    if (authorization instanceof Error) {
+      throw new SystemWorkItemHttpError(authorization)
+    }
     const systemWorkItemRepository = new SystemWorkItemRepository(context)
     const query = context.req.valid("query")
     const workItems = await systemWorkItemRepository.list(authorization, {
       after: query.after ?? null,
       limit: query.limit + 1,
     })
-    if (workItems instanceof Error) throw new SystemWorkItemHttpError(workItems)
+    if (workItems instanceof Error) {
+      throw new SystemWorkItemHttpError(workItems)
+    }
     const page = workItems.slice(0, query.limit)
     return context.json(
       systemWorkListResponseSchema.parse({

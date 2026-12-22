@@ -21,8 +21,9 @@ export function objectiveReference(
       enabledOptInApps: c.env.ENABLED_OPT_IN_APPS,
       disabledDefaultApps: c.env.DISABLED_DEFAULT_APPS,
     })
-    if (disabled.includes("objective") || !actor.permissionKeys.has("objective:read"))
+    if (disabled.includes("objective") || !actor.permissionKeys.has("objective:read")) {
       throw new HTTPException(403, { message: "objective_reference_forbidden" })
+    }
     const today = c.var.businessDateOf(actor.now.toISOString())
     const viewer = await c.var.employees.primaryAssignmentOn(actor.employeeId, today)
     return new RequireVisibleObjective(c).execute({ reference, viewer })

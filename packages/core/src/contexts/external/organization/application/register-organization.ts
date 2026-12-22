@@ -52,41 +52,71 @@ export class RegisterOrganization {
       })),
       reason: props.reason?.trim(),
     }
+
     const request = {
       registration,
       key: props.key,
       digest: await toSha256Hex(JSON.stringify(registration)),
     }
+
     let failure: ApplicationError = new ConflictError("catalog_write_conflict")
+
     for (let attempt = 0; attempt < ATTEMPTS; attempt += 1) {
       const prior = await this.deps.registrationsRepository.find(props.key)
-      if (prior) return prior.replay(request.digest)
+
+      if (prior) {
+        return prior.replay(request.digest)
+      }
+
       const result = await this.attemptRegistration(request)
-      if (!(result instanceof ApplicationError) || !RETRYABLE.has(result.code)) return result
+
+      if (!(result instanceof ApplicationError) || !RETRYABLE.has(result.code)) {
+        return result
+      }
+
       failure = result
     }
+
     return failure
   }
 
   private async attemptRegistration(request: Request) {
     const matches = await this.deps.organizationsRepository.findByLinks(request.registration.links)
+
     if (matches.length > 1) {
       await this.deps.organizationsRepository.disclose(
         matches.map((match) => ({ id: match.id, revision: match.expected_revision + 1 })),
       )
+
       return new OrganizationAmbiguousError(matches.map((match) => match.id))
     }
+
     const existing = matches[0]
     const id = existing?.id ?? this.deps.newId()
     const replay = (await this.deps.organizationsRepository.load(id, request.key)).replay
-    if (replay) return new ConflictError("idempotency_key_reused")
-    if (!existing)
+
+    if (replay) {
+      return new ConflictError("idempotency_key_reused")
+    }
+
+    if (!existing) {
       return this.save(request, OrganizationEntity.register(id, request.registration), "created")
+    }
+
     const absorbed = OrganizationEntity.absorb(existing, request.registration)
-    if (absorbed instanceof ApplicationError) return absorbed
-    if (absorbed) return this.save(request, absorbed, "updated")
+
+    if (absorbed instanceof ApplicationError) {
+      return absorbed
+    }
+
+    if (absorbed) {
+      return this.save(request, absorbed, "updated")
+    }
+
     const revision = existing.expected_revision + 1
+
     await this.deps.organizationsRepository.disclose([{ id, revision }])
+
     return this.deps.registrationsRepository.save(receiptOf(request, id, revision, "unchanged"), [
       this.deps.organizationsRepository.requireLatestRevision(id, revision),
     ])
@@ -100,16 +130,20 @@ export class RegisterOrganization {
     const id = organization.id
     const expected_revision = organization.baseRevision
     const receipt = receiptOf(request, id, expected_revision + 1, outcome)
+
     const saved = await this.deps.organizationsRepository.save(
       organization,
       request.key,
       [],
       [this.deps.registrationsRepository.prepareSave(receipt)],
     )
-    if (saved instanceof ApplicationError && saved.code === "idempotency_key_reused")
+
+    if (saved instanceof ApplicationError && saved.code === "idempotency_key_reused") {
       return (
         (await this.deps.registrationsRepository.find(request.key))?.replay(request.digest) ?? saved
       )
+    }
+
     return saved instanceof ApplicationError ? saved : receipt.result
   }
 }

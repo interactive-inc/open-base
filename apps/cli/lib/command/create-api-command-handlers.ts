@@ -19,20 +19,26 @@ export function createApiCommandHandlers(group: ApiCommandGroup) {
 
   return factory.createHandlers(zValidator("json", z.record(z.string(), z.string())), async (c) => {
     const flags = { ...c.req.valid("json") }
-    if (flags.help !== undefined) return c.text(help)
+    if (flags.help !== undefined) {
+      return c.text(help)
+    }
 
     const segments = c.req.path
       .split("/")
       .filter((segment) => segment !== "")
       .slice(1)
       .map((segment) => decodeURIComponent(segment))
-    if (segments.length === 0 && group.defaultCommand === null) return c.text(help)
+    if (segments.length === 0 && group.defaultCommand === null) {
+      return c.text(help)
+    }
 
     const resolved = resolveApiCommand(
       group,
       segments.length === 0 && group.defaultCommand !== null ? [group.defaultCommand] : segments,
     )
-    if (resolved === null) throw new UsageError(help)
+    if (resolved === null) {
+      throw new UsageError(help)
+    }
 
     const request = await toApiCommandRequest({
       command: resolved.command,
@@ -41,8 +47,9 @@ export function createApiCommandHandlers(group: ApiCommandGroup) {
     })
 
     if (request.output !== null) {
-      if (existsSync(request.output))
+      if (existsSync(request.output)) {
         throw new InputError("保存できません。未使用の出力先を指定してください")
+      }
       const bytes = await apiBytes(request.path, request.options)
       await writeNewFile(request.output, bytes)
       return c.text(JSON.stringify({ path: request.output, bytes: bytes.byteLength }, null, 2))

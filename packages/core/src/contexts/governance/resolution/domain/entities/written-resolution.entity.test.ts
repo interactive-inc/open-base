@@ -24,7 +24,9 @@ test("取締役会の提案は提案した日に有効な定款の定めを求�
   expect(resolutionArticlesNotProvided2).toBeInstanceOf(ConflictError)
   expect(resolutionArticlesNotProvided2).toMatchObject({ code: "resolution_articles_not_provided" })
   const saved = WrittenResolutionEntity.change(null, proposal, { ...context, articles })
-  if (saved instanceof ApplicationError) throw saved
+  if (saved instanceof ApplicationError) {
+    throw saved
+  }
   expect(saved.articlesRevision).toBe(3)
   expect(saved.frozen.officers.map((officer) => officer.attendee_id)).toContain(
     "00000000-0000-4000-8000-000000000000",
@@ -45,7 +47,9 @@ test("株主総会の提案は定款の定めを求めず、対象者と提案�
     articles: null,
     consents: [],
   })
-  if (saved instanceof ApplicationError) throw saved
+  if (saved instanceof ApplicationError) {
+    throw saved
+  }
   expect(saved.articlesRevision).toBeNull()
   expect(() =>
     WrittenResolutionEntity.change(
@@ -70,7 +74,9 @@ test("意思表示が記録された提案は内容を変えずに取り下げ�
     articles,
     consents: [],
   })
-  if (first instanceof ApplicationError) throw first
+  if (first instanceof ApplicationError) {
+    throw first
+  }
   const previous = { revision: 1, snapshot: toWrittenResolutionRecord(first) }
   const next = { ...proposal, expected_revision: 1 }
   const one = [consentOf(proposal.id, proposal.targets[0]!.id)]

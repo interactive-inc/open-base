@@ -49,11 +49,19 @@ export class LicenseAssignmentRepository {
   /** 契約か従業員で絞る。`active` は回収していない割当だけを返す。 */
   list(query: LicenseAssignmentQuery) {
     const conditions: SQL[] = []
-    if (query.license_id !== undefined)
+
+    if (query.license_id !== undefined) {
       conditions.push(sql`json_extract(current.snapshot_json,'$.license_id')=${query.license_id}`)
-    if (query.employee_id !== undefined)
+    }
+
+    if (query.employee_id !== undefined) {
       conditions.push(sql`json_extract(current.snapshot_json,'$.employee_id')=${query.employee_id}`)
-    if (query.active === true) conditions.push(unrevoked("current"))
+    }
+
+    if (query.active === true) {
+      conditions.push(unrevoked("current"))
+    }
+
     return this.c.var.revisions.read<LicenseAssignmentSnapshot>(
       {
         ...storage,
@@ -71,8 +79,10 @@ export class LicenseAssignmentRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -100,10 +110,12 @@ export class LicenseAssignmentRepository {
       ),
       ...this.c.var.revisions.access.guards,
     ])
+
     const license = batch2[0]
     const assigned = batch2[1]
     const held = batch2[2]
     const row = license?.results[0] as { snapshot_json: string } | undefined
+
     return {
       license: row ? licenseSnapshotSchema.parse(JSON.parse(row.snapshot_json)) : null,
       assigned: Number(assigned?.results[0]?.assigned ?? 0),
@@ -114,7 +126,10 @@ export class LicenseAssignmentRepository {
   /** 契約ごとの、回収していない割当の数。 */
   async countActive(licenseIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
     const unique = [...new Set(licenseIds)]
-    if (unique.length === 0) return new Map()
+
+    if (unique.length === 0) {
+      return new Map()
+    }
 
     const result = (
       await this.c.env.DB.batch<{ license_id: string; assigned: number }>([
@@ -129,6 +144,7 @@ export class LicenseAssignmentRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     return new Map((result?.results ?? []).map((row) => [row.license_id, Number(row.assigned)]))
   }
 

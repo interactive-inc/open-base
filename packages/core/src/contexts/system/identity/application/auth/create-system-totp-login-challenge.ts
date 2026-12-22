@@ -30,11 +30,17 @@ export class CreateSystemTotpLoginChallenge {
 
   async execute(props: Props): Promise<SystemTotpLoginChallengeIssue | Error> {
     const now = this.c.var.now()
-    if (!Number.isSafeInteger(now.getTime())) return new Error("System clock is invalid")
+
+    if (!Number.isSafeInteger(now.getTime())) {
+      return new Error("System clock is invalid")
+    }
 
     const challenge = generateOpaqueToken()
     const challengeHash = await systemLoginCodeHash(challenge)
-    if (challengeHash instanceof Error) return challengeHash
+
+    if (challengeHash instanceof Error) {
+      return challengeHash
+    }
 
     const issued = SystemTotpLoginChallengeEntity.issue({
       challengeHash,
@@ -42,10 +48,16 @@ export class CreateSystemTotpLoginChallenge {
       tokenVersion: props.tokenVersion,
       now,
     })
-    if (issued instanceof Error) return issued
+
+    if (issued instanceof Error) {
+      return issued
+    }
 
     const created = await this.deps.systemTotpLoginChallengeRepository.create(issued)
-    if (created instanceof Error) return created
+
+    if (created instanceof Error) {
+      return created
+    }
 
     return Object.freeze({
       challenge,

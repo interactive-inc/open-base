@@ -38,29 +38,43 @@ export class RecordOrganization {
     const loaded = await this.deps.organizationsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
-    if (replay)
+
+    if (replay) {
       return OrganizationEntity.isSameRequest(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
     const organization = OrganizationEntity.change(latest, omitKeys(props, ["key"]))
-    if (organization instanceof ApplicationError) return organization
+
+    if (organization instanceof ApplicationError) {
+      return organization
+    }
+
     const claimed = organization.claimedCorporateNumber(latest)
+
     if (
       claimed &&
       (await this.deps.organizationsRepository.isCorporateNumberTaken(props.id, claimed))
-    )
+    ) {
       return new ConflictError("organization_corporate_number_taken")
+    }
+
     const links = organization.claimedLinks(latest)
+
     if (
       links.length > 0 &&
       (await this.deps.organizationsRepository.findByLinks(links)).some(
         (holder) => holder.id !== props.id,
       )
-    )
+    ) {
       return new ConflictError("organization_link_taken")
+    }
+
     const references = claimed
       ? [this.deps.organizationsRepository.requireCorporateNumberFree(props.id, claimed)]
       : []
+
     return this.deps.organizationsRepository.save(organization, props.key, references)
   }
 }

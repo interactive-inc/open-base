@@ -10,6 +10,7 @@ export class CanonicalOrganizationAuthorityEvidenceAdapter {
     if (value.kind === "employee") {
       return { type: "employee", employee_id: value.employeeId }
     }
+
     if (value.kind === "direct_manager") {
       if ("reportingRelation" in value) {
         return {
@@ -22,6 +23,7 @@ export class CanonicalOrganizationAuthorityEvidenceAdapter {
           as_of: value.reportingRelation.asOf,
         }
       }
+
       return {
         type: "lifecycle_assignment",
         employee_id: value.assignment.employeeId,
@@ -32,6 +34,7 @@ export class CanonicalOrganizationAuthorityEvidenceAdapter {
         as_of: value.assignment.asOf,
       }
     }
+
     if (value.kind === "organization_manager") {
       return {
         type: "lifecycle_responsibility",
@@ -44,6 +47,7 @@ export class CanonicalOrganizationAuthorityEvidenceAdapter {
         as_of: value.responsibility.asOf,
       }
     }
+
     if (value.kind === "responsibility") {
       return {
         type: "responsibility",
@@ -55,6 +59,7 @@ export class CanonicalOrganizationAuthorityEvidenceAdapter {
         as_of: value.responsibility.asOf,
       }
     }
+
     return {
       type: "management_chain",
       path: value.path.map((edge) => ({

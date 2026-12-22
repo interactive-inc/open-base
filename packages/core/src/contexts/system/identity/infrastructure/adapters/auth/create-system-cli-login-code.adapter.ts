@@ -25,6 +25,7 @@ export class CreateSystemCliLoginCodeAdapter {
          (code_hash, account_id, token_version, created_at, expires_at)
        VALUES (${input.codeHash}, ${input.accountId}, ${input.tokenVersion}, ${input.createdAt.getTime()}, ${input.expiresAt.getTime()})`,
       ).run()
+
       return null
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("failed to create System CLI login code")

@@ -15,16 +15,22 @@ const target = z.object({
 /** 業務バッチの失敗や認可拒否を、取り消された更新と別に記録する。 */
 export const auditAppFailure = factory.createMiddleware(async (c, next) => {
   await next()
-  if (c.res.status < 400) return
+  if (c.res.status < 400) {
+    return
+  }
   const auth = c.var.bearerReadAuthentication
-  if (!auth) return
+  if (!auth) {
+    return
+  }
   const parsed = target.safeParse(await c.req.json().catch(() => null))
   const failure = c.error?.message ?? ""
-  if (/system_read_authorization_changed|app_grant_changed/.test(failure))
+  if (/system_read_authorization_changed|app_grant_changed/.test(failure)) {
     c.res = c.json({ error: "forbidden" }, 403)
-  else if (/app_snapshot_changed|extension_target_unavailable/.test(failure))
+  } else if (/app_snapshot_changed|extension_target_unavailable/.test(failure)) {
     c.res = c.json({ error: "conflict" }, 409)
-  else if (failure.includes("app_archive_delayed")) c.res = c.json({ error: "unavailable" }, 503)
+  } else if (failure.includes("app_archive_delayed")) {
+    c.res = c.json({ error: "unavailable" }, 503)
+  }
   const status = c.res.status
   const event = createAuditEvent(c.var.uuid(), {
     actorAccountId: auth.accountId,
@@ -48,7 +54,9 @@ export const auditAppFailure = factory.createMiddleware(async (c, next) => {
     }),
     occurredAt: c.var.now(),
   })
-  if (event instanceof Error) return c.json({ error: "unavailable" }, 503)
+  if (event instanceof Error) {
+    return c.json({ error: "unavailable" }, 503)
+  }
   const database = c.env.DB
   try {
     await database.batch([...new AuditArchiveAdapter(c).prepare(event)])

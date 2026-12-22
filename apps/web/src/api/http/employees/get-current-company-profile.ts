@@ -18,25 +18,45 @@ export class GetCurrentCompanyProfile {
 
   async execute() {
     const session = this.c.var.session
-    if (session === null) throw new UnauthorizedError()
-    if (session.employeeId === null) throw new NotFoundError("employee not found")
+
+    if (session === null) {
+      throw new UnauthorizedError()
+    }
+
+    if (session.employeeId === null) {
+      throw new NotFoundError("employee not found")
+    }
+
     const employee = await new OpenCompanyEmployeeDirectory(this.c).findById(
       restoreOpaqueWorkforceId("employee", String(session.employeeId)),
     )
-    if (employee instanceof Error) throw new InternalError("failed to load employee profile")
-    if (employee === null) throw new NotFoundError("employee not found")
+
+    if (employee instanceof Error) {
+      throw new InternalError("failed to load employee profile")
+    }
+
+    if (employee === null) {
+      throw new NotFoundError("employee not found")
+    }
 
     const effectiveOn = this.c.var.companyBusinessDate.resolve({
       now: this.c.env.NOW ?? new Date().toISOString(),
       timeZone: this.c.env.COMPANY_TIME_ZONE,
     })
-    if (effectiveOn instanceof Error) throw new InternalError("failed to resolve company date")
+
+    if (effectiveOn instanceof Error) {
+      throw new InternalError("failed to resolve company date")
+    }
+
     const profile = await findCompanyEmployeeProfileSnapshot(this.c, {
       employeeId: employee.id,
       effectiveOn,
     })
-    if (profile instanceof Error)
+
+    if (profile instanceof Error) {
       throw new InternalError("failed to load employee profile revision")
+    }
+
     return zAppAuthMe.parse({
       account_id: session.accountId,
       id: employee.id,

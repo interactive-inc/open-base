@@ -31,7 +31,11 @@ export class CompanyAccountDisplayNameProjectionAdapter {
             now: date.now.toISOString(),
             timeZone: date.timeZone,
           })
-    if (asOf instanceof Error) throw asOf
+
+    if (asOf instanceof Error) {
+      throw asOf
+    }
+
     const organizationId = sql`${sql.identifier(getTableName(columns.organizationId.table))}.${sql.identifier(columns.organizationId.name)}`
     const accountId = sql`${sql.identifier(getTableName(columns.accountId.table))}.${sql.identifier(columns.accountId.name)}`
     const displayName = sql`${sql.identifier(getTableName(columns.displayName.table))}.${sql.identifier(columns.displayName.name)}`

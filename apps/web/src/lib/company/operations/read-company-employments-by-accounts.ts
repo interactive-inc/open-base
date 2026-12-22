@@ -40,7 +40,9 @@ export async function readCompanyEmploymentsByAccounts(
     effectiveOn: input.effectiveOn,
     organizationRevision: input.organizationRevision,
   })
-  if (!links.ok) return asError(links.cause)
+  if (!links.ok) {
+    return asError(links.cause)
+  }
 
   const employeeIdByAccount = new Map<string, string>()
   const accountIdByEmployee = new Map<string, string>()
@@ -77,7 +79,9 @@ export async function readCompanyEmploymentsByAccounts(
     includeEndedEmployments: input.includeEndedEmployments,
     organizationRevision: links.organizationRevision,
   })
-  if (employments instanceof Error) return employments
+  if (employments instanceof Error) {
+    return employments
+  }
   for (const [accountId, employeeId] of employeeIdByAccount) {
     employmentIdsByAccount.set(accountId, employments.employmentIdsByEmployee.get(employeeId) ?? [])
   }

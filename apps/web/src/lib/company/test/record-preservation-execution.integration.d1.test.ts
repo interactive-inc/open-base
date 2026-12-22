@@ -30,8 +30,9 @@ test.each(["approver", "service"])(
     const c = await createGovernanceTaskTestContext()
     const reviewer = c.people[1]
     const assignment = c.resources.find((resource) => resource.type === "responsibility-assignment")
-    if (reviewer === undefined || assignment === undefined)
+    if (reviewer === undefined || assignment === undefined) {
       throw new Error("missing reviewer fixture")
+    }
     const executorAccountId =
       executorKind === "service"
         ? zAccountId.parse("3c9d7e5f-1a2b-4c3d-8e4f-5a6b7c8d9e0f")
@@ -73,7 +74,9 @@ test.each(["approver", "service"])(
       approverRoles: [],
       workflow: { version: 1, steps: [step] },
     })
-    if (policy instanceof Error) throw policy
+    if (policy instanceof Error) {
+      throw policy
+    }
     const definition = ProcedureDefinitionEntity.create({
       key: "record-preservation",
       revision: 1,
@@ -86,7 +89,9 @@ test.each(["approver", "service"])(
       createdByAccountId: c.creator.accountId,
       createdAt: c.at,
     })
-    if (definition instanceof Error) throw definition
+    if (definition instanceof Error) {
+      throw definition
+    }
     const proposal = await RecordPreservationProposalValue.restore({
       version: 1,
       operation: "system.record.preserve",
@@ -126,7 +131,9 @@ test.each(["approver", "service"])(
         grants: [],
       },
     })
-    if (proposal instanceof Error) throw proposal
+    if (proposal instanceof Error) {
+      throw proposal
+    }
     const body = JSON.parse(proposal.canonical.toString())
     const taskAdapter = new ResolveCompanyRecordTask(c.context)
     const taskInput = {
@@ -137,7 +144,9 @@ test.each(["approver", "service"])(
     }
     expect(await taskAdapter.execute(taskInput)).toBeInstanceOf(Error)
     const published = await new SystemProcedureRepository(c.context).publish({}, definition, 0)
-    if (published !== true) throw published
+    if (published !== true) {
+      throw published
+    }
     expect(await taskAdapter.execute({ ...taskInput, at: new Date(NaN) })).toBeInstanceOf(Error)
     const unrelated = ProcedureDefinitionEntity.create({
       key: "unrelated-procedure",
@@ -151,13 +160,17 @@ test.each(["approver", "service"])(
       createdByAccountId: c.creator.accountId,
       createdAt: c.at,
     })
-    if (unrelated instanceof Error) throw unrelated
+    if (unrelated instanceof Error) {
+      throw unrelated
+    }
     const unrelatedPublished = await new SystemProcedureRepository(c.context).publish(
       {},
       unrelated,
       0,
     )
-    if (unrelatedPublished !== true) throw unrelatedPublished
+    if (unrelatedPublished !== true) {
+      throw unrelatedPublished
+    }
     expect(await taskAdapter.execute({ ...taskInput, procedureKey: unrelated.key })).toBeInstanceOf(
       Error,
     )
@@ -178,7 +191,9 @@ test.each(["approver", "service"])(
       await new ResolveCompanyRecordTask(hiddenDatabaseContext).execute(taskInput),
     ).not.toBeInstanceOf(Error)
     const preparedTask = await taskAdapter.execute(taskInput)
-    if (preparedTask instanceof Error) throw preparedTask
+    if (preparedTask instanceof Error) {
+      throw preparedTask
+    }
     expect(preparedTask.applicant.id).toBe(c.creator.employeeId)
     const resolved = preparedTask.resolved
     expect(
@@ -214,7 +229,9 @@ test.each(["approver", "service"])(
     const started = await new StartSystemProcedure(hiddenDatabaseContext, { writer }).execute(
       startCommand,
     )
-    if (started instanceof Error) throw started
+    if (started instanceof Error) {
+      throw started
+    }
     const query = new SystemD1ProposalAdapter(hiddenDatabaseContext).withVisibility({
       ...c.context,
       visibleCompletionOperationKeys: ["system.record.preserve"],
@@ -225,11 +242,15 @@ test.each(["approver", "service"])(
       creatorAccountId: c.creator.accountId,
     }
     const replay = await query.findBySeriesVersion(lookup)
-    if (replay instanceof Error || replay === null) throw new Error("missing submitted proposal")
+    if (replay instanceof Error || replay === null) {
+      throw new Error("missing submitted proposal")
+    }
     expect(replay.number).toBe(started.number)
     expect(replay.digest).toBe(started.proposal.digest)
     const replayIntent = await RecordPreservationProposalValue.restore(JSON.parse(replay.bodyJson))
-    if (replayIntent instanceof Error) throw replayIntent
+    if (replayIntent instanceof Error) {
+      throw replayIntent
+    }
     const originalRequest = {
       reason: body.reason,
       preservation: {
@@ -279,15 +300,21 @@ test.each(["approver", "service"])(
       decidedAt: c.at,
       nextTask: null,
     })
-    if (approved instanceof Error) throw approved
+    if (approved instanceof Error) {
+      throw approved
+    }
     const guards = await validator.prepare(input)
-    if (guards instanceof Error) throw guards
+    if (guards instanceof Error) {
+      throw guards
+    }
     await c.database.batch([...guards])
     const changed = await RecordPreservationProposalValue.restore({
       ...body,
       reason: "Different request",
     })
-    if (changed instanceof Error) throw changed
+    if (changed instanceof Error) {
+      throw changed
+    }
     expect(await validator.prepare({ ...input, proposal: changed })).toBeInstanceOf(Error)
     expect(
       await validator.prepare({ ...input, caseId: testLiteralId("other-case") }),
@@ -335,8 +362,9 @@ test.each([
   async (scenario) => {
     const c = await createProcedureCandidatesTestContext()
     const mode = scenario.mode
-    if (mode !== "any" && mode !== "all" && mode !== "minimum")
+    if (mode !== "any" && mode !== "all" && mode !== "minimum") {
       throw new Error("invalid approval mode")
+    }
     const applicant: WorkflowApproverSelector = { type: "employee", employee_code: "APPLICANT" }
     const reviewer: WorkflowApproverSelector = { type: "employee", employee_code: "REVIEWER_1" }
     const selectors: Pick<ApplicationWorkflowStep, "approvers" | "escalation_approvers"> =
@@ -373,7 +401,9 @@ test.each([
       approverRoles: [],
       workflow: { version: 1, steps: [step] },
     })
-    if (policy instanceof Error) throw policy
+    if (policy instanceof Error) {
+      throw policy
+    }
     const definition = ProcedureDefinitionEntity.create({
       key: "record-preservation",
       revision: 1,
@@ -386,9 +416,13 @@ test.each([
       createdByAccountId: c.creator.accountId,
       createdAt: c.at,
     })
-    if (definition instanceof Error) throw definition
+    if (definition instanceof Error) {
+      throw definition
+    }
     const published = await new SystemProcedureRepository(c.context).publish({}, definition, 0)
-    if (published !== true) throw published
+    if (published !== true) {
+      throw published
+    }
     const executorAccountId = c.creator.accountId
     const proposal = await RecordPreservationProposalValue.restore({
       version: 1,
@@ -429,7 +463,9 @@ test.each([
         grants: [],
       },
     })
-    if (proposal instanceof Error) throw proposal
+    if (proposal instanceof Error) {
+      throw proposal
+    }
 
     const prepared = await new ResolveCompanyRecordTask(c.context).execute({
       procedureKey: definition.key,
@@ -441,7 +477,9 @@ test.each([
       expect(prepared).toBeInstanceOf(UnresolvableWorkflowStepError)
       return
     }
-    if (prepared instanceof Error) throw prepared
+    if (prepared instanceof Error) {
+      throw prepared
+    }
     expect(prepared.resolved.task.requiredApprovals).toBe(scenario.expected)
     expect(prepared.resolved.task.candidates.map((candidate) => candidate.accountId)).toEqual([
       c.reviewer.accountId,
@@ -467,7 +505,9 @@ test.each([
         version: "1",
       },
     })
-    if (started instanceof Error) throw started
+    if (started instanceof Error) {
+      throw started
+    }
     const approve = (accountId: typeof c.creator.accountId) =>
       new ApproveSystemTask(createContext(c.database), { writer }).execute({
         caseId: started.workflowCase.id,
@@ -484,7 +524,9 @@ test.each([
     // 申請者の自己承認は拒否されたまま、残った承認者だけで手続が進む。
     expect(await approve(c.creator.accountId)).toBeInstanceOf(Error)
     const approved = await approve(c.reviewer.accountId)
-    if (approved instanceof Error) throw approved
+    if (approved instanceof Error) {
+      throw approved
+    }
     expect(approved.caseStatus).toBe("approved")
   },
 )

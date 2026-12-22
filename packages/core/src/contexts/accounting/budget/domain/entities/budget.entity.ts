@@ -162,14 +162,19 @@ export class BudgetEntity {
   /** 保存した版から利用者が送った版を取り出す。再送の比較に使う。 */
   static commandOf(snapshot: BudgetSnapshot): Readonly<BudgetChangeValue> {
     const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
+
     return BudgetChangeValue.schema.parse(Object.fromEntries(entries))
   }
 
   /** 下書きの版を承認に回す本文。下書きでなければ無い。 */
   static approvalPayloadOf(snapshot: BudgetSnapshot) {
-    if (snapshot.status !== "draft") return null
+    if (snapshot.status !== "draft") {
+      return null
+    }
+
     const year = snapshot.fiscal_year
     const scope = snapshot.scope
+
     return budgetApprovalRules.payload(snapshot, {
       title: snapshot.title,
       fiscal_year: `${year.starts_month}..${year.ends_month}`,
@@ -209,18 +214,28 @@ export class BudgetEntity {
     context: BudgetContext,
   ): BudgetEntity | ConflictError {
     const next = new BudgetChangeValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("budget_revision_conflict")
-    if (previous?.status === "cancelled") return new ConflictError("budget_cancelled")
+    }
+
+    if (previous?.status === "cancelled") {
+      return new ConflictError("budget_cancelled")
+    }
+
     if (previous) {
       if (
         previous.id !== next.id ||
         !sameScope(previous.scope, next.scope) ||
         !sameJson(previous.fiscal_year, next.fiscal_year)
-      )
+      ) {
         return new ConflictError("invalid_budget_transition")
+      }
     } else {
-      if (next.change.type !== "drafted") return new ConflictError("invalid_budget_transition")
+      if (next.change.type !== "drafted") {
+        return new ConflictError("invalid_budget_transition")
+      }
+
       const taken = context.others.some(
         (other) =>
           other.id !== next.id &&
@@ -228,22 +243,40 @@ export class BudgetEntity {
           sameScope(other.scope, next.scope) &&
           overlaps(other.fiscal_year, next.fiscal_year),
       )
-      if (taken) return new ConflictError("budget_period_taken")
+
+      if (taken) {
+        return new ConflictError("budget_period_taken")
+      }
     }
-    if (next.reason === undefined && BudgetEntity.requiresReason(previous, next))
+
+    if (next.reason === undefined && BudgetEntity.requiresReason(previous, next)) {
       return new ConflictError("budget_reason_required")
-    const type = next.change.type
-    if (type !== "drafted") {
-      if (previous?.status !== "draft" || !sameJson(contentOf(previous), contentOf(next)))
-        return new ConflictError("invalid_budget_transition")
-      if (type === "cancelled" && previous.confirmation !== null)
-        return new ConflictError("invalid_budget_transition")
     }
+
+    const type = next.change.type
+
+    if (type !== "drafted") {
+      if (previous?.status !== "draft" || !sameJson(contentOf(previous), contentOf(next))) {
+        return new ConflictError("invalid_budget_transition")
+      }
+
+      if (type === "cancelled" && previous.confirmation !== null) {
+        return new ConflictError("invalid_budget_transition")
+      }
+    }
+
     const total = next.lines.reduce((sum, line) => sum + BigInt(line.amount_yen), 0n)
-    if (total > BigInt(Number.MAX_SAFE_INTEGER))
+
+    if (total > BigInt(Number.MAX_SAFE_INTEGER)) {
       return new ConflictError("budget_amount_out_of_range")
+    }
+
     const confirmation = BudgetEntity.confirm(previous, next, context)
-    if (confirmation instanceof ApplicationError) return confirmation
+
+    if (confirmation instanceof ApplicationError) {
+      return confirmation
+    }
+
     const fields: Readonly<BudgetSnapshot> = budgetSnapshotSchema.parse({
       id: next.id,
       expected_revision: next.expected_revision,
@@ -258,6 +291,7 @@ export class BudgetEntity {
       total_yen: Number(total),
       confirmation,
     })
+
     return new BudgetEntity({
       id: fields.id,
       expectedRevision: fields.expected_revision,
@@ -280,13 +314,22 @@ export class BudgetEntity {
     next: BudgetChangeValue,
     context: BudgetContext,
   ) {
-    if (next.change.type !== "confirmed") return previous?.confirmation ?? null
+    if (next.change.type !== "confirmed") {
+      return previous?.confirmation ?? null
+    }
+
     const payload = previous && BudgetEntity.approvalPayloadOf(previous)
-    if (!payload || !context.approval?.matches(next.change.application_number, payload))
+
+    if (!payload || !context.approval?.matches(next.change.application_number, payload)) {
       return new ConflictError("budget_approval_invalid")
+    }
+
     const unit = next.scope.kind === "organization" ? context.organizationUnit : null
-    if (next.scope.kind === "organization" && unit?.id !== next.scope.organization_id)
+
+    if (next.scope.kind === "organization" && unit?.id !== next.scope.organization_id) {
       return new ConflictError("budget_organization_unavailable")
+    }
+
     return {
       revision: next.expected_revision + 1,
       application_number: next.change.application_number,

@@ -7,19 +7,23 @@ import type { SystemHTTPExceptionProps } from "@/lib/system/errors"
 export function toAttachmentPreservationHttpFailure(
   cause: Error | "forbidden",
 ): SystemHTTPExceptionProps {
-  if (cause === "forbidden" || isAuthorizationRejected("human", cause))
+  if (cause === "forbidden" || isAuthorizationRejected("human", cause)) {
     return {
       status: 403,
       code: "forbidden",
       detail: "保全を操作する権限がありません",
       cause,
     }
-  if (cause instanceof ConflictError)
+  }
+  if (cause instanceof ConflictError) {
     return { status: 409, code: cause.code, detail: cause.message, cause }
-  if (cause instanceof NotFoundError)
+  }
+  if (cause instanceof NotFoundError) {
     return { status: 404, code: cause.code, detail: cause.message, cause }
-  if (cause instanceof SystemAttachmentError && cause.kind === "validation")
+  }
+  if (cause instanceof SystemAttachmentError && cause.kind === "validation") {
     return { status: 400, code: cause.code, detail: cause.message, cause }
+  }
   return {
     status: 503,
     code: "preservation_unavailable",

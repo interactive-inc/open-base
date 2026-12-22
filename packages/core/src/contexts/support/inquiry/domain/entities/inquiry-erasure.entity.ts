@@ -42,19 +42,30 @@ export class InquiryErasureEntity {
     retentionDays: number | null,
   ): InquiryErasureEntity | ConflictError {
     const command = new InquiryErasureValue(input)
+
     if (command.basis === "retention_expired") {
-      if (retentionDays === null) return new ConflictError("inquiry_retention_unset")
-      if (target.status !== "closed") return new ConflictError("inquiry_not_closed")
-      if (InquiryErasureEntity.addDays(target.recordedOn, retentionDays) > today)
+      if (retentionDays === null) {
+        return new ConflictError("inquiry_retention_unset")
+      }
+
+      if (target.status !== "closed") {
+        return new ConflictError("inquiry_not_closed")
+      }
+
+      if (InquiryErasureEntity.addDays(target.recordedOn, retentionDays) > today) {
         return new ConflictError("inquiry_retention_not_elapsed")
+      }
     }
+
     return new InquiryErasureEntity({ inquiryId: command.inquiry_id, basis: command.basis, target })
   }
 
   /** 日付に日数を足す。 */
   static addDays(date: string, days: number) {
     const value = new Date(`${date}T00:00:00Z`)
+
     value.setUTCDate(value.getUTCDate() + days)
+
     return value.toISOString().slice(0, 10)
   }
 }

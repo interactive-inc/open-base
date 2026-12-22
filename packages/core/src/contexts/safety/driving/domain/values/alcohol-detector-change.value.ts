@@ -19,6 +19,7 @@ export class AlcoholDetectorChangeValue {
 
   constructor(props: Props) {
     const value = AlcoholDetectorChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.label = value.label

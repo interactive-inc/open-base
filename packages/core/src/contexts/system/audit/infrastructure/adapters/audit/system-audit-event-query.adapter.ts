@@ -51,24 +51,47 @@ export class SystemAuditEventQueryAdapter {
       query.limit > 10000 ||
       !Number.isSafeInteger(query.offset) ||
       query.offset < 0
-    )
+    ) {
       return new Error("invalid audit pagination")
+    }
+
     const fields = new SystemAuditDisclosureSqlAdapter(this.c).forDisclosure(disclosure)
     const conditions = [fields.condition(), additionalCondition]
-    if (query.action !== null) conditions.push(sql`action = ${query.action}`)
-    if (query.actorAccountId !== null)
+
+    if (query.action !== null) {
+      conditions.push(sql`action = ${query.action}`)
+    }
+
+    if (query.actorAccountId !== null) {
       conditions.push(sql`${fields.field("actor_account_id")} = ${query.actorAccountId}`)
-    if (query.outcome !== null) conditions.push(sql`outcome = ${query.outcome}`)
-    if (query.targetType !== null) conditions.push(sql`target_type = ${query.targetType}`)
-    if (query.targetId !== null)
+    }
+
+    if (query.outcome !== null) {
+      conditions.push(sql`outcome = ${query.outcome}`)
+    }
+
+    if (query.targetType !== null) {
+      conditions.push(sql`target_type = ${query.targetType}`)
+    }
+
+    if (query.targetId !== null) {
       conditions.push(sql`${fields.field("target_id")} = ${query.targetId}`)
-    if (query.occurredFrom !== null)
+    }
+
+    if (query.occurredFrom !== null) {
       conditions.push(sql`occurred_at >= ${query.occurredFrom.getTime()}`)
-    if (query.occurredTo !== null) conditions.push(sql`occurred_at < ${query.occurredTo.getTime()}`)
-    if (query.boundary !== null)
+    }
+
+    if (query.occurredTo !== null) {
+      conditions.push(sql`occurred_at < ${query.occurredTo.getTime()}`)
+    }
+
+    if (query.boundary !== null) {
       conditions.push(
         sql`(occurred_at < ${query.boundary.occurredAtEpochMilliseconds} OR (occurred_at = ${query.boundary.occurredAtEpochMilliseconds} AND event_id <= ${query.boundary.eventId}))`,
       )
+    }
+
     return this.read(and(...conditions), query.limit, query.offset, disclosure, query.boundary)
   }
 
@@ -77,6 +100,7 @@ export class SystemAuditEventQueryAdapter {
     disclosure: PreparedSystemAuditDisclosure,
   ): Promise<SystemAuditDisclosedEvent | null | Error> {
     const fields = new SystemAuditDisclosureSqlAdapter(this.c).forDisclosure(disclosure)
+
     const page = await this.read(
       and(fields.condition(), sql`event_id = ${eventId}`),
       1,
@@ -84,6 +108,7 @@ export class SystemAuditEventQueryAdapter {
       disclosure,
       null,
     )
+
     return page instanceof Error ? page : (page.events.at(0) ?? null)
   }
 
@@ -98,6 +123,7 @@ export class SystemAuditEventQueryAdapter {
       const readsNewest = boundary === null && offset > 0
       const database = this.c.var.database
       const fields = new SystemAuditDisclosureSqlAdapter(this.c).forDisclosure(disclosure)
+
       const select = database
         .select({ snapshot: fields.projection() })
         .from(systemAuditEvents)
@@ -105,10 +131,12 @@ export class SystemAuditEventQueryAdapter {
         .orderBy(sql`occurred_at DESC`, sql`event_id DESC`)
         .limit(limit)
         .offset(offset)
+
       const count = database
         .select({ total: sql<number>`count(*)`.as("total") })
         .from(systemAuditEvents)
         .where(condition)
+
       const newest = database
         .select({
           occurredAt: sql<number>`occurred_at`.as("occurred_at"),
@@ -118,6 +146,7 @@ export class SystemAuditEventQueryAdapter {
         .where(condition)
         .orderBy(sql`occurred_at DESC`, sql`event_id DESC`)
         .limit(1)
+
       const results = await this.c.env.DB.batch<{
         snapshot_json?: string
         total?: number
@@ -130,27 +159,46 @@ export class SystemAuditEventQueryAdapter {
         // 先頭から読むときは1行目が最新行なので、続きの位置から境界なしで読むときだけ最新行を別に読む。
         ...(readsNewest ? [toD1Statement(this.c.env.DB, newest)] : []),
       ])
+
       const base = disclosure.assertions.length
+
       if (
         results.length !== base + (readsNewest ? 3 : 2) ||
         results.some((result) => !result.success)
-      )
+      ) {
         return new Error("System audit query did not succeed")
+      }
+
       const events: SystemAuditDisclosedEvent[] = []
+
       for (const row of results.at(base)?.results ?? []) {
-        if (typeof row.snapshot_json !== "string") return new Error("System audit row is invalid")
+        if (typeof row.snapshot_json !== "string") {
+          return new Error("System audit row is invalid")
+        }
+
         const parsed = systemAuditDisclosedEventSchema.safeParse(JSON.parse(row.snapshot_json))
-        if (!parsed.success)
+
+        if (!parsed.success) {
           return new Error("System audit row is invalid", { cause: parsed.error })
+        }
+
         events.push(parsed.data)
       }
+
       const total = results.at(base + 1)?.results.at(0)?.total
-      if (typeof total !== "number" || !Number.isSafeInteger(total) || total < 0)
+
+      if (typeof total !== "number" || !Number.isSafeInteger(total) || total < 0) {
         return new Error("System audit total is invalid")
+      }
+
       const effectiveBoundary =
         boundary ??
         this.toBoundary(readsNewest ? results.at(base + 2)?.results.at(0) : events.at(0))
-      if (effectiveBoundary instanceof Error) return effectiveBoundary
+
+      if (effectiveBoundary instanceof Error) {
+        return effectiveBoundary
+      }
+
       return Object.freeze({ events: Object.freeze(events), total, boundary: effectiveBoundary })
     } catch (cause) {
       return new Error("System audit query failed", { cause })
@@ -163,16 +211,20 @@ export class SystemAuditEventQueryAdapter {
       | SystemAuditDisclosedEvent
       | undefined,
   ): SystemAuditPageBoundaryValue | null | Error {
-    if (row === undefined) return null
+    if (row === undefined) {
+      return null
+    }
 
-    if ("eventId" in row)
+    if ("eventId" in row) {
       return SystemAuditPageBoundaryValue.from({
         occurredAtEpochMilliseconds: row.occurredAtEpochMilliseconds,
         eventId: row.eventId,
       })
+    }
 
-    if (typeof row.occurred_at !== "number" || typeof row.event_id !== "string")
+    if (typeof row.occurred_at !== "number" || typeof row.event_id !== "string") {
       return new Error("System audit boundary row is invalid")
+    }
 
     return SystemAuditPageBoundaryValue.from({
       occurredAtEpochMilliseconds: row.occurred_at,

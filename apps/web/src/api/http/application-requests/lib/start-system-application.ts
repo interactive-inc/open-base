@@ -58,9 +58,13 @@ export async function startSystemApplication(
   if (applicant instanceof Error) {
     return new UnexpectedError("failed to find applicant", { cause: applicant })
   }
-  if (applicant === null) return new UnexpectedError("applicant not found")
+  if (applicant === null) {
+    return new UnexpectedError("applicant not found")
+  }
   const session = c.var.session
-  if (session === null) return new UnexpectedError("authenticated session is missing")
+  if (session === null) {
+    return new UnexpectedError("authenticated session is missing")
+  }
   const accountId = await resolveActiveSystemAccountId(c, session.accountId)
   if (accountId instanceof Error) {
     return new UnexpectedError("failed to resolve canonical applicant", { cause: accountId })
@@ -102,8 +106,9 @@ export async function startSystemApplication(
     firstTask: resolvedTask.task,
   })
   if (started instanceof Error) {
-    if (isAbortedByGuard(started))
+    if (isAbortedByGuard(started)) {
       return new ConflictError("Company authority changed during submission", "authority_changed")
+    }
     return new UnexpectedError("failed to start System procedure", { cause: started })
   }
   const proposal = await systemProposalQuery(c).findByNumber(started.number)

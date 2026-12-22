@@ -15,6 +15,7 @@ export class StaticAttachmentContentScannerAdapter implements AttachmentContentS
 
   async scan(input: AttachmentContentScanInput): Promise<AttachmentContentScanResult | Error> {
     this.calls.push(input)
+
     return this.result
   }
 }

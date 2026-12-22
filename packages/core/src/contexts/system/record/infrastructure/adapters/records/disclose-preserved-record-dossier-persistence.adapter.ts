@@ -38,18 +38,37 @@ export class DisclosePreservedRecordDossierPersistenceAdapter {
       options,
       at,
     )
-    if (authorization instanceof Error) return authorization
+
+    if (authorization instanceof Error) {
+      return authorization
+    }
+
     const assertions = authorization.assertions(at)
-    if (assertions instanceof Error) return assertions
+
+    if (assertions instanceof Error) {
+      return assertions
+    }
+
     const context = { assertions }
     const record = await new PreservedRecordRepository(this.c).find(context, recordId)
-    if (record instanceof Error) return record
-    if (record === null) return new PreservedRecordDisclosureDeniedError()
+
+    if (record instanceof Error) {
+      return record
+    }
+
+    if (record === null) {
+      return new PreservedRecordDisclosureDeniedError()
+    }
+
     const policy = await new PreservedRecordDisclosurePolicyRepository(this.c).findCurrent(
       context,
       record.disclosurePolicyId,
     )
-    if (policy instanceof Error) return policy
+
+    if (policy instanceof Error) {
+      return policy
+    }
+
     const request = {
       recordId,
       accountId: options.authentication.accountId,
@@ -57,8 +76,11 @@ export class DisclosePreservedRecordDossierPersistenceAdapter {
       purpose: options.purpose,
       at,
     }
-    if (policy === null || !policy.permits(request))
+
+    if (policy === null || !policy.permits(request)) {
       return new PreservedRecordDisclosureDeniedError()
+    }
+
     const dossier = await new AssemblePreservedRecordDossierAdapter(this.c).assemble(context, {
       record,
       accountId: options.authentication.accountId,
@@ -66,7 +88,11 @@ export class DisclosePreservedRecordDossierPersistenceAdapter {
       at,
       auditDisclosure: authorization.auditDisclosure,
     })
-    if (dossier instanceof Error) return dossier
+
+    if (dossier instanceof Error) {
+      return dossier
+    }
+
     return { record, policy, request, dossier, authorization }
   }
 
@@ -83,30 +109,48 @@ export class DisclosePreservedRecordDossierPersistenceAdapter {
       options,
       input.at,
     )
-    if (authorization instanceof Error) return authorization
+
+    if (authorization instanceof Error) {
+      return authorization
+    }
+
     const current = authorization.assertions(input.at)
     const original = input.prepared.authorization.assertions(input.at)
-    if (current instanceof Error || original instanceof Error)
+
+    if (current instanceof Error || original instanceof Error) {
       return new Error("record dossier authorization changed")
+    }
+
     const request = { ...input.prepared.request, at: input.at }
-    if (!input.prepared.policy.permits(request)) return new PreservedRecordDisclosureDeniedError()
+
+    if (!input.prepared.policy.permits(request)) {
+      return new PreservedRecordDisclosureDeniedError()
+    }
+
     const context = { assertions: [...original, ...current] }
+
     const policyGuards = new PreservedRecordDisclosurePolicyRepository(
       this.c,
     ).prepareDisclosureGuard(context, input.prepared.policy, request)
-    if (policyGuards instanceof Error) return policyGuards
+
+    if (policyGuards instanceof Error) {
+      return policyGuards
+    }
+
     const periodGuard = new BuildPreservedRecordExportPeriodGuardAdapter(this.c).build({
       policy: input.prepared.policy,
       accountId: request.accountId,
       purpose: request.purpose,
       at: input.at,
     })
+
     const guards = [
       ...policyGuards,
       periodGuard,
       ...input.prepared.dossier.guards(input.at),
       new RequireAttachmentContent(this.c).prepare(input.attachment, input.at),
     ]
+
     return new OpenAuditWriter(this.c).append(input.audit, guards, guards)
   }
 }

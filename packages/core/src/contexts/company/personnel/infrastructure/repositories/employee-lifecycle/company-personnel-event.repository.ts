@@ -56,20 +56,32 @@ export class CompanyPersonnelEventRepository {
       input.limit > 100 ||
       !Number.isSafeInteger(input.recordedSince) ||
       input.recordedSince < 0
-    )
+    ) {
       return this.unavailable()
+    }
+
     try {
       const rows = await toD1Statement(
         this.c.env.DB,
         sql`${selectEvent} WHERE action.rowid > ${input.after} AND action.recorded_at >= ${input.recordedSince} ORDER BY action.rowid LIMIT ${input.limit}`,
       ).all<Row>()
-      if (!rows.success) return this.unavailable()
+
+      if (!rows.success) {
+        return this.unavailable()
+      }
+
       const events: CompanyPersonnelEventEntity[] = []
+
       for (const row of rows.results) {
         const event = this.restore(row)
-        if (event instanceof Error) return event
+
+        if (event instanceof Error) {
+          return event
+        }
+
         events.push(event)
       }
+
       return events
     } catch (cause) {
       return this.unavailable(cause)
@@ -82,6 +94,7 @@ export class CompanyPersonnelEventRepository {
         this.c.env.DB,
         sql`${selectEvent} WHERE action.id = ${id}`,
       ).first<Row>()
+
       return row === null ? null : this.restore(row)
     } catch (cause) {
       return this.unavailable(cause)
@@ -93,52 +106,89 @@ export class CompanyPersonnelEventRepository {
     observedOn: string,
   ): Promise<CompanyEmploymentEffectSnapshot | null | Error> {
     const event = await this.find(id)
-    if (event === null || event instanceof Error) return event
+
+    if (event === null || event instanceof Error) {
+      return event
+    }
+
     try {
       const employeeRevision = await toD1Statement(
         this.c.env.DB,
         sql`SELECT revision FROM company_employee_lifecycle_revisions WHERE employee_id = ${event.employeeId}`,
       ).first<number>("revision")
-      if (employeeRevision === null) return this.unavailable()
+
+      if (employeeRevision === null) {
+        return this.unavailable()
+      }
+
       const effect = event.employmentEffect()
       const base = { event, employeeRevision, observedOn }
-      if (effect instanceof Error)
+
+      if (effect instanceof Error) {
         return { ...base, effect: null, period: null, status: "unresolved" }
-      if (effect === null) return { ...base, effect, period: null, status: "unrelated" }
-      if (event.correctedByActionId !== null)
+      }
+
+      if (effect === null) {
+        return { ...base, effect, period: null, status: "unrelated" }
+      }
+
+      if (event.correctedByActionId !== null) {
         return { ...base, effect, period: null, status: "superseded" }
-      if (effect.effectiveOn > observedOn)
+      }
+
+      if (effect.effectiveOn > observedOn) {
         return { ...base, effect, period: null, status: "future" }
+      }
+
       const source = await toD1Statement(
         this.c.env.DB,
         sql`SELECT DISTINCT period_id FROM company_employment_period_versions
         WHERE employee_id = ${event.employeeId} AND recorded_by_action_id = ${event.id} AND is_void = 0
           AND ((${effect.kind} = 'retired' AND ends_on = ${effect.effectiveOn}) OR (${effect.kind} <> 'retired' AND starts_on = ${effect.effectiveOn}))`,
       ).all<{ period_id: string }>()
-      if (!source.success) return this.unavailable()
-      if (source.results.length !== 1 || source.results[0] === undefined)
+
+      if (!source.success) {
+        return this.unavailable()
+      }
+
+      if (source.results.length !== 1 || source.results[0] === undefined) {
         return { ...base, effect, period: null, status: "unresolved" }
+      }
+
       const period = await toD1Statement(
         this.c.env.DB,
         sql`SELECT period_id, revision, starts_on, ends_on, is_void
         FROM company_employment_period_versions WHERE period_id = ${source.results[0].period_id} ORDER BY revision DESC LIMIT 1`,
       ).first<Period>()
-      if (period === null) return this.unavailable()
-      if (period.is_void !== 0) return { ...base, effect, period, status: "obsolete" }
+
+      if (period === null) {
+        return this.unavailable()
+      }
+
+      if (period.is_void !== 0) {
+        return { ...base, effect, period, status: "obsolete" }
+      }
+
       if (effect.kind !== "retired") {
         const active =
           period.starts_on === effect.effectiveOn &&
           period.starts_on <= observedOn &&
           (period.ends_on === null || observedOn < period.ends_on)
+
         return { ...base, effect, period, status: active ? "ready" : "obsolete" }
       }
+
       const active = await toD1Statement(
         this.c.env.DB,
         sql`SELECT count(*) AS total FROM company_employment_period_versions period
         WHERE employee_id = ${event.employeeId} AND is_void = 0 AND starts_on <= ${observedOn} AND (ends_on IS NULL OR ${observedOn} < ends_on)
           AND revision = (SELECT max(current.revision) FROM company_employment_period_versions current WHERE current.period_id = period.period_id)`,
       ).first<number>("total")
-      if (active === null) return this.unavailable()
+
+      if (active === null) {
+        return this.unavailable()
+      }
+
       return {
         ...base,
         effect,

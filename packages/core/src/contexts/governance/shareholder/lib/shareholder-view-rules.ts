@@ -12,7 +12,9 @@ function viewShareholder<
     recorded_at: string
   }>,
 >(entry: T, personal: boolean) {
-  if (entry.kind === "corporation" || personal) return { ...entry, withheld: false as const }
+  if (entry.kind === "corporation" || personal) {
+    return { ...entry, withheld: false as const }
+  }
   return {
     id: entry.id,
     revision: entry.revision,

@@ -58,6 +58,7 @@ export class PreservedRecordExecutionProofValue {
     const authorization = input.authorization
     const proposal = input.proposal
     const finalizedAt = Date.parse(record.finalizedAt)
+
     if (
       workflowCase.status !== "executed" ||
       workflowCase.subject.context !== "system" ||
@@ -73,22 +74,31 @@ export class PreservedRecordExecutionProofValue {
       workflowCase.updatedAt.getTime() !== finalizedAt ||
       proposal.createdAt.getTime() > workflowCase.createdAt.getTime() ||
       workflowCase.createdAt.getTime() > authorization.grantedAt.getTime()
-    )
+    ) {
       return new Error("preserved record execution references do not match")
+    }
+
     const intent = await RecordPreservationProposalValue.create({
       record: input.record,
       disclosure: input.initialDisclosure,
       preservation: input.initialPreservation,
     })
-    if (intent instanceof Error) return intent
+
+    if (intent instanceof Error) {
+      return intent
+    }
+
     const digest = intent.digest.toString()
+
     if (
       digest !== proposal.digest ||
       digest !== workflowCase.proposalDigest ||
       digest !== authorization.proposalDigest ||
       intent.canonical.toString() !== proposal.bodyJson
-    )
+    ) {
       return new Error("preserved record execution content does not match")
+    }
+
     return new PreservedRecordExecutionProofValue(
       Object.freeze({
         recordId: record.id,

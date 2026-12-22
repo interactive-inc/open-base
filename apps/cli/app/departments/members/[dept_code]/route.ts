@@ -10,11 +10,15 @@ export default factory.createHandlers(
   zValidator("json", z.object({ help: z.string().optional() })),
   zValidator("param", z.object({ dept_code: z.string().optional() })),
   async (c) => {
-    if (c.req.valid("json").help) return c.text(help)
+    if (c.req.valid("json").help) {
+      return c.text(help)
+    }
 
     const deptCode = c.req.valid("param").dept_code
 
-    if (!deptCode) throw new UsageError("引数 <dept_code> が必要です")
+    if (!deptCode) {
+      throw new UsageError("引数 <dept_code> が必要です")
+    }
 
     const client = await createClient()
 

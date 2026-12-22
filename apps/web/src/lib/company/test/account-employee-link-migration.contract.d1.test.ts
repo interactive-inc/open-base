@@ -20,7 +20,9 @@ async function fixture() {
     .filter((file) => file.endsWith(".sql"))
     .sort()
   const first = files.find((file) => file.endsWith("_bind_company_account_employee_resources.sql"))
-  if (first === undefined) throw new Error("missing Account link migration")
+  if (first === undefined) {
+    throw new Error("missing Account link migration")
+  }
   const database = await createLocalD1Database({
     schema: files
       .filter((file) => file < first)
@@ -42,16 +44,22 @@ async function fixture() {
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     types: ["account-employee-link"],
   })
-  if (!resources.ok) throw resources.cause
+  if (!resources.ok) {
+    throw resources.cause
+  }
   const link = resources.resources[0]
-  if (link === undefined) throw new Error("existing public correspondence missing")
+  if (link === undefined) {
+    throw new Error("existing public correspondence missing")
+  }
   const revise = async (attributes = link.attributes) => {
     const revision = await database
       .prepare(
         `SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
       )
       .first<number>("revision")
-    if (revision === null) throw new Error("organization missing")
+    if (revision === null) {
+      throw new Error("organization missing")
+    }
     const change = CompanyChangeValue.create({
       commandId: crypto.randomUUID(),
       expectedRevision: revision,
@@ -71,13 +79,16 @@ async function fixture() {
         },
       ],
     })
-    if (change instanceof Error) throw change
+    if (change instanceof Error) {
+      throw change
+    }
     expect((await repository.write(change)).kind).toBe("applied")
   }
   const migrate = async () => {
     for (const file of files.filter((file) => file >= first && !auditMigrations.has(file))) {
-      if (file === first)
+      if (file === first) {
         await execSql(database, "DROP VIEW company_account_employee_resource_bindings")
+      }
       await database.batch(
         splitSqlStatements(
           alignHistoricalMigrationSql(

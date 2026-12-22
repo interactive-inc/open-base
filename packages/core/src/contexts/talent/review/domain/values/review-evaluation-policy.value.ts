@@ -34,24 +34,27 @@ const reviewEvaluationPolicySchema = z
       policy.scale.some(
         (entry, index) => index > 0 && entry.value <= policy.scale[index - 1]!.value,
       )
-    )
+    ) {
       context.addIssue({
         code: "custom",
         path: ["scale"],
         message: "scale values must be strictly increasing",
       })
-    if (new Set(policy.sections.map((section) => section.key)).size !== policy.sections.length)
+    }
+    if (new Set(policy.sections.map((section) => section.key)).size !== policy.sections.length) {
       context.addIssue({
         code: "custom",
         path: ["sections"],
         message: "section keys must be unique",
       })
-    if (policy.sections.reduce((total, section) => total + section.weight, 0) !== 100)
+    }
+    if (policy.sections.reduce((total, section) => total + section.weight, 0) !== 100) {
       context.addIssue({
         code: "custom",
         path: ["sections"],
         message: "section weights must total 100",
       })
+    }
   })
 export type ReviewEvaluationPolicyData = z.infer<typeof reviewEvaluationPolicySchema>
 type Props = Readonly<ReviewEvaluationPolicyData>
@@ -76,11 +79,16 @@ export class ReviewEvaluationPolicyValue {
     input: unknown = standardReviewEvaluationPolicy,
   ): ReviewEvaluationPolicyValue | UnprocessableError {
     const parsed = reviewEvaluationPolicySchema.safeParse(input)
-    if (!parsed.success) return new UnprocessableError("invalid_evaluation_policy")
+
+    if (!parsed.success) {
+      return new UnprocessableError("invalid_evaluation_policy")
+    }
+
     parsed.data.scale.forEach(Object.freeze)
     parsed.data.sections.forEach(Object.freeze)
     Object.freeze(parsed.data.scale)
     Object.freeze(parsed.data.sections)
+
     return new ReviewEvaluationPolicyValue(Object.freeze(parsed.data))
   }
 
@@ -91,14 +99,20 @@ export class ReviewEvaluationPolicyValue {
 
   /** 目標の配分と区分を確かめる。問題が無ければ null。 */
   validateGoals(goals: ReadonlyArray<Goal>, submitted: boolean): UnprocessableError | null {
-    if (new Set(goals.map((goal) => goal.id)).size !== goals.length)
+    if (new Set(goals.map((goal) => goal.id)).size !== goals.length) {
       return new UnprocessableError("duplicate_goal")
+    }
+
     if (
       goals.some((goal) => !Number.isInteger(goal.weight) || goal.weight < 1 || goal.weight > 100)
-    )
+    ) {
       return new UnprocessableError("invalid_goal_weights")
-    if (goals.some((goal) => !this.sections.some((section) => section.key === goal.section_key)))
+    }
+
+    if (goals.some((goal) => !this.sections.some((section) => section.key === goal.section_key))) {
       return new UnprocessableError("unknown_evaluation_section")
+    }
+
     if (
       submitted &&
       this.sections.some(
@@ -107,8 +121,10 @@ export class ReviewEvaluationPolicyValue {
             .filter((goal) => goal.section_key === section.key)
             .reduce((sum, goal) => sum + goal.weight, 0) !== 100,
       )
-    )
+    ) {
       return new UnprocessableError("goal_weights_must_total_100")
+    }
+
     return null
   }
 
@@ -121,17 +137,27 @@ export class ReviewEvaluationPolicyValue {
 
   summarize(goals: ReadonlyArray<Goal>, assessments: ReadonlyArray<Assessment>) {
     const refused = this.validateGoals(goals, true)
-    if (refused) return refused
+
+    if (refused) {
+      return refused
+    }
+
     if (
       new Set(assessments.map((assessment) => assessment.goal_id)).size !== goals.length ||
       assessments.length !== goals.length ||
       goals.some((goal) => !assessments.some((assessment) => assessment.goal_id === goal.id))
-    )
+    ) {
       return new UnprocessableError("assessments_must_cover_each_goal")
+    }
+
     for (const assessment of assessments) {
       const invalid = this.validateScore(assessment.score)
-      if (invalid) return invalid
+
+      if (invalid) {
+        return invalid
+      }
     }
+
     const sections = this.sections.map((section) => ({
       ...section,
       weighted_score: goals
@@ -145,12 +171,15 @@ export class ReviewEvaluationPolicyValue {
           0,
         ),
     }))
+
     const score = sections.reduce(
       (sum, section) => sum + (section.weighted_score * section.weight) / 100,
       0,
     )
+
     const minimum = this.scale[0]!.value
     const maximum = this.scale.at(-1)!.value
+
     return {
       weighted_score: Math.round(score * 10000) / 10000,
       normalized_score: Math.round(((score - minimum) / (maximum - minimum)) * 10000) / 100,

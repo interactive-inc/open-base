@@ -302,7 +302,9 @@ describe("executeServiceBindingRequest", () => {
     const result = await rpc(token, { method: "GET", path: "/company/current-profile" }, large)
 
     expect(result).toMatchObject({ ok: true, status: 200, truncated: true })
-    if (!result.ok || typeof result.body !== "string") throw new Error("expected truncated text")
+    if (!result.ok || typeof result.body !== "string") {
+      throw new Error("expected truncated text")
+    }
     expect(result.body.length).toBe(1_000_000)
 
     const multibyte = spyApp(
@@ -310,7 +312,9 @@ describe("executeServiceBindingRequest", () => {
       () => new Response("あ".repeat(400_000), { headers: { "content-type": "text/plain" } }),
     )
     const cut = await rpc(token, { method: "GET", path: "/company/current-profile" }, multibyte)
-    if (!cut.ok || typeof cut.body !== "string") throw new Error("expected truncated text")
+    if (!cut.ok || typeof cut.body !== "string") {
+      throw new Error("expected truncated text")
+    }
     expect(cut.truncated).toBe(true)
     expect(cut.body).toBe("あ".repeat(333_333))
 
@@ -355,7 +359,9 @@ describe("executeServiceBindingRequest", () => {
         },
       },
     )
-    if (captured.env === null) throw new Error("expected the attached env")
+    if (captured.env === null) {
+      throw new Error("expected the attached env")
+    }
     expect(new SystemServiceBindingAccountChannel({ env: captured.env }).read()).not.toBeNull()
     expect(new SystemServiceBindingAccountChannel({ env: { ...captured.env } }).read()).toBeNull()
     expect(new SystemServiceBindingAccountChannel({ env }).read()).toBeNull()

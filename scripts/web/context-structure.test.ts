@@ -27,13 +27,16 @@ test("公開操作と照会はクラスで実装し、補助関数を混在さ�
     const statements = source.statements
     for (const statement of statements) {
       expect(ts.isFunctionDeclaration(statement), file).toBe(false)
-      if (!ts.isVariableStatement(statement)) continue
+      if (!ts.isVariableStatement(statement)) {
+        continue
+      }
       for (const { initializer } of statement.declarationList.declarations) {
-        if (initializer)
+        if (initializer) {
           expect(
             ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer),
             file,
           ).toBe(false)
+        }
       }
     }
   }
@@ -48,8 +51,9 @@ test("各業務のutilsの公開関数は隣のテストで直接呼ぶ", () => 
     expect(suites.has(suite), file).toBe(true)
     const calls = new Set<string>()
     function visit(node: ts.Node) {
-      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression))
+      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
         calls.add(node.expression.text)
+      }
       ts.forEachChild(node, visit)
     }
     visit(parse(suite))
@@ -57,18 +61,22 @@ test("各業務のutilsの公開関数は隣のテストで直接呼ぶ", () => 
       if (
         !ts.canHaveModifiers(statement) ||
         !ts.getModifiers(statement)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)
-      )
+      ) {
         continue
-      if (ts.isFunctionDeclaration(statement) && statement.name)
+      }
+      if (ts.isFunctionDeclaration(statement) && statement.name) {
         expect(calls, suite).toContain(statement.name.text)
-      if (ts.isVariableStatement(statement))
+      }
+      if (ts.isVariableStatement(statement)) {
         for (const { name, initializer } of statement.declarationList.declarations) {
           if (
             initializer &&
             (ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer))
-          )
+          ) {
             expect(calls, suite).toContain(name.getText())
+          }
         }
+      }
     }
   }
 })
@@ -85,8 +93,9 @@ test("Entity は命令や保存用レコードを丸ごと保持しない", () =
   for (const file of entities) {
     const source = parse(file)
     for (const declaration of source.statements) {
-      if (!ts.isClassDeclaration(declaration) || !declaration.name?.text.endsWith("Entity"))
+      if (!ts.isClassDeclaration(declaration) || !declaration.name?.text.endsWith("Entity")) {
         continue
+      }
       const constructor = declaration.members.find(ts.isConstructorDeclaration)
       expect(
         constructor?.parameters.map((parameter) => parameter.getText()),
@@ -111,8 +120,9 @@ test("Entity は命令や保存用レコードを丸ごと保持しない", () =
           expect(field.type?.getText() ?? "", file).not.toMatch(/\b\w*Command\b/)
         }
         if (ts.isConstructorDeclaration(member)) {
-          for (const parameter of member.parameters)
+          for (const parameter of member.parameters) {
             expect(parameter.type?.getText() ?? "", file).not.toMatch(/\b\w*Command\b/)
+          }
         }
       }
     }
@@ -139,8 +149,9 @@ test("値とサービスの実装はファイルごとに一つのクラスを�
     if (service || file.endsWith("-change.value.ts") || implementations.length) {
       expect(implementations, file).toHaveLength(1)
       const implementation = implementations[0]
-      if (!implementation || !ts.isClassDeclaration(implementation))
+      if (!implementation || !ts.isClassDeclaration(implementation)) {
         throw new Error(file + " ではクラスだけを公開してください")
+      }
       if (!service) {
         const ctor = implementation.members.find(ts.isConstructorDeclaration)
         expect(
@@ -166,8 +177,9 @@ test("値とサービスの実装はファイルごとに一つのクラスを�
       }
     }
     for (const statement of source.statements) {
-      if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier))
+      if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)) {
         expect(statement.moduleSpecifier.text, file).not.toMatch(/\/services\/|\.service$/)
+      }
     }
   }
 })
@@ -177,14 +189,17 @@ test("ユースケースの入力はProps直下で受け取り、そのまま参
     (file) => file.includes("/application/") && !file.endsWith(".test.ts"),
   )) {
     const source = parse(file)
-    if (file.endsWith("/errors.ts")) continue
+    if (file.endsWith("/errors.ts")) {
+      continue
+    }
     const classes = source.statements.filter(ts.isClassDeclaration)
     expect(classes, file).toHaveLength(1)
     const execute = classes[0]?.members.find(
       (member) => ts.isMethodDeclaration(member) && member.name.getText() === "execute",
     )
-    if (!execute || !ts.isMethodDeclaration(execute))
+    if (!execute || !ts.isMethodDeclaration(execute)) {
       throw new Error(file + " に execute がありません")
+    }
     expect(
       execute.modifiers?.some((m) => m.kind === ts.SyntaxKind.AsyncKeyword),
       file,
@@ -198,7 +213,9 @@ test("ユースケースの入力はProps直下で受け取り、そのまま参
       file,
     ).toBe(true)
     for (const statement of source.statements) {
-      if (!ts.isTypeAliasDeclaration(statement) || statement.name.text !== "Props") continue
+      if (!ts.isTypeAliasDeclaration(statement) || statement.name.text !== "Props") {
+        continue
+      }
       expect(statement.type.getText(), file).not.toMatch(/(?:^|[;{,\s])input\??\s*:/)
     }
     expect(source.text, file).not.toMatch(
@@ -219,18 +236,23 @@ test("全層で実行環境を再定義せず、同じContextを受け取る", (
       ) {
         expect(node.name?.text, file).not.toBe("Context")
       }
-      if (!ts.isClassDeclaration(node)) continue
+      if (!ts.isClassDeclaration(node)) {
+        continue
+      }
       const ctor = node.members.find(ts.isConstructorDeclaration)
       const context = ctor?.parameters.find((parameter) => parameter.name.getText() === "c")
-      if (!context) continue
+      if (!context) {
+        continue
+      }
       expect(context.type?.getText(), file).toBe("Context")
       const imported = source.statements.some((statement) => {
         if (
           !ts.isImportDeclaration(statement) ||
           !ts.isStringLiteral(statement.moduleSpecifier) ||
           statement.moduleSpecifier.text !== "@open-base/core/lib/database/execution-context"
-        )
+        ) {
           return false
+        }
         const names = statement.importClause?.namedBindings
         return (
           names &&

@@ -52,6 +52,7 @@ export class InventoryMovementChangeValue {
 
   constructor(props: Props) {
     const value = InventoryMovementChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.effective_on = value.effective_on

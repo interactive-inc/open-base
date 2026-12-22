@@ -11,11 +11,12 @@ test("称賛の枠は競合時も守られ、贈り手だけが取り消せる",
   )
   const recipient = fixture.people[1]!,
     other = fixture.people[2]!
-  for (const member of [recipient, other])
+  for (const member of [recipient, other]) {
     await db
       .prepare("INSERT INTO system_role_bindings(id,account_id,role_id,created_at) VALUES(?,?,?,0)")
       .bind(crypto.randomUUID(), member.accountId, role)
       .run()
+  }
   const path = "talent/recognition"
   const gift = {
     id: crypto.randomUUID(),

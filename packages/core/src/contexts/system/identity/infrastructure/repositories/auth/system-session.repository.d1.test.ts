@@ -40,7 +40,9 @@ function createSession(props: {
     revokedAt: null,
   })
 
-  if (session instanceof Error) throw session
+  if (session instanceof Error) {
+    throw session
+  }
 
   return session
 }
@@ -66,7 +68,9 @@ function createAudit(props: {
     occurredAt: props.occurredAt,
   })
 
-  if (audit instanceof Error) throw audit
+  if (audit instanceof Error) {
+    throw audit
+  }
 
   return audit
 }
@@ -86,7 +90,9 @@ function createRotation(rotationTime: Date = rotatedAt): SessionRotationValue {
   })
   const rotation = SessionRotationValue.create(previous, successor, rotationTime)
 
-  if (rotation instanceof Error) throw rotation
+  if (rotation instanceof Error) {
+    throw rotation
+  }
 
   return rotation
 }
@@ -94,7 +100,9 @@ function createRotation(rotationTime: Date = rotatedAt): SessionRotationValue {
 function createRotationAudits(rotation: SessionRotationValue): SessionRotationAuditEvents {
   const occurredAt = rotation.previous.rotatedAt
 
-  if (occurredAt === null) throw new Error("rotation time is missing")
+  if (occurredAt === null) {
+    throw new Error("rotation time is missing")
+  }
 
   return {
     rotated: createAudit({
@@ -463,7 +471,9 @@ for (const mode of ["logout", "reused"] as const) {
       }),
       newestTime,
     )
-    if (next instanceof Error) throw next
+    if (next instanceof Error) {
+      throw next
+    }
     expect(await repository.rotateWithAudit(next, createRotationAudits(next))).toBe("rotated")
     const audits = createRotationAudits(createRotation())
     const logoutAudit = createAudit({

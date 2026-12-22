@@ -19,6 +19,7 @@ export class ValidateOrganizationUnitSnapshotService {
     }
 
     const periods = organizationUnitPeriods.listActiveOrganizationUnitPeriods(snapshot.units)
+
     return (
       organizationUnitPeriods.validateOrganizationUnitPeriods(snapshot.units) ??
       organizationUnitPeriods.validateOrganizationUnitOverlaps(periods) ??

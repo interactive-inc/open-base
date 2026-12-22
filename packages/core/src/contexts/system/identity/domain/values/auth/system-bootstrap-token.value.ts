@@ -9,9 +9,12 @@ export class SystemBootstrapTokenValue {
   }
 
   static create(token: string | undefined): SystemBootstrapTokenValue | null {
-    if (token === undefined || token.length < 16) return null
+    if (token === undefined || token.length < 16) {
+      return null
+    }
 
     const normalized = token.toLowerCase()
+
     if (
       normalized.includes("change-me") ||
       normalized.includes("changeme") ||

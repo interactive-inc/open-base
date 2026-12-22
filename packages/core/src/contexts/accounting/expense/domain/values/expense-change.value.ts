@@ -65,6 +65,7 @@ export class ExpenseChangeValue {
 
   constructor(props: Props) {
     const fields = ExpenseChangeValue.schema.parse(props)
+
     this.id = fields.id
     this.expected_revision = fields.expected_revision
     this.spent_on = fields.spent_on
@@ -185,8 +186,10 @@ export class ExpenseChangeValue {
   static isConsistent(this: void, expense: ExpenseFields) {
     const ids = expense.evidence.map((item) => item.attachment_id)
     const hashes = expense.evidence.map((item) => item.sha256)
+
     const reimbursed =
       expense.change.type !== "reimbursed" || expense.change.reimbursed_on >= expense.spent_on
+
     return (
       ExpenseChangeValue.STATUS_OF[expense.change.type] === expense.status &&
       new Set(ids).size === ids.length &&

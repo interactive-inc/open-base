@@ -19,13 +19,16 @@ export class CheckEntryAccountsService {
         .filter((account) => account.status === "active")
         .map((account) => [account.code, account]),
     )
+
     const usable = entry.lines.every((line) => {
       const account = byCode.get(line.account_code)
+
       return (
         account !== undefined &&
         JournalAccountEntity.usableOn(account, line.sub_account_code, entry.entry_date)
       )
     })
+
     return usable ? null : new ConflictError("journal_account_invalid")
   }
 }

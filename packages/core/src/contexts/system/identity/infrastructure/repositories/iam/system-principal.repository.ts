@@ -29,12 +29,16 @@ export class SystemPrincipalRepository {
   async findMany(
     query?: Readonly<{ accountIds: ReadonlyArray<string> }>,
   ): Promise<ReadonlyArray<SystemPrincipalEntity> | Error> {
-    if (query?.accountIds.length === 0) return []
+    if (query?.accountIds.length === 0) {
+      return []
+    }
+
     try {
       const accountFilter =
         query === undefined
           ? sql.empty()
           : sql`WHERE account_id IN (SELECT value FROM json_each(${JSON.stringify([...new Set(query.accountIds)])}))`
+
       const result = await toD1Statement(
         this.c.env.DB,
         sql`SELECT id, account_id, kind, name, connector_id, revision, created_at, updated_at
@@ -42,14 +46,23 @@ export class SystemPrincipalRepository {
          ${accountFilter}
          ORDER BY kind, id`,
       ).all<PrincipalRow>()
-      if (!result.success) return new Error("failed to list System Principals")
+
+      if (!result.success) {
+        return new Error("failed to list System Principals")
+      }
 
       const principals: Array<SystemPrincipalEntity> = []
+
       for (const row of result.results) {
         const principal = this.restore(row)
-        if (principal instanceof Error) return principal
+
+        if (principal instanceof Error) {
+          return principal
+        }
+
         principals.push(principal)
       }
+
       return Object.freeze(principals)
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("failed to list System Principals")
@@ -108,15 +121,19 @@ export class SystemPrincipalRepository {
         ),
         ...auditStatements,
       ]
+
       const results = await this.c.env.DB.batch(statements)
+
       if (results.length !== statements.length || results.some((result) => !result.success)) {
         return new Error("System Principal creation batch did not succeed")
       }
+
       return "created"
     } catch (caught) {
       if (caught instanceof Error && caught.message.toLowerCase().includes("unique")) {
         return "conflict"
       }
+
       return caught instanceof Error ? caught : new Error("failed to create System Principal")
     }
   }
@@ -128,9 +145,18 @@ export class SystemPrincipalRepository {
     auditStatements: ReadonlyArray<D1PreparedStatement>,
   ): Promise<"updated" | "conflict" | "not_found" | "forbidden" | Error> {
     const current = await this.find({ principalId: principal.id })
-    if (current === null) return "not_found"
-    if (current instanceof Error) return current
-    if (current.revision !== expectedRevision) return "conflict"
+
+    if (current === null) {
+      return "not_found"
+    }
+
+    if (current instanceof Error) {
+      return current
+    }
+
+    if (current.revision !== expectedRevision) {
+      return "conflict"
+    }
 
     try {
       const statements = [
@@ -147,14 +173,23 @@ export class SystemPrincipalRepository {
         ),
         ...auditStatements,
       ]
+
       const results = await this.c.env.DB.batch(statements)
+
       if (results.length !== statements.length || results.some((result) => !result.success)) {
         return new Error("System Principal update batch did not succeed")
       }
+
       return "updated"
     } catch (caught) {
-      if (caught instanceof Error && caught.message.includes("integer overflow")) return "forbidden"
-      if (caught instanceof Error && caught.message.includes("malformed JSON")) return "conflict"
+      if (caught instanceof Error && caught.message.includes("integer overflow")) {
+        return "forbidden"
+      }
+
+      if (caught instanceof Error && caught.message.includes("malformed JSON")) {
+        return "conflict"
+      }
+
       return caught instanceof Error ? caught : new Error("failed to update System Principal")
     }
   }

@@ -10,8 +10,9 @@ import { zAccountId } from "@open-base/core/system/identity/lib/authentication/a
 
 async function fixture(maxAttempts = 2) {
   const database = await createLocalD1Database({ schema: "" })
-  for (const name of ["system-core", "system-integration", "system-principal", "system-delivery"])
+  for (const name of ["system-core", "system-integration", "system-principal", "system-delivery"]) {
     await execSql(database, readSchemaSql(`${name}.sql`))
+  }
   await execSql(
     database,
     `INSERT INTO system_accounts (id,status,token_version,created_at,updated_at) VALUES ('75effc00-0878-4178-8d76-277086315849','active',0,0,0);
@@ -43,7 +44,9 @@ async function fixture(maxAttempts = 2) {
     completedAt: null,
   }
   const queued = SystemDeliveryEntity.create(jobInput)
-  if (queued instanceof Error) throw queued
+  if (queued instanceof Error) {
+    throw queued
+  }
   const repository = new SystemDeliveryRepository(createContext(database))
   expect(await repository.create(queued, workerAccountId, null, [])).toMatchObject({
     status: "created",
@@ -121,9 +124,11 @@ test("準備中の権限失効とlease期限切れでは業務を保存しない
   for (const kind of ["revoke", "expire"] as const) {
     const c = await fixture(1)
     const outcome = await c.run(async () => {
-      if (kind === "revoke")
+      if (kind === "revoke") {
         await execSql(c.database, "UPDATE system_role_bindings SET revoked_at = 1000")
-      else c.clock.at = new Date(61_000)
+      } else {
+        c.clock.at = new Date(61_000)
+      }
       return [c.database.prepare("INSERT INTO effects VALUES ('effect')")]
     })
     expect(outcome).toBeInstanceOf(Error)
@@ -131,10 +136,11 @@ test("準備中の権限失効とlease期限切れでは業務を保存しない
     expect(await c.repository.find("job", "01900054-0000-7000-8000-000000000001")).toMatchObject({
       status: "leased",
     })
-    if (kind === "expire")
+    if (kind === "expire") {
       expect(await c.run()).toEqual([
         { id: "01900054-0000-7000-8000-000000000001", status: "dead_letter" },
       ])
+    }
   }
 })
 
@@ -156,12 +162,15 @@ test("人とAgentは登録処理のServiceを代替できない", async () => {
 test("同時刻のheartbeat後に古いlease状態で成功を書き込めない", async () => {
   const c = await fixture()
   const leased = c.queued.claim(c.workerAccountId, "b".repeat(64), c.clock.at, 10_000)
-  if (leased instanceof Error) throw leased
+  if (leased instanceof Error) {
+    throw leased
+  }
   expect(await c.repository.update(c.queued, leased, [])).toBe("updated")
   const heartbeat = leased.heartbeat(c.workerAccountId, "b".repeat(64), c.clock.at, 20_000)
   const staleCompletion = leased.succeed(c.workerAccountId, "b".repeat(64), c.clock.at)
-  if (heartbeat instanceof Error || staleCompletion instanceof Error)
+  if (heartbeat instanceof Error || staleCompletion instanceof Error) {
     throw new Error("invalid test lease")
+  }
   expect(await c.repository.update(leased, heartbeat, [])).toBe("updated")
   expect(await c.repository.update(leased, staleCompletion, [])).toBe("conflict")
 })
@@ -180,7 +189,9 @@ test("別の登録処理・未登録job・将来のjobは実行しない", async
       handlerKey,
       availableAt: new Date(2000),
     })
-    if (job instanceof Error) throw job
+    if (job instanceof Error) {
+      throw job
+    }
     expect(await c.repository.create(job, c.workerAccountId, null, [])).toMatchObject({
       status: "created",
     })
@@ -220,7 +231,9 @@ test("dead letterの再投入でも登録処理と操作を保持し、別handle
     { id: "01900054-0000-7000-8000-000000000001", status: "dead_letter" },
   ])
   const letters = await c.repository.findDeadLetters()
-  if (letters instanceof Error || letters[0] === undefined) throw new Error("missing dead letter")
+  if (letters instanceof Error || letters[0] === undefined) {
+    throw new Error("missing dead letter")
+  }
   const id = letters[0].id
   for (const variant of ["unbound", "other_operation", "retained"]) {
     const job = SystemDeliveryEntity.create({
@@ -234,10 +247,15 @@ test("dead letterの再投入でも登録処理と操作を保持し、別handle
       handlerKey: variant === "unbound" ? null : c.queued.handlerKey,
       operationKey: variant === "other_operation" ? "example.other" : c.queued.operationKey,
     })
-    if (job instanceof Error) throw job
+    if (job instanceof Error) {
+      throw job
+    }
     const saved = await c.repository.requeueDeadLetter(id, job, c.workerAccountId, [])
-    if (variant !== "retained") expect(saved).toBe("conflict")
-    else expect(saved).toEqual({ status: "created", jobId: job.id })
+    if (variant !== "retained") {
+      expect(saved).toBe("conflict")
+    } else {
+      expect(saved).toEqual({ status: "created", jobId: job.id })
+    }
   }
   expect(await c.run()).toEqual([
     { id: "01900054-0000-7000-8000-000000000023", status: "succeeded" },

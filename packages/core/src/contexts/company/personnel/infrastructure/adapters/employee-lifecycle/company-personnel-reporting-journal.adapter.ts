@@ -48,25 +48,37 @@ export class CompanyPersonnelReportingJournalAdapter {
     periodIds: ReadonlySet<string>,
     organizationRevision: number | null,
   ): Promise<Prepared | CompanyOperationError> {
-    if (organizationRevision === null)
+    if (organizationRevision === null) {
       return { resources: [], bindings: [], summary: props.action.summary }
+    }
+
     try {
       const history = await new ReadCompanyResources(this.c).findReportingRelationHistory(
         COMPANY_DEFAULT_ORGANIZATION_ID,
         organizationRevision,
       )
-      if (history instanceof Error) throw history
+
+      if (history instanceof Error) {
+        throw history
+      }
+
       const selected = await toD1Statement(
         this.c.env.DB,
         sql`SELECT * FROM company_personnel_reporting_bindings WHERE employee_id = ${props.action.employeeId}`,
       ).all()
-      if (!selected.success) throw new Error("Reporting bindings are unavailable")
+
+      if (!selected.success) {
+        throw new Error("Reporting bindings are unavailable")
+      }
+
       const existing = z.array(bindingSchema).parse(selected.results)
       const scopes = [...existing]
+
       const input =
         props.command.input.kind === "corrected"
           ? props.command.input.replacementAction
           : props.command.input
+
       const replacements = props.projection.mutations.flatMap((mutation) =>
         mutation.periodType === "assignment" &&
         mutation.after.employeeId === props.action.employeeId &&
@@ -77,9 +89,16 @@ export class CompanyPersonnelReportingJournalAdapter {
           ? [mutation.after]
           : [],
       )
+
       for (const period of replacements) {
-        if (scopes.some((scope) => this.matches(scope, period))) continue
-        if (period.managerEmployeeId === null) continue
+        if (scopes.some((scope) => this.matches(scope, period))) {
+          continue
+        }
+
+        if (period.managerEmployeeId === null) {
+          continue
+        }
+
         scopes.push({
           resource_id: this.c.var.uuid(),
           employee_id: period.employeeId,
@@ -88,39 +107,56 @@ export class CompanyPersonnelReportingJournalAdapter {
           assignment_type: period.assignmentType === "primary" ? "PRIMARY" : "CONCURRENT",
         })
       }
+
       const correction = await this.correctionRevisions(props.action.correctsActionId)
-      if (correction instanceof Error) throw correction
+
+      if (correction instanceof Error) {
+        throw correction
+      }
+
       const resources: ResourceRevisionValue[] = []
       const bindings: D1PreparedStatement[] = []
       let summary = props.action.summary
+
       for (const scope of scopes) {
         const versions = history.filter((resource) => resource.id === scope.resource_id)
-        if (existing.includes(scope) && versions.length === 0)
+
+        if (existing.includes(scope) && versions.length === 0) {
           throw new Error("Reporting binding has no public history")
+        }
+
         const original = correction.filter((row) => row.resource_id === scope.resource_id)
+
         if (
           original.length > 0 &&
           versions.some(
             (resource) => resource.revision > Math.max(...original.map((row) => row.revision)),
           )
-        )
+        ) {
           return new CompanyConflictError(
             "訂正対象の上長関係は後続の変更を受けています",
             "personnel_action_stale",
           )
+        }
+
         const basis =
           original.length === 0
             ? versions
             : versions.filter(
                 (resource) => resource.revision < Math.min(...original.map((row) => row.revision)),
               )
+
         const candidates = replacements.filter((period) => this.matches(scope, period))
-        if (candidates.length > 1)
+
+        if (candidates.length > 1) {
           return new CompanyValidationError(
             "同じ範囲の上長指定が重複しています",
             "lifecycle_projection_mismatch",
           )
+        }
+
         const replacement = candidates[0]
+
         if (summary.kind === "manager_changed" && replacement !== undefined) {
           const previous = versions
             .filter((resource) => resource.effectiveFrom <= replacement.startsOn)
@@ -129,17 +165,20 @@ export class CompanyPersonnelReportingJournalAdapter {
                 right.effectiveFrom.localeCompare(left.effectiveFrom) ||
                 right.revision - left.revision,
             )[0]
+
           const managerId =
             previous?.state === "active" &&
             previous.contains(CalendarDateValue.restore(replacement.startsOn))
               ? previous.readText("managerEmployeeId")
               : null
+
           summary = {
             ...summary,
             previousManagerEmployeeCode:
               [...props.employeeCodes].find((entry) => entry[0] === managerId)?.[1] ?? null,
           }
         }
+
         const change = CompanyPersonnelReportingChangeValue.create({
           resourceId: scope.resource_id,
           employeeId: scope.employee_id,
@@ -161,14 +200,18 @@ export class CompanyPersonnelReportingJournalAdapter {
                 },
               }),
         })
-        if (change instanceof Error)
+
+        if (change instanceof Error) {
           return new CompanyValidationError(
             "上長関係の履歴を更新できません",
             "lifecycle_projection_mismatch",
             { cause: change },
           )
+        }
+
         resources.push(...change.resources)
-        if (!existing.includes(scope) && change.resources.length > 0)
+
+        if (!existing.includes(scope) && change.resources.length > 0) {
           bindings.push(
             toD1Statement(
               this.c.env.DB,
@@ -182,7 +225,9 @@ export class CompanyPersonnelReportingJournalAdapter {
               }),
             ),
           )
+        }
       }
+
       if (props.projection.mutations.some((mutation) => mutation.periodType === "employment")) {
         const dependentIds = new Set(
           history
@@ -193,20 +238,27 @@ export class CompanyPersonnelReportingJournalAdapter {
             )
             .map((resource) => resource.id),
         )
+
         for (const resourceId of dependentIds) {
-          if (scopes.some((scope) => scope.resource_id === resourceId)) continue
+          if (scopes.some((scope) => scope.resource_id === resourceId)) {
+            continue
+          }
+
           const versions = history.filter((resource) => resource.id === resourceId)
           const original = correction.filter((row) => row.resource_id === resourceId)
+
           if (
             original.length > 0 &&
             versions.some(
               (resource) => resource.revision > Math.max(...original.map((row) => row.revision)),
             )
-          )
+          ) {
             return new CompanyConflictError(
               "訂正対象の上長関係は後続の変更を受けています",
               "personnel_action_stale",
             )
+          }
+
           const basis =
             original.length === 0
               ? versions
@@ -214,6 +266,7 @@ export class CompanyPersonnelReportingJournalAdapter {
                   (resource) =>
                     resource.revision < Math.min(...original.map((row) => row.revision)),
                 )
+
           const change = CompanyReportingEmploymentChangeValue.create({
             employeeId: props.action.employeeId,
             history: versions,
@@ -222,16 +275,21 @@ export class CompanyPersonnelReportingJournalAdapter {
               .filter((period) => !period.isVoid)
               .map((period) => this.period(period)),
           })
-          if (change instanceof Error)
+
+          if (change instanceof Error) {
             return new CompanyValidationError(
               "雇用変更後の上長関係を準備できません",
               "lifecycle_projection_mismatch",
               { cause: change },
             )
+          }
+
           resources.push(...change.resources)
         }
       }
+
       const validation = await this.validate(props, periodIds, history, resources)
+
       return validation ?? { resources, bindings, summary }
     } catch (cause) {
       return new CompanyUnexpectedError("人事発令の上長履歴を準備できません", { cause })
@@ -264,6 +322,7 @@ export class CompanyPersonnelReportingJournalAdapter {
         (left, right) =>
           right.effectiveFrom.localeCompare(left.effectiveFrom) || right.revision - left.revision,
       )[0]
+
     const boundaries = [
       period.endsOn,
       current?.effectiveTo,
@@ -272,19 +331,28 @@ export class CompanyPersonnelReportingJournalAdapter {
       .filter((date) => date !== null && date !== undefined)
       .filter((date) => date > period.startsOn)
       .sort((left, right) => left.localeCompare(right))
+
     return this.period({ startsOn: period.startsOn, endsOn: boundaries[0] ?? null })
   }
 
   private async correctionRevisions(actionId: string | null) {
-    if (actionId === null) return []
+    if (actionId === null) {
+      return []
+    }
+
     const prefix = `lifecycle:${actionId}:`
+
     const result = await toD1Statement(
       this.c.env.DB,
       sql`SELECT resource_id, revision FROM company_resource_revisions
       WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND resource_type = 'reporting-relation'
         AND substr(command_id, 1, length(${prefix})) = ${prefix}`,
     ).all()
-    if (!result.success) return new Error("Original reporting revisions are unavailable")
+
+    if (!result.success) {
+      return new Error("Original reporting revisions are unavailable")
+    }
+
     return z
       .array(z.object({ resource_id: z.string(), revision: z.number().int().positive() }))
       .parse(result.results)
@@ -297,8 +365,11 @@ export class CompanyPersonnelReportingJournalAdapter {
     resources: ReadonlyArray<ResourceRevisionValue>,
   ): Promise<CompanyOperationError | null> {
     const timeline = CompanyReportingRelationTimelineValue.create([...history, ...resources])
-    if (timeline instanceof Error)
+
+    if (timeline instanceof Error) {
       return new CompanyValidationError("指揮命令の履歴が不正です", "lifecycle_projection_mismatch")
+    }
+
     const selected = await toD1Statement(
       this.c.env.DB,
       sql`SELECT period_id, employee_id, manager_employee_id,
@@ -313,11 +384,17 @@ export class CompanyPersonnelReportingJournalAdapter {
       starts_on: string
       ends_on: string | null
     }>()
-    if (!selected.success) throw new Error("Legacy reporting periods are unavailable")
+
+    if (!selected.success) {
+      throw new Error("Legacy reporting periods are unavailable")
+    }
+
     const mutations = props.projection.mutations.filter(
       (mutation) => mutation.periodType === "assignment",
     )
+
     const affected = new Set(mutations.map((mutation) => mutation.after.periodId))
+
     const legacy: OrganizationRelation[] = selected.results
       .filter((row) => !affected.has(row.period_id))
       .map((row) => ({
@@ -327,16 +404,22 @@ export class CompanyPersonnelReportingJournalAdapter {
         startsOn: row.starts_on,
         endsOn: row.ends_on,
       }))
+
     for (const mutation of mutations) {
       const period = mutation.after
-      if (!period.isVoid && period.managerEmployeeId !== null && !periodIds.has(period.periodId))
+
+      if (!period.isVoid && period.managerEmployeeId !== null && !periodIds.has(period.periodId)) {
         legacy.push({ ...period, managerEmployeeId: period.managerEmployeeId })
+      }
     }
-    if (timeline.hasManagementCycle(legacy))
+
+    if (timeline.hasManagementCycle(legacy)) {
       return new CompanyValidationError(
         "人事発令後の指揮命令が循環します",
         "personnel_action_invalid_transition",
       )
+    }
+
     if (
       timeline
         .readPeriods()
@@ -349,11 +432,13 @@ export class CompanyPersonnelReportingJournalAdapter {
               (other.endsOn === null || relation.startsOn < other.endsOn),
           ),
         )
-    )
+    ) {
       return new CompanyValidationError(
         "未接続の所属と公開の上長関係が重複しています",
         "lifecycle_projection_mismatch",
       )
+    }
+
     const employment = await toD1Statement(
       this.c.env.DB,
       sql`SELECT employee_id, starts_on, ends_on FROM company_employment_period_versions period
@@ -364,7 +449,11 @@ export class CompanyPersonnelReportingJournalAdapter {
       starts_on: string
       ends_on: string | null
     }>()
-    if (!employment.success) throw new Error("Reporting employment periods are unavailable")
+
+    if (!employment.success) {
+      throw new Error("Reporting employment periods are unavailable")
+    }
+
     const employments = [
       ...employment.results
         .filter((row) => row.employee_id !== props.action.employeeId)
@@ -375,34 +464,48 @@ export class CompanyPersonnelReportingJournalAdapter {
         })),
       ...props.projection.schedule.employments.filter((period) => !period.isVoid),
     ]
+
     const changedIds = new Set(resources.map((resource) => resource.id))
+
     const managers = [
       ...new Set(
         resources
           .filter((resource) => resource.state === "active")
           .flatMap((resource) => {
             const id = resource.readText("managerEmployeeId")
+
             return id === null ? [] : [id]
           }),
       ),
     ]
+
     const connected = await toD1Statement(
       this.c.env.DB,
       sql`SELECT resource_id FROM company_workforce_resource_bindings
       WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND resource_type = 'employee'
         AND resource_id IN (SELECT value FROM json_each(${JSON.stringify(managers)}))`,
     ).all<{ resource_id: string }>()
-    if (!connected.success) throw new Error("Manager resource bindings are unavailable")
-    if (managers.some((id) => !connected.results.some((row) => row.resource_id === id)))
+
+    if (!connected.success) {
+      throw new Error("Manager resource bindings are unavailable")
+    }
+
+    if (managers.some((id) => !connected.results.some((row) => row.resource_id === id))) {
       return new CompanyValidationError(
         "上長の従業員履歴が未接続です",
         "lifecycle_projection_mismatch",
       )
+    }
+
     const changed = CompanyReportingRelationTimelineValue.create([
       ...history.filter((resource) => changedIds.has(resource.id)),
       ...resources,
     ])
-    if (changed instanceof Error) throw changed
+
+    if (changed instanceof Error) {
+      throw changed
+    }
+
     for (const relation of changed.readPeriods()) {
       for (const employeeId of [relation.employeeId, relation.managerEmployeeId]) {
         if (
@@ -411,13 +514,15 @@ export class CompanyPersonnelReportingJournalAdapter {
               .filter((period) => period.employeeId === employeeId)
               .map((period) => this.period(period)),
           )
-        )
+        ) {
           return new CompanyValidationError(
             "上長関係を雇用期間が覆っていません",
             "personnel_action_invalid_transition",
           )
+        }
       }
     }
+
     return null
   }
 }

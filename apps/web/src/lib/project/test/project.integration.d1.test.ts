@@ -25,7 +25,9 @@ import { ClientProjectChangeValue } from "@open-base/core/work/project/domain/va
 test("records project effort, computes forecasts, and retains corrected revisions", async () => {
   const fixture = await createGovernanceTaskTestContext(await createLocalD1Database())
   const [actor, other] = fixture.people
-  if (!actor || !other) throw new Error("employee fixtures are missing")
+  if (!actor || !other) {
+    throw new Error("employee fixtures are missing")
+  }
   const repository = (person: NonNullable<typeof actor>) => {
     const c = withRevisionAccess(createContext(fixture.database), {
       disclose: async () => {},
@@ -82,7 +84,9 @@ test("records project effort, computes forecasts, and retains corrected revision
     remaining_minutes: 90,
     reason: "Start the project",
   })
-  if (project.kind !== "project") throw new Error("project fixture is invalid")
+  if (project.kind !== "project") {
+    throw new Error("project fixture is invalid")
+  }
   const catalogActor = {
     db: fixture.database,
     guards: [],

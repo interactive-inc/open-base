@@ -53,12 +53,20 @@ export class InspectApplication {
     const guards = props.guards
     const organization = actor.organizationId
     const audit = props.auditInspection()
-    if (!audit.length) return new NotFoundError("", "unavailable")
+
+    if (!audit.length) {
+      return new NotFoundError("", "unavailable")
+    }
+
     if (query.view === "history") {
-      if (!actor.canManage) return new ForbiddenError("", "forbidden")
+      if (!actor.canManage) {
+        return new ForbiddenError("", "forbidden")
+      }
+
       const appId = query.appId
       const collectionId = query.collectionId
       const recordId = query.recordId
+
       const history = toD1Statement(
         database,
         sql`SELECT e.sequence,e.command_id,e.actor_json,e.reason,e.action,e.recorded_at,e.effective_at,coalesce(m.snapshot_json,e.snapshot_json) AS snapshot_json
@@ -67,8 +75,10 @@ export class InspectApplication {
  AND (m.sequence IS NOT NULL OR (json_extract(e.snapshot_json,'$.row.collectionId')=${collectionId} AND json_extract(e.snapshot_json,'$.row.recordId')=${recordId}))
  ORDER BY e.sequence DESC LIMIT ${query.limit + 1}`,
       )
+
       const batch = await database.batch<HistoryRow>([...guards, history, ...audit])
       const rows = batch[guards.length]!.results
+
       return {
         history: rows.slice(0, query.limit).map((row) => ({
           sequence: row.sequence,
@@ -83,8 +93,13 @@ export class InspectApplication {
         before: rows.length > query.limit ? rows[query.limit - 1]!.sequence : null,
       }
     }
+
     const designer = actor.canDesign || actor.canPublish
-    if (query.view === "definition" && !designer) return new ForbiddenError("", "forbidden")
+
+    if (query.view === "definition" && !designer) {
+      return new ForbiddenError("", "forbidden")
+    }
+
     const statement =
       query.view === "catalog"
         ? toD1Statement(
@@ -101,16 +116,27 @@ export class InspectApplication {
  WHERE p.organization_id=v.organization_id AND p.app_id=v.app_id ORDER BY p.version DESC LIMIT 1) AS published_json
  FROM ${collectionVersions} v WHERE v.organization_id=${organization} AND v.app_id=${query.appId} ${query.version === undefined ? sql`` : sql`AND version=${query.version}`} ORDER BY version DESC LIMIT 1`,
           )
+
     const results = await database.batch<DefinitionRow>([...guards, statement, ...audit])
     const rows = results[guards.length]!.results
+
     if (query.view === "definition") {
       const row = rows[0]
-      if (!row) return new NotFoundError("", "unavailable")
+
+      if (!row) {
+        return new NotFoundError("", "unavailable")
+      }
+
       const definition = collectionRules.appDefinition.parse(JSON.parse(row.definition_json))
+
       const published = row.published_json
         ? collectionRules.appDefinition.parse(JSON.parse(row.published_json))
         : null
-      if (row.published && !published) return new NotFoundError("", "unavailable")
+
+      if (row.published && !published) {
+        return new NotFoundError("", "unavailable")
+      }
+
       return {
         version: row.version,
         published: row.published,
@@ -119,8 +145,10 @@ export class InspectApplication {
         impact: definitionImpactService.assess(published, definition),
       }
     }
+
     const apps = rows.slice(0, query.limit).flatMap((row) => {
       const app = collectionRules.appDefinition.parse(JSON.parse(row.definition_json))
+
       const collections = app.collections
         .filter(
           (collection) => actor.canManage || (actor.employeeId && collection.access !== "managers"),
@@ -129,8 +157,10 @@ export class InspectApplication {
           ...collection,
           fields: collection.fields.filter((f) => actor.canManage || f.visibility !== "managers"),
         }))
+
       return collections.length ? [{ ...app, version: row.version, collections }] : []
     })
+
     return { apps, after: rows.length > query.limit ? rows[query.limit - 1]!.app_id : null }
   }
 }

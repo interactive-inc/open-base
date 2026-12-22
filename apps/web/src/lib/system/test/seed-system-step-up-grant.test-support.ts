@@ -13,7 +13,9 @@ export async function seedSystemStepUpGrant(
     byte.toString(16).padStart(2, "0"),
   ).join("")
   const tokenHash = await new SystemPrincipalSecretService().hashRawSecret(rawToken)
-  if (tokenHash instanceof Error) throw tokenHash
+  if (tokenHash instanceof Error) {
+    throw tokenHash
+  }
   // grant id は UUID の CHECK があるため、Account ごとに決まる UUID を digest から作る。
   const grantId = `${rawToken.slice(0, 8)}-${rawToken.slice(8, 12)}-4${rawToken.slice(13, 16)}-8${rawToken.slice(17, 20)}-${rawToken.slice(20, 32)}`
   await fixture.database

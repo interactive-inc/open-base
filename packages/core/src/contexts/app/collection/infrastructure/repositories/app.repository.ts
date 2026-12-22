@@ -46,29 +46,45 @@ export class AppRepository {
     fingerprint: string,
   ) {
     const db = this.c.env.DB
+
     const receipt = toD1Statement(
       db,
       sql`SELECT fingerprint,sequence FROM ${collectionEvents} WHERE organization_id=${access.actor.organizationId} AND app_id=${command.appId} AND command_id=${command.commandId}`,
     )
+
     const result = await db.batch<{ fingerprint: string; sequence: number }>([
       ...access.guards,
       receipt,
     ])
+
     const row = result.at(-1)?.results[0]
-    if (!row) return null
-    if (row.fingerprint !== fingerprint) return new ConflictError("conflict")
+
+    if (!row) {
+      return null
+    }
+
+    if (row.fingerprint !== fingerprint) {
+      return new ConflictError("conflict")
+    }
+
     const audit = access.auditRead(command.appId, "replay", {
       operation: command.action,
       command_id: command.commandId,
       sequence: row.sequence,
     })
-    if (!audit.length) throw new Error("Missing replay audit")
+
+    if (!audit.length) {
+      throw new Error("Missing replay audit")
+    }
+
     await db.batch([...access.guards, ...audit])
+
     return { sequence: row.sequence, replayed: true }
   }
   async load(access: AppWriteAccess, command: AppChangeValue): Promise<AppSnapshot> {
     const db = this.c.env.DB
     const predicate = sql`WHERE organization_id=${access.actor.organizationId} AND app_id=${command.appId}`
+
     const head = await toD1Statement(
       db,
       sql`SELECT
@@ -76,15 +92,21 @@ export class AppRepository {
  (SELECT coalesce(max(version),0) FROM ${collectionVersions} ${predicate}) AS latest,
  (SELECT coalesce(max(version),0) FROM ${collectionPublications} ${predicate}) AS published`,
     ).first<{ sequence: number; latest: number; published: number }>()
-    if (!head) throw new Error("Missing app snapshot")
+
+    if (!head) {
+      throw new Error("Missing app snapshot")
+    }
+
     const operation = command.operation
     const version = operation.action === "publish" ? operation.version : head.published
+
     const definition = version
       ? await toD1Statement(
           db,
           sql`SELECT definition_json FROM ${collectionVersions} ${predicate} AND version=${version}`,
         ).first<string>("definition_json")
       : null
+
     const record =
       "recordId" in operation
         ? await toD1Statement(
@@ -97,6 +119,7 @@ export class AppRepository {
             owner_id: string | null
           }>()
         : null
+
     return {
       ...head,
       definition: definition ? collectionRules.appDefinition.parse(JSON.parse(definition)) : null,
@@ -114,8 +137,10 @@ export class AppRepository {
     }
   }
   async save(access: AppWriteAccess, change: AppChangeEntity, fingerprint: string) {
-    if (!(change instanceof AppChangeEntity) || change.actor !== access.actor)
+    if (!(change instanceof AppChangeEntity) || change.actor !== access.actor) {
       return new ForbiddenError("forbidden")
+    }
+
     const actor = change.actor
     const definition = change.definition
     const row = change.row
@@ -125,6 +150,7 @@ export class AppRepository {
     const scope = [actor.organizationId, change.appId]
     const app = sql`${actor.organizationId},${change.appId}`
     const version = change.version
+
     const statements = [
       ...access.guards,
       toD1Statement(
@@ -134,10 +160,12 @@ export class AppRepository {
  VALUES(${app},${sequence},${change.commandId},${fingerprint},${actor.accountId},${JSON.stringify(actor)},${change.reason},${change.action},${now},${change.effectiveAt ?? now},${JSON.stringify({ version, row })})`,
       ),
     ]
+
     if (change.action === "draft") {
       const fields = definition.collections.flatMap((c) =>
         c.fields.map((f) => [c.id, f.id, f.kind, f.many ? 32 : 1, f.target ?? null]),
       )
+
       statements.push(
         toD1Statement(
           db,
@@ -155,15 +183,22 @@ export class AppRepository {
           sql`INSERT INTO ${collectionPublications} VALUES(${app},${version},${sequence})`,
         ),
       )
+
       if (change.expectedPublishedVersion) {
         const raw = await toD1Statement(
           db,
           sql`SELECT definition_json FROM ${collectionVersions} WHERE organization_id=${actor.organizationId} AND app_id=${change.appId} AND version=${change.expectedPublishedVersion}`,
         ).first<string>("definition_json")
-        if (!raw) return new ConflictError("conflict")
+
+        if (!raw) {
+          return new ConflictError("conflict")
+        }
+
         const previous = collectionRules.appDefinition.parse(JSON.parse(raw))
+
         if (change.migration) {
           const migrations = new CollectionMigrationRepository(this.c)
+
           const migration = await migrations.statements({
             scope,
             previous,
@@ -173,37 +208,62 @@ export class AppRepository {
             plan: change.migration,
             canReferenceEmployees: access.canReferenceEmployees,
           })
-          if (!migration) return new UnprocessableError("invalid")
+
+          if (!migration) {
+            return new UnprocessableError("invalid")
+          }
+
           statements.push(...migration)
-        } else if (!definitionImpactService.isCompatible(previous, definition))
+        } else if (!definitionImpactService.isCompatible(previous, definition)) {
           return new ConflictError("migration_required")
+        }
       }
     } else {
       const collection = definition.collections.find((c) => c.id === row?.collectionId)
-      if (!row || !collection) return new UnprocessableError("invalid")
+
+      if (!row || !collection) {
+        return new UnprocessableError("invalid")
+      }
+
       if (row.state === "active") {
         const ids = employeeReferencesService.collect(collection, row)
-        if (ids.length && !(await access.canReferenceEmployees(ids)))
+
+        if (ids.length && !(await access.canReferenceEmployees(ids))) {
           return new ForbiddenError("forbidden")
+        }
       }
+
       statements.push(...projectRecord(db, scope, version, sequence, collection, row, now))
     }
+
     const audit = access.audit(change)
-    if (!audit.length) throw new Error("Missing app audit")
+
+    if (!audit.length) {
+      throw new Error("Missing app audit")
+    }
+
     statements.push(...audit)
+
     try {
       await db.batch(statements)
+
       return { sequence, replayed: false }
     } catch (error) {
       const replay = await this.receipt(access, change, fingerprint)
-      if (replay) return replay
+
+      if (replay) {
+        return replay
+      }
+
       if (
         error instanceof Error &&
         /UNIQUE constraint failed: collection_|FOREIGN KEY constraint failed|app_reference_invalid|app_sequence_conflict|app_record_conflict/.test(
           error.message,
         )
-      )
+      ) {
         return new ConflictError("conflict", undefined, { cause: error })
+      }
+
       throw error
     }
   }

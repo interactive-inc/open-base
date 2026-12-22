@@ -58,41 +58,66 @@ export class AccidentReportEntity {
     context: Readonly<{ today: string; accidents: ReadonlyArray<AccidentChangeValue> }>,
   ): AccidentReportEntity | ApplicationError {
     const next = Object.freeze(AccidentChangeValue.accidentReportSchema.parse(input))
-    if (!previous && (next.status !== "recorded" || next.reason !== null))
+
+    if (!previous && (next.status !== "recorded" || next.reason !== null)) {
       return new ConflictError("accident_report_first_revision_invalid")
-    if (previous && next.reason === null)
+    }
+
+    if (previous && next.reason === null) {
       return new ConflictError("accident_report_reason_required")
-    if (previous?.status === "voided") return new ConflictError("accident_report_voided")
+    }
+
+    if (previous?.status === "voided") {
+      return new ConflictError("accident_report_voided")
+    }
+
     if (
       previous &&
       (previous.kind !== next.kind ||
         JSON.stringify(previous.accident_ids) !== JSON.stringify(next.accident_ids) ||
         JSON.stringify(previous.quarter) !== JSON.stringify(next.quarter))
-    )
+    ) {
       return new ConflictError("accident_report_content_fixed")
+    }
+
     const accidents = new Map(context.accidents.map((accident) => [accident.id, accident]))
     const referenced = next.accident_ids.map((accidentId) => accidents.get(accidentId))
-    if (referenced.some((accident) => !accident || (!previous && accident.status !== "recorded")))
+
+    if (referenced.some((accident) => !accident || (!previous && accident.status !== "recorded"))) {
       return new NotFoundError("accident_not_found")
+    }
+
     if (next.quarter) {
       const year = next.quarter.year
       const quarter = next.quarter.quarter
+
       if (
         referenced.some((accident) => {
           const of = AccidentReportDue.accidentQuarterOf(accident!)
+
           return of.year !== year || of.quarter !== quarter
         })
-      )
+      ) {
         return new ConflictError("accident_report_quarter_mismatch")
+      }
     }
-    if (next.recorded_on !== context.today) return new ConflictError("accident_report_date_invalid")
-    if (next.submitted_on > context.today) return new ConflictError("accident_report_in_future")
+
+    if (next.recorded_on !== context.today) {
+      return new ConflictError("accident_report_date_invalid")
+    }
+
+    if (next.submitted_on > context.today) {
+      return new ConflictError("accident_report_in_future")
+    }
+
     if (
       referenced.some(
         (accident) => AccidentReportDue.accidentOccurredOn(accident!) > next.submitted_on,
       )
-    )
+    ) {
       return new ConflictError("accident_report_date_invalid")
+    }
+
     return new AccidentReportEntity({
       id: next.id,
       baseRevision: next.expected_revision,

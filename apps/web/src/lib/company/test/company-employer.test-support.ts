@@ -23,7 +23,9 @@ export async function createCompanyEmployerTestContext(databaseOverride?: D1Data
       effective_to: string | null
       attributes_json: string
     }>()
-  if (head === null) throw new Error("employment missing")
+  if (head === null) {
+    throw new Error("employment missing")
+  }
   const attributes = z
     .object({
       employeeId: z.string(),
@@ -74,7 +76,9 @@ export async function createCompanyEmployerTestContext(databaseOverride?: D1Data
     .get("/employments", ...GET)
   const readEmployer = async (date: string, revision?: number) => {
     const query = new URLSearchParams({ id: employment.id, effective_on: date })
-    if (revision !== undefined) query.set("organization_revision", String(revision))
+    if (revision !== undefined) {
+      query.set("organization_revision", String(revision))
+    }
     const response = await app.request(
       `/employments?${query.toString()}`,
       {

@@ -120,7 +120,9 @@ async function fixture(others: number) {
   const batch = database.batch.bind(database)
   database.batch = async <T = unknown>(statements: D1PreparedStatement[]) => {
     const results = await batch<T>(statements)
-    for (const result of results) rowsRead.push(result.meta.rows_read)
+    for (const result of results) {
+      rowsRead.push(result.meta.rows_read)
+    }
     return results
   }
   return { repository: new RevisionFixture({ database }), rowsRead }
@@ -131,7 +133,9 @@ async function findIds(
   query: CompanyResourceQuery,
 ): Promise<string[]> {
   const result = await repository.findMany(query)
-  if (!result.ok) throw result.cause
+  if (!result.ok) {
+    throw result.cause
+  }
   return result.resources.map((resource) => `${resource.id}@${resource.revision}`)
 }
 
@@ -213,7 +217,9 @@ describe("属性で絞る Company resource の照会", () => {
     ]
     const measure = async (others: number) => {
       const setup = await fixture(others)
-      for (const query of queries) await findIds(setup.repository, query)
+      for (const query of queries) {
+        await findIds(setup.repository, query)
+      }
       return setup.rowsRead
     }
 

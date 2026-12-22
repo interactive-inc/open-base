@@ -33,6 +33,7 @@ export class CompanyResponsibilityResourceTimelineValue {
   ): CompanyResponsibilityResourceTimelineValue | Error {
     const ordered = history.toSorted((left, right) => left.revision - right.revision)
     const first = ordered[0]
+
     if (
       first === undefined ||
       ordered.some(
@@ -46,16 +47,25 @@ export class CompanyResponsibilityResourceTimelineValue {
           resource.readText("responsibilityId") !== source.responsibilityId ||
           resource.readText("authorityScopeId") !== source.authorityScopeId,
       )
-    )
+    ) {
       return new CompanyResourceValidationError("invalid_resource")
+    }
+
     const latest = new Map(ordered.map((resource) => [resource.effectiveFrom, resource]))
+
     const effective = [...latest.values()].toSorted((left, right) =>
       left.effectiveFrom.localeCompare(right.effectiveFrom),
     )
+
     const segments: Segment[] = []
+
     for (const entry of effective.entries()) {
-      if (entry[1].state === "void") continue
+      if (entry[1].state === "void") {
+        continue
+      }
+
       const nextStart = effective[entry[0] + 1]?.effectiveFrom ?? null
+
       segments.push(
         Object.freeze({
           ...source,
@@ -69,6 +79,7 @@ export class CompanyResponsibilityResourceTimelineValue {
         }),
       )
     }
+
     return new CompanyResponsibilityResourceTimelineValue({ segments: Object.freeze(segments) })
   }
 }

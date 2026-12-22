@@ -65,10 +65,14 @@ export async function createCompanyAuthorityEmploymentTestContext(
           },
     ],
   })
-  if (change instanceof Error) throw change
+  if (change instanceof Error) {
+    throw change
+  }
   const written = await new RevisionFixture({ database: f.database }).write(change)
   expect(written).toMatchObject({ kind: "applied" })
   const appointment = change.resources.find((resource) => resource.type === type)
-  if (appointment === undefined) throw new Error("appointment missing")
+  if (appointment === undefined) {
+    throw new Error("appointment missing")
+  }
   return { ...f, assignment, appointment }
 }

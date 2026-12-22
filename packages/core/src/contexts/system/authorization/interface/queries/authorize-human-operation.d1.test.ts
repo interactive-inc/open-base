@@ -38,14 +38,16 @@ async function fixture() {
 test("現在の人の権限を合成し、global管理者も同じ保存条件を持つ", async () => {
   const { database, adapter, input } = await fixture()
   for (const admin of [false, true]) {
-    if (admin)
+    if (admin) {
       await execSql(
         database,
         "DELETE FROM system_iam_role_permissions; INSERT INTO system_iam_role_permissions (role_id, permission_key) VALUES ('4e74c1bb-6f90-452e-852b-b723b635cc75', 'system:admin')",
       )
+    }
     const proof = await adapter.execute(input)
-    if (proof === "forbidden" || proof instanceof Error)
+    if (proof === "forbidden" || proof instanceof Error) {
       throw new Error("authorization failed", { cause: proof })
+    }
     expect(proof.principalId).toBe("308954f7-a233-4860-85cb-026577024347")
     await database.batch([
       ...proof.assertions,
@@ -72,7 +74,9 @@ test("明示権限モードでは技術管理者だけの付与を代用しな�
     "INSERT INTO system_iam_role_permissions (role_id, permission_key) VALUES ('4e74c1bb-6f90-452e-852b-b723b635cc75', 'records:read'), ('4e74c1bb-6f90-452e-852b-b723b635cc75', 'records:write')",
   )
   const explicit = await adapter.execute({ ...input, requireExplicitPermissions: true })
-  if (explicit === "forbidden" || explicit instanceof Error) throw explicit
+  if (explicit === "forbidden" || explicit instanceof Error) {
+    throw explicit
+  }
   await database.batch([...explicit.assertions])
   await execSql(
     database,
@@ -113,8 +117,9 @@ test("検査後の状態・付与元の変化で、保存transaction全体を取
   ]) {
     const { database, adapter, input } = await fixture()
     const proof = await adapter.execute(input)
-    if (proof === "forbidden" || proof instanceof Error)
+    if (proof === "forbidden" || proof instanceof Error) {
       throw new Error("authorization failed", { cause: proof })
+    }
     await execSql(database, mutation)
     const result = await database
       .batch([database.prepare("INSERT INTO test_records VALUES ('new')"), ...proof.assertions])
@@ -143,17 +148,19 @@ test("同じSession familyのlogout後は時刻に関係なく保存全体を取
         ('f2d02a9d-42fb-492d-a853-a9b3599ec267', '55823b7f-711d-4dbd-af39-039ee6e1b4ff', 'other-family', '${"3".repeat(64)}', 0, 100, 10000, NULL),
         ('3a3d68d1-65d0-45c7-9e2d-4b648968d516', 'f43d89f4-ac52-411f-828b-78838556ce92', 'foreign-family', '${"4".repeat(64)}', 0, 100, 10000, NULL);`,
   )
-  for (const familyId of ["missing-family", "foreign-family"])
+  for (const familyId of ["missing-family", "foreign-family"]) {
     expect(
       await fixtureContext.adapter.execute({ ...fixtureContext.input, sessionFamilyId: familyId }),
     ).toBe("forbidden")
+  }
 
   const proof = await new AuthorizeHumanOperation(createContext(fixtureContext.database)).execute({
     ...fixtureContext.input,
     sessionFamilyId: "operator-family",
   })
-  if (proof === "forbidden" || proof instanceof Error)
+  if (proof === "forbidden" || proof instanceof Error) {
     throw new Error("authorization failed", { cause: proof })
+  }
 
   await fixtureContext.database.batch([...proof.assertions])
   await execSql(
@@ -190,8 +197,9 @@ test("同じSession familyのlogout後は時刻に関係なく保存全体を取
       ...fixtureContext.input,
       sessionFamilyId: familyId,
     })
-    if (remaining === "forbidden" || remaining instanceof Error)
+    if (remaining === "forbidden" || remaining instanceof Error) {
       throw new Error("unrelated authorization failed", { cause: remaining })
+    }
 
     await fixtureContext.database.batch([...remaining.assertions])
   }

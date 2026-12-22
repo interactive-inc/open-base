@@ -11,16 +11,27 @@ export class PlanDependencyCycleService {
     changed: PlanDependencyNode,
   ) {
     const edges = new Map(phases.map((phase) => [phase.id, phase.depends_on]))
+
     edges.set(changed.id, changed.depends_on)
+
     const seen = new Set<string>()
     const stack = [...changed.depends_on]
+
     while (stack.length > 0) {
       const current = stack.pop()!
-      if (current === changed.id) return true
-      if (seen.has(current)) continue
+
+      if (current === changed.id) {
+        return true
+      }
+
+      if (seen.has(current)) {
+        continue
+      }
+
       seen.add(current)
       stack.push(...(edges.get(current) ?? []))
     }
+
     return false
   }
 }

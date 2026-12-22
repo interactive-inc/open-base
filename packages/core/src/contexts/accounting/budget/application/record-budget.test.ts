@@ -38,7 +38,9 @@ function draftSnapshot(command: Readonly<BudgetChangeValue> = draftOf()) {
     organizationUnit: null,
     others: [],
   })
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   return entity.toSnapshot()
 }
 
@@ -73,7 +75,9 @@ function fake(state: {
     authorize: async (number, author, submittedAt) => {
       calls.push(`authorize:${number}:${author}:${submittedAt}`)
       const payload = state.latest && BudgetEntity.approvalPayloadOf(state.latest)
-      if (!payload) throw new Error("no payload")
+      if (!payload) {
+        throw new Error("no payload")
+      }
       return { approval: approvalFor(payload, { number }), guard: approvalGuard }
     },
     accounts: async (ids) => {

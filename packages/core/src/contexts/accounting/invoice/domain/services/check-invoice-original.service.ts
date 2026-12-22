@@ -25,28 +25,41 @@ export class CheckInvoiceOriginalService {
     tax: InvoiceTaxResult,
     original: InvoiceOriginalTarget | null,
   ) {
-    if (invoice.original === null) return null
+    if (invoice.original === null) {
+      return null
+    }
+
     if (
       !original ||
       original.kind !== "invoice" ||
       original.counterparty_id !== invoice.counterparty.id ||
       original.status !== (invoice.kind === "return" ? "issued" : "voided") ||
       invoice.issued_on < original.issued_on
-    )
+    ) {
       return new ConflictError("invoice_original_invalid")
-    if (invoice.kind === "invoice") return null
+    }
+
+    if (invoice.kind === "invoice") {
+      return null
+    }
+
     const limits = new Map(
       original.tax_result.groups.map((group) => [
         invoiceTaxRules.groupKey(group),
         BigInt(group.total_minor),
       ]),
     )
-    for (const item of original.returned)
+
+    for (const item of original.returned) {
       limits.set(item.key, (limits.get(item.key) ?? 0n) - BigInt(item.total_minor))
+    }
+
     const within = tax.groups.every((group) => {
       const limit = limits.get(invoiceTaxRules.groupKey(group))
+
       return limit !== undefined && BigInt(group.total_minor) <= limit
     })
+
     return within ? null : new ConflictError("invoice_return_exceeds")
   }
 }

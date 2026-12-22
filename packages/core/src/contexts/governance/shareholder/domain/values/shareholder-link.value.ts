@@ -25,6 +25,7 @@ export class ShareholderLinkValue {
 
   constructor(props: Props) {
     const value = ShareholderLinkValue.schema.parse(props)
+
     this.shareholder_id = value.shareholder_id
     this.expected_revision = value.expected_revision
     this.subject = value.subject

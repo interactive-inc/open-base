@@ -75,14 +75,23 @@ export class RecordPosting {
     const loaded = await this.deps.postingRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
     const posting = PostingEntity.change(latest, omitKeys(props, ["key"]), this.deps.employeeId)
-    if (posting instanceof ApplicationError) return posting
-    if (props.status === "open" && !(await this.deps.active(props.selectors)))
+
+    if (posting instanceof ApplicationError) {
+      return posting
+    }
+
+    if (props.status === "open" && !(await this.deps.active(props.selectors))) {
       return new ConflictError("recruitment_selector_unavailable")
+    }
+
     return this.deps.postingRepository.save(posting, props.key)
   }
 }

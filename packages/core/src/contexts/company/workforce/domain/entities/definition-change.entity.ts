@@ -50,6 +50,7 @@ export class DefinitionChangeEntity {
     change: Omit<CompanyChangeInput, "actorAccountId">,
   ) {
     const organizationId = change.resources[0]?.organizationId ?? ""
+
     if (
       !actor.canAccessOrganization(organizationId) ||
       !canWriteCompanyDefinition(
@@ -64,12 +65,15 @@ export class DefinitionChangeEntity {
       ...change,
       actorAccountId: actor.accountId,
     })
+
     if (command instanceof CompanyResourceValidationError) {
       return command
     }
 
-    if (!command.matches(action, resourceTypes))
+    if (!command.matches(action, resourceTypes)) {
       return new CompanyResourceValidationError("invalid_change")
+    }
+
     return new DefinitionChangeEntity({ entry: command })
   }
 }

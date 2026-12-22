@@ -258,6 +258,7 @@ export class PersonnelActionAdapter {
   }): Promise<ReadonlyArray<PersonnelActionListRecord> | CompanyOperationError> {
     try {
       const position = props.position
+
       const rows = await toD1Statement(
         this.c.env.DB,
         sql`SELECT action.rowid AS action_row_id, ${qualifiedActionColumns},
@@ -280,12 +281,19 @@ export class PersonnelActionAdapter {
            ORDER BY action.event_on DESC, action.recorded_at DESC, action.id DESC
            LIMIT ${props.limit}`,
       ).all<PersonnelActionListRow>()
+
       const result: Array<PersonnelActionListRecord> = []
+
       for (const row of rows.results) {
         const action = toAction(row)
-        if (action instanceof CompanyOperationError) return action
+
+        if (action instanceof CompanyOperationError) {
+          return action
+        }
+
         result.push({ ...action, rowId: row.action_row_id, corrected: row.is_corrected === 1 })
       }
+
       return result
     } catch (cause) {
       return repositoryError(cause)
@@ -326,6 +334,7 @@ export class PersonnelActionAdapter {
   ): Promise<ReadonlyArray<LifecycleVersionMutation> | CompanyOperationError> {
     try {
       const db = this.c.env.DB
+
       const results2 = await Promise.all([
         toD1Statement(
           db,
@@ -396,6 +405,7 @@ export class PersonnelActionAdapter {
              ) ORDER BY period_id, revision`,
         ).all<ResponsibilityVersionRow>(),
       ])
+
       const employmentRows = results2[0]
       const statusRows = results2[1]
       const assignmentRows = results2[2]

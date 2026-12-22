@@ -49,8 +49,9 @@ export type PurchaseSnapshot = PurchaseCommand & Derived
 const MAX_TERMS_LENGTH = 10000
 
 function paymentDeadline(next: PurchaseCommand, limit: string | null) {
-  if (next.payment !== null || next.status === "requested" || next.status === "cancelled")
+  if (next.payment !== null || next.status === "requested" || next.status === "cancelled") {
     return null
+  }
   return next.notice?.payment_due_on ?? limit
 }
 
@@ -258,12 +259,16 @@ export class PurchaseEntity {
     const entries = Object.entries(snapshot).filter(
       (entry) => !(DERIVED_KEYS as string[]).includes(entry[0]),
     )
+
     return PurchaseChangeValue.schema.parse(Object.fromEntries(entries))
   }
 
   /** 取引先へ示す発注の内容。ハッシュを版に固定し、示した書面やデータと照合できるようにする。 */
   static noticeDocument(purchase: PurchaseCommand) {
-    if (purchase.notice === null) return null
+    if (purchase.notice === null) {
+      return null
+    }
+
     return JSON.stringify({
       purchase_id: purchase.id,
       name: purchase.name,
@@ -279,7 +284,10 @@ export class PurchaseEntity {
 
   /** 申請の本文にする依頼の内容。依頼中の版だけが申請に回せる。 */
   static approvalPayload(purchase: PurchaseCommand) {
-    if (purchase.status !== "requested") return null
+    if (purchase.status !== "requested") {
+      return null
+    }
+
     return {
       purchase_id: purchase.id,
       purchase_revision: purchase.expected_revision + 1,
@@ -308,11 +316,22 @@ export class PurchaseEntity {
     }>,
   ): PurchaseEntity | ConflictError {
     const next = new PurchaseChangeValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("purchase_revision_conflict")
-    if (previous?.status === "cancelled") return new ConflictError("purchase_cancelled")
-    if (previous && (previous.id !== next.id || previous.counterparty_id !== next.counterparty_id))
+    }
+
+    if (previous?.status === "cancelled") {
+      return new ConflictError("purchase_cancelled")
+    }
+
+    if (
+      previous &&
+      (previous.id !== next.id || previous.counterparty_id !== next.counterparty_id)
+    ) {
       return new ConflictError("invalid_purchase_transition")
+    }
+
     const allowed = previous
       ? new PurchaseTransitionService().allowsTransition(
           PurchaseEntity.commandOf(previous),
@@ -320,21 +339,40 @@ export class PurchaseEntity {
           previous.approval?.total_minor ?? null,
         )
       : next.change.type === "requested"
-    if (!allowed) return new ConflictError("invalid_purchase_transition")
+
+    if (!allowed) {
+      return new ConflictError("invalid_purchase_transition")
+    }
+
     const payload = PurchaseEntity.approvalPayload(next)
-    if (payload && payload.purchase_terms.length > MAX_TERMS_LENGTH)
+
+    if (payload && payload.purchase_terms.length > MAX_TERMS_LENGTH) {
       return new ConflictError("purchase_terms_too_long")
+    }
+
     const approval = PurchaseEntity.approve(previous, next, context.approval)
-    if (approval instanceof ConflictError) return approval
+
+    if (approval instanceof ConflictError) {
+      return approval
+    }
+
     const rule: PurchaseRule | null = PurchaseConditions.determinePurchaseRule(next)
+
     if (next.status !== "cancelled") {
       const failure = PurchaseConditions.checkPurchaseRule(next, rule)
-      if (failure) return failure
+
+      if (failure) {
+        return failure
+      }
     }
-    if ((next.notice === null) !== (context.noticeDigest === null))
+
+    if ((next.notice === null) !== (context.noticeDigest === null)) {
       return new ConflictError("invalid_purchase_transition")
+    }
+
     const limit = PurchaseConditions.paymentLimitOn(next, rule)
     const requested = next.change.type === "requested" || next.change.type === "revised"
+
     const snapshot = purchaseSnapshotSchema.parse({
       id: next.id,
       expected_revision: next.expected_revision,
@@ -365,6 +403,7 @@ export class PurchaseEntity {
       payment_deadline_on: paymentDeadline(next, limit),
       notice_digest: context.noticeDigest,
     })
+
     return new PurchaseEntity({
       id: snapshot.id,
       expectedRevision: snapshot.expected_revision,
@@ -404,10 +443,16 @@ export class PurchaseEntity {
     next: PurchaseCommand,
     approval: ApprovedSubmission | null,
   ) {
-    if (next.change.type !== "ordered") return previous?.approval ?? null
+    if (next.change.type !== "ordered") {
+      return previous?.approval ?? null
+    }
+
     const payload = previous && PurchaseEntity.approvalPayload(previous)
-    if (!payload || !approval?.matches(next.change.application_number, payload))
+
+    if (!payload || !approval?.matches(next.change.application_number, payload)) {
       return new ConflictError("purchase_approval_invalid")
+    }
+
     return {
       application_number: next.change.application_number,
       request_revision: payload.purchase_revision,

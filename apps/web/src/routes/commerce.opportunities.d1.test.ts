@@ -37,8 +37,9 @@ test("見込み、商談化、活動、失注と再開を版と権限で保護�
   expect((await call("external/counterparties", await subjectOf(party))).status).toBe(200)
   expect((await call(path, { ...qualified, stage: "negotiating" })).status).toBe(409)
   const key = crypto.randomUUID()
-  for (let i = 0; i < 2; i++)
+  for (let i = 0; i < 2; i++) {
     expect(await (await call(path, qualified, key)).json()).toMatchObject({ revision: 2 })
+  }
   expect((await call(path, { ...qualified, name: "Other" }, key)).status).toBe(409)
   const activity = {
     id: crypto.randomUUID(),
@@ -170,6 +171,7 @@ test("商談、活動、取引先を消す権限が無ければ断る", async ()
     "activity:read",
     "counterparty:read",
   ])
-  for (const path of ["commerce/opportunities", "commerce/activities", "external/counterparties"])
+  for (const path of ["commerce/opportunities", "commerce/activities", "external/counterparties"]) {
     expect((await deleteRecord(call, `${path}/${crypto.randomUUID()}`, 1)).status).toBe(403)
+  }
 })

@@ -27,20 +27,27 @@ export const GET = companyFactory.createHandlers(
       })
       .refine((query) => (query.employee_code === undefined) !== (query.employee_id === undefined)),
     (validation) => {
-      if (!validation.success) throw new CompanyQueryInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyQueryInvalidError(validation.error)
+      }
     },
   ),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
-    if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+    if (actor === undefined) {
+      throw new CompanyAuthenticationRequiredError()
+    }
+    if (context.env.DB === undefined) {
+      throw new CompanyDatabaseUnavailableError()
+    }
     const c = { env: { ...context.env, DB: context.env.DB }, var: context.var }
     const query = context.req.valid("query")
     if (
       !actor.organizationIds.includes(COMPANY_DEFAULT_ORGANIZATION_ID) &&
       !actor.organizationIds.includes("*")
-    )
+    ) {
       throw new CompanyReadForbiddenError()
+    }
     let employeeId = query.employee_id
     if (query.employee_code !== undefined) {
       const directory = new CompanyEmployeeDirectoryReadAdapter({
@@ -54,9 +61,13 @@ export const GET = companyFactory.createHandlers(
         },
       })
       const employee = await directory.findByCode(query.employee_code)
-      if (employee instanceof Error) throw new CompanyReadUnavailableError(employee)
+      if (employee instanceof Error) {
+        throw new CompanyReadUnavailableError(employee)
+      }
       if (employee === null) {
-        if (!actor.hasPermission("employee:read")) throw new CompanyReadForbiddenError()
+        if (!actor.hasPermission("employee:read")) {
+          throw new CompanyReadForbiddenError()
+        }
         throw new CompanyEmployeeNotFoundError()
       }
       employeeId = employee.id
@@ -64,8 +75,9 @@ export const GET = companyFactory.createHandlers(
     if (
       employeeId === undefined ||
       (actor.employeeId !== employeeId && !actor.hasPermission("employee:read"))
-    )
+    ) {
       throw new CompanyReadForbiddenError()
+    }
     const repository = new PersonnelAnnotationRepository({
       env: { DB: context.env.DB },
       var: context.var,

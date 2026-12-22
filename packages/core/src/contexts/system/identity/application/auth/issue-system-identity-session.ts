@@ -77,8 +77,12 @@ export class IssueSystemIdentitySession {
     ) {
       return { kind: "unavailable" }
     }
+
     const verificationKey = this.deps.verificationKeyAdapter.resolve()
-    if (verificationKey instanceof Error) return { kind: "unavailable" }
+
+    if (verificationKey instanceof Error) {
+      return { kind: "unavailable" }
+    }
 
     const claims = await this.deps.tokenVerifier.verify({
       token: props.token,
@@ -87,34 +91,65 @@ export class IssueSystemIdentitySession {
       audience: this.deps.identityAudience,
       now: props.now,
     })
-    if ("reason" in claims) return await this.reject("invalid_token", props.now)
-    if (claims.email_verified !== true) return await this.reject("email_unverified", props.now)
+
+    if ("reason" in claims) {
+      return await this.reject("invalid_token", props.now)
+    }
+
+    if (claims.email_verified !== true) {
+      return await this.reject("email_unverified", props.now)
+    }
 
     const replay = await this.deps.loginTokenAdapter.recordSystemIdentityLoginToken({
       jti: claims.jti,
       expiresAt: new Date(claims.exp * 1_000),
       usedAt: props.now,
     })
-    if (replay instanceof Error) return { kind: "unavailable" }
-    if (replay === "replayed") return await this.reject("token_replayed", props.now)
+
+    if (replay instanceof Error) {
+      return { kind: "unavailable" }
+    }
+
+    if (replay === "replayed") {
+      return await this.reject("token_replayed", props.now)
+    }
 
     const login = await this.deps.identityLoginAdapter.find("oidc", claims.sub)
-    if (login instanceof Error) return { kind: "unavailable" }
-    if (login === null) return await this.reject("account_not_found", props.now)
-    if (login.account.status !== "active") return await this.reject("account_inactive", props.now)
+
+    if (login instanceof Error) {
+      return { kind: "unavailable" }
+    }
+
+    if (login === null) {
+      return await this.reject("account_not_found", props.now)
+    }
+
+    if (login.account.status !== "active") {
+      return await this.reject("account_inactive", props.now)
+    }
 
     const metadataJson = StableSystemAuditJsonValue.create({
       transport: "system.identity-sessions",
     })
-    if (metadataJson instanceof Error) return { kind: "unavailable" }
+
+    if (metadataJson instanceof Error) {
+      return { kind: "unavailable" }
+    }
+
     const issuance = await this.deps.sessionIssuer.execute({
       accountId: login.account.id,
       tokenVersion: login.account.tokenVersion,
       now: props.now,
       auditContext: { authorizationJson: null, metadataJson: metadataJson?.toString() ?? null },
     })
-    if (issuance instanceof Error) return { kind: "unavailable" }
-    if (issuance.kind === "rejected") return await this.reject("account_inactive", props.now)
+
+    if (issuance instanceof Error) {
+      return { kind: "unavailable" }
+    }
+
+    if (issuance.kind === "rejected") {
+      return await this.reject("account_inactive", props.now)
+    }
 
     return Object.freeze({
       kind: "issued",

@@ -44,10 +44,15 @@ export class SystemPrincipalEntity {
 
   static create(input: unknown): SystemPrincipalEntity | InvalidSystemPrincipalError {
     const parsed = propsSchema.safeParse(input)
-    if (!parsed.success) return new InvalidSystemPrincipalError("invalid_shape", parsed.error)
+
+    if (!parsed.success) {
+      return new InvalidSystemPrincipalError("invalid_shape", parsed.error)
+    }
+
     if ((parsed.data.kind === "connector") !== (parsed.data.connectorId !== null)) {
       return new InvalidSystemPrincipalError("invalid_subject")
     }
+
     if (parsed.data.updatedAt.getTime() < parsed.data.createdAt.getTime()) {
       return new InvalidSystemPrincipalError("update_before_creation")
     }

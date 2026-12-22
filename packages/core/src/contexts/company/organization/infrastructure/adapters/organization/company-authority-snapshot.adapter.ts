@@ -56,6 +56,7 @@ export class CompanyAuthoritySnapshotAdapter {
         this.c.env.DB,
         this.snapshotSql(references),
       ).first<string>("snapshot")
+
       return snapshot ?? new Error("Company authority snapshot is unavailable")
     } catch (cause) {
       return cause instanceof Error ? cause : new Error("Company authority snapshot is unavailable")

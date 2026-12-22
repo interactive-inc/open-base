@@ -311,7 +311,9 @@ const journalWriters = new Set([
 export function inspectDomainPlacement(sourcePath: string) {
   const file = sourcePath.replace(/^contexts\//, "")
   const local = file.split("/").slice(2).join("/")
-  if (file.startsWith("database/") || !local.startsWith("domain/")) return []
+  if (file.startsWith("database/") || !local.startsWith("domain/")) {
+    return []
+  }
   return !/^domain\/(?:errors\.ts$|(?:entities|services|values)\/)/.test(local) ||
     /\.(?:definition|catalog|policy|schema)(?:\.test)?\.ts$/.test(local)
     ? [file + " はエンティティ、値、サービスに分けてください"]
@@ -322,7 +324,9 @@ export function inspectDependencies(sourcePath: string, source: string) {
   const file = sourcePath.replace(/^contexts\//, "")
   const database = file.startsWith("database/")
   const from = owner(file)
-  if (!database && from !== "lib" && !owners.includes(from)) return [file + " 所有者が未登録です"]
+  if (!database && from !== "lib" && !owners.includes(from)) {
+    return [file + " 所有者が未登録です"]
+  }
   const errors: string[] = []
   const current = file.slice(from.length + 1)
   // 所有者の lib に置いた部品は、保存処理、HTTP、公開操作の実体を持たない。型だけの公開境界は使える。
@@ -334,10 +338,12 @@ export function inspectDependencies(sourcePath: string, source: string) {
   if (
     !database &&
     (file.includes("/infrastructure/schema/") || file.includes("/interface/statements/"))
-  )
+  ) {
     errors.push(file + " にDB定義を置けません")
-  if (builder && /\.(?:batch|run|exec|all|first|raw)\s*\(/.test(source))
+  }
+  if (builder && /\.(?:batch|run|exec|all|first|raw)\s*\(/.test(source)) {
     errors.push(file + " で文を実行しています")
+  }
   const { references, unresolved } = readModuleReferences(file, source)
   errors.push(...unresolved.map((reason) => file + " " + reason))
   for (const { specifier: fileName, typeOnly } of references) {
@@ -353,7 +359,9 @@ export function inspectDependencies(sourcePath: string, source: string) {
       errors.push(file + " → " + fileName)
       continue
     }
-    if (!/^(@open-base\/core|@)\//.test(fileName)) continue
+    if (!/^(@open-base\/core|@)\//.test(fileName)) {
+      continue
+    }
     const resolved = relative(root, resolve(root, fileName.replace(/^(@open-base\/core|@)\//, "")))
     const path = resolved.replace(/^contexts\//, "").replace(/\.[jt]sx?$/, "")
     // 失敗の型は何にも依存しないので、純粋な計算からも使える。
@@ -371,19 +379,23 @@ export function inspectDependencies(sourcePath: string, source: string) {
         !publicLibraries.has(path) &&
         !publicDomain.test(path.split("/").slice(2).join("/")) &&
         !path.startsWith("lib/")
-      )
+      ) {
         errors.push(file + " → " + fileName)
+      }
       continue
     }
     if (path.startsWith("database/")) {
       const allowed =
         current.startsWith("infrastructure/") || current.startsWith("interface/queries/")
-      if (allowed && path.startsWith("database/schema/" + from + "/")) continue
+      if (allowed && path.startsWith("database/schema/" + from + "/")) {
+        continue
+      }
       if (
         current.startsWith("infrastructure/") &&
         (path.startsWith("database/statements/" + from + "/") || statements[from]?.includes(path))
-      )
+      ) {
         continue
+      }
       errors.push(file + " → " + fileName)
       continue
     }
@@ -407,7 +419,9 @@ export function inspectDependencies(sourcePath: string, source: string) {
       errors.push(file + " → " + fileName)
       continue
     }
-    if (to === "lib" || from === to) continue
+    if (to === "lib" || from === to) {
+      continue
+    }
     if (
       to.startsWith("company/") &&
       !from.startsWith("company/") &&
@@ -421,7 +435,9 @@ export function inspectDependencies(sourcePath: string, source: string) {
       publicLibraries.has(path) ||
       publicDomain.test(target) ||
       (!current.startsWith("domain/") && publicInterface.test(target))
-    if (!published || !dependencies[from]?.includes(to)) errors.push(file + " → " + fileName)
+    if (!published || !dependencies[from]?.includes(to)) {
+      errors.push(file + " → " + fileName)
+    }
   }
   return errors
 }
@@ -429,21 +445,30 @@ export function inspectDependencies(sourcePath: string, source: string) {
 if (import.meta.main) {
   const errors: string[] = []
   for (const name of new Set([...directories, ...owners])) {
-    if (!directories.includes(name) || !owners.includes(name))
+    if (!directories.includes(name) || !owners.includes(name)) {
       errors.push("所有者の登録不一致 " + name)
+    }
   }
   for (const [index, name] of owners.entries()) {
     for (const target of dependencies[name]) {
-      if (!owners.slice(0, index).includes(target)) errors.push(name + " → " + target)
+      if (!owners.slice(0, index).includes(target)) {
+        errors.push(name + " → " + target)
+      }
     }
     for (const path of statements[name] ?? []) {
       const target = path.split("/").slice(2, 4).join("/")
-      if (!owners.slice(0, index).includes(target)) errors.push(name + " → " + path)
+      if (!owners.slice(0, index).includes(target)) {
+        errors.push(name + " → " + path)
+      }
     }
   }
   for (const file of globSync("**/*.{ts,tsx}", { cwd: root })) {
-    if (file.startsWith("contexts/")) errors.push(...inspectDomainPlacement(file))
-    if (/\.test(-support)?\.ts$/.test(file)) continue
+    if (file.startsWith("contexts/")) {
+      errors.push(...inspectDomainPlacement(file))
+    }
+    if (/\.test(-support)?\.ts$/.test(file)) {
+      continue
+    }
     errors.push(...inspectDependencies(file, readFileSync(resolve(root, file), "utf8")))
   }
   if (errors.length) {

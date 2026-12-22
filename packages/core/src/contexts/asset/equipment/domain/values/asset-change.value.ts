@@ -27,6 +27,7 @@ export class AssetChangeValue {
 
   constructor(props: Props) {
     const change = assetChange.parse(props)
+
     this.id = change.id
     this.expected_revision = change.expected_revision
     this.tag = change.tag

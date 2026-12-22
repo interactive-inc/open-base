@@ -46,13 +46,15 @@ export class CounterpartyReferences {
     if (
       this.disabled.includes(subject.type) ||
       !this.actor.permissionKeys.has(`${subject.type}:read`)
-    )
+    ) {
       throw new HTTPException(403, { message: "counterparty_subject_forbidden" })
+    }
   }
   get subjects(): CustomerReferences<D1PreparedStatement> {
     return {
       isKnownSubject: async (subject) => {
         this.allow(subject)
+
         return subject.type === "organization"
           ? new IsKnownOrganization(withRevisionAccess(this.c, this.actor)).execute({
               id: subject.id,
@@ -61,6 +63,7 @@ export class CounterpartyReferences {
       },
       requireKnownSubject: (subject) => {
         this.allow(subject)
+
         return subject.type === "organization"
           ? new RequireKnownOrganization(this.c).execute({ id: subject.id })
           : new RequireKnownPerson(this.c).execute({ id: subject.id })

@@ -13,7 +13,9 @@ export class SystemTotpSecretCipher {
   }
 
   static async open(keyMaterial: string): Promise<SystemTotpSecretCipher | Error> {
-    if (keyMaterial.length === 0) return new Error("TOTP key material is empty")
+    if (keyMaterial.length === 0) {
+      return new Error("TOTP key material is empty")
+    }
 
     try {
       const base = await crypto.subtle.importKey(
@@ -23,6 +25,7 @@ export class SystemTotpSecretCipher {
         false,
         ["deriveKey"],
       )
+
       const key = await crypto.subtle.deriveKey(
         {
           name: "HKDF",
@@ -45,7 +48,9 @@ export class SystemTotpSecretCipher {
   async encrypt(secret: string, accountId: string): Promise<string | Error> {
     try {
       const iv = new Uint8Array(IV_BYTE_LENGTH)
+
       crypto.getRandomValues(iv)
+
       const ciphertext = await crypto.subtle.encrypt(
         { name: "AES-GCM", iv, additionalData: new TextEncoder().encode(accountId) },
         this.key,
@@ -64,6 +69,7 @@ export class SystemTotpSecretCipher {
     const iv = parts[1]
     const ciphertext = parts[2]
     const rest = parts.slice(3)
+
     if (version !== VERSION || iv === undefined || ciphertext === undefined || rest.length > 0) {
       return new Error("TOTP secret ciphertext is malformed")
     }
@@ -88,7 +94,9 @@ export class SystemTotpSecretCipher {
 
 function toBase64Url(bytes: Uint8Array): string {
   let binary = ""
-  for (const byte of bytes) binary += String.fromCharCode(byte)
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte)
+  }
 
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
 }

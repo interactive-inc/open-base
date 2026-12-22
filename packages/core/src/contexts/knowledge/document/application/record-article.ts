@@ -60,39 +60,52 @@ export class RecordArticle {
       omitKeys(props, ["key", "employeeId", "canVerify"]),
       props.key,
     )
+
     const previous = loaded.previous
     const replay = loaded.replay
+
     if (replay) {
       const id = replay.snapshot.id
       const expected_revision = replay.snapshot.expected_revision
       const action = replay.snapshot.action
       const content = replay.snapshot.content
       const reason = replay.snapshot.reason
+
       const same =
         props.id === id &&
         props.action === action &&
         props.expected_revision === expected_revision &&
         props.reason === reason &&
         (action !== "draft" || sameJson(props.content, content))
+
       return same ? { id, revision: replay.revision } : new ConflictError("idempotency_key_reused")
     }
+
     if (
       props.reason === undefined &&
       (ArticleEntity.isDecision(previous?.content) || ArticleEntity.isDecision(props.content))
-    )
+    ) {
       return new ConflictError("article_reason_required")
+    }
+
     const entity = ArticleEntity.change(
       previous,
       omitKeys(props, ["key", "employeeId", "canVerify"]),
       props.employeeId,
       props.canVerify,
     )
-    if (!entity) return new ConflictError("article_unavailable")
+
+    if (!entity) {
+      return new ConflictError("article_unavailable")
+    }
+
     if (
       (props.action === "draft" || props.action === "publish") &&
       !(await this.deps.active(entity.content.readers))
-    )
+    ) {
       return new ConflictError("article_unavailable")
+    }
+
     return this.deps.articleRepository.save(entity, props.key)
   }
 }

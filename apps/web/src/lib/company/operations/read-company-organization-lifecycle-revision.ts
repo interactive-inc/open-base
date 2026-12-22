@@ -13,7 +13,9 @@ export async function readCompanyOrganizationLifecycleRevision(
       input.database,
       sql`SELECT revision FROM company_organization_lifecycle_states WHERE id = 1`,
     ).first<number>("revision")
-    if (revision === null) return null
+    if (revision === null) {
+      return null
+    }
     return Number.isSafeInteger(revision) && revision >= 0
       ? revision
       : new Error("company organization lifecycle revision is unavailable")

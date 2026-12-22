@@ -74,28 +74,49 @@ export class LicenseEntity {
     usage: LicenseUsage,
   ): LicenseEntity | ApplicationError {
     const next = new LicenseChangeValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("license_revision_conflict")
-    if (previous?.status === "ended") return new ConflictError("license_ended")
+    }
+
+    if (previous?.status === "ended") {
+      return new ConflictError("license_ended")
+    }
+
     if (!previous) {
-      if (next.action !== "register") return new ConflictError("invalid_license_transition")
-    } else {
-      if (previous.id !== next.id || next.action === "register")
+      if (next.action !== "register") {
         return new ConflictError("invalid_license_transition")
+      }
+    } else {
+      if (previous.id !== next.id || next.action === "register") {
+        return new ConflictError("invalid_license_transition")
+      }
+
       if (next.action === "end") {
         const kept = omitKeys(next, ["action", "reason", "expected_revision"])
         const before = omitKeys(previous, ["action", "reason", "expected_revision", "status"])
-        if (JSON.stringify(kept) !== JSON.stringify(before))
+
+        if (JSON.stringify(kept) !== JSON.stringify(before)) {
           return new ConflictError("invalid_license_transition")
-        if (usage.assigned > 0) return new ConflictError("license_assignments_remaining")
+        }
+
+        if (usage.assigned > 0) {
+          return new ConflictError("license_assignments_remaining")
+        }
       }
     }
-    if (next.seats < usage.assigned) return new ConflictError("license_seats_below_assigned")
+
+    if (next.seats < usage.assigned) {
+      return new ConflictError("license_seats_below_assigned")
+    }
+
     const checksContract =
       next.action !== "end" &&
       next.contract !== null &&
       (!previous || !sameContract(previous.contract, next.contract))
+
     const checksOwner = next.action !== "end" && previous?.owner_id !== next.owner_id
+
     const fields: Readonly<LicenseSnapshot> = Object.freeze({
       id: next.id,
       expected_revision: next.expected_revision,
@@ -109,6 +130,7 @@ export class LicenseEntity {
       ...(next.reason === undefined ? {} : { reason: next.reason }),
       status: next.action === "end" ? "ended" : "active",
     })
+
     return new LicenseEntity({
       id: fields.id,
       expectedRevision: fields.expected_revision,

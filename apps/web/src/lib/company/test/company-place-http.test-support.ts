@@ -27,7 +27,9 @@ export function createCompanyPlaceHttpTestClient(
       await next()
     })
     .onError((error, context) => {
-      if (!(error instanceof CompanyHTTPException)) throw error
+      if (!(error instanceof CompanyHTTPException)) {
+        throw error
+      }
       return context.json({ code: error.code }, error.status)
     })
     .get("/company/definitions", ...GET_DEFINITIONS)

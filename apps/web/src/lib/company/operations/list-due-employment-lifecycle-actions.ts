@@ -40,8 +40,9 @@ export async function listDueEmploymentLifecycleActions(
     input.limit < 1 ||
     input.limit > 100 ||
     !calendarDatePattern.test(input.observedOn)
-  )
+  ) {
     return new Error("invalid employment lifecycle action window")
+  }
   try {
     const rows = await toD1Statement(
       input.database,
@@ -57,7 +58,9 @@ export async function listDueEmploymentLifecycleActions(
              OR (action.kind = 'corrected' AND json_extract(action.summary_json, '$.replacementEventOn') IS NULL))
          ORDER BY action.rowid LIMIT ${input.limit}`,
     ).all<{ sequence: number; id: string; payload_fingerprint: string }>()
-    if (!rows.success) return new Error("employment lifecycle actions are unavailable")
+    if (!rows.success) {
+      return new Error("employment lifecycle actions are unavailable")
+    }
     const actions: DueEmploymentLifecycleAction[] = []
     for (const row of rows.results) {
       if (
@@ -67,8 +70,9 @@ export async function listDueEmploymentLifecycleActions(
         row.id.length === 0 ||
         typeof row.payload_fingerprint !== "string" ||
         row.payload_fingerprint.length === 0
-      )
+      ) {
         return new Error("employment lifecycle actions are unavailable")
+      }
       actions.push({
         sequence: row.sequence,
         actionId: row.id,

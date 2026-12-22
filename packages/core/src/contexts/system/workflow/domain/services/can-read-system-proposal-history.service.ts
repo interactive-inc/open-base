@@ -12,9 +12,18 @@ export class CanReadSystemProposalHistoryService {
       >
     }>,
   ): boolean {
-    if (!input.permissionKeys.has(SystemFeaturePermission.PROCEDURE_READ.key)) return false
-    if (input.permissionKeys.has(SystemFeaturePermission.PROCEDURE_READ_ALL.key)) return true
-    if (input.accountId === input.createdByAccountId) return true
+    if (!input.permissionKeys.has(SystemFeaturePermission.PROCEDURE_READ.key)) {
+      return false
+    }
+
+    if (input.permissionKeys.has(SystemFeaturePermission.PROCEDURE_READ_ALL.key)) {
+      return true
+    }
+
+    if (input.accountId === input.createdByAccountId) {
+      return true
+    }
+
     return input.attestations.some(
       (attestation) =>
         attestation.actorAccountId === input.accountId ||

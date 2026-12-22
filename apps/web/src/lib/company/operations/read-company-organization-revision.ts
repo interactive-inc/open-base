@@ -13,7 +13,9 @@ export async function readCompanyOrganizationRevision(
       input.database,
       sql`SELECT revision FROM company_organizations WHERE id = ${input.organizationId}`,
     ).first<number>("revision")
-    if (revision === null) return 0
+    if (revision === null) {
+      return 0
+    }
     return Number.isSafeInteger(revision) && revision >= 0
       ? revision
       : new Error("company organization revision is unavailable")

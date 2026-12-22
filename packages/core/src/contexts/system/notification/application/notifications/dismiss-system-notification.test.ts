@@ -19,7 +19,9 @@ function createDelivery(dismissedAt: Date | null = null): NotificationDeliveryEn
     readAt: null,
     dismissedAt,
   })
-  if (delivery instanceof Error) throw delivery
+  if (delivery instanceof Error) {
+    throw delivery
+  }
   return delivery
 }
 
@@ -48,7 +50,9 @@ describe("DismissSystemNotification", () => {
     }).execute({ deliveryId, recipientAccountId, dismissedAt: new Date(2_000) })
 
     expect(result).toMatchObject({ kind: "dismissed" })
-    if (result instanceof Error || result.kind !== "dismissed") return
+    if (result instanceof Error || result.kind !== "dismissed") {
+      return
+    }
     expect(result.delivery.dismissedAt).toEqual(new Date(2_000))
     expect(writes).toEqual([new Date(2_000)])
   })

@@ -19,7 +19,11 @@ export class VerifyRecordRetirementStorageKeysAdapter {
 
   async verify(options: OperationOptions, input: unknown) {
     const coverage = await new VerifyRecordRetirementCoverageAdapter(this.c).verify(options, input)
-    if (coverage instanceof Error) return coverage
+
+    if (coverage instanceof Error) {
+      return coverage
+    }
+
     try {
       const keys = await new ReadRecordKeyFingerprintsAdapter(this.c).read({
         env: options.env,
@@ -28,7 +32,11 @@ export class VerifyRecordRetirementStorageKeysAdapter {
         FROM system_record_retirement_receipts receipt, json_each(receipt.snapshot_json,'$.storageKeys') key
         WHERE receipt.plan_id=${coverage.planId} ORDER BY version`,
       })
-      if (keys instanceof Error) return keys
+
+      if (keys instanceof Error) {
+        return keys
+      }
+
       const guard = new OpenTaskApprovalGuard(this.c).withAuthorization(options).prepare(
         sql`SELECT CASE WHEN NOT EXISTS (
         SELECT 1 FROM system_record_retirement_receipts receipt WHERE receipt.plan_id=${coverage.planId}
@@ -41,10 +49,14 @@ export class VerifyRecordRetirementStorageKeysAdapter {
           ))
       ) THEN 1 ELSE json_extract('{}','retirement_storage_keys_changed') END`,
       )
+
       const assertions = Object.freeze([...coverage.assertions, guard])
       const checked = await this.c.env.DB.batch([...assertions])
-      if (checked.length !== assertions.length || checked.some((check) => !check.success))
+
+      if (checked.length !== assertions.length || checked.some((check) => !check.success)) {
         return new Error("retirement storage keys changed")
+      }
+
       return Object.freeze({ coverage, assertions })
     } catch (cause) {
       return new Error("retirement storage keys unavailable", { cause })

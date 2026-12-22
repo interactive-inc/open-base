@@ -18,17 +18,25 @@ export const GET = factory.createHandlers(
       { sheet: id } = c.req.valid("param"),
       query = c.req.valid("query")
     const sheet = await repository.find(id)
-    if (sheet instanceof ApplicationError) throw toHttpException(sheet)
-    if (sheet === null) throw new HTTPException(404, { message: "sheet_not_found" })
+    if (sheet instanceof ApplicationError) {
+      throw toHttpException(sheet)
+    }
+    if (sheet === null) {
+      throw new HTTPException(404, { message: "sheet_not_found" })
+    }
     const reviewAccessAdapter = new ReviewAccessAdapter(c)
     const access = await reviewAccessAdapter.read(context, sheet)
-    if (access instanceof ApplicationError) throw toHttpException(access)
+    if (access instanceof ApplicationError) {
+      throw toHttpException(access)
+    }
     const data = await repository.history(id, query.limit, query.offset)
     const changed = await repository.verify([
       ...access.guards,
       repository.guard(id, sheet.revision),
     ])
-    if (changed) throw toHttpException(changed)
+    if (changed) {
+      throw toHttpException(changed)
+    }
     const result = {
       data,
       limit: query.limit,

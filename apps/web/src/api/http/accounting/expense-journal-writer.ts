@@ -18,13 +18,16 @@ const accountsSchema = z.strictObject({ expense: code, payable: code, cash: code
  * 立て替えた従業員への未払金、払い戻しに使う科目を指定する。未設定ならnull、形が違えば例外。
  */
 function parseExpenseJournalAccounts(value: string | undefined) {
-  if (value === undefined || value.trim() === "") return null
+  if (value === undefined || value.trim() === "") {
+    return null
+  }
   const pairs = value.split(",").map((pair) => pair.trim().split("="))
   const parsed = accountsSchema.safeParse(
     Object.fromEntries(pairs.map(([key, account]) => [key?.trim(), account?.trim()])),
   )
-  if (!parsed.success || pairs.some((pair) => pair.length !== 2))
+  if (!parsed.success || pairs.some((pair) => pair.length !== 2)) {
     throw new HTTPException(503, { message: "expense_journal_unavailable" })
+  }
   return parsed.data
 }
 
@@ -59,8 +62,9 @@ export function createExpenseJournalWriter(
       at: actor.now,
     })
     if (prepared instanceof Error) {
-      if (prepared.kind === "unexpected" || prepared.kind === "unavailable")
+      if (prepared.kind === "unexpected" || prepared.kind === "unavailable") {
         throw new HTTPException(503, { message: "expense_evidence_unavailable" })
+      }
       throw new HTTPException(409, { message: "expense_evidence_invalid" })
     }
     return prepared.guards
@@ -81,7 +85,9 @@ export function createExpenseJournalWriter(
   return async (entity: ExpenseEntity, key: string) => {
     const { status } = entity
     const accounts = status === "approved" || status === "reimbursed" ? accountsOf() : null
-    if (!accounts) return []
+    if (!accounts) {
+      return []
+    }
     return status === "approved"
       ? prepare(journal.expense(entity, accounts, c.var.uuid()), key, () => evidence(entity))
       : prepare(journal.reimbursement(entity, accounts, c.var.uuid()), key, async () => [])

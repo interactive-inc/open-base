@@ -23,6 +23,8 @@ export const clients = new AsyncLocalStorage<ToolClient>()
 
 export function currentClient() {
   const current = clients.getStore()
-  if (!current) throw new Error("Missing request context")
+  if (!current) {
+    throw new Error("Missing request context")
+  }
   return current
 }

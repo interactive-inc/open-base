@@ -71,6 +71,7 @@ export class StableSystemAuditJsonValue {
 
   private static consumeValidationWork(state: ValidationState, units = 1): void {
     state.workUnits += units
+
     if (state.workUnits > maximumAuditValidationWorkUnits) {
       throw StableSystemAuditJsonValue.payloadTooLarge()
     }
@@ -91,7 +92,10 @@ export class StableSystemAuditJsonValue {
   private static toUnicodeCodePoints(value: string): ReadonlyArray<number> {
     return Array.from(value, (character) => {
       const codePoint = character.codePointAt(0)
-      if (codePoint === undefined) throw StableSystemAuditJsonValue.invalidJson()
+
+      if (codePoint === undefined) {
+        throw StableSystemAuditJsonValue.invalidJson()
+      }
 
       return codePoint
     })
@@ -105,12 +109,16 @@ export class StableSystemAuditJsonValue {
     for (let index = 0; index < sharedLength; index += 1) {
       const leftPoint = leftPoints[index]
       const rightPoint = rightPoints[index]
+
       if (leftPoint === undefined || rightPoint === undefined) {
         throw StableSystemAuditJsonValue.invalidJson()
       }
 
       const difference = leftPoint - rightPoint
-      if (difference !== 0) return difference
+
+      if (difference !== 0) {
+        return difference
+      }
     }
 
     return leftPoints.length - rightPoints.length
@@ -121,6 +129,7 @@ export class StableSystemAuditJsonValue {
     key: string,
   ): DataPropertySnapshot {
     const descriptor = descriptors[key]
+
     if (
       descriptor === undefined ||
       !("value" in descriptor) ||
@@ -140,6 +149,7 @@ export class StableSystemAuditJsonValue {
 
   private static getArrayLength(descriptors: PropertyDescriptorMap): number {
     const descriptor = StableSystemAuditJsonValue.getDataDescriptor(descriptors, "length")
+
     if (
       typeof descriptor.value !== "number" ||
       !Number.isSafeInteger(descriptor.value) ||
@@ -157,6 +167,7 @@ export class StableSystemAuditJsonValue {
 
   private static toArrayIndex(key: string, length: number): number {
     const index = Number(key)
+
     if (!Number.isInteger(index) || index < 0 || index >= length || String(index) !== key) {
       throw StableSystemAuditJsonValue.invalidJson()
     }
@@ -166,11 +177,16 @@ export class StableSystemAuditJsonValue {
 
   private static captureSnapshot(value: object, state: ValidationState): AuditJsonSnapshot {
     const cached = state.snapshots.get(value)
-    if (cached !== undefined) return cached
+
+    if (cached !== undefined) {
+      return cached
+    }
 
     const isArray = Array.isArray(value)
+
     if (!isArray) {
       const prototype = Object.getPrototypeOf(value)
+
       if (prototype !== Object.prototype && prototype !== null) {
         throw StableSystemAuditJsonValue.invalidJson()
       }
@@ -180,74 +196,115 @@ export class StableSystemAuditJsonValue {
     // validation, and serialization decisions below are made from this immutable map.
     const descriptors = Object.getOwnPropertyDescriptors(value)
     const ownKeys = Reflect.ownKeys(descriptors)
+
     StableSystemAuditJsonValue.consumeValidationWork(state, ownKeys.length)
 
     const descriptorKeys: string[] = []
+
     for (const key of ownKeys) {
-      if (typeof key === "symbol") throw StableSystemAuditJsonValue.invalidJson()
+      if (typeof key === "symbol") {
+        throw StableSystemAuditJsonValue.invalidJson()
+      }
+
       StableSystemAuditJsonValue.getDataDescriptor(descriptors, key)
       descriptorKeys.push(key)
     }
 
     let snapshot: AuditJsonSnapshot
+
     if (isArray) {
       const length = StableSystemAuditJsonValue.getArrayLength(descriptors)
-      if (descriptorKeys.length !== length + 1) throw StableSystemAuditJsonValue.invalidJson()
+
+      if (descriptorKeys.length !== length + 1) {
+        throw StableSystemAuditJsonValue.invalidJson()
+      }
 
       const values: unknown[] = Array.from({ length })
+
       for (const key of descriptorKeys) {
-        if (key === "length") continue
+        if (key === "length") {
+          continue
+        }
+
         const index = StableSystemAuditJsonValue.toArrayIndex(key, length)
+
         values[index] = StableSystemAuditJsonValue.getDataDescriptor(descriptors, key).value
       }
+
       snapshot = { kind: "array", values }
     } else {
       const entries: SnapshotEntry[] = []
+
       for (const key of descriptorKeys) {
         const descriptor = StableSystemAuditJsonValue.getDataDescriptor(descriptors, key)
-        if (descriptor.enumerable !== true) continue
+
+        if (descriptor.enumerable !== true) {
+          continue
+        }
+
         entries.push({
           key,
           value: descriptor.value,
           sensitive: StableSystemAuditJsonValue.isSensitiveKey(key),
         })
       }
+
       snapshot = { kind: "object", entries }
     }
 
     state.snapshots.set(value, snapshot)
+
     return snapshot
   }
 
   private static validateValue(value: unknown, depth: number, state: ValidationState): number {
     StableSystemAuditJsonValue.consumeValidationWork(state)
-    if (depth > maximumAuditJsonDepth) throw StableSystemAuditJsonValue.invalidJson()
+
+    if (depth > maximumAuditJsonDepth) {
+      throw StableSystemAuditJsonValue.invalidJson()
+    }
 
     if (value === null || typeof value === "boolean" || typeof value === "string") {
       return 0
     }
+
     if (typeof value === "number") {
-      if (!Number.isFinite(value)) throw StableSystemAuditJsonValue.invalidJson()
+      if (!Number.isFinite(value)) {
+        throw StableSystemAuditJsonValue.invalidJson()
+      }
+
       return 0
     }
-    if (typeof value !== "object") throw StableSystemAuditJsonValue.invalidJson()
 
-    if (state.visiting.has(value)) throw StableSystemAuditJsonValue.invalidJson()
+    if (typeof value !== "object") {
+      throw StableSystemAuditJsonValue.invalidJson()
+    }
+
+    if (state.visiting.has(value)) {
+      throw StableSystemAuditJsonValue.invalidJson()
+    }
+
     const cachedHeight = state.heights.get(value)
+
     if (cachedHeight !== undefined) {
       if (depth + cachedHeight > maximumAuditJsonDepth) {
         throw StableSystemAuditJsonValue.invalidJson()
       }
+
       return cachedHeight
     }
 
     const snapshot = StableSystemAuditJsonValue.captureSnapshot(value, state)
+
     state.visiting.add(value)
+
     try {
       let height = 0
+
       if (snapshot.kind === "array") {
         for (const childValue of snapshot.values) {
           const childHeight = StableSystemAuditJsonValue.validateValue(childValue, depth + 1, state)
+
           height = Math.max(height, childHeight + 1)
         }
       } else {
@@ -257,14 +314,17 @@ export class StableSystemAuditJsonValue {
             depth + 1,
             state,
           )
+
           height = Math.max(height, childHeight + 1)
         }
       }
+
       if (depth + height > maximumAuditJsonDepth) {
         throw StableSystemAuditJsonValue.invalidJson()
       }
 
       state.heights.set(value, height)
+
       return height
     } finally {
       state.visiting.delete(value)
@@ -283,6 +343,7 @@ export class StableSystemAuditJsonValue {
     }
 
     const chunkBytes = textEncoder.encode(chunk).byteLength
+
     if (chunkBytes > StableSystemAuditJsonValue.remainingAuditJsonBytes(writer)) {
       throw StableSystemAuditJsonValue.payloadTooLarge()
     }
@@ -295,6 +356,7 @@ export class StableSystemAuditJsonValue {
     if (value.length + 2 > StableSystemAuditJsonValue.remainingAuditJsonBytes(writer)) {
       throw StableSystemAuditJsonValue.payloadTooLarge()
     }
+
     StableSystemAuditJsonValue.writeAuditJsonChunk(writer, JSON.stringify(value))
   }
 
@@ -306,9 +368,13 @@ export class StableSystemAuditJsonValue {
     // value require at least five bytes per key plus one. UTF-16 key length is a
     // lower bound for its encoded/escaped bytes. Reject before an avoidable sort.
     let minimumBytes = snapshot.entries.length === 0 ? 2 : 1
+
     for (const entry of snapshot.entries) {
       minimumBytes += entry.key.length + 5
-      if (minimumBytes > remainingBytes) throw StableSystemAuditJsonValue.payloadTooLarge()
+
+      if (minimumBytes > remainingBytes) {
+        throw StableSystemAuditJsonValue.payloadTooLarge()
+      }
     }
 
     if (snapshot.sortedEntries === undefined) {
@@ -318,6 +384,7 @@ export class StableSystemAuditJsonValue {
           StableSystemAuditJsonValue.compareUnicodeCodePoints(left.key, right.key),
         )
     }
+
     return snapshot.sortedEntries
   }
 
@@ -328,28 +395,45 @@ export class StableSystemAuditJsonValue {
   ): void {
     if (value === null) {
       StableSystemAuditJsonValue.writeAuditJsonChunk(writer, "null")
+
       return
     }
+
     if (typeof value === "boolean" || typeof value === "number") {
       StableSystemAuditJsonValue.writeAuditJsonChunk(writer, JSON.stringify(value))
+
       return
     }
+
     if (typeof value === "string") {
       StableSystemAuditJsonValue.writeAuditJsonString(writer, value)
+
       return
     }
-    if (typeof value !== "object") throw StableSystemAuditJsonValue.invalidJson()
+
+    if (typeof value !== "object") {
+      throw StableSystemAuditJsonValue.invalidJson()
+    }
 
     const snapshot = state.snapshots.get(value)
-    if (snapshot === undefined) throw StableSystemAuditJsonValue.invalidJson()
+
+    if (snapshot === undefined) {
+      throw StableSystemAuditJsonValue.invalidJson()
+    }
 
     if (snapshot.kind === "array") {
       StableSystemAuditJsonValue.writeAuditJsonChunk(writer, "[")
+
       for (let index = 0; index < snapshot.values.length; index += 1) {
-        if (index > 0) StableSystemAuditJsonValue.writeAuditJsonChunk(writer, ",")
+        if (index > 0) {
+          StableSystemAuditJsonValue.writeAuditJsonChunk(writer, ",")
+        }
+
         StableSystemAuditJsonValue.serializeValue(snapshot.values[index], state, writer)
       }
+
       StableSystemAuditJsonValue.writeAuditJsonChunk(writer, "]")
+
       return
     }
 
@@ -357,19 +441,30 @@ export class StableSystemAuditJsonValue {
       snapshot,
       StableSystemAuditJsonValue.remainingAuditJsonBytes(writer),
     )
+
     StableSystemAuditJsonValue.writeAuditJsonChunk(writer, "{")
+
     for (let index = 0; index < entries.length; index += 1) {
       const entry = entries[index]
-      if (entry === undefined) throw StableSystemAuditJsonValue.invalidJson()
-      if (index > 0) StableSystemAuditJsonValue.writeAuditJsonChunk(writer, ",")
+
+      if (entry === undefined) {
+        throw StableSystemAuditJsonValue.invalidJson()
+      }
+
+      if (index > 0) {
+        StableSystemAuditJsonValue.writeAuditJsonChunk(writer, ",")
+      }
+
       StableSystemAuditJsonValue.writeAuditJsonString(writer, entry.key)
       StableSystemAuditJsonValue.writeAuditJsonChunk(writer, ":")
+
       if (entry.sensitive) {
         StableSystemAuditJsonValue.writeAuditJsonString(writer, redactedValue)
       } else {
         StableSystemAuditJsonValue.serializeValue(entry.value, state, writer)
       }
     }
+
     StableSystemAuditJsonValue.writeAuditJsonChunk(writer, "}")
   }
 
@@ -379,7 +474,9 @@ export class StableSystemAuditJsonValue {
   }
 
   static create(value: unknown): StableSystemAuditJsonValue | null | SystemAuditJsonError {
-    if (value === null) return null
+    if (value === null) {
+      return null
+    }
 
     try {
       const state: ValidationState = {
@@ -388,10 +485,13 @@ export class StableSystemAuditJsonValue {
         visiting: new WeakSet(),
         workUnits: 0,
       }
+
       StableSystemAuditJsonValue.validateValue(value, 0, state)
 
       const writer: AuditJsonWriter = { byteLength: 0, chunks: [] }
+
       StableSystemAuditJsonValue.serializeValue(value, state, writer)
+
       return new StableSystemAuditJsonValue({ serialized: writer.chunks.join("") })
     } catch (error) {
       return error instanceof SystemAuditJsonError

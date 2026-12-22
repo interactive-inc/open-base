@@ -22,7 +22,11 @@ export class VerifyPreservedRecordContentAdapter {
 
   async execute(props: Props) {
     const attachment = await new OpenAttachmentLookup(this.c).findById(props.record.attachmentId)
-    if (attachment instanceof Error) return attachment
+
+    if (attachment instanceof Error) {
+      return attachment
+    }
+
     if (
       !attachment ||
       attachment.status !== props.expectedStatus ||
@@ -33,18 +37,28 @@ export class VerifyPreservedRecordContentAdapter {
       attachment.createdAt.getTime() > Date.parse(props.record.finalizedAt) ||
       attachment.wrappedDek === null ||
       attachment.wrappedDekIv === null
-    )
+    ) {
       return new Error("prepared record attachment is unavailable or mismatched")
+    }
+
     const bytes = await new OpenVerifyAttachmentContent(this.c)
       .forStorage(props.options)
       .execute({ attachment, expectedStatus: props.expectedStatus })
-    if (bytes instanceof Error) return bytes
+
+    if (bytes instanceof Error) {
+      return bytes
+    }
+
     const payload = await PreservedRecordPayloadValue.restore(
       bytes,
       props.record.source,
       attachment.contentType === RECORD_BINARY_CONTENT_TYPE ? "binary" : "json",
     )
-    if (payload instanceof Error) return payload
+
+    if (payload instanceof Error) {
+      return payload
+    }
+
     return Object.freeze({ attachment, payload })
   }
 }

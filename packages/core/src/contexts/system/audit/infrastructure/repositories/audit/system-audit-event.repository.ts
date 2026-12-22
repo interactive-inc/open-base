@@ -17,8 +17,13 @@ export class SystemAuditEventRepository {
 
   prepareAppend(input: SystemAuditEventProps): readonly [D1PreparedStatement, D1PreparedStatement] {
     const record = SystemAuditEventEntity.restore(input)
-    if (record instanceof Error) throw record
+
+    if (record instanceof Error) {
+      throw record
+    }
+
     const database = this.c.env.DB
+
     const insert = toD1Statement(
       database,
       sql`INSERT INTO system_audit_events
@@ -37,6 +42,7 @@ export class SystemAuditEventRepository {
   ): Promise<void | Error> {
     try {
       const statements = this.prepareAppend(record)
+
       const results = await this.c.env.DB.batch([
         ...assertions,
         ...statements,
@@ -55,15 +61,22 @@ export class SystemAuditEventRepository {
   /** 反復可能な拒否だけを原子的に制限し、正常な省略と保存障害を区別する。 */
   async writeDenied(input: SystemAuditEventProps): Promise<"appended" | "limited" | Error> {
     const record = SystemAuditEventEntity.restore(input)
-    if (record instanceof Error) return record
+
+    if (record instanceof Error) {
+      return record
+    }
+
     if (
       record.outcome !== "denied" ||
       record.actorAccountId === null ||
       record.targetType === "auth"
-    )
+    ) {
       return new Error("limited audit append requires an account-scoped access denial")
+    }
+
     try {
       const database = this.c.env.DB
+
       const insert = toD1Statement(
         database,
         sql`INSERT INTO system_audit_events
@@ -76,13 +89,18 @@ export class SystemAuditEventRepository {
             AND occurred_at >= ${record.occurredAtEpochMilliseconds - DENIED_AUDIT_WINDOW_MILLISECONDS}
         ) < ${DENIED_AUDIT_LIMIT_PER_WINDOW}`,
       )
+
       const results = await database.batch([
         insert,
         new SystemAuditAppendInvariantAdapter(this.c).build(record, true),
       ])
-      if (results.length !== 2 || results.some((result) => !result.success))
+
+      if (results.length !== 2 || results.some((result) => !result.success)) {
         return new Error("audit append did not succeed")
+      }
+
       const changes = results[0]?.meta.changes
+
       return changes === 1
         ? "appended"
         : changes === 0

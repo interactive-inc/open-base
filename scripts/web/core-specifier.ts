@@ -14,7 +14,9 @@ export function isCorePackageSpecifier(specifier: string): boolean {
  * package.json の exports と同じく、`lib` と `database` 以外の先頭はcontextの分類とみなす。
  */
 export function toCoreSourceSpecifier(specifier: string): string {
-  if (!isCorePackageSpecifier(specifier)) return specifier
+  if (!isCorePackageSpecifier(specifier)) {
+    return specifier
+  }
 
   const path = specifier.slice(CORE_PACKAGE.length)
 

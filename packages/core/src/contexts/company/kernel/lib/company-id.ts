@@ -27,7 +27,9 @@ function sha256(bytes: Uint8Array): Uint8Array {
   ])
   const words = new Uint32Array(64)
   for (let offset = 0; offset < padded.length; offset += 64) {
-    for (let index = 0; index < 16; index++) words[index] = view.getUint32(offset + index * 4)
+    for (let index = 0; index < 16; index++) {
+      words[index] = view.getUint32(offset + index * 4)
+    }
     for (let index = 16; index < 64; index++) {
       const a = words[index - 15]!
       const b = words[index - 2]!
@@ -71,7 +73,9 @@ function sha256(bytes: Uint8Array): Uint8Array {
   }
   const digest = new Uint8Array(32)
   const out = new DataView(digest.buffer)
-  for (let index = 0; index < 8; index++) out.setUint32(index * 4, hash[index]!)
+  for (let index = 0; index < 8; index++) {
+    out.setUint32(index * 4, hash[index]!)
+  }
   return digest
 }
 

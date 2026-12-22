@@ -40,10 +40,15 @@ export class PrivacyNoticeEntity {
     today: string,
   ): PrivacyNoticeEntity | ApplicationError {
     const next = new PrivacyNoticeValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("privacy_notice_revision_conflict")
-    if (next.published_on !== null && next.published_on > today)
+    }
+
+    if (next.published_on !== null && next.published_on > today) {
       return new ConflictError("privacy_notice_published_in_future")
+    }
+
     return new PrivacyNoticeEntity({
       id: next.id,
       baseRevision: next.expected_revision,

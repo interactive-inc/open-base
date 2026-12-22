@@ -139,8 +139,10 @@ export class WorkforceScheduleEntity {
 
   private constructor(props: Props) {
     this.employee = props.employee
+
     this.baselineState =
       props.baselineState === undefined ? undefined : freezeRecord(props.baselineState)
+
     this.employments = Object.freeze(props.employments.map(freezeRecord))
     this.statuses = Object.freeze(props.statuses.map(freezeRecord))
     this.assignments = Object.freeze(props.assignments.map(freezeRecord))
@@ -153,12 +155,15 @@ export class WorkforceScheduleEntity {
     props: WorkforceScheduleProps,
   ): WorkforceScheduleEntity | WorkforceInvariantViolation {
     const employee = EmployeeSnapshotValue.create(props.employee)
+
     if (employee instanceof Error) {
       return violation("invalid_employee", "employee profile is not canonical")
     }
+
     if (props.accountLink !== null && props.accountLink.employeeId !== employee.id) {
       return violation("account_link_mismatch", "account link belongs to another employee")
     }
+
     if (
       props.baselineState !== undefined &&
       (!CalendarDateValue.isValid(props.baselineState.asOf) ||
@@ -173,24 +178,30 @@ export class WorkforceScheduleEntity {
       ...props.assignments,
       ...props.responsibilities,
     ]
+
     const periodIds = new Set<string>()
+
     for (const period of periods) {
       if (!isCanonicalPeriod(period)) {
         return violation("invalid_period", "period version is not canonical")
       }
+
       if (period.employeeId !== employee.id) {
         return violation("employee_mismatch", "period belongs to another employee")
       }
+
       if (periodIds.has(period.periodId)) {
         return violation(
           "duplicate_period",
           "schedule contains more than one latest period version",
         )
       }
+
       periodIds.add(period.periodId)
     }
 
     const employments = props.employments.filter((period) => !period.isVoid)
+
     if (HalfOpenPeriod.haveOverlap(employments)) {
       return violation("employment_overlap", "employment periods overlap")
     }
@@ -202,19 +213,24 @@ export class WorkforceScheduleEntity {
       )
 
     const statuses = props.statuses.filter((period) => !period.isVoid)
+
     for (const status of statuses) {
       if (!employmentStatuses.includes(status.status)) {
         return violation("invalid_period", "employment status is not canonical")
       }
+
       const employment = findEmployment(status.employmentId)
+
       if (employment === undefined || !new HalfOpenPeriod(employment).contains(status)) {
         return violation("status_outside_employment", "status is outside its employment")
       }
     }
+
     for (const employment of employments) {
       const employmentStatuses = statuses
         .filter((status) => status.employmentId === employment.employmentId)
         .sort(comparePeriods)
+
       if (
         employmentStatuses.length === 0 ||
         employmentStatuses[0]?.startsOn !== employment.startsOn ||
@@ -222,6 +238,7 @@ export class WorkforceScheduleEntity {
       ) {
         return violation("status_gap_or_overlap", "statuses do not cover the employment")
       }
+
       for (let index = 0; index < employmentStatuses.length - 1; index += 1) {
         if (employmentStatuses[index]?.endsOn !== employmentStatuses[index + 1]?.startsOn) {
           return violation("status_gap_or_overlap", "statuses contain a gap or overlap")
@@ -230,18 +247,23 @@ export class WorkforceScheduleEntity {
     }
 
     const assignments = props.assignments.filter((period) => !period.isVoid)
+
     for (const assignment of assignments) {
       if (!orgAssignmentTypes.includes(assignment.assignmentType)) {
         return violation("invalid_period", "assignment type is not canonical")
       }
+
       const employment = findEmployment(assignment.employmentId)
+
       if (employment === undefined || !new HalfOpenPeriod(employment).contains(assignment)) {
         return violation("assignment_outside_employment", "assignment is outside its employment")
       }
+
       if (assignment.managerEmployeeId === assignment.employeeId) {
         return violation("self_manager", "employee cannot manage itself")
       }
     }
+
     if (
       HalfOpenPeriod.haveOverlap(
         assignments.filter((assignment) => assignment.assignmentType === "PRIMARY"),
@@ -249,6 +271,7 @@ export class WorkforceScheduleEntity {
     ) {
       return violation("primary_assignment_overlap", "primary assignments overlap")
     }
+
     for (const assignment of assignments) {
       if (
         assignments.some(
@@ -264,17 +287,21 @@ export class WorkforceScheduleEntity {
     }
 
     const responsibilities = props.responsibilities.filter((period) => !period.isVoid)
+
     for (const responsibility of responsibilities) {
       if (!isValidOrgResponsibilityType(responsibility.responsibilityType)) {
         return violation("invalid_responsibility", "responsibility type is not canonical")
       }
+
       const employment = findEmployment(responsibility.employmentId)
+
       if (employment === undefined || !new HalfOpenPeriod(employment).contains(responsibility)) {
         return violation(
           "responsibility_outside_employment",
           "responsibility holder is not employed for the full period",
         )
       }
+
       if (
         !new HalfOpenPeriod(responsibility).isCoveredBy(
           assignments.filter(
@@ -290,6 +317,7 @@ export class WorkforceScheduleEntity {
           "responsibility holder is not assigned to the organization unit",
         )
       }
+
       if (
         responsibilities.some(
           (candidate) =>
@@ -356,19 +384,23 @@ export class WorkforceScheduleEntity {
 
   resolveStateAt(asOf: CalendarDate): WorkforceStateValue | WorkforceStateResolutionError {
     const employments = this.employments.filter((period) => !period.isVoid)
+
     const currentEmployments = employments.filter((period) =>
       new HalfOpenPeriod(period).containsDate(asOf),
     )
+
     if (currentEmployments.length > 1) {
       return new WorkforceStateResolutionError("employment_state_ambiguous")
     }
 
     const employment = currentEmployments[0]
+
     if (employment === undefined) {
       const baselineStatus =
         this.baselineState !== undefined && this.baselineState.asOf <= asOf
           ? this.baselineState.status
           : null
+
       const state = WorkforceStateValue.restore({
         employeeId: this.employee.id,
         asOf,
@@ -380,6 +412,7 @@ export class WorkforceScheduleEntity {
         concurrentAssignments: [],
         responsibilities: [],
       })
+
       return state instanceof WorkforceStateValue
         ? state
         : new WorkforceStateResolutionError("status_state_ambiguous")
@@ -391,9 +424,11 @@ export class WorkforceScheduleEntity {
         period.employmentId === employment.employmentId &&
         new HalfOpenPeriod(period).containsDate(asOf),
     )
+
     if (statuses.length === 0) {
       return new WorkforceStateResolutionError("status_state_missing")
     }
+
     if (statuses.length > 1) {
       return new WorkforceStateResolutionError("status_state_ambiguous")
     }
@@ -406,9 +441,11 @@ export class WorkforceScheduleEntity {
           new HalfOpenPeriod(period).containsDate(asOf),
       )
       .sort(comparePeriods)
+
     const primaryAssignments = assignments.filter(
       (assignment) => assignment.assignmentType === "PRIMARY",
     )
+
     if (primaryAssignments.length > 1) {
       return new WorkforceStateResolutionError("primary_assignment_state_ambiguous")
     }
@@ -431,6 +468,7 @@ export class WorkforceScheduleEntity {
         )
         .sort(comparePeriods),
     })
+
     return state instanceof WorkforceStateValue
       ? state
       : new WorkforceStateResolutionError("status_state_ambiguous")

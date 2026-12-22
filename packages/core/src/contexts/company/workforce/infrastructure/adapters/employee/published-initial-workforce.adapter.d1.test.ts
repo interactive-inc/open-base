@@ -72,7 +72,9 @@ async function published() {
     businessDate: "2026-08-01",
     lifecycleRevision: 0,
   })
-  if (workforce instanceof Error) throw workforce
+  if (workforce instanceof Error) {
+    throw workforce
+  }
   await database.batch([
     ...workforce.identityStatements,
     toD1Statement(

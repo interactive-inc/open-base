@@ -138,8 +138,9 @@ test("同じ人物、組織、部署の期間は重ねず、兼任は認め、�
   })
   const first = affiliationOf(person.id, organization.id)
   const key = crypto.randomUUID()
-  for (let i = 0; i < 2; i++)
+  for (let i = 0; i < 2; i++) {
     expect(await (await call(root, first, key)).json()).toEqual({ id: first.id, revision: 1 })
+  }
   expect(await status(root, { ...first, title: "Director" }, key)).toBe(409)
   const overlapping = affiliationOf(person.id, organization.id, { starts_on: "2026-06-01" })
   expect(await failure(root, overlapping)).toMatchObject({

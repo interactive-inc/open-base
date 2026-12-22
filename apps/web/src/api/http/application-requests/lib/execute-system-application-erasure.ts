@@ -25,17 +25,20 @@ export async function executeSystemApplicationErasure(
   | ApplicationError
 > {
   const authentication = c.var.bearerReadAuthentication
-  if (authentication === undefined)
+  if (authentication === undefined) {
     return new ForbiddenError("personal data erasure requires a person", "forbidden")
+  }
   const proposal = await systemProposalQuery(c).findByNumber(number)
-  if (proposal instanceof Error)
+  if (proposal instanceof Error) {
     return new UnexpectedError("failed to find erasure request", { cause: proposal })
+  }
   if (
     proposal === null ||
     proposal.completionOperationKey !==
       AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY
-  )
+  ) {
     return new NotFoundError("erasure request not found", "application_not_found")
+  }
   const erasure = new ExecuteAttachmentErasureAdapter(c)
   const executed = await erasure.execute({
     authentication,
@@ -43,6 +46,8 @@ export async function executeSystemApplicationErasure(
     executionGuards: [],
     at: executedAt,
   })
-  if (executed instanceof AttachmentErasureError) return toErasureApplicationError(executed)
+  if (executed instanceof AttachmentErasureError) {
+    return toErasureApplicationError(executed)
+  }
   return { kind: executed.kind, attachmentIds: executed.attachmentIds }
 }

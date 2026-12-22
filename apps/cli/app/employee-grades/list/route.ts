@@ -33,9 +33,12 @@ export default factory.createHandlers(
   ),
   async (context) => {
     const input = context.req.valid("json")
-    if (input.help) return context.text(help)
-    if (input["organization-id"] === undefined || input["employee-id"] === undefined)
+    if (input.help) {
+      return context.text(help)
+    }
+    if (input["organization-id"] === undefined || input["employee-id"] === undefined) {
       throw new UsageError("--organization-id と --employee-id が必要です")
+    }
     const client = await createClient()
     const response = await client.company["organization-snapshots"].$get({
       header: { "x-company-organization-id": input["organization-id"] },

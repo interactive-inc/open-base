@@ -99,7 +99,9 @@ test("回収は割り当てた内容を変えずに日と担当者を残し、�
   expect((await call(assignments, { ...revoke, employee_id: second })).status).toBe(409)
   expect((await call(assignments, { ...revoke, revoked_on: "2019-12-31" })).status).toBe(400)
   const key = crypto.randomUUID()
-  for (let i = 0; i < 2; i++) expect((await call(assignments, revoke, key)).status).toBe(200)
+  for (let i = 0; i < 2; i++) {
+    expect((await call(assignments, revoke, key)).status).toBe(200)
+  }
   expect((await call(assignments, { ...revoke, reason: "Other" }, key)).status).toBe(409)
   expect((await call(assignments, { ...revoke, expected_revision: 2 })).status).toBe(400)
 
@@ -244,8 +246,9 @@ test("参照と変更の権限を分け、版の更新と、割当が指す契�
     "UPDATE license_revisions SET recorded_at = 'x'",
     "DELETE FROM license_revisions",
     "UPDATE license_assignment_revisions SET recorded_at = 'x'",
-  ])
+  ]) {
     await expect(db.prepare(statement).run()).rejects.toThrow()
+  }
   const row = await db
     .prepare("SELECT actor_account_id, snapshot_json FROM license_assignment_revisions LIMIT 1")
     .first<{ actor_account_id: string; snapshot_json: string }>()
@@ -316,8 +319,9 @@ test("契約と割当は理由を省いて記録でき、割当を消すと席�
   const rows: { data: Assigned[] } = await (
     await call(`${assignments}?license_id=${license.id}`)
   ).json()
-  for (const row of rows.data)
+  for (const row of rows.data) {
     expect((await remove(`${assignments}/${row.id}`, row.revision)).status).toBe(200)
+  }
   // 割当を消すと席が空く。
   const { reason: _againReason, ...again } = seat(license.id, second!)
   expect((await call(assignments, again)).status).toBe(200)

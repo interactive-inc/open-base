@@ -72,7 +72,9 @@ export default factory.createHandlers(
     const names = Object.keys(flags)
     const only = (...allowed: string[]) => names.every((name) => allowed.includes(name))
     const print = (value: unknown) => c.text(JSON.stringify(value, null, 2))
-    if (showHelp || operation === undefined) return c.text(help)
+    if (showHelp || operation === undefined) {
+      return c.text(help)
+    }
     const { request, ...query } = flags
     const root = "/compliance/privacy-requests"
     const path = (resource: string) => `${root}/${encodeURIComponent(request ?? "")}/${resource}`
@@ -91,29 +93,46 @@ export default factory.createHandlers(
       operation === "list" &&
       reads &&
       only(...page, "person_id", "employee_id", "kind", "status")
-    )
+    ) {
       return print(await api(root, { query }))
-    if (operation === "save" && writes && names.length === 0) return write(root)
-    if (operation === "verifications" && reads && scoped("offset", "limit"))
+    }
+    if (operation === "save" && writes && names.length === 0) {
+      return write(root)
+    }
+    if (operation === "verifications" && reads && scoped("offset", "limit")) {
       return print(await api(path("verifications"), { query }))
-    if (operation === "verify" && writes && scoped()) return write(path("verifications"))
-    if (operation === "actions" && reads && scoped("offset", "limit"))
+    }
+    if (operation === "verify" && writes && scoped()) {
+      return write(path("verifications"))
+    }
+    if (operation === "actions" && reads && scoped("offset", "limit")) {
       return print(await api(path("actions"), { query }))
-    if (operation === "record" && writes && scoped()) return write(path("actions"))
-    if (operation === "disclose" && writes && scoped()) return write(path("disclosures"))
-    if (operation === "erase" && writes && scoped()) return write(path("erasures"))
+    }
+    if (operation === "record" && writes && scoped()) {
+      return write(path("actions"))
+    }
+    if (operation === "disclose" && writes && scoped()) {
+      return write(path("disclosures"))
+    }
+    if (operation === "erase" && writes && scoped()) {
+      return write(path("erasures"))
+    }
     if (
       operation === "provisions" &&
       reads &&
       only(...page, "person_id", "employee_id", "organization_id", "direction")
-    )
+    ) {
       return print(await api("/compliance/privacy-provisions", { query }))
-    if (operation === "provide" && writes && names.length === 0)
+    }
+    if (operation === "provide" && writes && names.length === 0) {
       return write("/compliance/privacy-provisions")
-    if (operation === "notices" && reads && only(...page, "search"))
+    }
+    if (operation === "notices" && reads && only(...page, "search")) {
       return print(await api("/compliance/privacy-notices", { query }))
-    if (operation === "publish" && writes && names.length === 0)
+    }
+    if (operation === "publish" && writes && names.length === 0) {
       return write("/compliance/privacy-notices")
+    }
     throw new UsageError(help)
   },
 )

@@ -11,7 +11,9 @@ const namedIds = new Map<string, string>()
 
 function idOf(name: string): string {
   const known = namedIds.get(name)
-  if (known !== undefined) return known
+  if (known !== undefined) {
+    return known
+  }
   const id = `00000000-0000-4000-8000-${(namedIds.size + 1).toString(16).padStart(12, "0")}`
   namedIds.set(name, id)
   return id
@@ -27,7 +29,9 @@ function requireRole(name: string, permissionKeys: ReadonlyArray<string>): IamRo
     createdAt: NOW,
     updatedAt: NOW,
   })
-  if (role instanceof Error) throw role
+  if (role instanceof Error) {
+    throw role
+  }
   return role
 }
 
@@ -45,7 +49,9 @@ function requireBinding(
     createdAt: NOW,
     revokedAt: null,
   })
-  if (binding instanceof Error) throw binding
+  if (binding instanceof Error) {
+    throw binding
+  }
   return binding
 }
 
@@ -55,7 +61,9 @@ function requireGraph(
 ): IamGraphPolicy {
   const graph = IamGraphPolicy.create(roles, bindings)
   expect(graph).toBeInstanceOf(IamGraphPolicy)
-  if (graph instanceof Error) throw graph
+  if (graph instanceof Error) {
+    throw graph
+  }
   return graph
 }
 

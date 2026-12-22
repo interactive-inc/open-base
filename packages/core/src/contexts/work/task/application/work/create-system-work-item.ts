@@ -48,36 +48,62 @@ export class CreateSystemWorkItem {
 
   async execute(props: Props) {
     const proof = this.deps.authorization
-    if (proof.permission !== "system:work:create" || proof.actor.kind !== "human")
+
+    if (proof.permission !== "system:work:create" || proof.actor.kind !== "human") {
       return new SystemWorkItemError("forbidden")
+    }
+
     const existing = await this.deps.systemWorkItemRepository.findCommand(
       this.deps.authorization,
       props.commandId,
     )
-    if (existing instanceof Error) return existing
-    if (existing !== null)
+
+    if (existing instanceof Error) {
+      return existing
+    }
+
+    if (existing !== null) {
       return (await existing.matches(props, proof.actor))
         ? { workItem: existing, replayed: true }
         : new SystemWorkItemError("conflict")
+    }
+
     const before = await this.deps.systemWorkItemRepository.findCurrent(
       this.deps.authorization,
       props.id,
     )
-    if (before instanceof Error) return before
-    if (before !== null) return new SystemWorkItemError("conflict")
+
+    if (before instanceof Error) {
+      return before
+    }
+
+    if (before !== null) {
+      return new SystemWorkItemError("conflict")
+    }
+
     if (props.previousRevisionId !== null) {
       const previous = await this.deps.systemWorkItemRepository.findCommand(
         this.deps.authorization,
         props.previousRevisionId,
       )
-      if (previous instanceof Error) return previous
-      if (previous === null || (previous.state !== "completed" && previous.state !== "cancelled"))
+
+      if (previous instanceof Error) {
+        return previous
+      }
+
+      if (previous === null || (previous.state !== "completed" && previous.state !== "cancelled")) {
         return new SystemWorkItemError("conflict")
+      }
     }
+
     const recipient = await this.deps.systemWorkAuthorizationAdapter.recipient(
       props.assigneeAccountId,
     )
-    if (recipient instanceof Error) return recipient
+
+    if (recipient instanceof Error) {
+      return recipient
+    }
+
     const workItem = await SystemWorkItemEntity.create({
       auditEventId: this.c.var.uuid(),
       command: props,
@@ -87,19 +113,34 @@ export class CreateSystemWorkItem {
       recipient,
       recovery: proof.isAdmin,
     })
-    if (workItem instanceof Error) return workItem
+
+    if (workItem instanceof Error) {
+      return workItem
+    }
+
     const saved = await this.deps.systemWorkItemRepository.append(
       this.deps.authorization,
       workItem,
       before,
     )
-    if (saved === undefined) return { workItem, replayed: false }
-    if (saved.kind !== "conflict") return saved
+
+    if (saved === undefined) {
+      return { workItem, replayed: false }
+    }
+
+    if (saved.kind !== "conflict") {
+      return saved
+    }
+
     const raced = await this.deps.systemWorkItemRepository.findCommand(
       this.deps.authorization,
       props.commandId,
     )
-    if (raced instanceof Error) return raced
+
+    if (raced instanceof Error) {
+      return raced
+    }
+
     return raced !== null && (await raced.matches(props, proof.actor))
       ? { workItem: raced, replayed: true }
       : saved

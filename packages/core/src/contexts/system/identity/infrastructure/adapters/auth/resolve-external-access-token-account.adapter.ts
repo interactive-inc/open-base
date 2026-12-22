@@ -66,12 +66,18 @@ function readAcceptance(env: Bindings, purpose: ExternalAccessTokenPurpose): Acc
   const issuer = configured(env.IDENTITY_ACCESS_TOKEN_ISSUER ?? env.IDENTITY_ISSUER)
   const apiAudience = configured(env.IDENTITY_ACCESS_TOKEN_AUDIENCE)
   const serviceBindingAudience = configured(env.SERVICE_BINDING_ACCESS_TOKEN_AUDIENCE)
-  if (issuer === null) return null
+  if (issuer === null) {
+    return null
+  }
   // 二つの入口が同じaudを共有すると、片方向けのtokenがもう片方でも通る。設定誤りとして両方で拒否する。
-  if (apiAudience !== null && apiAudience === serviceBindingAudience) return null
+  if (apiAudience !== null && apiAudience === serviceBindingAudience) {
+    return null
+  }
 
   if (purpose === "api") {
-    if (apiAudience === null) return null
+    if (apiAudience === null) {
+      return null
+    }
     return {
       issuer,
       audience: apiAudience,
@@ -132,16 +138,25 @@ export class ResolveExternalAccessTokenAccountAdapter {
     },
   ): Promise<ExternalAccessTokenAccountResolution> {
     const props = { ...input, env: options.env }
-    if (!hasExternalAccessTokenHeader(props.token)) return { kind: "not_external" }
+
+    if (!hasExternalAccessTokenHeader(props.token)) {
+      return { kind: "not_external" }
+    }
 
     const acceptance = readAcceptance(props.env, options.purpose)
-    if (acceptance === null) return { kind: "rejected" }
+
+    if (acceptance === null) {
+      return { kind: "rejected" }
+    }
 
     const verificationKey = await new ExternalAccessTokenVerificationKeyAdapter(this.c).resolve({
       issuer: acceptance.issuer,
       jwks: props.env.IDENTITY_JWKS,
     })
-    if (verificationKey instanceof Error) return { kind: "unavailable" }
+
+    if (verificationKey instanceof Error) {
+      return { kind: "unavailable" }
+    }
 
     try {
       const verified = await jwtVerify(props.token, verificationKey, {
@@ -153,16 +168,30 @@ export class ResolveExternalAccessTokenAccountAdapter {
         currentDate: props.now,
         clockTolerance: 5,
       })
-      if (!hasAcceptableAudience(verified.payload, acceptance)) return { kind: "rejected" }
+
+      if (!hasAcceptableAudience(verified.payload, acceptance)) {
+        return { kind: "rejected" }
+      }
+
       if (acceptance.rejectsActor && verified.payload.act !== undefined) {
         return { kind: "rejected" }
       }
+
       const claims = acceptance.claimsSchema.safeParse(verified.payload)
-      if (!claims.success || claims.data.exp <= claims.data.iat) return { kind: "rejected" }
+
+      if (!claims.success || claims.data.exp <= claims.data.iat) {
+        return { kind: "rejected" }
+      }
 
       const login = await new SystemIdentityLoginAdapter(this.c).find("oidc", claims.data.sub)
-      if (login instanceof Error) return { kind: "unavailable" }
-      if (login === null || login.account.status !== "active") return { kind: "rejected" }
+
+      if (login instanceof Error) {
+        return { kind: "unavailable" }
+      }
+
+      if (login === null || login.account.status !== "active") {
+        return { kind: "rejected" }
+      }
 
       return {
         kind: "accepted",
@@ -176,6 +205,7 @@ export class ResolveExternalAccessTokenAccountAdapter {
       if (acceptance.reportsKeyFetchFailure && isKeyFetchFailure(caught)) {
         return { kind: "unavailable" }
       }
+
       return { kind: "rejected" }
     }
   }

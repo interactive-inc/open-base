@@ -51,8 +51,10 @@ export class RecordPrivacyDisclosure {
     const loaded = await this.deps.actionsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const existing = loaded.existing
+
     if (replay) {
       const action = replay.snapshot.action
+
       return replay.snapshot.request_id === props.request_id &&
         action.kind === "disclosure" &&
         sameJson(
@@ -67,9 +69,17 @@ export class RecordPrivacyDisclosure {
           }
         : new ConflictError("idempotency_key_reused")
     }
-    if (existing) return new ConflictError("privacy_action_exists")
+
+    if (existing) {
+      return new ConflictError("privacy_action_exists")
+    }
+
     const state = await this.deps.requestsRepository.readState(props.request_id)
-    if (!state) return new NotFoundError("privacy_request_not_found")
+
+    if (!state) {
+      return new NotFoundError("privacy_request_not_found")
+    }
+
     const context = {
       kind: state.request.kind,
       status: state.request.status,
@@ -78,18 +88,30 @@ export class RecordPrivacyDisclosure {
         state.request.agent !== null,
       ),
     }
+
     const failure = privacyActionService.checkPrivacyAction(context, {
       kind: "disclosure",
       sources: props.sources,
     })
-    if (failure) return failure
+
+    if (failure) {
+      return failure
+    }
+
     const exports: PrivacyExport[] = []
+
     for (const source of props.sources) {
       const exported = await this.deps.exportSource(source, state.request.requester)
-      if (exported instanceof ApplicationError) return exported
+
+      if (exported instanceof ApplicationError) {
+        return exported
+      }
+
       exports.push(exported)
     }
+
     const references = exports.map((item) => item.reference)
+
     const action = PrivacyActionEntity.record(
       {
         id: props.id,
@@ -99,11 +121,19 @@ export class RecordPrivacyDisclosure {
       },
       context,
     )
-    if (action instanceof ApplicationError) return action
+
+    if (action instanceof ApplicationError) {
+      return action
+    }
+
     const saved = await this.deps.actionsRepository.save(action, props.key, [
       this.deps.requestsRepository.requireRevision(props.request_id, state.revision),
     ])
-    if (saved instanceof ApplicationError) return saved
+
+    if (saved instanceof ApplicationError) {
+      return saved
+    }
+
     return {
       ...saved,
       references,

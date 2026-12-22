@@ -13,6 +13,7 @@ export class PasswordResetEmailAdapter {
   static build(props: BuildProps): PasswordResetEmailContent {
     const link = `${props.origin}/reset-password?token=${props.token}`
     const subject = `【${props.senderName}】パスワード再設定のご案内`
+
     const text = `パスワード再設定のリクエストを受け付けました。
 
 以下のリンクから新しいパスワードを設定してください。
@@ -20,6 +21,7 @@ export class PasswordResetEmailAdapter {
 ${link}
 
 このリンクは一定期間で有効期限が切れます。心当たりがない場合はこのメールを破棄してください。`
+
     const html = `<p>パスワード再設定のリクエストを受け付けました。</p>
 <p>以下のリンクから新しいパスワードを設定してください。</p>
 <p><a href="${link}">${link}</a></p>
@@ -30,6 +32,7 @@ ${link}
 
   async send(options: OperationOptions, props: SendProps): Promise<"sent" | "skipped" | Error> {
     const senderName = options.env.EMAIL_SENDER_NAME ?? ""
+
     const content = PasswordResetEmailAdapter.build({
       ...props,
       senderName,
@@ -37,6 +40,7 @@ ${link}
 
     if (options.env.INVITE_EMAIL_SEND_ENABLED !== "true") {
       console.log(`[password-reset-email] skipped (local dev).`)
+
       return "skipped"
     }
 
@@ -52,6 +56,7 @@ ${link}
         text: content.text,
         html: content.html,
       })
+
       return "sent"
     } catch (cause) {
       return cause instanceof Error ? cause : new Error("password_reset_email_send_failed")

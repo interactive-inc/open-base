@@ -34,14 +34,18 @@ function secureOrigin(value: string): URL | Error {
 
 async function discoverRemoteKey(issuer: URL): Promise<JWTVerifyGetKey | Error> {
   const cached = remoteKeys.get(issuer.origin)
-  if (cached !== undefined) return cached
+  if (cached !== undefined) {
+    return cached
+  }
 
   try {
     const response = await fetch(new URL("/.well-known/openid-configuration", issuer.origin), {
       headers: { accept: "application/json" },
       signal: AbortSignal.timeout(5_000),
     })
-    if (!response.ok) return new Error("external identity discovery failed")
+    if (!response.ok) {
+      return new Error("external identity discovery failed")
+    }
 
     const metadata = discoverySchema.safeParse(await response.json())
     if (!metadata.success || metadata.data.issuer !== issuer.origin) {
@@ -74,7 +78,10 @@ export class ExternalAccessTokenVerificationKeyAdapter {
   async resolve(options: OperationOptions): Promise<JWTVerifyGetKey | Error> {
     const props = options
     const issuer = secureOrigin(props.issuer)
-    if (issuer instanceof Error) return issuer
+
+    if (issuer instanceof Error) {
+      return issuer
+    }
 
     if (props.jwks !== undefined) {
       return new SystemIdentityVerificationKeyAdapter(this.c).resolve({

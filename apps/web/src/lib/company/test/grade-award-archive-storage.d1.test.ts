@@ -39,13 +39,14 @@ test("保全記録の所属・参照先と不変性をDBで強制し、元台帳
     "DELETE FROM company_grade_award_archives",
     "DELETE FROM company_employees",
     "DELETE FROM system_accounts",
-  ])
+  ]) {
     expect(
       await db
         .prepare(sql)
         .run()
         .catch((cause: unknown) => cause),
     ).toBeInstanceOf(Error)
+  }
   expect(
     await insert()
       .run()

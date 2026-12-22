@@ -15,17 +15,24 @@ import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/
 // @authorization permission - company:read capabilityで組織所属者を読む
 export const GET = companyFactory.createHandlers(
   zValidator("param", z.object({ code: z.string().trim().min(1).max(64) }), (validation) => {
-    if (!validation.success) throw new CompanyQueryInvalidError(validation.error)
+    if (!validation.success) {
+      throw new CompanyQueryInvalidError(validation.error)
+    }
   }),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
+    if (actor === undefined) {
+      throw new CompanyAuthenticationRequiredError()
+    }
     if (
       !actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
       !actor.hasCapability("company:read")
-    )
+    ) {
       throw new CompanyReadForbiddenError()
-    if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+    }
+    if (context.env.DB === undefined) {
+      throw new CompanyDatabaseUnavailableError()
+    }
     const code = context.req.valid("param").code
 
     const currentOrganizationReadModelAdapter = new CurrentOrganizationReadModelAdapter({
@@ -39,7 +46,9 @@ export const GET = companyFactory.createHandlers(
       var: context.var,
     })
     const organization = await currentOrganizationReadModelAdapter.loadCurrentOrganization()
-    if (organization instanceof Error) throw new CompanyReadUnavailableError(organization)
+    if (organization instanceof Error) {
+      throw new CompanyReadUnavailableError(organization)
+    }
     if (!organization.departments.some((unit) => unit.code === code)) {
       throw new CompanyOrganizationUnitNotFoundError()
     }

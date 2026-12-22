@@ -58,8 +58,9 @@ export class PrivacyReferences {
       enabledOptInApps: this.c.env.ENABLED_OPT_IN_APPS,
       disabledDefaultApps: this.c.env.DISABLED_DEFAULT_APPS,
     })
-    if (disabled.includes(feature) || ![`${feature}:read`, ...permissions].every(this.has))
+    if (disabled.includes(feature) || ![`${feature}:read`, ...permissions].every(this.has)) {
       throw new HTTPException(403, { message: `${feature}_reference_forbidden` })
+    }
   }
 
   /** 今日の名簿に従業員がいるか。在籍の状態は問わない。 */
@@ -70,7 +71,9 @@ export class PrivacyReferences {
   private readonly knownPerson = async (personId: string) => {
     this.reference("person")
     const isKnownPerson = new IsKnownPerson(withRevisionAccess(this.c, this.actor))
-    if (!(await isKnownPerson.execute({ id: personId }))) return null
+    if (!(await isKnownPerson.execute({ id: personId }))) {
+      return null
+    }
     const requireKnownPerson = new RequireKnownPerson(this.c)
     return [requireKnownPerson.execute({ id: personId })]
   }
@@ -78,12 +81,14 @@ export class PrivacyReferences {
   readonly checkRequester = async (
     requester: PrivacyRequester,
   ): Promise<readonly D1PreparedStatement[] | ApplicationError> => {
-    if (requester.type === "person")
+    if (requester.type === "person") {
       return (await this.knownPerson(requester.person_id)) ?? new NotFoundError("person_not_found")
-    if (requester.type === "employee")
+    }
+    if (requester.type === "employee") {
       return (await this.isKnownEmployee(requester.employee_id))
         ? []
         : new NotFoundError("employee_not_found")
+    }
     return []
   }
   readonly authorize = async (number: number, author: string, submittedAt: string) => {
@@ -105,8 +110,11 @@ export class PrivacyReferences {
       case "person": {
         this.reference("person")
         const hasPersonRevision = new HasPersonRevision(withRevisionAccess(this.c, this.actor))
-        if (!(await hasPersonRevision.execute({ id: target.person_id, revision: target.revision })))
+        if (
+          !(await hasPersonRevision.execute({ id: target.person_id, revision: target.revision }))
+        ) {
           return new NotFoundError("person_revision_not_found")
+        }
         const requirePersonRevision = new RequirePersonRevision(this.c)
         return [requirePersonRevision.execute({ id: target.person_id, revision: target.revision })]
       }
@@ -118,7 +126,9 @@ export class PrivacyReferences {
           ids: [target.employee_id],
           includeEnded: true,
         })
-        if (!found.ok) throw new HTTPException(503, { message: "employee_directory_unavailable" })
+        if (!found.ok) {
+          throw new HTTPException(503, { message: "employee_directory_unavailable" })
+        }
         // 会社の版は追記だけで、記録された版より前の版はすべて残っている。
         return found.resources.some(
           (resource) => resource.id === target.employee_id && resource.revision >= target.revision,
@@ -131,8 +141,9 @@ export class PrivacyReferences {
         const context = withRevisionAccess(this.c, this.actor)
         const inquiryRepository = new InquiryRepository(context)
         const state = await inquiryRepository.readState(target.inquiry_id)
-        if (!isInquiryVisibleService.isInquiryVisible(state, this.has("inquiry:escalated:read")))
+        if (!isInquiryVisibleService.isInquiryVisible(state, this.has("inquiry:escalated:read"))) {
           return new NotFoundError("inquiry_correction_not_found")
+        }
         const entriesRepository = new InquiryEntryRepository(context)
         const entry = await entriesRepository.readCorrected(target.entry_id)
         const corrected = entry.corrected
@@ -166,29 +177,38 @@ export class PrivacyReferences {
   ): Promise<PrivacyExport | ApplicationError> => {
     if (source === "provision") {
       const provisions = new PrivacyProvisionRepository(withRevisionAccess(this.c, this.actor))
-      if (requester.type === "unknown") return new ConflictError("privacy_requester_not_linked")
-      if (!this.has("privacy:provision:read"))
+      if (requester.type === "unknown") {
+        return new ConflictError("privacy_requester_not_linked")
+      }
+      if (!this.has("privacy:provision:read")) {
         throw new HTTPException(403, { message: "privacy_provision_reference_forbidden" })
+      }
       const references = await provisions.referencesOf(requester)
-      if (references.length > privacyFieldsRules.MAX_PRIVACY_DISCLOSURE_RECORDS)
+      if (references.length > privacyFieldsRules.MAX_PRIVACY_DISCLOSURE_RECORDS) {
         return new ConflictError("privacy_disclosure_too_large")
+      }
       return {
         reference: { source, records: references, withheld: 0 },
         exported: await provisions.export(references),
       }
     }
-    if (requester.type !== "person") return new ConflictError("privacy_requester_not_linked")
+    if (requester.type !== "person") {
+      return new ConflictError("privacy_requester_not_linked")
+    }
     if (source === "shareholder") {
       const ids = await this.linkedShareholders(requester.person_id)
-      if (ids.length > privacyFieldsRules.MAX_PRIVACY_DISCLOSURE_RECORDS)
+      if (ids.length > privacyFieldsRules.MAX_PRIVACY_DISCLOSURE_RECORDS) {
         return new ConflictError("privacy_disclosure_too_large")
+      }
       const context = withRevisionAccess(this.c, this.actor)
       const readShareholder = new ReadShareholder(context)
       const entries = []
       for (const id of ids) {
         const entry = await readShareholder.execute({ id, personal: true })
         // 結び付けを読んだ後に記載が消えることは無い。読めなければ書き出さずに止める。
-        if (!entry) throw new HTTPException(503, { message: "shareholder_register_unavailable" })
+        if (!entry) {
+          throw new HTTPException(503, { message: "shareholder_register_unavailable" })
+        }
         entries.push(entry)
       }
       return {
@@ -220,8 +240,9 @@ export class PrivacyReferences {
       )
       withheld = page.withheld_escalated
       inquiries.push(...page.inquiries)
-      if (inquiries.length > privacyFieldsRules.MAX_PRIVACY_DISCLOSURE_RECORDS)
+      if (inquiries.length > privacyFieldsRules.MAX_PRIVACY_DISCLOSURE_RECORDS) {
         return new ConflictError("privacy_disclosure_too_large")
+      }
       offset = page.next_offset
     }
     return {
@@ -245,10 +266,13 @@ export class PrivacyReferences {
     if (target.type === "shareholder") {
       // 会社法121条と125条で、株主名簿は株主の氏名と住所を記載して本店に備え置く。記載は消さず、名簿の側の訂正と
       // 結び付けを外す版で扱う。
-      if (requester.type !== "person") return new NotFoundError("shareholder_link_not_found")
-      const ids = await this.linkedShareholders(requester.person_id)
-      if (!ids.includes(target.shareholder_id))
+      if (requester.type !== "person") {
         return new NotFoundError("shareholder_link_not_found")
+      }
+      const ids = await this.linkedShareholders(requester.person_id)
+      if (!ids.includes(target.shareholder_id)) {
+        return new NotFoundError("shareholder_link_not_found")
+      }
       return {
         type: "blocked",
         reason_kind: "statutory_retention",
@@ -273,8 +297,9 @@ export class PrivacyReferences {
         basis: target.basis,
         key: actionId,
       })
-      if (!(result instanceof ApplicationError))
+      if (!(result instanceof ApplicationError)) {
         return { type: "erased", revision: result.revision }
+      }
       switch (result.code) {
         case "inquiry_erased":
           return { type: "nothing_to_erase", detail: "already_erased" }
@@ -289,18 +314,25 @@ export class PrivacyReferences {
       }
     }
     const session = this.c.var.session
-    if (session === null) throw new HTTPException(403, { message: "human_session_required" })
+    if (session === null) {
+      throw new HTTPException(403, { message: "human_session_required" })
+    }
     const directory = new OpenCompanyEmployeeDirectory(this.c)
     const employee = await directory.findById(restoreWorkforceId("employee", target.employee_id))
-    if (employee instanceof Error)
+    if (employee instanceof Error) {
       throw new HTTPException(503, { message: "employee_directory_unavailable" })
-    if (employee === null) return new NotFoundError("employee_not_found")
+    }
+    if (employee === null) {
+      return new NotFoundError("employee_not_found")
+    }
     const accountIds = await resolveSystemAccountIdsForEmployees(this.c, [employee.id])
-    if (accountIds instanceof Error)
+    if (accountIds instanceof Error) {
       throw new HTTPException(503, { message: "employee_directory_unavailable" })
+    }
     const accountId = accountIds[0]
-    if (accountId === undefined || accountIds.length !== 1)
+    if (accountId === undefined || accountIds.length !== 1) {
       return new NotFoundError("employee_account_not_found")
+    }
     // 申請の理由には請求の識別子だけを書き、請求者の名前や範囲を写さない。
     const result = await submitSystemAttachmentErasure(this.c, {
       applicantId: session.employeeId,
@@ -311,16 +343,19 @@ export class PrivacyReferences {
       createdAt: this.actor.now,
     })
     if (result instanceof ApplicationError) {
-      if (result.code === "erasure_preserved")
+      if (result.code === "erasure_preserved") {
         return {
           type: "blocked",
           reason_kind: "legal_hold",
           detail: "All attachments are preserved",
         }
-      if (result.code === "erasure_already_erased")
+      }
+      if (result.code === "erasure_already_erased") {
         return { type: "nothing_to_erase", detail: "already_erased" }
-      if (result.code === "erasure_target_not_found")
+      }
+      if (result.code === "erasure_target_not_found") {
         return { type: "nothing_to_erase", detail: "not_found" }
+      }
       throw toHttpException(result)
     }
     const body = JSON.parse(result.proposal.bodyJson) as { preservedAttachmentIds?: unknown }
@@ -341,23 +376,30 @@ export class PrivacyReferences {
     if (counterparty.type === "organization") {
       this.reference("organization")
       const isKnownOrganization = new IsKnownOrganization(withRevisionAccess(this.c, this.actor))
-      if (!(await isKnownOrganization.execute({ id: counterparty.organization_id })))
+      if (!(await isKnownOrganization.execute({ id: counterparty.organization_id }))) {
         return new NotFoundError("organization_not_found")
+      }
       const requireKnownOrganization = new RequireKnownOrganization(this.c)
       statements.push(requireKnownOrganization.execute({ id: counterparty.organization_id }))
     }
     const people = new Set(
       command.subjects.flatMap((subject) => (subject.type === "person" ? [subject.person_id] : [])),
     )
-    if (counterparty.type === "person") people.add(counterparty.person_id)
+    if (counterparty.type === "person") {
+      people.add(counterparty.person_id)
+    }
     for (const personId of people) {
       const known = await this.knownPerson(personId)
-      if (!known) return new NotFoundError("person_not_found")
+      if (!known) {
+        return new NotFoundError("person_not_found")
+      }
       statements.push(...known)
     }
-    for (const subject of command.subjects)
-      if (subject.type === "employee" && !(await this.isKnownEmployee(subject.employee_id)))
+    for (const subject of command.subjects) {
+      if (subject.type === "employee" && !(await this.isKnownEmployee(subject.employee_id))) {
         return new NotFoundError("employee_not_found")
+      }
+    }
     return statements
   }
 }

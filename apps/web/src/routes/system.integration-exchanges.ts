@@ -35,7 +35,9 @@ export const GET = systemFactory.createHandlers(
     }
     const systemIntegrationExchangeRepository = new SystemIntegrationExchangeRepository(context)
     const exchanges = await systemIntegrationExchangeRepository.findMany(connectorId)
-    if (exchanges instanceof Error) throw new SystemIntegrationUnavailableError(exchanges)
+    if (exchanges instanceof Error) {
+      throw new SystemIntegrationUnavailableError(exchanges)
+    }
     return context.json({ exchanges: exchanges.map(systemIntegrationExchangeResponse) }, 200)
   },
 )
@@ -81,7 +83,9 @@ export const POST = systemFactory.createHandlers(
       completedAt: null,
     } as const
     const exchange = IntegrationExchangeEntity.create(input)
-    if (exchange instanceof Error) throw new SystemIntegrationInvalidError(exchange)
+    if (exchange instanceof Error) {
+      throw new SystemIntegrationInvalidError(exchange)
+    }
     const after = StableSystemAuditJsonValue.create(systemIntegrationExchangeResponse(exchange))
     if (after === null || after instanceof Error) {
       throw new SystemIntegrationUnavailableError(after)
@@ -99,7 +103,9 @@ export const POST = systemFactory.createHandlers(
       metadataJson: null,
       occurredAt: now,
     })
-    if (event instanceof Error) throw new SystemIntegrationUnavailableError(event)
+    if (event instanceof Error) {
+      throw new SystemIntegrationUnavailableError(event)
+    }
     const repository = new SystemIntegrationExchangeRepository(context)
     const auditRepository = new SystemAuditEventRepository(context)
     const auditStatements = auditRepository.prepareAppend(event)
@@ -108,9 +114,15 @@ export const POST = systemFactory.createHandlers(
         repository.write(value, expectedExchange, auditStatements),
     })
     const result = await createIntegrationExchange.execute(input)
-    if (result instanceof Error) throw new SystemIntegrationInvalidError(result)
-    if (result.kind === "conflict") throw new SystemIntegrationConflictError()
-    if (result.kind === "unavailable") throw new SystemIntegrationUnavailableError(result.cause)
+    if (result instanceof Error) {
+      throw new SystemIntegrationInvalidError(result)
+    }
+    if (result.kind === "conflict") {
+      throw new SystemIntegrationConflictError()
+    }
+    if (result.kind === "unavailable") {
+      throw new SystemIntegrationUnavailableError(result.cause)
+    }
     return context.json(
       { exchange: systemIntegrationExchangeResponse(result.exchange), replayed: result.replayed },
       result.replayed ? 200 : 201,

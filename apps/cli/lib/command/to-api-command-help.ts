@@ -10,7 +10,9 @@ export function toApiCommandHelp(group: ApiCommandGroup): string {
     lines.push(`      ${command.summary}`)
   }
 
-  if (group.notes !== "") lines.push("", group.notes)
+  if (group.notes !== "") {
+    lines.push("", group.notes)
+  }
 
   return lines.join("\n")
 }

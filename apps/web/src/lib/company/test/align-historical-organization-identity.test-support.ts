@@ -18,7 +18,9 @@ export async function alignHistoricalOrganizationIdentity(database: D1Database):
     .prepare("SELECT 1 AS found FROM company_organizations WHERE id = ?1")
     .bind(LEGACY_ORGANIZATION_ID)
     .first<{ found: number }>()
-  if (legacy === null) return
+  if (legacy === null) {
+    return
+  }
   const replaced = (sql: string) =>
     sql.replaceAll(`'${LEGACY_ORGANIZATION_ID}'`, `'${COMPANY_DEFAULT_ORGANIZATION_ID}'`)
   const objects = async (type: "trigger" | "view") =>
@@ -39,8 +41,12 @@ export async function alignHistoricalOrganizationIdentity(database: D1Database):
   const views = await objects("view")
   // ローカルD1は外部キーを止められないため、作り直しと置換を1つのbatchにまとめ、検査を確定時まで遅らせる。
   const statements: D1PreparedStatement[] = [database.prepare("PRAGMA defer_foreign_keys = ON")]
-  for (const trigger of triggers) statements.push(database.prepare(`DROP TRIGGER ${trigger.name}`))
-  for (const view of views) statements.push(database.prepare(`DROP VIEW ${view.name}`))
+  for (const trigger of triggers) {
+    statements.push(database.prepare(`DROP TRIGGER ${trigger.name}`))
+  }
+  for (const view of views) {
+    statements.push(database.prepare(`DROP VIEW ${view.name}`))
+  }
   // 旧来の組織 ID を埋め込んだ table は、置き換えた定義で作り直して行を戻す。
   const embedded = (
     await database
@@ -81,7 +87,9 @@ export async function alignHistoricalOrganizationIdentity(database: D1Database):
   ).results
   for (const { name } of tables) {
     // role の key の company:root は IAM の業務コードで、組織単位の ID ではない。
-    if (name === "system_iam_roles") continue
+    if (name === "system_iam_roles") {
+      continue
+    }
     for (const column of await columnsOf(name)) {
       statements.push(
         database
@@ -117,18 +125,24 @@ export async function alignHistoricalOrganizationIdentity(database: D1Database):
   }
   // 現行の書込みは legacy_id の列を含めて組織と組織単位を読み書きするため、検査用に空の列だけを足す。
   for (const table of ["company_organizations", "company_organization_units"]) {
-    if (!(await columnsOf(table)).includes("legacy_id"))
+    if (!(await columnsOf(table)).includes("legacy_id")) {
       statements.push(database.prepare(`ALTER TABLE ${table} ADD COLUMN legacy_id TEXT`))
+    }
   }
   // 操作の ID を UUID へ移す前の schema には旧来の鍵の列が無い。現行の書込みが渡すため、空の列だけを足す。
-  if (!(await columnsOf("company_organization_change_operations")).includes("operation_key"))
+  if (!(await columnsOf("company_organization_change_operations")).includes("operation_key")) {
     statements.push(
       database.prepare(
         "ALTER TABLE company_organization_change_operations ADD COLUMN operation_key TEXT",
       ),
     )
-  for (const view of views) statements.push(database.prepare(replaced(view.sql)))
-  for (const trigger of triggers) statements.push(database.prepare(replaced(trigger.sql)))
+  }
+  for (const view of views) {
+    statements.push(database.prepare(replaced(view.sql)))
+  }
+  for (const trigger of triggers) {
+    statements.push(database.prepare(replaced(trigger.sql)))
+  }
   await database.batch(statements)
 }
 

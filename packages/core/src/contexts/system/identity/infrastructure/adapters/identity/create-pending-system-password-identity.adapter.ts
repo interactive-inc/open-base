@@ -43,6 +43,7 @@ export class CreatePendingSystemPasswordIdentityAdapter {
     const challengeId = this.c.var.uuid()
     const now = input.now.getTime()
     const expiresAt = input.expiresAt.getTime()
+
     if (
       !actorAccountId.success ||
       !accountId.success ||
@@ -58,11 +59,15 @@ export class CreatePendingSystemPasswordIdentityAdapter {
 
     try {
       const database = this.c.env.DB
+
       const accountExists = await toD1Statement(
         database,
         sql`SELECT 1 AS found FROM system_accounts WHERE id = ${accountId.data} AND status = 'active'`,
       ).first<number>("found")
-      if (accountExists === null) return "account_not_found"
+
+      if (accountExists === null) {
+        return "account_not_found"
+      }
 
       const afterJson = StableSystemAuditJsonValue.create({
         account_id: accountId.data,
@@ -70,7 +75,11 @@ export class CreatePendingSystemPasswordIdentityAdapter {
         provider: "password",
         state: "pending",
       })
-      if (afterJson instanceof Error) return afterJson
+
+      if (afterJson instanceof Error) {
+        return afterJson
+      }
+
       const identityAudit = createAuditEvent(this.c.var.uuid(), {
         actorAccountId: actorAccountId.data,
         action: SYSTEM_AUDIT_ACTIONS.systemIdentityCreated,
@@ -84,6 +93,7 @@ export class CreatePendingSystemPasswordIdentityAdapter {
         metadataJson: input.metadataJson,
         occurredAt: input.now,
       })
+
       const challengeAudit = createAuditEvent(this.c.var.uuid(), {
         actorAccountId: actorAccountId.data,
         action: SYSTEM_AUDIT_ACTIONS.authPasswordSetupRequested,
@@ -97,15 +107,24 @@ export class CreatePendingSystemPasswordIdentityAdapter {
         metadataJson: input.metadataJson,
         occurredAt: input.now,
       })
-      if (identityAudit instanceof Error) return identityAudit
-      if (challengeAudit instanceof Error) return challengeAudit
+
+      if (identityAudit instanceof Error) {
+        return identityAudit
+      }
+
+      if (challengeAudit instanceof Error) {
+        return challengeAudit
+      }
+
       const auditRepository = new OpenAuditWriter(this.c)
+
       const authorityGuard = new AuthorizeCredentialIssuance(this.c).prepare({
         actorAccountId: actorAccountId.data,
         accountId: accountId.data,
         now: input.now,
         allowSelf: true,
       })
+
       const statements = [
         toD1Statement(database, authorityGuard),
         toD1Statement(
@@ -156,7 +175,9 @@ export class CreatePendingSystemPasswordIdentityAdapter {
            THEN 1 ELSE json_extract('', '$') END`,
         ),
       ]
+
       const results = await database.batch(statements)
+
       if (results.length !== statements.length || results.some((result) => !result.success)) {
         return new Error("pending System password Identity batch did not succeed")
       }
@@ -166,6 +187,7 @@ export class CreatePendingSystemPasswordIdentityAdapter {
       if (caught instanceof Error && caught.message.includes("integer overflow")) {
         return "authority_forbidden"
       }
+
       if (caught instanceof Error && caught.message.toLowerCase().includes("unique")) {
         return "duplicate"
       }

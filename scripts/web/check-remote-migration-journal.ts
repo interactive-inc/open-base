@@ -9,7 +9,9 @@ import { MigrationJournal } from "./migration-journal"
 /** Read every configured D1 journal before allowing any remote DDL. */
 export async function checkRemoteMigrationJournal(configPath: string): Promise<void> {
   const parsed = parseConfigFileTextToJson(configPath, readFileSync(configPath, "utf8"))
-  if (parsed.error !== undefined) throw new Error("invalid Wrangler JSON configuration")
+  if (parsed.error !== undefined) {
+    throw new Error("invalid Wrangler JSON configuration")
+  }
   const config = z
     .object({
       migrations_dir: z.string().min(1).optional(),
@@ -33,7 +35,9 @@ export async function checkRemoteMigrationJournal(configPath: string): Promise<v
     const localNames = readdirSync(directory)
       .filter((name) => name.endsWith(".sql"))
       .sort()
-    if (localNames.length === 0) throw new Error(`no local migrations for ${database.binding}`)
+    if (localNames.length === 0) {
+      throw new Error(`no local migrations for ${database.binding}`)
+    }
     const rows = await fetchRemoteD1Rows({
       binding: database.binding,
       configPath,

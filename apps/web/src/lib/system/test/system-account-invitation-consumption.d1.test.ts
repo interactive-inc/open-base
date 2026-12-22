@@ -60,7 +60,9 @@ test("System招待受諾はsnapshotと追加条件が一致するときだけ更
   expect(mismatchedAccount).toBeInstanceOf(Error)
 
   const denied = prepare("invite-1", "digest-1", [sql`1 = 0`])
-  if (denied instanceof Error) throw denied
+  if (denied instanceof Error) {
+    throw denied
+  }
   await denied.run()
   expect(
     await database
@@ -71,7 +73,9 @@ test("System招待受諾はsnapshotと追加条件が一致するときだけ更
   ).toEqual({ accepted_by_account_id: null })
 
   const consumed = prepare("invite-1", "digest-1")
-  if (consumed instanceof Error) throw consumed
+  if (consumed instanceof Error) {
+    throw consumed
+  }
   await consumed.run()
   expect(
     await database
@@ -91,7 +95,9 @@ test("System招待受諾はsnapshotと追加条件が一致するときだけ更
     closedAt: null,
     updatedAt: new Date(100),
   })
-  if (accountDrift instanceof Error) throw accountDrift
+  if (accountDrift instanceof Error) {
+    throw accountDrift
+  }
   await accountDrift.run()
   expect(
     await database
@@ -107,7 +113,9 @@ test("System招待受諾はsnapshotと追加条件が一致するときだけ更
     )
     .run()
   const stale = prepare("invite-2", "digest-2")
-  if (stale instanceof Error) throw stale
+  if (stale instanceof Error) {
+    throw stale
+  }
   await stale.run()
   expect(
     await database

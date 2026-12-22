@@ -7,7 +7,11 @@ export type AccountSnapshot = Readonly<
 export class RestoreAccountSnapshotService {
   restore(...input: Parameters<typeof AccountEntity.create>) {
     const record = AccountEntity.create(...input)
-    if (record instanceof Error) return record
+
+    if (record instanceof Error) {
+      return record
+    }
+
     return Object.freeze({
       get closedAt() {
         return record.closedAt

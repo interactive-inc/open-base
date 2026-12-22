@@ -9,22 +9,27 @@ export class EmployeeDirectory {
 
   private async entries(ids: readonly string[], on?: CalendarDate) {
     const directory = new OpenCompanyEmployeeDirectory(this.c)
+
     const entries = await directory.findForEmployeeIds(
       ids.map((id) => restoreWorkforceId("employee", id)),
       on,
     )
-    if (entries instanceof Error)
+
+    if (entries instanceof Error) {
       throw new UnavailableError(
         "employee_directory_unavailable",
         "employee_directory_unavailable",
         { cause: entries },
       )
+    }
+
     return entries
   }
 
   async primaryAssignmentOn(employeeId: string, today: CalendarDate) {
     const entries = await this.entries([employeeId], today)
     const entry = entries.find((item) => item.id === employeeId)
+
     return { employeeId, organizationUnitId: entry?.primaryAssignment?.organizationUnitId ?? null }
   }
 

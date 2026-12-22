@@ -35,12 +35,19 @@ export class RecordTargetProbability {
     const loaded = await this.deps.targetProbabilityRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.record, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
     const probability = TargetProbabilityEntity.change(latest, omitKeys(props, ["key"]))
-    if (probability instanceof ApplicationError) return probability
+
+    if (probability instanceof ApplicationError) {
+      return probability
+    }
+
     return this.deps.targetProbabilityRepository.save(probability, props.key)
   }
 }

@@ -35,8 +35,11 @@ function unsignedSigners(
   signatures: ReadonlyArray<StoredMinutesSignature>,
 ) {
   const latest = new Map<string, StoredMinutesSignature>()
-  for (const signature of signatures)
-    if (signature.minutes_revision === minutesRevision) latest.set(signature.attendee_id, signature)
+  for (const signature of signatures) {
+    if (signature.minutes_revision === minutesRevision) {
+      latest.set(signature.attendee_id, signature)
+    }
+  }
   return signerIds(meeting).filter(
     (attendeeId) => latest.get(attendeeId)?.verification.outcome !== "verified",
   )

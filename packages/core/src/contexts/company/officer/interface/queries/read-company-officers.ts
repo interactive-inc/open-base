@@ -28,30 +28,52 @@ export class ReadCompanyOfficers {
   constructor(private readonly c: Context) {}
   async execute(props: Props): Promise<ReadonlyMap<string, CompanyOfficer> | Error> {
     const ids = props.officerIds === undefined ? undefined : [...new Set(props.officerIds)]
-    if (ids !== undefined && ids.length === 0) return new Map()
+
+    if (ids !== undefined && ids.length === 0) {
+      return new Map()
+    }
+
     if (
       !ResourceRevisionValue.isIdentifier(props.organizationId) ||
       (ids !== undefined &&
         (ids.length > 100 || !ids.every((id) => ResourceRevisionValue.isIdentifier(id))))
-    )
+    ) {
       return new Error("Invalid Company officer query")
+    }
+
     const resources = new ReadCompanyResources(this.c)
+
     const result = await resources.findMany({
       organizationId: props.organizationId,
       types: ["officer"],
       ...(ids === undefined ? {} : { ids }),
       effectiveOn: props.effectiveOn,
     })
-    if (!result.ok)
+
+    if (!result.ok) {
       return result.cause instanceof Error ? result.cause : new Error("Company officer read failed")
+    }
+
     const officers = new Map<string, CompanyOfficer>()
+
     for (const resource of result.resources) {
-      if (!resource.contains(props.effectiveOn)) continue
+      if (!resource.contains(props.effectiveOn)) {
+        continue
+      }
+
       const term = OfficerTermValue.fromRecord(resource)
-      if (term === null) continue
-      if (props.kinds !== undefined && !props.kinds.includes(term.kind)) continue
+
+      if (term === null) {
+        continue
+      }
+
+      if (props.kinds !== undefined && !props.kinds.includes(term.kind)) {
+        continue
+      }
+
       officers.set(term.officer_id, { ...term, organization_revision: result.organizationRevision })
     }
+
     return officers
   }
 }

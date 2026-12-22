@@ -20,7 +20,9 @@ export class SystemServiceBindingAccountChannel<Env extends object> {
   /** 主体を結び付けたenvの複製を返す。元のenvは変更しない。 */
   attach(account: VerifiedExternalAccessTokenAccount): Env {
     const env = { ...this.c.env }
+
     accounts.set(env, Object.freeze({ ...account }))
+
     return env
   }
 

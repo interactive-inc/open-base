@@ -25,7 +25,9 @@ function delegationInput(overrides: Readonly<Record<string, unknown>> = {}) {
 function requireDelegation(input: unknown): DelegationEntity {
   const delegation = DelegationEntity.create(input)
   expect(delegation).toBeInstanceOf(DelegationEntity)
-  if (delegation instanceof Error) throw delegation
+  if (delegation instanceof Error) {
+    throw delegation
+  }
 
   return delegation
 }

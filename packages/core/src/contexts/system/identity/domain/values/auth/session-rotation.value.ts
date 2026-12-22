@@ -21,7 +21,10 @@ export class SessionRotationValue {
   ): SessionRotationValue | InvalidSessionError {
     const rotated = current.rotate(rotatedAt)
 
-    if (rotated instanceof InvalidSessionError) return rotated
+    if (rotated instanceof InvalidSessionError) {
+      return rotated
+    }
+
     if (!SessionRotationValue.isValidSuccessor(current, successor, rotatedAt)) {
       return new InvalidSessionError("invalid_rotation_successor")
     }

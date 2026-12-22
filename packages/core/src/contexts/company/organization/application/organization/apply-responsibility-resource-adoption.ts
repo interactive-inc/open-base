@@ -36,14 +36,20 @@ export class ApplyResponsibilityResourceAdoption {
     if (
       !this.deps.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
       !this.deps.actor.hasCapability("company:admin")
-    )
+    ) {
       return new CompanyForbiddenError()
+    }
+
     const command = ResponsibilityResourceAdoptionEntity.create({
       ...props,
       actorAccountId: this.deps.actor.accountId,
       recordedAt: this.deps.now.getTime(),
     })
-    if (command instanceof Error) return command
+
+    if (command instanceof Error) {
+      return command
+    }
+
     return this.deps.responsibilityResourceAdoptionRepository.adopt(command)
   }
 }

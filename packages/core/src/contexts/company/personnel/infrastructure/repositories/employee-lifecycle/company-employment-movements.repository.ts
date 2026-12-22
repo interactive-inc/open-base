@@ -31,8 +31,10 @@ export class CompanyEmploymentMovementsRepository {
   }
 
   async find(props: Props): Promise<CompanyEmploymentMovementsValue | Error> {
-    if (!Number.isSafeInteger(props.organizationRevision) || props.organizationRevision < 0)
+    if (!Number.isSafeInteger(props.organizationRevision) || props.organizationRevision < 0) {
       return new CompanySnapshotRevisionError()
+    }
+
     try {
       const snapshot = await this.c.env.DB.batch([
         toD1Statement(
@@ -63,25 +65,44 @@ export class CompanyEmploymentMovementsRepository {
                 AND json_extract(resource.attributes_json, '$.employeeId') = employment.employee_id)`,
         ),
       ])
-      if (snapshot.length !== 3 || snapshot.some((part) => !part.success))
+
+      if (snapshot.length !== 3 || snapshot.some((part) => !part.success)) {
         return new Error("failed to read company employment movement snapshot")
+      }
+
       const organization = z
         .object({ revision: z.number().int().nonnegative() })
         .safeParse(snapshot[0]?.results[0])
-      if (!organization.success || organization.data.revision < props.organizationRevision)
+
+      if (!organization.success || organization.data.revision < props.organizationRevision) {
         return new CompanySnapshotRevisionError()
+      }
+
       const coverage = z
         .object({ missing: z.number().int().nonnegative() })
         .safeParse(snapshot[2]?.results[0])
-      if (!coverage.success || coverage.data.missing !== 0)
+
+      if (!coverage.success || coverage.data.missing !== 0) {
         return new Error("company employment history migration is incomplete")
+      }
+
       const rows = z.array(rowSchema).safeParse(snapshot[1]?.results)
-      if (!rows.success) return rows.error
+
+      if (!rows.success) {
+        return rows.error
+      }
+
       const histories = new Map<string, ResourceRevisionInput[]>()
+
       for (const row of rows.data) {
         const attributes = z.record(z.string(), z.json()).safeParse(JSON.parse(row.attributes_json))
-        if (!attributes.success) return attributes.error
+
+        if (!attributes.success) {
+          return attributes.error
+        }
+
         const history = histories.get(row.resource_id) ?? []
+
         history.push({
           organizationId: props.organizationId,
           type: "employment",
@@ -93,8 +114,10 @@ export class CompanyEmploymentMovementsRepository {
             row.effective_to === null ? null : CalendarDateValue.restore(row.effective_to),
           attributes: attributes.data,
         })
+
         histories.set(row.resource_id, history)
       }
+
       return CompanyEmploymentMovementsValue.create({
         histories: [...histories.values()],
         from: props.from,

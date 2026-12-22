@@ -60,22 +60,28 @@ export class InquiryErasureRepository {
       ),
       ...this.c.var.revisions.access.guards,
     ])
+
     const replay = batch2[0]
     const erased = batch2[1]
+
     const first = (value: typeof replay) => {
       const row = value?.results[0]
+
       return row ? erasureSchema.parse(row) : null
     }
+
     return { replay: first(replay), erased: first(erased) }
   }
 
   async save(erasure: InquiryErasureEntity, key: string) {
     const inquiryId = erasure.inquiryId
     const erasedAt = this.c.var.revisions.access.now.toISOString()
+
     const unchanged = batchGuard(
       this.c.env.DB,
       sql`(SELECT max(${inquiries.revision}) FROM ${inquiries} WHERE ${inquiries.recordId} = ${inquiryId}) = ${erasure.target.revision}`,
     )
+
     const insert = toD1Statement(
       this.c.env.DB,
       sql`INSERT INTO ${erasures} (${sql.join(
@@ -91,8 +97,10 @@ export class InquiryErasureRepository {
         sql`, `,
       )}) VALUES (${inquiryId}, ${this.c.var.revisions.access.accountId}, ${this.c.var.revisions.access.requestId}, ${key}, ${erasedAt}, ${erasure.basis}, ${erasure.target.revision})`,
     )
+
     const ofInquiry = (snapshot: SQLWrapper) =>
       sql`json_extract(${snapshot}, '$.inquiry_id') = ${inquiryId}`
+
     const statements = [
       toD1Statement(
         this.c.env.DB,
@@ -117,6 +125,7 @@ export class InquiryErasureRepository {
           WHERE ${ofInquiry(harassment.snapshotJson)}`,
       ),
     ]
+
     try {
       await this.c.env.DB.batch([
         ...this.c.var.revisions.access.guards,
@@ -125,6 +134,7 @@ export class InquiryErasureRepository {
         ...statements,
         ...this.c.var.revisions.access.audit("inquiry_erasure", inquiryId, erasure.target.revision),
       ])
+
       return {
         inquiry_id: inquiryId,
         basis: erasure.basis,
@@ -136,13 +146,21 @@ export class InquiryErasureRepository {
       const loaded = await this.load(inquiryId, key)
       const replay = loaded.replay
       const erased = loaded.erased
-      if (replay)
+
+      if (replay) {
         return replay.inquiry_id === inquiryId && replay.basis === erasure.basis
           ? replay
           : new ConflictError("idempotency_key_reused")
-      if (erased) return new ConflictError("inquiry_erased")
-      if (error instanceof Error && /malformed JSON|constraint/i.test(error.message))
+      }
+
+      if (erased) {
+        return new ConflictError("inquiry_erased")
+      }
+
+      if (error instanceof Error && /malformed JSON|constraint/i.test(error.message)) {
         return new ConflictError("inquiry_erasure_conflict", undefined, { cause: error })
+      }
+
       throw error
     }
   }

@@ -39,14 +39,21 @@ export class WhistleblowingExclusionRepository {
     access: WhistleblowingReportAccess,
   ) {
     const stored = JSON.parse(row.snapshot_json) as { id?: unknown }
-    if (typeof stored.id !== "string")
+
+    if (typeof stored.id !== "string") {
       return new UnavailableError("whistleblowing_content_unavailable")
+    }
+
     const opened = await openRecord(access.contents, stored, bindingOf(stored.id, row.revision))
-    if (opened instanceof Error)
+
+    if (opened instanceof Error) {
       return new UnavailableError("whistleblowing_content_unavailable", undefined, {
         cause: opened,
       })
+    }
+
     const parsed = WhistleblowingExclusionValue.schema.safeParse(opened)
+
     return parsed.success
       ? parsed.data
       : new UnavailableError("whistleblowing_content_unavailable", undefined, {
@@ -63,12 +70,21 @@ export class WhistleblowingExclusionRepository {
         key,
         compare: "latest",
       })
+
     const replay = loaded.replay
     const current = loaded.current
     const replayed = replay ? await this.open(replay, access) : null
-    if (replayed instanceof Error) return replayed
+
+    if (replayed instanceof Error) {
+      return replayed
+    }
+
     const latest = current ? await this.open(current, access) : null
-    if (latest instanceof Error) return latest
+
+    if (latest instanceof Error) {
+      return latest
+    }
+
     return {
       replay: replay && replayed ? { snapshot: replayed, revision: replay.revision } : null,
       current: current && latest ? { snapshot: latest, revision: current.revision } : null,
@@ -86,6 +102,7 @@ export class WhistleblowingExclusionRepository {
         ...access.guards,
       ])
     )[0]
+
     return (result?.results.length ?? 0) > 0
   }
 
@@ -113,17 +130,22 @@ export class WhistleblowingExclusionRepository {
     const employeeId = exclusion.employeeId
     const status = exclusion.status
     const revision = exclusion.baseRevision + 1
+
     const stored = await sealRecord(
       access.contents,
       this.toRecord(exclusion),
       PLAIN,
       bindingOf(id, revision),
     )
-    if (stored instanceof Error)
+
+    if (stored instanceof Error) {
       return new UnavailableError("whistleblowing_content_unavailable", undefined, {
         cause: stored,
       })
+    }
+
     const expected = JSON.stringify(this.toRecord(exclusion))
+
     return this.c.var.revisions
       .forActor(
         toWhistleblowingRevisionAccess(access, [
@@ -141,6 +163,7 @@ export class WhistleblowingExclusionRepository {
           references,
           same: async (prior) => {
             const opened = await this.open(prior, access)
+
             return !(opened instanceof Error) && JSON.stringify(opened) === expected
           },
         },
@@ -170,10 +193,15 @@ export class WhistleblowingExclusionRepository {
         ...access.guards,
       ])
     )[0]
+
     const rows = result?.results ?? []
     const opened = await Promise.all(rows.map((row) => this.open(row, access)))
     const failed = opened.find((value) => value instanceof Error)
-    if (failed) return failed
+
+    if (failed) {
+      return failed
+    }
+
     await this.c.env.DB.batch([
       ...access.guards,
       access.record(
@@ -186,13 +214,19 @@ export class WhistleblowingExclusionRepository {
         })),
       ),
     ])
+
     return rows.flatMap((row, index) => {
       const metadata = omitKeys(row, ["snapshot_json"])
 
       const value = opened[index]
-      if (value === undefined || value instanceof Error) return []
+
+      if (value === undefined || value instanceof Error) {
+        return []
+      }
+
       const source: WhistleblowingExclusion = value
       const snapshot = omitKeys(source, ["expected_revision"])
+
       return [{ ...snapshot, ...metadata }]
     })
   }

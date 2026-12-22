@@ -73,6 +73,7 @@ export class CompanyProcedureDecisionValue {
 
   static parse(input: unknown): CompanyProcedureDecisionPolicy | Error {
     const current = CompanyProcedureDecisionValue.policySchema.safeParse(input)
+
     return current.success
       ? new CompanyProcedureDecisionValue(current.data)
       : new Error("invalid Company procedure policy", { cause: current.error })

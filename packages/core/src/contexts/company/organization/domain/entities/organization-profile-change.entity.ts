@@ -55,21 +55,27 @@ export class OrganizationProfileChangeEntity {
   }
   static create(value: Props): OrganizationProfileChangeEntity | CompanyValidationError {
     const parsed = schema.safeParse(value)
-    if (!parsed.success)
+
+    if (!parsed.success) {
       return new CompanyValidationError(
         "会社情報の入力が不正です",
         "invalid_organization_profile",
         { cause: parsed.error },
       )
+    }
+
     const input = parsed.data
+
     if (
       (input.version.resourceId === null) !== (input.version.resourceRevision === 0) ||
       [input.name, input.representativeName, input.reason].some((text) => text.includes("\0"))
-    )
+    ) {
       return new CompanyValidationError(
         "表示した会社情報の版を指定してください",
         "invalid_organization_profile",
       )
+    }
+
     try {
       new Intl.DateTimeFormat(input.locale, { timeZone: input.timeZone }).format(input.recordedAt)
     } catch (cause) {
@@ -79,6 +85,7 @@ export class OrganizationProfileChangeEntity {
         { cause },
       )
     }
+
     return new OrganizationProfileChangeEntity(input)
   }
   toResourceChange() {

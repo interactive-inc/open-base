@@ -32,13 +32,17 @@ export async function matchSystemTotpFactor(
   }>,
 ): Promise<SystemTotpFactorMatch | null | Error> {
   const credential = input.credential
-  if (!credential.isActive) return null
+  if (!credential.isActive) {
+    return null
+  }
 
   const compact = input.code.replace(/\s/g, "")
 
   if (/^\d+$/.test(compact)) {
     const secret = await decryptSystemTotpSecret(credential, input.keyMaterial)
-    if (secret instanceof Error) return secret
+    if (secret instanceof Error) {
+      return secret
+    }
 
     const matched = await verifySystemTotpCode({
       secret,
@@ -46,22 +50,34 @@ export async function matchSystemTotpFactor(
       now: input.now,
       lastUsedStep: credential.lastUsedStep,
     })
-    if (matched === null || matched instanceof Error) return matched
+    if (matched === null || matched instanceof Error) {
+      return matched
+    }
 
     const used = credential.useStep(matched.step, input.now)
-    if (used instanceof Error) return used
+    if (used instanceof Error) {
+      return used
+    }
 
     return Object.freeze({ kind: "matched", method: "totp", credential: used })
   }
 
-  if (normalizeSystemTotpRecoveryCode(compact) === null) return null
+  if (normalizeSystemTotpRecoveryCode(compact) === null) {
+    return null
+  }
 
   const hash = await hashSystemTotpRecoveryCode(compact)
-  if (hash instanceof Error) return hash
-  if (!credential.recoveryCodeHashes.includes(hash)) return null
+  if (hash instanceof Error) {
+    return hash
+  }
+  if (!credential.recoveryCodeHashes.includes(hash)) {
+    return null
+  }
 
   const consumed = credential.consumeRecoveryCode(hash, input.now)
-  if (consumed instanceof Error) return consumed
+  if (consumed instanceof Error) {
+    return consumed
+  }
 
   return Object.freeze({ kind: "matched", method: "recovery_code", credential: consumed })
 }

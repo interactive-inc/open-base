@@ -38,14 +38,18 @@ export const PATCH = systemFactory.createHandlers(
       throw new SystemForbiddenError()
     }
     const accountId = zAccountId.safeParse(context.var.userId)
-    if (!accountId.success) throw new SystemDeliveryUnavailableError(accountId.error)
+    if (!accountId.success) {
+      throw new SystemDeliveryUnavailableError(accountId.error)
+    }
     const input = context.req.valid("json")
     const messageId = context.req.valid("param").messageId
     const after = StableSystemAuditJsonValue.create({
       outcome: input.outcome,
       reason_code: input.outcome === "rejected" ? input.reason_code : null,
     })
-    if (after === null || after instanceof Error) throw new SystemDeliveryUnavailableError(after)
+    if (after === null || after instanceof Error) {
+      throw new SystemDeliveryUnavailableError(after)
+    }
     const event = createAuditEvent(context.var.uuid(), {
       actorAccountId: accountId.data,
       action:
@@ -62,7 +66,9 @@ export const PATCH = systemFactory.createHandlers(
       metadataJson: null,
       occurredAt: now,
     })
-    if (event instanceof Error) throw new SystemDeliveryUnavailableError(event)
+    if (event instanceof Error) {
+      throw new SystemDeliveryUnavailableError(event)
+    }
     const inboxRepository = new SystemInboxRepository(context)
     const auditRepository = new SystemAuditEventRepository(context)
     const auditStatements = auditRepository.prepareAppend(event)
@@ -73,9 +79,15 @@ export const PATCH = systemFactory.createHandlers(
       now,
       auditStatements,
     )
-    if (result instanceof Error) throw new SystemDeliveryUnavailableError(result)
-    if (result === "not_found") throw new SystemDeliveryNotFoundError()
-    if (result === "conflict") throw new SystemDeliveryConflictError()
+    if (result instanceof Error) {
+      throw new SystemDeliveryUnavailableError(result)
+    }
+    if (result === "not_found") {
+      throw new SystemDeliveryNotFoundError()
+    }
+    if (result === "conflict") {
+      throw new SystemDeliveryConflictError()
+    }
     return context.body(null, 204)
   },
 )

@@ -120,11 +120,15 @@ type PageRange = {
 function parseQuery<T>(schema: z.ZodType<T>, value: unknown): T {
   try {
     const parsed = schema.safeParse(value)
-    if (!parsed.success) throw auditErrors.invalidQuery(parsed.error)
+    if (!parsed.success) {
+      throw auditErrors.invalidQuery(parsed.error)
+    }
 
     return parsed.data
   } catch (error) {
-    if (error instanceof CompanyValidationError) throw error
+    if (error instanceof CompanyValidationError) {
+      throw error
+    }
     throw auditErrors.invalidQuery(error)
   }
 }
@@ -200,7 +204,9 @@ function rangeFromCursor(cursor: AuditCursorPosition, target: boolean): PageRang
 
 function bytesToBase64Url(bytes: Uint8Array): string {
   let binary = ""
-  for (const byte of bytes) binary += String.fromCharCode(byte)
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte)
+  }
   return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/u, "")
 }
 
@@ -271,8 +277,13 @@ export class AuditEventAdapter {
         "audit_invalid_decision_fragment",
         cause === undefined ? undefined : { cause },
       )
+
     const decisionIdResult = z.string().uuid().safeParse(props.decisionId)
-    if (!decisionIdResult.success) throw invalid(decisionIdResult.error)
+
+    if (!decisionIdResult.success) {
+      throw invalid(decisionIdResult.error)
+    }
+
     if (!Array.isArray(props.cases) || props.cases.length < 2 || props.cases.length > 8) {
       throw invalid()
     }
@@ -280,6 +291,7 @@ export class AuditEventAdapter {
     const encoder = new TextEncoder()
     const decisions: TDecision[] = []
     const eventIds: string[] = []
+
     for (const decisionCase of props.cases) {
       if (
         typeof decisionCase.decision !== "string" ||
@@ -289,9 +301,11 @@ export class AuditEventAdapter {
       ) {
         throw invalid()
       }
+
       decisions.push(decisionCase.decision)
       eventIds.push(decisionCase.record.eventId)
     }
+
     if (
       new Set(decisions).size !== decisions.length ||
       new Set(eventIds).size !== eventIds.length
@@ -318,12 +332,15 @@ export class AuditEventAdapter {
            )})) = 1
        THEN 1 ELSE json_extract('', '$') END AS ok`,
     )
+
     const deleteMarker = toD1Statement(
       this.c.env.DB,
       sql`DELETE FROM ${auditBatchDecisions} WHERE decision_id = ${props.decisionId}`,
     )
+
     const firstCase = props.cases[0]
     const remainingCases = props.cases.slice(1)
+
     const statements: [D1PreparedStatement, ...D1PreparedStatement[]] = [
       this.prepareConditionalInsert(props.decisionId, firstCase),
       ...remainingCases.map((decisionCase) =>
@@ -371,6 +388,7 @@ export class AuditEventAdapter {
   async append(record: AuditEventRecord): Promise<void> {
     try {
       const results = await this.c.env.DB.batch([...this.prepareAppend(record)])
+
       if (results.length !== 2 || results.some((result) => !result.success)) {
         throw new Error("audit append did not succeed")
       }
@@ -385,6 +403,7 @@ export class AuditEventAdapter {
 
     try {
       const filterFingerprint = await auditFilterFingerprint(parsed.filters)
+
       if (
         cursor !== null &&
         (cursor.limit !== parsed.limit || cursor.filterFingerprint !== filterFingerprint)
@@ -394,14 +413,18 @@ export class AuditEventAdapter {
 
       const parts = auditStatements.filterSql(parsed.filters)
       const isExactRestore = cursor?.targetFirst !== null && cursor?.targetFirst !== undefined
+
       if (cursor !== null) {
         auditStatements.addSnapshotClause(parts, cursor.snapshotMaxId)
+
         if (isExactRestore) {
           const target = rangeFromCursor(cursor, true)
+
           auditStatements.addInclusiveRangeClause(parts, target.first, target.last)
         } else {
           const source = rangeFromCursor(cursor, false)
           const boundary = cursor.direction === "next" ? source.last : source.first
+
           auditStatements.addCursorClause(parts, {
             direction: cursor.direction,
             createdAt: boundary[0],
@@ -409,19 +432,25 @@ export class AuditEventAdapter {
           })
         }
       }
+
       const ascending = !isExactRestore && cursor?.direction === "previous"
+
       const descriptorStatement = auditStatements.summaryDescriptorSql(
         parts,
         ascending,
         parsed.limit + 1,
         cursor?.snapshotMaxId ?? null,
       )
+
       const descriptorResult = await toD1Statement(this.c.env.DB, descriptorStatement).all()
-      if (!descriptorResult.success)
+
+      if (!descriptorResult.success) {
         throw new Error("audit summary descriptor query did not succeed")
+      }
 
       const descriptors = auditRows.parseSummaryDescriptorRows(descriptorResult.results)
       const snapshotMaxId = cursor?.snapshotMaxId ?? descriptors[0]?.snapshot_max_id
+
       if (
         snapshotMaxId === undefined ||
         descriptors.some((descriptor) => descriptor.snapshot_max_id !== snapshotMaxId)
@@ -429,10 +458,12 @@ export class AuditEventAdapter {
         if (descriptors.length === 0) {
           return { items: [], nextCursor: null, previousCursor: null }
         }
+
         throw new Error("audit snapshot changed during read")
       }
 
       const admitted = auditStatements.admitSummaryDescriptors(descriptors, parsed.limit)
+
       if (admitted.length === 0) {
         return { items: [], nextCursor: null, previousCursor: null }
       }
@@ -441,6 +472,7 @@ export class AuditEventAdapter {
         const target = rangeFromCursor(cursor as AuditCursorPosition, true)
         const first = descriptors.at(0)
         const last = descriptors.at(-1)
+
         if (
           descriptors.length > parsed.limit ||
           admitted.length !== descriptors.length ||
@@ -457,6 +489,7 @@ export class AuditEventAdapter {
         admitted,
         ascending,
       )
+
       const hasMore = !isExactRestore && descriptors.length > admitted.length
       const pageRows = ascending ? [...queried].reverse() : queried
       const first = pageRows.at(0)
@@ -467,6 +500,7 @@ export class AuditEventAdapter {
       }
 
       let current: PageRange
+
       if (isExactRestore && cursor !== null) {
         current = rangeFromCursor(cursor, true)
       } else if (cursor?.direction === "next") {
@@ -479,8 +513,10 @@ export class AuditEventAdapter {
 
       let nextCursor: string | null = null
       let previousCursor: string | null = null
+
       if (isExactRestore && cursor !== null) {
         const source = rangeFromCursor(cursor, false)
+
         if (cursor.direction === "next") {
           previousCursor = cursorForRange(
             "previous",
@@ -490,6 +526,7 @@ export class AuditEventAdapter {
             current,
             source,
           )
+
           if (current.hasNext) {
             nextCursor = cursorForRange(
               "next",
@@ -508,6 +545,7 @@ export class AuditEventAdapter {
             current,
             source,
           )
+
           if (current.hasPrevious) {
             previousCursor = cursorForRange(
               "previous",
@@ -529,6 +567,7 @@ export class AuditEventAdapter {
             cursor?.direction === "previous" ? rangeFromCursor(cursor, false) : null,
           )
         }
+
         if (current.hasPrevious) {
           previousCursor = cursorForRange(
             "previous",
@@ -558,13 +597,22 @@ export class AuditEventAdapter {
                 (${sql.raw(DETAIL_STORAGE_OK_SQL)}) AS storage_ok
          FROM ${AUDIT_EVENT_SOURCE_SQL} WHERE event_id = ${eventId} LIMIT 1`,
       ).all()
-      if (!result.success) throw new Error("audit detail query did not succeed")
+
+      if (!result.success) {
+        throw new Error("audit detail query did not succeed")
+      }
 
       const descriptor = auditRows.parseExportDescriptorRows(result.results).at(0)
-      if (descriptor === undefined) return null
+
+      if (descriptor === undefined) {
+        return null
+      }
 
       const row = (await new AuditRowLoaderAdapter(this.c).loadDescriptorDetails([descriptor]))[0]
-      if (row === undefined) throw new Error("audit detail row is missing")
+
+      if (row === undefined) {
+        throw new Error("audit detail row is missing")
+      }
 
       return auditDecoding.toDetail(row)
     } catch (error) {
@@ -587,21 +635,34 @@ export class AuditEventAdapter {
       while (true) {
         const remainingRows = EXPORT_MAX_ROWS - exported.length
         const parts = auditStatements.filterSql(parsed.filters)
-        if (position !== null) auditStatements.addCursorClause(parts, position)
+
+        if (position !== null) {
+          auditStatements.addCursorClause(parts, position)
+        }
+
         const descriptorStatement = auditStatements.exportDescriptorSql(
           parts,
           Math.min(EXPORT_CHUNK_SIZE, remainingRows + 1),
           EXPORT_DETAIL_WIRE_CHUNK_BYTES,
         )
+
         const raw = (await toD1Statement(
           this.c.env.DB,
           descriptorStatement,
         ).raw()) as ReadonlyArray<unknown>
 
         const page = auditRows.parseExportReadRows(raw)
-        if (page.length === 0) break
-        if (page.length > remainingRows) throw auditErrors.exportTooLarge()
+
+        if (page.length === 0) {
+          break
+        }
+
+        if (page.length > remainingRows) {
+          throw auditErrors.exportTooLarge()
+        }
+
         const first = page[0]
+
         if (
           previous !== undefined &&
           first !== undefined &&
@@ -610,10 +671,16 @@ export class AuditEventAdapter {
         ) {
           throw new Error("audit export pages are not strictly ordered")
         }
+
         for (const descriptor of page) {
           cumulativeRawBytes += descriptor.rawBytes
-          if (cumulativeRawBytes > sizeGuard.remainingBytes) throw auditErrors.exportTooLarge()
+
+          if (cumulativeRawBytes > sizeGuard.remainingBytes) {
+            throw auditErrors.exportTooLarge()
+          }
+
           const slot = exported.length
+
           if (descriptor.exactHex === null) {
             segmentedDescriptors.push(descriptor)
             segmentedSlots.push(slot)
@@ -623,28 +690,41 @@ export class AuditEventAdapter {
               auditDecoding.toDetail(auditDecoding.parseExactExportDescriptor(descriptor)),
             )
           }
+
           previous = descriptor
         }
 
         const last = page.at(-1)
-        if (last === undefined) break
+
+        if (last === undefined) {
+          break
+        }
+
         position = { direction: "next", createdAt: last.createdAt, id: last.id }
       }
 
       const segmentedRows = await new AuditRowLoaderAdapter(this.c).loadSegmentedExportDetails(
         segmentedDescriptors,
       )
+
       for (const entry of segmentedRows.entries()) {
         const slot = segmentedSlots[entry[0]]
+
         if (slot === undefined || exported[slot] !== undefined) {
           throw new Error("audit segmented export slot is invalid")
         }
+
         exported[slot] = auditDecoding.toDetail(entry[1])
       }
+
       if (exported.some((detail) => detail === undefined)) {
         throw new Error("audit export result is incomplete")
       }
-      for (const detail of exported) sizeGuard.add(detail as AuditEventDetail)
+
+      for (const detail of exported) {
+        sizeGuard.add(detail as AuditEventDetail)
+      }
+
       return exported as AuditEventDetail[]
     } catch (error) {
       return auditErrors.rethrowRepositoryError(error)

@@ -61,16 +61,20 @@ export class WorkforceStateValue {
     this.asOf = props.asOf
     this.status = props.status
     this.employmentId = props.employmentId
+
     this.primaryAssignment =
       props.primaryAssignment === null
         ? null
         : WorkforceStateValue.freezePeriod(props.primaryAssignment)
+
     this.concurrentAssignments = Object.freeze(
       props.concurrentAssignments.map((period) => WorkforceStateValue.freezePeriod(period)),
     )
+
     this.responsibilities = Object.freeze(
       props.responsibilities.map((period) => WorkforceStateValue.freezePeriod(period)),
     )
+
     Object.freeze(this)
   }
 
@@ -78,10 +82,12 @@ export class WorkforceStateValue {
     if (!CalendarDateValue.isValid(props.asOf) || !employmentStatuses.includes(props.status)) {
       return new InvalidWorkforceStateError()
     }
+
     const assignments = [
       ...(props.primaryAssignment === null ? [] : [props.primaryAssignment]),
       ...props.concurrentAssignments,
     ]
+
     if (props.employmentId === null) {
       return assignments.length === 0 && props.responsibilities.length === 0
         ? new WorkforceStateValue(props)
@@ -89,6 +95,7 @@ export class WorkforceStateValue {
     }
 
     const periodIds = new Set<string>()
+
     for (const assignment of assignments) {
       if (
         assignment.employeeId !== props.employeeId ||
@@ -101,8 +108,10 @@ export class WorkforceStateValue {
       ) {
         return new InvalidWorkforceStateError()
       }
+
       periodIds.add(assignment.periodId)
     }
+
     for (const responsibility of props.responsibilities) {
       if (
         responsibility.employeeId !== props.employeeId ||
@@ -116,8 +125,10 @@ export class WorkforceStateValue {
       ) {
         return new InvalidWorkforceStateError()
       }
+
       periodIds.add(responsibility.periodId)
     }
+
     return new WorkforceStateValue(props)
   }
 
@@ -127,19 +138,23 @@ export class WorkforceStateValue {
     asOf: CalendarDate,
   ): WorkforceStateProps | WorkforceStateResolutionError {
     const employments = schedule.employments.filter((period) => !period.isVoid)
+
     const currentEmployments = employments.filter((period) =>
       new HalfOpenPeriod(period).containsDate(asOf),
     )
+
     if (currentEmployments.length > 1) {
       return new WorkforceStateResolutionError("employment_state_ambiguous")
     }
 
     const employment = currentEmployments[0]
+
     if (employment === undefined) {
       const baselineStatus =
         schedule.baselineState !== undefined && schedule.baselineState.asOf <= asOf
           ? schedule.baselineState.status
           : null
+
       return new WorkforceStateValue({
         employeeId: schedule.employeeId,
         asOf,
@@ -159,9 +174,11 @@ export class WorkforceStateValue {
         period.employmentId === employment.employmentId &&
         new HalfOpenPeriod(period).containsDate(asOf),
     )
+
     if (statuses.length === 0) {
       return new WorkforceStateResolutionError("status_state_missing")
     }
+
     if (statuses.length > 1) {
       return new WorkforceStateResolutionError("status_state_ambiguous")
     }
@@ -174,9 +191,11 @@ export class WorkforceStateValue {
           new HalfOpenPeriod(period).containsDate(asOf),
       )
       .sort(workforcePeriod.compareWorkforcePeriods)
+
     const primaryAssignments = assignments.filter(
       (assignment) => assignment.assignmentType === "PRIMARY",
     )
+
     if (primaryAssignments.length > 1) {
       return new WorkforceStateResolutionError("primary_assignment_state_ambiguous")
     }

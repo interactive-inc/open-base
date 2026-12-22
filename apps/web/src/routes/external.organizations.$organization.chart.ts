@@ -29,10 +29,14 @@ export const GET = factory.createHandlers(
     const on = c.req.valid("query").on ?? references.today
     const organizationRepository = new OrganizationRepository(context)
     const existing = await organizationRepository.exists(organization)
-    if (!existing) throw new HTTPException(404, { message: "organization_not_found" })
+    if (!existing) {
+      throw new HTTPException(404, { message: "organization_not_found" })
+    }
     const organizationDepartmentRepository = new OrganizationDepartmentRepository(context)
     const tree = await organizationDepartmentRepository.readTree(organization)
-    if (tree instanceof ApplicationError) throw toHttpException(tree)
+    if (tree instanceof ApplicationError) {
+      throw toHttpException(tree)
+    }
     const data = checkDepartmentTreeService.departmentChartOn(tree.departments, on)
     const revisions = new Map(tree.departments.map((item) => [item.id, item.expected_revision + 1]))
     await actor.disclose(

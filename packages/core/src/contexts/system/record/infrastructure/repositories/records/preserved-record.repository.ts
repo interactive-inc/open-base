@@ -40,6 +40,7 @@ export class PreservedRecordRepository {
   ): ReadonlyArray<D1PreparedStatement> {
     const value = preservedRecordFields(entity)
     const db = this.c.env.DB
+
     return [
       ...options.assertions,
       toD1Statement(
@@ -89,7 +90,11 @@ export class PreservedRecordRepository {
       disclosure,
       preservation,
     })
-    if (proposal instanceof Error) return proposal
+
+    if (proposal instanceof Error) {
+      return proposal
+    }
+
     return this.findMatchingProposal(options, proposal)
   }
 
@@ -112,38 +117,54 @@ export class PreservedRecordRepository {
         WHERE r.id = ${requestedProposal.recordId}`,
         ),
       ]
+
       const batch = await this.c.env.DB.batch<{
         snapshot_json: string
         disclosure_json: string | null
         preservation_json: string | null
       }>(statements)
-      if (batch.length !== statements.length || batch.some((result) => !result.success))
+
+      if (batch.length !== statements.length || batch.some((result) => !result.success)) {
         return new Error("record finalization lookup failed")
+      }
+
       const row = batch.at(-1)?.results.at(0)
-      if (!row) return null
+
+      if (!row) {
+        return null
+      }
+
       const storedRecord = PreservedRecordEntity.create(JSON.parse(row.snapshot_json))
+
       const storedDisclosure = PreservedRecordDisclosurePolicyEntity.create(
         JSON.parse(row.disclosure_json ?? "null"),
       )
+
       const storedPreservation = restoreAttachmentPreservationSnapshot(
         JSON.parse(row.preservation_json ?? "null"),
       )
+
       if (
         storedRecord instanceof Error ||
         storedDisclosure instanceof Error ||
         storedPreservation instanceof Error
-      )
+      ) {
         return new Error("stored record finalization is invalid")
+      }
+
       const storedProposal = await RecordPreservationProposalValue.create({
         record: storedRecord,
         disclosure: storedDisclosure,
         preservation: storedPreservation,
       })
+
       if (
         storedProposal instanceof Error ||
         !storedProposal.digest.equals(requestedProposal.digest)
-      )
+      ) {
         return new Error("record finalization conflicts with existing receipt")
+      }
+
       return storedRecord
     } catch (cause) {
       return new Error("record finalization lookup failed", { cause })
@@ -159,12 +180,21 @@ export class PreservedRecordRepository {
           sql`SELECT snapshot_json FROM system_preserved_records WHERE id = ${id}`,
         ),
       ]
+
       const batch = await this.c.env.DB.batch<{ snapshot_json: string }>(statements)
-      if (batch.length !== statements.length || batch.some((result) => !result.success))
+
+      if (batch.length !== statements.length || batch.some((result) => !result.success)) {
         return new Error("preserved record read failed")
+      }
+
       const row = batch.at(-1)?.results.at(0)
-      if (!row) return null
+
+      if (!row) {
+        return null
+      }
+
       const entity = PreservedRecordEntity.create(JSON.parse(row.snapshot_json))
+
       return entity instanceof Error
         ? new Error("stored preserved record is invalid", { cause: entity })
         : entity

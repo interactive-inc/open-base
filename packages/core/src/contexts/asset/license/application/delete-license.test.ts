@@ -27,12 +27,13 @@ test("契約を読んだ版で消し、割当が残る契約は参照として�
     [new NotFoundError("catalog_record_unavailable"), NotFoundError, "license_unavailable"],
     [new ConflictError("catalog_revision_conflict"), ConflictError, "license_revision_conflict"],
     [new ConflictError("catalog_record_referenced"), ConflictError, "license_referenced"],
-  ] as const)
+  ] as const) {
     expect(
       await new DeleteLicense(unitContext, {
         licenseRepository: repositoryFake(LicenseRepository, fake(result)),
       }).execute(command),
     ).toMatchObject({ constructor, code })
+  }
 })
 
 test("割当を回収の版も含めて読んだ版で消す", async () => {

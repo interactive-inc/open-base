@@ -101,12 +101,22 @@ export class PlanPhaseEntity {
     parent: PlanPhaseSnapshot | null,
   ): PlanPhaseEntity | ApplicationError {
     const next = new PlanPhaseChangeValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("plan_phase_revision_conflict")
-    if (previous && previous.status !== "active") return new ConflictError("plan_phase_cancelled")
+    }
+
+    if (previous && previous.status !== "active") {
+      return new ConflictError("plan_phase_cancelled")
+    }
+
     let depth = 1
+
     if (!previous) {
-      if (next.action !== "register") return new ConflictError("invalid_plan_phase_transition")
+      if (next.action !== "register") {
+        return new ConflictError("invalid_plan_phase_transition")
+      }
+
       if (next.parent_id !== null) {
         if (
           !parent ||
@@ -114,10 +124,14 @@ export class PlanPhaseEntity {
           parent.project_id !== next.project_id ||
           parent.status !== "active" ||
           parent.kind !== "phase"
-        )
+        ) {
           return new ConflictError("plan_parent_unavailable")
-        if (parent.depth >= PlanPhaseChangeValue.MAX_PLAN_DEPTH)
+        }
+
+        if (parent.depth >= PlanPhaseChangeValue.MAX_PLAN_DEPTH) {
           return new ConflictError("plan_hierarchy_too_deep")
+        }
+
         depth = parent.depth + 1
       }
     } else {
@@ -127,13 +141,19 @@ export class PlanPhaseEntity {
         previous.project_id !== next.project_id ||
         previous.parent_id !== next.parent_id ||
         previous.kind !== next.kind
-      )
+      ) {
         return new ConflictError("invalid_plan_phase_transition")
-      if (next.action === "cancel" && content(next) !== content(previous))
+      }
+
+      if (next.action === "cancel" && content(next) !== content(previous)) {
         return new ConflictError("invalid_plan_phase_transition")
+      }
+
       depth = previous.depth
     }
+
     const before = new Set(previous?.depends_on ?? [])
+
     return new PlanPhaseEntity({
       id: next.id,
       baseRevision: next.expected_revision,

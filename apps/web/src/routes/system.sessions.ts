@@ -133,8 +133,12 @@ export const POST = sessionFactory.createHandlers(
       throw new SystemSessionUnavailableError()
     }
     if (secondFactor.kind === "rejected") {
-      if (secondFactor.reason === "code_required") throw new SystemTotpCodeRequiredError()
-      if (secondFactor.reason === "rate_limited") throw new SystemAuthenticationRateLimitedError()
+      if (secondFactor.reason === "code_required") {
+        throw new SystemTotpCodeRequiredError()
+      }
+      if (secondFactor.reason === "rate_limited") {
+        throw new SystemAuthenticationRateLimitedError()
+      }
       throw new SystemCredentialsInvalidError()
     }
 

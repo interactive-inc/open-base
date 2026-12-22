@@ -184,8 +184,9 @@ test("外部リンクを省いた訂正は外部リンクを引き継ぎ、空�
 
 test("外部リンクの形を確かめ、外部リンクで引いた閲覧の監査に外部リンクを残さない", async () => {
   const { db, send, person } = await setup()
-  for (const links of [[], [{ kind: "CRM", id: "1" }], [crm, crm]])
+  for (const links of [[], [{ kind: "CRM", id: "1" }], [crm, crm]]) {
     expect((await send(registrations, registrationOf({ links }))).status).toBe(400)
+  }
   expect((await send(`organizations?link_kind=${crm.kind}`)).status).toBe(400)
   expect((await send(`organizations?link_kind=${crm.kind}&link_id=1&history=true`)).status).toBe(
     400,

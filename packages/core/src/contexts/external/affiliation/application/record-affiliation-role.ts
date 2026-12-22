@@ -40,26 +40,42 @@ export class RecordAffiliationRole {
     const loaded = await this.deps.rolesRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key", "today"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
     const role = AffiliationRoleEntity.change(
       latest,
       omitKeys(props, ["key", "today"]),
       props.today,
     )
-    if (role instanceof ApplicationError) return role
+
+    if (role instanceof ApplicationError) {
+      return role
+    }
+
     if (!latest) {
       const status = await this.deps.affiliationsRepository.readStatus(props.affiliation_id)
-      if (status === null) return new NotFoundError("affiliation_not_found")
-      if (status === "voided") return new ConflictError("affiliation_voided")
+
+      if (status === null) {
+        return new NotFoundError("affiliation_not_found")
+      }
+
+      if (status === "voided") {
+        return new ConflictError("affiliation_voided")
+      }
     }
+
     if (
       props.status === "active" &&
       (await this.deps.rolesRepository.isRoleTaken(props.affiliation_id, props.role, props.id))
-    )
+    ) {
       return new ConflictError("affiliation_role_taken")
+    }
+
     return this.deps.rolesRepository.save(role, props.key, [])
   }
 }

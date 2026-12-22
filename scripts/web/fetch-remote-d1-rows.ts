@@ -48,17 +48,21 @@ export async function fetchRemoteD1Rows(props: {
       props.allowMissingJournal &&
       props.query === "SELECT name FROM d1_migrations ORDER BY id" &&
       /no such table: (?:main\.)?d1_migrations\b/.test(Buffer.concat(stderrChunks).toString())
-    )
+    ) {
       return null
+    }
     throw new Error(`D1 query failed for ${props.binding} (exit=${exitCode})`)
   }
 
   const stdoutText = Buffer.concat(stdoutChunks).toString()
   const jsonStart = stdoutText.indexOf("[")
-  if (jsonStart < 0) throw new Error(`D1 query returned no JSON for ${props.binding}`)
+  if (jsonStart < 0) {
+    throw new Error(`D1 query returned no JSON for ${props.binding}`)
+  }
   const parsed: unknown = JSON.parse(stdoutText.slice(jsonStart))
-  if (!Array.isArray(parsed) || parsed.length !== 1)
+  if (!Array.isArray(parsed) || parsed.length !== 1) {
     throw new Error(`D1 query returned an unexpected shape for ${props.binding}`)
+  }
   const first: unknown = parsed[0]
   if (
     typeof first !== "object" ||
@@ -67,7 +71,8 @@ export async function fetchRemoteD1Rows(props: {
     first.success !== true ||
     !("results" in first) ||
     !Array.isArray(first.results)
-  )
+  ) {
     throw new Error(`D1 query returned an unsuccessful result for ${props.binding}`)
+  }
   return first.results
 }

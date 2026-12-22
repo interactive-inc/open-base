@@ -31,7 +31,9 @@ function keepUntil(from: string, years: number) {
   const month = parsed.month
   const day = parsed.day
   const last = new Date(Date.UTC(year + years, month, 0)).getUTCDate()
-  if (day > last) return format(Date.UTC(year + years, month - 1, last))
+  if (day > last) {
+    return format(Date.UTC(year + years, month - 1, last))
+  }
   return format(Date.UTC(year + years, month - 1, day) - DAY)
 }
 
@@ -47,7 +49,9 @@ function meetingRetention(body: MeetingBody, heldOn: string): RetentionEntry[] {
     years: 10,
     keep_until: keepUntil(heldOn, 10),
   }
-  if (body !== "shareholders") return [minutes]
+  if (body !== "shareholders") {
+    return [minutes]
+  }
   return [
     minutes,
     {

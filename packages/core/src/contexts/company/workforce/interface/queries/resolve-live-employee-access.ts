@@ -35,6 +35,7 @@ export class ResolveLiveEmployeeAccess {
     employeeId: EmployeeId,
   ): Promise<LiveEmployeeAccess | null | CompanyOperationError> {
     const result = await this.resolveMany([employeeId])
+
     return result instanceof Error ? result : (result.get(employeeId) ?? null)
   }
 
@@ -42,13 +43,17 @@ export class ResolveLiveEmployeeAccess {
     employeeIds: ReadonlyArray<EmployeeId>,
     asOf?: CalendarDate,
   ): Promise<ReadonlyMap<EmployeeId, LiveEmployeeAccess | null> | CompanyOperationError> {
-    if (employeeIds.length === 0) return new Map()
+    if (employeeIds.length === 0) {
+      return new Map()
+    }
+
     const businessDate =
       asOf ??
       new ResolveCompanyBusinessDateService().resolve({
         now: this.c.var.now().toISOString(),
         timeZone: this.c.env.COMPANY_TIME_ZONE,
       })
+
     if (businessDate instanceof Error) {
       return new CompanyUnavailableError(
         "会社営業日を解決できません",
@@ -67,23 +72,31 @@ export class ResolveLiveEmployeeAccess {
          WHERE employee_id IN (SELECT value FROM json_each(${JSON.stringify([...new Set(employeeIds)])}))
          ORDER BY employee_id, employment_id, status_period_id`,
       ).all<EmploymentStateRow>()
-      if (!states.success) return this.unavailable()
+
+      if (!states.success) {
+        return this.unavailable()
+      }
+
       const results = new Map<EmployeeId, LiveEmployeeAccess | null>(
         employeeIds.map((id) => [id, null]),
       )
+
       for (const state of states.results) {
         if (
           !results.has(state.employee_id) ||
           results.get(state.employee_id) !== null ||
           !this.isValidState(state)
-        )
+        ) {
           return this.unavailable()
+        }
+
         results.set(state.employee_id, {
           status: state.status === "active" ? "ACTIVE" : "ON_LEAVE",
           source: "employment",
           businessDate,
         })
       }
+
       return results
     } catch (cause) {
       return this.unavailable(cause)
@@ -91,10 +104,17 @@ export class ResolveLiveEmployeeAccess {
   }
 
   private isValidState(state: EmploymentStateRow): boolean {
-    if (state.status !== "active" && state.status !== "leave") return false
-    if (state.status_starts_on === null || state.status_starts_on < state.employment_starts_on)
+    if (state.status !== "active" && state.status !== "leave") {
       return false
-    if (state.employment_ends_on === null) return true
+    }
+
+    if (state.status_starts_on === null || state.status_starts_on < state.employment_starts_on) {
+      return false
+    }
+
+    if (state.employment_ends_on === null) {
+      return true
+    }
 
     return state.status_ends_on !== null && state.status_ends_on <= state.employment_ends_on
   }

@@ -30,13 +30,16 @@ export default factory.createHandlers(
   ),
   async (c) => {
     const flags = c.req.valid("json")
-    if (flags.help !== undefined) return c.text(help)
+    if (flags.help !== undefined) {
+      return c.text(help)
+    }
 
     const hasPassword = flags["password-stdin"] !== undefined
-    if (hasPassword === (flags["external-identity-token-stdin"] !== undefined))
+    if (hasPassword === (flags["external-identity-token-stdin"] !== undefined)) {
       throw new UsageError(
         "--password-stdin か --external-identity-token-stdin のどちらか一つを指定してください",
       )
+    }
 
     const secret = await readSecretStdin()
     const json = hasPassword
@@ -46,7 +49,9 @@ export default factory.createHandlers(
     const grant = grantResponse.safeParse(
       await api("/system/step-up-grants", { method: "POST", json }),
     )
-    if (!grant.success) throw new ApiError(502, "再認証の応答を解釈できません")
+    if (!grant.success) {
+      throw new ApiError(502, "再認証の応答を解釈できません")
+    }
 
     return c.text(grant.data.step_up_token)
   },

@@ -43,8 +43,10 @@ export class CandidateErasureEntity {
     if (
       !targets.length ||
       targets.some((target) => !ApplicationChangeValue.CLOSED_STATUSES.includes(target.status))
-    )
+    ) {
       return null
+    }
+
     return (
       targets
         .map((target) => target.erase_due_on ?? "9999-12-31")
@@ -59,11 +61,21 @@ export class CandidateErasureEntity {
     today: string,
   ): CandidateErasureEntity | ApplicationError {
     const command = new ErasureChangeValue(input)
-    if (!targets.length) return new NotFoundError("recruitment_candidate_not_found")
+
+    if (!targets.length) {
+      return new NotFoundError("recruitment_candidate_not_found")
+    }
+
     const due = CandidateErasureEntity.dueOn(targets)
-    if (due === null) return new ConflictError("recruitment_candidate_in_selection")
-    if (command.basis === "retention_expired" && due > today)
+
+    if (due === null) {
+      return new ConflictError("recruitment_candidate_in_selection")
+    }
+
+    if (command.basis === "retention_expired" && due > today) {
       return new ConflictError("recruitment_erasure_not_due")
+    }
+
     return new CandidateErasureEntity({
       candidateId: command.candidate_id,
       basis: command.basis,

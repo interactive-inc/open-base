@@ -27,39 +27,66 @@ export class AssemblePreservedRecordDossierAdapter {
   }
 
   async assemble(options: OperationOptions, input: Input) {
-    if (options.assertions.length === 0)
+    if (options.assertions.length === 0) {
       return new Error("record dossier authorization is required")
+    }
+
     const storedRecord = await new PreservedRecordRepository(this.c).find(options, input.record.id)
-    if (storedRecord instanceof Error) return storedRecord
+
+    if (storedRecord instanceof Error) {
+      return storedRecord
+    }
+
     if (
       storedRecord === null ||
       JSON.stringify(preservedRecordFields(storedRecord)) !==
         JSON.stringify(preservedRecordFields(input.record))
-    )
+    ) {
       return new Error("record dossier source does not match stored receipt")
+    }
+
     const execution = await new FindPreservedRecordExecutionProofAdapter(this.c).find(
       options,
       input.record.id,
     )
-    if (execution instanceof Error) return execution
-    if (execution === null) return new Error("record execution proof is missing")
+
+    if (execution instanceof Error) {
+      return execution
+    }
+
+    if (execution === null) {
+      return new Error("record execution proof is missing")
+    }
+
     const approval = await new ReadPreservedRecordApprovalHistoryAdapter(this.c).read({
       proof: execution,
       accountId: input.accountId,
       permissionKeys: input.permissionKeys,
       at: input.at,
     })
-    if (approval instanceof Error) return approval
+
+    if (approval instanceof Error) {
+      return approval
+    }
+
     const retention = await new ReadPreservedRecordRetentionHistoryAdapter(this.c).read(
       options,
       input.record,
     )
-    if (retention instanceof Error) return retention
+
+    if (retention instanceof Error) {
+      return retention
+    }
+
     const disclosure = await new ReadPreservedRecordDisclosureHistoryAdapter(this.c).read(
       options,
       input.record,
     )
-    if (disclosure instanceof Error) return disclosure
+
+    if (disclosure instanceof Error) {
+      return disclosure
+    }
+
     const auditIds = [
       input.record.auditEventId,
       ...disclosure.policies.map((policy) => policy.auditEventId),
@@ -69,12 +96,18 @@ export class AssemblePreservedRecordDossierAdapter {
           : [preservation.auditEventId, preservation.release.auditEventId],
       ),
     ]
+
     const audits = await new ReadPreservedRecordAuditReceiptsAdapter(this.c).read(
       auditIds,
       input.auditDisclosure,
     )
-    if (audits instanceof Error) return audits
+
+    if (audits instanceof Error) {
+      return audits
+    }
+
     const proof = execution
+
     const executionGuard = toD1Statement(
       this.c.env.DB,
       sql`SELECT CASE WHEN
@@ -89,6 +122,7 @@ export class AssemblePreservedRecordDossierAdapter {
           AND a.proposal_digest = ${proof.proposalDigest} AND a.granted_to_account_id = ${proof.executedByAccountId})
       THEN 1 ELSE json_extract('{}', 'record_execution_proof_changed') END`,
     )
+
     return Object.freeze({
       history: Object.freeze({
         record: preservedRecordFields(input.record),

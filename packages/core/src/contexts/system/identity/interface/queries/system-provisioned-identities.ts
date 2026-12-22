@@ -41,8 +41,13 @@ export class SystemProvisionedIdentities {
         LEFT JOIN system_principals principal ON principal.account_id = account.id
         WHERE binding.provider = ${provider} AND binding.subject = ${subject}`,
       ).first()
-      if (row === null) return null
+
+      if (row === null) {
+        return null
+      }
+
       const parsed = identity.safeParse(row)
+
       return parsed.success
         ? parsed.data
         : new Error("invalid provisioned identity", { cause: parsed.error })

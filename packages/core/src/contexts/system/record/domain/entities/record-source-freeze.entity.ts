@@ -37,8 +37,11 @@ export class RecordSourceFreezeEntity {
 
   static prepareChange(input: unknown, now: Date) {
     const command = recordSourceFreezeCommandSchema.safeParse(input)
-    if (!command.success || !Number.isSafeInteger(now.getTime()))
+
+    if (!command.success || !Number.isSafeInteger(now.getTime())) {
       return new Error("invalid source freeze command")
+    }
+
     return Object.freeze(command.data)
   }
 
@@ -54,8 +57,13 @@ export class RecordSourceFreezeEntity {
 
   static create(input: unknown): RecordSourceFreezeEntity | Error {
     const parsed = recordSourceFreezeSnapshotSchema.safeParse(input)
-    if (!parsed.success) return parsed.error
+
+    if (!parsed.success) {
+      return parsed.error
+    }
+
     const value = parsed.data
+
     if (
       Date.parse(value.createdAt) < 0 ||
       value.actorAccountId.trim().length === 0 ||
@@ -65,13 +73,18 @@ export class RecordSourceFreezeEntity {
           value.release.actorAccountId.trim().length === 0 ||
           value.release.auditEventId === value.auditEventId ||
           Date.parse(value.release.at) < Date.parse(value.createdAt))
-    )
+    ) {
       return new Error("record source freeze history is invalid")
+    }
+
     return new RecordSourceFreezeEntity(value)
   }
 
   lift(input: unknown): RecordSourceFreezeEntity | Error {
-    if (this.release !== null) return new Error("record source freeze is already released")
+    if (this.release !== null) {
+      return new Error("record source freeze is already released")
+    }
+
     return RecordSourceFreezeEntity.create({
       ...sourceFreezeFields(this),
       revision: 2,
@@ -81,6 +94,7 @@ export class RecordSourceFreezeEntity {
 
   audit(before: RecordSourceFreezeEntity | null): SystemAuditEventProps | Error {
     const release = this.release
+
     return restoreAuditEvent({
       eventId: release?.auditEventId ?? this.auditEventId,
       actorAccountId: release?.actorAccountId ?? this.actorAccountId,

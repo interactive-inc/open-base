@@ -47,17 +47,28 @@ export class AffiliationRoleEntity {
     today: string,
   ): AffiliationRoleEntity | ConflictError {
     const next = Object.freeze(AffiliationChangeValue.affiliationRoleCommandSchema.parse(input))
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("affiliation_role_revision_conflict")
-    if (previous?.status === "retracted") return new ConflictError("affiliation_role_retracted")
+    }
+
+    if (previous?.status === "retracted") {
+      return new ConflictError("affiliation_role_retracted")
+    }
+
     if (
       previous &&
       (previous.id !== next.id ||
         previous.affiliation_id !== next.affiliation_id ||
         previous.role !== next.role)
-    )
+    ) {
       return new ConflictError("affiliation_role_subject_fixed")
-    if (next.checked_on > today) return new ConflictError("affiliation_role_checked_in_future")
+    }
+
+    if (next.checked_on > today) {
+      return new ConflictError("affiliation_role_checked_in_future")
+    }
+
     return new AffiliationRoleEntity({
       id: next.id,
       baseRevision: next.expected_revision,

@@ -17,7 +17,9 @@ import { toApplicationStatus } from "@/api/http/application-requests/lib/to-appl
 // @authorization service - 固定済みSystem Task候補または有効な代理だけに限定する
 export const GET = factory.createHandlers(verifyBearer, async (c) => {
   const session = c.var.session
-  if (session === null) throw new UnauthorizedError()
+  if (session === null) {
+    throw new UnauthorizedError()
+  }
   const limit = toBoundedInt({
     raw: c.req.query("limit"),
     fallback: DEFAULT_LIST_LIMIT,
@@ -48,7 +50,9 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
     offset,
     at: new Date(c.env.NOW ?? Date.now()),
   })
-  if (result instanceof Error) throw new InternalError("failed to list application inbox")
+  if (result instanceof Error) {
+    throw new InternalError("failed to list application inbox")
+  }
   const participants = await resolveCompanyAccountParticipants(
     c,
     result.proposals.map((proposal) => proposal.createdByAccountId),

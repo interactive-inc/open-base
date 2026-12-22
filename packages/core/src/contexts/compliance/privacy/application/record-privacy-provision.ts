@@ -59,22 +59,37 @@ export class RecordPrivacyProvision {
     const loaded = await this.deps.provisionsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
+
     if (replay) {
       const snapshot = omitKeys(replay.snapshot, ["retain_until"])
+
       return sameJson(snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision, retain_until: replay.snapshot.retain_until }
         : new ConflictError("idempotency_key_reused")
     }
+
     const provision = PrivacyProvisionEntity.change(
       latest,
       omitKeys(props, ["key"]),
       this.deps.today,
     )
-    if (provision instanceof ApplicationError) return provision
+
+    if (provision instanceof ApplicationError) {
+      return provision
+    }
+
     const references = await this.deps.checkReferences(props)
-    if (references instanceof ApplicationError) return references
+
+    if (references instanceof ApplicationError) {
+      return references
+    }
+
     const saved = await this.deps.provisionsRepository.save(provision, props.key, references)
-    if (saved instanceof ApplicationError) return saved
+
+    if (saved instanceof ApplicationError) {
+      return saved
+    }
+
     return { ...saved, retain_until: provision.retainUntil }
   }
 }

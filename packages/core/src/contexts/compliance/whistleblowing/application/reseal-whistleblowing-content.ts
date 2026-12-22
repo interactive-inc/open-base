@@ -41,9 +41,14 @@ export class ResealWhistleblowingContent {
   }
 
   async execute(props: Props): Promise<ResealResult | ApplicationError> {
-    if (!isResealInput(omitKeys(props, ["actor"])))
+    if (!isResealInput(omitKeys(props, ["actor"]))) {
       return new ValidationError("暗号化し直す入力が不正です", "whistleblowing_reseal_invalid")
-    if (!props.actor.decidedByHuman) return new ForbiddenError("whistleblowing_human_required")
+    }
+
+    if (!props.actor.decidedByHuman) {
+      return new ForbiddenError("whistleblowing_human_required")
+    }
+
     return this.deps.whistleblowingContentResealAdapter.reseal(
       omitKeys(props, ["actor"]),
       (reseal) =>

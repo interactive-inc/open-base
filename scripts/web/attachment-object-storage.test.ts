@@ -12,13 +12,16 @@ test("添付の一覧は継続位置を保持し、保存したバイト列を�
         if (
           url.searchParams.get("prefix") !== "att/" ||
           url.searchParams.get("continuation-token") !== "previous"
-        )
+        ) {
           return new Response(null, { status: 400 })
+        }
         return new Response(
           "<ListBucketResult><Contents><Key>att/example</Key></Contents><IsTruncated>true</IsTruncated><NextContinuationToken>next</NextContinuationToken></ListBucketResult>",
         )
       }
-      if (url.pathname !== "/example/att/example") return new Response(null, { status: 404 })
+      if (url.pathname !== "/example/att/example") {
+        return new Response(null, { status: 404 })
+      }
       if (request.method === "PUT") {
         stored = new Uint8Array(await request.arrayBuffer())
         return new Response(null)

@@ -46,60 +46,99 @@ export class WithdrawRecordRetirementAdapter {
   }
   private async withdraw(options: OperationOptions, input: Command) {
     const authentication = input.authentication
-    if (authentication.machineCredentialId !== null)
+
+    if (authentication.machineCredentialId !== null) {
       return new RecordRetirementWithdrawalError("forbidden")
+    }
+
     const at = options.var.now()
+
     const proof = await new AuthorizeSystemRead(this.c).execute({
       authentication: authentication,
       at: at,
     })
-    if (proof instanceof Error) return new RecordRetirementWithdrawalError("unavailable")
-    if (proof === null) return new RecordRetirementWithdrawalError("forbidden")
+
+    if (proof instanceof Error) {
+      return new RecordRetirementWithdrawalError("unavailable")
+    }
+
+    if (proof === null) {
+      return new RecordRetirementWithdrawalError("forbidden")
+    }
+
     const assertions = proof.assertions(at)
-    if (assertions instanceof Error) return new RecordRetirementWithdrawalError("forbidden")
+
+    if (assertions instanceof Error) {
+      return new RecordRetirementWithdrawalError("forbidden")
+    }
+
     const reader = new OpenSystemProposals(this.c).withVisibility({
       visibleCompletionOperationKeys: ["system.record.retire"],
     })
+
     const proposal = await reader.findByNumber(input.number)
-    if (proposal instanceof Error) return new RecordRetirementWithdrawalError("unavailable")
-    if (proposal === null) return new RecordRetirementWithdrawalError("not_found")
-    if (proposal.createdByAccountId !== authentication.accountId)
+
+    if (proposal instanceof Error) {
+      return new RecordRetirementWithdrawalError("unavailable")
+    }
+
+    if (proposal === null) {
+      return new RecordRetirementWithdrawalError("not_found")
+    }
+
+    if (proposal.createdByAccountId !== authentication.accountId) {
       return new RecordRetirementWithdrawalError("forbidden")
+    }
+
     const value = await RecordRetirementProposalValue.restore(JSON.parse(proposal.bodyJson))
+
     if (
       value instanceof Error ||
       value.digest.toString() !== proposal.digest ||
       value.actorAccountId !== authentication.accountId
-    )
+    ) {
       return new RecordRetirementWithdrawalError("unavailable")
+    }
+
     const source = verificationPlanFields(value.plan)
+
     if (
       source.ownerContext !== options.source.ownerContext ||
       source.id !== options.source.planId ||
       source.sourceNamespace !== options.source.sourceNamespace
-    )
+    ) {
       return new RecordRetirementWithdrawalError("not_found")
+    }
+
     if (
       proposal.status !== "pending" ||
       proposal.version !== input.proposalVersion ||
       proposal.digest !== input.proposalDigest
-    )
+    ) {
       return new RecordRetirementWithdrawalError("conflict")
+    }
+
     const guard = await new RequireSystemCaseAccess(this.c).prepare({
       caseId: proposal.caseId,
       accountId: authentication.accountId,
       at,
     })
-    if (guard instanceof Error) return new RecordRetirementWithdrawalError("unavailable")
+
+    if (guard instanceof Error) {
+      return new RecordRetirementWithdrawalError("unavailable")
+    }
+
     const current = await reader.findByNumber(proposal.number)
+
     if (
       current === null ||
       current instanceof Error ||
       current.caseId !== proposal.caseId ||
       current.digest !== proposal.digest ||
       current.status !== "pending"
-    )
+    ) {
       return new RecordRetirementWithdrawalError("conflict")
+    }
 
     const audit = createAuditEvent(this.c.var.uuid(), {
       actorAccountId: authentication.accountId,
@@ -118,7 +157,11 @@ export class WithdrawRecordRetirementAdapter {
       }),
       occurredAt: at,
     })
-    if (audit instanceof Error) return new RecordRetirementWithdrawalError("unavailable")
+
+    if (audit instanceof Error) {
+      return new RecordRetirementWithdrawalError("unavailable")
+    }
+
     const cancelled = await new OpenCancelSystemProcedure(this.c, {
       writer: new OpenSystemWorkflow(this.c).withGuards({
         cancelGuards: [...assertions, guard(at)],
@@ -129,7 +172,11 @@ export class WithdrawRecordRetirementAdapter {
       createdByAccountId: authentication.accountId,
       cancelledAt: at,
     })
-    if (cancelled !== true) return new RecordRetirementWithdrawalError("conflict")
+
+    if (cancelled !== true) {
+      return new RecordRetirementWithdrawalError("conflict")
+    }
+
     return { status: "cancelled" }
   }
 }

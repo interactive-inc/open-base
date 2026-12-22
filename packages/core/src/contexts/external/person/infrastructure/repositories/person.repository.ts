@@ -28,6 +28,7 @@ export class PersonRepository {
    */
   list(query: CatalogQuery & { link?: ExternalLink }) {
     const link = query.link
+
     return this.c.var.revisions.read<PersonChangeValue>(
       {
         ...storage,
@@ -51,8 +52,10 @@ export class PersonRepository {
       compare: "latest",
       head: heads,
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -61,7 +64,10 @@ export class PersonRepository {
 
   /** 渡した外部リンクのどれかを最新の版に持つ人物の最新の版。一つの外部リンクは一人の人物にだけ属する。 */
   async findByLinks(wanted: readonly ExternalLink[]) {
-    if (wanted.length === 0) return []
+    if (wanted.length === 0) {
+      return []
+    }
+
     const statement = toD1Statement(
       this.c.env.DB,
       new QueryBuilder()
@@ -76,12 +82,14 @@ export class PersonRepository {
         )
         .orderBy(asc(people.recordId)),
     )
+
     const result = (
       await this.c.env.DB.batch<{ snapshot_json: string }>([
         statement,
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     return (result?.results ?? []).map(parse)
   }
 
@@ -108,9 +116,11 @@ export class PersonRepository {
         .where(eq(people.recordId, id))
         .limit(1),
     )
+
     const result = (
       await this.c.env.DB.batch([statement, ...this.c.var.revisions.access.guards])
     )[0]
+
     return (result?.results.length ?? 0) > 0
   }
 
@@ -131,6 +141,7 @@ export class PersonRepository {
       links: person.links,
       reason: person.reason,
     }
+
     return this.c.var.revisions.save(storage, {
       command,
       key,

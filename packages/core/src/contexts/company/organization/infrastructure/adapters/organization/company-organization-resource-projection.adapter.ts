@@ -38,74 +38,114 @@ export class CompanyOrganizationResourceProjectionAdapter {
         resource.type === "organization-unit" &&
         resource.organizationId === COMPANY_DEFAULT_ORGANIZATION_ID,
     )
+
     if (
       resources.length === 0 &&
       !change.resources.some(
         (resource) =>
           resource.type === "assignment" || resource.type === "responsibility-assignment",
       )
-    )
+    ) {
       return { beforeWorkforce: [], statements: [] }
+    }
+
     const first =
       resources[0] ??
       change.resources.find(
         (resource) =>
           resource.type === "assignment" || resource.type === "responsibility-assignment",
       )
-    if (first === undefined) return new CompanyResourceValidationError("invalid_organization")
+
+    if (first === undefined) {
+      return new CompanyResourceValidationError("invalid_organization")
+    }
+
     const operationKey = `org-resource:${fingerprint}`
+
     const operationId = restoreOpaqueWorkforceId(
       "personnel_action",
       companyId.organizationOperationId(operationKey),
     )
+
     const assignmentProjection = await new CompanyAssignmentResourceProjectionAdapter(
       this.c,
     ).prepare(change, operationId)
-    if (assignmentProjection instanceof Error) return assignmentProjection
+
+    if (assignmentProjection instanceof Error) {
+      return assignmentProjection
+    }
+
     const responsibilityProjection = await new CompanyResponsibilityResourceProjectionAdapter(
       this.c,
     ).prepare(change, operationId)
-    if (responsibilityProjection instanceof Error) return responsibilityProjection
+
+    if (responsibilityProjection instanceof Error) {
+      return responsibilityProjection
+    }
+
     if (
       resources.length === 0 &&
       assignmentProjection.assignments.length === 0 &&
       responsibilityProjection.responsibilities.length === 0
-    )
+    ) {
       return {
         beforeWorkforce: [],
         statements: [...assignmentProjection.bindings, ...responsibilityProjection.bindings],
       }
+    }
+
     const snapshot = await new ReadOrganizationUnits(this.c).readSnapshot(first.effectiveFrom)
-    if (!snapshot.ok)
+
+    if (!snapshot.ok) {
       return new Error("organization projection snapshot unavailable", { cause: snapshot.cause })
+    }
+
     const periods: OrganizationUnitPeriod[] = []
+
     for (const resource of resources) {
       const period = projectOrganizationUnit(resource)
-      if (period === null) return new CompanyResourceValidationError("invalid_organization")
+
+      if (period === null) {
+        return new CompanyResourceValidationError("invalid_organization")
+      }
+
       periods.push({ ...period, recordedByActionId: operationId, recordedAt: change.recordedAt })
     }
+
     const ids = [...new Set(periods.map((period) => period.organizationUnitId))]
+
     const existing = await toD1Statement(
       this.c.env.DB,
       sql`SELECT unit.id, binding.organization_id FROM ${organizationUnits} AS unit
       LEFT JOIN ${companyOrganizationResourceBindings} AS binding ON binding.organization_unit_id = unit.id
       WHERE unit.id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
     ).all<{ id: string; organization_id: string | null }>()
-    if (!existing.success) return new Error("organization bindings unavailable")
-    if (existing.results.some((unit) => unit.organization_id !== COMPANY_DEFAULT_ORGANIZATION_ID))
+
+    if (!existing.success) {
+      return new Error("organization bindings unavailable")
+    }
+
+    if (existing.results.some((unit) => unit.organization_id !== COMPANY_DEFAULT_ORGANIZATION_ID)) {
       return new CompanyResourceValidationError("invalid_organization")
+    }
+
     const newIds = ids.filter((id) => !existing.results.some((unit) => unit.id === id))
+
     for (const period of periods) {
       const previous = snapshot.snapshot.units.find((unit) => unit.periodId === period.periodId)
+
       if (
         period.revision !== (previous?.revision ?? 0) + 1 ||
         (previous !== undefined && previous.organizationUnitId !== period.organizationUnitId)
-      )
+      ) {
         return new CompanyResourceValidationError("invalid_organization")
+      }
     }
+
     const units = snapshot.snapshot.units.filter(
       (unit) => !periods.some((period) => period.periodId === unit.periodId),
     )
+
     const structure = OrganizationStructureValue.restore({
       revision:
         snapshot.snapshot.revision +
@@ -115,8 +155,11 @@ export class CompanyOrganizationResourceProjectionAdapter {
       asOf: first.effectiveFrom,
       units: [...units, ...periods],
     })
-    if (!(structure instanceof OrganizationStructureValue))
+
+    if (!(structure instanceof OrganizationStructureValue)) {
       return new CompanyResourceValidationError("invalid_organization")
+    }
+
     const typed = OrganizationWorkforceChangeEntity.restore({
       operationId,
       operationKey,
@@ -143,17 +186,27 @@ export class CompanyOrganizationResourceProjectionAdapter {
       assignments: assignmentProjection.assignments,
       responsibilities: responsibilityProjection.responsibilities,
     })
-    if (typed instanceof Error) return new CompanyResourceValidationError("invalid_organization")
+
+    if (typed instanceof Error) {
+      return new CompanyResourceValidationError("invalid_organization")
+    }
+
     const statements = new OrganizationUnitChangeStatementAdapter(this.c).prepare(
       typed,
       fingerprint,
     )
+
     const completed = statements.at(-1)
-    if (completed === undefined) return new Error("organization completion statement missing")
+
+    if (completed === undefined) {
+      return new Error("organization completion statement missing")
+    }
+
     const withdrawalCount = [
       ...assignmentProjection.assignments,
       ...responsibilityProjection.responsibilities,
     ].filter((period) => period.isVoid).length
+
     return {
       beforeWorkforce: statements.slice(0, withdrawalCount + 1),
       statements: [

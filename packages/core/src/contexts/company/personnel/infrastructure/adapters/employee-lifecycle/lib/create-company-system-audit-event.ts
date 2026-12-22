@@ -24,13 +24,19 @@ export function createCompanySystemAuditEvent(
   },
 ): SystemAuditEventProps | Error {
   const authorizationJson = StableSystemAuditJsonValue.create(input.authorization)
-  if (authorizationJson instanceof Error) return authorizationJson
+  if (authorizationJson instanceof Error) {
+    return authorizationJson
+  }
 
   const beforeJson = StableSystemAuditJsonValue.create(input.before)
-  if (beforeJson instanceof Error) return beforeJson
+  if (beforeJson instanceof Error) {
+    return beforeJson
+  }
 
   const afterJson = StableSystemAuditJsonValue.create(input.after)
-  if (afterJson instanceof Error) return afterJson
+  if (afterJson instanceof Error) {
+    return afterJson
+  }
 
   const metadataJson = StableSystemAuditJsonValue.create({
     ...input.metadata,
@@ -40,7 +46,9 @@ export function createCompanySystemAuditEvent(
     clientIp: input.requestAudit.clientIp,
     externalRequestId: input.requestAudit.externalRequestId,
   })
-  if (metadataJson instanceof Error) return metadataJson
+  if (metadataJson instanceof Error) {
+    return metadataJson
+  }
 
   return createAuditEvent(eventId, {
     actorAccountId: input.actorAccountId,

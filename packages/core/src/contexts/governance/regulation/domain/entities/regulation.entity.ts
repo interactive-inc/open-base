@@ -68,8 +68,11 @@ function addedDocuments(previous: RegulationSnapshot | null, next: RegulationCha
   const added: RegulationDocument[] = []
   for (const document of next.documents) {
     const prior = kept.get(document.attachment_id)
-    if (!prior) added.push(document)
-    else if (JSON.stringify(prior) !== JSON.stringify(document)) return null
+    if (!prior) {
+      added.push(document)
+    } else if (JSON.stringify(prior) !== JSON.stringify(document)) {
+      return null
+    }
   }
   return added.length <= MAX_ADDED_DOCUMENTS ? added : null
 }
@@ -172,12 +175,16 @@ export class RegulationEntity {
   /** 保存した版から利用者が送った版を取り出す。再送の比較に使う。 */
   static commandOf(snapshot: RegulationSnapshot): Readonly<RegulationChangeValue> {
     const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
+
     return RegulationChangeValue.schema.parse(Object.fromEntries(entries))
   }
 
   /** 下書きの版を承認に回す本文。下書きでなければ無い。 */
   static approvalPayloadOf(snapshot: RegulationSnapshot) {
-    if (snapshot.status !== "draft") return null
+    if (snapshot.status !== "draft") {
+      return null
+    }
+
     return regulationApprovalRules.regulationApprovalPayload(snapshot, {
       kind: snapshot.kind,
       title: snapshot.title,
@@ -206,32 +213,60 @@ export class RegulationEntity {
     context: RegulationContext,
   ): RegulationEntity | ApplicationError {
     const next = new RegulationChangeValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("regulation_revision_conflict")
-    if (previous?.status === "cancelled") return new ConflictError("regulation_cancelled")
-    if (previous && (previous.id !== next.id || previous.kind !== next.kind))
+    }
+
+    if (previous?.status === "cancelled") {
+      return new ConflictError("regulation_cancelled")
+    }
+
+    if (previous && (previous.id !== next.id || previous.kind !== next.kind)) {
       return new ConflictError("invalid_regulation_transition")
-    if (!previous && next.change.type !== "drafted")
+    }
+
+    if (!previous && next.change.type !== "drafted") {
       return new ConflictError("invalid_regulation_transition")
+    }
+
     const established = previous?.established ?? null
     const type = next.change.type
+
     if (type === "drafted") {
-      if (established === null && next.amendment_summary !== null)
+      if (established === null && next.amendment_summary !== null) {
         return new ConflictError("invalid_regulation_transition")
-      if (established !== null && next.amendment_summary === null)
+      }
+
+      if (established !== null && next.amendment_summary === null) {
         return new ConflictError("regulation_amendment_summary_required")
+      }
     } else {
-      if (previous?.status !== "draft" || contentOf(previous) !== contentOf(next))
+      if (previous?.status !== "draft" || contentOf(previous) !== contentOf(next)) {
         return new ConflictError("invalid_regulation_transition")
-      if (type === "cancelled" && established !== null)
+      }
+
+      if (type === "cancelled" && established !== null) {
         return new ConflictError("invalid_regulation_transition")
+      }
     }
-    if (established !== null && next.effective_from <= established.effective_from)
+
+    if (established !== null && next.effective_from <= established.effective_from) {
       return new ConflictError("regulation_effective_from_not_after_previous")
+    }
+
     const added = addedDocuments(previous, next)
-    if (!added) return new ConflictError("invalid_regulation_transition")
+
+    if (!added) {
+      return new ConflictError("invalid_regulation_transition")
+    }
+
     const confirmed = RegulationEntity.establish(previous, next, context)
-    if (confirmed instanceof ApplicationError) return confirmed
+
+    if (confirmed instanceof ApplicationError) {
+      return confirmed
+    }
+
     const fields = regulationSnapshotSchema.parse({
       id: next.id,
       expected_revision: next.expected_revision,
@@ -251,6 +286,7 @@ export class RegulationEntity {
       version: type === "established" ? (confirmed?.version ?? null) : null,
       established: confirmed,
     })
+
     return new RegulationEntity({
       id: fields.id,
       baseRevision: fields.expected_revision,
@@ -280,10 +316,17 @@ export class RegulationEntity {
     context: RegulationContext,
   ) {
     const established = previous?.established ?? null
-    if (next.change.type !== "established") return established
+
+    if (next.change.type !== "established") {
+      return established
+    }
+
     const payload = previous && RegulationEntity.approvalPayloadOf(previous)
-    if (!payload || !context.approval?.matches(next.change.application_number, payload))
+
+    if (!payload || !context.approval?.matches(next.change.application_number, payload)) {
       return new ConflictError("regulation_approval_invalid")
+    }
+
     return {
       version: (established?.version ?? 0) + 1,
       revision: next.expected_revision + 1,

@@ -428,7 +428,9 @@ describe("Company directoryの在籍時点", () => {
     const database = await createEmployeeEmploymentTestDatabase()
     const reader = directory(database, "2026-09-01T00:00:00Z")
     const listed = await reader.list(page)
-    if (listed instanceof Error) throw listed
+    if (listed instanceof Error) {
+      throw listed
+    }
     const name = listed.employees[0]!.officialName
     const batch = database.batch.bind(database)
     const withBroken = vi
@@ -437,7 +439,9 @@ describe("Company directoryの在籍時点", () => {
         const results = await batch<T>(statements)
         const rows = results[1]
         const first = rows?.results[0]
-        if (rows === undefined || first === undefined) return results
+        if (rows === undefined || first === undefined) {
+          return results
+        }
         const broken = {
           ...(first as Record<string, unknown>),
           id: "employee:broken",
@@ -706,7 +710,9 @@ describe("Company従業員名の期間参照", () => {
           now: instant,
           timeZone: "Asia/Tokyo",
         }).findForEmployeeIds([employeeId, employeeId])
-        if (names instanceof Error) throw names
+        if (names instanceof Error) {
+          throw names
+        }
         expect(names.size).toBe(1)
         expect(names.get(employeeId)).toBe(
           instant.endsWith("14:59:59Z") ? "Current Person" : "Corrected Person",

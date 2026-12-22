@@ -71,6 +71,7 @@ export class MeetingResolutionEntity {
   /** 保存した版から、受け取った内容だけを取り出す。 */
   static commandOf(stored: StoredMeetingResolutionCommand): MeetingResolutionCommand {
     const command = omitKeys(stored, ["meeting_revision"])
+
     return command
   }
 
@@ -80,30 +81,57 @@ export class MeetingResolutionEntity {
     context: MeetingResolutionContext,
   ): MeetingResolutionEntity | ApplicationError {
     const command = new MeetingResolutionValue(input)
-    if ((previous?.revision ?? 0) !== command.expected_revision)
+
+    if ((previous?.revision ?? 0) !== command.expected_revision) {
       return new ConflictError("resolution_item_revision_conflict")
-    if (previous && previous.snapshot.meeting_id !== command.meeting_id)
+    }
+
+    if (previous && previous.snapshot.meeting_id !== command.meeting_id) {
       return new ConflictError("resolution_item_meeting_fixed")
+    }
+
     const meeting = context.meeting
-    if (!meeting) return new NotFoundError("resolution_meeting_not_found")
-    if (meeting.snapshot.status !== "held") return new ConflictError("resolution_meeting_not_held")
+
+    if (!meeting) {
+      return new NotFoundError("resolution_meeting_not_found")
+    }
+
+    if (meeting.snapshot.status !== "held") {
+      return new ConflictError("resolution_meeting_not_held")
+    }
+
     const item = meeting.snapshot.agenda.find((agenda) => agenda.id === command.agenda_item_id)
-    if (!item) return new NotFoundError("resolution_agenda_item_not_found")
-    if ((item.kind === "report") !== (command.result === "reported"))
+
+    if (!item) {
+      return new NotFoundError("resolution_agenda_item_not_found")
+    }
+
+    if ((item.kind === "report") !== (command.result === "reported")) {
       return new ConflictError("resolution_result_kind_mismatch")
+    }
+
     const directors = new Set(
       meeting.snapshot.attendees
         .filter((attendee) => attendee.kind === "director")
         .map((attendee) => attendee.id),
     )
+
     if (
       command.special_interest_attendee_ids.length > 0 &&
       (meeting.snapshot.body !== "board" ||
         command.special_interest_attendee_ids.some((attendeeId) => !directors.has(attendeeId)))
-    )
+    ) {
       return new ConflictError("resolution_special_interest_invalid")
-    if (context.minutesConfirmed) return new ConflictError("resolution_minutes_confirmed")
-    if (!context.decidedByHuman) return new ForbiddenError("resolution_human_decision_required")
+    }
+
+    if (context.minutesConfirmed) {
+      return new ConflictError("resolution_minutes_confirmed")
+    }
+
+    if (!context.decidedByHuman) {
+      return new ForbiddenError("resolution_human_decision_required")
+    }
+
     const fields = MeetingResolutionValue.storedMeetingResolutionSchema.parse({
       agenda_item_id: command.agenda_item_id,
       meeting_id: command.meeting_id,
@@ -115,6 +143,7 @@ export class MeetingResolutionEntity {
       reason: command.reason,
       meeting_revision: meeting.revision,
     })
+
     return new MeetingResolutionEntity({
       meetingRevision: fields.meeting_revision,
       agendaItemId: fields.agenda_item_id,

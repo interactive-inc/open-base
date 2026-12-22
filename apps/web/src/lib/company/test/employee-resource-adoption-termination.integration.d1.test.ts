@@ -127,8 +127,9 @@ test.each([0, 1])(
     const after = await context.legacy()
     expect(after[0]).toEqual(before[0])
     expect(after[1]).toEqual(before[1])
-    for (const index of [2, 3, 4])
+    for (const index of [2, 3, 4]) {
       expect(after[index]).toEqual(expect.arrayContaining(before[index] ?? []))
+    }
     expect(after[3]).toEqual(
       expect.arrayContaining([
         expect.objectContaining({

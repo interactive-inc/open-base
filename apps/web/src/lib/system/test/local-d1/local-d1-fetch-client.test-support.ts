@@ -144,7 +144,9 @@ export function createLocalD1FetchClient(runtime: Miniflare, binding: string): D
       }).catch((cause: unknown) => {
         throw new Error("local D1 request could not reach workerd", { cause })
       })) as { ok: true; value: unknown } | { ok: false; error: SerializedD1Failure }
-      if (!payload.ok) throw restoreError(payload.error)
+      if (!payload.ok) {
+        throw restoreError(payload.error)
+      }
       return decode(payload.value)
     } finally {
       clearTimeout(pending)
@@ -200,7 +202,9 @@ function reportPending(binding: string, command: Command): ReturnType<typeof set
 
 function statementInput(statement: D1PreparedStatement): StatementInput {
   const input = (statement as unknown as { [STATEMENT]?: StatementInput })[STATEMENT]
-  if (input === undefined) throw new Error("batch accepts only statements from the same local D1")
+  if (input === undefined) {
+    throw new Error("batch accepts only statements from the same local D1")
+  }
   return input
 }
 
@@ -211,7 +215,9 @@ function encodeCommand(command: Command): Partial<Command> {
       statements: command.statements.map((input) => encodeStatement(input)),
     } as Partial<Command>
   }
-  if (command.op === "exec") return {}
+  if (command.op === "exec") {
+    return {}
+  }
   return { statement: encodeStatement(command.statement) } as Partial<Command>
 }
 
@@ -220,8 +226,9 @@ function encodeStatement(input: StatementInput): StatementInput {
 }
 
 function encodeValue(value: unknown): unknown {
-  if (value instanceof ArrayBuffer)
+  if (value instanceof ArrayBuffer) {
     return { [BYTES]: toBase64(new Uint8Array(value)), kind: "ArrayBuffer" }
+  }
   if (ArrayBuffer.isView(value)) {
     return {
       [BYTES]: toBase64(new Uint8Array(value.buffer, value.byteOffset, value.byteLength)),
@@ -232,7 +239,9 @@ function encodeValue(value: unknown): unknown {
 }
 
 function decode(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(decode)
+  if (Array.isArray(value)) {
+    return value.map(decode)
+  }
   if (value !== null && typeof value === "object") {
     const record = value as Record<string, unknown>
     const bytes = record[BYTES]

@@ -34,7 +34,9 @@ export function requireBrowserDecision(
     serviceBinding === null &&
     session !== null &&
     (session.method === "password" || session.method === "passkey" || session.method === "oidc")
-  if (signedInByPerson && c.req.header("sec-fetch-site") === "same-origin") return
+  if (signedInByPerson && c.req.header("sec-fetch-site") === "same-origin") {
+    return
+  }
 
   const decisionUrl = new URL(
     `${decisionPagePaths[kind]}/${encodeURIComponent(id)}`,

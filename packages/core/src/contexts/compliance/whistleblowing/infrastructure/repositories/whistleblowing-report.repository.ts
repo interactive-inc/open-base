@@ -35,7 +35,9 @@ async function sealSubmission(
   const kind = submission.kind
   const secret = omitKeys(submission, ["kind"])
   const sealed = await contents.seal(secret, bindingOf(id))
-  if (sealed instanceof Error) return sealed
+  if (sealed instanceof Error) {
+    return sealed
+  }
   return JSON.stringify({ kind, identity_type: submission.identity.type, sealed })
 }
 
@@ -75,14 +77,22 @@ export class WhistleblowingReportRepository {
       identity_type?: unknown
       sealed?: unknown
     }
+
     const secret = await contents.open(stored.sealed, bindingOf(id))
-    if (secret instanceof Error) return secret
+
+    if (secret instanceof Error) {
+      return secret
+    }
+
     const parsed = WhistleblowingSubmissionValue.schema.safeParse({
       ...(typeof secret === "object" && secret !== null ? secret : {}),
       kind: stored.kind,
     })
-    if (!parsed.success || parsed.data.identity.type !== stored.identity_type)
+
+    if (!parsed.success || parsed.data.identity.type !== stored.identity_type) {
       return new Error("whistleblowing_submission_invalid")
+    }
+
     return parsed.data
   }
 
@@ -99,12 +109,20 @@ export class WhistleblowingReportRepository {
       digest: string
       sealed_code: string | null
     }>()
-    if (!row) return null
+
+    if (!row) {
+      return null
+    }
+
     const report = await toD1Statement(
       this.c.env.DB,
       sql`SELECT received_on FROM ${reports} WHERE id = ${row.report_id}`,
     ).first<{ received_on: string }>()
-    if (!report) return null
+
+    if (!report) {
+      return null
+    }
+
     return {
       reportId: row.report_id,
       receivedOn: report.received_on,
@@ -143,10 +161,13 @@ export class WhistleblowingReportRepository {
       personnel_action_ids: input.report.personnelActionIds,
       sensitive_information_consent: input.report.sensitiveInformationConsent,
     })
-    if (content instanceof Error)
+
+    if (content instanceof Error) {
       return new UnavailableError("whistleblowing_content_unavailable", undefined, {
         cause: content,
       })
+    }
+
     try {
       await this.c.env.DB.batch([
         this.purgeExpiredKeys(input.receivedOn),
@@ -164,13 +185,16 @@ export class WhistleblowingReportRepository {
         ),
         ...input.effects,
       ])
+
       return null
     } catch (error) {
       if (
         error instanceof Error &&
         /UNIQUE constraint failed: whistleblowing_request_keys/i.test(error.message)
-      )
+      ) {
         return new ConflictError("idempotency_conflict", undefined, { cause: error })
+      }
+
       throw error
     }
   }
@@ -192,6 +216,7 @@ export class WhistleblowingReportRepository {
       sql`SELECT id, received_on, json_extract(content_json, '$.kind') AS kind FROM ${reports}
         WHERE follow_up_code_sha256 = ${codeSha256}`,
     ).first<{ id: string; received_on: string; kind: WhistleblowingKind }>()
+
     return row ? { id: row.id, kind: row.kind, receivedOn: row.received_on } : null
   }
 
@@ -221,30 +246,42 @@ export class WhistleblowingReportRepository {
           ORDER BY json_extract(notice.snapshot_json, '$.occurred_on'), notice.record_id`,
       ),
     ])
+
     const content = batch2[0]
     const status = batch2[1]
     const notices = batch2[2]
     const source = content?.results[0] as { content_json: string } | undefined
-    if (!source) return new UnavailableError("whistleblowing_content_unavailable")
+
+    if (!source) {
+      return new UnavailableError("whistleblowing_content_unavailable")
+    }
+
     const submission = await WhistleblowingReportRepository.openSubmission(
       sealer,
       reportId,
       source.content_json,
     )
-    if (submission instanceof Error)
+
+    if (submission instanceof Error) {
       return new UnavailableError("whistleblowing_content_unavailable", undefined, {
         cause: submission,
       })
+    }
+
     const opened = await Promise.all(
       ((notices?.results ?? []) as Array<{ record_id: string; snapshot_json: string }>).map((row) =>
         WhistleblowingEntryRepository.openEntry(sealer, row),
       ),
     )
+
     const failed = opened.find((notice) => notice instanceof Error)
-    if (failed)
+
+    if (failed) {
       return new UnavailableError("whistleblowing_content_unavailable", undefined, {
         cause: failed,
       })
+    }
+
     return {
       status: ((status?.results[0] as { status?: WhistleblowingStatus } | undefined)?.status ??
         "received") as WhistleblowingStatus,

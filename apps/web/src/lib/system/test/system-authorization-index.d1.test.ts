@@ -54,16 +54,20 @@ test("権限のないAccountも保持し、他Accountの付与件数によらず
   expect(rows.results).toHaveLength(1)
   expect(rows.meta.rows_read).toBeLessThan(50)
   const graph = await repository.loadForAccount(accountId)
-  if (graph === null || graph instanceof Error) throw new Error("authorization unavailable")
+  if (graph === null || graph instanceof Error) {
+    throw new Error("authorization unavailable")
+  }
   expect(graph.bindings.map((binding) => String(binding.id))).toEqual([bindingId])
   expect(graph.roles.flatMap((role) => role.permissionKeys)).toEqual(["iam:read"])
 
   const beforeRevocation = repository.resolveGraph(graph, { resource: null, at: new Date(2000) })
   const afterRevocation = repository.resolveGraph(graph, { resource: null, at: new Date(3000) })
-  if (beforeRevocation === null || beforeRevocation instanceof Error)
+  if (beforeRevocation === null || beforeRevocation instanceof Error) {
     throw new Error("authorization unavailable")
-  if (afterRevocation === null || afterRevocation instanceof Error)
+  }
+  if (afterRevocation === null || afterRevocation instanceof Error) {
     throw new Error("authorization unavailable")
+  }
   expect([...beforeRevocation.permissionKeys]).toEqual(["iam:read"])
   expect([...afterRevocation.permissionKeys]).toEqual([])
 

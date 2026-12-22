@@ -69,7 +69,11 @@ export class EmployeeLifecycleReadAdapter {
     asOf: string,
   ): Promise<ReadonlyMap<EmployeeId, EmployeeLifecycleState> | CompanyOperationError> {
     const ids = [...new Set(employeeIds)]
-    if (ids.length === 0) return new Map()
+
+    if (ids.length === 0) {
+      return new Map()
+    }
+
     const idList = sql.join(
       ids.map((id) => sql`${id}`),
       sql`, `,
@@ -195,6 +199,7 @@ export class EmployeeLifecycleReadAdapter {
                  AND current.is_void = 0`,
         ).all<ResponsibilityRow>(),
       ])
+
       const employeeRows = results2[0]
       const employmentRows = results2[1]
       const statusRows = results2[2]
@@ -205,6 +210,7 @@ export class EmployeeLifecycleReadAdapter {
       for (const employee of employeeRows.results) {
         const employments = employmentRows.results.filter((row) => row.employee_id === employee.id)
         const employment = employments.find((row) => contains(row, asOf))
+
         const status =
           employment === undefined
             ? employments.some((row) => row.starts_on < asOf)
@@ -218,6 +224,7 @@ export class EmployeeLifecycleReadAdapter {
                   row.employment_period_id === employment.period_id &&
                   contains(row, asOf),
               )?.status ?? "active")
+
         const assignments = assignmentRows.results
           .filter(
             (row) =>

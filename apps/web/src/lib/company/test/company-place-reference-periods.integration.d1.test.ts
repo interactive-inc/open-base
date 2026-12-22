@@ -121,7 +121,9 @@ test("法人の連続した版を参照でき、途中にある期間の空白�
     const before = await f.saved()
     const result = await f.write({ resources: [f.workplace, f.site, f.unit], expectedRevision: 2 })
     expect(result).toMatchObject({ kind: startsOn === "2030-07-01" ? "applied" : "invalid" })
-    if (startsOn !== "2030-07-01") expect(await f.saved()).toEqual(before)
+    if (startsOn !== "2030-07-01") {
+      expect(await f.saved()).toEqual(before)
+    }
   }
 })
 
@@ -236,7 +238,9 @@ test("将来取消の後も過去の参照を保全し、閉鎖済み拠点の�
       types: ["legal-entity", "site", "workplace"],
       effectiveOn: CalendarDateValue.restore(date),
     })
-    if (!result.ok) throw result.cause
+    if (!result.ok) {
+      throw result.cause
+    }
     expect(result.resources).toHaveLength(date === "2030-06-30" ? 3 : 0)
   }
 })

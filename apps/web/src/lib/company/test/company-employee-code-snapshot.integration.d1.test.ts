@@ -21,7 +21,9 @@ test("将来コード・遡及訂正・予約の訂正で人事状態の対象�
     types: ["employee"],
     ids: [f.creator.employeeId],
   })
-  if (!head.ok || head.resources[0] === undefined) throw new Error("missing employee")
+  if (!head.ok || head.resources[0] === undefined) {
+    throw new Error("missing employee")
+  }
   const employee = head.resources[0].toProps()
   const today = CalendarDateValue.restore(f.at.toISOString().slice(0, 10))
   await f.write([
@@ -51,7 +53,9 @@ test("将来コード・遡及訂正・予約の訂正で人事状態の対象�
       await next()
     })
     .onError((error, c) => {
-      if (error instanceof CompanyHTTPException) return c.json({ code: error.code }, error.status)
+      if (error instanceof CompanyHTTPException) {
+        return c.json({ code: error.code }, error.status)
+      }
       throw error
     })
     .get("/company/employee-lifecycle/:code/state", ...state)
@@ -60,7 +64,9 @@ test("将来コード・遡及訂正・予約の訂正で人事状態の対象�
     app.request(`/company/employee-lifecycle/${code}/state?as_of=${today}`, {}, f.context.env)
   const beforeResponse = await readState("BEFORE-CODE")
   const before = await new EmployeeRepository(f.context).find({ code: "BEFORE-CODE" })
-  if (before === null || before instanceof Error) throw new Error("initial code lookup failed")
+  if (before === null || before instanceof Error) {
+    throw new Error("initial code lookup failed")
+  }
   const future = new Date(f.at.getTime() + 366 * 86400000).toISOString().slice(0, 10)
   await f.write([
     {
@@ -76,7 +82,9 @@ test("将来コード・遡及訂正・予約の訂正で人事状態の対象�
     ids: [f.creator.employeeId],
     effectiveOn: today,
   })
-  if (!publicCurrent.ok) throw new Error("public snapshot failed")
+  if (!publicCurrent.ok) {
+    throw new Error("public snapshot failed")
+  }
   const oldLookup = await new EmployeeRepository(f.context).find({ code: "BEFORE-CODE" })
   const futureLookup = await new EmployeeRepository(f.context).find({
     code: "FUTURE-CODE",
@@ -177,7 +185,9 @@ test("基準日を追加しても100件の従業員IDがD1のbind上限を超え
     const bind = statement.bind.bind(statement)
     statement.bind = (...values) => {
       sizes.push(values.length)
-      if (values.length > 100) throw new Error("D1 bound parameter limit exceeded")
+      if (values.length > 100) {
+        throw new Error("D1 bound parameter limit exceeded")
+      }
       return bind(...values)
     }
     return statement
@@ -188,7 +198,9 @@ test("基準日を追加しても100件の従業員IDがD1のbind上限を超え
       f.at.toISOString().slice(0, 10),
     )
     expect(states).not.toBeInstanceOf(Error)
-    if (states instanceof Error) throw states
+    if (states instanceof Error) {
+      throw states
+    }
     expect([...states.keys()]).toEqual([f.creator.employeeId])
     expect(Math.max(...sizes)).toBeLessThanOrEqual(100)
   } finally {

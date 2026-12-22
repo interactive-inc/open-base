@@ -22,6 +22,7 @@ export class SystemAuditDisclosureSqlAdapter {
 
   field(options: OperationOptions, field: z.output<typeof auditDisclosureFieldSchema>) {
     const name = auditDisclosureFieldSchema.parse(field)
+
     return options.value.fields.includes(name) ? sql.raw(name) : sql`NULL`
   }
 

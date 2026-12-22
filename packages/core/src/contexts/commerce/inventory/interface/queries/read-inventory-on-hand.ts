@@ -29,6 +29,7 @@ export class ReadInventoryOnHand {
       item_id: props.item_id?.toLowerCase(),
       location_id: props.location_id?.toLowerCase(),
     })
+
     return { as_of: props.as_of, balances }
   }
 }

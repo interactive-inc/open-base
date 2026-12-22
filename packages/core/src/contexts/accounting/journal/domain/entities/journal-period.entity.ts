@@ -33,7 +33,9 @@ export const journalPeriodSnapshotSchema = PeriodChangeValue.fieldsSchema
 export type JournalPeriodSnapshot = PeriodChangeValue & Derived
 
 function allowsTransition(previous: JournalPeriodSnapshot, next: PeriodChangeValue) {
-  if (!sameJson(previous.period, next.period)) return false
+  if (!sameJson(previous.period, next.period)) {
+    return false
+  }
   switch (next.change.type) {
     case "close_requested":
       return previous.pending === null && previous.status === "open"
@@ -65,20 +67,26 @@ function checkNeighbors(
       other.period_key === range.period_key ||
       (other.period.type === "year" && next.period.type === "year" && overlaps(other, range)),
   )
-  if (first && taken) return new ConflictError("journal_period_taken")
+  if (first && taken) {
+    return new ConflictError("journal_period_taken")
+  }
   const closing = next.change.type === "close_requested" || next.change.type === "closed"
   if (next.period.type === "year" && closing) {
     const months = others.filter(
       (other) => other.period.type === "month" && other.status === "closed" && covers(range, other),
     )
-    if (months.length !== range.month_count) return new ConflictError("journal_period_months_open")
+    if (months.length !== range.month_count) {
+      return new ConflictError("journal_period_months_open")
+    }
   }
   const reopening = next.change.type === "reopen_requested" || next.change.type === "reopened"
   if (next.period.type === "month" && reopening) {
     const year = others.some(
       (other) => other.period.type === "year" && other.status === "closed" && covers(other, range),
     )
-    if (year) return new ConflictError("journal_period_year_closed")
+    if (year) {
+      return new ConflictError("journal_period_year_closed")
+    }
   }
   return null
 }
@@ -173,12 +181,16 @@ export class JournalPeriodEntity {
 
   static commandOf(snapshot: JournalPeriodSnapshot): Readonly<PeriodChangeValue> {
     const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
+
     return PeriodChangeValue.schema.parse(Object.fromEntries(entries))
   }
 
   /** 申請中の版を承認に回す本文。 */
   static approvalPayloadOf(snapshot: JournalPeriodSnapshot) {
-    if (snapshot.pending === null) return null
+    if (snapshot.pending === null) {
+      return null
+    }
+
     return journalApprovalRules.payload(snapshot.pending, snapshot, {
       period_key: snapshot.period_key,
       starts_on: snapshot.starts_on,
@@ -192,22 +204,41 @@ export class JournalPeriodEntity {
     context: JournalPeriodContext,
   ): JournalPeriodEntity | ConflictError {
     const next = new PeriodChangeValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("journal_period_revision_conflict")
-    if (previous && previous.id !== next.id)
+    }
+
+    if (previous && previous.id !== next.id) {
       return new ConflictError("invalid_journal_period_transition")
+    }
+
     const allowed = previous
       ? allowsTransition(previous, next)
       : next.change.type === "close_requested"
+
     const range = journalPeriodRules.range(next.period)
-    if (!allowed || !range) return new ConflictError("invalid_journal_period_transition")
+
+    if (!allowed || !range) {
+      return new ConflictError("invalid_journal_period_transition")
+    }
+
     const others = context.others.filter((other) => other.id !== next.id)
     const failure = checkNeighbors(next, range, others, previous === null)
-    if (failure) return failure
+
+    if (failure) {
+      return failure
+    }
+
     const approval = JournalPeriodEntity.approve(previous, next, context.approval)
-    if (approval instanceof ApplicationError) return approval
+
+    if (approval instanceof ApplicationError) {
+      return approval
+    }
+
     const requesting =
       next.change.type === "close_requested" || next.change.type === "reopen_requested"
+
     const fields: Readonly<JournalPeriodSnapshot> = journalPeriodSnapshotSchema.parse({
       id: next.id,
       expected_revision: next.expected_revision,
@@ -220,6 +251,7 @@ export class JournalPeriodEntity {
       requested_by: requesting ? context.accountId : previous?.requested_by,
       approval,
     })
+
     return new JournalPeriodEntity({
       id: fields.id,
       expectedRevision: fields.expected_revision,
@@ -243,11 +275,16 @@ export class JournalPeriodEntity {
     next: PeriodChangeValue,
     approval: ApprovedSubmission | null,
   ) {
-    if (next.change.type !== "closed" && next.change.type !== "reopened")
+    if (next.change.type !== "closed" && next.change.type !== "reopened") {
       return previous?.approval ?? null
+    }
+
     const payload = previous && JournalPeriodEntity.approvalPayloadOf(previous)
-    if (!payload || !approval?.matches(next.change.application_number, payload))
+
+    if (!payload || !approval?.matches(next.change.application_number, payload)) {
       return new ConflictError("journal_approval_invalid")
+    }
+
     return {
       application_number: next.change.application_number,
       period_revision: payload.journal_record_revision,

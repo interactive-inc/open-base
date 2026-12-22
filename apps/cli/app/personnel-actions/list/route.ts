@@ -20,7 +20,9 @@ export default factory.createHandlers(
   ),
   async (c) => {
     const query = c.req.valid("json")
-    if (query.help) return c.text(help)
+    if (query.help) {
+      return c.text(help)
+    }
     const client = await createClient()
     const response = await client.company["personnel-actions"].$get({
       query: {

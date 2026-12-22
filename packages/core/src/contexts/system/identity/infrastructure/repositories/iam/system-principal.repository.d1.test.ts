@@ -29,7 +29,9 @@ test("指定AccountのPrincipalだけを一括復元し、未指定の主体を�
   const principals = await repository.findMany({
     accountIds: [...ids, ids[0]!, testAccountId("missing")],
   })
-  if (principals instanceof Error) throw principals
+  if (principals instanceof Error) {
+    throw principals
+  }
   expect(principals).toHaveLength(1001)
   expect(
     principals.some((principal) => principal.accountId === testAccountId("other-account")),

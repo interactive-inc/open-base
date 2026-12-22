@@ -22,6 +22,7 @@ export class ExchangeSystemIdentityCodeAdapter {
   async exchangeSystemIdentityCode(props: Props): Promise<string | Error> {
     try {
       const issuer = new URL(props.issuer)
+
       if (!new SystemIdentityIssuerValue({ issuer }).isSecure) {
         return new Error("identity issuer must use HTTPS")
       }
@@ -37,11 +38,13 @@ export class ExchangeSystemIdentityCodeAdapter {
         }),
         signal: AbortSignal.timeout(10_000),
       })
+
       if (response.ok === false) {
         return new Error("identity code exchange failed")
       }
 
       const parsed = responseSchema.safeParse(await response.json())
+
       if (parsed.success === false) {
         return new Error("identity code response is invalid")
       }

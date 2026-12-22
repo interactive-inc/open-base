@@ -116,10 +116,11 @@ async function setup(
   expect((await api.call("external/counterparties", await api.subjectOf(customer))).status).toBe(
     200,
   )
-  if (options.profile !== null)
+  if (options.profile !== null) {
     expect(
       (await api.call("accounting/taxes/profiles", options.profile ?? selfProfile)).status,
     ).toBe(200)
+  }
   const review = await prepareReview(api.fixture, api.call, "invoice_review")
   type Options = { key?: string; procedure?: string }
   const send = (resource: string, body: unknown, options: Options = {}) =>
@@ -350,11 +351,12 @@ test("交付は本人以外の承認を受けた下書きの版だけで、同�
   ).rejects.toThrow()
   const key = crypto.randomUUID()
   const second = invoice()
-  for (let i = 0; i < 2; i++)
+  for (let i = 0; i < 2; i++) {
     expect(await (await send("invoices", second, { key })).json()).toEqual({
       id: second.id,
       revision: 1,
     })
+  }
   expect((await send("invoices", { ...second, note: "Other" }, { key })).status).toBe(409)
 })
 
@@ -526,8 +528,9 @@ test("同じ請求書への同時の消し込みは、残りを超える方を�
     ),
   )
   expect(results.map((response) => response.status).sort((a, b) => a - b)).toEqual([200, 409, 409])
-  for (const response of results.filter((item) => item.status === 409))
+  for (const response of results.filter((item) => item.status === 409)) {
     expect(await response.text()).toContain("invoice_overallocated")
+  }
   expect(await receivables()).toEqual([])
   const raw = payment(1, [{ invoice_id: target.id, amount_minor: 1 }])
   await expect(
@@ -711,7 +714,7 @@ test("交付と入金は仕訳の下書きを同じバッチで作り、締め�
     ["130", "Accounts receivable", "asset"],
     ["240", "Consumption tax received", "liability"],
     ["400", "Sales", "revenue"],
-  ] as const)
+  ] as const) {
     expect(
       (
         await ledger("accounts", {
@@ -729,6 +732,7 @@ test("交付と入金は仕訳の下書きを同じバッチで作り、締め�
         })
       ).status,
     ).toBe(200)
+  }
   const april = {
     id: crypto.randomUUID(),
     expected_revision: 0,
@@ -777,7 +781,9 @@ test("交付と入金は仕訳の下書きを同じバッチで作り、締め�
     change: { type: "posted", application_number: await approvedEntry("entries", entry!.id) },
     reason: "Approved",
   }
-  for (const key of ["total_minor", "prepared_by", "approval", "tax_result"]) delete posting[key]
+  for (const key of ["total_minor", "prepared_by", "approval", "tax_result"]) {
+    delete posting[key]
+  }
   const closed = await ledger("entries", posting)
   expect(closed.status).toBe(409)
   expect(await closed.text()).toContain("journal_period_closed")

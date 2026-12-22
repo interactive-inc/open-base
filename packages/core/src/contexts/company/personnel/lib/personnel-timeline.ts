@@ -65,6 +65,7 @@ export class PersonnelTimeline {
 
   newPeriodId(periodType: keyof PersonnelTimeline["counters"]): string {
     this.counters[periodType] += 1
+
     // 同じ発令から同じ期間の ID を作り、投影を再計算しても同じ行を指す。
     return companyId.generateCompanyId(
       "period",
@@ -76,10 +77,13 @@ export class PersonnelTimeline {
 
   recordMutation(mutation: LifecycleVersionMutation): void {
     this.mutations.push(mutation)
+
     if (mutation.after.employeeId === this.command.employeeId) {
       this.schedule = applyLifecycleMutations(this.schedule, [mutation])
+
       return
     }
+
     this.organizationSchedules = this.organizationSchedules.map((schedule) =>
       schedule.employments.some((period) => period.employeeId === mutation.after.employeeId)
         ? applyLifecycleMutations(schedule, [mutation])
@@ -124,7 +128,9 @@ export class PersonnelTimeline {
       this.command.input.kind === "corrected"
         ? this.command.input.replacementAction
         : this.command.input
+
     const date = input.kind === "retired" ? input.retirementOn : input.eventOn
+
     const references = this.departments.filter(
       (candidate) =>
         candidate.code === code &&
@@ -134,12 +140,17 @@ export class PersonnelTimeline {
           date < candidate.endsOn ||
           (!requireActive && date === candidate.endsOn)),
     )
+
     const active = references.filter(
       (candidate) => candidate.endsOn === null || date < candidate.endsOn,
     )
+
     const candidates = active.length === 0 ? references : active
-    if (candidates.length !== 1 || candidates[0] === undefined)
+
+    if (candidates.length !== 1 || candidates[0] === undefined) {
       return new CompanyConflictError("利用できない部署が指定されています", "department_not_active")
+    }
+
     return candidates[0]
   }
 
@@ -191,6 +202,7 @@ export class PersonnelTimeline {
 
   addEmployment(startsOn: string): EmploymentPeriod {
     const periodId = this.newPeriodId("employment")
+
     const employment: EmploymentPeriod = {
       periodId,
       employmentId: restoreOpaqueWorkforceId("employment", periodId),
@@ -202,11 +214,13 @@ export class PersonnelTimeline {
       recordedByActionId: this.command.actionId,
       recordedAt: this.command.recordedAt,
     }
+
     this.recordMutation({
       periodType: "employment",
       before: null,
       after: employment,
     })
+
     return employment
   }
 
@@ -227,11 +241,13 @@ export class PersonnelTimeline {
       recordedByActionId: this.command.actionId,
       recordedAt: this.command.recordedAt,
     }
+
     this.recordMutation({
       periodType: "status",
       before: null,
       after: period,
     })
+
     return period
   }
 
@@ -261,11 +277,13 @@ export class PersonnelTimeline {
       recordedByActionId: this.command.actionId,
       recordedAt: this.command.recordedAt,
     }
+
     this.recordMutation({
       periodType: "assignment",
       before: null,
       after: period,
     })
+
     return period
   }
 
@@ -294,6 +312,7 @@ export class PersonnelTimeline {
                 ? schedule.assignments
                 : schedule.responsibilities,
       )
+
       // void期間は表示用scheduleから除かれるが、訂正時には元の版を使って復元する。
       // その後に別の版が保存されていれば、追記時のrevision制約が復元を拒否する。
       const current =
@@ -318,6 +337,7 @@ export class PersonnelTimeline {
               ...mutation.before,
               isVoid: mutation.before.isVoid,
             })
+
       this.recordMutation({
         periodType: mutation.periodType,
         before: current,

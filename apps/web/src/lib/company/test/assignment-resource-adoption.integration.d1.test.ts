@@ -105,12 +105,15 @@ async function fixture(secondStartsOn = "2030-04-01", managerRetires = false) {
       "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'company_organization_assignment_period_versions_guard'",
     )
     .first<string>("sql")
-  if (assignmentGuard === null) throw new Error("assignment guard missing")
-  if (managerRetires)
+  if (assignmentGuard === null) {
+    throw new Error("assignment guard missing")
+  }
+  if (managerRetires) {
     await execSql(
       base.database,
       "DROP TRIGGER company_organization_assignment_period_versions_guard",
     )
+  }
   await base.database.batch([
     base.database
       .prepare(`INSERT INTO company_organization_change_operations
@@ -137,7 +140,9 @@ async function fixture(secondStartsOn = "2030-04-01", managerRetires = false) {
       "UPDATE company_organization_change_operations SET status = 'COMPLETED' WHERE id = '1aa341cd-aeb9-472f-ac59-fedce3329f48'",
     ),
   ])
-  if (managerRetires) await execSql(base.database, assignmentGuard)
+  if (managerRetires) {
+    await execSql(base.database, assignmentGuard)
+  }
   const preview = async () => {
     const response = await base.client["assignment-adoptions"].$get({
       query: { employee_id: base.people[0]!.employeeId },
@@ -187,7 +192,9 @@ test("所属の確認対象に公開割当の全改訂と来歴を含め、確�
   const snapshot = await new AssignmentResourceAdoptionSnapshotAdapter(
     createContext(f.database),
   ).find(f.people[0]!.employeeId)
-  if (snapshot === null || snapshot instanceof Error) throw new Error("snapshot unavailable")
+  if (snapshot === null || snapshot instanceof Error) {
+    throw new Error("snapshot unavailable")
+  }
   expect(
     snapshot.value.publicAssignments.map((entry) => ({
       id: entry.resourceId,
@@ -256,9 +263,13 @@ test("既存の公開所属IDへ複数期間を接続し、証跡失敗と再送
       recordedAt: f.at.getTime(),
       resources: [resource],
     })
-    if (command instanceof Error) throw command
+    if (command instanceof Error) {
+      throw command
+    }
     const prepared = await journal.prepare(command)
-    if (prepared instanceof Error) throw prepared
+    if (prepared instanceof Error) {
+      throw prepared
+    }
     await f.database.batch([...prepared.statements, prepared.commit])
   }
   const preview = await f.preview()
@@ -451,7 +462,9 @@ describe("既存の所属・上長履歴の公開正本への接続", () => {
       managerEmployeeCode: "MANAGER-001",
     } satisfies PersonnelActionInput
     const changed = await f.personnel(action, "assignment:manager-after-adoption")
-    if (changed instanceof Error) throw changed
+    if (changed instanceof Error) {
+      throw changed
+    }
     expect(
       await f.personnel(
         {
@@ -497,7 +510,9 @@ describe("既存の所属・上長履歴の公開正本への接続", () => {
         "SELECT source_json FROM company_assignment_resource_adoptions WHERE command_id = 'assignment:adopt'",
       )
       .first<string>("source_json")
-    if (receipt === null) throw new Error("adoption evidence missing")
+    if (receipt === null) {
+      throw new Error("adoption evidence missing")
+    }
     expect(JSON.parse(receipt).periods).toEqual(f.first.snapshot.periods)
   })
   test("移行証跡の保存失敗は公開履歴と期間改訂も巻き戻し、再試行で一度だけ接続する", async () => {
@@ -528,7 +543,9 @@ describe("既存の所属・上長履歴の公開正本への接続", () => {
         .run()
         .catch((cause: unknown) => cause)
       expect(failure).toBeInstanceOf(Error)
-      if (!(failure instanceof Error)) throw new Error("missing immutable adoption receipt guard")
+      if (!(failure instanceof Error)) {
+        throw new Error("missing immutable adoption receipt guard")
+      }
       expect(failure.message).toContain("immutable")
     }
     expect(
@@ -707,7 +724,9 @@ describe("既存の所属・上長履歴の公開正本への接続", () => {
       },
       "assignment:connected-future",
     )
-    if (changed instanceof Error) throw changed
+    if (changed instanceof Error) {
+      throw changed
+    }
     const prior = (await f.publicReporting("2030-06-01"))[0]!
     const preview = await f.preview()
     expect(

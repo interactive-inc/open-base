@@ -29,6 +29,7 @@ export class ConsumeSystemBrowserLoginCodeAdapter {
   > {
     try {
       const database = this.c.env.DB
+
       const row = await toD1Statement(
         database,
         sql`SELECT code.account_id,
@@ -47,9 +48,17 @@ export class ConsumeSystemBrowserLoginCodeAdapter {
            WHERE code.code_hash = ${codeHash} AND code.expires_at > ${now.getTime()}
            LIMIT 1`,
       ).first<{ account_id: string; token_version: number; session_family_active: number }>()
-      if (row === null) return null
+
+      if (row === null) {
+        return null
+      }
+
       const accountId = zAccountId.safeParse(row.account_id)
-      if (!accountId.success) return new Error("invalid System AccountEntity ID")
+
+      if (!accountId.success) {
+        return new Error("invalid System AccountEntity ID")
+      }
+
       if (!Number.isSafeInteger(row.token_version) || row.token_version < 0) {
         return new Error("invalid System browser login code token version")
       }
@@ -67,7 +76,10 @@ export class ConsumeSystemBrowserLoginCodeAdapter {
         metadataJson: null,
         occurredAt: now,
       })
-      if (audit instanceof Error) return audit
+
+      if (audit instanceof Error) {
+        return audit
+      }
 
       const statements = [
         toD1Statement(
@@ -81,6 +93,7 @@ export class ConsumeSystemBrowserLoginCodeAdapter {
         ),
         ...new OpenAuditWriter(this.c).prepareAppend(audit),
       ]
+
       const results = await database.batch(statements)
 
       return results.length === statements.length && results.every((result) => result.success)

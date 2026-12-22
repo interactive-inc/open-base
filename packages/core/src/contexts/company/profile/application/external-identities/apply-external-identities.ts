@@ -58,7 +58,11 @@ export class ApplyExternalIdentities {
 
   async execute(props: Props): Promise<ExternalIdentityImportResult> {
     const command = ExternalIdentityImportEntity.create(props)
-    if (command instanceof Error) return { kind: "invalid", reason: "input" }
+
+    if (command instanceof Error) {
+      return { kind: "invalid", reason: "input" }
+    }
+
     return this.deps.externalIdentityImportRepository.apply(
       command,
       this.deps.actor,

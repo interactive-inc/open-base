@@ -51,8 +51,13 @@ export class DecisionEntity {
 
     const outcome = task.evaluate(attestations)
 
-    if (outcome instanceof InvalidSystemWorkflowError) return outcome
-    if (outcome === "pending") return new InvalidSystemWorkflowError("decision_pending")
+    if (outcome instanceof InvalidSystemWorkflowError) {
+      return outcome
+    }
+
+    if (outcome === "pending") {
+      return new InvalidSystemWorkflowError("decision_pending")
+    }
 
     return new DecisionEntity({ task, attestations, outcome, decidedAt })
   }

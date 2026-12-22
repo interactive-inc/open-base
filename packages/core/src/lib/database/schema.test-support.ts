@@ -68,7 +68,9 @@ const fixtures: Readonly<Record<string, readonly string[]>> = {
 
 export function readSchemaSql(name: string) {
   const files = fixtures[name]
-  if (!files) throw new Error("Unknown SQL fixture: " + name)
+  if (!files) {
+    throw new Error("Unknown SQL fixture: " + name)
+  }
   return files
     .map((file) => readFileSync(resolve(import.meta.dirname, "../..", file), "utf8"))
     .join("\n")
@@ -79,7 +81,9 @@ export function readColumnNames(database: DatabaseSync, table: string): string[]
     .prepare("SELECT name FROM pragma_table_info(?) ORDER BY cid")
     .all(table)
     .map(({ name }) => {
-      if (typeof name !== "string") throw new Error("Invalid column name in " + table)
+      if (typeof name !== "string") {
+        throw new Error("Invalid column name in " + table)
+      }
       return name
     })
 }

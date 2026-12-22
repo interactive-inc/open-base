@@ -21,13 +21,18 @@ export class RecognitionChangeValue {
 
   constructor(props: Props) {
     const value = RecognitionChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.recipient_id = value.recipient_id
     this.points = value.points
     this.message = value.message
     this.status = value.status
-    if (value.reason !== undefined) this.reason = value.reason
+
+    if (value.reason !== undefined) {
+      this.reason = value.reason
+    }
+
     Object.freeze(this)
   }
 

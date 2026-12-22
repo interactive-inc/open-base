@@ -20,6 +20,8 @@ export const GET = factory.createHandlers(verifyBearer, zValidator("param", para
     id,
     dateOf: (instant: string) => c.var.businessDateOf(new Date(instant).toISOString()),
   })
-  if (!result) throw new HTTPException(404, { message: "resolution_written_not_found" })
+  if (!result) {
+    throw new HTTPException(404, { message: "resolution_written_not_found" })
+  }
   return c.json(result)
 })

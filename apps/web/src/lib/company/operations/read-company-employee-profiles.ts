@@ -28,14 +28,18 @@ export async function readCompanyEmployeeProfiles(
   }>,
 ): Promise<ReadonlyMap<EmployeeId, CompanyEmployeeProfile> | Error> {
   const ids = [...new Set(input.employeeIds)]
-  if (ids.length === 0) return new Map()
+  if (ids.length === 0) {
+    return new Map()
+  }
   const effectiveOn =
     input.asOf ??
     new ResolveCompanyBusinessDateService().resolve({
       now: input.now ?? new Date().toISOString(),
       timeZone: input.timeZone,
     })
-  if (effectiveOn instanceof Error) return effectiveOn
+  if (effectiveOn instanceof Error) {
+    return effectiveOn
+  }
   try {
     const rows = await toD1Statement(
       input.database,

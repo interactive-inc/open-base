@@ -16,11 +16,15 @@ export class ReadActiveHeadcountAdapter {
     const snapshot = await new ReadCanonicalOrganizationStateAdapter(
       this.c,
     ).readCanonicalOrganizationState()
-    if (snapshot instanceof Error) return snapshot
+
+    if (snapshot instanceof Error) {
+      return snapshot
+    }
 
     const organizationCodeById = new Map(
       snapshot.organization.units.map((unit) => [unit.organizationUnitId, unit.code]),
     )
+
     const byOrganizationUnitCode = new Map<string, number>()
     const activeStates = snapshot.employees.filter((state) => state.status === "ACTIVE")
 
@@ -32,7 +36,11 @@ export class ReadActiveHeadcountAdapter {
 
       for (const organizationUnitId of organizationUnitIds) {
         const code = organizationCodeById.get(organizationUnitId)
-        if (code === undefined) continue
+
+        if (code === undefined) {
+          continue
+        }
+
         byOrganizationUnitCode.set(code, (byOrganizationUnitCode.get(code) ?? 0) + 1)
       }
     }

@@ -104,7 +104,9 @@ function invalidCursor(cause?: unknown): CompanyValidationError {
 
 function bytesToBase64Url(bytes: Uint8Array): string {
   let binary = ""
-  for (const byte of bytes) binary += String.fromCharCode(byte)
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte)
+  }
 
   return btoa(binary).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/u, "")
 }
@@ -123,15 +125,21 @@ function base64UrlToBytes(token: string): Uint8Array {
 }
 
 function encodeInteger(value: number): string {
-  if (!Number.isSafeInteger(value)) throw invalidCursor()
+  if (!Number.isSafeInteger(value)) {
+    throw invalidCursor()
+  }
   return value.toString(36)
 }
 
 function decodeInteger(value: unknown): number {
-  if (typeof value !== "string" || !BASE36_INTEGER_PATTERN.test(value)) throw invalidCursor()
+  if (typeof value !== "string" || !BASE36_INTEGER_PATTERN.test(value)) {
+    throw invalidCursor()
+  }
 
   const decoded = Number.parseInt(value, 36)
-  if (!Number.isSafeInteger(decoded) || encodeInteger(decoded) !== value) throw invalidCursor()
+  if (!Number.isSafeInteger(decoded) || encodeInteger(decoded) !== value) {
+    throw invalidCursor()
+  }
   return decoded
 }
 
@@ -168,7 +176,9 @@ function pack(position: AuditCursorPosition): PackedAuditCursor {
 }
 
 function unpack(value: unknown): AuditCursorPosition {
-  if (!Array.isArray(value) || value.length !== 15) throw invalidCursor()
+  if (!Array.isArray(value) || value.length !== 15) {
+    throw invalidCursor()
+  }
   const version = value[0]
   const direction = value[1]
   const snapshotMaxId = value[2]
@@ -184,17 +194,27 @@ function unpack(value: unknown): AuditCursorPosition {
   const targetLastCreatedAt = value[12]
   const targetLastId = value[13]
   const targetFlags = value[14]
-  if (version !== 2 || (direction !== "n" && direction !== "p")) throw invalidCursor()
-  if (!Number.isInteger(limit) || typeof limit !== "number") throw invalidCursor()
-  if (typeof filterFingerprint !== "string") throw invalidCursor()
+  if (version !== 2 || (direction !== "n" && direction !== "p")) {
+    throw invalidCursor()
+  }
+  if (!Number.isInteger(limit) || typeof limit !== "number") {
+    throw invalidCursor()
+  }
+  if (typeof filterFingerprint !== "string") {
+    throw invalidCursor()
+  }
 
   const fields2 = unpackFlags(sourceFlags)
   const sourceHasPrevious = fields2[0]
   const sourceHasNext = fields2[1]
   const hasTarget = targetFirstCreatedAt !== null
   const targetValues = [targetFirstCreatedAt, targetFirstId, targetLastCreatedAt, targetLastId]
-  if (hasTarget !== targetValues.every((entry) => entry !== null)) throw invalidCursor()
-  if (hasTarget !== (targetFlags !== null)) throw invalidCursor()
+  if (hasTarget !== targetValues.every((entry) => entry !== null)) {
+    throw invalidCursor()
+  }
+  if (hasTarget !== (targetFlags !== null)) {
+    throw invalidCursor()
+  }
   const fields = hasTarget ? unpackFlags(targetFlags) : [null, null]
   const targetHasPrevious = fields[0]
   const targetHasNext = fields[1]
@@ -218,7 +238,9 @@ function unpack(value: unknown): AuditCursorPosition {
     targetHasPrevious,
     targetHasNext,
   })
-  if (!parsed.success) throw invalidCursor(parsed.error)
+  if (!parsed.success) {
+    throw invalidCursor(parsed.error)
+  }
   return parsed.data
 }
 
@@ -227,10 +249,14 @@ export const AUDIT_CURSOR_MAX_LENGTH = 256
 /** Encodes a bounded unsigned v2 page cursor in its one canonical representation. */
 function encodeAuditCursor(position: AuditCursorPosition): string {
   const parsed = auditCursorPositionSchema.safeParse(position)
-  if (!parsed.success) throw invalidCursor(parsed.error)
+  if (!parsed.success) {
+    throw invalidCursor(parsed.error)
+  }
 
   const token = bytesToBase64Url(new TextEncoder().encode(JSON.stringify(pack(parsed.data))))
-  if (token.length > AUDIT_CURSOR_MAX_LENGTH) throw invalidCursor()
+  if (token.length > AUDIT_CURSOR_MAX_LENGTH) {
+    throw invalidCursor()
+  }
   return token
 }
 
@@ -250,10 +276,14 @@ function decodeAuditCursor(token: string): AuditCursorPosition {
       base64UrlToBytes(token),
     )
     const position = unpack(JSON.parse(json))
-    if (encodeAuditCursor(position) !== token) throw invalidCursor()
+    if (encodeAuditCursor(position) !== token) {
+      throw invalidCursor()
+    }
     return position
   } catch (error) {
-    if (error instanceof CompanyValidationError) throw error
+    if (error instanceof CompanyValidationError) {
+      throw error
+    }
     throw invalidCursor(error)
   }
 }

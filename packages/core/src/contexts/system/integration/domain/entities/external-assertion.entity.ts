@@ -41,10 +41,15 @@ export class ExternalAssertionEntity {
 
   static create(input: unknown): ExternalAssertionEntity | InvalidSystemIntegrationError {
     const parsed = assertionPropsSchema.safeParse(input)
-    if (!parsed.success) return new InvalidSystemIntegrationError("invalid_shape", parsed.error)
+
+    if (!parsed.success) {
+      return new InvalidSystemIntegrationError("invalid_shape", parsed.error)
+    }
+
     if (parsed.data.receivedAt.getTime() < parsed.data.observedAt.getTime()) {
       return new InvalidSystemIntegrationError("update_before_creation")
     }
+
     return new ExternalAssertionEntity(parsed.data)
   }
 

@@ -41,7 +41,10 @@ export class FindSystemPasswordResetChallengeAdapter {
        LIMIT 1`,
       ).first<Record<string, unknown>>()
 
-      if (row === null) return null
+      if (row === null) {
+        return null
+      }
+
       if (
         typeof row.id !== "string" ||
         typeof row.account_id !== "string" ||

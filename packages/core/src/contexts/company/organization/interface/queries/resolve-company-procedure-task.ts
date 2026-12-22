@@ -60,15 +60,27 @@ export class ResolveCompanyProcedureTask {
       payload: input.payload,
       applicant: input.applicant,
     })
+
     const previousIndex =
       input.afterTaskKey === null
         ? null
         : steps.findIndex((step) => step.key === input.afterTaskKey)
-    if (previousIndex === -1) return new Error("current Company procedure task is unknown")
+
+    if (previousIndex === -1) {
+      return new Error("current Company procedure task is unknown")
+    }
+
     const index = previousIndex === null ? 0 : previousIndex + 1
-    if (index >= steps.length) return null
+
+    if (index >= steps.length) {
+      return null
+    }
+
     const step = steps[index]
-    if (step === undefined) return null
+
+    if (step === undefined) {
+      return null
+    }
 
     return ResolveCompanyProcedureTask.resolveConfiguredTask(this.c, input, step)
   }
@@ -79,8 +91,10 @@ export class ResolveCompanyProcedureTask {
     step: ApplicationWorkflowStep,
   ): Promise<ResolvedCompanyProcedureTask | Error> {
     const activatedAt = input.activatedAt.toISOString()
+
     if (step.governance_authority !== undefined) {
       const deadline = new CompanyProcedureDueAtService().dueAt(activatedAt, step.due_days)
+
       const governance = await new ResolveCompanyGovernanceTaskAdapter(c).resolve({
         step,
         approvalTask: input.approvalTask,
@@ -97,7 +111,11 @@ export class ResolveCompanyProcedureTask {
         dueAt: deadline === null ? null : new Date(deadline),
         resolvedAt: input.activatedAt,
       })
-      if (governance instanceof Error) return governance
+
+      if (governance instanceof Error) {
+        return governance
+      }
+
       return {
         key: step.key,
         name: step.name,
@@ -106,15 +124,21 @@ export class ResolveCompanyProcedureTask {
         ...governance,
       }
     }
+
     const employeeCodes = [...step.approvers, ...step.escalation_approvers].flatMap((selector) =>
       selector.type === "employee" ? [selector.employee_code] : [],
     )
+
     const before = await new CompanyAuthoritySnapshotGuard(c).execute({
       approvalTask: input.approvalTask,
       employeeCodes,
       accountIds: [],
     })
-    if (before instanceof Error) return before
+
+    if (before instanceof Error) {
+      return before
+    }
+
     const snapshot = await new ResolveCompanyProcedureTaskSnapshotAdapter(
       c,
     ).resolveWorkflowStepSnapshot({
@@ -130,19 +154,36 @@ export class ResolveCompanyProcedureTask {
       ]),
       targetDepartmentCode: input.targetDepartmentCode ?? null,
     })
-    if (snapshot instanceof Error) return snapshot
+
+    if (snapshot instanceof Error) {
+      return snapshot
+    }
+
     const after = await new CompanyAuthoritySnapshotGuard(c).execute({
       approvalTask: input.approvalTask,
       employeeCodes,
       accountIds: snapshot.candidates.map((candidate) => candidate.accountId),
     })
-    if (after instanceof Error) return after
+
+    if (after instanceof Error) {
+      return after
+    }
+
     const candidates: StartSystemProcedureTask["candidates"][number][] = []
+
     for (const candidate of snapshot.candidates) {
       const evidence = CanonicalSystemJsonValue.create(JSON.parse(candidate.selectorsJson))
-      if (evidence instanceof Error) return evidence
+
+      if (evidence instanceof Error) {
+        return evidence
+      }
+
       const digest = await ProposalDigestValue.create(evidence)
-      if (digest instanceof Error) return digest
+
+      if (digest instanceof Error) {
+        return digest
+      }
+
       candidates.push({
         accountId: candidate.accountId,
         source: candidate.source,

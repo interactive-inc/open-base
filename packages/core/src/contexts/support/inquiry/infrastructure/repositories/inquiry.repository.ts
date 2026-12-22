@@ -60,6 +60,7 @@ export class InquiryRepository {
     const employee_id = query.employee_id
     const assignee_id = query.assignee_id
     const status = query.status
+
     const page = omitKeys(query, [
       "person_id",
       "organization_id",
@@ -68,8 +69,10 @@ export class InquiryRepository {
       "assignee_id",
       "status",
     ])
+
     const field = (path: string, value: string | undefined) =>
       value === undefined ? [] : [sql`json_extract(current.snapshot_json, ${path}) = ${value}`]
+
     const filters: SQL[] = [
       ...field("$.requester.person_id", person_id),
       ...field("$.requester.organization_id", organization_id),
@@ -79,6 +82,7 @@ export class InquiryRepository {
       ...field("$.status", status),
       ...(canReadEscalated ? [] : [sql`NOT ${escalatedInquiry(sql`current.record_id`)}`]),
     ]
+
     return this.c.var.revisions.read<StoredInquiry>(
       {
         ...storage,
@@ -96,8 +100,10 @@ export class InquiryRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -127,8 +133,13 @@ export class InquiryRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = result?.results[0]
-    if (!row) return null
+
+    if (!row) {
+      return null
+    }
+
     return {
       inquiry: parse(row),
       revision: row.revision,
@@ -160,6 +171,7 @@ export class InquiryRepository {
       status: inquiry.status,
       reason: inquiry.reason,
     }
+
     return this.c.var.revisions.save(storage, { command, key, references })
   }
 }

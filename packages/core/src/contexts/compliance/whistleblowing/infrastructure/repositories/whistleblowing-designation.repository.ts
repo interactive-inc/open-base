@@ -40,6 +40,7 @@ export class WhistleblowingDesignationRepository {
   async list(query: WhistleblowingDesignationQuery) {
     const status = query.status
     const page = omitKeys(query, ["status"])
+
     const rows = await this.c.var.revisions.read<WhistleblowingDesignation>(
       {
         ...storage,
@@ -51,6 +52,7 @@ export class WhistleblowingDesignationRepository {
       },
       page,
     )
+
     return rows.map((row) => ({
       ...row,
       approval_payload: whistleblowingApprovalRules.whistleblowingApprovalPayloadOf(
@@ -68,6 +70,7 @@ export class WhistleblowingDesignationRepository {
         compare: "latest",
       })
     ).replay
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       state: await this.readState(id),
@@ -91,8 +94,13 @@ export class WhistleblowingDesignationRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = rows?.results[0]
-    if (!row) return null
+
+    if (!row) {
+      return null
+    }
+
     return {
       designation: parse(row),
       revision: row.revision,
@@ -109,6 +117,7 @@ export class WhistleblowingDesignationRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     return (rows?.results.length ?? 0) > 0
   }
 
@@ -136,6 +145,7 @@ export class WhistleblowingDesignationRepository {
       change: designation.change,
       reason: designation.reason,
     }
+
     return this.c.var.revisions.save(storage, { command, key, references })
   }
 }

@@ -39,15 +39,32 @@ export class DeleteSystemWorkItem {
       this.deps.authorization,
       props.id,
     )
-    if (current instanceof Error) return current
-    if (current === null) return new SystemWorkItemError("not_found")
-    if (!current.isDeletable) return new SystemWorkItemError("approved")
-    if (current.revision !== props.expectedRevision) return new SystemWorkItemError("conflict")
+
+    if (current instanceof Error) {
+      return current
+    }
+
+    if (current === null) {
+      return new SystemWorkItemError("not_found")
+    }
+
+    if (!current.isDeletable) {
+      return new SystemWorkItemError("approved")
+    }
+
+    if (current.revision !== props.expectedRevision) {
+      return new SystemWorkItemError("conflict")
+    }
+
     const deleted = await this.deps.systemWorkItemRepository.delete(
       this.deps.authorization,
       current,
     )
-    if (deleted instanceof Error) return deleted
+
+    if (deleted instanceof Error) {
+      return deleted
+    }
+
     return { id: current.id, deleted_revisions: current.revision }
   }
 }

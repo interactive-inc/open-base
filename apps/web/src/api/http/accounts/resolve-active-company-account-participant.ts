@@ -8,7 +8,9 @@ export async function resolveActiveCompanyAccountParticipant(
   accountId: AccountId,
 ): Promise<CompanyAccountParticipant | null | Error> {
   const participants = await resolveCompanyAccountParticipants(c, [accountId])
-  if (participants instanceof Error) return participants
+  if (participants instanceof Error) {
+    return participants
+  }
   const participant = participants.at(0) ?? null
   return participant !== null &&
     (participant.status === "ACTIVE" || participant.status === "ON_LEAVE")

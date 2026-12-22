@@ -22,8 +22,9 @@ test("目標値は指標の桁数で書き、浮動小数点に変えない", ()
     target: "30.0",
     status: "active",
   })
-  for (const target of ["30", "30.00", "3e1", "030.0", "-0.0", " 30.0"])
+  for (const target of ["30", "30.00", "3e1", "030.0", "-0.0", " 30.0"]) {
     expect(() => ObjectiveIndicatorEntity.change(null, { ...defined, target })).toThrow()
+  }
   expect(
     ObjectiveIndicatorEntity.change(null, { ...defined, scale: 0, target: "-12" }),
   ).toMatchObject({ target: "-12" })
@@ -31,7 +32,9 @@ test("目標値は指標の桁数で書き、浮動小数点に変えない", ()
 
 test("改定は測る目標を変えず、廃止は内容を変えずに最後の版になる", () => {
   const first = ObjectiveIndicatorEntity.change(null, defined)
-  if (first instanceof ApplicationError) throw first
+  if (first instanceof ApplicationError) {
+    throw first
+  }
   const revise = {
     ...defined,
     expected_revision: 1,
@@ -57,7 +60,9 @@ test("改定は測る目標を変えず、廃止は内容を変えずに最後�
     }),
   ).toMatchObject({ constructor: ConflictError, code: "invalid_objective_indicator_transition" })
   const retired = ObjectiveIndicatorEntity.change(toObjectiveIndicatorRecord(first), retire)
-  if (retired instanceof ApplicationError) throw retired
+  if (retired instanceof ApplicationError) {
+    throw retired
+  }
   expect(
     ObjectiveIndicatorEntity.change(toObjectiveIndicatorRecord(retired), {
       ...revise,

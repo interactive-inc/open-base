@@ -38,7 +38,9 @@ describe("公開Assignmentと業務の所属期間", () => {
       ),
     ).toMatchObject({ replayed: false })
     const revisions = await new ReadEmployeeLifecycle(f.context).loadRevisions(managerId)
-    if (revisions instanceof Error) throw revisions
+    if (revisions instanceof Error) {
+      throw revisions
+    }
     const request = {
       json: {
         action: { kind: "retired", employeeCode: "MANAGER-001", retirementOn: "2030-06-30" },
@@ -178,7 +180,9 @@ describe("公開Assignmentと業務の所属期間", () => {
       targetDepartmentCode: null,
       asOf: "2030-07-01",
     })
-    if (resolution instanceof Error) throw resolution
+    if (resolution instanceof Error) {
+      throw resolution
+    }
     expect(resolution.candidates.map((candidate) => candidate.employeeId)).toEqual([
       f.people[3]!.employeeId,
     ])
@@ -216,7 +220,9 @@ describe("公開Assignmentと業務の所属期間", () => {
     expect(await f.persisted()).toEqual(before)
     await execSql(f.database, "DROP TRIGGER reject_manager_exit")
     const retired = await f.personnel(retirement, "reporting:exit-failure", f.people[1]!.employeeId)
-    if (retired instanceof Error) throw retired
+    if (retired instanceof Error) {
+      throw retired
+    }
     expect(
       await f.personnel(
         {
@@ -274,12 +280,13 @@ describe("公開Assignmentと業務の所属期間", () => {
           },
         }) satisfies NonNullable<Parameters<typeof f.write>[0]>[number],
     )
-    for (const [index, batch] of [relations.slice(0, 100), relations.slice(100)].entries())
+    for (const [index, batch] of [relations.slice(0, 100), relations.slice(100)].entries()) {
       expect(
         Number(
           (await f.write(batch, await f.companyRevision(), `reporting:many-start:${index}`)).status,
         ),
       ).toBe(201)
+    }
     const companyRevision = await f.companyRevision()
     const retired = await f.personnel(
       {
@@ -290,7 +297,9 @@ describe("公開Assignmentと業務の所属期間", () => {
       "reporting:many-exit",
       f.people[1]!.employeeId,
     )
-    if (retired instanceof Error) throw retired
+    if (retired instanceof Error) {
+      throw retired
+    }
     expect(await f.publicReporting("2030-06-30")).toHaveLength(101)
     expect(await f.publicReporting("2030-07-01")).toEqual([])
     expect(
@@ -413,11 +422,15 @@ describe("公開Assignmentと業務の所属期間", () => {
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: ["employment", "collective-body-membership"],
     })
-    if (!snapshot.ok) throw snapshot.cause
+    if (!snapshot.ok) {
+      throw snapshot.cause
+    }
     const employment = snapshot.resources.find(
       (resource) => resource.type === "employment" && resource.readText("employeeId") === managerId,
     )
-    if (employment === undefined) throw new Error("manager employment missing")
+    if (employment === undefined) {
+      throw new Error("manager employment missing")
+    }
     const shortened = {
       ...employment.toProps(),
       type: "employment",
@@ -436,7 +449,9 @@ describe("公開Assignmentと業務の所属期間", () => {
         resource.type === "collective-body-membership" &&
         resource.readText("employeeId") === managerId,
     )
-    if (membership === undefined) throw new Error("manager membership missing")
+    if (membership === undefined) {
+      throw new Error("manager membership missing")
+    }
     const endedMembership = {
       organizationId: membership.organizationId,
       type: "collective-body-membership",
@@ -577,7 +592,9 @@ describe("公開Assignmentと業務の所属期間", () => {
       )
       .bind(f.root.id)
       .first<string>("code")
-    if (revision === null || code === null) throw new Error("organization missing")
+    if (revision === null || code === null) {
+      throw new Error("organization missing")
+    }
     await f.database.batch([
       f.database
         .prepare(`INSERT INTO company_organization_change_operations
@@ -780,8 +797,9 @@ describe("公開Assignmentと業務の所属期間", () => {
   test("公開APIの将来上長を発令で保全し、後続の公開編集がある訂正を拒否する", async () => {
     const f = await createCompanyAssignmentResourceTestContext()
     await f.initializeAssignment()
-    for (const index of [1, 2, 3])
+    for (const index of [1, 2, 3]) {
       await f.assignEmployeeCode(f.people[index]!.employeeId, `MANAGER-00${index}`)
+    }
     const input = {
       kind: "manager_changed",
       employeeCode: "EMPLOYEE-001",
@@ -817,7 +835,9 @@ describe("公開Assignmentと業務の所属期間", () => {
       },
       "reporting:current",
     )
-    if (current instanceof Error) throw current
+    if (current instanceof Error) {
+      throw current
+    }
     expect(current.action.summary).toMatchObject({
       previousManagerEmployeeCode: "MANAGER-001",
       managerEmployeeCode: "MANAGER-003",
@@ -837,7 +857,9 @@ describe("公開Assignmentと業務の所属期間", () => {
       )
       .bind(first.id)
       .first<number>("revision")
-    if (head === null) throw new Error("reporting head missing")
+    if (head === null) {
+      throw new Error("reporting head missing")
+    }
     expect(
       Number(
         (
@@ -989,7 +1011,9 @@ describe("公開Assignmentと業務の所属期間", () => {
       targetDepartmentCode: null,
       asOf: "2030-04-01",
     })
-    if (resolution instanceof Error) throw resolution
+    if (resolution instanceof Error) {
+      throw resolution
+    }
     expect(resolution.candidates.map((candidate) => candidate.employeeId).sort()).toEqual(
       [manager.employeeId, additional.employeeId].sort(),
     )
@@ -1015,7 +1039,9 @@ describe("公開Assignmentと業務の所属期間", () => {
       managerEmployeeCode: "MANAGER-001",
     } satisfies PersonnelActionInput
     const original = await f.personnel(input, "reporting:original")
-    if (original instanceof Error) throw original
+    if (original instanceof Error) {
+      throw original
+    }
     const corrected = await f.personnel(
       {
         kind: "corrected",
@@ -1026,7 +1052,9 @@ describe("公開Assignmentと業務の所属期間", () => {
       },
       "reporting:correct",
     )
-    if (corrected instanceof Error) throw corrected
+    if (corrected instanceof Error) {
+      throw corrected
+    }
     expect(corrected).toMatchObject({ replayed: false })
     expect(await f.publicReporting("2030-03-15")).toEqual([])
     expect(
@@ -1122,7 +1150,9 @@ describe("公開Assignmentと業務の所属期間", () => {
       )
       .bind(f.root.id)
       .first<string>("code")
-    if (code === null) throw new Error("root code missing")
+    if (code === null) {
+      throw new Error("root code missing")
+    }
     const input = {
       kind: "concurrent_assignment_started",
       employeeCode: "EMPLOYEE-001",
@@ -1332,7 +1362,9 @@ describe("公開Assignmentと業務の所属期間", () => {
       WHERE resource_type = 'employment' AND resource_id = ?1`)
       .bind(source.attributes.employmentId)
       .first<{ revision: number; effective_from: string; attributes_json: string }>()
-    if (employment === null) throw new Error("employment missing")
+    if (employment === null) {
+      throw new Error("employment missing")
+    }
     const change = CompanyChangeValue.create({
       commandId: "orphan-employment",
       expectedRevision: await f.companyRevision(),
@@ -1352,7 +1384,9 @@ describe("公開Assignmentと業務の所属期間", () => {
         },
       ],
     })
-    if (change instanceof Error) throw change
+    if (change instanceof Error) {
+      throw change
+    }
     const before = await f.persisted()
     expect(await new RevisionFixture({ database: f.database }).write(change)).toMatchObject({
       kind: "invalid",
@@ -1375,7 +1409,9 @@ describe("公開Assignmentと業務の所属期間", () => {
       )
       .bind(f.root.id)
       .first<string>("code")
-    if (code === null) throw new Error("root code missing")
+    if (code === null) {
+      throw new Error("root code missing")
+    }
     expect(
       await f.personnel(
         {
@@ -1469,7 +1505,9 @@ describe("公開Assignmentと業務の所属期間", () => {
     const actionId = await f.database
       .prepare("SELECT id FROM company_personnel_actions WHERE operation_id = 'personnel:planned'")
       .first<string>("id")
-    if (actionId === null) throw new Error("personnel action missing")
+    if (actionId === null) {
+      throw new Error("personnel action missing")
+    }
     expect(
       await f.personnel(
         {
@@ -1609,7 +1647,9 @@ describe("公開Assignmentと業務の所属期間", () => {
       expect(await f.read(date!)).toMatchObject({ primaryAssignment: { positionTitle: title } })
     }
     const current = (await f.publicAssignments("2030-04-01"))[0]
-    if (current === undefined) throw new Error("public assignment missing")
+    if (current === undefined) {
+      throw new Error("public assignment missing")
+    }
     expect(
       Number(
         (
@@ -1682,8 +1722,9 @@ describe("公開Assignmentと業務の所属期間", () => {
     ).toBe(201)
     await f.assignEmployeeCode()
     const employee = await f.read("2030-06-01")
-    if (employee === null || employee instanceof Error || employee.employeeCode === null)
+    if (employee === null || employee instanceof Error || employee.employeeCode === null) {
       throw new Error("employee code missing")
+    }
     expect(
       await f.personnel(
         {
@@ -1729,10 +1770,11 @@ describe("公開Assignmentと業務の所属期間", () => {
       effectiveTo: "2030-05-01",
       attributes: { ...f.assignment.attributes, positionTitle: "Earlier correction" },
     }
-    for (const [index, resource] of [f.assignment, future, earlier].entries())
+    for (const [index, resource] of [f.assignment, future, earlier].entries()) {
       expect(
         Number((await f.write([resource], f.revision + index, `history-${index}`)).status),
       ).toBe(201)
+    }
     for (const [date, title] of [
       ["2030-02-01", "Coordinator"],
       ["2030-04-01", "Earlier correction"],
@@ -1740,7 +1782,9 @@ describe("公開Assignmentと業務の所属期間", () => {
       ["2030-08-01", "Future"],
     ] satisfies Array<[string, string | null]>) {
       const employee = await f.read(date)
-      if (employee instanceof Error) throw employee
+      if (employee instanceof Error) {
+        throw employee
+      }
       expect(employee?.primaryAssignment?.positionTitle ?? null).toBe(title)
     }
     const beforeReplay = await f.persisted()
@@ -1788,12 +1832,13 @@ describe("公開Assignmentと業務の所属期間", () => {
       ["2030-04-15", "Corrected title"],
       ["2030-05-01", "Corrected title"],
       ["2030-06-01", "Corrected title"],
-    ] satisfies Array<[string, string]>)
+    ] satisfies Array<[string, string]>) {
       expect(await f.positionTitles(date)).toEqual({
         published: [title],
         directory: [title],
         snapshot: [title],
       })
+    }
     expect(
       (
         await f.database
@@ -1855,12 +1900,13 @@ describe("公開Assignmentと業務の所属期間", () => {
       ["2030-06-01", "Corrected title"],
       ["2030-08-31", "Corrected title"],
       ["2030-09-01", "Reserved title"],
-    ] satisfies Array<[string, string]>)
+    ] satisfies Array<[string, string]>) {
       expect(await f.positionTitles(date)).toEqual({
         published: [title],
         directory: [title],
         snapshot: [title],
       })
+    }
 
     // 訂正された版と同じ発効日の新しい版は、訂正ではない通常の版として期間を作る。
     const resumed = {
@@ -1875,12 +1921,13 @@ describe("公開Assignmentと業務の所属期間", () => {
       ["2030-05-01", "Resumed title"],
       ["2030-08-31", "Resumed title"],
       ["2030-09-01", "Reserved title"],
-    ] satisfies Array<[string, string]>)
+    ] satisfies Array<[string, string]>) {
       expect(await f.positionTitles(date)).toEqual({
         published: [title],
         directory: [title],
         snapshot: [title],
       })
+    }
   })
 
   test("発効日を後ろ倒しする訂正と訂正による取消でも、訂正された版の期間を残さない", async () => {
@@ -1916,12 +1963,13 @@ describe("公開Assignmentと業務の所属期間", () => {
       ["2030-04-15", "Coordinator"],
       ["2030-05-01", "Postponed title"],
       ["2030-06-01", "Postponed title"],
-    ] satisfies Array<[string, string]>)
+    ] satisfies Array<[string, string]>) {
       expect(await f.positionTitles(date)).toEqual({
         published: [title],
         directory: [title],
         snapshot: [title],
       })
+    }
 
     // 訂正のための取消は、取り消した版の発効日に空白を作らず、その前の版へ戻す。
     expect(
@@ -1941,12 +1989,13 @@ describe("公開Assignmentと業務の所属期間", () => {
         ).status,
       ),
     ).toBe(201)
-    for (const date of ["2030-02-01", "2030-04-15", "2030-05-01", "2030-06-01"])
+    for (const date of ["2030-02-01", "2030-04-15", "2030-05-01", "2030-06-01"]) {
       expect(await f.positionTitles(date)).toEqual({
         published: ["Coordinator"],
         directory: ["Coordinator"],
         snapshot: ["Coordinator"],
       })
+    }
   })
 
   test("訂正の後の人事発令でも、訂正された版の役職を期間へ戻さない", async () => {
@@ -1995,12 +2044,13 @@ describe("公開Assignmentと業務の所属期間", () => {
       ["2030-05-01", "Corrected title"],
       ["2030-05-15", "Lead"],
       ["2030-06-01", "Lead"],
-    ] satisfies Array<[string, string]>)
+    ] satisfies Array<[string, string]>) {
       expect(await f.positionTitles(date)).toEqual({
         published: [title],
         directory: [title],
         snapshot: [title],
       })
+    }
   })
 
   test("訂正を伴わない遡及の追加は、後の発効日の版をそのまま残す", async () => {
@@ -2017,21 +2067,23 @@ describe("公開Assignmentと業務の所属期間", () => {
       effectiveFrom: "2030-04-01",
       attributes: { ...f.assignment.attributes, positionTitle: "Inserted title" },
     }
-    for (const [index, resource] of [f.assignment, later, inserted].entries())
+    for (const [index, resource] of [f.assignment, later, inserted].entries()) {
       expect(Number((await f.write([resource], f.revision + index, `plain-${index}`)).status)).toBe(
         201,
       )
+    }
     for (const [date, title] of [
       ["2030-02-01", "Coordinator"],
       ["2030-04-15", "Inserted title"],
       ["2030-05-01", "Later title"],
       ["2030-06-01", "Later title"],
-    ] satisfies Array<[string, string]>)
+    ] satisfies Array<[string, string]>) {
       expect(await f.positionTitles(date)).toEqual({
         published: [title],
         directory: [title],
         snapshot: [title],
       })
+    }
   })
 
   test("組織の作成と配属を一つの変更で保存し、主務の重複は全体を巻き戻す", async () => {

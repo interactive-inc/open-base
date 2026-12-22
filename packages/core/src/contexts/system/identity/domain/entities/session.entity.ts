@@ -68,7 +68,9 @@ export class SessionEntity {
   static create(input: unknown): SessionEntity | InvalidSessionError {
     const parsed = propsSchema.safeParse(input)
 
-    if (!parsed.success) return new InvalidSessionError("invalid_shape", parsed.error)
+    if (!parsed.success) {
+      return new InvalidSessionError("invalid_shape", parsed.error)
+    }
 
     const chronologyError = SessionEntity.getChronologyError(parsed.data)
 
@@ -120,21 +122,31 @@ export class SessionEntity {
   getUseRejection(at: Date): SessionUseRejection | null {
     const atEpochMilliseconds = at.getTime()
 
-    if (!Number.isFinite(atEpochMilliseconds)) return "invalid_clock"
-    if (atEpochMilliseconds < this.#createdAtEpochMilliseconds) return "not_yet_valid"
+    if (!Number.isFinite(atEpochMilliseconds)) {
+      return "invalid_clock"
+    }
+
+    if (atEpochMilliseconds < this.#createdAtEpochMilliseconds) {
+      return "not_yet_valid"
+    }
+
     if (
       this.#revokedAtEpochMilliseconds !== null &&
       atEpochMilliseconds >= this.#revokedAtEpochMilliseconds
     ) {
       return "revoked"
     }
+
     if (
       this.#rotatedAtEpochMilliseconds !== null &&
       atEpochMilliseconds >= this.#rotatedAtEpochMilliseconds
     ) {
       return "rotated"
     }
-    if (atEpochMilliseconds >= this.#expiresAtEpochMilliseconds) return "expired"
+
+    if (atEpochMilliseconds >= this.#expiresAtEpochMilliseconds) {
+      return "expired"
+    }
 
     return null
   }
@@ -142,7 +154,9 @@ export class SessionEntity {
   rotate(at: Date): SessionEntity | InvalidSessionError {
     const rejection = this.getUseRejection(at)
 
-    if (rejection !== null) return new InvalidSessionError(rejection)
+    if (rejection !== null) {
+      return new InvalidSessionError(rejection)
+    }
 
     return SessionEntity.create({ ...this.toProps(), rotatedAt: at })
   }
@@ -167,16 +181,23 @@ export class SessionEntity {
     if (!Number.isSafeInteger(authenticatedAt) || authenticatedAt > createdAt) {
       return new InvalidSessionError("authentication_after_creation")
     }
-    if (expiresAt <= createdAt) return new InvalidSessionError("expiration_not_after_creation")
+
+    if (expiresAt <= createdAt) {
+      return new InvalidSessionError("expiration_not_after_creation")
+    }
+
     if (rotatedAt !== null && rotatedAt < createdAt) {
       return new InvalidSessionError("rotation_before_creation")
     }
+
     if (rotatedAt !== null && rotatedAt >= expiresAt) {
       return new InvalidSessionError("rotation_at_or_after_expiration")
     }
+
     if (revokedAt !== null && revokedAt < createdAt) {
       return new InvalidSessionError("revocation_before_creation")
     }
+
     if (rotatedAt !== null && revokedAt !== null && revokedAt < rotatedAt) {
       return new InvalidSessionError("revocation_before_rotation")
     }
@@ -185,7 +206,10 @@ export class SessionEntity {
   }
 
   private getTransitionTimeError(at: Date, earliest: number): InvalidSessionError | null {
-    if (!Number.isFinite(at.getTime())) return new InvalidSessionError("invalid_clock")
+    if (!Number.isFinite(at.getTime())) {
+      return new InvalidSessionError("invalid_clock")
+    }
+
     if (at.getTime() < earliest) {
       return new InvalidSessionError("transition_before_last_update")
     }

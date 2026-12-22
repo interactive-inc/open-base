@@ -47,7 +47,11 @@ export class SystemMachineCredentialEntity {
 
   static create(input: unknown): SystemMachineCredentialEntity | InvalidSystemPrincipalError {
     const parsed = propsSchema.safeParse(input)
-    if (!parsed.success) return new InvalidSystemPrincipalError("invalid_shape", parsed.error)
+
+    if (!parsed.success) {
+      return new InvalidSystemPrincipalError("invalid_shape", parsed.error)
+    }
+
     if (!hasCanonicalChronology(parsed.data)) {
       return new InvalidSystemPrincipalError("update_before_creation")
     }
@@ -94,6 +98,7 @@ export class SystemMachineCredentialEntity {
     if (!this.isUsableAt(at)) {
       return new InvalidSystemPrincipalError("invalid_transition")
     }
+
     const updatedAt = Math.max(at.getTime(), this.#updatedAtEpochMilliseconds)
     const lastUsedAt = Math.max(at.getTime(), this.#lastUsedAtEpochMilliseconds ?? at.getTime())
 
@@ -106,7 +111,10 @@ export class SystemMachineCredentialEntity {
 
   /** 通常利用の時刻更新に負けず、保存済みの時刻を保ったまま資格を失効する。 */
   revoke(at: Date): SystemMachineCredentialEntity | InvalidSystemPrincipalError {
-    if (this.status === "revoked") return this
+    if (this.status === "revoked") {
+      return this
+    }
+
     if (at.getTime() < this.#createdAtEpochMilliseconds) {
       return new InvalidSystemPrincipalError("update_before_last_update")
     }
@@ -145,9 +153,15 @@ function hasCanonicalChronology(props: Props): boolean {
   const expiresAt = props.expiresAt?.getTime() ?? null
   const lastUsedAt = props.lastUsedAt?.getTime() ?? null
   const revokedAt = props.revokedAt?.getTime() ?? null
-  if (updatedAt < createdAt || (expiresAt !== null && expiresAt <= createdAt)) return false
-  if (lastUsedAt !== null && (lastUsedAt < createdAt || lastUsedAt > updatedAt)) return false
-  if ((props.status === "revoked") !== (revokedAt !== null)) return false
+  if (updatedAt < createdAt || (expiresAt !== null && expiresAt <= createdAt)) {
+    return false
+  }
+  if (lastUsedAt !== null && (lastUsedAt < createdAt || lastUsedAt > updatedAt)) {
+    return false
+  }
+  if ((props.status === "revoked") !== (revokedAt !== null)) {
+    return false
+  }
 
   return revokedAt === null || (revokedAt >= createdAt && revokedAt === updatedAt)
 }

@@ -21,7 +21,9 @@ const input = {
 test("呼出元が配列や確認値を変更しても確認対象が変わらず、並び順を固定する", () => {
   const employees = input.employees.map((employee) => ({ ...employee }))
   const command = EmployeeResourceAdoptionBatchEntity.create({ ...input, employees })
-  if (command instanceof Error) throw command
+  if (command instanceof Error) {
+    throw command
+  }
   employees[0]!.snapshotDigest = "c".repeat(64)
   employees.length = 0
   expect(command.employees).toEqual(input.employees.toReversed())
@@ -43,10 +45,11 @@ test("HTTPを通らない呼出しでも重複・不正な確認値・版のover
     { recordedAt: Number.NaN },
     { actorAccountId: "" },
     { reason: " " },
-  ])
+  ]) {
     expect(EmployeeResourceAdoptionBatchEntity.create({ ...input, ...change })).toBeInstanceOf(
       CompanyValidationError,
     )
+  }
 })
 
 test("確認した訂正内容と終了日の補正値を呼出元の変更から保護する", () => {
@@ -72,7 +75,9 @@ test("確認した訂正内容と終了日の補正値を呼出元の変更か�
       },
     ],
   })
-  if (command instanceof Error) throw command
+  if (command instanceof Error) {
+    throw command
+  }
   attributes.officialName = "Changed Person"
   termination.endsOn = "2026-09-01"
   expect(command.employees[0]?.corrections?.[0]?.attributes["officialName"]).toBe(
@@ -80,11 +85,12 @@ test("確認した訂正内容と終了日の補正値を呼出元の変更か�
   )
   expect(command.employees[0]?.terminationBoundaryCorrection?.endsOn).toBe("2026-08-17")
   expect(Object.isFrozen(command.employees[0]?.corrections?.[0]?.attributes)).toBe(true)
-  for (const corrections of [[], Array.from({ length: 21 }, () => correction)])
+  for (const corrections of [[], Array.from({ length: 21 }, () => correction)]) {
     expect(
       EmployeeResourceAdoptionBatchEntity.create({
         ...input,
         employees: [{ ...input.employees[1]!, corrections }],
       }),
     ).toBeInstanceOf(CompanyValidationError)
+  }
 })

@@ -85,8 +85,12 @@ async function fixture() {
     await next()
   })
   app.onError((error, context) => {
-    if (!(error instanceof CompanyHTTPException)) throw error
-    if (error.etag !== null) context.header("etag", error.etag)
+    if (!(error instanceof CompanyHTTPException)) {
+      throw error
+    }
+    if (error.etag !== null) {
+      context.header("etag", error.etag)
+    }
     return context.json({ code: error.code }, error.status)
   })
   app.post("/company/organization-changes", ...POST)
@@ -288,7 +292,9 @@ describe("organization command receipts and boundaries", () => {
         },
       ],
     })
-    if (competing instanceof Error) throw competing
+    if (competing instanceof Error) {
+      throw competing
+    }
     const competingResults: CompanyResourceWriteResult[] = []
     const interception = vi
       .spyOn(ReadCompanyResources.prototype, "findMany")
@@ -364,7 +370,9 @@ describe("legacy organization routes stay inside their Company scope", () => {
   test("別organizationの管理者は既定組織の参照・変更・成功済み依頼の再送ができない", async () => {
     const f = await createEmployeeAdoptionFixture()
     const adoption = await f.post(await f.input(), "organization-scope-employee-adoption")
-    if (adoption.status !== 200) throw new Error("test employee adoption failed")
+    if (adoption.status !== 200) {
+      throw new Error("test employee adoption failed")
+    }
     const request = (path: string, method = "GET", body?: unknown) =>
       f.app.request(
         path,
@@ -399,8 +407,9 @@ describe("legacy organization routes stay inside their Company scope", () => {
       "/company/organization-units/SCOPE-UNIT",
       "/company/organization-units/SCOPE-UNIT/members",
       "/company/my-organization-units",
-    ])
+    ]) {
       expect((await request(path)).status).toBe(403)
+    }
     expect((await request("/company/organization-units", "POST", body)).status).toBe(403)
     expect(
       (

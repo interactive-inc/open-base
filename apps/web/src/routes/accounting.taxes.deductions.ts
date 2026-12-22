@@ -22,11 +22,14 @@ export const POST = factory.createHandlers(
       found = await taxRegistrations.supplierOn(supplier.counterparty_id, input.taxed_on)
     }
     const status = typeof supplier === "string" ? supplier : (found?.supplier ?? "unregistered")
-    if (!taxDeductionInputRules.isCompleteDeduction({ ...input, supplier: status }))
+    if (!taxDeductionInputRules.isCompleteDeduction({ ...input, supplier: status })) {
       throw new HTTPException(400, { message: "tax_period_required" })
+    }
     const taxCalculator = new TaxCalculator()
     const result = taxCalculator.deduction({ ...input, supplier: status })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json({ ...result, supplier: status, registration: found })
   },
 )

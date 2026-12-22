@@ -25,6 +25,7 @@ export class InventoryStocktakeChangeValue {
 
   constructor(props: Props) {
     const value = InventoryStocktakeChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.location_id = value.location_id

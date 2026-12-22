@@ -11,9 +11,13 @@ export default factory.createHandlers(
   async (c) => {
     const query = c.req.valid("json")
 
-    if (query.help) return c.text(help)
+    if (query.help) {
+      return c.text(help)
+    }
 
-    if (!query.id) throw new UsageError("--id が必要です")
+    if (!query.id) {
+      throw new UsageError("--id が必要です")
+    }
 
     const client = await createClient()
 

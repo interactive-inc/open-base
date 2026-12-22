@@ -22,9 +22,13 @@ export default factory.createHandlers(
   async (c) => {
     const query = c.req.valid("json")
 
-    if (query.help) return c.text(help)
+    if (query.help) {
+      return c.text(help)
+    }
 
-    if (!query.to || !query.title) throw new UsageError("--to と --title が必要です")
+    if (!query.to || !query.title) {
+      throw new UsageError("--to と --title が必要です")
+    }
 
     const client = await createClient()
 

@@ -48,15 +48,27 @@ export class WhistleblowingEntryEntity {
     context: WhistleblowingCorrection & Readonly<{ today: string }>,
   ): WhistleblowingEntryEntity | ApplicationError {
     const next = new WhistleblowingEntryValue(input)
-    if (next.occurred_on > context.today) return new ConflictError("whistleblowing_entry_in_future")
+
+    if (next.occurred_on > context.today) {
+      return new ConflictError("whistleblowing_entry_in_future")
+    }
+
     if (next.corrects_id !== null) {
       const corrected = context.corrected
-      if (!corrected || corrected.report_id !== next.report_id || corrected.id === next.id)
+
+      if (!corrected || corrected.report_id !== next.report_id || corrected.id === next.id) {
         return new NotFoundError("whistleblowing_correction_not_found")
-      if (corrected.kind !== next.kind)
+      }
+
+      if (corrected.kind !== next.kind) {
         return new ConflictError("whistleblowing_correction_kind_mismatch")
-      if (context.alreadyCorrected) return new ConflictError("whistleblowing_already_corrected")
+      }
+
+      if (context.alreadyCorrected) {
+        return new ConflictError("whistleblowing_already_corrected")
+      }
     }
+
     return new WhistleblowingEntryEntity({
       id: next.id,
       reportId: next.report_id,

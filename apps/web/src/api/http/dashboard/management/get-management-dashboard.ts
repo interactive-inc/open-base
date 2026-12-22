@@ -30,13 +30,17 @@ export class GetManagementDashboard {
       now: nowIso,
       timeZone: this.c.env.COMPANY_TIME_ZONE,
     })
-    if (businessDate instanceof Error)
+
+    if (businessDate instanceof Error) {
       return new UnexpectedError("failed to resolve company business date", { cause: businessDate })
+    }
+
     const employmentRanges = toManagementDashboardRanges(`${businessDate}T00:00:00.000Z`)
 
     try {
       const pendingCases = new CountPendingSystemCasesAdapter(this.c)
       const pendingApplicationCount = await pendingCases.countPendingSystemCases()
+
       if (pendingApplicationCount instanceof Error) {
         return new UnexpectedError("failed to aggregate management dashboard", {
           cause: pendingApplicationCount,
@@ -44,30 +48,45 @@ export class GetManagementDashboard {
       }
 
       const companySnapshot = await readCompanyCanonicalOrganizationState(this.c)
+
       if (companySnapshot instanceof Error) {
         return new UnexpectedError("failed to aggregate management dashboard", {
           cause: companySnapshot,
         })
       }
+
       const movements = await readCompanyEmploymentMovements(this.c, {
         organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
         organizationRevision: companySnapshot.companyRevision,
         from: employmentRanges.since,
         through: businessDate,
       })
-      if (movements instanceof Error)
+
+      if (movements instanceof Error) {
         return new UnexpectedError("failed to aggregate confirmed employment movements", {
           cause: movements,
         })
+      }
+
       const activeStates = companySnapshot.employees.filter((state) => state.status === "ACTIVE")
+
       const unitById = new Map(
         companySnapshot.organization.units.map((unit) => [unit.organizationUnitId, unit]),
       )
+
       const headcountByUnitName = new Map<string, number>()
+
       for (const state of activeStates) {
-        if (state.primaryAssignment === null) continue
+        if (state.primaryAssignment === null) {
+          continue
+        }
+
         const unit = unitById.get(state.primaryAssignment.organizationUnitId)
-        if (unit === undefined) continue
+
+        if (unit === undefined) {
+          continue
+        }
+
         headcountByUnitName.set(
           unit.officialName,
           (headcountByUnitName.get(unit.officialName) ?? 0) + 1,
@@ -75,10 +94,14 @@ export class GetManagementDashboard {
       }
 
       const providerMetrics = [] as Partial<ManagementDashboardBusinessMetrics>[]
+
       const business: ManagementDashboardBusinessMetrics = {
         ...EMPTY_MANAGEMENT_DASHBOARD_BUSINESS_METRICS,
       }
-      for (const metrics of providerMetrics) Object.assign(business, metrics)
+
+      for (const metrics of providerMetrics) {
+        Object.assign(business, metrics)
+      }
 
       return {
         employee_count: activeStates.length,

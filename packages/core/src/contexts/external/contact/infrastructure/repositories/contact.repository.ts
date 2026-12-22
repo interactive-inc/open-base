@@ -42,6 +42,7 @@ export class ContactRepository {
   list(query: ContactQuery) {
     const owner = query.owner
     const page = omitKeys(query, ["owner"])
+
     return this.c.var.revisions.read<ContactChangeValue>(
       {
         ...storage,
@@ -59,8 +60,10 @@ export class ContactRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -80,6 +83,7 @@ export class ContactRepository {
       status: contact.status,
       reason: contact.reason,
     }
+
     return this.c.var.revisions.save(storage, {
       command,
       key,

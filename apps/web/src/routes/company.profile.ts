@@ -96,15 +96,18 @@ export const GET = companyFactory.createHandlers(
           : [requestQuery.id]
     const explicitDate = requestQuery.effective_on ?? requestQuery.as_of
     const clock = context.var.companyClock
-    if (explicitDate === undefined && clock === undefined)
+    if (explicitDate === undefined && clock === undefined) {
       throw new CompanyReadUnavailableError(new Error("Company clock is unavailable"))
+    }
     const effectiveOn =
       explicitDate ??
       context.var.companyBusinessDate.resolve({
         now: clock?.().toISOString() ?? "",
         timeZone: context.env.COMPANY_TIME_ZONE,
       })
-    if (effectiveOn instanceof Error) throw new CompanyReadUnavailableError(effectiveOn)
+    if (effectiveOn instanceof Error) {
+      throw new CompanyReadUnavailableError(effectiveOn)
+    }
     const query = {
       organizationId: headers["x-company-organization-id"],
       organizationRevision: requestQuery.organization_revision,
@@ -141,8 +144,9 @@ export const GET = companyFactory.createHandlers(
     })
     const result = await openCompanyResources.findMany(query)
     if (!result.ok) {
-      if (result.cause instanceof CompanySnapshotRevisionError)
+      if (result.cause instanceof CompanySnapshotRevisionError) {
         throw new CompanyQueryInvalidError(result.cause)
+      }
       throw new CompanyReadUnavailableError(result.cause)
     }
 

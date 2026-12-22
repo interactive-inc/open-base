@@ -34,7 +34,9 @@ export const GET = systemFactory.createHandlers(
       visibility: context.var.systemNotificationVisibility,
       deliveryId,
     })
-    if (visibleDeliveryIds instanceof Error) throw new SystemNotificationUnavailableError()
+    if (visibleDeliveryIds instanceof Error) {
+      throw new SystemNotificationUnavailableError()
+    }
     if (visibleDeliveryIds !== null && !visibleDeliveryIds.includes(deliveryId)) {
       throw new SystemNotificationNotFoundError()
     }

@@ -26,8 +26,11 @@ export class CompanyWorkforceIdentityStartCorrectionValue {
     startsOn: CalendarDate,
   ): CompanyWorkforceIdentityStartCorrectionValue | CompanyResourceValidationError {
     const first = history[0]
-    if (first === undefined || (first.type !== "person" && first.type !== "employee"))
+
+    if (first === undefined || (first.type !== "person" && first.type !== "employee")) {
       return new CompanyResourceValidationError("invalid_resource")
+    }
+
     if (
       history.some(
         (resource, index) =>
@@ -36,32 +39,48 @@ export class CompanyWorkforceIdentityStartCorrectionValue {
           resource.id !== first.id ||
           resource.revision !== index + 1,
       )
-    )
+    ) {
       return new CompanyResourceValidationError("invalid_resource")
+    }
+
     const effective = CompanyResourceEffectiveHistoryValue.create(history)
-    if (effective instanceof Error) return effective
+
+    if (effective instanceof Error) {
+      return effective
+    }
+
     const current = effective.resources.toSorted(
       (left, right) =>
         left.effectiveFrom.localeCompare(right.effectiveFrom) || left.revision - right.revision,
     )
+
     const firstActive = current[0]
-    if (firstActive === undefined) return new CompanyResourceValidationError("invalid_resource")
-    if (firstActive.effectiveFrom <= startsOn)
-      return new CompanyWorkforceIdentityStartCorrectionValue({ resources: [], corrections: [] })
-    if (current.some((resource) => resource.state !== "active"))
+
+    if (firstActive === undefined) {
       return new CompanyResourceValidationError("invalid_resource")
+    }
+
+    if (firstActive.effectiveFrom <= startsOn) {
+      return new CompanyWorkforceIdentityStartCorrectionValue({ resources: [], corrections: [] })
+    }
+
+    if (current.some((resource) => resource.state !== "active")) {
+      return new CompanyResourceValidationError("invalid_resource")
+    }
 
     const resources = current.map((resource, index) => ({
       ...resource.toProps(),
       revision: history.length + index + 1,
       effectiveFrom: index === 0 ? startsOn : resource.effectiveFrom,
     }))
+
     const corrections = current.map((resource, index) => ({
       type: resource.type,
       id: resource.id,
       revision: history.length + index + 1,
       correctsRevision: resource.revision,
     }))
+
     const after = CompanyResourceEffectiveHistoryValue.create([
       ...history,
       ...resources.map((resource, index) => ({
@@ -69,14 +88,17 @@ export class CompanyWorkforceIdentityStartCorrectionValue {
         correctsRevision: corrections[index]?.correctsRevision,
       })),
     ])
+
     if (
       after instanceof Error ||
       after.resources.length !== current.length ||
       after.resources.toSorted((left, right) =>
         left.effectiveFrom.localeCompare(right.effectiveFrom),
       )[0]?.effectiveFrom !== startsOn
-    )
+    ) {
       return new CompanyResourceValidationError("invalid_resource")
+    }
+
     return new CompanyWorkforceIdentityStartCorrectionValue({ resources, corrections })
   }
 }

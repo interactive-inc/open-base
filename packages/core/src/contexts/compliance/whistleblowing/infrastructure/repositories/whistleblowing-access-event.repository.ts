@@ -116,6 +116,7 @@ export class WhistleblowingAccessEventRepository {
   prepare(event: WhistleblowingAccessEvent): D1PreparedStatement {
     const signed = event.actor !== "reporter"
     const reseal = event.actor === "operator" ? event.reseal : null
+
     const values = {
       id: this.c.var.uuid(),
       actor: event.actor,
@@ -134,6 +135,7 @@ export class WhistleblowingAccessEventRepository {
         })),
       ),
     }
+
     return toD1Statement(
       this.c.env.DB,
       sql`INSERT INTO ${events} (id, actor, actor_account_id, request_id, occurred_at, occurred_on,
@@ -157,7 +159,11 @@ export class WhistleblowingAccessEventRepository {
           AND id NOT IN (${WhistleblowingExclusionReadAdapter.excludedReportIds(handler.employeeId)})
       ))`,
     ]
-    if (query.reportId !== undefined) conditions.push(eq(events.reportId, query.reportId))
+
+    if (query.reportId !== undefined) {
+      conditions.push(eq(events.reportId, query.reportId))
+    }
+
     const result = (
       await this.c.env.DB.batch<{
         id: string
@@ -202,8 +208,13 @@ export class WhistleblowingAccessEventRepository {
         ...handler.guards,
       ])
     )[0]
-    if (!result) throw new Error("whistleblowing_audit_unavailable")
+
+    if (!result) {
+      throw new Error("whistleblowing_audit_unavailable")
+    }
+
     const rows = result.results
+
     await this.c.env.DB.batch([
       ...handler.guards,
       handler.record(
@@ -212,6 +223,7 @@ export class WhistleblowingAccessEventRepository {
         rows.map((row) => ({ type: "access_event" as const, id: row.id, revision: 1 })),
       ),
     ])
+
     return rows.map((source) => ({
       ...omitKeys(source, ["records_json"]),
       records: JSON.parse(source.records_json) as WhistleblowingRecordReference[],

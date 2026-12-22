@@ -12,12 +12,15 @@ type Props = Readonly<{
 /** 正規化済みerrorを明示opt-in時だけProblem Details responseへ変換する。 */
 export function toNegotiatedProblemResponse(props: Props): Response | null {
   const problem = negotiateSystemProblemDetails(props)
-  if (problem === null) return null
+  if (problem === null) {
+    return null
+  }
   const headers = new Headers(props.headers)
   headers.set("content-type", "application/problem+json")
   const vary = headers.get("vary")
-  if (vary === null) headers.set("vary", "Accept")
-  else if (!vary.split(",").some((field) => field.trim().toLowerCase() === "accept")) {
+  if (vary === null) {
+    headers.set("vary", "Accept")
+  } else if (!vary.split(",").some((field) => field.trim().toLowerCase() === "accept")) {
     headers.set("vary", `${vary}, Accept`)
   }
 

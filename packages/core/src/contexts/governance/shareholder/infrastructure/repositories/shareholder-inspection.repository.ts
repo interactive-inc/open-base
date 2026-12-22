@@ -32,8 +32,10 @@ export class ShareholderInspectionRepository {
   ) {
     const status = query.status
     const page = omitKeys(query, ["status"])
+
     const filters: SQL[] =
       status === undefined ? [] : [sql`json_extract(current.snapshot_json, '$.status') = ${status}`]
+
     const rows = await this.c.var.revisions.read<ShareholderInspectionCommand>(
       {
         ...storage,
@@ -43,6 +45,7 @@ export class ShareholderInspectionRepository {
       },
       page,
     )
+
     return rows.map((row) =>
       personal ? row : { ...row, requester: { type: row.requester.type, name: null } },
     )
@@ -54,8 +57,10 @@ export class ShareholderInspectionRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -75,6 +80,7 @@ export class ShareholderInspectionRepository {
       refusal_reason: inspection.refusalReason,
       note: inspection.note,
     }
+
     return this.c.var.revisions.save(storage, { command, key })
   }
 }

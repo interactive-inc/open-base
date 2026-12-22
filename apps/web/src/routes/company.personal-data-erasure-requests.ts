@@ -32,7 +32,9 @@ export const POST = factory.createHandlers(
   zValidator("json", requestSchema),
   async (context) => {
     const session = context.var.session
-    if (session === null) throw new UnauthorizedError()
+    if (session === null) {
+      throw new UnauthorizedError()
+    }
     const body = context.req.valid("json")
     let scope: unknown
     if (body.target.kind === "attachment") {
@@ -40,13 +42,20 @@ export const POST = factory.createHandlers(
     } else {
       const openCompanyEmployeeDirectory = new OpenCompanyEmployeeDirectory(context)
       const employee = await openCompanyEmployeeDirectory.findByCode(body.target.employee_code)
-      if (employee instanceof Error) throw new InternalError("failed to find employee")
-      if (employee === null) throw new NotFoundError("employee not found")
+      if (employee instanceof Error) {
+        throw new InternalError("failed to find employee")
+      }
+      if (employee === null) {
+        throw new NotFoundError("employee not found")
+      }
       const accountIds = await resolveSystemAccountIdsForEmployees(context, [employee.id])
-      if (accountIds instanceof Error) throw new InternalError("failed to resolve employee account")
+      if (accountIds instanceof Error) {
+        throw new InternalError("failed to resolve employee account")
+      }
       const accountId = accountIds[0]
-      if (accountId === undefined || accountIds.length !== 1)
+      if (accountId === undefined || accountIds.length !== 1) {
         throw new NotFoundError("employee account not found")
+      }
       scope = { kind: "account", accountId }
     }
     const result = await submitSystemAttachmentErasure(context, {
@@ -57,7 +66,9 @@ export const POST = factory.createHandlers(
       reason: body.reason,
       createdAt: context.var.now(),
     })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return context.json(
       {
         application_id: result.proposal.number,

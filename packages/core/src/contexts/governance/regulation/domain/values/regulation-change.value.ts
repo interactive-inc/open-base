@@ -51,6 +51,7 @@ export class RegulationChangeValue {
 
   constructor(props: Props) {
     const value = RegulationChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.kind = value.kind
@@ -164,6 +165,7 @@ export class RegulationChangeValue {
     const keys = value.limits.map((limit) => limit.key)
     const documents = value.documents.map((document) => document.attachment_id)
     const agreement = RegulationChangeValue.isAgreementKind(value.kind)
+
     return (
       (value.effective_until === null || value.effective_from <= value.effective_until) &&
       (value.kind !== "overtime_agreement" || value.effective_until !== null) &&

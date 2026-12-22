@@ -94,11 +94,19 @@ export class TargetEntity {
     context: Readonly<{ employeeId: string }>,
   ): TargetEntity | ConflictError {
     const next = new TargetChangeValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("target_revision_conflict")
-    if (previous && previous.status !== "active") return new ConflictError("target_cancelled")
+    }
+
+    if (previous && previous.status !== "active") {
+      return new ConflictError("target_cancelled")
+    }
+
     if (!previous) {
-      if (next.action !== "register") return new ConflictError("invalid_target_transition")
+      if (next.action !== "register") {
+        return new ConflictError("invalid_target_transition")
+      }
     } else {
       if (
         previous.id !== next.id ||
@@ -106,12 +114,17 @@ export class TargetEntity {
         !same(previous.scope, next.scope) ||
         previous.starts_on !== next.starts_on ||
         previous.ends_on !== next.ends_on
-      )
+      ) {
         return new ConflictError("invalid_target_transition")
-      if (!new TargetVisibilityService().canManageTarget(previous, context.employeeId))
+      }
+
+      if (!new TargetVisibilityService().canManageTarget(previous, context.employeeId)) {
         return new ConflictError("target_manager_required")
+      }
+
       if (next.action === "cancel") {
         const kept = omitKeys(next, ["action", "reason", "expected_revision"])
+
         const before = omitKeys(previous, [
           "action",
           "reason",
@@ -119,11 +132,16 @@ export class TargetEntity {
           "status",
           "created_by",
         ])
-        if (!same(kept, before)) return new ConflictError("invalid_target_transition")
+
+        if (!same(kept, before)) {
+          return new ConflictError("invalid_target_transition")
+        }
       }
     }
+
     const changing = next.action !== "cancel"
     const viewers = new Set(previous?.visibility.viewer_ids ?? [])
+
     const fields: Readonly<TargetRecord> = Object.freeze({
       id: next.id,
       expected_revision: next.expected_revision,
@@ -140,6 +158,7 @@ export class TargetEntity {
       created_by: previous?.created_by ?? context.employeeId,
       status: next.action === "cancel" ? "cancelled" : "active",
     })
+
     return new TargetEntity({
       id: fields.id,
       expectedRevision: fields.expected_revision,

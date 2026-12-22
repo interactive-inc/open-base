@@ -11,6 +11,8 @@ const IDENTIFYING_HEADERS = [
 /** 要求から、サインインの資格と送り手を結び付けうる識別のヘッダーを外す。 */
 export function withoutCredentials(request: Request) {
   const headers = new Headers(request.headers)
-  for (const name of IDENTIFYING_HEADERS) headers.delete(name)
+  for (const name of IDENTIFYING_HEADERS) {
+    headers.delete(name)
+  }
   return new Request(request, { headers })
 }

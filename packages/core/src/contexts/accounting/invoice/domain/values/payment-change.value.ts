@@ -31,6 +31,7 @@ export class PaymentChangeValue {
 
   constructor(props: Props) {
     const fields = PaymentChangeValue.schema.parse(props)
+
     this.id = fields.id
     this.expected_revision = fields.expected_revision
     this.counterparty = fields.counterparty
@@ -85,9 +86,11 @@ export class PaymentChangeValue {
   /** 一つの版の中で成り立つ規則。消し込む額の合計は入金の額を超えず、取り消した入金は消し込まない。 */
   static isConsistent(this: void, payment: InvoicePaymentFields) {
     const ids = payment.allocations.map((allocation) => allocation.invoice_id)
+
     const allocated = invoiceFieldRules.sumMinor(
       payment.allocations.map((allocation) => allocation.amount_minor),
     )
+
     return (
       new Set(ids).size === ids.length &&
       allocated <= BigInt(payment.amount_minor) &&

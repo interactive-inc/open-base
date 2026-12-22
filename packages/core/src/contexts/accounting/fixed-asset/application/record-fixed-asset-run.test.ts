@@ -146,7 +146,9 @@ test("同じ冪等キーの再送は保存済みの要約を返し、内容が�
     smeUsedYen: 0,
     remaining: false,
   })
-  if (planned instanceof ApplicationError) throw planned
+  if (planned instanceof ApplicationError) {
+    throw planned
+  }
   const replay = fake({
     replay: { snapshot: planned.toSnapshot(), revision: 1 },
   })

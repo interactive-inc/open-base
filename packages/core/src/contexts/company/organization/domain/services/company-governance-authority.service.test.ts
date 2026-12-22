@@ -76,7 +76,9 @@ describe("Company governance authority", () => {
     })
 
     expect(resolution).not.toBeInstanceOf(CompanyGovernanceAuthorityError)
-    if (resolution instanceof CompanyGovernanceAuthorityError) return
+    if (resolution instanceof CompanyGovernanceAuthorityError) {
+      return
+    }
     expect(resolution.snapshot).toEqual({
       schemaVersion: 1,
       source: "company-resource",
@@ -263,7 +265,9 @@ test.each(["TERMINATED", "ACTIVE", "ON_LEAVE"] as const)(
       expect(resolved).toMatchObject({ code: "governance_authority_resource_ambiguous" })
       return
     }
-    if (resolved instanceof Error) throw resolved
+    if (resolved instanceof Error) {
+      throw resolved
+    }
     expect(resolved.candidates).toHaveLength(1)
     expect(resolved.candidates[0]?.qualifications[0]).toMatchObject({
       employmentId: "1164f8d0-bc3d-4177-99ff-a22cf725c991",
@@ -307,7 +311,9 @@ test.each(["ACTIVE", "ON_LEAVE", "TERMINATED"])(
         }),
       ],
     })
-    if (resolved instanceof Error) throw resolved
+    if (resolved instanceof Error) {
+      throw resolved
+    }
     expect(resolved.candidates).toHaveLength(status === "ACTIVE" ? 1 : 0)
   },
 )
@@ -327,7 +333,9 @@ function resource(
     effectiveTo: null,
     attributes,
   })
-  if (value instanceof Error) throw value
+  if (value instanceof Error) {
+    throw value
+  }
   return value
 }
 
@@ -388,7 +396,7 @@ test.each(["identity", "period-id", "ambiguous"])(
         }),
       ],
     })
-    if (kind === "identity")
+    if (kind === "identity") {
       expect(resolved).toMatchObject({
         candidates: [
           {
@@ -397,12 +405,13 @@ test.each(["identity", "period-id", "ambiguous"])(
           },
         ],
       })
-    else
+    } else {
       expect(resolved).toMatchObject({
         code:
           kind === "period-id"
             ? "governance_authority_reference_missing"
             : "governance_authority_resource_ambiguous",
       })
+    }
   },
 )

@@ -46,10 +46,12 @@ export class ReadForecastOpportunities {
       ),
       toD1Statement(this.c.env.DB, sql`SELECT count(*) AS revisions FROM ${opportunities}`),
     ])
+
     const rows = batch2[0]
     const count = batch2[1]
     const revisions = z.number().int().nonnegative().parse(count?.results[0]?.revisions)
     const found = (rows?.results ?? []).map((row) => rowSchema.parse(row))
+
     return {
       opportunities: found.slice(0, props.limit),
       truncated: found.length > props.limit,

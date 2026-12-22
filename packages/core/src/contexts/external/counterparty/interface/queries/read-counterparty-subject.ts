@@ -30,7 +30,9 @@ export class ReadCounterpartySubject {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const subject = result?.results[0]?.subject
+
     return subject ? CustomerChangeValue.counterpartySubjectSchema.parse(JSON.parse(subject)) : null
   }
 }

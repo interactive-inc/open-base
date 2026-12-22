@@ -33,8 +33,10 @@ export class WrittenResolutionRepository {
   ) {
     const body = query.body
     const page = omitKeys(query, ["body"])
+
     const filters: SQL[] =
       body === undefined ? [] : [sql`json_extract(current.snapshot_json, '$.body') = ${body}`]
+
     return this.c.var.revisions.read<StoredWrittenResolutionCommand>(
       {
         ...storage,
@@ -61,7 +63,9 @@ export class WrittenResolutionRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = result?.results[0]
+
     return row ? { revision: row.revision, snapshot: parse(row) } : null
   }
 
@@ -71,8 +75,10 @@ export class WrittenResolutionRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? { revision: current.revision, snapshot: parse(current) } : null,
@@ -95,6 +101,7 @@ export class WrittenResolutionRepository {
       status: proposal.status,
       reason: proposal.reason,
     }
+
     return this.c.var.revisions.save(storage, {
       command,
       key,

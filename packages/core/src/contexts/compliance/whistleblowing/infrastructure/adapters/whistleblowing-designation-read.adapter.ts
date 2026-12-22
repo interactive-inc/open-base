@@ -31,6 +31,7 @@ export class WhistleblowingDesignationReadAdapter {
         ORDER BY record_id`,
       ).all<{ snapshot_json: string }>()
     ).results
+
     return results.map((row) =>
       whistleblowingDesignationRules.whistleblowingDesignationSchema.parse(
         JSON.parse(row.snapshot_json),
@@ -49,6 +50,7 @@ export class WhistleblowingDesignationReadAdapter {
         ORDER BY record_id`,
       ).all<{ snapshot_json: string }>()
     ).results
+
     return results.map((row) =>
       whistleblowingDesignationRules.whistleblowingDesignationSchema.parse(
         JSON.parse(row.snapshot_json),

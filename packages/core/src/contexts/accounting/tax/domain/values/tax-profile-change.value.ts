@@ -44,6 +44,7 @@ export class TaxProfileChangeValue {
 
   constructor(props: Props) {
     const fields = TaxProfileChangeValue.schema.parse(props)
+
     this.id = fields.id
     this.expected_revision = fields.expected_revision
     this.name = fields.name
@@ -121,6 +122,7 @@ export class TaxProfileChangeValue {
   private static isOrdered(this: void, registrations: TaxProfileFields["registrations"]) {
     return registrations.every((current, index) => {
       const previous = registrations[index - 1]
+
       return (
         !previous || (previous.expires_on !== null && previous.expires_on <= current.effective_on)
       )
@@ -131,6 +133,7 @@ export class TaxProfileChangeValue {
   static isConsistent(this: void, profile: TaxProfileFields) {
     const self = profile.subject.type === "self"
     const open = profile.registrations.at(-1)?.expires_on === null
+
     return (
       TaxProfileChangeValue.isOrdered(profile.registrations) &&
       (!open || profile.taxable === "taxable") &&

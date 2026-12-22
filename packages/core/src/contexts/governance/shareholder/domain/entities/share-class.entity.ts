@@ -41,12 +41,19 @@ export class ShareClassEntity {
     context: Readonly<{ latestMovementOn: string | null }>,
   ): ShareClassEntity | ApplicationError {
     const next = new ShareClassValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("shareholder_class_revision_conflict")
-    if (previous && next.effective_on < previous.effective_on)
+    }
+
+    if (previous && next.effective_on < previous.effective_on) {
       return new ConflictError("shareholder_class_effective_backward")
-    if (context.latestMovementOn !== null && next.effective_on < context.latestMovementOn)
+    }
+
+    if (context.latestMovementOn !== null && next.effective_on < context.latestMovementOn) {
       return new ConflictError("shareholder_class_before_movement")
+    }
+
     return new ShareClassEntity({
       id: next.id,
       baseRevision: next.expected_revision,

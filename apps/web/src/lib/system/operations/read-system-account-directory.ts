@@ -10,10 +10,14 @@ export async function readSystemAccountDirectory(
   const ids = [] as string[]
   for (const value of input.accountIds) {
     const parsed = zAccountId.safeParse(value)
-    if (!parsed.success) return new Error("invalid System Account ID")
+    if (!parsed.success) {
+      return new Error("invalid System Account ID")
+    }
     ids.push(parsed.data)
   }
-  if (ids.length === 0) return Object.freeze([])
+  if (ids.length === 0) {
+    return Object.freeze([])
+  }
   return new ReadSystemAccountDirectoryAdapter(createContext(input.database)).read([
     ...new Set(ids),
   ])

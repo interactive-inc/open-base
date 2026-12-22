@@ -27,7 +27,9 @@ function hasManagementCycle<Employee extends string>(
     for (const manager of managersByEmployee.get(employeeId) ?? []) {
       const remaining = (incoming.get(manager) ?? 0) - 1
       incoming.set(manager, remaining)
-      if (remaining === 0) pending.push(manager)
+      if (remaining === 0) {
+        pending.push(manager)
+      }
     }
   }
 
@@ -69,26 +71,36 @@ function isInWorkforceManagementChain(props: {
   targetEmployeeId: EmployeeId
 }): boolean {
   const target = props.states.get(props.targetEmployeeId)
-  if (!WorkforceStateValue.isEligible(target)) return false
+  if (!WorkforceStateValue.isEligible(target)) {
+    return false
+  }
 
   const managersByEmployee = new Map<EmployeeId, EmployeeId[]>()
   for (const relation of props.managementRelations) {
     const managers = managersByEmployee.get(relation.employeeId)
-    if (managers === undefined)
+    if (managers === undefined) {
       managersByEmployee.set(relation.employeeId, [relation.managerEmployeeId])
-    else managers.push(relation.managerEmployeeId)
+    } else {
+      managers.push(relation.managerEmployeeId)
+    }
   }
   const pending = [...(managersByEmployee.get(props.targetEmployeeId) ?? [])]
   const visited = new Set<EmployeeId>([props.targetEmployeeId])
 
   for (let index = 0; index < pending.length; index += 1) {
     const managerEmployeeId = pending[index]
-    if (managerEmployeeId === undefined || visited.has(managerEmployeeId)) continue
-    if (managerEmployeeId === props.actorEmployeeId) return true
+    if (managerEmployeeId === undefined || visited.has(managerEmployeeId)) {
+      continue
+    }
+    if (managerEmployeeId === props.actorEmployeeId) {
+      return true
+    }
 
     visited.add(managerEmployeeId)
     const manager = props.states.get(managerEmployeeId)
-    if (!WorkforceStateValue.isEligible(manager)) continue
+    if (!WorkforceStateValue.isEligible(manager)) {
+      continue
+    }
     pending.push(...(managersByEmployee.get(managerEmployeeId) ?? []))
   }
 

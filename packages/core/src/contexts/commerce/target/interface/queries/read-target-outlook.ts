@@ -31,8 +31,13 @@ export class ReadTargetOutlook {
 
   async execute(props: Props) {
     const built = await buildTargetOutlook({ ...props, ...this.sources }, props.targetId, "view")
-    if (built instanceof ApplicationError) return built
+
+    if (built instanceof ApplicationError) {
+      return built
+    }
+
     const snapshots = await this.sources.targetSnapshotRepository.forTarget(props.targetId)
+
     return {
       outlook: built.outlook,
       comparisons: snapshots.map((snapshot) =>

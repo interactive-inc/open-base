@@ -17,6 +17,7 @@ export class InvalidateSystemPasswordResetChallengesAdapter {
 
   prepare(input: InvalidateSystemPasswordResetChallengesInput) {
     const database = this.c.var.database
+
     return database
       .update(systemPasswordResetChallenges)
       .set({ usedAt: sql`max(${systemPasswordResetChallenges.createdAt}, ${input.now.getTime()})` })

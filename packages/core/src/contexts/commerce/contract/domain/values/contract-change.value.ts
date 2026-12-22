@@ -104,6 +104,7 @@ export class ContractChangeValue {
 
   constructor(props: Props) {
     const value = ContractChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.name = value.name
@@ -173,6 +174,7 @@ export class ContractChangeValue {
   /** 一つの版の中で成り立つ規則。版をまたぐ規則は `ContractEntity` が持つ。 */
   static isConsistent(this: void, contract: ContractFields) {
     const ids = contract.documents.map((document) => document.attachment_id)
+
     const status = {
       concluded: ["active"],
       amended: ["active"],
@@ -181,6 +183,7 @@ export class ContractChangeValue {
       terminated: ["terminated"],
       voided: ["voided"],
     }[contract.change.type]
+
     return (
       (contract.ends_on === null || contract.starts_on <= contract.ends_on) &&
       (contract.renewal.type === "none" || contract.ends_on !== null) &&

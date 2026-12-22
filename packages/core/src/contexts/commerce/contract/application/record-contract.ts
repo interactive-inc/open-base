@@ -92,14 +92,21 @@ export class RecordContract {
     const loaded = await this.deps.contractRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
+
     if (replay) {
       const stored = omitKeys(replay.snapshot, ["deadline_on"])
+
       return sameJson(stored, omitKeys(props, ["key"]))
         ? { id: stored.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
+
     const contract = ContractEntity.change(latest, omitKeys(props, ["key"]))
-    if (contract instanceof ApplicationError) return contract
+
+    if (contract instanceof ApplicationError) {
+      return contract
+    }
+
     return this.deps.contractRepository.save(
       contract,
       props.key,

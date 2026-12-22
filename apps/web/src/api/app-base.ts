@@ -80,8 +80,9 @@ const systemContextMiddleware = factory.createMiddleware(async (c, next) => {
       timeZone: c.env.COMPANY_TIME_ZONE,
       now: instant,
     })
-    if (date instanceof Error)
+    if (date instanceof Error) {
       throw new HTTPException(503, { message: "company_time_zone_unavailable" })
+    }
     return date
   })
   c.set("companyBusinessDate", new ResolveCompanyBusinessDateService())
@@ -113,7 +114,9 @@ const globalBodyLimitExceptAuditExport = factory.createMiddleware(async (c, next
 
 const companyActorMiddleware = factory.createMiddleware(async (c, next) => {
   const session = c.var.session
-  if (!session) throw new HTTPException(401, { message: "authentication required" })
+  if (!session) {
+    throw new HTTPException(401, { message: "authentication required" })
+  }
 
   const { capabilities, permissions } = toCompanyActorGrants((permission) =>
     session.hasPermission(permission),
@@ -137,7 +140,9 @@ const companyAuthenticationMiddleware = factory.createMiddleware(async (c, next)
   if (c.req.path === "/company/bootstrap" && c.req.method === "POST") {
     await authenticateSystemBearer(c)
     const capabilities: CompanyCapability[] = []
-    if (c.var.permissions.has("system:admin")) capabilities.push("company:admin")
+    if (c.var.permissions.has("system:admin")) {
+      capabilities.push("company:admin")
+    }
     c.set(
       "companyActor",
       CompanyActorValue.restore({

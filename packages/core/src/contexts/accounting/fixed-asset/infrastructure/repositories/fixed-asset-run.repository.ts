@@ -25,14 +25,19 @@ export class FixedAssetRunRepository {
   /** 検索語は理由に一致させる。 */
   list(query: FixedAssetRunQuery) {
     const conditions: SQL[] = []
-    if (query.through_month !== undefined)
+
+    if (query.through_month !== undefined) {
       conditions.push(
         sql`json_extract(current.snapshot_json, '$.through_month') = ${query.through_month}`,
       )
-    if (query.fiscal_year_starts_on !== undefined)
+    }
+
+    if (query.fiscal_year_starts_on !== undefined) {
       conditions.push(
         sql`json_extract(current.snapshot_json, '$.fiscal_year.starts_on') = ${query.fiscal_year_starts_on}`,
       )
+    }
+
     return this.c.var.revisions.read<FixedAssetRunSnapshot>(
       {
         ...storage,
@@ -50,8 +55,10 @@ export class FixedAssetRunRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,

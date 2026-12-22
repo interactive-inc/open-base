@@ -71,6 +71,7 @@ export class CreatePasswordResetChallenge {
   private async issueSafely(origin: string, recipient: Recipient): Promise<void> {
     try {
       const result = await this.issue(origin, recipient)
+
       if (result instanceof Error) {
         console.error("[password-reset] failed to issue challenge.")
       }
@@ -83,13 +84,20 @@ export class CreatePasswordResetChallenge {
     const now = this.c.var.now()
     const rawToken = generateOpaqueToken()
     const tokenHash = await hashPasswordResetToken(rawToken)
-    if (tokenHash instanceof Error) return new PasswordResetRequestApplicationError(tokenHash)
+
+    if (tokenHash instanceof Error) {
+      return new PasswordResetRequestApplicationError(tokenHash)
+    }
+
     const metadataJson = StableSystemAuditJsonValue.create({
       client_ip: this.deps.auditContext.clientIp,
       client_name: this.deps.auditContext.clientName,
       request_id: this.deps.auditContext.requestId,
     })
-    if (metadataJson instanceof Error) return new PasswordResetRequestApplicationError(metadataJson)
+
+    if (metadataJson instanceof Error) {
+      return new PasswordResetRequestApplicationError(metadataJson)
+    }
 
     const writeResult = await this.deps.createChallenge({
       actorAccountId: null,
@@ -101,13 +109,17 @@ export class CreatePasswordResetChallenge {
       expiresAt: new Date(now.getTime() + this.tokenLifetimeMilliseconds),
       metadataJson: metadataJson?.toString() ?? null,
     })
-    if (writeResult instanceof Error) return new PasswordResetRequestApplicationError(writeResult)
+
+    if (writeResult instanceof Error) {
+      return new PasswordResetRequestApplicationError(writeResult)
+    }
 
     const emailResult = await this.deps.sendEmail({
       to: recipient.email,
       origin,
       token: rawToken,
     })
+
     if (emailResult instanceof Error) {
       console.error("[password-reset-email] failed to send.")
     }

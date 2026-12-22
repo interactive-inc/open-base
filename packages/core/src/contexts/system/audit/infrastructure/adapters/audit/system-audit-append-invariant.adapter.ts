@@ -22,6 +22,7 @@ export class SystemAuditAppendInvariantAdapter {
              AND occurred_at >= ${record.occurredAtEpochMilliseconds - DENIED_AUDIT_WINDOW_MILLISECONDS}) >= ${DENIED_AUDIT_LIMIT_PER_WINDOW}
        )`
       : sql``
+
     return toD1Statement(
       this.c.env.DB,
       sql`SELECT CASE WHEN EXISTS (

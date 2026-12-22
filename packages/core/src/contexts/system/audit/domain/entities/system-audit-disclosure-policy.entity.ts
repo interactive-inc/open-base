@@ -33,10 +33,13 @@ export class SystemAuditDisclosurePolicyEntity {
     this.scope = props.scope
     this.enabled = props.enabled
     this.allowedFields = Object.freeze(props.allowedFields)
+
     this.allowedTargetTypes =
       props.allowedTargetTypes === null ? null : Object.freeze(props.allowedTargetTypes)
+
     this.allowedPurposes =
       props.allowedPurposes === null ? null : Object.freeze(props.allowedPurposes)
+
     this.revision = props.revision
     this.recordedAt = props.recordedAt
     this.auditEventId = props.auditEventId
@@ -45,26 +48,39 @@ export class SystemAuditDisclosurePolicyEntity {
 
   static preparePublication(input: unknown, now: Date) {
     const command = auditDisclosureCommandSchema.safeParse(input)
-    if (!command.success || !Number.isSafeInteger(now.getTime()) || now.getTime() < 0)
+
+    if (!command.success || !Number.isSafeInteger(now.getTime()) || now.getTime() < 0) {
       return new SystemAuditDisclosureError("invalid")
+    }
+
     return Object.freeze(command.data)
   }
 
   static create(input: unknown): SystemAuditDisclosurePolicyEntity | SystemAuditDisclosureError {
     const parsed = auditDisclosurePolicySchema.safeParse(input)
-    if (!parsed.success) return new SystemAuditDisclosureError("invalid", parsed.error)
+
+    if (!parsed.success) {
+      return new SystemAuditDisclosureError("invalid", parsed.error)
+    }
+
     if (
       Date.parse(parsed.data.recordedAt) < 0 ||
       (parsed.data.expiresAt !== null &&
         Date.parse(parsed.data.expiresAt) <= Date.parse(parsed.data.recordedAt))
-    )
+    ) {
       return new SystemAuditDisclosureError("invalid")
+    }
+
     return new SystemAuditDisclosurePolicyEntity(parsed.data)
   }
 
   matches(input: unknown): boolean {
     const parsed = auditDisclosureCommandSchema.safeParse(input)
-    if (!parsed.success) return false
+
+    if (!parsed.success) {
+      return false
+    }
+
     const command = auditDisclosureCommandSchema.parse({
       scope: this.scope,
       commandId: this.commandId,
@@ -77,6 +93,7 @@ export class SystemAuditDisclosurePolicyEntity {
       reason: this.reason,
       actorAccountId: this.actorAccountId,
     })
+
     return JSON.stringify(command) === JSON.stringify(parsed.data)
   }
 

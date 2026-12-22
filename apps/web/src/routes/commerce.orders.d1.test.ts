@@ -145,8 +145,9 @@ test("承認済み見積の受注を一度だけ記録し、発注根拠の差�
   await approve(mismatch, 2)
   expect((await save({ ...order, application_number: mismatch.id })).status).toBe(409)
   const key = crypto.randomUUID()
-  for (let i = 0; i < 2; i++)
+  for (let i = 0; i < 2; i++) {
     expect(await (await save(order, key)).json()).toMatchObject({ id: order.id, revision: 1 })
+  }
   expect((await save({ ...order, id: crypto.randomUUID() })).status).toBe(409)
   const cancel = { ...order, status: "cancelled", expected_revision: 1, reason: "Withdrawn" }
   expect((await save({ ...cancel, confirmation_reference: "Different" })).status).toBe(409)
@@ -180,7 +181,9 @@ test("承認済み見積の受注を一度だけ記録し、発注根拠の差�
     (await call(projects, { ...project, allocation: { ...project.allocation, line_number: 2 } }))
       .status,
   ).toBe(409)
-  for (let i = 0; i < 2; i++) expect((await call(projects, project, handoff)).status).toBe(200)
+  for (let i = 0; i < 2; i++) {
+    expect((await call(projects, project, handoff)).status).toBe(200)
+  }
   const candidates = [
     { ...project, id: crypto.randomUUID() },
     { ...project, id: crypto.randomUUID() },

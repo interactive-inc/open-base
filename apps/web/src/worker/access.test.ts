@@ -38,7 +38,8 @@ test("Accessの署名、発行元、宛先、期限、主体、開始時刻を�
     { aud: "other" },
     { iss: "other" },
     { sub: "" },
-  ])
+  ]) {
     expect(await check(extra)).toBe(401)
+  }
   expect(await check({}, (await generateKeyPair("RS256")).privateKey)).toBe(401)
 })

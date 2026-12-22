@@ -27,17 +27,24 @@ const paramSchema = z.object({ code: z.string().trim().min(1).max(64) })
 // @authorization permission - employee:readで従業員詳細を読む
 export const GET = companyFactory.createHandlers(
   zValidator("param", paramSchema, (validation) => {
-    if (!validation.success) throw new CompanyQueryInvalidError(validation.error)
+    if (!validation.success) {
+      throw new CompanyQueryInvalidError(validation.error)
+    }
   }),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
+    if (actor === undefined) {
+      throw new CompanyAuthenticationRequiredError()
+    }
     if (
       !actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
       !actor.hasPermission("employee:read")
-    )
+    ) {
       throw new CompanyReadForbiddenError()
-    if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+    }
+    if (context.env.DB === undefined) {
+      throw new CompanyDatabaseUnavailableError()
+    }
     const c = { env: { ...context.env, DB: context.env.DB }, var: context.var }
     const companyEmployeeDirectoryReadAdapter = new CompanyEmployeeDirectoryReadAdapter({
       ...c,
@@ -52,7 +59,9 @@ export const GET = companyFactory.createHandlers(
     const employee = await companyEmployeeDirectoryReadAdapter.findByCode(
       context.req.valid("param").code,
     )
-    if (employee instanceof Error) throw new CompanyReadUnavailableError(employee)
+    if (employee instanceof Error) {
+      throw new CompanyReadUnavailableError(employee)
+    }
     if (employee === null || employee.employeeCode === null) {
       throw new CompanyEmployeeNotFoundError()
     }
@@ -60,13 +69,17 @@ export const GET = companyFactory.createHandlers(
       now: (context.var.companyClock?.() ?? new Date()).toISOString(),
       timeZone: context.env.COMPANY_TIME_ZONE,
     })
-    if (effectiveOn instanceof Error) throw new CompanyReadUnavailableError(effectiveOn)
+    if (effectiveOn instanceof Error) {
+      throw new CompanyReadUnavailableError(effectiveOn)
+    }
     const employeeProfileSnapshotAdapter = new EmployeeProfileSnapshotAdapter(c)
     const profile = await employeeProfileSnapshotAdapter.find({
       employeeId: employee.id,
       effectiveOn,
     })
-    if (profile instanceof Error) throw new CompanyReadUnavailableError(profile)
+    if (profile instanceof Error) {
+      throw new CompanyReadUnavailableError(profile)
+    }
     return context.json(
       {
         code: employee.employeeCode,
@@ -93,12 +106,16 @@ export const PUT = companyFactory.createHandlers(
     "header",
     z.object({ "idempotency-key": z.string().regex(/^\S{1,200}$/) }),
     (validation) => {
-      if (!validation.success) throw new CompanyHeadersInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyHeadersInvalidError(validation.error)
+      }
     },
   ),
 
   zValidator("param", paramSchema, (validation) => {
-    if (!validation.success) throw new CompanyQueryInvalidError(validation.error)
+    if (!validation.success) {
+      throw new CompanyQueryInvalidError(validation.error)
+    }
   }),
   zValidator(
     "json",
@@ -130,13 +147,19 @@ export const PUT = companyFactory.createHandlers(
       })
       .strict(),
     (validation) => {
-      if (!validation.success) throw new CompanyBodyInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyBodyInvalidError(validation.error)
+      }
     },
   ),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
-    if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+    if (actor === undefined) {
+      throw new CompanyAuthenticationRequiredError()
+    }
+    if (context.env.DB === undefined) {
+      throw new CompanyDatabaseUnavailableError()
+    }
     const c = { env: { ...context.env, DB: context.env.DB }, var: context.var }
     const employeeProfileRepository = new EmployeeProfileRepository(c)
     const companyRevisionRepository = new OpenCompanyRevisions(c)
@@ -153,7 +176,9 @@ export const PUT = companyFactory.createHandlers(
       reason: context.req.valid("json").reason,
       commandId: context.req.valid("header")["idempotency-key"],
     })
-    if (result instanceof CompanyOperationError) throw toHttpException(result)
+    if (result instanceof CompanyOperationError) {
+      throw toHttpException(result)
+    }
     return context.json(
       {
         code: result.employeeCode,

@@ -85,7 +85,9 @@ export default factory.createHandlers(
     const names = Object.keys(query)
     const only = (...allowed: string[]) => names.every((name) => allowed.includes(name))
     const print = (value: unknown) => c.text(JSON.stringify(value, null, 2))
-    if (showHelp || operation === undefined) return c.text(help)
+    if (showHelp || operation === undefined) {
+      return c.text(help)
+    }
     const root = "/compliance"
     const reads = !data && !key
     const writes = Boolean(data && key) && names.length === 0
@@ -107,31 +109,40 @@ export default factory.createHandlers(
       !stepUp &&
       reportStatus &&
       only(...page, "status", "kind")
-    )
+    ) {
       return print(await api(`${root}/whistleblowing-reports`, { query }))
-    if (operation === "show" && reads && stepUp && query.report && only("report"))
+    }
+    if (operation === "show" && reads && stepUp && query.report && only("report")) {
       return print(
         await api(`${root}/whistleblowing-report-contents`, { query, stepUpToken: stepUp }),
       )
-    if (operation === "revise" && writes && stepUp)
+    }
+    if (operation === "revise" && writes && stepUp) {
       return write("whistleblowing-report-revisions", stepUp)
-    if (operation === "append" && writes && stepUp) return write("whistleblowing-entries", stepUp)
-    if (operation === "access-events" && reads && stepUp && only(...page, "report"))
+    }
+    if (operation === "append" && writes && stepUp) {
+      return write("whistleblowing-entries", stepUp)
+    }
+    if (operation === "access-events" && reads && stepUp && only(...page, "report")) {
       return print(
         await api(`${root}/whistleblowing-access-events`, { query, stepUpToken: stepUp }),
       )
+    }
     if (
       operation === "designations" &&
       reads &&
       !stepUp &&
       designationStatus &&
       only(...page, "id", "status", "history")
-    )
+    ) {
       return print(await api(`${root}/whistleblowing-designations`, { query }))
-    if (operation === "exclusions" && reads && stepUp && query.report && only("report"))
+    }
+    if (operation === "exclusions" && reads && stepUp && query.report && only("report")) {
       return print(await api(`${root}/whistleblowing-exclusions`, { query, stepUpToken: stepUp }))
-    if (operation === "exclude" && writes && stepUp)
+    }
+    if (operation === "exclude" && writes && stepUp) {
       return write("whistleblowing-exclusions", stepUp)
+    }
     if (
       operation === "summary" &&
       reads &&
@@ -139,19 +150,25 @@ export default factory.createHandlers(
       query["from-year"] !== undefined &&
       query["to-year"] !== undefined &&
       only("from-year", "to-year")
-    )
+    ) {
       return print(
         await api(`${root}/whistleblowing-summaries`, {
           query: { from_year: query["from-year"], to_year: query["to-year"] },
         }),
       )
-    if (operation === "designate" && writes && stepUp)
+    }
+    if (operation === "designate" && writes && stepUp) {
       return write("whistleblowing-designations", stepUp)
-    if (operation === "handlers" && reads && !stepUp && names.length === 0)
+    }
+    if (operation === "handlers" && reads && !stepUp && names.length === 0) {
       return print(await api(`${root}/whistleblowing-handlers`))
-    if (operation === "notices" && reads && !stepUp && only(...page, "id", "history"))
+    }
+    if (operation === "notices" && reads && !stepUp && only(...page, "id", "history")) {
       return print(await api(`${root}/whistleblowing-notices`, { query }))
-    if (operation === "notice" && writes && !stepUp) return write("whistleblowing-notices")
+    }
+    if (operation === "notice" && writes && !stepUp) {
+      return write("whistleblowing-notices")
+    }
     throw new UsageError(help)
   },
 )

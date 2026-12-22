@@ -51,27 +51,37 @@ export class AttachmentPreservationEntity {
 
   static prepareCreation(input: unknown, now: Date) {
     const command = attachmentPreservationCommandSchema.safeParse(input)
-    if (!command.success || !Number.isSafeInteger(now.getTime()))
+
+    if (!command.success || !Number.isSafeInteger(now.getTime())) {
       return new SystemAttachmentError("validation", "preservation_invalid", "保全の指定が不正です")
+    }
+
     return Object.freeze(command.data)
   }
 
   static prepareRelease(input: unknown, now: Date) {
     const command = attachmentPreservationReleaseCommandSchema.safeParse(input)
-    if (!command.success || !Number.isSafeInteger(now.getTime()))
+
+    if (!command.success || !Number.isSafeInteger(now.getTime())) {
       return new SystemAttachmentError(
         "validation",
         "preservation_release_invalid",
         "解除の指定が不正です",
       )
+    }
+
     return Object.freeze(command.data)
   }
 
   static create(input: unknown): AttachmentPreservationEntity | SystemAttachmentError {
     const parsed = attachmentPreservationSnapshotSchema.safeParse(input)
-    if (!parsed.success)
+
+    if (!parsed.success) {
       return new SystemAttachmentError("validation", "preservation_invalid", "保全の指定が不正です")
+    }
+
     const value = parsed.data
+
     if (
       Date.parse(value.createdAt) < 0 ||
       (value.kind === "hold" && value.retainUntil !== null) ||
@@ -83,17 +93,20 @@ export class AttachmentPreservationEntity {
         : value.revision !== 2 ||
           value.kind !== "hold" ||
           Date.parse(value.release.at) < Date.parse(value.createdAt))
-    )
+    ) {
       return new SystemAttachmentError(
         "validation",
         "preservation_period_invalid",
         "保全の期間または解除が不正です",
       )
+    }
+
     return new AttachmentPreservationEntity(value)
   }
 
   matchesCreation(input: unknown): boolean {
     const command = attachmentPreservationCommandSchema.safeParse(input)
+
     return (
       command.success &&
       JSON.stringify(command.data) ===
@@ -109,6 +122,7 @@ export class AttachmentPreservationEntity {
         "この保全は解除できません",
       )
     }
+
     return AttachmentPreservationEntity.create({
       ...attachmentPreservationFields(this),
       revision: 2,
@@ -118,6 +132,7 @@ export class AttachmentPreservationEntity {
 
   audit(before: AttachmentPreservationEntity | null): SystemAuditEventProps | Error {
     const release = this.release
+
     return restoreAuditEvent({
       eventId: release?.auditEventId ?? this.auditEventId,
       actorAccountId: release?.actorAccountId ?? this.actorAccountId,

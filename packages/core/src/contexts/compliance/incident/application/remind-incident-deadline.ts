@@ -34,30 +34,53 @@ export class RemindIncidentDeadline {
 
   async execute(props: Props) {
     const state = await this.deps.incidentsRepository.readState(props.incidentId)
-    if (!state) return new NotFoundError("incident_not_found")
+
+    if (!state) {
+      return new NotFoundError("incident_not_found")
+    }
+
     const incident = state.incident
-    if (incident.status === "closed") return new ConflictError("incident_closed")
-    if (incident.assignee_employee_id === null) return new ConflictError("incident_assignee_unset")
+
+    if (incident.status === "closed") {
+      return new ConflictError("incident_closed")
+    }
+
+    if (incident.assignee_employee_id === null) {
+      return new ConflictError("incident_assignee_unset")
+    }
+
     const reports = await this.deps.reportsRepository.listFor([props.incidentId])
+
     const deadlines = new IncidentDeadlines({
       incident,
       reports,
       dateOf: this.deps.dateOf,
       gdprApplies: this.deps.gdprApplies,
     })
+
     const due = deadlines.open().find((item) => item.deadline === props.deadline)
-    if (!due)
+
+    if (!due) {
       return deadlines[props.deadline]
         ? new ConflictError("incident_deadline_met")
         : new ConflictError("incident_deadline_unavailable")
+    }
+
     const accountId = await this.deps.directoryAdapter.recipientOf(
       incident.assignee_employee_id,
       this.deps.today,
     )
-    if (accountId instanceof Error)
+
+    if (accountId instanceof Error) {
       return new UnavailableError("employee_directory_unavailable", undefined, { cause: accountId })
-    if (accountId === null) return new ConflictError("incident_assignee_unavailable")
+    }
+
+    if (accountId === null) {
+      return new ConflictError("incident_assignee_unavailable")
+    }
+
     const publicationKey = `incident:${props.incidentId}:${due.deadline}:${due.due_on}`
+
     const effects = this.deps.notificationAdapter.publication(
       {
         revision: state.revision,
@@ -69,16 +92,23 @@ export class RemindIncidentDeadline {
       },
       this.deps.now,
     )
-    if (effects instanceof Error)
+
+    if (effects instanceof Error) {
       return new UnavailableError("incident_notification_unavailable", undefined, {
         cause: effects,
       })
+    }
+
     const conflict = await this.deps.incidentsRepository.remind(
       props.incidentId,
       state.revision,
       effects,
     )
-    if (conflict) return conflict
+
+    if (conflict) {
+      return conflict
+    }
+
     return {
       incident_id: props.incidentId,
       deadline: due.deadline,

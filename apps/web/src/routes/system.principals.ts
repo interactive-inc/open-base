@@ -38,7 +38,9 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
   }
   const systemPrincipalRepository = new SystemPrincipalRepository(context)
   const principals = await systemPrincipalRepository.findMany()
-  if (principals instanceof Error) throw new SystemPrincipalUnavailableError(principals)
+  if (principals instanceof Error) {
+    throw new SystemPrincipalUnavailableError(principals)
+  }
 
   return context.json({ principals: principals.map(systemPrincipalResponse) }, 200)
 })
@@ -54,7 +56,9 @@ export const POST = systemFactory.createHandlers(
       throw new SystemForbiddenError()
     }
     const accountId = zAccountId.safeParse(crypto.randomUUID())
-    if (!accountId.success) throw new SystemPrincipalUnavailableError(accountId.error)
+    if (!accountId.success) {
+      throw new SystemPrincipalUnavailableError(accountId.error)
+    }
     const body = context.req.valid("json")
     const principal = SystemPrincipalEntity.create({
       id: crypto.randomUUID(),
@@ -66,9 +70,13 @@ export const POST = systemFactory.createHandlers(
       createdAt: now,
       updatedAt: now,
     })
-    if (principal instanceof Error) throw new SystemPrincipalInvalidError(principal)
+    if (principal instanceof Error) {
+      throw new SystemPrincipalInvalidError(principal)
+    }
     const after = StableSystemAuditJsonValue.create(systemPrincipalResponse(principal))
-    if (after === null || after instanceof Error) throw new SystemPrincipalUnavailableError(after)
+    if (after === null || after instanceof Error) {
+      throw new SystemPrincipalUnavailableError(after)
+    }
     const event = createAuditEvent(context.var.uuid(), {
       actorAccountId: context.var.userId,
       action: SYSTEM_AUDIT_ACTIONS.systemPrincipalCreated,
@@ -82,13 +90,19 @@ export const POST = systemFactory.createHandlers(
       metadataJson: null,
       occurredAt: now,
     })
-    if (event instanceof Error) throw new SystemPrincipalUnavailableError(event)
+    if (event instanceof Error) {
+      throw new SystemPrincipalUnavailableError(event)
+    }
     const systemPrincipalRepository = new SystemPrincipalRepository(context)
     const auditRepository = new SystemAuditEventRepository(context)
     const auditStatements = auditRepository.prepareAppend(event)
     const creation = await systemPrincipalRepository.create(principal, auditStatements)
-    if (creation instanceof Error) throw new SystemPrincipalUnavailableError(creation)
-    if (creation === "conflict") throw new SystemPrincipalConflictError()
+    if (creation instanceof Error) {
+      throw new SystemPrincipalUnavailableError(creation)
+    }
+    if (creation === "conflict") {
+      throw new SystemPrincipalConflictError()
+    }
 
     return context.json({ principal: systemPrincipalResponse(principal) }, 201)
   },

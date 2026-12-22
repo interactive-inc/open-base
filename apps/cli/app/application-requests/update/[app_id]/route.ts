@@ -15,17 +15,25 @@ export default factory.createHandlers(
   async (c) => {
     const query = c.req.valid("json")
 
-    if (query.help) return c.text(help)
+    if (query.help) {
+      return c.text(help)
+    }
 
     const appId = c.req.valid("param").app_id
 
-    if (!appId) throw new UsageError("引数 <id> が必要です")
+    if (!appId) {
+      throw new UsageError("引数 <id> が必要です")
+    }
 
-    if (!query.payload) throw new UsageError("--payload が必要です")
+    if (!query.payload) {
+      throw new UsageError("--payload が必要です")
+    }
 
     const payload = toPayload(query.payload)
 
-    if (payload instanceof Error) throw new UsageError("--payload は JSON で指定してください")
+    if (payload instanceof Error) {
+      throw new UsageError("--payload は JSON で指定してください")
+    }
 
     const client = await createClient()
 

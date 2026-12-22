@@ -44,13 +44,21 @@ export class RevisionStore implements RevisionPort {
 
   get employeeId(): string {
     const employeeId = this.access.employeeId
-    if (!employeeId) throw new ForbiddenError("従業員の確認が必要です", "employee_required")
+
+    if (!employeeId) {
+      throw new ForbiddenError("従業員の確認が必要です", "employee_required")
+    }
+
     return employeeId
   }
 
   get today(): string {
     const today = this.access.today
-    if (!today) throw new ForbiddenError("業務日が必要です", "business_date_required")
+
+    if (!today) {
+      throw new ForbiddenError("業務日が必要です", "business_date_required")
+    }
+
     return today
   }
 
@@ -58,6 +66,7 @@ export class RevisionStore implements RevisionPort {
     if (!this.actor) {
       throw new ForbiddenError("台帳を利用する主体が指定されていません", "revision_access_required")
     }
+
     return this.actor
   }
 
@@ -80,13 +89,16 @@ export class RevisionStore implements RevisionPort {
     const db = this.db
     const guards = access.guards
     const accountId = access.accountId
+
     const columns = {
       revision: table.revision,
       snapshot_json: table.snapshotJson,
       recorded_at: table.recordedAt,
     }
+
     const compared = new QueryBuilder().select(columns).from(table)
     const head = input.head
+
     const batch = await db.batch<Row>([
       toD1Statement(
         db,
@@ -119,8 +131,10 @@ export class RevisionStore implements RevisionPort {
       ),
       ...guards,
     ])
+
     const replay = batch[0]
     const current = batch[1]
+
     return { replay: replay?.results[0] ?? null, current: current?.results[0] ?? null }
   }
 
@@ -135,6 +149,7 @@ export class RevisionStore implements RevisionPort {
     const access = this.access
     const current = alias(source.table, "current")
     const latest = alias(source.table, "latest")
+
     const conditions = [
       source.scope,
       query.id === undefined ? undefined : eq(current.recordId, query.id),
@@ -154,6 +169,7 @@ export class RevisionStore implements RevisionPort {
               .where(eq(latest.recordId, current.recordId)),
           ),
     ]
+
     const selected = new QueryBuilder()
       .select({
         record_id: current.recordId,
@@ -164,7 +180,9 @@ export class RevisionStore implements RevisionPort {
         request_id: current.requestId,
       })
       .from(current)
+
     const head = query.history ? undefined : source.head
+
     const statement = toD1Statement(
       this.db,
       (head
@@ -179,6 +197,7 @@ export class RevisionStore implements RevisionPort {
         .limit(query.limit)
         .offset(query.offset),
     )
+
     const batch = await this.db.batch<{
       record_id: string
       revision: number
@@ -187,16 +206,24 @@ export class RevisionStore implements RevisionPort {
       recorded_at: string
       request_id: string
     }>([statement, ...access.guards])
+
     const result = batch[0]
-    if (!result) throw new Error("catalog_read_unavailable")
-    if (source.target !== null)
+
+    if (!result) {
+      throw new Error("catalog_read_unavailable")
+    }
+
+    if (source.target !== null) {
       await access.disclose(
         source.target,
         result.results.map((row) => ({ id: row.record_id, revision: row.revision })),
       )
+    }
+
     return result.results.map((row) => {
       const metadata = omitKeys(row, ["snapshot_json"])
       const record = omitKeys(JSON.parse(row.snapshot_json) as Record, ["expected_revision"])
+
       return { ...record, ...metadata }
     })
   }
@@ -229,8 +256,10 @@ export class RevisionStore implements RevisionPort {
     const key = input.key
     const snapshot = JSON.stringify(command)
     const revision = command.expected_revision + 1
+
     const audit =
       destination.target === null ? [] : access.audit(destination.target, command.id, revision)
+
     const columns = [
       table.recordId,
       table.revision,
@@ -240,7 +269,9 @@ export class RevisionStore implements RevisionPort {
       table.recordedAt,
       table.snapshotJson,
     ].map((column) => sql.identifier(column.name))
+
     const values = [command.id, revision, accountId, requestId, key, now.toISOString(), snapshot]
+
     const insert = toD1Statement(
       db,
       sql`INSERT INTO ${table} (${sql.join(columns, sql`, `)}) VALUES (${sql.join(
@@ -248,6 +279,7 @@ export class RevisionStore implements RevisionPort {
         sql`, `,
       )})`,
     )
+
     try {
       await db.batch([
         ...guards,
@@ -256,6 +288,7 @@ export class RevisionStore implements RevisionPort {
         ...(input.after ?? []),
         ...audit,
       ])
+
       return { id: command.id, revision }
     } catch (error) {
       const replay = toD1Statement(
@@ -269,25 +302,34 @@ export class RevisionStore implements RevisionPort {
           .from(table)
           .where(and(eq(table.actorAccountId, accountId), eq(table.idempotencyKey, key))),
       )
+
       const batch = await db.batch<{
         record_id: string
         revision: number
         snapshot_json: string
       }>([replay, ...guards])
+
       const result = batch[0]
       const prior = result?.results[0]
-      if (prior)
+
+      if (prior) {
         return (input.same ? await input.same(prior) : prior.snapshot_json === snapshot)
           ? { id: prior.record_id, revision: prior.revision }
           : new ConflictError("idempotency_key_reused")
+      }
+
       if (
         input.references?.length &&
         error instanceof Error &&
         /malformed JSON|integer overflow/i.test(error.message)
-      )
+      ) {
         return new ConflictError("reference_unavailable")
-      if (error instanceof Error && /constraint|catalog_revision_conflict/i.test(error.message))
+      }
+
+      if (error instanceof Error && /constraint|catalog_revision_conflict/i.test(error.message)) {
         return new ConflictError("catalog_write_conflict")
+      }
+
       throw error
     }
   }
@@ -330,6 +372,7 @@ export class RevisionStore implements RevisionPort {
     const id = input.id
     const expected = input.expected_revision
     const latest = isLatestCatalogRevision(destination, table)
+
     const head = [
       ...guards,
       ...(input.references ?? []),
@@ -340,6 +383,7 @@ export class RevisionStore implements RevisionPort {
       ),
       ...(input.dependents ?? []),
     ]
+
     try {
       // 消す版の数は削除の前に数える。削除の件数には、triggerが一緒に消した写しの行も入ることがある。
       const results = await db.batch<{ revisions?: number }>([
@@ -352,9 +396,13 @@ export class RevisionStore implements RevisionPort {
         ...(input.trailing ?? []),
         ...(target === null ? [] : access.audit(target, id, expected, `${target}.record.deleted`)),
       ])
+
       return { id, deleted_revisions: results[head.length]?.results[0]?.revisions ?? 0 }
     } catch (error) {
-      if (!(error instanceof Error)) throw error
+      if (!(error instanceof Error)) {
+        throw error
+      }
+
       const batch = await db.batch<{ revision: number; owned: number }>([
         toD1Statement(
           db,
@@ -363,13 +411,26 @@ export class RevisionStore implements RevisionPort {
         ),
         ...guards,
       ])
+
       const result = batch[0]
       const row = result?.results[0]
-      if (!row || row.owned !== 1) return new NotFoundError("catalog_record_unavailable")
-      if (row.revision !== expected) return new ConflictError("catalog_revision_conflict")
-      if (/catalog_revision_retained/.test(error.message))
+
+      if (!row || row.owned !== 1) {
+        return new NotFoundError("catalog_record_unavailable")
+      }
+
+      if (row.revision !== expected) {
+        return new ConflictError("catalog_revision_conflict")
+      }
+
+      if (/catalog_revision_retained/.test(error.message)) {
         return new ConflictError("catalog_record_referenced")
-      if (/malformed JSON/i.test(error.message)) return new ConflictError("reference_unavailable")
+      }
+
+      if (/malformed JSON/i.test(error.message)) {
+        return new ConflictError("reference_unavailable")
+      }
+
       throw error
     }
   }
@@ -387,8 +448,10 @@ export class RevisionStore implements RevisionPort {
       compare: "latest",
       owner: sql`json_extract(${table.snapshotJson}, '$.employee_id') = ${employeeId}`,
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay
         ? { snapshot: decode(JSON.parse(replay.snapshot_json)), revision: replay.revision }
@@ -405,7 +468,11 @@ export class RevisionStore implements RevisionPort {
     decode: (value: unknown) => T,
   ): Promise<T | null> {
     const access = this.access
-    if (input.revision === 0) return null
+
+    if (input.revision === 0) {
+      return null
+    }
+
     const statement = toD1Statement(
       this.db,
       new QueryBuilder()
@@ -413,9 +480,11 @@ export class RevisionStore implements RevisionPort {
         .from(table)
         .where(and(eq(table.recordId, input.id), eq(table.revision, input.revision))),
     )
+
     const batch = await this.db.batch<{ snapshot_json: string }>([statement, ...access.guards])
     const result = batch[0]
     const row = result?.results[0]
+
     return row ? decode(JSON.parse(row.snapshot_json)) : null
   }
 }

@@ -36,8 +36,10 @@ export class InquiryHarassmentRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -57,6 +59,7 @@ export class InquiryHarassmentRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     return (result?.results.length ?? 0) > 0
   }
 
@@ -71,6 +74,7 @@ export class InquiryHarassmentRepository {
       escalated_to: entity.escalatedTo,
       reason: entity.reason,
     }
+
     return this.c.var.revisions.save(storage, { command, key, references })
   }
 }

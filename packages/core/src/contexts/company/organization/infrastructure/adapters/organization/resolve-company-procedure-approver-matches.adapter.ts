@@ -44,14 +44,20 @@ export class ResolveCompanyProcedureApproverMatchesAdapter {
       resolvedAt: input.resolvedAt,
       targetDepartmentCode: input.targetDepartmentCode,
     })
-    if (resolution instanceof Error) return resolution
+
+    if (resolution instanceof Error) {
+      return resolution
+    }
 
     const matches: WorkflowApproverMatch[] = []
+
     for (const candidate of resolution.candidates) {
       const selector = input.selectors[candidate.qualification.criterionIndex]
+
       if (selector === undefined) {
         return new Error("Company authority resolution returned an unknown criterion")
       }
+
       matches.push({
         employeeId: candidate.employeeId,
         accountId: candidate.accountId,

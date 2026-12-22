@@ -18,7 +18,9 @@ const GROUPED = /(\d{4})[ -]?(\d{4})[ -]?(\d{4})(?!\d)/uy
  * 和を11で割った余りが1以下なら検査用数字は0、それ以外は11から余りを引いた数。
  */
 function hasIndividualNumberCheckDigit(digits: string) {
-  if (!/^\d{12}$/u.test(digits)) return false
+  if (!/^\d{12}$/u.test(digits)) {
+    return false
+  }
   let sum = 0
   for (let n = 1; n <= 11; n += 1) {
     const p = Number(digits[11 - n])
@@ -38,10 +40,14 @@ function hasIndividualNumberCheckDigit(digits: string) {
 function containsIndividualNumber(this: void, value: string) {
   const text = normalize(value)
   for (let index = 0; index < text.length; index += 1) {
-    if (!/\d/u.test(text[index]!) || (index > 0 && /\d/u.test(text[index - 1]!))) continue
+    if (!/\d/u.test(text[index]!) || (index > 0 && /\d/u.test(text[index - 1]!))) {
+      continue
+    }
     GROUPED.lastIndex = index
     const match = GROUPED.exec(text)
-    if (match && hasIndividualNumberCheckDigit(match[1]! + match[2]! + match[3]!)) return true
+    if (match && hasIndividualNumberCheckDigit(match[1]! + match[2]! + match[3]!)) {
+      return true
+    }
   }
   return false
 }

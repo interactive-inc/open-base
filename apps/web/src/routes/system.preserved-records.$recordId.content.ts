@@ -36,7 +36,9 @@ export const GET = systemFactory.createHandlers(
   async (context) => {
     context.header("Cache-Control", "no-store")
     const authentication = context.var.bearerReadAuthentication
-    if (authentication === undefined) throw new SystemForbiddenError()
+    if (authentication === undefined) {
+      throw new SystemForbiddenError()
+    }
     const query = context.req.valid("query")
     const recordAuthorization = new PreservedRecordAuthorizationAdapter(context)
     const proof = await recordAuthorization.authorize({
@@ -44,12 +46,20 @@ export const GET = systemFactory.createHandlers(
       action: query.action,
       at: context.var.now(),
     })
-    if (proof instanceof Error) throw new SystemPreservedRecordUnavailableError()
-    if (proof === null) throw new SystemForbiddenError()
+    if (proof instanceof Error) {
+      throw new SystemPreservedRecordUnavailableError()
+    }
+    if (proof === null) {
+      throw new SystemForbiddenError()
+    }
     const assertions = proof.assertions(context.var.now())
-    if (assertions instanceof Error) throw new SystemPreservedRecordUnavailableError()
+    if (assertions instanceof Error) {
+      throw new SystemPreservedRecordUnavailableError()
+    }
     const first = assertions.at(0)
-    if (first === undefined) throw new SystemPreservedRecordUnavailableError()
+    if (first === undefined) {
+      throw new SystemPreservedRecordUnavailableError()
+    }
     const disclosePreservedRecordPersistenceAdapter = new DisclosePreservedRecordPersistenceAdapter(
       context,
     )
@@ -69,19 +79,27 @@ export const GET = systemFactory.createHandlers(
       action: query.action,
       purpose: query.purpose,
     })
-    if (content instanceof PreservedRecordDisclosureDeniedError) throw new SystemForbiddenError()
-    if (content instanceof Error) throw new SystemPreservedRecordUnavailableError()
+    if (content instanceof PreservedRecordDisclosureDeniedError) {
+      throw new SystemForbiddenError()
+    }
+    if (content instanceof Error) {
+      throw new SystemPreservedRecordUnavailableError()
+    }
     if (query.format === "attachment") {
       if (
         content.source.formatId !== ATTACHMENT_RECORD_FORMAT_ID ||
         content.source.formatVersion !== 1
-      )
+      ) {
         throw new SystemPreservedRecordNotAttachmentError()
+      }
       const attachment = await AttachmentRecordContentValue.restore(content.content)
-      if (attachment instanceof Error || attachment.metadata.id !== content.source.recordId)
+      if (attachment instanceof Error || attachment.metadata.id !== content.source.recordId) {
         throw new SystemPreservedRecordUnavailableError()
+      }
       const checked = await persistence.revalidate(content.assertions)
-      if (checked instanceof Error) throw new SystemPreservedRecordUnavailableError()
+      if (checked instanceof Error) {
+        throw new SystemPreservedRecordUnavailableError()
+      }
       const fileName = encodeURIComponent(
         new TextDecoder().decode(new TextEncoder().encode(attachment.metadata.fileName)),
       ).replace(/[!'()*]/g, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`)

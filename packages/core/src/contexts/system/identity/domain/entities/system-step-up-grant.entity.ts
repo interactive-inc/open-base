@@ -36,10 +36,15 @@ export class SystemStepUpGrantEntity {
 
   static create(input: unknown): SystemStepUpGrantEntity | InvalidSystemPrincipalError {
     const parsed = propsSchema.safeParse(input)
-    if (!parsed.success) return new InvalidSystemPrincipalError("invalid_shape", parsed.error)
+
+    if (!parsed.success) {
+      return new InvalidSystemPrincipalError("invalid_shape", parsed.error)
+    }
+
     if (parsed.data.expiresAt.getTime() <= parsed.data.issuedAt.getTime()) {
       return new InvalidSystemPrincipalError("invalid_transition")
     }
+
     return new SystemStepUpGrantEntity(parsed.data)
   }
 
@@ -53,6 +58,7 @@ export class SystemStepUpGrantEntity {
 
   isUsableAt(at: Date): boolean {
     const time = at.getTime()
+
     return (
       Number.isSafeInteger(time) &&
       time >= this.#issuedAtEpochMilliseconds &&

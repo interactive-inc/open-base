@@ -28,7 +28,9 @@ function policy(overrides: Record<string, unknown> = {}) {
     auditEventId: "00000000-0000-4000-8000-000000000002",
     ...overrides,
   })
-  if (result instanceof Error) throw result
+  if (result instanceof Error) {
+    throw result
+  }
   return result
 }
 
@@ -46,7 +48,9 @@ function evaluate(
 }
 
 function permitted(result: ReturnType<typeof evaluate>) {
-  if (result instanceof Error) throw result
+  if (result instanceof Error) {
+    throw result
+  }
   return result
 }
 

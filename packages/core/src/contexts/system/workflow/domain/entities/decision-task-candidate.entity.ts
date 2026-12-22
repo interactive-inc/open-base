@@ -52,9 +52,14 @@ export class DecisionTaskCandidateEntity {
 
   static create(input: unknown): DecisionTaskCandidateEntity | InvalidSystemWorkflowError {
     const parsed = propsSchema.safeParse(input)
-    if (!parsed.success) return new InvalidSystemWorkflowError("invalid_shape", parsed.error)
+
+    if (!parsed.success) {
+      return new InvalidSystemWorkflowError("invalid_shape", parsed.error)
+    }
+
     const resolvedAt = parsed.data.resolvedAt.getTime()
     const eligibleFrom = parsed.data.eligibleFrom?.getTime() ?? null
+
     if (
       !Number.isFinite(resolvedAt) ||
       (parsed.data.source === "primary" && eligibleFrom !== null) ||

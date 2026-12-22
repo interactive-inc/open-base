@@ -69,13 +69,20 @@ export class RecordCoveragePageEntity {
     previous: RecordCoveragePageEntity | null,
   ): Promise<RecordCoveragePageEntity | Error> {
     const entity = await this.restoreUnlinked(input)
-    if (entity instanceof Error) return entity
+
+    if (entity instanceof Error) {
+      return entity
+    }
+
     const page = coveragePageFields(entity)
+
     if (previous === null) {
-      if (page.sequence !== 1 || page.previousDigest !== null || page.afterCursor !== null)
+      if (page.sequence !== 1 || page.previousDigest !== null || page.afterCursor !== null) {
         return new Error("coverage must begin at the first page")
+      }
     } else {
       const before = coveragePageFields(previous)
+
       if (
         page.id === before.id ||
         before.nextCursor === null ||
@@ -88,9 +95,11 @@ export class RecordCoveragePageEntity {
         page.recordKind !== before.recordKind ||
         page.purpose !== before.purpose ||
         Date.parse(page.checkedAt) < Date.parse(before.checkedAt)
-      )
+      ) {
         return new Error("coverage page does not continue the same source scan")
+      }
     }
+
     return entity
   }
 
@@ -100,7 +109,11 @@ export class RecordCoveragePageEntity {
     expectedDigest: string,
   ): Promise<RecordCoveragePageEntity | Error> {
     const entity = await this.restoreUnlinked(input)
-    if (entity instanceof Error) return entity
+
+    if (entity instanceof Error) {
+      return entity
+    }
+
     return entity.digest === expectedDigest
       ? entity
       : new Error("stored coverage page digest mismatch")
@@ -108,27 +121,43 @@ export class RecordCoveragePageEntity {
 
   private static async restoreUnlinked(input: unknown): Promise<RecordCoveragePageEntity | Error> {
     const parsed = pageSchema.safeParse(input)
-    if (!parsed.success) return parsed.error
+
+    if (!parsed.success) {
+      return parsed.error
+    }
+
     const page = parsed.data
+
     if (
       page.sequence === 1
         ? page.previousDigest !== null || page.afterCursor !== null
         : page.previousDigest === null || page.afterCursor === null
-    )
+    ) {
       return new Error("invalid coverage page position")
+    }
+
     if (
       page.actorAccountId.trim().length === 0 ||
       (page.records.length === 0 && page.nextCursor !== null)
-    )
+    ) {
       return new Error("invalid coverage page")
-    if (page.nextCursor !== null && page.nextCursor === page.afterCursor)
+    }
+
+    if (page.nextCursor !== null && page.nextCursor === page.afterCursor) {
       return new Error("coverage cursor did not advance")
+    }
+
     const identities = new Set<string>()
     const preservedIds = new Set<string>()
     const records = []
+
     for (const record of page.records) {
       const source = PreservedRecordSourceValue.create(record.source)
-      if (source instanceof Error) return source
+
+      if (source instanceof Error) {
+        return source
+      }
+
       if (
         source.sourceNamespace !== page.sourceNamespace ||
         source.ownerContext !== page.ownerContext ||
@@ -136,19 +165,31 @@ export class RecordCoveragePageEntity {
         Date.parse(source.capturedAt) > Date.parse(page.checkedAt) ||
         identities.has(source.recordId) ||
         preservedIds.has(record.preservedRecordId)
-      )
+      ) {
         return new Error("coverage source is duplicated or mismatched")
+      }
+
       identities.add(source.recordId)
       preservedIds.add(record.preservedRecordId)
+
       records.push(
         Object.freeze({ preservedRecordId: record.preservedRecordId, source: source.fields() }),
       )
     }
+
     const snapshot = Object.freeze({ ...page, records: Object.freeze(records) })
     const canonical = CanonicalSystemJsonValue.create(snapshot)
-    if (canonical instanceof Error) return canonical
+
+    if (canonical instanceof Error) {
+      return canonical
+    }
+
     const digest = await ProposalDigestValue.create(canonical)
-    if (digest instanceof Error) return digest
+
+    if (digest instanceof Error) {
+      return digest
+    }
+
     return new RecordCoveragePageEntity({ ...snapshot, digest: digest.toString() })
   }
 }

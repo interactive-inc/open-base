@@ -38,13 +38,17 @@ describe("ExternalIdentityImportEntity", () => {
     ["Shared@Example.com", "shared@example.com"],
   ])("新規Accountのメール重複を拒否する: %s / %s", (email, otherEmail) => {
     const command = ExternalIdentityImportEntity.create(input)
-    if (command instanceof Error) throw command
+    if (command instanceof Error) {
+      throw command
+    }
     expect(command.validateNewAccountEmails([email, otherEmail])).toBeInstanceOf(Error)
   })
 
   test("異なる新規メールと空の新規作成候補を許可する", () => {
     const command = ExternalIdentityImportEntity.create(input)
-    if (command instanceof Error) throw command
+    if (command instanceof Error) {
+      throw command
+    }
     expect(command.validateNewAccountEmails(["first@example.com", "second@example.com"])).toBeNull()
     expect(command.validateNewAccountEmails([])).toBeNull()
   })
@@ -79,7 +83,9 @@ describe("ExternalIdentityImportEntity", () => {
       ...input,
       identities: [{ ...identity, sourceRevision: 2 }],
     })
-    if (command instanceof Error || next instanceof Error) throw new Error("invalid fixture")
+    if (command instanceof Error || next instanceof Error) {
+      throw new Error("invalid fixture")
+    }
     expect(await command.fingerprint("service-1")).toBe(await command.fingerprint("service-1"))
     expect(await command.fingerprint("service-1")).not.toBe(await command.fingerprint("service-2"))
     expect(await command.fingerprint("service-1")).not.toBe(await next.fingerprint("service-1"))

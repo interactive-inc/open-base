@@ -35,18 +35,21 @@ test("期限による消去は期限の後だけ、本人の求めは選考を�
     code: "recruitment_erasure_not_due",
   })
   const due = plan("retention_expired", "2027-01-01")
-  if (due instanceof ApplicationError) throw due
+  if (due instanceof ApplicationError) {
+    throw due
+  }
   expect(due.applicationIds).toEqual(targets.map((target) => target.id).sort())
   expect(plan("candidate_request", "2026-06-01")).toBeInstanceOf(CandidateErasureEntity)
   expect(plan("candidate_request", "2026-06-01", [])).toMatchObject({
     constructor: NotFoundError,
     code: "recruitment_candidate_not_found",
   })
-  for (const status of ["screening", "offered", "accepted", "handed_over"] as const)
+  for (const status of ["screening", "offered", "accepted", "handed_over"] as const) {
     expect(
       plan("candidate_request", "2030-01-01", [
         ...targets,
         { id: crypto.randomUUID(), revision: 3, status, erase_due_on: null },
       ]),
     ).toMatchObject({ constructor: ConflictError, code: "recruitment_candidate_in_selection" })
+  }
 })

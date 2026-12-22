@@ -42,17 +42,21 @@ export class IncidentDeadlines {
     const incident = props.incident
     const discoveredOn = props.dateOf(incident.discovered_at)
     const version = IncidentDeadlineRule.incidentDeadlineRuleOn(discoveredOn)
+
     this.rule = version && { id: version.id, sources: version.sources }
+
     const flags = {
       ...incident.categories,
       over_thousand:
         incident.categories.over_thousand || (incident.affected_people?.estimate ?? 0) > 1000,
     }
+
     this.candidates = { ...flags, may_need_report: Object.values(flags).some(Boolean) }
 
     // 訂正済みの履歴を先に除き、確報を速報にも数える。
     const corrected = new Set(props.reports.flatMap((report) => report.corrects_id ?? []))
     const reports = props.reports.filter((report) => !corrected.has(report.id))
+
     this.preliminary = version && {
       basis: "guidance" as const,
       from_on: IncidentDeadlines.addDays({ day: discoveredOn, days: version.preliminary.min_days }),
@@ -61,13 +65,18 @@ export class IncidentDeadlines {
     }
 
     const days = flags.unlawful_purpose ? version?.final.unlawful_purpose_days : version?.final.days
+
     if (days === undefined) {
       this.final = null
     } else {
       // 知った日を1日目に数え、閉庁日に当たるときだけ実際の期限を後ろへ送る。
       const statutory = IncidentDeadlines.addDays({ day: discoveredOn, days: days - 1 })
       let due = statutory
-      while (this.isClosed(due)) due = IncidentDeadlines.addDays({ day: due, days: 1 })
+
+      while (this.isClosed(due)) {
+        due = IncidentDeadlines.addDays({ day: due, days: 1 })
+      }
+
       this.final = {
         basis: "law" as const,
         days,
@@ -82,6 +91,7 @@ export class IncidentDeadlines {
         Date.parse(incident.discovered_at) +
           IncidentDeadlineRule.INCIDENT_GDPR_RULE.hours * 3_600_000,
       ).toISOString()
+
       this.gdpr = {
         basis: "law" as const,
         rule: IncidentDeadlineRule.INCIDENT_GDPR_RULE.id,
@@ -92,21 +102,32 @@ export class IncidentDeadlines {
     } else {
       this.gdpr = null
     }
+
     Object.freeze(this)
   }
 
   /** 未了の期限と、その最後の日。速報は目安の最後の日を使う。 */
   open() {
     const open: Array<{ deadline: IncidentDeadlineKind; due_on: string }> = []
-    if (this.preliminary?.met_at === null)
+
+    if (this.preliminary?.met_at === null) {
       open.push({ deadline: "preliminary", due_on: this.preliminary.to_on })
-    if (this.final?.met_at === null) open.push({ deadline: "final", due_on: this.final.due_on })
-    if (this.gdpr?.met_at === null) open.push({ deadline: "gdpr", due_on: this.gdpr.due_on })
+    }
+
+    if (this.final?.met_at === null) {
+      open.push({ deadline: "final", due_on: this.final.due_on })
+    }
+
+    if (this.gdpr?.met_at === null) {
+      open.push({ deadline: "gdpr", due_on: this.gdpr.due_on })
+    }
+
     return open
   }
 
   static addDays(props: Readonly<{ day: string; days: number }>) {
     const midnight = Date.parse(`${props.day}T00:00:00.000Z`)
+
     return new Date(midnight + props.days * 86_400_000).toISOString().slice(0, 10)
   }
 
@@ -114,6 +135,7 @@ export class IncidentDeadlines {
   private isClosed(day: string) {
     const weekday = new Date(`${day}T00:00:00.000Z`).getUTCDay()
     const monthDay = day.slice(5)
+
     return weekday === 0 || weekday === 6 || monthDay >= "12-29" || monthDay <= "01-03"
   }
 
@@ -124,11 +146,17 @@ export class IncidentDeadlines {
     }>,
   ) {
     let earliest: string | null = null
+
     for (const report of props.reports) {
-      if (!props.kinds.includes(report.kind)) continue
-      if (earliest === null || Date.parse(report.sent_at) < Date.parse(earliest))
+      if (!props.kinds.includes(report.kind)) {
+        continue
+      }
+
+      if (earliest === null || Date.parse(report.sent_at) < Date.parse(earliest)) {
         earliest = report.sent_at
+      }
     }
+
     return earliest
   }
 }

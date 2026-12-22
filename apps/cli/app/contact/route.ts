@@ -46,12 +46,21 @@ export default factory.createHandlers(
     const operation = c.req.param("operation")
     const names = Object.keys(query)
     const print = (value: unknown) => c.text(JSON.stringify(value, null, 2))
-    if (showHelp || operation === undefined) return c.text(help)
+    if (showHelp || operation === undefined) {
+      return c.text(help)
+    }
     if (operation === "delete") {
       // 見ていた版を渡し、その間に変わっていればAPIが断る。
       const { id, ...rest } = query
-      if (data || key || id === undefined || expected === undefined || Object.keys(rest).length > 0)
+      if (
+        data ||
+        key ||
+        id === undefined ||
+        expected === undefined ||
+        Object.keys(rest).length > 0
+      ) {
         throw new UsageError(help)
+      }
       return print(
         await api(`/external/contacts/${encodeURIComponent(id)}`, {
           method: "DELETE",
@@ -59,7 +68,9 @@ export default factory.createHandlers(
         }),
       )
     }
-    if (expected !== undefined) throw new UsageError(help)
+    if (expected !== undefined) {
+      throw new UsageError(help)
+    }
     const owners = [query.person_id, query.affiliation_id, query.organization_id].filter(Boolean)
     if (
       operation === "list" &&
@@ -70,9 +81,10 @@ export default factory.createHandlers(
       names.every((name) =>
         [...page, "person_id", "affiliation_id", "organization_id", "department_id"].includes(name),
       )
-    )
+    ) {
       return print(await api("/external/contacts", { query }))
-    if (operation === "save" && data && key && names.length === 0)
+    }
+    if (operation === "save" && data && key && names.length === 0) {
       return print(
         await api("/external/contacts", {
           method: "POST",
@@ -80,6 +92,7 @@ export default factory.createHandlers(
           idempotencyKey: key,
         }),
       )
+    }
     throw new UsageError(help)
   },
 )

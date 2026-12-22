@@ -24,6 +24,7 @@ export class BuildSystemAccountInvitationInsert {
 
     const createdAt = props.createdAt.getTime()
     const expiresAt = props.expiresAt.getTime()
+
     if (
       props.id.length < 1 ||
       props.id.length > 255 ||

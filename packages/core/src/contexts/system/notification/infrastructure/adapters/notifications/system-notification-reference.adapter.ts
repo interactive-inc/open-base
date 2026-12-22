@@ -52,6 +52,7 @@ export class SystemNotificationReferenceAdapter {
             input.deliveryId === undefined ? undefined : eq(deliveries.id, input.deliveryId),
           ),
         )
+
       return Object.freeze(records)
     } catch (cause) {
       return cause instanceof Error
@@ -78,6 +79,7 @@ export class SystemNotificationReferenceAdapter {
           eq(scopes.resourceId, input.resourceScope.id),
         ),
       )
+
     return this.c.var.database
       .update(deliveries)
       .set({ dismissedAt: sql`max(${input.dismissedAt.getTime()}, ${deliveries.deliveredAt})` })

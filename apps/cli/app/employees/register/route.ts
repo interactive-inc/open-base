@@ -36,7 +36,9 @@ export default factory.createHandlers(
   async (c) => {
     const query = c.req.valid("json")
 
-    if (query.help) return c.text(help)
+    if (query.help) {
+      return c.text(help)
+    }
 
     if (
       query["company-revision"] === undefined ||
@@ -46,10 +48,11 @@ export default factory.createHandlers(
       !query.role ||
       !query["hire-on"] ||
       !query["employment-type"]
-    )
+    ) {
       throw new UsageError(
         "--company-revision, --code, --name, --hire-on, --employment-type, --email, --role が必要です",
       )
+    }
 
     // パスワードでサインインする配備だけが初期パスワードを受け取る。パスキーとOIDCでは渡さない。
     const password = query["password-stdin"] ? await readSecretStdin() : undefined

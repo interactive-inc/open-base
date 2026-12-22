@@ -35,6 +35,7 @@ export class CustomerRepository {
   load(id: string, revision: number) {
     return this.c.var.revisions.snapshot(counterparties, { id, revision }, (value) => {
       const parsed = CustomerChangeValue.schema.safeParse(value)
+
       return parsed.success ? parsed.data : null
     })
   }
@@ -47,6 +48,7 @@ export class CustomerRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     return result?.results[0]?.taken === 1
   }
 
@@ -67,6 +69,7 @@ export class CustomerRepository {
       relationships: entity.relationships,
       reason: entity.reason,
     }
+
     return this.c.var.revisions.save(storage, {
       command,
       key,

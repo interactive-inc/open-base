@@ -11,6 +11,7 @@ export class InquiryErasureValue {
 
   constructor(props: Props) {
     const value = InquiryErasureValue.schema.parse(props)
+
     this.inquiry_id = value.inquiry_id
     this.basis = value.basis
     Object.freeze(this)

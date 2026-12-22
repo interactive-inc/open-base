@@ -15,12 +15,16 @@ export async function readSystemRoleSummary(
   input: Readonly<{ database: D1Database; roleId: string }>,
 ): Promise<SystemRoleSummary | null | Error> {
   const roleId = iamRoleIdSchema.safeParse(input.roleId)
-  if (!roleId.success) return null
+  if (!roleId.success) {
+    return null
+  }
 
   const role = await new SystemRoleCatalogRepository(createContext(input.database)).find(
     roleId.data,
   )
-  if (role instanceof Error || role === null) return role
+  if (role instanceof Error || role === null) {
+    return role
+  }
   return Object.freeze({
     id: role.id,
     resourceType: role.resourceType,

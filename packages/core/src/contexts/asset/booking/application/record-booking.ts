@@ -35,21 +35,28 @@ export class RecordBooking {
     const loaded = await this.deps.bookingRepository.load(props.id, props.key)
     const original = loaded.original
     const replay = loaded.replay
+
     if (replay) {
       const reserved_by = replay.snapshot.reserved_by
       const stored = omitKeys(replay.snapshot, ["reserved_by"])
+
       return reserved_by === props.employeeId &&
         sameJson(stored, omitKeys(props, ["key", "employeeId", "now"]))
         ? { id: stored.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
+
     const entity = BookingEntity.change(
       original,
       omitKeys(props, ["key", "employeeId", "now"]),
       props.employeeId,
       props.now,
     )
-    if (!entity) return new ConflictError("booking_unavailable")
+
+    if (!entity) {
+      return new ConflictError("booking_unavailable")
+    }
+
     return this.deps.bookingRepository.save(
       entity,
       props.key,

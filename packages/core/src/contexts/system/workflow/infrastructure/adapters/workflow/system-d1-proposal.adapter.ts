@@ -192,8 +192,10 @@ export class SystemD1ProposalAdapter {
       input.seriesId.trim().length === 0 ||
       !Number.isSafeInteger(input.version) ||
       input.version <= 0
-    )
+    ) {
       return new Error("invalid System proposal series or version")
+    }
+
     try {
       const row = await toD1Statement(
         this.c.env.DB,
@@ -201,17 +203,25 @@ export class SystemD1ProposalAdapter {
          WHERE proposal.series_id = ${input.seriesId} AND proposal.version = ${input.version}
            AND proposal.created_by_account_id = ${input.creatorAccountId}`,
       ).first<ProposalRow>()
-      if (row === null) return null
+
+      if (row === null) {
+        return null
+      }
+
       if (
         options.visibleSubjectContexts !== undefined &&
         !options.visibleSubjectContexts.includes(row.subject_context)
-      )
+      ) {
         return null
+      }
+
       if (
         options.visibleCompletionOperationKeys !== undefined &&
         !options.visibleCompletionOperationKeys.includes(row.completion_operation_key)
-      )
+      ) {
         return null
+      }
+
       return this.restoreProposal(row)
     } catch (cause) {
       return cause instanceof Error
@@ -229,8 +239,9 @@ export class SystemD1ProposalAdapter {
       !Number.isSafeInteger(number) ||
       number <= 0 ||
       (version !== undefined && (!Number.isSafeInteger(version) || version <= 0))
-    )
+    ) {
       return new Error("invalid System proposal number or version")
+    }
 
     try {
       const row = await toD1Statement(
@@ -270,32 +281,52 @@ export class SystemD1ProposalAdapter {
       ]
 
       if (options.visibleSubjectContexts !== undefined) {
-        if (options.visibleSubjectContexts.length === 0) return { proposals: [], total: 0 }
+        if (options.visibleSubjectContexts.length === 0) {
+          return { proposals: [], total: 0 }
+        }
+
         conditions.push(
           sql`workflow_case.subject_context IN (SELECT value FROM json_each(${JSON.stringify(options.visibleSubjectContexts)}))`,
         )
       }
+
       if (options.visibleCompletionOperationKeys !== undefined) {
         const keys = options.visibleCompletionOperationKeys
-        if (keys.length === 0) return { proposals: [], total: 0 }
+
+        if (keys.length === 0) {
+          return { proposals: [], total: 0 }
+        }
+
         const nonNull = keys.filter((key) => key !== null)
         const terms: SQL[] = []
-        if (keys.includes(null)) terms.push(sql`revision.completion_operation_key IS NULL`)
-        if (nonNull.length > 0)
+
+        if (keys.includes(null)) {
+          terms.push(sql`revision.completion_operation_key IS NULL`)
+        }
+
+        if (nonNull.length > 0) {
           terms.push(
             sql`revision.completion_operation_key IN (SELECT value FROM json_each(${JSON.stringify(nonNull)}))`,
           )
+        }
+
         conditions.push(sql`(${sql.join(terms, sql` OR `)})`)
       }
+
       if (input.creatorAccountIds !== null) {
-        if (input.creatorAccountIds.length === 0) return { proposals: [], total: 0 }
+        if (input.creatorAccountIds.length === 0) {
+          return { proposals: [], total: 0 }
+        }
+
         conditions.push(
           sql`proposal.created_by_account_id IN (SELECT value FROM json_each(${JSON.stringify(input.creatorAccountIds)}))`,
         )
       }
+
       if (input.actorAccountId !== null) {
         const actor = input.actorAccountId
         const at = input.at.getTime()
+
         conditions.push(sql`EXISTS (
           SELECT 1
           FROM system_decision_tasks AS inbox_task
@@ -339,30 +370,43 @@ export class SystemD1ProposalAdapter {
             )
         )`)
       }
+
       if (input.statuses !== null) {
-        if (input.statuses.length === 0) return { proposals: [], total: 0 }
+        if (input.statuses.length === 0) {
+          return { proposals: [], total: 0 }
+        }
+
         conditions.push(
           sql`workflow_case.status IN (SELECT value FROM json_each(${JSON.stringify(input.statuses)}))`,
         )
       }
+
       if (input.procedureKey !== null) {
         conditions.push(sql`proposal.procedure_key = ${input.procedureKey}`)
       }
+
       if (input.createdFrom !== null) {
         conditions.push(sql`proposal.created_at >= ${input.createdFrom.getTime()}`)
       }
+
       if (input.createdTo !== null) {
         conditions.push(sql`proposal.created_at <= ${input.createdTo.getTime()}`)
       }
-      if (!input.includeCancelled) conditions.push(sql`workflow_case.status <> 'cancelled'`)
+
+      if (!input.includeCancelled) {
+        conditions.push(sql`workflow_case.status <> 'cancelled'`)
+      }
 
       const where = sql.join(conditions, sql` AND `)
+
       const totalRow = await toD1Statement(
         this.c.env.DB,
         sql`SELECT count(*) AS total FROM (${proposalSelect} WHERE ${where})`,
       ).first<number>("total")
+
       // 並び順は二択の固定語だけを埋め込む。
       const direction = sql.raw(input.sort === "created_at_asc" ? "ASC" : "DESC")
+
       const rows = await toD1Statement(
         this.c.env.DB,
         sql`${proposalSelect}
@@ -370,10 +414,16 @@ export class SystemD1ProposalAdapter {
          ORDER BY proposal.created_at ${direction}, number.number ${direction}
          LIMIT ${input.limit} OFFSET ${input.offset}`,
       ).all<ProposalRow>()
+
       const proposals: SystemProposalView[] = []
+
       for (const row of rows.results) {
         const proposal = this.restoreProposal(row)
-        if (proposal instanceof Error) return proposal
+
+        if (proposal instanceof Error) {
+          return proposal
+        }
+
         proposals.push(proposal)
       }
 
@@ -395,13 +445,17 @@ export class SystemD1ProposalAdapter {
          WHERE case_id = ${caseId}
          ORDER BY decided_at, id`,
       ).all<AttestationRow>()
+
       const attestations: SystemAttestationView[] = []
+
       for (const row of rows.results) {
         const actorAccountId = zAccountId.safeParse(row.actor_account_id)
         const representedAccountId = zAccountId.safeParse(row.represented_account_id)
+
         if (!actorAccountId.success || !representedAccountId.success) {
           return new Error("system attestation contains an invalid AccountEntity ID")
         }
+
         attestations.push({
           id: row.id,
           taskKey: row.task_key,
@@ -475,13 +529,18 @@ export class SystemD1ProposalAdapter {
     | null
     | Error
   > {
-    if (input.candidateAccountIds.length === 0) return null
+    if (input.candidateAccountIds.length === 0) {
+      return null
+    }
+
     try {
       // 候補は最大 100 人なので、1 人 1 引数にすると D1 の 100 引数の上限を超える。
       // 候補を 1 つの JSON 引数で渡し、人数にかかわらず引数を 10〜11 個に保つ。
       const exactDelegation =
         input.delegationId === undefined ? sql`` : sql`AND delegation.id = ${input.delegationId}`
+
       const at = input.at.getTime()
+
       const row = await toD1Statement(
         this.c.env.DB,
         sql`SELECT delegation.id, delegation.delegator_account_id
@@ -527,8 +586,13 @@ export class SystemD1ProposalAdapter {
          ORDER BY delegation.starts_at DESC, delegation.id
          LIMIT 1`,
       ).first<{ id: string; delegator_account_id: string }>()
-      if (row === null) return null
+
+      if (row === null) {
+        return null
+      }
+
       const representedAccountId = zAccountId.safeParse(row.delegator_account_id)
+
       return representedAccountId.success
         ? { id: row.id, representedAccountId: representedAccountId.data }
         : new Error("delegation contains an invalid AccountEntity ID")
@@ -551,12 +615,19 @@ export class SystemD1ProposalAdapter {
            AND (eligible_from IS NULL OR eligible_from <= ${input.at.getTime()})
          ORDER BY candidate_account_id`,
       ).all<{ candidate_account_id: string }>()
+
       const accountIds: ReturnType<typeof zAccountId.parse>[] = []
+
       for (const row of rows.results) {
         const accountId = zAccountId.safeParse(row.candidate_account_id)
-        if (!accountId.success) return new Error("candidate contains an invalid AccountEntity ID")
+
+        if (!accountId.success) {
+          return new Error("candidate contains an invalid AccountEntity ID")
+        }
+
         accountIds.push(accountId.data)
       }
+
       return accountIds
     } catch (cause) {
       return cause instanceof Error
@@ -568,6 +639,7 @@ export class SystemD1ProposalAdapter {
   private restoreProposal(row: ProposalRow): SystemProposalView | Error {
     const createdByAccountId = zAccountId.safeParse(row.created_by_account_id)
     const digest = proposalDigestSchema.safeParse(row.digest)
+
     if (!createdByAccountId.success || !digest.success) {
       return new Error("system proposal contains invalid identity data")
     }

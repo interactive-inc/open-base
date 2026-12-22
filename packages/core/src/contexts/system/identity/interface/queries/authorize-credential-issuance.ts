@@ -16,6 +16,7 @@ export class AuthorizeCredentialIssuance {
 
   private query(input: SystemCredentialIssuanceAuthorityInput, abort: boolean) {
     const database = this.c.var.database
+
     return database
       .select({
         ok: sql<number>`CASE WHEN
@@ -58,8 +59,12 @@ export class AuthorizeCredentialIssuance {
   }
 
   async canIssue(input: SystemCredentialIssuanceAuthorityInput): Promise<boolean> {
-    if (!Number.isSafeInteger(input.now.getTime())) return false
+    if (!Number.isSafeInteger(input.now.getTime())) {
+      return false
+    }
+
     const result = await this.query(input, false).get()
+
     return result?.ok === 1
   }
 

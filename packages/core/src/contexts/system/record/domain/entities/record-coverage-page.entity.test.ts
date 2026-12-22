@@ -33,7 +33,9 @@ const firstInput = () => ({
 test("最初から連続するページだけを同じ停止世代へ結び、完了後の追加を拒否する", async () => {
   const input = firstInput()
   const first = await RecordCoveragePageEntity.create(input, null)
-  if (first instanceof Error) throw first
+  if (first instanceof Error) {
+    throw first
+  }
   const next = {
     ...input,
     id: crypto.randomUUID(),
@@ -45,7 +47,9 @@ test("最初から連続するページだけを同じ停止世代へ結び、�
   }
   const final = await RecordCoveragePageEntity.create(next, first)
   expect(final).toBeInstanceOf(RecordCoveragePageEntity)
-  if (final instanceof Error) throw final
+  if (final instanceof Error) {
+    throw final
+  }
   expect(
     await RecordCoveragePageEntity.create(
       {
@@ -91,9 +95,13 @@ test("ページ内の重複・異なる原記録・未進行の空ページを�
     expect(await RecordCoveragePageEntity.create({ ...input, records }, null)).toBeInstanceOf(Error)
   }
   const page = await RecordCoveragePageEntity.create(input, null)
-  if (page instanceof Error) throw page
+  if (page instanceof Error) {
+    throw page
+  }
   const replay = await RecordCoveragePageEntity.create(input, null)
-  if (replay instanceof Error) throw replay
+  if (replay instanceof Error) {
+    throw replay
+  }
   expect(replay.digest).toBe(page.digest)
   expect(
     await RecordCoveragePageEntity.restore(coveragePageFields(page), page.digest),
@@ -112,6 +120,8 @@ test("ページ内の重複・異なる原記録・未進行の空ページを�
   expect(Object.isFrozen(page.records)).toBe(true)
   input.records[0]!.source.contentDigest = "b".repeat(64)
   const changed = await RecordCoveragePageEntity.create(input, null)
-  if (changed instanceof Error) throw changed
+  if (changed instanceof Error) {
+    throw changed
+  }
   expect(changed.digest).not.toBe(page.digest)
 })

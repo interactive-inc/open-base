@@ -35,7 +35,9 @@ export const GET = factory.createHandlers(
         query.offset,
         query.cycle_id,
       )
-      if (inbox instanceof ApplicationError) throw toHttpException(inbox)
+      if (inbox instanceof ApplicationError) {
+        throw toHttpException(inbox)
+      }
       return c.json(inbox)
     }
     const reviewAccessAdapter = new ReviewAccessAdapter(c)
@@ -43,7 +45,9 @@ export const GET = factory.createHandlers(
       context,
       query.scope === "all" ? "review:read:all" : "review:read",
     )
-    if (access instanceof ApplicationError) throw toHttpException(access)
+    if (access instanceof ApplicationError) {
+      throw toHttpException(access)
+    }
     const repository = new ReviewSheetRepository(c)
     const data = await repository.list(
       context.actor.accountId,
@@ -52,9 +56,13 @@ export const GET = factory.createHandlers(
       query.limit,
       query.offset,
     )
-    if (data instanceof ApplicationError) throw toHttpException(data)
+    if (data instanceof ApplicationError) {
+      throw toHttpException(data)
+    }
     const changed = await repository.verify(access.guards)
-    if (changed) throw toHttpException(changed)
+    if (changed) {
+      throw toHttpException(changed)
+    }
     const result = {
       data,
       limit: query.limit,
@@ -81,7 +89,9 @@ export const POST = factory.createHandlers(
       session: context,
     })
     const result = await createReviewSheet.execute({ ...input, command })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result, 201)
   },
 )

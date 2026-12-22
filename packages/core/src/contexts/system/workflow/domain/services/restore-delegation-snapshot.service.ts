@@ -7,7 +7,11 @@ export type DelegationSnapshot = Readonly<
 export class RestoreDelegationSnapshotService {
   restore(...input: Parameters<typeof DelegationEntity.create>) {
     const record = DelegationEntity.create(...input)
-    if (record instanceof Error) return record
+
+    if (record instanceof Error) {
+      return record
+    }
+
     return Object.freeze({
       delegateAccountId: record.delegateAccountId,
       delegatorAccountId: record.delegatorAccountId,

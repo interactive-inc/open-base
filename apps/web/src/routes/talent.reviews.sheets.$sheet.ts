@@ -18,11 +18,17 @@ export const GET = factory.createHandlers(zValidator("param", sheetParams), asyn
     repository = new ReviewSheetRepository(c),
     { sheet: id } = c.req.valid("param")
   const sheet = await repository.find(id)
-  if (sheet instanceof ApplicationError) throw toHttpException(sheet)
-  if (sheet === null) throw new HTTPException(404, { message: "sheet_not_found" })
+  if (sheet instanceof ApplicationError) {
+    throw toHttpException(sheet)
+  }
+  if (sheet === null) {
+    throw new HTTPException(404, { message: "sheet_not_found" })
+  }
   const reviewAccessAdapter = new ReviewAccessAdapter(c)
   const access = await reviewAccessAdapter.read(context, sheet)
-  if (access instanceof ApplicationError) throw toHttpException(access)
+  if (access instanceof ApplicationError) {
+    throw toHttpException(access)
+  }
   let proposal = null
   if (!(sheet.approval === null)) {
     const openSystemProposals = new OpenSystemProposals(c)
@@ -36,9 +42,12 @@ export const GET = factory.createHandlers(zValidator("param", sheetParams), asyn
       (!(proposal instanceof Error) &&
         (proposal.proposalId !== sheet.approval.proposal_id ||
           proposal.caseId !== sheet.approval.case_id)))
-  )
+  ) {
     throw new HTTPException(503, { message: "approval_reference_invalid" })
-  if (proposal instanceof Error) throw new HTTPException(503, { message: "approval_unavailable" })
+  }
+  if (proposal instanceof Error) {
+    throw new HTTPException(503, { message: "approval_unavailable" })
+  }
   const target =
     proposal?.status === "pending"
       ? {
@@ -50,9 +59,13 @@ export const GET = factory.createHandlers(zValidator("param", sheetParams), asyn
       : null
   const summary =
     sheet.selfAssessments.length === 0 ? null : sheet.summarizeAssessments(sheet.selfAssessments)
-  if (summary instanceof ApplicationError) throw toHttpException(summary)
+  if (summary instanceof ApplicationError) {
+    throw toHttpException(summary)
+  }
   const changed = await repository.verify([...access.guards, repository.guard(id, sheet.revision)])
-  if (changed) throw toHttpException(changed)
+  if (changed) {
+    throw toHttpException(changed)
+  }
   const result = {
     id: sheet.id,
     cycle_id: sheet.cycleId,

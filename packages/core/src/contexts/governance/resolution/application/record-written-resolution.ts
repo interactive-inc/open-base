@@ -61,22 +61,35 @@ export class RecordWrittenResolution {
     const loaded = await this.deps.proposalsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
-    if (replay)
+
+    if (replay) {
       return sameJson(WrittenResolutionEntity.commandOf(replay.snapshot), omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
     const results = await Promise.all([
       latest ? this.deps.consentsRepository.readFor(props.id) : [],
       props.body === "board" ? this.deps.articlesRepository.readAll() : [],
     ])
+
     const consents = results[0]
     const articles = results[1]
     const references = resolutionReferencesService.writtenReferences(props)
     const officers = await this.deps.officerAdapter.freeze(references.officers, props.proposed_on)
-    if (officers instanceof ApplicationError) return officers
+
+    if (officers instanceof ApplicationError) {
+      return officers
+    }
+
     const prepared = await this.deps.freezeShareholders(references.shareholders, props.proposed_on)
-    if (prepared instanceof ApplicationError) return prepared
+
+    if (prepared instanceof ApplicationError) {
+      return prepared
+    }
+
     const effective = ResolutionArticlesEntity.selectEffective(articles, props.proposed_on)
+
     const proposal = WrittenResolutionEntity.change(latest, omitKeys(props, ["key"]), {
       today: this.deps.today,
       frozen: { officers, shareholders: prepared.shareholders },
@@ -88,7 +101,11 @@ export class RecordWrittenResolution {
         : null,
       consents,
     })
-    if (proposal instanceof ApplicationError) return proposal
+
+    if (proposal instanceof ApplicationError) {
+      return proposal
+    }
+
     return this.deps.proposalsRepository.save(proposal, props.key, prepared.statements)
   }
 }

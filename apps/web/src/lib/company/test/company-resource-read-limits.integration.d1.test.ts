@@ -49,7 +49,9 @@ async function fixture(type: "person" | "grade") {
       reason: "Register confirmed records",
       recordedAt: 1,
     })
-    if (command instanceof Error) throw command
+    if (command instanceof Error) {
+      throw command
+    }
     expect(await repository.write(command)).toMatchObject({ kind: "applied" })
   }
   const prepare = database.prepare.bind(database)
@@ -59,7 +61,9 @@ async function fixture(type: "person" | "grade") {
     const bind = statement.bind.bind(statement)
     statement.bind = (...values: unknown[]) => {
       bindCounts.push(values.length)
-      if (values.length > 100) throw new Error("D1 bind limit exceeded")
+      if (values.length > 100) {
+        throw new Error("D1 bind limit exceeded")
+      }
       return bind(...values)
     }
     return statement
@@ -79,7 +83,9 @@ async function fixture(type: "person" | "grade") {
     await next()
   })
   app.onError((error, c) => {
-    if (!(error instanceof CompanyHTTPException)) throw error
+    if (!(error instanceof CompanyHTTPException)) {
+      throw error
+    }
     return c.json({ code: error.code }, error.status)
   })
   app.get("/company/people", ...PEOPLE_GET).get("/company/definitions", ...DEFINITIONS_GET)
@@ -90,8 +96,12 @@ async function fixture(type: "person" | "grade") {
     revision?: string,
   ) => {
     const query = new URLSearchParams(ids.map((id): [string, string] => ["id", id]))
-    if (effectiveOn !== null) query.set("effective_on", effectiveOn)
-    if (revision !== undefined) query.set("organization_revision", revision)
+    if (effectiveOn !== null) {
+      query.set("effective_on", effectiveOn)
+    }
+    if (revision !== undefined) {
+      query.set("organization_revision", revision)
+    }
     return app.request(
       `/company/${type === "person" ? "people" : "definitions"}?${query.toString()}`,
       {

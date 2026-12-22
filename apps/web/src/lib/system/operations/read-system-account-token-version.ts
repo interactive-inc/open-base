@@ -13,7 +13,9 @@ export async function readSystemAccountTokenVersion(
   provider: "password" | "passkey" | "oidc",
 ): Promise<number | null | Error> {
   const accountId = zAccountId.safeParse(accountIdInput)
-  if (!accountId.success) return null
+  if (!accountId.success) {
+    return null
+  }
   try {
     // その方式の有効で失効していないIdentityを持つAccountだけがセッションを作れる。
     const version = await toD1Statement(

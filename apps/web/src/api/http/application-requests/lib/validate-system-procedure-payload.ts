@@ -23,7 +23,9 @@ export function validateAndNormalizeApplicationPayload(
 
   if (isJsonObject(schema) && "fields" in schema) {
     const fields = parseFormFields(schema.fields)
-    if (fields instanceof Error) return fields
+    if (fields instanceof Error) {
+      return fields
+    }
 
     return normalizeFormPayload(fields, payload)
   }
@@ -34,7 +36,9 @@ export function validateAndNormalizeApplicationPayload(
 function parseFormFields(
   value: unknown,
 ): ReadonlyArray<FormFieldDefinition> | InvalidApplicationPayloadError {
-  if (Array.isArray(value) === false) return invalid("template fields must be an array")
+  if (Array.isArray(value) === false) {
+    return invalid("template fields must be an array")
+  }
 
   const fields: Array<FormFieldDefinition> = []
   const ids = new Set<string>()
@@ -54,7 +58,9 @@ function parseFormFields(
       return invalid("template contains an invalid field definition")
     }
 
-    if (ids.has(candidate.id)) return invalid("template contains duplicate field ids")
+    if (ids.has(candidate.id)) {
+      return invalid("template contains duplicate field ids")
+    }
     ids.add(candidate.id)
 
     fields.push({
@@ -74,7 +80,9 @@ function normalizeFormPayload(
 ): JsonObject | InvalidApplicationPayloadError {
   const fieldIds = new Set(fields.map((field) => field.id))
   const unknownField = Object.keys(payload).find((key) => fieldIds.has(key) === false)
-  if (unknownField !== undefined) return invalid(`payload contains unknown field: ${unknownField}`)
+  if (unknownField !== undefined) {
+    return invalid(`payload contains unknown field: ${unknownField}`)
+  }
 
   const normalized: JsonObject = {}
 
@@ -83,7 +91,9 @@ function normalizeFormPayload(
     const value = payload[field.id]
 
     if (present === false || value === undefined || value === null || value === "") {
-      if (field.required) return invalid(`payload is missing required field: ${field.id}`)
+      if (field.required) {
+        return invalid(`payload is missing required field: ${field.id}`)
+      }
       continue
     }
 
@@ -129,7 +139,9 @@ function isJsonObject(value: unknown): value is JsonObject {
 }
 
 function isIsoDate(value: unknown): value is string {
-  if (typeof value !== "string" || /^\d{4}-\d{2}-\d{2}$/.test(value) === false) return false
+  if (typeof value !== "string" || /^\d{4}-\d{2}-\d{2}$/.test(value) === false) {
+    return false
+  }
 
   const [year, month, day] = value.split("-").map(Number)
   const date = new Date(Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 0))

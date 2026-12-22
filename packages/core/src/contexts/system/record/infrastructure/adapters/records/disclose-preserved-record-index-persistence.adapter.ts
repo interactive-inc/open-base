@@ -29,7 +29,11 @@ export class DisclosePreservedRecordIndexPersistenceAdapter {
 
   async findCandidates(options: OperationOptions, search: Search, after: string | null, at: Date) {
     const assertions = options.authorizationAssertions(at)
-    if (assertions instanceof Error) return assertions
+
+    if (assertions instanceof Error) {
+      return assertions
+    }
+
     return new SearchPreservedRecordsAdapter(this.c).findCandidates(
       {
         assertions,
@@ -51,12 +55,21 @@ export class DisclosePreservedRecordIndexPersistenceAdapter {
     }>,
   ) {
     const assertions = options.authorizationAssertions(input.at)
-    if (assertions instanceof Error) return assertions
-    if (assertions.length === 0) return new Error("record authorization is required")
+
+    if (assertions instanceof Error) {
+      return assertions
+    }
+
+    if (assertions.length === 0) {
+      return new Error("record authorization is required")
+    }
+
     const guards = [...assertions]
+
     const repository = new PreservedRecordDisclosurePolicyRepository(this.c).withAuthorization({
       assertions: [],
     })
+
     for (const policy of input.policies) {
       const policyGuards = repository.prepareDisclosureGuard(policy, {
         recordId: policy.recordId,
@@ -65,9 +78,14 @@ export class DisclosePreservedRecordIndexPersistenceAdapter {
         purpose: input.purpose,
         at: input.at,
       })
-      if (policyGuards instanceof Error) return policyGuards
+
+      if (policyGuards instanceof Error) {
+        return policyGuards
+      }
+
       guards.push(...policyGuards, this.preparePeriodGuard(policy, input))
     }
+
     return new OpenAuditWriter(this.c).append(input.audit, guards)
   }
 

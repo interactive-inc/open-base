@@ -80,7 +80,9 @@ test("退職は等級割当を閉じ、退職日の訂正でも過去を保ち�
     },
     "grade:retire",
   )
-  if (retired instanceof Error) throw retired
+  if (retired instanceof Error) {
+    throw retired
+  }
   expect(await f.read("2030-06-30")).toHaveLength(1)
   expect(await f.read("2030-07-01")).toEqual([])
   const corrected = await f.personnel(
@@ -97,7 +99,9 @@ test("退職は等級割当を閉じ、退職日の訂正でも過去を保ち�
     },
     "grade:correct",
   )
-  if (corrected instanceof Error) throw corrected
+  if (corrected instanceof Error) {
+    throw corrected
+  }
   expect(await f.read("2030-07-31")).toHaveLength(1)
   expect(await f.read("2030-08-01")).toEqual([])
   const rehired = await f.personnel(
@@ -109,7 +113,9 @@ test("退職は等級割当を閉じ、退職日の訂正でも過去を保ち�
     },
     "grade:rehire",
   )
-  if (rehired instanceof Error) throw rehired
+  if (rehired instanceof Error) {
+    throw rehired
+  }
   expect(await f.read("2030-09-01")).toEqual([])
 })
 
@@ -151,14 +157,18 @@ test("将来の等級定義の改名でも割当期間を保ち、終了と後�
     types: ["grade"],
     effectiveOn: CalendarDateValue.restore("2030-07-31"),
   })
-  if (!past.ok) throw past.cause
+  if (!past.ok) {
+    throw past.cause
+  }
   expect(past.resources[0]?.attributes).toEqual(f.grade.attributes)
   const current = await repository.findMany({
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     types: ["grade"],
     effectiveOn: CalendarDateValue.restore("2030-08-01"),
   })
-  if (!current.ok) throw current.cause
+  if (!current.ok) {
+    throw current.cause
+  }
   expect(current.resources[0]?.attributes).toEqual(changedGrade.attributes)
   const next = { ...f.appointment, id: "grade-assignment:next", effectiveFrom: "2030-09-01" }
   const ended = { ...f.appointment, revision: 2, effectiveTo: "2030-09-01" }
@@ -219,7 +229,9 @@ test("将来の昇格予約を退職後に残さず、退職訂正では確認�
     },
     "grade:future-retire",
   )
-  if (retired instanceof Error) throw retired
+  if (retired instanceof Error) {
+    throw retired
+  }
   expect(await f.companyRevision()).toBe(beforeRevision + 1)
   expect(await f.read("2030-09-01")).toEqual([])
   const corrected = await f.personnel(
@@ -236,7 +248,9 @@ test("将来の昇格予約を退職後に残さず、退職訂正では確認�
     },
     "grade:future-correct",
   )
-  if (corrected instanceof Error) throw corrected
+  if (corrected instanceof Error) {
+    throw corrected
+  }
   expect((await f.read("2030-08-31"))[0]?.attributes.gradeId).toBe(f.grade.id)
   expect((await f.read("2030-09-01"))[0]?.attributes.gradeId).toBe(grade.id)
   expect(await f.read("2030-11-01")).toEqual([])

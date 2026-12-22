@@ -70,36 +70,55 @@ export class RecordAffiliation {
     const loaded = await this.deps.affiliationsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
     const affiliation = AffiliationEntity.change(latest, omitKeys(props, ["key"]))
-    if (affiliation instanceof ApplicationError) return affiliation
+
+    if (affiliation instanceof ApplicationError) {
+      return affiliation
+    }
+
     const references: WriteEffect[] = []
+
     if (!latest) {
-      if (!(await this.deps.isKnownPerson(props.person_id)))
+      if (!(await this.deps.isKnownPerson(props.person_id))) {
         return new NotFoundError("person_not_found")
-      if (!(await this.deps.isKnownOrganization(props.organization_id)))
+      }
+
+      if (!(await this.deps.isKnownOrganization(props.organization_id))) {
         return new NotFoundError("organization_not_found")
+      }
+
       references.push(
         this.deps.requireKnownPerson(props.person_id),
         this.deps.requireKnownOrganization(props.organization_id),
       )
     }
+
     if (props.department_id !== null && props.status === "active") {
       const department = await this.deps.readDepartmentPeriods(
         props.organization_id,
         props.department_id,
       )
-      if (!department) return new NotFoundError("department_not_found")
+
+      if (!department) {
+        return new NotFoundError("department_not_found")
+      }
+
       if (
         !checkAffiliationPeriodsService.isWithinDepartment(
           omitKeys(props, ["key"]),
           department.periods,
         )
-      )
+      ) {
         return new ConflictError("affiliation_department_period_uncovered")
+      }
+
       references.push(
         this.deps.requireDepartmentRevision(
           props.organization_id,
@@ -108,13 +127,22 @@ export class RecordAffiliation {
         ),
       )
     }
+
     const affiliations = await this.deps.affiliationsRepository.readOfPerson(props.person_id)
-    if (affiliations instanceof ApplicationError) return affiliations
+
+    if (affiliations instanceof ApplicationError) {
+      return affiliations
+    }
+
     const failure = checkAffiliationPeriodsService.checkPersonAffiliations(
       omitKeys(props, ["key"]),
       affiliations,
     )
-    if (failure) return failure
+
+    if (failure) {
+      return failure
+    }
+
     return this.deps.affiliationsRepository.save(affiliation, props.key, references)
   }
 }

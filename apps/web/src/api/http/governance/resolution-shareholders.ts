@@ -26,8 +26,9 @@ export class ResolutionShareholders {
     const shareholders: FrozenShareholder[] = []
     const statements: D1PreparedStatement[] = []
     if (references.length > 0) {
-      if (disabled.includes("shareholder") || !actor.permissionKeys.has("shareholder:read"))
+      if (disabled.includes("shareholder") || !actor.permissionKeys.has("shareholder:read")) {
         throw new HTTPException(403, { message: "shareholder_reference_forbidden" })
+      }
       const reader = new ReadShareholderRevisionsOn(withRevisionAccess(this.c, this.actor))
       const revisions = await reader.execute({
         ids: references.map((holder) => holder.shareholder_id),
@@ -35,7 +36,9 @@ export class ResolutionShareholders {
       })
       for (const holder of references) {
         const revision = revisions.get(holder.shareholder_id)
-        if (revision === undefined) return new NotFoundError("shareholder_not_found")
+        if (revision === undefined) {
+          return new NotFoundError("shareholder_not_found")
+        }
         shareholders.push({ ...holder, shareholder_revision: revision })
       }
       const guard = new RequireShareholderRevisionsOn(this.c)

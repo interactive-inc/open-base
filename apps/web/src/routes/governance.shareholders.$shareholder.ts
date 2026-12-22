@@ -20,6 +20,8 @@ export const GET = factory.createHandlers(verifyBearer, zValidator("param", para
     id,
     personal: actor.permissionKeys.has("shareholder:personal:read"),
   })
-  if (!result) throw new HTTPException(404, { message: "shareholder_not_found" })
+  if (!result) {
+    throw new HTTPException(404, { message: "shareholder_not_found" })
+  }
   return c.json(result)
 })

@@ -88,23 +88,37 @@ export const PATCH = systemFactory.createHandlers(
       throw new SystemForbiddenError()
     }
     const accountId = zAccountId.safeParse(context.var.userId)
-    if (!accountId.success) throw new SystemDeliveryUnavailableError(accountId.error)
+    if (!accountId.success) {
+      throw new SystemDeliveryUnavailableError(accountId.error)
+    }
     if (input.action === "claim") {
       const systemPrincipalRepository = new SystemPrincipalRepository(context)
       const principal = await systemPrincipalRepository.find({
         accountId: accountId.data,
       })
-      if (principal instanceof Error) throw new SystemDeliveryUnavailableError(principal)
-      if (principal === null || principal.kind === "human") throw new SystemForbiddenError()
+      if (principal instanceof Error) {
+        throw new SystemDeliveryUnavailableError(principal)
+      }
+      if (principal === null || principal.kind === "human") {
+        throw new SystemForbiddenError()
+      }
     }
     const repository = new SystemDeliveryRepository(context)
     const current = await repository.find(input.kind, context.req.valid("param").deliveryId)
-    if (current instanceof Error) throw new SystemDeliveryUnavailableError(current)
-    if (current === null) throw new SystemDeliveryNotFoundError()
-    if (current.handlerKey !== null) throw new SystemForbiddenError()
+    if (current instanceof Error) {
+      throw new SystemDeliveryUnavailableError(current)
+    }
+    if (current === null) {
+      throw new SystemDeliveryNotFoundError()
+    }
+    if (current.handlerKey !== null) {
+      throw new SystemForbiddenError()
+    }
     const material = new SystemPrincipalSecretService()
     const rawLeaseToken = input.action === "claim" ? material.generateRawSecret() : null
-    if (rawLeaseToken instanceof Error) throw new SystemDeliveryUnavailableError(rawLeaseToken)
+    if (rawLeaseToken instanceof Error) {
+      throw new SystemDeliveryUnavailableError(rawLeaseToken)
+    }
     const rawToken =
       input.action === "claim"
         ? rawLeaseToken
@@ -112,7 +126,9 @@ export const PATCH = systemFactory.createHandlers(
           ? null
           : input.lease_token
     const leaseTokenHash = rawToken === null ? null : await material.hashRawSecret(rawToken)
-    if (leaseTokenHash instanceof Error) throw new SystemDeliveryUnavailableError(leaseTokenHash)
+    if (leaseTokenHash instanceof Error) {
+      throw new SystemDeliveryUnavailableError(leaseTokenHash)
+    }
 
     const next = transitionSystemDelivery({
       current,
@@ -121,7 +137,9 @@ export const PATCH = systemFactory.createHandlers(
       leaseTokenHash,
       now,
     })
-    if (next instanceof Error) throw new SystemDeliveryConflictError()
+    if (next instanceof Error) {
+      throw new SystemDeliveryConflictError()
+    }
     const before = StableSystemAuditJsonValue.create(systemDeliveryResponse(current))
     const after = StableSystemAuditJsonValue.create(systemDeliveryResponse(next))
     if (before === null || after === null || before instanceof Error || after instanceof Error) {
@@ -142,12 +160,18 @@ export const PATCH = systemFactory.createHandlers(
       metadataJson: null,
       occurredAt: now,
     })
-    if (event instanceof Error) throw new SystemDeliveryUnavailableError(event)
+    if (event instanceof Error) {
+      throw new SystemDeliveryUnavailableError(event)
+    }
     const auditRepository = new SystemAuditEventRepository(context)
     const auditStatements = auditRepository.prepareAppend(event)
     const update = await repository.update(current, next, auditStatements)
-    if (update instanceof Error) throw new SystemDeliveryUnavailableError(update)
-    if (update === "conflict") throw new SystemDeliveryConflictError()
+    if (update instanceof Error) {
+      throw new SystemDeliveryUnavailableError(update)
+    }
+    if (update === "conflict") {
+      throw new SystemDeliveryConflictError()
+    }
 
     return context.json(
       {

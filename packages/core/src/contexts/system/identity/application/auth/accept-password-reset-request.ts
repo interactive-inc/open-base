@@ -36,6 +36,7 @@ export class AcceptPasswordResetRequest {
     const rateLimitKey = LoginRateLimitKeyValue.login(props.clientIp, props.email).toString()
 
     const now = this.c.var.now().getTime()
+
     if (await this.deps.rateLimit.isLimited({ key: rateLimitKey, now })) {
       return false
     }

@@ -44,6 +44,7 @@ export class PlanPhaseRepository {
   async list(query: PlanPhaseQuery) {
     const current = alias(phases, "current")
     const first = alias(phases, "first")
+
     const conditions: Array<SQL | undefined> = [
       query.id === undefined ? undefined : eq(current.recordId, query.id),
       query.project_id === undefined
@@ -57,6 +58,7 @@ export class PlanPhaseRepository {
         : sql`instr(lower(json_extract(${current.snapshotJson}, '$.name')), lower(${query.search})) > 0`,
       query.history ? undefined : latest("current"),
     ]
+
     const statement = toD1Statement(
       this.c.env.DB,
       new QueryBuilder()
@@ -81,6 +83,7 @@ export class PlanPhaseRepository {
         .limit(query.limit)
         .offset(query.offset),
     )
+
     const result = (
       await this.c.env.DB.batch<{
         record_id: string
@@ -93,10 +96,15 @@ export class PlanPhaseRepository {
         baseline_ends_on: string
       }>([statement, ...this.c.var.revisions.access.guards])
     )[0]
-    if (!result) throw new Error("plan_phase_read_unavailable")
+
+    if (!result) {
+      throw new Error("plan_phase_read_unavailable")
+    }
+
     return result.results.map((row) => {
       const record = omitKeys(parse(row), ["expected_revision"])
       const baseline = { starts_on: row.baseline_starts_on, ends_on: row.baseline_ends_on }
+
       return {
         ...record,
         record_id: row.record_id,
@@ -117,8 +125,10 @@ export class PlanPhaseRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -137,7 +147,9 @@ export class PlanPhaseRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = result?.results[0]
+
     return row ? { revision: row.revision, snapshot: parse(row) } : null
   }
 
@@ -154,7 +166,9 @@ export class PlanPhaseRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const rows = result?.results ?? []
+
     return {
       phases: rows
         .slice(0, PlanPhaseChangeValue.MAX_PLAN_PHASES)
@@ -192,6 +206,7 @@ export class PlanPhaseRepository {
       depth: phase.depth,
       status: phase.status,
     }
+
     return this.c.var.revisions.save(storage, { command, key, references })
   }
 
@@ -205,8 +220,11 @@ export class PlanPhaseRepository {
       id: phase.snapshot.id,
       expected_revision: phase.revision,
     })
-    if (result instanceof ApplicationError && result.code === "catalog_record_referenced")
+
+    if (result instanceof ApplicationError && result.code === "catalog_record_referenced") {
       return new ConflictError("plan_phase_referenced", undefined, { cause: result })
+    }
+
     return result instanceof ApplicationError
       ? new ConflictError("reference_unavailable", undefined, { cause: result })
       : result

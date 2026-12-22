@@ -42,14 +42,18 @@ export class ActivityEntity {
 
   static change(previous: ActivityEntity | null, next: ActivityChangeValue) {
     if (previous === null) {
-      if (next.expectedRevision !== 0 || next.status !== "recorded") return null
+      if (next.expectedRevision !== 0 || next.status !== "recorded") {
+        return null
+      }
     } else if (
       previous.id !== next.id ||
       previous.expectedRevision + 1 !== next.expectedRevision ||
       previous.opportunityId !== next.opportunityId ||
       previous.status === "void"
-    )
+    ) {
       return null
+    }
+
     return new ActivityEntity(next)
   }
 }

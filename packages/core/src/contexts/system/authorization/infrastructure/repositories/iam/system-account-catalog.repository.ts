@@ -52,6 +52,7 @@ export class SystemAccountCatalogRepository {
          WHERE closed_at IS NULL
          ORDER BY id`,
       ).all<AccountRow>()
+
       const roleKeys = await toD1Statement(
         this.c.env.DB,
         sql`SELECT binding.account_id, role.key AS role_key
@@ -60,14 +61,19 @@ export class SystemAccountCatalogRepository {
          WHERE binding.revoked_at IS NULL
          ORDER BY binding.account_id, role.key`,
       ).all<RoleKeyRow>()
+
       if (!accounts.success || !roleKeys.success) {
         return new Error("failed to list System Accounts")
       }
 
       const views: Array<SystemAccountCatalogView> = []
+
       for (const row of accounts.results) {
         const view = this.toView(row, roleKeys.results)
-        if (view instanceof Error) return view
+
+        if (view instanceof Error) {
+          return view
+        }
 
         views.push(view)
       }
@@ -87,7 +93,10 @@ export class SystemAccountCatalogRepository {
          WHERE id = ${accountId} AND closed_at IS NULL
          LIMIT 1`,
       ).first<AccountRow>()
-      if (row === null) return null
+
+      if (row === null) {
+        return null
+      }
 
       const roleKeys = await toD1Statement(
         this.c.env.DB,
@@ -97,7 +106,10 @@ export class SystemAccountCatalogRepository {
          WHERE binding.account_id = ${accountId} AND binding.revoked_at IS NULL
          ORDER BY role.key`,
       ).all<RoleKeyRow>()
-      if (!roleKeys.success) return new Error("failed to read System AccountEntity roles")
+
+      if (!roleKeys.success) {
+        return new Error("failed to read System AccountEntity roles")
+      }
 
       return this.toView(row, roleKeys.results)
     } catch (caught) {
@@ -126,7 +138,9 @@ export class SystemAccountCatalogRepository {
         ),
         ...auditStatements,
       ]
+
       const executions = await this.c.env.DB.batch(statements)
+
       if (executions.length !== statements.length || executions.some((entry) => !entry.success)) {
         return new Error("System AccountEntity creation batch did not succeed")
       }
@@ -154,7 +168,10 @@ export class SystemAccountCatalogRepository {
     }>,
   ): Promise<SystemAccountStatusUpdate | Error> {
     const target = input.expected
-    if (input.actorAccountId === target.id && input.status !== "active") return "forbidden"
+
+    if (input.actorAccountId === target.id && input.status !== "active") {
+      return "forbidden"
+    }
 
     const changed = changeAccountAccessService.apply(
       {
@@ -167,8 +184,14 @@ export class SystemAccountCatalogRepository {
       input.status,
       input.now,
     )
-    if (changed instanceof Error) return changed
-    if (changed.tokenVersion === target.tokenVersion) return "unchanged"
+
+    if (changed instanceof Error) {
+      return changed
+    }
+
+    if (changed.tokenVersion === target.tokenVersion) {
+      return "unchanged"
+    }
 
     try {
       const statements = [
@@ -194,7 +217,9 @@ export class SystemAccountCatalogRepository {
         this.prepareLastRootGuard(),
         ...input.auditStatements,
       ]
+
       const executions = await this.c.env.DB.batch(statements)
+
       if (executions.length !== statements.length || executions.some((entry) => !entry.success)) {
         return new Error("System AccountEntity status batch did not succeed")
       }
@@ -204,9 +229,11 @@ export class SystemAccountCatalogRepository {
       if (caught instanceof Error && caught.message.includes("system_account_status_conflict")) {
         return "conflict"
       }
+
       if (caught instanceof Error && caught.message.includes("integer overflow")) {
         return "forbidden"
       }
+
       if (caught instanceof Error && caught.message.includes("malformed JSON")) {
         return "last_root"
       }
@@ -264,10 +291,15 @@ export class SystemAccountCatalogRepository {
     roleKeyRows: ReadonlyArray<RoleKeyRow>,
   ): SystemAccountCatalogView | Error {
     const accountId = zAccountId.safeParse(row.id)
-    if (!accountId.success) return new Error("System AccountEntity identifier is invalid")
+
+    if (!accountId.success) {
+      return new Error("System AccountEntity identifier is invalid")
+    }
+
     if (row.status !== "active" && row.status !== "suspended" && row.status !== "locked") {
       return new Error("System AccountEntity status is invalid")
     }
+
     if (
       typeof row.token_version !== "number" ||
       !Number.isSafeInteger(row.token_version) ||
@@ -275,6 +307,7 @@ export class SystemAccountCatalogRepository {
     ) {
       return new Error("System AccountEntity token version is invalid")
     }
+
     if (
       typeof row.created_at !== "number" ||
       typeof row.updated_at !== "number" ||

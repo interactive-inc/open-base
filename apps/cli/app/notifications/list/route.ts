@@ -17,14 +17,18 @@ export default factory.createHandlers(
   async (c) => {
     const query = c.req.valid("json")
 
-    if (query.help) return c.text(help)
+    if (query.help) {
+      return c.text(help)
+    }
 
     const client = await createClient()
 
     const response = await client.system.notifications.$get({
       query: { read: query.unread ? "false" : undefined },
     })
-    if (response.status !== 200) throw new UsageError("通知一覧の取得に失敗しました")
+    if (response.status !== 200) {
+      throw new UsageError("通知一覧の取得に失敗しました")
+    }
 
     const rows = await response.json()
 

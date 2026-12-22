@@ -32,7 +32,9 @@ function sessionProps(overrides: Readonly<Record<string, unknown>> = {}) {
 function requireSession(input: unknown): SessionEntity {
   const session = SessionEntity.create(input)
   expect(session).toBeInstanceOf(SessionEntity)
-  if (session instanceof Error) throw session
+  if (session instanceof Error) {
+    throw session
+  }
   return session
 }
 
@@ -82,7 +84,9 @@ describe("SessionEntity", () => {
     const session = requireSession(sessionProps())
     const rotated = session.rotate(ROTATED_AT)
     expect(rotated).toBeInstanceOf(SessionEntity)
-    if (rotated instanceof Error) throw rotated
+    if (rotated instanceof Error) {
+      throw rotated
+    }
 
     expect(rotated.getUseRejection(new Date(ROTATED_AT.getTime() - 1))).toBeNull()
     expect(rotated.getUseRejection(ROTATED_AT)).toBe("rotated")
@@ -96,7 +100,9 @@ describe("SessionEntity", () => {
     const revokedAt = new Date(EXPIRES_AT.getTime() + 1)
     const revoked = rotated.revoke(revokedAt)
     expect(revoked).toBeInstanceOf(SessionEntity)
-    if (revoked instanceof Error) throw revoked
+    if (revoked instanceof Error) {
+      throw revoked
+    }
 
     expect(revoked.getUseRejection(revokedAt)).toBe("revoked")
     expect(revoked.revoke(new Date(revokedAt.getTime() + 1))).toBe(revoked)
@@ -154,7 +160,9 @@ describe("SessionRotationValue", () => {
     )
     const rotation = SessionRotationValue.create(current, successor, ROTATED_AT)
     expect(rotation).toBeInstanceOf(SessionRotationValue)
-    if (rotation instanceof Error) throw rotation
+    if (rotation instanceof Error) {
+      throw rotation
+    }
 
     expect(rotation.previous.getUseRejection(ROTATED_AT)).toBe("rotated")
     expect(rotation.successor.getUseRejection(ROTATED_AT)).toBeNull()

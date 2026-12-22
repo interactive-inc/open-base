@@ -59,6 +59,7 @@ export class SystemOperationControlRepository {
           ),
         ])
       )[0]
+
       return result?.success ? null : new Error("operation control was not recorded")
     } catch (cause) {
       return cause instanceof Error ? cause : new Error("operation control was not recorded")

@@ -82,21 +82,29 @@ export class FixedAssetRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
-    if (!result) throw new Error("fixed_asset_read_unavailable")
+
+    if (!result) {
+      throw new Error("fixed_asset_read_unavailable")
+    }
+
     return result.results
   }
 
   /** 検索語は名前と種類に一致させる。申請の版には、承認に回す本文を付ける。 */
   async list(query: FixedAssetQuery) {
     const conditions: SQL[] = []
+
     const field = (path: string, value: string | undefined) => {
-      if (value !== undefined)
+      if (value !== undefined) {
         conditions.push(sql`json_extract(current.snapshot_json, ${path}) = ${value}`)
+      }
     }
+
     field("$.status", query.status)
     field("$.method", query.method)
     field("$.organization_unit_id", query.organization_unit_id)
     field("$.location.municipality", query.municipality)
+
     const rows = await this.c.var.revisions.read<FixedAssetSnapshot>(
       {
         ...storage,
@@ -106,8 +114,10 @@ export class FixedAssetRepository {
       },
       query,
     )
+
     return rows.map((row) => {
       const revision = row.revision
+
       const snapshot = omitKeys(row, [
         "record_id",
         "revision",
@@ -115,10 +125,12 @@ export class FixedAssetRepository {
         "recorded_at",
         "request_id",
       ])
+
       const parsed = fixedAssetSnapshotSchema.parse({
         ...snapshot,
         expected_revision: revision - 1,
       })
+
       return { ...row, approval_payload: FixedAssetEntity.approvalPayloadOf(parsed) }
     })
   }
@@ -129,8 +141,10 @@ export class FixedAssetRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -146,6 +160,7 @@ export class FixedAssetRepository {
         FROM ${depreciations} d WHERE d.fixed_asset_record_id = ${id}
         ORDER BY d.to_month DESC LIMIT 1`,
     )
+
     return rows[0] ? stateOf(stateRow.parse(rows[0])) : null
   }
 
@@ -162,12 +177,18 @@ export class FixedAssetRepository {
       ),
       ...this.c.var.revisions.access.guards,
     ])
+
     const head = batch2[0]
     const records = batch2[1]
     const row = head?.results[0]
-    if (!row) return null
+
+    if (!row) {
+      return null
+    }
+
     const parsed = z.object({ revision: z.number().int(), snapshot_json: z.string() }).parse(row)
     const items = (records?.results ?? []).map((item) => recordRow.parse(item))
+
     return {
       revision: parsed.revision,
       snapshot: parse(parsed),
@@ -204,6 +225,7 @@ export class FixedAssetRepository {
           )
         ORDER BY a.record_id LIMIT ${limit}`,
     )
+
     return rows.map((value) => {
       const row = z
         .object({
@@ -213,6 +235,7 @@ export class FixedAssetRepository {
         })
         .passthrough()
         .parse(value)
+
       return {
         snapshot: parse(row),
         revision: row.revision,
@@ -227,6 +250,7 @@ export class FixedAssetRepository {
       sql`SELECT coalesce(sum(amount_yen), 0) AS total FROM ${depreciations}
         WHERE fiscal_starts_on = ${year.starts_on} AND method = 'immediate_sme'`,
     )
+
     return z
       .number()
       .int()
@@ -255,6 +279,7 @@ export class FixedAssetRepository {
         json_extract(a.snapshot_json, '$.status') = 'in_service'
         OR json_extract(a.snapshot_json, '$.disposal.on') >= ${date}
       )`
+
     const batch2 = await this.c.env.DB.batch<Record<string, unknown>>([
       toD1Statement(
         this.c.env.DB,
@@ -270,18 +295,22 @@ export class FixedAssetRepository {
       ),
       ...this.c.var.revisions.access.guards,
     ])
+
     const listed = batch2[0]
     const counted = batch2[1]
     const row = z.object({ revision: z.number().int(), snapshot_json: z.string() })
     const count = z.object({ method: z.enum(["lump_sum", "immediate"]), count: z.number().int() })
+
     return {
       assets: (listed?.results ?? []).map((value) => {
         const parsed = row.parse(value)
+
         return { revision: parsed.revision, snapshot: parse(parsed) }
       }),
       excluded: Object.fromEntries(
         (counted?.results ?? []).map((value) => {
           const parsed = count.parse(value)
+
           return [parsed.method, parsed.count]
         }),
       ) as Partial<Record<"lump_sum" | "immediate", number>>,

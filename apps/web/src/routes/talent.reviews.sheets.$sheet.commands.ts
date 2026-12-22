@@ -20,7 +20,9 @@ export const POST = factory.createHandlers(
     const input = c.req.valid("json"),
       { sheet: id } = c.req.valid("param")
     // 判断だけは、人がブラウザーでサインインした画面からの要求に限る。
-    if (input.operation === "decide") requireBrowserDecision(c, "review_sheet", id)
+    if (input.operation === "decide") {
+      requireBrowserDecision(c, "review_sheet", id)
+    }
     const context = reviewContext(c),
       command = await reviewCommand(c, input.operation, input, id)
     const reviewSheetRepository = new ReviewSheetRepository(c)
@@ -33,7 +35,9 @@ export const POST = factory.createHandlers(
       session: context,
     })
     const result = await changeReviewSheet.execute({ id, ...input, command })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

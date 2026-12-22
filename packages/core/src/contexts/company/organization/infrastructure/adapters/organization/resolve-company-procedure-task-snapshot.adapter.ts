@@ -15,8 +15,12 @@ import { UnresolvableWorkflowStepError } from "@open-base/core/company/organizat
 import type { EmployeeId } from "@open-base/core/company/kernel/lib/workforce-id"
 
 function requiredApprovalsForStep(step: ApplicationWorkflowStep, candidateCount: number): number {
-  if (step.approval_mode === "all") return candidateCount
-  if (step.approval_mode === "minimum") return step.minimum_approvals ?? 1
+  if (step.approval_mode === "all") {
+    return candidateCount
+  }
+  if (step.approval_mode === "minimum") {
+    return step.minimum_approvals ?? 1
+  }
   return 1
 }
 
@@ -72,9 +76,11 @@ export class ResolveCompanyProcedureTaskSnapshotAdapter {
       input.activatedAt,
       input.step.due_days,
     )
+
     const resolvedAt = input.resolvedAt ?? input.activatedAt
     const escalationOffset = input.step.approvers.length
     const includesEscalation = stepDueAt !== null && input.step.escalation_approvers.length > 0
+
     const matches = await new ResolveCompanyProcedureApproverMatchesAdapter(
       this.c,
     ).resolveWorkflowApproverMatches({
@@ -86,10 +92,14 @@ export class ResolveCompanyProcedureTaskSnapshotAdapter {
       targetDepartmentCode: input.targetDepartmentCode,
     })
 
-    if (matches instanceof Error) return matches
+    if (matches instanceof Error) {
+      return matches
+    }
+
     const primaryMatches = matches.filter(
       (match) => match.provenance.selector_index < escalationOffset,
     )
+
     const escalationMatches = matches
       .filter((match) => match.provenance.selector_index >= escalationOffset)
       .map((match) => ({
@@ -108,9 +118,11 @@ export class ResolveCompanyProcedureTaskSnapshotAdapter {
         resolvedAt,
       }).filter((candidate) => input.excludedEmployeeIds?.has(candidate.employeeId) !== true),
     )
+
     const primaryEmployeeIds = [
       ...new Set(primaryCandidates.map((candidate) => candidate.employeeId)),
     ]
+
     const requiredApprovals = requiredApprovalsForStep(input.step, primaryEmployeeIds.length)
 
     if (primaryEmployeeIds.length === 0 || requiredApprovals > primaryEmployeeIds.length) {

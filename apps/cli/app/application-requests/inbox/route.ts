@@ -8,7 +8,9 @@ export const help = `base application-requests inbox — 承認待ち一覧`
 const json = () => zValidator("json", z.object({ help: z.string().optional() }).passthrough())
 
 export default factory.createHandlers(json(), async (c) => {
-  if (c.req.valid("json").help) return c.text(help)
+  if (c.req.valid("json").help) {
+    return c.text(help)
+  }
 
   const client = await createClient()
 

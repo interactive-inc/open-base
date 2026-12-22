@@ -55,13 +55,17 @@ export class CompanyPersonnelEventEntity {
 
   static create(input: unknown): CompanyPersonnelEventEntity | CompanyValidationError {
     const parsed = schema.safeParse(input)
-    if (!parsed.success)
+
+    if (!parsed.success) {
       return new CompanyValidationError(
         "人事発令の形式が不正です",
         "personnel_action_invalid_transition",
         { cause: parsed.error },
       )
+    }
+
     const value = parsed.data
+
     if (
       value.kind !== value.summary.kind ||
       value.eventOn !== value.summary.eventOn ||
@@ -73,29 +77,44 @@ export class CompanyPersonnelEventEntity {
         "personnel_action_invalid_transition",
       )
     }
+
     Object.freeze(value.summary)
+
     return new CompanyPersonnelEventEntity(value)
   }
 
   employmentEffect(): CompanyEmploymentEffect | null | CompanyValidationError {
     const summary = this.summary
     const kind = summary.kind === "corrected" ? summary.replacementKind : summary.kind
-    if (kind !== "hire" && kind !== "rehire" && kind !== "retired") return null
+
+    if (kind !== "hire" && kind !== "rehire" && kind !== "retired") {
+      return null
+    }
+
     const eventOn = summary.kind === "corrected" ? summary.replacementEventOn : summary.eventOn
-    if (eventOn === undefined)
+
+    if (eventOn === undefined) {
       return new CompanyValidationError(
         "訂正後の発効日が記録されていません",
         "personnel_action_invalid_transition",
       )
-    if (kind !== "retired") return { kind, eventOn, effectiveOn: eventOn }
+    }
+
+    if (kind !== "retired") {
+      return { kind, eventOn, effectiveOn: eventOn }
+    }
+
     const eventDate = CalendarDateValue.create(eventOn)
     const effectiveOn = eventDate instanceof Error ? eventDate : eventDate.next()
-    if (effectiveOn instanceof Error)
+
+    if (effectiveOn instanceof Error) {
       return new CompanyValidationError(
         "退職日の翌日を解決できません",
         "personnel_action_invalid_transition",
         { cause: effectiveOn },
       )
+    }
+
     return { kind, eventOn, effectiveOn }
   }
 }

@@ -29,6 +29,7 @@ export class DrivingManagerChangeValue {
 
   constructor(props: Props) {
     const value = DrivingManagerChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.role = value.role

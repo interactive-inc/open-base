@@ -76,26 +76,51 @@ export class RecordRetirementVerificationPlanEntity {
 
   static async create(input: unknown): Promise<RecordRetirementVerificationPlanEntity | Error> {
     const parsed = planSchema.safeParse(input)
-    if (!parsed.success) return parsed.error
+
+    if (!parsed.success) {
+      return parsed.error
+    }
+
     const snapshot = parsed.data
     const kinds = snapshot.capability.recordKinds
-    if (new Set(kinds).size !== kinds.length || snapshot.coverage.length !== kinds.length)
+
+    if (new Set(kinds).size !== kinds.length || snapshot.coverage.length !== kinds.length) {
       return new Error("retirement plan kind coverage differs")
-    if (snapshot.coverage.some((coverage, index) => coverage.recordKind !== kinds[index]))
+    }
+
+    if (snapshot.coverage.some((coverage, index) => coverage.recordKind !== kinds[index])) {
       return new Error("retirement plan kind order differs")
-    if (new Set(snapshot.coverage.map((coverage) => coverage.terminalPageId)).size !== kinds.length)
+    }
+
+    if (
+      new Set(snapshot.coverage.map((coverage) => coverage.terminalPageId)).size !== kinds.length
+    ) {
       return new Error("retirement plan terminal page duplicated")
+    }
+
     const totalPages = snapshot.coverage.reduce((total, coverage) => total + coverage.pageCount, 0)
+
     const totalRecords = snapshot.coverage.reduce(
       (total, coverage) => total + coverage.recordCount,
       0,
     )
-    if (!Number.isSafeInteger(totalPages) || !Number.isSafeInteger(totalRecords))
+
+    if (!Number.isSafeInteger(totalPages) || !Number.isSafeInteger(totalRecords)) {
       return new Error("retirement plan count overflow")
+    }
+
     const canonical = CanonicalSystemJsonValue.create(snapshot)
-    if (canonical instanceof Error) return canonical
+
+    if (canonical instanceof Error) {
+      return canonical
+    }
+
     const digest = await ProposalDigestValue.create(canonical)
-    if (digest instanceof Error) return digest
+
+    if (digest instanceof Error) {
+      return digest
+    }
+
     return new RecordRetirementVerificationPlanEntity({
       ...snapshot,
       digest: digest.toString(),
@@ -105,7 +130,11 @@ export class RecordRetirementVerificationPlanEntity {
 
   static async restore(input: unknown, expectedDigest: string) {
     const plan = await this.create(input)
-    if (plan instanceof Error) return plan
+
+    if (plan instanceof Error) {
+      return plan
+    }
+
     return plan.digest === expectedDigest ? plan : new Error("retirement plan digest differs")
   }
 
@@ -131,11 +160,14 @@ export class RecordRetirementVerificationPlanEntity {
   }
 
   target(ordinal: number) {
-    if (!Number.isSafeInteger(ordinal) || ordinal < 1 || ordinal > this.totalPages)
+    if (!Number.isSafeInteger(ordinal) || ordinal < 1 || ordinal > this.totalPages) {
       return new Error("retirement verification position is outside the plan")
+    }
+
     let precedingPages = 0
+
     for (const coverage of this.coverage) {
-      if (ordinal <= precedingPages + coverage.pageCount)
+      if (ordinal <= precedingPages + coverage.pageCount) {
         return Object.freeze({
           planId: this.id,
           planDigest: this.digest,
@@ -148,8 +180,11 @@ export class RecordRetirementVerificationPlanEntity {
           sequence: ordinal - precedingPages,
           terminalDigest: coverage.terminalDigest,
         })
+      }
+
       precedingPages += coverage.pageCount
     }
+
     return new Error("retirement verification position is missing")
   }
 }

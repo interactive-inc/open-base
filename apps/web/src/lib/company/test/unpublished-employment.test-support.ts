@@ -35,9 +35,13 @@ export async function prepareUnpublishedEmployment(
     actorAccountId: props.actorAccountId,
     reason: props.reason,
   })
-  if (summary instanceof Error) throw summary
+  if (summary instanceof Error) {
+    throw summary
+  }
   const fingerprint = await ProposalDigestValue.create(summary)
-  if (fingerprint instanceof Error) throw fingerprint
+  if (fingerprint instanceof Error) {
+    throw fingerprint
+  }
   const actionId = companyId.generateCompanyId("initial-employment", fingerprint.toString())
   const recordedAt = Math.floor(props.occurredAt.getTime() / 1000)
 

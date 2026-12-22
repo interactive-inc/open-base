@@ -22,17 +22,21 @@ export function readSignedInSession(
   state: BetterAuthState | null,
   selectedMethod?: SignInMethod | null,
 ): SystemSignedInSession | null {
-  if (state === null) return null
+  if (state === null) {
+    return null
+  }
   const session = state.session
   const method = session.authenticationMethod
   if (
     selectedMethod === null ||
     (selectedMethod !== undefined && method !== "device" && method !== selectedMethod)
-  )
+  ) {
     return null
+  }
   const tokenVersion = session.accountTokenVersion
-  if (method !== "password" && method !== "passkey" && method !== "oidc" && method !== "device")
+  if (method !== "password" && method !== "passkey" && method !== "oidc" && method !== "device") {
     return null
+  }
   if (typeof tokenVersion !== "number" || !Number.isSafeInteger(tokenVersion) || tokenVersion < 0) {
     return null
   }

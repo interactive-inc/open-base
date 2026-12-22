@@ -246,11 +246,12 @@ test("見通しは商談の金額に確度を掛けた見込みと、期間に�
     ...extra,
   })
   const advance = async (deal: Json, stages: string[]) => {
-    for (const [index, stage] of stages.entries())
+    for (const [index, stage] of stages.entries()) {
       expect(
         (await call("commerce/opportunities", { ...deal, stage, expected_revision: index + 1 }))
           .status,
       ).toBe(200)
+    }
   }
   const lead = opportunity({ amount_yen: 1001 })
   const qualified = opportunity({ amount_yen: 250000 })
@@ -259,8 +260,9 @@ test("見通しは商談の金額に確度を掛けた見込みと、期間に�
   const outside = opportunity({ expected_close_on: shift(period.ends_on, 1) })
   const lost = opportunity({})
   const won = opportunity({ amount_yen: 190 })
-  for (const deal of [lead, qualified, negotiating, unpriced, outside, lost, won])
+  for (const deal of [lead, qualified, negotiating, unpriced, outside, lost, won]) {
     expect((await call("commerce/opportunities", deal)).status).toBe(200)
+  }
   await advance(qualified, ["qualified"])
   await advance(negotiating, ["qualified", "negotiating"])
   await advance(lost, ["qualified"])
@@ -522,10 +524,11 @@ test("目標、確度、見込みの写しは理由を省いて書けて、閲�
 
 test("目標を消す権限が無ければ断る", async () => {
   const { call, member } = await setup(["target:read"])
-  for (const path of [targets, probabilities, snapshots])
+  for (const path of [targets, probabilities, snapshots]) {
     expect(
       (await deleteRecord(call, `${path}/${crypto.randomUUID()}`, 1, member as never)).status,
     ).toBe(403)
+  }
 })
 
 test("商談と受注の公開操作の文は、読んだ後に版が足されたらバッチを取り消す", async () => {

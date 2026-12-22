@@ -34,11 +34,16 @@ function fakeRevisions(result?: CompanyResourceWriteResult) {
   const receipts = new Map<string, number>()
   let revision = 4
   const append = async (change: CompanyChangeValue): Promise<CompanyResourceWriteResult> => {
-    if (result !== undefined) return result
+    if (result !== undefined) {
+      return result
+    }
     const replayed = receipts.get(change.commandId)
-    if (replayed !== undefined)
+    if (replayed !== undefined) {
       return { kind: "applied", organizationRevision: replayed, replayed: true }
-    if (change.expectedRevision !== revision) return { kind: "conflict", actualRevision: revision }
+    }
+    if (change.expectedRevision !== revision) {
+      return { kind: "conflict", actualRevision: revision }
+    }
     saved.push(change)
     revision += 1
     receipts.set(change.commandId, revision)

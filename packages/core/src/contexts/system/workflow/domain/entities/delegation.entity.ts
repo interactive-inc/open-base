@@ -54,10 +54,14 @@ export class DelegationEntity {
   static create(input: unknown): DelegationEntity | InvalidSystemWorkflowError {
     const parsed = propsSchema.safeParse(input)
 
-    if (!parsed.success) return new InvalidSystemWorkflowError("invalid_shape", parsed.error)
+    if (!parsed.success) {
+      return new InvalidSystemWorkflowError("invalid_shape", parsed.error)
+    }
+
     if (parsed.data.delegatorAccountId === parsed.data.delegateAccountId) {
       return new InvalidSystemWorkflowError("delegation_to_self")
     }
+
     if (
       parsed.data.endsAt.getTime() <= parsed.data.startsAt.getTime() ||
       parsed.data.createdAt.getTime() > parsed.data.startsAt.getTime() ||
@@ -78,16 +82,28 @@ export class DelegationEntity {
   isActiveAt(at: Date, scope: SystemCaseReference): boolean {
     const atEpochMilliseconds = at.getTime()
 
-    if (!Number.isFinite(atEpochMilliseconds)) return false
-    if (atEpochMilliseconds < this.#startsAtEpochMilliseconds) return false
-    if (atEpochMilliseconds >= this.#endsAtEpochMilliseconds) return false
+    if (!Number.isFinite(atEpochMilliseconds)) {
+      return false
+    }
+
+    if (atEpochMilliseconds < this.#startsAtEpochMilliseconds) {
+      return false
+    }
+
+    if (atEpochMilliseconds >= this.#endsAtEpochMilliseconds) {
+      return false
+    }
+
     if (
       this.#revokedAtEpochMilliseconds !== null &&
       atEpochMilliseconds >= this.#revokedAtEpochMilliseconds
     ) {
       return false
     }
-    if (this.scope === null) return true
+
+    if (this.scope === null) {
+      return true
+    }
 
     return (
       this.scope.context === scope.context &&

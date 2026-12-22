@@ -41,16 +41,25 @@ export class RecordRoutineDefinition {
   }
   async execute(props: Props) {
     const guard = await this.deps.authority.execute({ accountIds: [], employeeCodes: [] })
-    if (guard instanceof Error)
+
+    if (guard instanceof Error) {
       return new UnavailableError("routine_directory_unavailable", undefined, { cause: guard })
+    }
+
     const owner = await this.deps.employees.findById(
       restoreOpaqueWorkforceId("employee", props.owner_employee_id),
     )
-    if (owner instanceof Error)
+
+    if (owner instanceof Error) {
       return new UnavailableError("routine_directory_unavailable", undefined, { cause: owner })
-    if (props.status === "active" && owner?.employment?.status !== "ACTIVE")
+    }
+
+    if (props.status === "active" && owner?.employment?.status !== "ACTIVE") {
       return new UnprocessableError("active_owner_required")
+    }
+
     const access = { ...props.access, guards: [...props.access.guards, guard] }
+
     return this.deps.workExecutionRepository.saveDefinition(access, omitKeys(props, ["access"]))
   }
 }

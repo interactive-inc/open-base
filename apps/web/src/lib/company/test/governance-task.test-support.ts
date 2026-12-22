@@ -15,7 +15,9 @@ import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/
 export async function createGovernanceTaskTestContext(databaseOverride?: D1Database) {
   const imported = await createExternalIdentityImportTestContext("oidc", databaseOverride)
   const source = imported.input.identities[0]
-  if (source === undefined) throw new Error("identity fixture is missing")
+  if (source === undefined) {
+    throw new Error("identity fixture is missing")
+  }
   const applied = await imported.application.execute({
     ...imported.input,
     identities: [0, 1, 2, 3].map((index) => ({
@@ -25,7 +27,9 @@ export async function createGovernanceTaskTestContext(databaseOverride?: D1Datab
       name: `Member ${index}`,
     })),
   })
-  if (applied.kind !== "applied") throw new Error(`identity setup failed: ${applied.kind}`)
+  if (applied.kind !== "applied") {
+    throw new Error(`identity setup failed: ${applied.kind}`)
+  }
   const database = imported.database
   const people = (
     await database
@@ -37,12 +41,16 @@ export async function createGovernanceTaskTestContext(databaseOverride?: D1Datab
     accountId: zAccountId.parse(row.account_id),
   }))
   const creator = people[0]
-  if (creator === undefined) throw new Error("creator fixture is missing")
+  if (creator === undefined) {
+    throw new Error("creator fixture is missing")
+  }
   const date = new ResolveCompanyBusinessDateService().resolve({
     now: imported.clock.at.toISOString(),
     timeZone: "Asia/Tokyo",
   })
-  if (date instanceof Error) throw date
+  if (date instanceof Error) {
+    throw date
+  }
   const base = {
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     revision: 1,
@@ -116,7 +124,9 @@ export async function createGovernanceTaskTestContext(databaseOverride?: D1Datab
         `SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
       )
       .first<number>("revision")
-    if (revision === null) throw new Error("organization is missing")
+    if (revision === null) {
+      throw new Error("organization is missing")
+    }
     const change = CompanyChangeValue.create({
       commandId: crypto.randomUUID(),
       expectedRevision: revision,
@@ -125,17 +135,22 @@ export async function createGovernanceTaskTestContext(databaseOverride?: D1Datab
       recordedAt: imported.clock.at.getTime(),
       resources: changes,
     })
-    if (change instanceof Error) throw change
+    if (change instanceof Error) {
+      throw change
+    }
     const saved = await new RevisionFixture({ database }).write(change)
-    if (saved.kind !== "applied")
+    if (saved.kind !== "applied") {
       throw new Error(`governance setup failed: ${saved.kind}`, { cause: saved })
+    }
   }
   await write(resources)
   const accountLinks = await new RevisionFixture({ database }).findMany({
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     types: ["account-employee-link"],
   })
-  if (!accountLinks.ok) throw accountLinks.cause
+  if (!accountLinks.ok) {
+    throw accountLinks.cause
+  }
   resources.push(...accountLinks.resources)
   const step: ApplicationWorkflowStep = {
     key: "governance-review",

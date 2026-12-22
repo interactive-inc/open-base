@@ -13,10 +13,14 @@ export function observeTools(
 ) {
   return new Proxy(server, {
     get(target, key) {
-      if (key !== "registerTool" && key !== "tool") return Reflect.get(target, key, target)
+      if (key !== "registerTool" && key !== "tool") {
+        return Reflect.get(target, key, target)
+      }
       return (tool: string, ...params: unknown[]) => {
         const handler = params.pop()
-        if (typeof handler !== "function") throw new Error("Invalid tool registration")
+        if (typeof handler !== "function") {
+          throw new Error("Invalid tool registration")
+        }
         const wrapped = (...args: unknown[]) => {
           const id = crypto.randomUUID()
           return invocation.run({ id, tool }, () =>

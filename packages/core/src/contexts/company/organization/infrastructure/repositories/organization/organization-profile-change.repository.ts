@@ -41,27 +41,47 @@ export class OrganizationProfileChangeRepository {
       observedOn: null,
       recordedAt: null,
     })
-    if (canonical instanceof Error) return this.unavailable(canonical)
+
+    if (canonical instanceof Error) {
+      return this.unavailable(canonical)
+    }
+
     const fingerprint = await lifecycleSha256(canonical.toString())
+
     try {
       const previous = await this.replay(command, fingerprint)
-      if (previous !== null) return previous
+
+      if (previous !== null) {
+        return previous
+      }
+
       const written = await this.persist(command, fingerprint, canonical.toString()).catch(
         (cause: unknown) => this.unavailable(cause),
       )
-      if (!(written instanceof Error)) return written
+
+      if (!(written instanceof Error)) {
+        return written
+      }
+
       const raced = await this.replay(command, fingerprint)
-      if (raced !== null) return raced
+
+      if (raced !== null) {
+        return raced
+      }
+
       const profile = await new D1OrganizationProfileAdapter(this.c).find(
         command.version.organizationId,
         command.version.effectiveOn,
       )
+
       if (
         !(profile instanceof Error) &&
         (profile === null ||
           profile.version.sourceFingerprint !== command.version.sourceFingerprint)
-      )
+      ) {
         return this.conflict()
+      }
+
       return written
     } catch (cause) {
       return this.unavailable(cause)
@@ -72,10 +92,17 @@ export class OrganizationProfileChangeRepository {
     fingerprint: string,
     declaration: string,
   ): Promise<Result | CompanyOperationError> {
-    if (command.observedOn !== command.version.effectiveOn) return this.conflict()
+    if (command.observedOn !== command.version.effectiveOn) {
+      return this.conflict()
+    }
+
     const profiles = new D1OrganizationProfileAdapter(this.c)
     const profile = await profiles.find(command.version.organizationId, command.version.effectiveOn)
-    if (profile instanceof Error) return this.unavailable(profile)
+
+    if (profile instanceof Error) {
+      return this.unavailable(profile)
+    }
+
     if (
       profile === null ||
       profile.version.sourceFingerprint !== command.version.sourceFingerprint ||
@@ -83,18 +110,28 @@ export class OrganizationProfileChangeRepository {
       profile.version.resourceId !== command.version.resourceId ||
       profile.version.resourceRevision !== command.version.resourceRevision ||
       profile.version.effectiveTo !== command.version.effectiveTo
-    )
+    ) {
       return this.conflict()
+    }
+
     const change = command.toResourceChange()
-    if (change instanceof Error)
+
+    if (change instanceof Error) {
       return new CompanyValidationError(
         "会社情報の変更が不正です",
         "invalid_organization_profile",
         { cause: change },
       )
+    }
+
     const journal = await new OpenCompanyResourceJournal(this.c).prepare(change)
-    if (journal instanceof Error) return this.unavailable(journal)
+
+    if (journal instanceof Error) {
+      return this.unavailable(journal)
+    }
+
     const organizationRevision = command.version.organizationRevision + 1
+
     const statements = [
       profiles.prepareGuard(profile),
       ...journal.statements,
@@ -110,9 +147,13 @@ export class OrganizationProfileChangeRepository {
       }),
       journal.commit,
     ]
+
     const results = await this.c.env.DB.batch(statements)
-    if (results.length !== statements.length || results.some((result) => !result.success))
+
+    if (results.length !== statements.length || results.some((result) => !result.success)) {
       return this.unavailable(new Error("company profile batch did not succeed"))
+    }
+
     return { organizationRevision, replayed: false }
   }
   private async replay(
@@ -127,10 +168,17 @@ export class OrganizationProfileChangeRepository {
         ON profile.organization_id = command.organization_id AND profile.command_id = command.command_id
       WHERE command.organization_id = ${command.version.organizationId} AND command.command_id = ${command.commandId}`,
     ).first()
-    if (row === null) return null
+
+    if (row === null) {
+      return null
+    }
+
     const receipt = receiptSchema.parse(row)
-    if (receipt.fingerprint !== fingerprint || receipt.organization_revision === null)
+
+    if (receipt.fingerprint !== fingerprint || receipt.organization_revision === null) {
       return this.conflict()
+    }
+
     return { organizationRevision: receipt.organization_revision, replayed: true }
   }
   private conflict() {

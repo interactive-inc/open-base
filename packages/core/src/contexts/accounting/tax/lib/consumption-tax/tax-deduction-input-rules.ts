@@ -32,7 +32,9 @@ function isCompleteDeduction(
   this: void,
   input: Pick<TaxDeductionFields, "taxed_on" | "supplier" | "period">,
 ) {
-  if (input.period === null) return input.supplier === "registered"
+  if (input.period === null) {
+    return input.supplier === "registered"
+  }
   return input.period.starts_on <= input.taxed_on
 }
 

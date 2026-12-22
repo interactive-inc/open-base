@@ -12,11 +12,13 @@ export class AccountLinkChangeRepository {
     append: AppendChange,
     aggregate: AccountLinkChangeEntity,
   ): Promise<CompanyResourceWriteResult> {
-    if (!AccountLinkChangeEntity.isValid(aggregate))
+    if (!AccountLinkChangeEntity.isValid(aggregate)) {
       return Promise.resolve({
         kind: "invalid",
         error: new CompanyResourceValidationError("invalid_change"),
       })
+    }
+
     return append(aggregate.entry)
   }
 }

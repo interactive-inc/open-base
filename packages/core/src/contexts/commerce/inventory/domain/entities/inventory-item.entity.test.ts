@@ -23,7 +23,9 @@ test("負の在庫の扱いは既定で拒み、商品の識別子と単位は�
   const item = itemOf()
   const { negative_on_hand: _, ...input } = item
   const created = InventoryItemEntity.change(null, input, { entries: [] })
-  if (created instanceof ApplicationError) throw created
+  if (created instanceof ApplicationError) {
+    throw created
+  }
   expect(created.negativeOnHand).toBe("reject")
   const next = { ...item, expected_revision: 1, effective_on: "2027-02-01" }
   expectFailure(

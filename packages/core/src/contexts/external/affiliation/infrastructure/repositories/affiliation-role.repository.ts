@@ -37,8 +37,10 @@ export class AffiliationRoleRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -63,6 +65,7 @@ export class AffiliationRoleRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     return result?.results[0]?.taken === 1
   }
 
@@ -77,6 +80,7 @@ export class AffiliationRoleRepository {
       status: role.status,
       reason: role.reason,
     }
+
     return this.c.var.revisions.save(storage, {
       command,
       key,

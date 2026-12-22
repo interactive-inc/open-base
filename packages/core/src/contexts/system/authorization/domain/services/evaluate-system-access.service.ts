@@ -59,10 +59,16 @@ export class EvaluateSystemAccessService {
   }
 
   private hasAnyPermission(input: SystemAccessPolicyInput): boolean {
-    if (this.hasTechnicalPermission(input)) return true
-    for (const permissions of input.scopedPermissionKeys.values()) {
-      if (permissions.has(input.requiredPermission)) return true
+    if (this.hasTechnicalPermission(input)) {
+      return true
     }
+
+    for (const permissions of input.scopedPermissionKeys.values()) {
+      if (permissions.has(input.requiredPermission)) {
+        return true
+      }
+    }
+
     return false
   }
 
@@ -71,8 +77,15 @@ export class EvaluateSystemAccessService {
     const evaluatedAt = input.evaluatedAt.getTime()
     const validFrom = input.validFrom?.getTime() ?? null
     const validUntil = input.validUntil?.getTime() ?? null
-    if (!Number.isSafeInteger(evaluatedAt)) return this.decision(false, "invalid_context", null)
-    if (!this.hasAnyPermission(input)) return this.decision(false, "permission_denied", null)
+
+    if (!Number.isSafeInteger(evaluatedAt)) {
+      return this.decision(false, "invalid_context", null)
+    }
+
+    if (!this.hasAnyPermission(input)) {
+      return this.decision(false, "permission_denied", null)
+    }
+
     if (
       !this.hasTechnicalPermission(input) &&
       input.resourceScope !== null &&
@@ -80,6 +93,7 @@ export class EvaluateSystemAccessService {
     ) {
       return this.decision(false, "scope_denied", null)
     }
+
     if (
       input.field !== null &&
       input.allowedFields !== null &&
@@ -87,6 +101,7 @@ export class EvaluateSystemAccessService {
     ) {
       return this.decision(false, "field_denied", null)
     }
+
     if (
       input.purpose !== null &&
       input.allowedPurposes !== null &&
@@ -94,18 +109,22 @@ export class EvaluateSystemAccessService {
     ) {
       return this.decision(false, "purpose_denied", null)
     }
+
     if (
       (validFrom !== null && (!Number.isSafeInteger(validFrom) || evaluatedAt < validFrom)) ||
       (validUntil !== null && (!Number.isSafeInteger(validUntil) || evaluatedAt >= validUntil))
     ) {
       return this.decision(false, "outside_validity", null)
     }
+
     if (!input.separationOfDutiesSatisfied) {
       return this.decision(false, "separation_of_duties_denied", null)
     }
+
     if (input.authorityRequired && input.authorityEvidence === null) {
       return this.decision(false, "authority_required", null)
     }
+
     return this.decision(true, "allowed", input.authorityEvidence)
   }
 
@@ -124,9 +143,12 @@ export class EvaluateSystemAccessService {
     const canAt = (permission: PermissionValue, scopeId: string | null): boolean => {
       if (scopeId === null && !canGlobally(permission)) {
         for (const permissions of scopedPermissions.values()) {
-          if (permissions.has(permission.key)) return true
+          if (permissions.has(permission.key)) {
+            return true
+          }
         }
       }
+
       return this.evaluate({
         permissionKeys: globalPermissions,
         scopedPermissionKeys: scopedPermissions,

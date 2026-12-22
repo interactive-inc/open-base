@@ -42,36 +42,56 @@ export class BeginSystemTotpEnrollment {
     props: Props,
   ): Promise<SystemTotpEnrollment | SystemTotpEnrollmentRejection | Error> {
     const now = this.c.var.now()
-    if (!Number.isSafeInteger(now.getTime())) return new Error("System clock is invalid")
+
+    if (!Number.isSafeInteger(now.getTime())) {
+      return new Error("System clock is invalid")
+    }
 
     const current = await this.deps.systemTotpCredentialRepository.find(props.accountId)
-    if (current instanceof Error) return current
+
+    if (current instanceof Error) {
+      return current
+    }
+
     if (current?.isActive === true) {
       return Object.freeze({ kind: "rejected" as const, reason: "already_enabled" as const })
     }
 
     const cipher = await SystemTotpSecretCipher.open(props.keyMaterial)
-    if (cipher instanceof Error) return cipher
+
+    if (cipher instanceof Error) {
+      return cipher
+    }
 
     const secret = generateSystemTotpSecret()
     const secretCiphertext = await cipher.encrypt(secret, props.accountId)
-    if (secretCiphertext instanceof Error) return secretCiphertext
+
+    if (secretCiphertext instanceof Error) {
+      return secretCiphertext
+    }
 
     const credential = SystemTotpCredentialEntity.begin({
       accountId: props.accountId,
       secretCiphertext,
       now,
     })
-    if (credential instanceof Error) return credential
+
+    if (credential instanceof Error) {
+      return credential
+    }
 
     const written = await this.deps.systemTotpCredentialRepository.write(
       { kind: "begin", credential },
       [],
     )
+
     if (written instanceof ConflictError) {
       return Object.freeze({ kind: "rejected" as const, reason: "already_enabled" as const })
     }
-    if (written instanceof Error) return written
+
+    if (written instanceof Error) {
+      return written
+    }
 
     return Object.freeze({
       secret,

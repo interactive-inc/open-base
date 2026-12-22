@@ -34,10 +34,14 @@ export class AccessTokenService {
     now: Date,
   ): Promise<string | Error> {
     const configurationError = this.getConfigurationError(secret, now)
-    if (configurationError !== null) return configurationError
+
+    if (configurationError !== null) {
+      return configurationError
+    }
 
     const issuedAtMilliseconds = now.getTime()
     const issuedAtSeconds = Math.floor(issuedAtMilliseconds / 1_000)
+
     const claims = zAccessTokenClaims.safeParse({
       sub: input.accountId,
       ver: input.tokenVersion,
@@ -53,7 +57,10 @@ export class AccessTokenService {
         : { machineCredentialId: input.machineCredentialId }),
       exp: issuedAtSeconds + this.props.profile.maxAgeSeconds,
     })
-    if (!claims.success) return new Error("System access token claims are invalid")
+
+    if (!claims.success) {
+      return new Error("System access token claims are invalid")
+    }
 
     try {
       return await new SignJWT(claims.data)
@@ -66,7 +73,10 @@ export class AccessTokenService {
 
   async verify(token: string, secret: string, now: Date): Promise<AccessTokenClaims | Error> {
     const configurationError = this.getConfigurationError(secret, now)
-    if (configurationError !== null) return configurationError
+
+    if (configurationError !== null) {
+      return configurationError
+    }
 
     try {
       const verified = await jwtVerify(token, new TextEncoder().encode(secret), {
@@ -77,8 +87,13 @@ export class AccessTokenService {
         maxTokenAge: this.props.profile.maxAgeSeconds,
         currentDate: now,
       })
+
       const claims = zAccessTokenClaims.safeParse(verified.payload)
-      if (!claims.success) return new Error("System access token claims are invalid")
+
+      if (!claims.success) {
+        return new Error("System access token claims are invalid")
+      }
+
       if (
         claims.data.purpose !== this.props.profile.purpose ||
         claims.data.exp - claims.data.iat > this.props.profile.maxAgeSeconds ||
@@ -102,8 +117,10 @@ export class AccessTokenService {
     ) {
       return new Error("System access token profile is invalid")
     }
-    if (!Number.isSafeInteger(now.getTime()))
+
+    if (!Number.isSafeInteger(now.getTime())) {
       return new Error("System access token time is invalid")
+    }
 
     const accessTokenSecret = SystemAccessTokenSecretValue.create(secret)
 

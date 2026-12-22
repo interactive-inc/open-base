@@ -24,10 +24,14 @@ async function authenticate(
   }
 
   const signedIn = new SystemSignedInSessionChannel({ env }).read()
-  if (signedIn !== null) return await adapter.resolveSignedIn({ session: signedIn, now })
+  if (signedIn !== null) {
+    return await adapter.resolveSignedIn({ session: signedIn, now })
+  }
 
   const authorization = readBearerAuthorization(header)
-  if (authorization.kind !== "token") throw new SystemInvalidSessionError()
+  if (authorization.kind !== "token") {
+    throw new SystemInvalidSessionError()
+  }
   return await adapter.resolve({ token: authorization.token, now })
 }
 
@@ -40,8 +44,12 @@ export const authenticateSystemAccessToken = systemFactory.createMiddleware(
     }
 
     const authentication = await authenticate(context, context.req.header("authorization"), now)
-    if (authentication.kind === "unavailable") throw new SystemSessionUnavailableError()
-    if (authentication.kind === "rejected") throw new SystemInvalidSessionError()
+    if (authentication.kind === "unavailable") {
+      throw new SystemSessionUnavailableError()
+    }
+    if (authentication.kind === "rejected") {
+      throw new SystemInvalidSessionError()
+    }
 
     const accountAuthorization = await new SystemD1AuthorizationAdapter(context).resolveForAccount({
       accountId: authentication.accountId,

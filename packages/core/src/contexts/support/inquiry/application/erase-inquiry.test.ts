@@ -150,8 +150,9 @@ test("再送と消去済みの答えも、現在の閲覧権限で判定する",
     expect(inquiryNotFound).toBeInstanceOf(NotFoundError)
     expect(inquiryNotFound).toMatchObject({ code: "inquiry_not_found" })
     const answered = await allowed.execute(props)
-    if (replay) expect(answered).toEqual(record)
-    else {
+    if (replay) {
+      expect(answered).toEqual(record)
+    } else {
       expect(answered).toBeInstanceOf(ConflictError)
       expect(answered).toMatchObject({ code: "inquiry_erased" })
     }

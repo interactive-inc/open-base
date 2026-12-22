@@ -11,7 +11,9 @@ import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-dat
 const origin = "https://auth.example.test"
 const servers: Awaited<ReturnType<typeof serveTestHttp>>[] = []
 afterEach(async () => {
-  for (const server of servers.splice(0)) await server.stop()
+  for (const server of servers.splice(0)) {
+    await server.stop()
+  }
 })
 
 async function fixture() {
@@ -45,7 +47,7 @@ async function fixture() {
     port: 0,
     async fetch(request) {
       const url = new URL(request.url)
-      if (url.pathname === "/.well-known/openid-configuration")
+      if (url.pathname === "/.well-known/openid-configuration") {
         return Response.json({
           issuer,
           authorization_endpoint: `${issuer}/authorize`,
@@ -53,8 +55,13 @@ async function fixture() {
           jwks_uri: `${issuer}/jwks`,
           id_token_signing_alg_values_supported: ["EdDSA"],
         })
-      if (url.pathname === "/jwks") return Response.json({ keys: [publicKey] })
-      if (url.pathname !== "/token") return new Response(null, { status: 404 })
+      }
+      if (url.pathname === "/jwks") {
+        return Response.json({ keys: [publicKey] })
+      }
+      if (url.pathname !== "/token") {
+        return new Response(null, { status: 404 })
+      }
       const body = new URLSearchParams(await request.text())
       const challenge = Buffer.from(
         await crypto.subtle.digest(
@@ -66,7 +73,9 @@ async function fixture() {
         challenge === state.challenge &&
         body.get("client_id") === "web-client" &&
         body.get("redirect_uri") === `${origin}/api/auth/oidc/callback`
-      if (!state.pkceVerified) return new Response(null, { status: 400 })
+      if (!state.pkceVerified) {
+        return new Response(null, { status: 400 })
+      }
       const idToken = await new SignJWT({
         nonce: state.nonce,
         ...(state.authTime === null ? {} : { auth_time: state.authTime }),
@@ -112,7 +121,9 @@ async function fixture() {
     state.nonce = url.searchParams.get("nonce")!
     state.challenge = url.searchParams.get("code_challenge")!
     expect(url.searchParams.get("code_challenge_method")).toBe("S256")
-    if (fresh) expect(url.searchParams.get("max_age")).toBe("0")
+    if (fresh) {
+      expect(url.searchParams.get("max_age")).toBe("0")
+    }
     const cookie = response.headers
       .getSetCookie()
       .map((value) => value.split(";")[0])

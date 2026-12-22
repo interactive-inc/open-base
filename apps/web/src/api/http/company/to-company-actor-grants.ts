@@ -27,29 +27,45 @@ export function toCompanyActorGrants(
   } else if (hasPermission("employee:update")) {
     capabilities.push("company:workforce:update")
   }
-  if (isAdmin) capabilities.push("company:admin")
+  if (isAdmin) {
+    capabilities.push("company:admin")
+  }
 
   if (isAdmin || managesOrganization) {
     permissions.push("org:read", "org:write", "master:org:write")
   } else if (hasPermission("employee:read")) {
     permissions.push("org:read")
   }
-  if (isAdmin || hasPermission("employee:read")) permissions.push("employee:read")
+  if (isAdmin || hasPermission("employee:read")) {
+    permissions.push("employee:read")
+  }
   if (isAdmin || hasPermission("employee:attributes:read")) {
     permissions.push("employee:attributes:read")
   }
   // employee:writeは人事発令の確定（employee:lifecycle:apply）として扱われる。
-  if (isAdmin || hasPermission("employee:lifecycle:apply")) permissions.push("employee:write")
-  if (isAdmin || hasPermission("employee:update")) permissions.push("employee:write:basic")
+  if (isAdmin || hasPermission("employee:lifecycle:apply")) {
+    permissions.push("employee:write")
+  }
+  if (isAdmin || hasPermission("employee:update")) {
+    permissions.push("employee:write:basic")
+  }
   if (isAdmin || hasPermission("employee_event:manage")) {
     permissions.push("employee:write:attributes")
   }
   // アカウントと従業員の紐付けはアカウント管理の資格として扱い、組織管理からは導出しない。
-  if (isAdmin || hasPermission("account:manage")) permissions.push("account_link:write")
+  if (isAdmin || hasPermission("account:manage")) {
+    permissions.push("account_link:write")
+  }
   // 役員等の任期は登記する事項のため、組織管理や従業員の編集から導かず、専用の権限だけで開く。
-  if (isAdmin || hasPermission("officer:manage")) permissions.push("officer:write")
-  if (hasPermission("grade:manage")) permissions.push("master:grade:write")
-  if (hasPermission("position:manage")) permissions.push("master:position:write")
+  if (isAdmin || hasPermission("officer:manage")) {
+    permissions.push("officer:write")
+  }
+  if (hasPermission("grade:manage")) {
+    permissions.push("master:grade:write")
+  }
+  if (hasPermission("position:manage")) {
+    permissions.push("master:position:write")
+  }
 
   return { capabilities, permissions }
 }

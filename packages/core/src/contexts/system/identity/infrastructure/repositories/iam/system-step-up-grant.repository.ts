@@ -15,6 +15,7 @@ export class SystemStepUpGrantRepository {
     auditStatements: ReadonlyArray<D1PreparedStatement>,
   ): Promise<"created" | Error> {
     const issuedAt = grant.issuedAt.getTime()
+
     try {
       const statements = [
         toD1Statement(
@@ -32,10 +33,13 @@ export class SystemStepUpGrantRepository {
         ),
         ...auditStatements,
       ]
+
       const results = await this.c.env.DB.batch(statements)
+
       if (results.length !== statements.length || results.some((result) => !result.success)) {
         return new Error("System step-up issuance batch did not succeed")
       }
+
       return "created"
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("failed to issue System step-up grant")
@@ -44,6 +48,7 @@ export class SystemStepUpGrantRepository {
 
   async use(accountId: AccountId, tokenHash: string, now: Date): Promise<boolean | Error> {
     const usedAt = now.getTime()
+
     try {
       const statements = [
         toD1Statement(
@@ -56,10 +61,13 @@ export class SystemStepUpGrantRepository {
         ),
         toD1Statement(this.c.env.DB, sql`SELECT changes() AS changed`),
       ]
+
       const results = await this.c.env.DB.batch<{ changed?: number }>(statements)
+
       if (results.length !== statements.length || results.some((result) => !result.success)) {
         return new Error("System step-up use batch did not succeed")
       }
+
       return results[1]?.results?.[0]?.changed === 1
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("failed to use System step-up grant")

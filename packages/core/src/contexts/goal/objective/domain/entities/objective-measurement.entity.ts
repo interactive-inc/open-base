@@ -91,28 +91,46 @@ export class ObjectiveMeasurementEntity {
     context: ObjectiveMeasurementContext,
   ): ObjectiveMeasurementEntity | ApplicationError {
     const next = new ObjectiveMeasurementValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("objective_measurement_revision_conflict")
-    if (previous?.status === "void") return new ConflictError("objective_measurement_void")
+    }
+
+    if (previous?.status === "void") {
+      return new ConflictError("objective_measurement_void")
+    }
+
     const indicator = definition.indicator
+
     if (!previous) {
-      if (next.action !== "record") return new ConflictError("invalid_objective_measurement")
-      if (!indicator || indicator.status !== "active" || indicator.id !== next.indicator_id)
+      if (next.action !== "record") {
+        return new ConflictError("invalid_objective_measurement")
+      }
+
+      if (!indicator || indicator.status !== "active" || indicator.id !== next.indicator_id) {
         return new ConflictError("objective_indicator_unavailable")
-      if (definition.latestRevision !== next.indicator_revision)
+      }
+
+      if (definition.latestRevision !== next.indicator_revision) {
         return new ConflictError("objective_indicator_revised")
+      }
     } else {
       if (
         previous.id !== next.id ||
         previous.indicator_id !== next.indicator_id ||
         previous.indicator_revision !== next.indicator_revision ||
         next.action === "record"
-      )
+      ) {
         return new ConflictError("invalid_objective_measurement")
-      if (!indicator || indicator.id !== next.indicator_id)
+      }
+
+      if (!indicator || indicator.id !== next.indicator_id) {
         return new ConflictError("objective_indicator_unavailable")
+      }
+
       if (next.action === "void") {
         const kept = omitKeys(next, ["action", "reason", "expected_revision"])
+
         const before = omitKeys(previous, [
           "action",
           "reason",
@@ -121,15 +139,20 @@ export class ObjectiveMeasurementEntity {
           "objective_id",
           "recorded_by",
         ])
-        if (JSON.stringify(kept) !== JSON.stringify(before))
+
+        if (JSON.stringify(kept) !== JSON.stringify(before)) {
           return new ConflictError("invalid_objective_measurement")
+        }
       }
     }
+
     if (
       objectiveFieldsRules.decimalScale(next.value) !== indicator.scale ||
       next.measured_on > context.today
-    )
+    ) {
       return new ConflictError("invalid_objective_measurement")
+    }
+
     return new ObjectiveMeasurementEntity({
       id: next.id,
       baseRevision: next.expected_revision,

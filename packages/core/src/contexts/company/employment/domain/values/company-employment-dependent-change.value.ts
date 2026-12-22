@@ -27,6 +27,7 @@ export class CompanyEmploymentDependentChangeValue {
   static create(props: CreateProps): CompanyEmploymentDependentChangeValue | Error {
     const history = props.history.toSorted((left, right) => left.revision - right.revision)
     const first = history[0]
+
     if (
       first === undefined ||
       (first.type !== "office-assignment" &&
@@ -42,8 +43,10 @@ export class CompanyEmploymentDependentChangeValue {
           resource.revision !== index + 1,
       ) ||
       props.basis.some((resource) => !history.includes(resource))
-    )
+    ) {
       return new CompanyResourceValidationError("invalid_resource")
+    }
+
     if (
       [...props.schedule.employments, ...props.schedule.assignments].some(
         (period) =>
@@ -51,8 +54,9 @@ export class CompanyEmploymentDependentChangeValue {
           (period.endsOn !== null &&
             (!CalendarDateValue.isValid(period.endsOn) || period.endsOn <= period.startsOn)),
       )
-    )
+    ) {
       return new CompanyResourceValidationError("invalid_period")
+    }
 
     const dates = [
       ...new Set(
@@ -65,22 +69,31 @@ export class CompanyEmploymentDependentChangeValue {
           .map((date) => CalendarDateValue.restore(date)),
       ),
     ].sort()
+
     const resources: ResourceRevisionValue[] = []
+
     for (const entry of dates.entries()) {
       const source = this.at(props.basis, entry[1])
       const current = this.at([...history, ...resources], entry[1])
       const reference = source ?? current
-      if (reference === undefined) continue
+
+      if (reference === undefined) {
+        continue
+      }
+
       const employmentId = source?.readText("employmentId")
+
       const involved =
         source?.readText("employeeId") === props.employeeId ||
         (source?.type === "responsibility-assignment" &&
           source.readText("holderType") === "employee" &&
           source.readText("holderId") === props.employeeId)
+
       const employmentBound =
         source?.type === "office-assignment" ||
         source?.type === "grade-assignment" ||
         source?.type === "organizational-authority"
+
       const employed = props.schedule.employments.some(
         (period) =>
           !period.isVoid &&
@@ -88,6 +101,7 @@ export class CompanyEmploymentDependentChangeValue {
           (!employmentBound || period.employmentId === employmentId) &&
           new HalfOpenPeriod(period).containsDate(entry[1]),
       )
+
       const assigned =
         source?.type !== "organizational-authority" ||
         props.schedule.assignments.some(
@@ -99,14 +113,20 @@ export class CompanyEmploymentDependentChangeValue {
             (source.readText("scopeType") !== "organization-unit" ||
               period.organizationUnitId === source.readText("scopeId")),
         )
+
       const active =
         source?.state === "active" &&
         source.contains(entry[1]) &&
         (!involved || (employed && assigned))
+
       const state = active ? "active" : "void"
       const end = dates[entry[0] + 1] ?? null
       const wasActive = current?.state === "active" && current.contains(entry[1])
-      if (!active && !wasActive) continue
+
+      if (!active && !wasActive) {
+        continue
+      }
+
       if (
         active &&
         wasActive &&
@@ -115,8 +135,10 @@ export class CompanyEmploymentDependentChangeValue {
         Object.keys(reference.attributes).every(
           (key) => current.attributes[key] === reference.attributes[key],
         )
-      )
+      ) {
         continue
+      }
+
       const resource = ResourceRevisionValue.create({
         organizationId: reference.organizationId,
         type: reference.type,
@@ -127,9 +149,14 @@ export class CompanyEmploymentDependentChangeValue {
         effectiveTo: end,
         attributes: reference.attributes,
       })
-      if (resource instanceof Error) return resource
+
+      if (resource instanceof Error) {
+        return resource
+      }
+
       resources.push(resource)
     }
+
     return new CompanyEmploymentDependentChangeValue({ resources })
   }
 

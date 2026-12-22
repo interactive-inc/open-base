@@ -31,8 +31,9 @@ test("機械資格のtokenはsidとの併用を入口で拒否する", () => {
 
 test("sidを持たない機械操作はSessionのlogout後も保存でき、機械資格の失効後は保存しない", async () => {
   const database = await createLocalD1Database({ schema: "" })
-  for (const schema of ["system-core", "system-integration", "system-principal"])
+  for (const schema of ["system-core", "system-integration", "system-principal"]) {
     await execSql(database, readSchemaSql(`${schema}.sql`))
+  }
 
   await execSql(
     database,
@@ -65,8 +66,9 @@ test("sidを持たない機械操作はSessionのlogout後も保存でき、機�
     now: new Date(1000),
   }
   const assertions = await adapter.prepare(input)
-  if (assertions === "forbidden" || assertions instanceof Error)
+  if (assertions === "forbidden" || assertions instanceof Error) {
     throw new Error("authorization failed", { cause: assertions })
+  }
 
   await execSql(database, "UPDATE system_sessions SET revoked_at = 1001")
   await database.batch([

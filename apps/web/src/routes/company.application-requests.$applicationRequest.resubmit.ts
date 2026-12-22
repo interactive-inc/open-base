@@ -18,7 +18,9 @@ export const POST = factory.createHandlers(
   zValidator("json", z.object({ payload: jsonPayloadSchema(10_000) })),
   async (c) => {
     const session = c.var.session
-    if (session === null) throw new UnauthorizedError()
+    if (session === null) {
+      throw new UnauthorizedError()
+    }
 
     const result = await reviseSystemApplication(c, {
       number: validateIntParam(c.req.param("applicationRequest"), "application"),
@@ -28,10 +30,14 @@ export const POST = factory.createHandlers(
       mode: "resubmit",
     })
 
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
 
     const payload = parseSystemApplicationBody(result.proposal)
-    if (payload instanceof Error) throw new InternalError("invalid application payload")
+    if (payload instanceof Error) {
+      throw new InternalError("invalid application payload")
+    }
     return c.json(
       {
         id: result.proposal.number,

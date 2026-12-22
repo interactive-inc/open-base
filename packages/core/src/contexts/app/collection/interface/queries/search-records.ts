@@ -50,23 +50,37 @@ export class SearchRecords {
   }
   async execute(props: Props) {
     const parsed = appSearch.safeParse(props.query)
-    if (!parsed.success) return new UnprocessableError("", "invalid")
+
+    if (!parsed.success) {
+      return new UnprocessableError("", "invalid")
+    }
+
     const query = parsed.data
     const organizationId = props.actor.organizationId
     const appId = query.appId
+
     const publication = await toD1Statement(
       this.c.env.DB,
       sql`SELECT p.version,d.definition_json,(SELECT max(sequence) FROM ${collectionEvents} e WHERE e.organization_id=p.organization_id AND e.app_id=p.app_id) AS sequence FROM ${collectionPublications} p JOIN ${collectionVersions} d USING(organization_id,app_id,version)
  WHERE p.organization_id=${organizationId} AND p.app_id=${appId} ORDER BY p.version DESC LIMIT 1`,
     ).first<{ version: number; definition_json: string; sequence: number }>()
-    if (!publication) return new NotFoundError("", "unavailable")
+
+    if (!publication) {
+      return new NotFoundError("", "unavailable")
+    }
+
     const definition = collectionRules.appDefinition.parse(JSON.parse(publication.definition_json))
+
     const prepared = new CompileRecordSearch({
       actor: props.actor,
       employeeDate: props.employeeDate,
       extensionSource: props.extensionSource,
     }).execute({ query, definition, version: publication.version })
-    if (prepared instanceof ApplicationError) return prepared
+
+    if (prepared instanceof ApplicationError) {
+      return prepared
+    }
+
     const search = prepared.query
     const fields = prepared.fields
     const statement = toD1Statement(this.c.env.DB, search)
@@ -74,11 +88,13 @@ export class SearchRecords {
     const source = batch[props.guards.length]!
     const rows = source.results
     const meta = source.meta
+
     props.observeSearch?.({
       rowsRead: meta.rows_read,
       rowsWritten: meta.rows_written,
       durationMs: meta.duration,
     })
+
     const result = {
       version: publication.version,
       fields: [...fields.values()],
@@ -110,12 +126,18 @@ export class SearchRecords {
         ...(props.extensionSource ? { standardRevision: rows[index]!.standard_revision! } : {}),
       })),
     })
-    if (!audit.length) return new NotFoundError("", "unavailable")
+
+    if (!audit.length) {
+      return new NotFoundError("", "unavailable")
+    }
+
     const sameSnapshot = toD1Statement(
       this.c.env.DB,
       sql`SELECT CASE WHEN ${publication.sequence}=(SELECT max(sequence) FROM ${collectionEvents} WHERE organization_id=${organizationId} AND app_id=${appId}) THEN 1 ELSE json_extract('{}','app_snapshot_changed') END`,
     )
+
     await this.c.env.DB.batch([...props.guards, sameSnapshot, ...audit])
+
     return result
   }
 }

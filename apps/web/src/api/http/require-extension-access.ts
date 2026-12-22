@@ -11,13 +11,19 @@ export function requireExtensionAccess(
   permission: string,
   target: { appId?: string; recordId?: string; action: string },
 ) {
-  if (!target.appId?.startsWith("ext:")) return
-  if (target.action === "close" || target.action === "void") throw new HTTPException(422)
+  if (!target.appId?.startsWith("ext:")) {
+    return
+  }
+  if (target.action === "close" || target.action === "void") {
+    throw new HTTPException(422)
+  }
   // 拡張台帳のIDは保存済みの記録と結び付くため、機能キーと権限はcontextの名前へ写す。
   const extension = target.appId.slice(4)
   const key =
     extension === "customer" ? "counterparty" : extension === "offering" ? "offering" : null
-  if (key === null) throw new HTTPException(403)
+  if (key === null) {
+    throw new HTTPException(403)
+  }
   const disabled = resolveDisabledFeatureKeys({
     enabledOptInApps: env.ENABLED_OPT_IN_APPS,
     disabledDefaultApps: env.DISABLED_DEFAULT_APPS,
@@ -27,8 +33,9 @@ export function requireExtensionAccess(
     disabled.includes(key) ||
     !keys.has(key + ":read") ||
     (permission !== "collection:read" && !keys.has(key + ":write"))
-  )
+  ) {
     throw new HTTPException(403)
+  }
   const source = key === "counterparty" ? currentCustomerExtensions : currentOfferingExtensions
   return {
     source,

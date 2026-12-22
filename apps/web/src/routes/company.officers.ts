@@ -47,7 +47,9 @@ const identifier = z.string().regex(/^\S{1,255}$/)
 // @authorization service
 export const GET = companyFactory.createHandlers(
   zValidator("header", z.object({ "x-company-organization-id": identifier }), (validation) => {
-    if (!validation.success) throw new CompanyHeadersInvalidError(validation.error)
+    if (!validation.success) {
+      throw new CompanyHeadersInvalidError(validation.error)
+    }
   }),
   zValidator(
     "query",
@@ -64,27 +66,36 @@ export const GET = companyFactory.createHandlers(
       as_of: z.string().date().optional(),
     }),
     (validation) => {
-      if (!validation.success) throw new CompanyQueryInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyQueryInvalidError(validation.error)
+      }
     },
   ),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
+    if (actor === undefined) {
+      throw new CompanyAuthenticationRequiredError()
+    }
     const database = context.env.DB
-    if (database === undefined) throw new CompanyDatabaseUnavailableError()
+    if (database === undefined) {
+      throw new CompanyDatabaseUnavailableError()
+    }
     const organizationId = context.req.valid("header")["x-company-organization-id"]
     const query = context.req.valid("query")
     if (
       query.effective_on !== undefined &&
       query.as_of !== undefined &&
       query.effective_on !== query.as_of
-    )
+    ) {
       throw new CompanyEffectiveDateQueryConflictError()
+    }
     const ids = query.id === undefined ? [] : Array.isArray(query.id) ? query.id : [query.id]
-    if (!ResourceRevisionValue.isIdentifier(organizationId) || new Set(ids).size !== ids.length)
+    if (!ResourceRevisionValue.isIdentifier(organizationId) || new Set(ids).size !== ids.length) {
       throw new CompanyQueryInvalidError(new CompanyResourceValidationError("invalid_query"))
-    if (!actor.canAccessOrganization(organizationId) || !canReadCompanyResource(actor, "officer"))
+    }
+    if (!actor.canAccessOrganization(organizationId) || !canReadCompanyResource(actor, "officer")) {
       throw new CompanyAccessDeniedError()
+    }
     const effectiveOn = query.effective_on ?? query.as_of
     const openCompanyResources = new ReadCompanyResources({
       env: { ...context.env, DB: database },
@@ -98,8 +109,9 @@ export const GET = companyFactory.createHandlers(
       ...(effectiveOn === undefined ? {} : { effectiveOn: CalendarDateValue.restore(effectiveOn) }),
     })
     if (!result.ok) {
-      if (result.cause instanceof CompanySnapshotRevisionError)
+      if (result.cause instanceof CompanySnapshotRevisionError) {
         throw new CompanyQueryInvalidError(result.cause)
+      }
       throw new CompanyReadUnavailableError(result.cause)
     }
     context.header("etag", `"${result.organizationRevision}"`)
@@ -133,7 +145,9 @@ export const POST = companyFactory.createHandlers(
       "if-match": z.string().regex(/^(?:W\/)?(?:"\d+"|\d+)$/),
     }),
     (validation) => {
-      if (!validation.success) throw new CompanyHeadersInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyHeadersInvalidError(validation.error)
+      }
     },
   ),
   zValidator(
@@ -198,20 +212,27 @@ export const POST = companyFactory.createHandlers(
         .max(100),
     }),
     (validation) => {
-      if (!validation.success) throw new CompanyBodyInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyBodyInvalidError(validation.error)
+      }
     },
   ),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
+    if (actor === undefined) {
+      throw new CompanyAuthenticationRequiredError()
+    }
     const database = context.env.DB
-    if (database === undefined) throw new CompanyDatabaseUnavailableError()
+    if (database === undefined) {
+      throw new CompanyDatabaseUnavailableError()
+    }
     const c = { env: { ...context.env, DB: database }, var: context.var }
     const headers = context.req.valid("header")
     const body = context.req.valid("json")
     const organizationId = headers["x-company-organization-id"]
-    if (body.resources.some((resource) => resource.organizationId !== organizationId))
+    if (body.resources.some((resource) => resource.organizationId !== organizationId)) {
       throw new CompanyResourceOrganizationMismatchError()
+    }
     const officerChangeRepository = new OfficerChangeRepository(c)
     const companyRevisionRepository = new OpenCompanyRevisions(c)
     const applicationContext = {
@@ -250,14 +271,24 @@ export const POST = companyFactory.createHandlers(
         attributes: resource.attributes as CompanyJsonObject,
       })),
     })
-    if (result.kind === "forbidden") throw new CompanyAccessDeniedError()
-    if (result.kind === "invalid")
+    if (result.kind === "forbidden") {
+      throw new CompanyAccessDeniedError()
+    }
+    if (result.kind === "invalid") {
       throw new CompanyInvariantValidationError(result.error.code, result.error)
-    if (result.kind === "conflict")
+    }
+    if (result.kind === "conflict") {
       throw new CompanyRevisionConflictError(`"${result.actualRevision}"`)
-    if (result.kind === "resource_conflict") throw new CompanyResourceConflictError()
-    if (result.kind === "command_conflict") throw new CompanyCommandConflictError()
-    if (result.kind === "unavailable") throw new CompanyWriteUnavailableError(result.cause)
+    }
+    if (result.kind === "resource_conflict") {
+      throw new CompanyResourceConflictError()
+    }
+    if (result.kind === "command_conflict") {
+      throw new CompanyCommandConflictError()
+    }
+    if (result.kind === "unavailable") {
+      throw new CompanyWriteUnavailableError(result.cause)
+    }
     context.header("etag", `"${result.organizationRevision}"`)
     return context.json(
       {

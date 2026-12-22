@@ -43,11 +43,19 @@ export class RecordActivity {
       status: props.status,
       reason: props.reason,
     })
+
     const previous = await this.deps.activityRepository.load(change.id, change.expectedRevision)
-    if (!previous && change.expectedRevision !== 0)
+
+    if (!previous && change.expectedRevision !== 0) {
       return new ConflictError("activity_revision_conflict")
+    }
+
     const entity = ActivityEntity.change(previous, change)
-    if (!entity) return new ConflictError("invalid_activity_transition")
+
+    if (!entity) {
+      return new ConflictError("invalid_activity_transition")
+    }
+
     return this.deps.activityRepository.save(
       entity,
       props.key,

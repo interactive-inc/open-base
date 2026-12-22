@@ -30,25 +30,42 @@ export class DeletePlanPhase {
   async execute(props: Props) {
     const command = new RevisionToDelete(props)
     const phase = await this.deps.phasesRepository.latest(command.id)
-    if (!phase) return new NotFoundError("plan_phase_unavailable")
-    if (phase.revision !== command.expected_revision)
+
+    if (!phase) {
+      return new NotFoundError("plan_phase_unavailable")
+    }
+
+    if (phase.revision !== command.expected_revision) {
       return new ConflictError("plan_phase_revision_conflict")
+    }
+
     const projectId = phase.snapshot.project_id
+
     const check = async () =>
       planPhaseDeletionService.checkPlanPhaseDeletion(
         (await this.deps.phasesRepository.graph(projectId)).phases.map((item) => item.snapshot),
         command.id,
         await this.deps.reportsRepository.hasAny(command.id),
       )
+
     const refused = await check()
-    if (refused) return refused
+
+    if (refused) {
+      return refused
+    }
+
     const result = await this.deps.phasesRepository.delete(phase)
-    if (result instanceof ApplicationError && result.code === "reference_unavailable")
+
+    if (result instanceof ApplicationError && result.code === "reference_unavailable") {
       return new ConflictError("plan_write_conflict", undefined, { cause: result })
-    if (result instanceof ApplicationError && result.code === "plan_phase_referenced")
+    }
+
+    if (result instanceof ApplicationError && result.code === "plan_phase_referenced") {
       return (
         (await check()) ?? new ConflictError("plan_write_conflict", undefined, { cause: result })
       )
+    }
+
     return result
   }
 }

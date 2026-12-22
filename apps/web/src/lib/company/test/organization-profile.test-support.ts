@@ -97,7 +97,9 @@ export async function createOrganizationProfileFixture() {
       await next()
     })
     .onError((error, context) => {
-      if (!(error instanceof CompanyHTTPException)) throw error
+      if (!(error instanceof CompanyHTTPException)) {
+        throw error
+      }
       return context.json({ code: error.code, detail: error.detail }, error.status)
     })
     .get("/company/organization-profile", ...legacyGET)
@@ -111,7 +113,9 @@ export async function createOrganizationProfileFixture() {
   const client = hc<typeof app>("http://company.test", { fetch: request })
   const read = async () => {
     const response = await client.company["organization-profile"].$get()
-    if (Number(response.status) !== 200) throw new Error(`profile read: ${response.status}`)
+    if (Number(response.status) !== 200) {
+      throw new Error(`profile read: ${response.status}`)
+    }
     return viewSchema.parse(await response.json())
   }
   const input = async () => ({ ...defaults, version: (await read()).version })
@@ -124,7 +128,9 @@ export async function createOrganizationProfileFixture() {
       },
       query: effectiveOn === undefined ? {} : { effective_on: effectiveOn },
     })
-    if (Number(response.status) !== 200) throw new Error(`public profile read: ${response.status}`)
+    if (Number(response.status) !== 200) {
+      throw new Error(`public profile read: ${response.status}`)
+    }
     return resourcesSchema.parse(await response.json())
   }
   const publicWrite = (resource: z.infer<typeof resourceSchema>, expected: number, key: string) =>

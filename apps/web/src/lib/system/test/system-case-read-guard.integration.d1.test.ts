@@ -65,7 +65,9 @@ test.each(["case", "task", "candidate-account", "candidate-principal", "delegati
       .bind(at.getTime() + 1000)
       .run()
     const guard = await f.prepare()
-    if (guard instanceof Error) throw guard
+    if (guard instanceof Error) {
+      throw guard
+    }
     expect((await f.db.batch([guard(at)])).every((row) => row.success)).toBe(true)
     const sql =
       kind === "case"
@@ -91,7 +93,9 @@ test("委任の期限とエスカレーション開始を、記録が変わら�
     .bind(at.getTime() + 1000)
     .run()
   const guard = await f.prepare()
-  if (guard instanceof Error) throw guard
+  if (guard instanceof Error) {
+    throw guard
+  }
   expect(
     await f.db.batch([guard(new Date(at.getTime() + 1000))]).catch((error: unknown) => error),
   ).toBeInstanceOf(Error)
@@ -103,7 +107,9 @@ test("委任の期限とエスカレーション開始を、記録が変わら�
     .bind("b".repeat(64), at.getTime() + 1000)
     .run()
   const waiting = await next.prepare()
-  if (waiting instanceof Error) throw waiting
+  if (waiting instanceof Error) {
+    throw waiting
+  }
   expect(
     await next.db.batch([waiting(new Date(at.getTime() + 1000))]).catch((error: unknown) => error),
   ).toBeInstanceOf(Error)

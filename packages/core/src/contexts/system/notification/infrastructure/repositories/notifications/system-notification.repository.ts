@@ -90,11 +90,17 @@ export class SystemNotificationRepository {
     ) {
       return new Error("System Notification publication keys are invalid")
     }
-    if (publicationKeys.length === 0) return new Set<string>()
+
+    if (publicationKeys.length === 0) {
+      return new Set<string>()
+    }
+
     const payload = JSON.stringify([...new Set(publicationKeys)])
+
     if (new TextEncoder().encode(payload).byteLength > maximumPublicationPayloadBytes) {
       return new Error("System Notification publication keys payload is too large")
     }
+
     try {
       const found = await toD1Statement(
         this.c.env.DB,
@@ -102,6 +108,7 @@ export class SystemNotificationRepository {
            FROM system_notification_messages
           WHERE dedupe_key IN (SELECT value FROM json_each(${payload}))`,
       ).all<{ publication_key: string }>()
+
       return new Set(found.results.map((row) => row.publication_key))
     } catch (cause) {
       return cause instanceof Error ? cause : new Error("System Notification key lookup failed")
@@ -113,9 +120,14 @@ export class SystemNotificationRepository {
     deliveries: NotificationDeliveryBatchValue,
   ): Promise<void | Error> {
     const statements = this.preparePublish(message, deliveries)
-    if (statements instanceof Error) return statements
+
+    if (statements instanceof Error) {
+      return statements
+    }
+
     try {
       const results = await this.c.env.DB.batch([...statements])
+
       return results.length === statements.length && results.every((result) => result.success)
         ? undefined
         : new Error("System Notification publication did not succeed")
@@ -162,8 +174,10 @@ export class SystemNotificationRepository {
     try {
       const database = this.c.env.DB
       const read = props.read === null ? null : props.read ? 1 : 0
+
       const visible =
         props.visibleDeliveryIds == null ? null : JSON.stringify(props.visibleDeliveryIds)
+
       const results = await database.batch([
         toD1Statement(
           database,
@@ -213,13 +227,19 @@ export class SystemNotificationRepository {
       }
 
       const items: Array<SystemNotification> = []
+
       for (const row of results[0]?.results ?? []) {
         const notification = toSystemNotification(row)
-        if (notification instanceof Error) return notification
+
+        if (notification instanceof Error) {
+          return notification
+        }
+
         items.push(notification)
       }
 
       const total = (results[1]?.results?.[0] as Record<string, unknown> | undefined)?.total
+
       if (typeof total !== "number" || !Number.isSafeInteger(total) || total < 0) {
         return new Error("System Notification total is invalid")
       }
@@ -238,6 +258,7 @@ export class SystemNotificationRepository {
   ): Promise<ReadonlyArray<SystemNotificationRecord> | Error> {
     try {
       const readFlag = read === null ? null : read ? 1 : 0
+
       const result = await toD1Statement(
         this.c.env.DB,
         sql`SELECT delivery.id, delivery.message_id, delivery.delivered_at, delivery.read_at,
@@ -252,13 +273,23 @@ export class SystemNotificationRepository {
             AND (${readFlag} IS NULL OR (delivery.read_at IS NOT NULL) = ${readFlag})
             AND (${deliveryId} IS NULL OR delivery.id = ${deliveryId})`,
       ).all()
-      if (!result.success) return new Error("System Notification record list did not succeed")
+
+      if (!result.success) {
+        return new Error("System Notification record list did not succeed")
+      }
+
       const records: Array<SystemNotificationRecord> = []
+
       for (const raw of result.results) {
         const record = toSystemNotificationRecord(raw)
-        if (record instanceof Error) return record
+
+        if (record instanceof Error) {
+          return record
+        }
+
         records.push(record)
       }
+
       return Object.freeze(records)
     } catch (caught) {
       return caught instanceof Error
@@ -273,6 +304,7 @@ export class SystemNotificationRepository {
   ): Promise<number | Error> {
     try {
       const visible = visibleDeliveryIds === null ? null : JSON.stringify(visibleDeliveryIds)
+
       const total = await toD1Statement(
         this.c.env.DB,
         sql`SELECT count(*) AS total
@@ -307,11 +339,17 @@ export class SystemNotificationRepository {
     ) {
       return new Error("System Notification read selection is invalid")
     }
-    if (input.deliveryIds.length === 0) return 0
+
+    if (input.deliveryIds.length === 0) {
+      return 0
+    }
+
     const payload = JSON.stringify([...new Set(input.deliveryIds)])
+
     if (new TextEncoder().encode(payload).byteLength > maximumPublicationPayloadBytes) {
       return new Error("System Notification read selection is too large")
     }
+
     try {
       const result = await toD1Statement(
         this.c.env.DB,
@@ -323,7 +361,9 @@ export class SystemNotificationRepository {
             AND dismissed_at IS NULL
             AND delivered_at <= ${input.readAt.getTime()}`,
       ).run()
+
       const changes = result.meta.changes
+
       return Number.isSafeInteger(changes) && changes >= 0 && changes <= input.deliveryIds.length
         ? changes
         : new Error("System Notification read selection count is invalid")
@@ -337,6 +377,7 @@ export class SystemNotificationRepository {
   ): Promise<NotificationDeliveryEntity | null | Error> {
     try {
       const database = this.c.env.DB
+
       const results = await database.batch([
         toD1Statement(
           database,
@@ -356,16 +397,27 @@ export class SystemNotificationRepository {
       }
 
       const rows = results[1]?.results
+
       if (!Array.isArray(rows) || rows.length > 1) {
         return new Error("System Notification Delivery result is invalid")
       }
-      if (rows.length === 0) return null
+
+      if (rows.length === 0) {
+        return null
+      }
 
       const delivery = toSystemNotificationDelivery(rows[0])
-      if (delivery instanceof Error) return delivery
+
+      if (delivery instanceof Error) {
+        return delivery
+      }
 
       const transition = delivery.markRead(props.readAt)
-      if (transition instanceof Error) return transition
+
+      if (transition instanceof Error) {
+        return transition
+      }
+
       if (!delivery.isRead) {
         return new Error("System Notification read transition was not persisted")
       }
@@ -394,6 +446,7 @@ export class SystemNotificationRepository {
       ).run()
 
       const changes = result.meta.changes
+
       return Number.isSafeInteger(changes) && changes >= 0
         ? changes
         : new Error("System Notification read-all count is invalid")

@@ -13,7 +13,9 @@ import { prepareHistoricalCompanyResourceRevisionFixture } from "@/lib/company/t
 const filename = readdirSync(COMPANY_TEST_MIGRATIONS_DIR).find((name) =>
   name.endsWith("_guard_company_employment_contract_terms.sql"),
 )
-if (filename === undefined) throw new Error("Contract term migration missing")
+if (filename === undefined) {
+  throw new Error("Contract term migration missing")
+}
 const migration = readFileSync(join(COMPANY_TEST_MIGRATIONS_DIR, filename), "utf8")
 const minimalSchema = `CREATE TABLE company_resource_revisions (
   organization_id TEXT, resource_type TEXT, resource_id TEXT, revision INTEGER, attributes_json TEXT
@@ -44,7 +46,9 @@ test.each([false, true])("実製品の既存履歴を保全してD1のbatchで�
       FROM company_resource_revisions WHERE resource_type = 'employment' AND resource_id = ?
       ORDER BY revision DESC LIMIT 1`)
     .bind('{"kind":"FIXED_TERM"}', f.employment.id)
-  if (invalid) await invalidInsert.run()
+  if (invalid) {
+    await invalidInsert.run()
+  }
   const before = await database
     .prepare(
       "SELECT * FROM company_resource_revisions ORDER BY organization_id, resource_type, resource_id, revision",
@@ -71,7 +75,9 @@ test.each([false, true])("実製品の既存履歴を保全してD1のbatchで�
     ).toEqual({ count: 0 })
     const rejected = await invalidInsert.run().catch((cause: unknown) => cause)
     expect(rejected).toBeInstanceOf(Error)
-    if (!(rejected instanceof Error)) throw new Error("Invalid contract was inserted")
+    if (!(rejected instanceof Error)) {
+      throw new Error("Invalid contract was inserted")
+    }
     expect(rejected.message).toContain("company_employment_contract_term_invalid")
   }
   expect(

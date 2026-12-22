@@ -41,10 +41,14 @@ export const POST = machineSessionFactory.createHandlers(
       ip: context.req.header("CF-Connecting-IP") ?? null,
       now: now.getTime(),
     })
-    if (gate.limited) throw new SystemAuthenticationRateLimitedError()
+    if (gate.limited) {
+      throw new SystemAuthenticationRateLimitedError()
+    }
     const systemPrincipalSecretService = new SystemPrincipalSecretService()
     const secretHash = await systemPrincipalSecretService.hashRawSecret(body.secret)
-    if (secretHash instanceof Error) throw new SystemPrincipalUnavailableError(secretHash)
+    if (secretHash instanceof Error) {
+      throw new SystemPrincipalUnavailableError(secretHash)
+    }
     const metadata = StableSystemAuditJsonValue.create({
       client_ip: context.req.header("CF-Connecting-IP") ?? null,
       transport: "system.machine_sessions",
@@ -71,13 +75,19 @@ export const POST = machineSessionFactory.createHandlers(
           metadataJson: metadata.toString(),
           occurredAt: now,
         })
-        if (event instanceof Error) return event
+        if (event instanceof Error) {
+          return event
+        }
         const auditRepository = new SystemAuditEventRepository(systemContext)
         return auditRepository.prepareAppend(event)
       },
     )
-    if (authentication instanceof Error) throw new SystemPrincipalUnavailableError(authentication)
-    if (authentication.kind === "rejected") throw new SystemCredentialsInvalidError()
+    if (authentication instanceof Error) {
+      throw new SystemPrincipalUnavailableError(authentication)
+    }
+    if (authentication.kind === "rejected") {
+      throw new SystemCredentialsInvalidError()
+    }
 
     await rateLimit.resetForIdentifier({ identifier: body.credential_id })
     const systemAccessTokenIssuer = new SystemAccessTokenIssuer(context.env.JWT_SECRET ?? "")
@@ -87,7 +97,9 @@ export const POST = machineSessionFactory.createHandlers(
       machineCredentialId: authentication.credentialId,
       now,
     })
-    if (accessToken instanceof Error) throw new SystemPrincipalUnavailableError(accessToken)
+    if (accessToken instanceof Error) {
+      throw new SystemPrincipalUnavailableError(accessToken)
+    }
 
     return context.json(
       {

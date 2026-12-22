@@ -41,9 +41,13 @@ export class ListSystemScopedRoleBindingsAdapter {
            AND (${input.accountId ?? null} IS NULL OR binding.account_id = ${input.accountId ?? null})
          ORDER BY binding.created_at, binding.id, permission.permission_key`,
       ).all<Row>()
-      if (!result.success) return new Error("failed to list System scoped role bindings")
+
+      if (!result.success) {
+        return new Error("failed to list System scoped role bindings")
+      }
 
       const values = new Map<string, { binding: RoleBindingEntity; permissionKeys: Set<string> }>()
+
       for (const row of result.results) {
         const binding = RoleBindingEntity.create({
           id: row.id,
@@ -53,22 +57,33 @@ export class ListSystemScopedRoleBindingsAdapter {
           createdAt: typeof row.created_at === "number" ? new Date(row.created_at) : row.created_at,
           revokedAt: null,
         })
-        if (binding instanceof Error) return binding
+
+        if (binding instanceof Error) {
+          return binding
+        }
+
         const existing = values.get(binding.id)
+
         if (
           existing !== undefined &&
           (existing.binding.accountId !== binding.accountId ||
             existing.binding.roleId !== binding.roleId ||
             existing.binding.resource?.type !== binding.resource?.type ||
             existing.binding.resource?.id !== binding.resource?.id)
-        )
+        ) {
           return new Error("inconsistent System role binding rows")
+        }
+
         const entry = existing ?? { binding, permissionKeys: new Set<string>() }
+
         if (row.permission_key !== null) {
-          if (typeof row.permission_key !== "string")
+          if (typeof row.permission_key !== "string") {
             return new Error("invalid System role permission")
+          }
+
           entry.permissionKeys.add(row.permission_key)
         }
+
         values.set(binding.id, entry)
       }
 

@@ -4,11 +4,15 @@ export class CompanyProcedureDueAtService {
    * due_days が null、または起点が不正な日付なら null
    */
   dueAt(startedAt: string, dueDays: number | null): string | null {
-    if (dueDays === null) return null
+    if (dueDays === null) {
+      return null
+    }
 
     const date = new Date(startedAt)
 
-    if (Number.isNaN(date.getTime())) return null
+    if (Number.isNaN(date.getTime())) {
+      return null
+    }
 
     date.setUTCDate(date.getUTCDate() + dueDays)
 

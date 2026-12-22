@@ -43,14 +43,25 @@ export class PersonChangeValue {
 
   constructor(props: Props) {
     const value = PersonChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.name = value.name
     this.kana = value.kana
     this.status = value.status
-    if (value.aliases !== undefined) this.aliases = value.aliases
-    if (value.links !== undefined) this.links = value.links
-    if (value.reason !== undefined) this.reason = value.reason
+
+    if (value.aliases !== undefined) {
+      this.aliases = value.aliases
+    }
+
+    if (value.links !== undefined) {
+      this.links = value.links
+    }
+
+    if (value.reason !== undefined) {
+      this.reason = value.reason
+    }
+
     Object.freeze(this)
   }
 

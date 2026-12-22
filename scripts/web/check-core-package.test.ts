@@ -7,7 +7,9 @@ import { inspectCorePackage } from "./check-core-package"
 const directories: string[] = []
 
 afterEach(() => {
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true })
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { recursive: true, force: true })
+  }
 })
 
 function packedPackage(files: Readonly<Record<string, string>>): string {

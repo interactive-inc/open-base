@@ -39,7 +39,9 @@ export const POST = factory.createHandlers(
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
-    if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    if (!key.success) {
+      throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    }
     const actor = await c.var.requireEmployedActor("equipment:write", "equipment:read")
 
     const facilities = new FacilityGuards(c, actor.now)
@@ -52,8 +54,9 @@ export const POST = factory.createHandlers(
         const recipient = await openCompanyEmployeeDirectory.findById(
           restoreWorkforceId("employee", id),
         )
-        if (recipient instanceof Error)
+        if (recipient instanceof Error) {
           throw new HTTPException(503, { message: "employee_directory_unavailable" })
+        }
         return recipient?.employment?.status === "ACTIVE"
       },
       unbooked: facilities.unbooked,
@@ -64,7 +67,9 @@ export const POST = factory.createHandlers(
       employeeId: actor.employeeId,
       now: actor.now,
     })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

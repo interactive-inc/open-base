@@ -76,6 +76,7 @@ export class CandidateErasureRepository {
         }
         ORDER BY erase_due_on, candidate_id LIMIT ${query.limit} OFFSET ${query.offset}`,
     )
+
     const result = (
       await this.c.env.DB.batch<{
         candidate_id: string
@@ -83,7 +84,11 @@ export class CandidateErasureRepository {
         erase_due_on: string
       }>([statement, ...this.c.var.revisions.access.guards])
     )[0]
-    if (!result) throw new Error("recruitment_erasure_read_unavailable")
+
+    if (!result) {
+      throw new Error("recruitment_erasure_read_unavailable")
+    }
+
     const rows = result.results.map((row) => ({
       candidate_id: row.candidate_id,
       applications: z
@@ -91,10 +96,12 @@ export class CandidateErasureRepository {
         .parse(JSON.parse(row.applications_json)),
       erase_due_on: row.erase_due_on,
     }))
+
     await this.c.var.revisions.access.disclose(
       "recruitment_application",
       rows.flatMap((row) => row.applications),
     )
+
     return rows.map((row) => ({
       candidate_id: row.candidate_id,
       application_ids: row.applications.map((application) => application.id).sort(),
@@ -110,6 +117,7 @@ export class CandidateErasureRepository {
       erased_at: erasures.erasedAt,
       application_ids_json: erasures.applicationIdsJson,
     }
+
     const batch2 = await this.c.env.DB.batch([
       toD1Statement(
         this.c.env.DB,
@@ -133,17 +141,20 @@ export class CandidateErasureRepository {
       toD1Statement(this.c.env.DB, latestApplications(candidateId)),
       ...this.c.var.revisions.access.guards,
     ])
+
     const replay = batch2[0]
     const erased = batch2[1]
     const targets = batch2[2]
     const first = (value: typeof replay) => (value?.results[0] as ErasureRow | undefined) ?? null
     const replayed = first(replay)
     const existing = first(erased)
+
     return {
       replay: replayed ? erasureOf(replayed) : null,
       erased: existing ? erasureOf(existing) : null,
       targets: (targets?.results ?? []).map((row) => {
         const target = omitKeys(row as Record<string, unknown>, ["candidate_id"])
+
         return targetSchema.parse(target) as ErasureTarget
       }),
     }
@@ -151,9 +162,11 @@ export class CandidateErasureRepository {
 
   async save(erasure: CandidateErasureEntity, key: string) {
     const candidateId = erasure.candidateId
+
     const expected = JSON.stringify(
       erasure.applications.map((target) => ({ id: target.id, revision: target.revision })),
     )
+
     const unchanged = batchGuard(
       this.c.env.DB,
       sql`(SELECT count(DISTINCT ${applications.recordId}) FROM ${applications}
@@ -167,8 +180,10 @@ export class CandidateErasureRepository {
           ) = json_extract(target.value, '$.revision')
         ) = ${erasure.applications.length}`,
     )
+
     const ids = JSON.stringify(erasure.applicationIds)
     const erasedAt = this.c.var.revisions.access.now.toISOString()
+
     const insert = toD1Statement(
       this.c.env.DB,
       sql`INSERT INTO ${erasures} (${sql.join(
@@ -184,10 +199,12 @@ export class CandidateErasureRepository {
         sql`, `,
       )}) VALUES (${candidateId}, ${this.c.var.revisions.access.accountId}, ${this.c.var.revisions.access.requestId}, ${key}, ${erasedAt}, ${erasure.basis}, ${ids})`,
     )
+
     const remove = toD1Statement(
       this.c.env.DB,
       sql`DELETE FROM ${applications} WHERE json_extract(${applications.snapshotJson}, '$.candidate_id') = ${candidateId}`,
     )
+
     try {
       await this.c.env.DB.batch([
         ...this.c.var.revisions.access.guards,
@@ -196,6 +213,7 @@ export class CandidateErasureRepository {
         remove,
         ...this.c.var.revisions.access.audit("recruitment_erasure", candidateId, 1),
       ])
+
       return {
         candidate_id: candidateId,
         basis: erasure.basis,
@@ -206,13 +224,21 @@ export class CandidateErasureRepository {
       const loaded = await this.load(candidateId, key)
       const replay = loaded.replay
       const erased = loaded.erased
-      if (replay)
+
+      if (replay) {
         return replay.candidate_id === candidateId && replay.basis === erasure.basis
           ? replay
           : new ConflictError("idempotency_key_reused")
-      if (erased) return new ConflictError("recruitment_candidate_erased")
-      if (error instanceof Error && /malformed JSON|constraint/i.test(error.message))
+      }
+
+      if (erased) {
+        return new ConflictError("recruitment_candidate_erased")
+      }
+
+      if (error instanceof Error && /malformed JSON|constraint/i.test(error.message)) {
         return new ConflictError("recruitment_erasure_conflict")
+      }
+
       throw error
     }
   }

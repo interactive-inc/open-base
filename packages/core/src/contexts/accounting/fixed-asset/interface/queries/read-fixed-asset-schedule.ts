@@ -34,15 +34,21 @@ export class ReadFixedAssetSchedule {
 
   async execute(props: Props) {
     const history = await this.fixedAssetRepository.history(props.id)
-    if (!history) return new NotFoundError("fixed_asset_unavailable")
+
+    if (!history) {
+      return new NotFoundError("fixed_asset_unavailable")
+    }
+
     const snapshot = history.snapshot
     const last = history.last
     const records = history.records
     const revision = history.revision
+
     const active =
       snapshot.status === "in_service" ||
       (snapshot.method === "lump_sum" &&
         (snapshot.status === "disposed" || snapshot.status === "sold"))
+
     const first = !active
       ? null
       : last
@@ -50,11 +56,14 @@ export class ReadFixedAssetSchedule {
           ? last.fiscal_year
           : DepreciationCalculator.followingFiscalYear(last.fiscal_year)
         : props.query.fiscalYear
+
     const rule = FixedAssetRuleResolver.resolveFixedAssetRule(snapshot)
     let projection: DepreciationLine[] = []
     let failure: string | null = null
-    if (first && rule instanceof ApplicationError) failure = rule.code
-    else if (first && !(rule instanceof ApplicationError)) {
+
+    if (first && rule instanceof ApplicationError) {
+      failure = rule.code
+    } else if (first && !(rule instanceof ApplicationError)) {
       const projected = DepreciationCalculator.projectDepreciation({
         content: snapshot,
         rule,
@@ -62,9 +71,14 @@ export class ReadFixedAssetSchedule {
         first,
         years: Math.min(props.query.years, MAX_SCHEDULE_YEARS),
       })
-      if (projected instanceof ApplicationError) failure = projected.code
-      else projection = projected
+
+      if (projected instanceof ApplicationError) {
+        failure = projected.code
+      } else {
+        projection = projected
+      }
     }
+
     return {
       id: props.id,
       revision,

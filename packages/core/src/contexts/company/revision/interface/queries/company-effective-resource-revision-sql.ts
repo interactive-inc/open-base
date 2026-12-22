@@ -16,10 +16,12 @@ export class CompanyEffectiveResourceRevisionSql {
       props.organizationRevision === undefined
         ? ""
         : `AND ${other}.organization_revision <= ${props.organizationRevision}`
+
     const sameResource = (other: string) =>
       `${other}.organization_id = ${props.alias}.organization_id
         AND ${other}.resource_type = ${props.alias}.resource_type
         AND ${other}.resource_id = ${props.alias}.resource_id`
+
     return `NOT (${props.alias}.state = 'void' AND ${props.alias}.corrects_revision IS NOT NULL)
     AND NOT EXISTS (
       SELECT 1 FROM company_resource_revisions AS ${props.alias}_same_date

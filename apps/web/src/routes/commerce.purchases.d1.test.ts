@@ -99,8 +99,9 @@ test("依頼は機能、購買と取引先の権限、仕入先の役割と版�
     id: crypto.randomUUID(),
     relationships: [{ role: "customer", starts_on: null, ends_on: null }],
   }
-  for (const party of [supplier, customer])
+  for (const party of [supplier, customer]) {
     expect((await call("external/counterparties", await subjectOf(party))).status).toBe(200)
+  }
   expect((await call(path, request)).status).toBe(403)
   await grant("counterparty:read").run()
   for (const invalid of [
@@ -108,17 +109,20 @@ test("依頼は機能、購買と取引先の権限、仕入先の役割と版�
     { counterparty_revision: 2 },
     { counterparty_name: "Other" },
     { counterparty_id: crypto.randomUUID() },
-  ])
+  ]) {
     expect((await call(path, { ...request, ...invalid })).status).toBe(409)
+  }
   for (const invalid of [
     { total_minor: 1 },
     { status: "ordered" },
     { notice: { ...notice, payment_method: "promissory_note" } },
-  ])
+  ]) {
     expect((await call(path, { ...request, ...invalid })).status).toBe(400)
+  }
   const key = crypto.randomUUID()
-  for (let i = 0; i < 2; i++)
+  for (let i = 0; i < 2; i++) {
     expect(await (await call(path, request, key)).json()).toEqual({ id: request.id, revision: 1 })
+  }
   expect((await call(path, { ...request, name: "Other" }, key)).status).toBe(409)
   expect((await call(path, request)).status).toBe(409)
   const withContract = {
@@ -198,8 +202,9 @@ test("承認を受けた依頼の版だけを発注にし、承認の後に依�
     ).status,
   ).toBe(409)
   const key = crypto.randomUUID()
-  for (let i = 0; i < 2; i++)
+  for (let i = 0; i < 2; i++) {
     expect(await (await save(order, key)).json()).toEqual({ id: request.id, revision: 2 })
+  }
   const [placed] = await listed(call, "?id=" + request.id)
   expect(placed).toMatchObject({
     status: "ordered",

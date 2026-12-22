@@ -20,8 +20,12 @@ export class IncidentReportRepository {
    * 識別子の一覧は一つのJSONの値で渡す。
    */
   async listFor(incidentIds: readonly string[]) {
-    if (incidentIds.length === 0) return []
+    if (incidentIds.length === 0) {
+      return []
+    }
+
     const ids = JSON.stringify([...new Set(incidentIds)])
+
     const rows: Array<
       Omit<IncidentReportChange, "expected_revision"> & {
         record_id: string
@@ -30,6 +34,7 @@ export class IncidentReportRepository {
         actor_account_id: string
       }
     > = []
+
     for (let offset = 0; ; offset += PAGE) {
       const page = await this.c.var.revisions.read<IncidentReportChange>(
         {
@@ -39,8 +44,12 @@ export class IncidentReportRepository {
         },
         { offset, limit: PAGE, history: false },
       )
+
       rows.push(...page)
-      if (page.length < PAGE) return rows
+
+      if (page.length < PAGE) {
+        return rows
+      }
     }
   }
 
@@ -50,8 +59,10 @@ export class IncidentReportRepository {
       key,
       compare: "first",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       existing: current ? parse(current) : null,
@@ -72,9 +83,11 @@ export class IncidentReportRepository {
       ),
       ...this.c.var.revisions.access.guards,
     ])
+
     const target = batch2[0]
     const corrections = batch2[1]
     const row = target?.results[0]
+
     return {
       corrected: row ? parse(row) : undefined,
       alreadyCorrected: (corrections?.results.length ?? 0) > 0,
@@ -93,6 +106,7 @@ export class IncidentReportRepository {
       note: report.note,
       corrects_id: report.correctsId,
     }
+
     return this.c.var.revisions.save(storage, { command, key, references })
   }
 }

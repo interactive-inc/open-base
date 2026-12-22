@@ -30,6 +30,7 @@ export class GrantSystemScopedRoleBindingWithEffectsAdapter {
   ): Promise<Readonly<{ bindingId: string; created: boolean }> | "forbidden" | "conflict" | Error> {
     const c = props
     const now = c.now.getTime()
+
     const statements: D1PreparedStatement[] = [
       toD1Statement(
         this.c.env.DB,
@@ -94,6 +95,7 @@ export class GrantSystemScopedRoleBindingWithEffectsAdapter {
       ),
       ...c.effects,
     ]
+
     if (!c.existing) {
       statements.push(
         toD1Statement(
@@ -113,14 +115,18 @@ export class GrantSystemScopedRoleBindingWithEffectsAdapter {
         ...c.auditStatements,
       )
     }
+
     try {
       const results = await this.c.env.DB.batch(statements)
+
       return results.length === statements.length && results.every((result) => result.success)
         ? { bindingId: c.bindingId, created: !c.existing }
         : new Error("System scoped role grant batch did not succeed")
     } catch (caught) {
-      if (caught instanceof Error && caught.message.toLowerCase().includes("unique"))
+      if (caught instanceof Error && caught.message.toLowerCase().includes("unique")) {
         return "conflict"
+      }
+
       if (caught instanceof Error && caught.message.includes("malformed JSON")) {
         const allowed = await RevokeSystemScopedRoleBindingAdapter.canActorManage({
           database: this.c.env.DB,
@@ -130,9 +136,14 @@ export class GrantSystemScopedRoleBindingWithEffectsAdapter {
           requiredPermissionKey: c.requiredPermissionKey,
           targetRoleId: c.roleId,
         })
-        if (allowed instanceof Error) return allowed
+
+        if (allowed instanceof Error) {
+          return allowed
+        }
+
         return allowed ? "conflict" : "forbidden"
       }
+
       return caught instanceof Error ? caught : new Error("System scoped role grant failed")
     }
   }

@@ -30,6 +30,7 @@ export class SystemSessionTestContext {
 
   static async create(): Promise<SystemSessionTestContext> {
     const database = await createLocalD1Database({ schema })
+
     return new SystemSessionTestContext(
       database,
       Object.freeze({ env: Object.freeze({ DB: database }) }),

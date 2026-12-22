@@ -55,12 +55,14 @@ export class ReadCompanyResources {
     ) {
       return { ok: false, cause: new CompanySnapshotRevisionError() }
     }
+
     if (query.includeEnded === true && query.effectiveOn === undefined) {
       return { ok: false, cause: new Error("includeEnded requires effectiveOn") }
     }
 
     try {
       const effectiveOn = query.effectiveOn ?? null
+
       // ID と種別の上限をそれぞれ許容し、時点・会社の条件を足しても D1 の bind 上限を超えない。
       const conditions = (alias: SQL) => [
         sql`${alias}resource_type IN (SELECT value FROM json_each(${JSON.stringify(query.types)}))`,
@@ -70,6 +72,7 @@ export class ReadCompanyResources {
             ]
           : []),
       ]
+
       const resourceConditions = sql.join(conditions(sql`resource.`), sql` AND `)
 
       // code は版を選んだ後で絞る。先に絞ると改名済みの旧版が復活する。
@@ -77,21 +80,27 @@ export class ReadCompanyResources {
         query.codes === undefined
           ? sql``
           : sql`AND json_extract(attributes_json, '$.code') IN (SELECT value FROM json_each(${JSON.stringify(query.codes)}))`
+
       const resourceEmployeeIds = query.employmentEmployeeIds ?? query.accountLinkEmployeeIds
+
       const resourceEmployeeCondition =
         resourceEmployeeIds === undefined
           ? sql``
           : sql`AND json_extract(attributes_json, '$.employeeId') IN (SELECT value FROM json_each(${JSON.stringify(resourceEmployeeIds)}))`
+
       const accountCondition =
         query.accountLinkAccountIds === undefined
           ? sql``
           : sql`AND json_extract(attributes_json, '$.accountId') IN (SELECT value FROM json_each(${JSON.stringify(query.accountLinkAccountIds)}))`
+
       const effectiveEndCondition =
         query.includeEnded === true
           ? sql``
           : sql`AND (effective_to IS NULL OR effective_to > ${effectiveOn})`
+
       const candidateFilters = ReadCompanyResources.toCandidateFilters(query)
       const candidateCondition = sql.join([...candidateFilters], sql`\n`)
+
       // 候補で絞るときは、単項 + で会社版の範囲条件を索引に使わせない。統計の無いDBでは、会社版の範囲で
       // 組織の全版を読む索引が、候補の resource を一意索引で引く計画より先に選ばれるため。
       const revisionColumn =
@@ -225,9 +234,11 @@ export class ReadCompanyResources {
         ),
         resourceStatement,
       ])
+
       const revisionResult = batch2[0]
       const resourceResult = batch2[1]
       const revisionRow = revisionResult?.results[0]
+
       const revision =
         revisionRow !== undefined &&
         revisionRow !== null &&
@@ -235,6 +246,7 @@ export class ReadCompanyResources {
         "revision" in revisionRow
           ? revisionRow.revision
           : undefined
+
       if (
         revision !== undefined &&
         (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 0)
@@ -250,11 +262,17 @@ export class ReadCompanyResources {
       }
 
       const resources: ResourceRevisionValue[] = []
+
       for (const row of resourceResult?.results ?? []) {
         const resource = ReadCompanyResources.toCompanyResource(row as CompanyResourceRow)
-        if (resource instanceof Error) return { ok: false, cause: resource }
+
+        if (resource instanceof Error) {
+          return { ok: false, cause: resource }
+        }
+
         resources.push(resource)
       }
+
       return {
         ok: true,
         organizationRevision: query.organizationRevision ?? (revision === undefined ? 0 : revision),
@@ -271,7 +289,10 @@ export class ReadCompanyResources {
     revision: number,
     ids: readonly string[],
   ): Promise<readonly ReferencePeriod[]> {
-    if (!ids.length) return []
+    if (!ids.length) {
+      return []
+    }
+
     const result = await toD1Statement(
       this.c.env.DB,
       sql`SELECT organization_id AS organizationId, resource_type AS type, resource_id AS id, revision, state,
@@ -282,7 +303,11 @@ export class ReadCompanyResources {
        WHERE organization_id=${organizationId} AND organization_revision<=${revision} AND resource_id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))
      ) WHERE rank=1`,
     ).all<ReferencePeriod>()
-    if (!result.success) throw new Error("Company reference history unavailable")
+
+    if (!result.success) {
+      throw new Error("Company reference history unavailable")
+    }
+
     return result.results
   }
 
@@ -327,13 +352,23 @@ export class ReadCompanyResources {
                   AND organization_revision <= ${revision}
                 ORDER BY resource_type, resource_id, revision`,
     ).all<CompanyResourceRow>()
-    if (!history.success) return new Error("Company resource history is unavailable")
+
+    if (!history.success) {
+      return new Error("Company resource history is unavailable")
+    }
+
     const resources: ResourceRevisionValue[] = []
+
     for (const row of history.results) {
       const resource = ReadCompanyResources.toCompanyResource(row)
-      if (resource instanceof Error) return resource
+
+      if (resource instanceof Error) {
+        return resource
+      }
+
       resources.push(resource)
     }
+
     return resources
   }
 
@@ -348,12 +383,18 @@ export class ReadCompanyResources {
       { type: "account-employee-link", path: "$.employeeId", values: query.accountLinkEmployeeIds },
       { type: "employment", path: "$.employeeId", values: query.employmentEmployeeIds },
     ] as const
+
     const filters: SQL[] = []
+
     for (const lookup of lookups) {
-      if (lookup.values === undefined) continue
+      if (lookup.values === undefined) {
+        continue
+      }
+
       // 種別と path は上の固定の一覧だけから埋め込む。束縛すると部分式索引に一致しない。
       const type = sql.raw(`'${lookup.type}'`)
       const path = sql.raw(`'${lookup.path}'`)
+
       filters.push(sql`AND resource.resource_id IN (
         SELECT candidate.resource_id FROM company_resource_revisions AS candidate
          WHERE candidate.organization_id = ${query.organizationId}
@@ -361,6 +402,7 @@ export class ReadCompanyResources {
            AND json_extract(candidate.attributes_json, ${path}) IN (SELECT value FROM json_each(${JSON.stringify(lookup.values)}))
       )`)
     }
+
     return filters
   }
 
@@ -368,14 +410,19 @@ export class ReadCompanyResources {
     if (!ResourceRevisionValue.isType(row.resource_type)) {
       return new Error("Unknown Company resource type")
     }
-    if (row.state !== "active" && row.state !== "void") return new Error("Invalid Company state")
+
+    if (row.state !== "active" && row.state !== "void") {
+      return new Error("Invalid Company state")
+    }
 
     let attributes: unknown
+
     try {
       attributes = JSON.parse(row.attributes_json)
     } catch (cause) {
       return new Error("Invalid Company attributes", { cause })
     }
+
     if (attributes === null || typeof attributes !== "object" || Array.isArray(attributes)) {
       return new Error("Invalid Company attributes")
     }

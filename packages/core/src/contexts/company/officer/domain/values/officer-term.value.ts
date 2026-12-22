@@ -67,10 +67,18 @@ export class OfficerTermValue {
 
   /** 有効な任期の版を読み取りの形にする。取り消した版と属性が読めない版は返さない。 */
   static fromRecord(resource: ResourceRevisionValue): OfficerTerm | null {
-    if (resource.type !== "officer" || resource.state !== "active") return null
+    if (resource.type !== "officer" || resource.state !== "active") {
+      return null
+    }
+
     const parsed = companyOfficerAttributesSchema.safeParse(resource.attributes)
-    if (!parsed.success) return null
+
+    if (!parsed.success) {
+      return null
+    }
+
     const attributes = parsed.data
+
     return new OfficerTermValue({
       officer_id: resource.id,
       officer_revision: resource.revision,
@@ -96,30 +104,50 @@ export class OfficerTermValue {
    * 任期満了の予定の日は就任の日より前にしない。取り消す版は属性の形だけを確かめる。
    */
   static validate(resource: ResourceRevisionValue): CompanyResourceValidationError | null {
-    if (resource.type !== "officer") return new CompanyResourceValidationError("invalid_change")
+    if (resource.type !== "officer") {
+      return new CompanyResourceValidationError("invalid_change")
+    }
+
     const attributes = companyOfficerAttributesSchema.safeParse(resource.attributes)
-    if (!attributes.success) return new CompanyResourceValidationError("invalid_officer_term")
-    if (resource.state === "void") return null
+
+    if (!attributes.success) {
+      return new CompanyResourceValidationError("invalid_officer_term")
+    }
+
+    if (resource.state === "void") {
+      return null
+    }
+
     const term = { startsOn: resource.effectiveFrom, endsOn: resource.effectiveTo }
     const appointedOn = attributes.data.appointedOn
     const scheduledEndOn = attributes.data.scheduledEndOn
     const endedOn = attributes.data.endedOn
-    if (appointedOn > term.startsOn)
+
+    if (appointedOn > term.startsOn) {
       return new CompanyResourceValidationError("invalid_officer_term")
-    if (scheduledEndOn !== null && scheduledEndOn < term.startsOn)
+    }
+
+    if (scheduledEndOn !== null && scheduledEndOn < term.startsOn) {
       return new CompanyResourceValidationError("invalid_officer_term")
-    if (endedOn === null)
+    }
+
+    if (endedOn === null) {
       return term.endsOn === null
         ? null
         : new CompanyResourceValidationError("invalid_officer_term")
+    }
+
     const endDate = CalendarDateValue.create(endedOn)
     const endsOn = endDate instanceof Error ? endDate : endDate.next()
+
     if (
       endsOn instanceof Error ||
       term.endsOn !== endsOn ||
       !new HalfOpenPeriod(term).containsDate(endedOn)
-    )
+    ) {
       return new CompanyResourceValidationError("invalid_officer_term")
+    }
+
     return null
   }
 }

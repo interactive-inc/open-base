@@ -14,7 +14,9 @@ function receiptBytes(): Uint8Array<ArrayBuffer> {
 function kekOf(version: number) {
   const registry = AttachmentKekRegistry.fromEnv(createSystemAttachmentTestKekEnvironment(version))
 
-  if (registry instanceof Error) throw registry
+  if (registry instanceof Error) {
+    throw registry
+  }
 
   return registry.current()
 }
@@ -110,7 +112,9 @@ describe("attachment envelope encryption", () => {
       kekOf(2),
     )
 
-    if (rewrapped instanceof Error) throw rewrapped
+    if (rewrapped instanceof Error) {
+      throw rewrapped
+    }
 
     expect(rewrapped.kekVersion).toBe(2)
 
@@ -138,7 +142,9 @@ describe("AttachmentKekRegistry", () => {
       }),
     )
 
-    if (registry instanceof Error) throw registry
+    if (registry instanceof Error) {
+      throw registry
+    }
 
     expect(registry.current().version).toBe(2)
     expect(registry.versions()).toEqual([1, 2])
@@ -148,7 +154,9 @@ describe("AttachmentKekRegistry", () => {
   test("設定に無い version は fail-closed で拒否する", () => {
     const registry = AttachmentKekRegistry.fromEnv(createSystemAttachmentTestKekEnvironment(1))
 
-    if (registry instanceof Error) throw registry
+    if (registry instanceof Error) {
+      throw registry
+    }
 
     expect(registry.resolve(9)).toBeInstanceOf(Error)
   })
@@ -162,7 +170,9 @@ describe("AttachmentKekRegistry", () => {
   test("base64 の鍵を 32 バイトへ復元する", () => {
     const registry = AttachmentKekRegistry.fromEnv(createSystemAttachmentTestKekEnvironment(1))
 
-    if (registry instanceof Error) throw registry
+    if (registry instanceof Error) {
+      throw registry
+    }
 
     expect(registry.current().key.byteLength).toBe(32)
     expect(

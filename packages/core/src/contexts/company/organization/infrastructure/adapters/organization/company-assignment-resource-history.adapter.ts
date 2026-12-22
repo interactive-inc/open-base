@@ -23,13 +23,23 @@ export class CompanyAssignmentResourceHistoryAdapter {
     resource: Readonly<{ organizationId: string; id: string }>,
   ): Promise<ReadonlyArray<ResourceRevisionValue> | Error> {
     const revisions = await this.readRevisions(resource)
-    if (revisions instanceof Error) return revisions
+
+    if (revisions instanceof Error) {
+      return revisions
+    }
+
     const history: ResourceRevisionValue[] = []
+
     for (const revision of revisions) {
       const entity = ResourceRevisionValue.create(revision)
-      if (entity instanceof Error) return entity
+
+      if (entity instanceof Error) {
+        return entity
+      }
+
       history.push(entity)
     }
+
     return history
   }
 
@@ -46,7 +56,11 @@ export class CompanyAssignmentResourceHistoryAdapter {
       FROM company_resource_revisions WHERE organization_id = ${resource.organizationId} AND resource_type = 'assignment' AND resource_id = ${resource.id}
       ORDER BY revision`,
     ).all()
-    if (!rows.success) return new Error("failed to read assignment resource history")
+
+    if (!rows.success) {
+      return new Error("failed to read assignment resource history")
+    }
+
     const parsed = z
       .array(
         z.object({
@@ -59,11 +73,20 @@ export class CompanyAssignmentResourceHistoryAdapter {
         }),
       )
       .safeParse(rows.results)
-    if (!parsed.success) return parsed.error
+
+    if (!parsed.success) {
+      return parsed.error
+    }
+
     const history: CompanyAssignmentResourceHistoryEntry[] = []
+
     for (const row of parsed.data) {
       const attributes = z.record(z.string(), z.json()).safeParse(JSON.parse(row.attributes_json))
-      if (!attributes.success) return attributes.error
+
+      if (!attributes.success) {
+        return attributes.error
+      }
+
       history.push({
         organizationId: resource.organizationId,
         type: "assignment",
@@ -76,6 +99,7 @@ export class CompanyAssignmentResourceHistoryAdapter {
         correctsRevision: row.corrects_revision,
       })
     }
+
     return history
   }
 }

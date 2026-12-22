@@ -55,6 +55,7 @@ export class TargetChangeValue {
 
   constructor(props: Props) {
     const value = TargetChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.title = value.title

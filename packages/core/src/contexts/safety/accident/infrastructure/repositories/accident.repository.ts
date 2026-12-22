@@ -27,6 +27,7 @@ export class AccidentRepository {
   ) {
     const employeeId = query.employeeId
     const page = omitKeys(query, ["employeeId"])
+
     return this.c.var.revisions.read<AccidentChangeValue>(
       {
         ...storage,
@@ -43,6 +44,7 @@ export class AccidentRepository {
   async load(id: string, key: string) {
     const replay = (await this.c.var.revisions.load(accidents, { id, key, compare: "latest" }))
       .replay
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       state: await this.readState(id),
@@ -51,6 +53,7 @@ export class AccidentRepository {
 
   async readState(id: string) {
     const state = (await this.readStates([id]))[0]
+
     return state ?? null
   }
 
@@ -69,6 +72,7 @@ export class AccidentRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     return (rows?.results ?? []).map((row) => ({ accident: parse(row), revision: row.revision }))
   }
 
@@ -95,6 +99,7 @@ export class AccidentRepository {
       status: accident.status,
       reason: accident.reason,
     }
+
     return this.c.var.revisions.save(storage, { command, key, references })
   }
 }

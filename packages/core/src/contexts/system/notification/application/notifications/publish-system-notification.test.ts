@@ -63,7 +63,9 @@ function createMessage(id: string): NotificationMessageEntity {
     source: null,
     createdAt: new Date(1_000),
   })
-  if (message instanceof Error) throw message
+  if (message instanceof Error) {
+    throw message
+  }
 
   return message
 }
@@ -82,7 +84,9 @@ function createDelivery(
     readAt,
     dismissedAt: null,
   })
-  if (delivery instanceof Error) throw delivery
+  if (delivery instanceof Error) {
+    throw delivery
+  }
 
   return delivery
 }
@@ -91,7 +95,9 @@ function createBatch(
   deliveries: Array<NotificationDeliveryEntity>,
 ): NotificationDeliveryBatchValue {
   const batch = NotificationDeliveryBatchValue.create(deliveries)
-  if (batch instanceof Error) throw batch
+  if (batch instanceof Error) {
+    throw batch
+  }
 
   return batch
 }

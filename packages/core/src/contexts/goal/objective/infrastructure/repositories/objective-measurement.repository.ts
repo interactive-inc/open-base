@@ -45,13 +45,25 @@ export class ObjectiveMeasurementRepository {
     const objective = sql`json_extract(current.snapshot_json, '$.objective_id')`
     const measuredOn = sql`json_extract(current.snapshot_json, '$.measured_on')`
     const conditions: SQL[] = [visibleObjectiveSql(objective, viewer)]
-    if (query.objective_id !== undefined) conditions.push(sql`${objective} = ${query.objective_id}`)
-    if (query.indicator_id !== undefined)
+
+    if (query.objective_id !== undefined) {
+      conditions.push(sql`${objective} = ${query.objective_id}`)
+    }
+
+    if (query.indicator_id !== undefined) {
       conditions.push(
         sql`json_extract(current.snapshot_json, '$.indicator_id') = ${query.indicator_id}`,
       )
-    if (query.from !== undefined) conditions.push(sql`${measuredOn} >= ${query.from}`)
-    if (query.to !== undefined) conditions.push(sql`${measuredOn} <= ${query.to}`)
+    }
+
+    if (query.from !== undefined) {
+      conditions.push(sql`${measuredOn} >= ${query.from}`)
+    }
+
+    if (query.to !== undefined) {
+      conditions.push(sql`${measuredOn} <= ${query.to}`)
+    }
+
     const rows = await this.c.var.revisions.read<ObjectiveMeasurementSnapshot>(
       {
         ...storage,
@@ -61,9 +73,11 @@ export class ObjectiveMeasurementRepository {
       },
       query,
     )
+
     const definitions = await this.definitions(
       rows.map((row) => ({ id: row.indicator_id, revision: row.indicator_revision })),
     )
+
     return rows.map((row) => ({
       ...row,
       definition: definitions.get(`${row.indicator_id}:${row.indicator_revision}`) ?? null,
@@ -73,7 +87,10 @@ export class ObjectiveMeasurementRepository {
   /** 指標の版を一度に読む。 */
   private async definitions(pairs: ReadonlyArray<{ id: string; revision: number }>) {
     const unique = [...new Map(pairs.map((pair) => [`${pair.id}:${pair.revision}`, pair])).values()]
-    if (unique.length === 0) return new Map<string, Definition>()
+
+    if (unique.length === 0) {
+      return new Map<string, Definition>()
+    }
 
     const result = (
       await this.c.env.DB.batch<{ record_id: string; revision: number; snapshot_json: string }>([
@@ -87,10 +104,13 @@ export class ObjectiveMeasurementRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const rows = result?.results ?? []
+
     return new Map<string, Definition>(
       rows.map((row) => {
         const indicator = objectiveIndicatorSnapshotSchema.parse(JSON.parse(row.snapshot_json))
+
         return [
           `${row.record_id}:${row.revision}`,
           {
@@ -113,8 +133,10 @@ export class ObjectiveMeasurementRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -141,6 +163,7 @@ export class ObjectiveMeasurementRepository {
       status: measurement.status,
       reason: measurement.reason,
     }
+
     return this.c.var.revisions.save(storage, {
       command,
       key,
@@ -160,7 +183,9 @@ export class ObjectiveMeasurementRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = result?.results[0]
+
     return row ? { revision: row.revision, snapshot: parse(row) } : null
   }
 

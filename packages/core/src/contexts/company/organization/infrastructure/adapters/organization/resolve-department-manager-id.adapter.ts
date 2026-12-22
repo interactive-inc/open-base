@@ -16,10 +16,18 @@ export class ResolveDepartmentManagerIdAdapter {
     const snapshot = await new ReadCanonicalOrganizationStateAdapter(
       this.c,
     ).readCanonicalOrganizationState(CalendarDateValue.restore(asOf))
-    if (snapshot instanceof Error) return snapshot
+
+    if (snapshot instanceof Error) {
+      return snapshot
+    }
+
     const target = snapshot.employees.find((employee) => employee.employeeId === targetEmployeeId)
     const organizationUnitId = target?.primaryAssignment?.organizationUnitId
-    if (organizationUnitId === undefined) return null
+
+    if (organizationUnitId === undefined) {
+      return null
+    }
+
     const managers = snapshot.employees.flatMap((employee) =>
       employee.responsibilities.some(
         (responsibility) =>
@@ -29,7 +37,11 @@ export class ResolveDepartmentManagerIdAdapter {
         ? [employee.employeeId]
         : [],
     )
-    if (managers.length > 1) return new Error("organization manager is ambiguous")
+
+    if (managers.length > 1) {
+      return new Error("organization manager is ambiguous")
+    }
+
     return managers[0] ?? null
   }
 }

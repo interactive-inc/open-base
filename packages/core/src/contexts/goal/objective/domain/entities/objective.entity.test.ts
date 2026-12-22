@@ -23,7 +23,9 @@ const registered: Readonly<ObjectiveChangeValue> = {
 
 function saved(command: Readonly<ObjectiveChangeValue> = registered) {
   const entity = ObjectiveEntity.change(null, command, { employeeId: creator })
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   return toObjectiveRecord(entity)
 }
 
@@ -102,7 +104,9 @@ test("閉じると取り消すは内容を変えず、閉じた目標には版�
     ObjectiveEntity.change(previous, { ...close, title: "Other" }, { employeeId: creator }),
   ).toMatchObject({ constructor: ConflictError, code: "invalid_objective_transition" })
   const closed = ObjectiveEntity.change(previous, close, { employeeId: creator })
-  if (closed instanceof ApplicationError) throw closed
+  if (closed instanceof ApplicationError) {
+    throw closed
+  }
   expect(closed).toMatchObject({ status: "closed", checksOwner: false })
   expect(
     ObjectiveEntity.change(

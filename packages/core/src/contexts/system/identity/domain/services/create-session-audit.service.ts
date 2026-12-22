@@ -45,7 +45,10 @@ export class CreateSessionAuditService {
     context: SystemSessionAuditContext,
   ): SessionRotationAuditEvents | Error {
     const occurredAt = rotation.previous.rotatedAt
-    if (occurredAt === null) return new Error("System Session rotation time is missing")
+
+    if (occurredAt === null) {
+      return new Error("System Session rotation time is missing")
+    }
 
     const rotated = this.create(uuid(), {
       actorAccountId: rotation.previous.accountId,
@@ -56,7 +59,10 @@ export class CreateSessionAuditService {
       occurredAt,
       context,
     })
-    if (rotated instanceof Error) return rotated
+
+    if (rotated instanceof Error) {
+      return rotated
+    }
 
     const reused = this.create(uuid(), {
       actorAccountId: rotation.previous.accountId,
@@ -67,7 +73,10 @@ export class CreateSessionAuditService {
       occurredAt,
       context,
     })
-    if (reused instanceof Error) return reused
+
+    if (reused instanceof Error) {
+      return reused
+    }
 
     const invalid = this.create(uuid(), {
       actorAccountId: rotation.previous.accountId,
@@ -78,7 +87,10 @@ export class CreateSessionAuditService {
       occurredAt,
       context,
     })
-    if (invalid instanceof Error) return invalid
+
+    if (invalid instanceof Error) {
+      return invalid
+    }
 
     return Object.freeze({ rotated, reused, invalid })
   }

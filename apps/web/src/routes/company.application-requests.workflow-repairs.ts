@@ -51,7 +51,9 @@ export const GET = factory.createHandlers(
   zValidator("query", z.object({ limit: z.string().optional(), offset: z.string().optional() })),
   async (c) => {
     const session = c.var.session
-    if (session === null) throw new UnauthorizedError()
+    if (session === null) {
+      throw new UnauthorizedError()
+    }
     if (!canRepairWorkflow(session)) {
       throw new ForbiddenError()
     }
@@ -83,13 +85,17 @@ export const GET = factory.createHandlers(
       offset: 0,
       at: now,
     })
-    if (pending instanceof Error) throw new InternalError("failed to inspect workflow tasks")
+    if (pending instanceof Error) {
+      throw new InternalError("failed to inspect workflow tasks")
+    }
 
     // 1 周目: 案件ごとの task と候補者だけを読み、参加者解決に要る Account ID を集める。
     const targets: InspectionTarget[] = []
     const accountIds: AccountId[] = []
     for (const proposal of pending.proposals) {
-      if (proposal.currentTaskKey === null || proposal.currentTaskRound === null) continue
+      if (proposal.currentTaskKey === null || proposal.currentTaskRound === null) {
+        continue
+      }
 
       const tasks = await query.listTasks(proposal.caseId)
       const candidateAccountIds = await query.listTaskCandidateAccountIds({
@@ -105,7 +111,9 @@ export const GET = factory.createHandlers(
       const current = tasks.find(
         (task) => task.key === proposal.currentTaskKey && task.round === proposal.currentTaskRound,
       )
-      if (current === undefined) continue
+      if (current === undefined) {
+        continue
+      }
 
       accountIds.push(...candidateAccountIds)
       accountIds.push(proposal.createdByAccountId)
@@ -155,7 +163,9 @@ export const GET = factory.createHandlers(
         .filter(
           (participant) => participant.status === "ACTIVE" || participant.status === "ON_LEAVE",
         ).length
-      if (reachable >= Math.max(target.requiredApprovals, target.requiredParticipants)) continue
+      if (reachable >= Math.max(target.requiredApprovals, target.requiredParticipants)) {
+        continue
+      }
 
       const owners = participantsByAccountId.get(target.createdByAccountId) ?? []
       repairs.push({ ...target.repair, applicant_name: owners.at(0)?.employeeName ?? null })

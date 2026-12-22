@@ -30,6 +30,7 @@ export class MeetingResolutionValue {
 
   constructor(props: Props) {
     const value = MeetingResolutionValue.schema.parse(props)
+
     this.agenda_item_id = value.agenda_item_id
     this.meeting_id = value.meeting_id
     this.expected_revision = value.expected_revision

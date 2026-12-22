@@ -36,7 +36,9 @@ function registered(extra: Partial<FixedAssetChangeValue> = {}) {
     contextOf({ thresholdYen: 0 }),
   )
   const payload = FixedAssetEntity.approvalPayloadOf(draft)
-  if (!payload) throw new Error("no payload")
+  if (!payload) {
+    throw new Error("no payload")
+  }
   return snapshotOf(
     draft,
     next(draft, { change: { type: "registered", application_number: 7 } }),

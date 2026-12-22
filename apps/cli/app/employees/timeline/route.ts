@@ -20,8 +20,12 @@ export default factory.createHandlers(
   ),
   async (c) => {
     const input = c.req.valid("json")
-    if (input.help) return c.text(help)
-    if (!input.code) throw new UsageError("--code が必要です")
+    if (input.help) {
+      return c.text(help)
+    }
+    if (!input.code) {
+      throw new UsageError("--code が必要です")
+    }
     const client = await createClient()
     const response = await client.company["employee-lifecycle"][":code"].events.$get({
       param: { code: input.code },

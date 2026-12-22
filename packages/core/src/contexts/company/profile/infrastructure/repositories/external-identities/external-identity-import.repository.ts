@@ -96,55 +96,90 @@ export class ExternalIdentityImportRepository {
         now: now.toISOString(),
         timeZone: this.c.env.COMPANY_TIME_ZONE,
       })
-      if (effectiveOn instanceof Error) return { kind: "unavailable", cause: effectiveOn }
+
+      if (effectiveOn instanceof Error) {
+        return { kind: "unavailable", cause: effectiveOn }
+      }
+
       const authorization = await new AuthorizeMachineOperation(this.c).prepare({
         actor,
         resource: { type: "system:identity_provider", id: "oidc" },
         permissions: ["account:manage", "employee:write", "iam:write"],
         now,
       })
-      if (authorization instanceof Error) return { kind: "unavailable", cause: authorization }
-      if (authorization === "forbidden") return { kind: "forbidden" }
+
+      if (authorization instanceof Error) {
+        return { kind: "unavailable", cause: authorization }
+      }
+
+      if (authorization === "forbidden") {
+        return { kind: "forbidden" }
+      }
+
       const fingerprint = await command.fingerprint(actor.accountId)
-      if (fingerprint instanceof Error) return { kind: "unavailable", cause: fingerprint }
+
+      if (fingerprint instanceof Error) {
+        return { kind: "unavailable", cause: fingerprint }
+      }
+
       const replay = await this.replay(command.commandId, fingerprint)
-      if (replay !== null) return replay
+
+      if (replay !== null) {
+        return replay
+      }
+
       // 同じ命令の同時送信は、最初の照会の後に他方が確定して版や対象が変わることがある。
       // 競合として返す前に受領を照会し直し、確定済みなら保存済みの結果を返す。
-      if ((await this.revision()) !== command.expectedRevision)
+      if ((await this.revision()) !== command.expectedRevision) {
         return (
           (await this.replay(command.commandId, fingerprint)) ?? {
             kind: "conflict",
             reason: "organization_revision",
           }
         )
+      }
+
       const prepared: PreparedItem[] = []
+
       for (const input of command.identities) {
         const item = await this.prepareItem({ input, command, actor, now, effectiveOn })
-        if (item.kind !== "prepared")
+
+        if (item.kind !== "prepared") {
           return item.kind === "conflict"
             ? ((await this.replay(command.commandId, fingerprint)) ?? item)
             : item
+        }
+
         prepared.push(item)
       }
+
       const newAccountEmails = prepared.flatMap((item) =>
         item.newAccountEmail === undefined ? [] : [item.newAccountEmail],
       )
-      if (command.validateNewAccountEmails(newAccountEmails) instanceof Error)
+
+      if (command.validateNewAccountEmails(newAccountEmails) instanceof Error) {
         return (
           (await this.replay(command.commandId, fingerprint)) ?? {
             kind: "conflict",
             reason: "explicit_account_link_required",
           }
         )
+      }
+
       const resources = prepared.flatMap((item) => item.resources)
       const summary = { created: 0, updated: 0, skipped: 0 }
-      for (const item of prepared) summary[item.outcome] += 1
+
+      for (const item of prepared) {
+        summary[item.outcome] += 1
+      }
+
       const statements: D1PreparedStatement[] = [
         ...authorization,
         ...prepared.flatMap((item) => item.before),
       ]
+
       const database = this.c.env.DB
+
       if (resources.length > 0) {
         const change = CompanyChangeValue.create({
           commandId: `external-identity:${command.commandId}`,
@@ -154,16 +189,32 @@ export class ExternalIdentityImportRepository {
           recordedAt: now.getTime(),
           resources,
         })
-        if (change instanceof Error) return { kind: "invalid", reason: "resources" }
+
+        if (change instanceof Error) {
+          return { kind: "invalid", reason: "resources" }
+        }
+
         const journal = await new OpenCompanyResourceJournal(this.c).prepare(change)
-        if (journal instanceof Error) return { kind: "unavailable", cause: journal }
+
+        if (journal instanceof Error) {
+          return { kind: "unavailable", cause: journal }
+        }
+
         const projection = await new OpenCompanyWorkforceResourceProjection(this.c).prepare(
           change,
           journal.fingerprint,
         )
-        if (projection instanceof Error) return { kind: "unavailable", cause: projection }
+
+        if (projection instanceof Error) {
+          return { kind: "unavailable", cause: projection }
+        }
+
         const accounts = new CompanyAccountResourceProjectionAdapter(this.c).prepare(change)
-        if (accounts instanceof Error) return { kind: "unavailable", cause: accounts }
+
+        if (accounts instanceof Error) {
+          return { kind: "unavailable", cause: accounts }
+        }
+
         statements.push(
           ...journal.statements,
           ...projection,
@@ -186,12 +237,14 @@ export class ExternalIdentityImportRepository {
           ),
         )
       }
+
       statements.push(
         toD1Statement(
           database,
           sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
         ),
       )
+
       statements.push(
         toD1Statement(
           database,
@@ -201,17 +254,27 @@ export class ExternalIdentityImportRepository {
         VALUES (${organizationId}, ${command.commandId}, ${fingerprint}, ${command.expectedRevision + 1}, ${JSON.stringify(summary)}, ${now.getTime()}, ${actor.accountId}, ${actor.credentialId}, ${command.reason}, ${command.expectedRevision})`,
         ),
       )
+
       try {
         const written = await database.batch(statements)
-        if (written.length !== statements.length || written.some((part) => !part.success))
+
+        if (written.length !== statements.length || written.some((part) => !part.success)) {
           return { kind: "unavailable", cause: new Error("external import batch failed") }
+        }
       } catch (cause) {
         const concurrentReplay = await this.replay(command.commandId, fingerprint)
-        if (concurrentReplay !== null) return concurrentReplay
-        if ((await this.revision()) !== command.expectedRevision)
+
+        if (concurrentReplay !== null) {
+          return concurrentReplay
+        }
+
+        if ((await this.revision()) !== command.expectedRevision) {
           return { kind: "conflict", reason: "organization_revision" }
+        }
+
         return { kind: "unavailable", cause }
       }
+
       return {
         kind: "applied",
         summary,
@@ -227,7 +290,11 @@ export class ExternalIdentityImportRepository {
     const input = context.input
     const identityAdapter = new SystemProvisionedIdentities(this.c)
     const current = await identityAdapter.find("oidc", input.subject)
-    if (current instanceof Error) return { kind: "unavailable", cause: current }
+
+    if (current instanceof Error) {
+      return { kind: "unavailable", cause: current }
+    }
+
     if (
       current !== null &&
       (current.accountStatus !== "active" ||
@@ -238,8 +305,11 @@ export class ExternalIdentityImportRepository {
     ) {
       return { kind: "conflict", reason: "identity_inactive" }
     }
-    if (current !== null && input.accountId !== null && input.accountId !== current.accountId)
+
+    if (current !== null && input.accountId !== null && input.accountId !== current.accountId) {
       return { kind: "conflict", reason: "identity_owner" }
+    }
+
     const canonical = CanonicalSystemJsonValue.create({
       subject: input.subject,
       email: input.email,
@@ -248,9 +318,17 @@ export class ExternalIdentityImportRepository {
       initialRoleId: input.initialRoleId,
       newEmployee: input.newEmployee,
     })
-    if (canonical instanceof Error) return { kind: "invalid", reason: "identity" }
+
+    if (canonical instanceof Error) {
+      return { kind: "invalid", reason: "identity" }
+    }
+
     const digest = await ProposalDigestValue.create(canonical)
-    if (digest instanceof Error) return { kind: "unavailable", cause: digest }
+
+    if (digest instanceof Error) {
+      return { kind: "unavailable", cause: digest }
+    }
+
     const source =
       current === null
         ? null
@@ -258,7 +336,11 @@ export class ExternalIdentityImportRepository {
             this.c.env.DB,
             sql`SELECT source_revision, source_digest, organization_id FROM ${companyExternalIdentitySources} WHERE identity_id = ${current.identityId}`,
           ).first<Source>()
-    if (source !== null && source.organization_id !== organizationId) return { kind: "forbidden" }
+
+    if (source !== null && source.organization_id !== organizationId) {
+      return { kind: "forbidden" }
+    }
+
     if (source !== null && input.sourceRevision <= source.source_revision) {
       if (
         input.sourceRevision === source.source_revision &&
@@ -266,43 +348,84 @@ export class ExternalIdentityImportRepository {
       ) {
         return { kind: "prepared", outcome: "skipped", resources: [], before: [], after: [] }
       }
+
       return { kind: "conflict", reason: "source_revision" }
     }
-    if (current === null && input.accountId === null)
+
+    if (current === null && input.accountId === null) {
       return this.prepareNew(context, digest.toString())
+    }
 
     const accountId = current?.accountId ?? input.accountId
-    if (accountId === null) return { kind: "invalid", reason: "account" }
+
+    if (accountId === null) {
+      return { kind: "invalid", reason: "account" }
+    }
+
     const account = await new OpenAccountDirectory(this.c).find(accountId)
-    if (account instanceof Error) return { kind: "unavailable", cause: account }
-    if (account === null || account.status !== "active")
+
+    if (account instanceof Error) {
+      return { kind: "unavailable", cause: account }
+    }
+
+    if (account === null || account.status !== "active") {
       return { kind: "conflict", reason: "account_inactive" }
+    }
+
     const principal = await new OpenPrincipalDirectory(this.c).find({ accountId })
-    if (principal instanceof Error) return { kind: "unavailable", cause: principal }
-    if (principal !== null && principal.kind !== "human") return { kind: "forbidden" }
+
+    if (principal instanceof Error) {
+      return { kind: "unavailable", cause: principal }
+    }
+
+    if (principal !== null && principal.kind !== "human") {
+      return { kind: "forbidden" }
+    }
+
     // 足したログイン方法で対象の権限を得られるので、実行者が覆えない権限を持つAccountには足させない。
     // 新しいAccountへ付けるroleを実行者の権限内に限る規則と対称にし、保存のbatchでも確かめ直す。
     const coverage = new CheckActorAccountCoverage(this.c)
+
     if (current === null) {
       const covered = await coverage.check(context.actor.accountId, accountId)
-      if (covered instanceof Error) return { kind: "unavailable", cause: covered }
-      if (!covered) return { kind: "forbidden" }
+
+      if (covered instanceof Error) {
+        return { kind: "unavailable", cause: covered }
+      }
+
+      if (!covered) {
+        return { kind: "forbidden" }
+      }
     }
+
     const links = await new ReadCompanyAccountEmployeeLinks({
       ...this.c,
       var: { ...this.c.var, now: () => context.now },
     }).findMany({ accountIds: [accountId] })
-    if (links instanceof Error) return { kind: "unavailable", cause: links }
+
+    if (links instanceof Error) {
+      return { kind: "unavailable", cause: links }
+    }
+
     const currentLink = links[0]
-    if (currentLink === undefined) return { kind: "conflict", reason: "unbound_workforce" }
+
+    if (currentLink === undefined) {
+      return { kind: "conflict", reason: "unbound_workforce" }
+    }
+
     const link = await toD1Statement(
       this.c.env.DB,
       sql`SELECT resource_id AS employee_id
       FROM company_workforce_resource_bindings
       WHERE resource_type = 'employee' AND employee_id = ${currentLink.employeeId} AND organization_id = ${organizationId}`,
     ).first<{ employee_id: string }>()
-    if (link === null) return { kind: "conflict", reason: "unbound_workforce" }
+
+    if (link === null) {
+      return { kind: "conflict", reason: "unbound_workforce" }
+    }
+
     const repository = new ReadCompanyResources(this.c)
+
     const employees = await repository.findMany({
       organizationId,
       types: ["employee"],
@@ -310,10 +433,17 @@ export class ExternalIdentityImportRepository {
       effectiveOn: context.effectiveOn,
       organizationRevision: context.command.expectedRevision,
     })
-    if (!employees.ok) return { kind: "unavailable", cause: employees.cause }
+
+    if (!employees.ok) {
+      return { kind: "unavailable", cause: employees.cause }
+    }
+
     const personId = employees.resources[0]?.readText("personId")
-    if (personId === undefined || personId === null)
+
+    if (personId === undefined || personId === null) {
       return { kind: "conflict", reason: "unbound_workforce" }
+    }
+
     const people = await repository.findMany({
       organizationId,
       types: ["person"],
@@ -321,29 +451,50 @@ export class ExternalIdentityImportRepository {
       effectiveOn: context.effectiveOn,
       organizationRevision: context.command.expectedRevision,
     })
-    if (!people.ok) return { kind: "unavailable", cause: people.cause }
+
+    if (!people.ok) {
+      return { kind: "unavailable", cause: people.cause }
+    }
+
     const person = people.resources[0]
-    if (person === undefined) return { kind: "conflict", reason: "person_period" }
+
+    if (person === undefined) {
+      return { kind: "conflict", reason: "person_period" }
+    }
+
     const latestRevision = await toD1Statement(
       this.c.env.DB,
       sql`SELECT revision FROM company_resource_heads
       WHERE organization_id = ${organizationId} AND resource_type = 'person' AND resource_id = ${person.id}`,
     ).first<number>("revision")
-    if (latestRevision === null) return { kind: "conflict", reason: "person_period" }
+
+    if (latestRevision === null) {
+      return { kind: "conflict", reason: "person_period" }
+    }
+
     if (current === null) {
       const authority = new AuthorizeIdentityAttachment(this.c)
+
       const canAttach = await authority.canAttach({
         actorAccountId: context.actor.accountId,
         accountId,
         now: context.now,
       })
-      if (canAttach instanceof Error) return { kind: "unavailable", cause: canAttach }
-      if (!canAttach) return { kind: "forbidden" }
+
+      if (canAttach instanceof Error) {
+        return { kind: "unavailable", cause: canAttach }
+      }
+
+      if (!canAttach) {
+        return { kind: "forbidden" }
+      }
     }
+
     const before: D1PreparedStatement[] = [
       identityAdapter.prepareTargetGuard(accountId, account.tokenVersion),
       ...(current === null ? [coverage.prepare(context.actor.accountId, accountId)] : []),
     ]
+
     const attachment =
       current === null
         ? new BuildIdentityAttachment(this.c).statements({
@@ -355,15 +506,29 @@ export class ExternalIdentityImportRepository {
             now: context.now,
           })
         : null
-    if (attachment instanceof Error) return { kind: "unavailable", cause: attachment }
+
+    if (attachment instanceof Error) {
+      return { kind: "unavailable", cause: attachment }
+    }
+
     const identityId = current?.identityId ?? attachment?.identityId
-    if (identityId === undefined) return { kind: "invalid", reason: "identity" }
-    if (attachment !== null) before.push(...attachment.statements)
-    if (current !== null)
+
+    if (identityId === undefined) {
+      return { kind: "invalid", reason: "identity" }
+    }
+
+    if (attachment !== null) {
+      before.push(...attachment.statements)
+    }
+
+    if (current !== null) {
       before.push(
         ...identityAdapter.prepareUpdate({ current, email: input.email, now: context.now }),
       )
+    }
+
     const resources: ResourceRevisionInput[] = []
+
     if (
       person.readText("officialName") !== input.name ||
       person.readNullableText("email") !== input.email
@@ -379,8 +544,13 @@ export class ExternalIdentityImportRepository {
         attributes: { ...person.attributes, officialName: input.name, email: input.email },
       })
     }
+
     const audit = this.audit(context, identityId, current?.email ?? null)
-    if (audit instanceof Error) return { kind: "unavailable", cause: audit }
+
+    if (audit instanceof Error) {
+      return { kind: "unavailable", cause: audit }
+    }
+
     return {
       kind: "prepared",
       outcome: current === null ? "created" : "updated",
@@ -404,27 +574,51 @@ export class ExternalIdentityImportRepository {
     sourceDigest: string,
   ): Promise<PreparedItem | Failure> {
     const input = context.input
-    if (input.newEmployee === null || input.initialRoleId === null)
+
+    if (input.newEmployee === null || input.initialRoleId === null) {
       return { kind: "invalid", reason: "employment_and_role_required" }
+    }
+
     const existingEmail = await new ReadSystemIdentityByEmail(this.c).execute({
       email: input.email,
     })
-    if (existingEmail instanceof Error) return { kind: "unavailable", cause: existingEmail }
-    if (existingEmail !== null)
+
+    if (existingEmail instanceof Error) {
+      return { kind: "unavailable", cause: existingEmail }
+    }
+
+    if (existingEmail !== null) {
       return { kind: "conflict", reason: "explicit_account_link_required" }
+    }
+
     const roles = await new OpenRoleDirectory(this.c).findMany()
-    if (roles instanceof Error) return { kind: "unavailable", cause: roles }
+
+    if (roles instanceof Error) {
+      return { kind: "unavailable", cause: roles }
+    }
+
     const role = roles.find(
       (candidate) => candidate.id === input.initialRoleId && candidate.resourceType === null,
     )
-    if (role === undefined) return { kind: "invalid", reason: "initial_role" }
+
+    if (role === undefined) {
+      return { kind: "invalid", reason: "initial_role" }
+    }
+
     const canGrant = await new OpenSystemAccountProvisioning(this.c).canGrantInitialRole(
       context.actor.accountId,
       role,
       context.now,
     )
-    if (canGrant instanceof Error) return { kind: "unavailable", cause: canGrant }
-    if (!canGrant) return { kind: "forbidden" }
+
+    if (canGrant instanceof Error) {
+      return { kind: "unavailable", cause: canGrant }
+    }
+
+    if (!canGrant) {
+      return { kind: "forbidden" }
+    }
+
     const account = new OpenSystemAccountProvisioning(this.c).prepare({
       actorAccountId: context.actor.accountId,
       provider: "oidc",
@@ -434,11 +628,16 @@ export class ExternalIdentityImportRepository {
       roleId: role.id,
       now: context.now,
     })
-    if (account instanceof Error) return { kind: "unavailable", cause: account }
+
+    if (account instanceof Error) {
+      return { kind: "unavailable", cause: account }
+    }
+
     const employeeId = this.c.var.uuid()
     const employmentId = this.c.var.uuid()
     const personId = companyId.generateCompanyId("person", employeeId)
     const effectiveFrom = CalendarDateValue.restore(input.newEmployee.hireDate)
+
     const resources: ResourceRevisionInput[] = [
       {
         organizationId,
@@ -485,8 +684,13 @@ export class ExternalIdentityImportRepository {
         attributes: { accountId: account.accountId, employeeId },
       },
     ]
+
     const audit = this.audit(context, account.identityId, null)
-    if (audit instanceof Error) return { kind: "unavailable", cause: audit }
+
+    if (audit instanceof Error) {
+      return { kind: "unavailable", cause: audit }
+    }
+
     return {
       kind: "prepared",
       outcome: "created",
@@ -557,6 +761,7 @@ export class ExternalIdentityImportRepository {
       }),
       occurredAt: context.now,
     })
+
     return event instanceof Error ? event : new OpenAuditWriter(this.c).prepareAppend(event)
   }
 
@@ -575,8 +780,15 @@ export class ExternalIdentityImportRepository {
       this.c.env.DB,
       sql`SELECT fingerprint, organization_revision, result_json FROM ${companyExternalIdentityImports} WHERE organization_id = ${organizationId} AND command_id = ${commandId}`,
     ).first<{ fingerprint: string; organization_revision: number; result_json: string }>()
-    if (receipt === null) return null
-    if (receipt.fingerprint !== fingerprint) return { kind: "conflict", reason: "command_id" }
+
+    if (receipt === null) {
+      return null
+    }
+
+    if (receipt.fingerprint !== fingerprint) {
+      return { kind: "conflict", reason: "command_id" }
+    }
+
     return {
       kind: "applied",
       summary: summarySchema.parse(JSON.parse(receipt.result_json)),

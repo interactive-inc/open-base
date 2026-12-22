@@ -43,6 +43,7 @@ export class TaxDeductionCalculator {
   /** 上限の中と外に分ける。既に上限を超えていれば全額が外になる。 */
   private static splitByCap(amount: number, prior: number, cap: number) {
     const within = Math.min(amount, Math.max(0, cap - prior))
+
     return { within, over: amount - within }
   }
 
@@ -53,36 +54,58 @@ export class TaxDeductionCalculator {
    */
   static determineDeduction(input: TaxDeductionInput): TaxDeductionResult | UnprocessableError {
     const version = TaxDeductionCalculator.selectDeductionVersion(input.taxed_on)
-    if (!version) return new UnprocessableError("tax_rule_unavailable")
+
+    if (!version) {
+      return new UnprocessableError("tax_rule_unavailable")
+    }
+
     const base = { rule_version: version.id, cap_version: null }
     const all = (ratio: TaxRatio) => [{ inclusive_minor: input.inclusive_minor, ratio }]
+
     if (
       input.category !== "standard" &&
       input.category !== "reduced_food" &&
       input.category !== "reduced_newspaper"
-    )
+    ) {
       return { ...base, reason: "not_taxable", portions: all(TaxDeductionCalculator.NONE) }
-    if (!input.records_kept)
+    }
+
+    if (!input.records_kept) {
       return { ...base, reason: "records_missing", portions: all(TaxDeductionCalculator.NONE) }
-    if (input.supplier === "registered")
+    }
+
+    if (input.supplier === "registered") {
       return { ...base, reason: "registered", portions: all(TaxDeductionCalculator.FULL) }
+    }
+
     const ratio = version.unregistered_ratio
+
     const cap = input.period
       ? TaxDeductionCalculator.selectCapVersion(input.period.starts_on)
       : null
-    if (!cap || !input.period) return { ...base, reason: "unregistered", portions: all(ratio) }
+
+    if (!cap || !input.period) {
+      return { ...base, reason: "unregistered", portions: all(ratio) }
+    }
+
     const source = TaxDeductionCalculator.splitByCap(
       input.inclusive_minor,
       input.period.prior_inclusive_minor,
       cap.cap_inclusive_minor,
     )
+
     const within = source.within
     const over = source.over
+
     const portions = [
       { inclusive_minor: within, ratio },
       { inclusive_minor: over, ratio: TaxDeductionCalculator.NONE },
     ].filter((portion) => portion.inclusive_minor > 0)
-    if (!portions.length) portions.push({ inclusive_minor: 0, ratio })
+
+    if (!portions.length) {
+      portions.push({ inclusive_minor: 0, ratio })
+    }
+
     return { rule_version: version.id, cap_version: cap.id, reason: "unregistered", portions }
   }
 }

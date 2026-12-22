@@ -39,8 +39,10 @@ export class ResolutionInspectionRepository {
   ) {
     const status = query.status
     const page = omitKeys(query, ["status"])
+
     const filters: SQL[] =
       status === undefined ? [] : [sql`json_extract(current.snapshot_json, '$.status') = ${status}`]
+
     const rows = await this.c.var.revisions.read<ResolutionInspectionCommand>(
       {
         ...storage,
@@ -50,6 +52,7 @@ export class ResolutionInspectionRepository {
       },
       page,
     )
+
     return rows.map((row) =>
       personal ? row : { ...row, requester: { type: row.requester.type, name: null } },
     )
@@ -69,12 +72,14 @@ export class ResolutionInspectionRepository {
             .from(proposals)
             .where(eq(proposals.recordId, target.written_resolution_id))
             .limit(1)
+
     const result = (
       await this.c.env.DB.batch([
         toD1Statement(this.c.env.DB, query),
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     return (result?.results.length ?? 0) > 0
   }
 
@@ -84,8 +89,10 @@ export class ResolutionInspectionRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -107,6 +114,7 @@ export class ResolutionInspectionRepository {
       refusal_reason: inspection.refusalReason,
       note: inspection.note,
     }
+
     return this.c.var.revisions.save(storage, { command, key })
   }
 }

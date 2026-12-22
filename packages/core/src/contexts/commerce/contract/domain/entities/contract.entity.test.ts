@@ -56,7 +56,9 @@ const concluded: ContractCommand = {
 
 function apply(previous: ContractSnapshot | null, command: ContractCommand) {
   const result = ContractEntity.change(previous, command)
-  if (result instanceof ApplicationError) throw result
+  if (result instanceof ApplicationError) {
+    throw result
+  }
   return result
 }
 
@@ -96,8 +98,9 @@ test("一つの版の中の矛盾を拒否する", () => {
     {
       termination: { notified_on: "2026-05-01", terminated_on: "2026-06-30", initiated_by: "self" },
     },
-  ])
+  ]) {
     expect(ContractChangeValue.schema.safeParse({ ...concluded, ...invalid }).success).toBe(false)
+  }
 })
 
 test("変更は効力の日と内容の差を求め、開始日と相手を変えない", () => {
@@ -118,12 +121,13 @@ test("変更は効力の日と内容の差を求め、開始日と相手を変�
     { change: { ...amended.change, effective_on: "2026-01-01" } },
     { counterparty_id: crypto.randomUUID() },
     { documents: [] },
-  ])
+  ]) {
     expectFailure(
       ContractEntity.change(first, { ...amended, ...invalid }),
       ConflictError,
       "invalid_contract_transition",
     )
+  }
   expectFailure(
     ContractEntity.change(first, { ...amended, expected_revision: 2 }),
     ConflictError,
@@ -180,7 +184,7 @@ test("解約は期間の中の日で記録し、取消の後は版を足せな�
   const ended = apply(first, terminated)
   expect(ended.deadlineOn).toBeNull()
   expect(ended.counterpartyCheck).toBe("none")
-  for (const on of ["2026-03-31", "2027-04-01"])
+  for (const on of ["2026-03-31", "2027-04-01"]) {
     expectFailure(
       ContractEntity.change(first, {
         ...terminated,
@@ -189,6 +193,7 @@ test("解約は期間の中の日で記録し、取消の後は版を足せな�
       ConflictError,
       "invalid_contract_transition",
     )
+  }
   expectFailure(
     ContractEntity.change(ContractRepository.revisionOf(ended), {
       ...concluded,

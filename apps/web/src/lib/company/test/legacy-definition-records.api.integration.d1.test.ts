@@ -61,8 +61,12 @@ async function fixture() {
       },
     }),
   )
-  if (awardSource instanceof Error) throw awardSource
-  if (definitionSource instanceof Error) throw definitionSource
+  if (awardSource instanceof Error) {
+    throw awardSource
+  }
+  if (definitionSource instanceof Error) {
+    throw definitionSource
+  }
   await database
     .prepare(`INSERT INTO company_grade_award_archives VALUES
     ('${COMPANY_DEFAULT_ORGANIZATION_ID}', 'archive:one', '9e174baf-3240-4253-9cba-16bc3e431cca', ?1, 'c4b2bc70-8c0d-4dfe-8c44-cb303e75669d', 'Archive reason',
@@ -78,11 +82,15 @@ async function fixture() {
   const state: { actor: CompanyActorValue | undefined } = { actor: administrator }
   const app = new Hono<CompanyHttpEnvironment>()
   app.use("*", async (context, next) => {
-    if (state.actor !== undefined) context.set("companyActor", state.actor)
+    if (state.actor !== undefined) {
+      context.set("companyActor", state.actor)
+    }
     await next()
   })
   app.onError((error, context) => {
-    if (!(error instanceof CompanyHTTPException)) throw error
+    if (!(error instanceof CompanyHTTPException)) {
+      throw error
+    }
     return context.json({ code: error.code }, error.status)
   })
   app

@@ -17,7 +17,9 @@ function createCredential(): SystemMachineCredentialEntity {
     lastUsedAt: null,
     revokedAt: null,
   })
-  if (credential instanceof Error) throw credential
+  if (credential instanceof Error) {
+    throw credential
+  }
 
   return credential
 }
@@ -26,9 +28,13 @@ describe("SystemMachineCredentialEntity", () => {
   test("利用時刻と失効を単調なcredential lifecycleとして記録する", () => {
     const credential = createCredential()
     const used = credential.recordUse(usedAt)
-    if (used instanceof Error) throw used
+    if (used instanceof Error) {
+      throw used
+    }
     const revoked = used.revoke(new Date("2026-08-31T00:02:00.000Z"))
-    if (revoked instanceof Error) throw revoked
+    if (revoked instanceof Error) {
+      throw revoked
+    }
 
     expect(used.lastUsedAt).toEqual(usedAt)
     expect(revoked.status).toBe("revoked")
@@ -37,9 +43,13 @@ describe("SystemMachineCredentialEntity", () => {
 
   test("新しい利用時刻より古い失効要求でも時刻を戻さず失効する", () => {
     const used = createCredential().recordUse(usedAt)
-    if (used instanceof Error) throw used
+    if (used instanceof Error) {
+      throw used
+    }
     const revoked = used.revoke(new Date(usedAt.getTime() - 1000))
-    if (revoked instanceof Error) throw revoked
+    if (revoked instanceof Error) {
+      throw revoked
+    }
     expect(revoked.status).toBe("revoked")
     expect(revoked.updatedAt).toEqual(usedAt)
     expect(revoked.revokedAt).toEqual(usedAt)

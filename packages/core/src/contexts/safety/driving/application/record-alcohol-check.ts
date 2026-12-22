@@ -62,29 +62,51 @@ export class RecordAlcoholCheck {
     const loaded = await this.deps.checksRepository.load(props.id, props.key)
     const replay = loaded.replay
     const state = loaded.state
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
-    if ((state?.revision ?? 0) !== props.expected_revision)
+    }
+
+    if ((state?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("catalog_write_conflict")
+    }
+
     const detector = props.detector
       ? await this.deps.detectorsRepository.readState(props.detector.detector_id)
       : null
+
     const check = AlcoholCheckEntity.change(state?.check ?? null, omitKeys(props, ["key"]), {
       today: this.deps.today,
       now: this.deps.now,
       detector: detector?.detector ?? null,
     })
-    if (check instanceof ApplicationError) return check
+
+    if (check instanceof ApplicationError) {
+      return check
+    }
+
     const employees = await this.deps.checkEmployees([
       ...new Set([props.driver_employee_id, props.checker_employee_id]),
     ])
-    if (employees instanceof ApplicationError) return employees
+
+    if (employees instanceof ApplicationError) {
+      return employees
+    }
+
     const vehicle = await this.deps.checkVehicle(props.vehicle_id)
-    if (vehicle instanceof ApplicationError) return vehicle
+
+    if (vehicle instanceof ApplicationError) {
+      return vehicle
+    }
+
     const references = [...employees, ...vehicle]
-    if (state) references.push(this.deps.checksRepository.requireRevision(props.id, state.revision))
+
+    if (state) {
+      references.push(this.deps.checksRepository.requireRevision(props.id, state.revision))
+    }
+
     return this.deps.checksRepository.save(check, props.key, references)
   }
 }

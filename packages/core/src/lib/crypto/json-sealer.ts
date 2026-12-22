@@ -51,26 +51,40 @@ class SealingKeyRing {
     raw: string | undefined,
     name: string,
   ): Promise<SealingKeyRing | UnavailableError> {
-    if (raw === undefined || raw.trim() === "")
+    if (raw === undefined || raw.trim() === "") {
       return new UnavailableError(`${name} が設定されていません`, "sealed_json_key_unconfigured")
+    }
+
     const invalid = (detail: string) =>
       new UnavailableError(`${name} が不正です: ${detail}`, "sealed_json_key_invalid")
+
     let parsed: unknown
+
     try {
       parsed = JSON.parse(raw)
     } catch {
       return invalid("JSONではありません")
     }
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
+
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
       return invalid("鍵の識別子をキーにしたobjectにしてください")
+    }
+
     const keys = new Map<number, CryptoKey>()
+
     for (const [id, value] of Object.entries(parsed)) {
       const kid = Number(id)
-      if (!/^[1-9][0-9]*$/u.test(id) || !Number.isSafeInteger(kid) || kid > MAX_KEY_ID)
+
+      if (!/^[1-9][0-9]*$/u.test(id) || !Number.isSafeInteger(kid) || kid > MAX_KEY_ID) {
         return invalid("鍵の識別子は1以上の整数にしてください")
+      }
+
       const bytes = typeof value === "string" ? decodeBase64(value) : null
-      if (bytes === null || bytes.length !== KEY_BYTE_LENGTH)
+
+      if (bytes === null || bytes.length !== KEY_BYTE_LENGTH) {
         return invalid(`鍵は${KEY_BYTE_LENGTH}バイトのbase64にしてください`)
+      }
+
       keys.set(
         kid,
         await crypto.subtle.importKey("raw", bytes, { name: "AES-GCM" }, false, [
@@ -79,7 +93,11 @@ class SealingKeyRing {
         ]),
       )
     }
-    if (keys.size === 0) return invalid("鍵がありません")
+
+    if (keys.size === 0) {
+      return invalid("鍵がありません")
+    }
+
     return new SealingKeyRing(keys, Math.max(...keys.keys()))
   }
 
@@ -110,28 +128,43 @@ export class JsonSealer {
 
   private keys() {
     this.ring ??= SealingKeyRing.parse(this.raw, this.name)
+
     return this.ring
   }
 
   /** 値を今の鍵で暗号化する。 */
   async seal(value: unknown, binding: SealedBinding): Promise<SealedEnvelope | UnavailableError> {
-    if (!isBinding(binding))
+    if (!isBinding(binding)) {
       return new UnavailableError("暗号化の結び付け先が不正です", "sealed_json_binding_invalid")
+    }
+
     const ring = await this.keys()
-    if (ring instanceof Error) return ring
+
+    if (ring instanceof Error) {
+      return ring
+    }
+
     const plaintext = JSON.stringify(value)
-    if (plaintext === undefined)
+
+    if (plaintext === undefined) {
       return new UnavailableError("JSONにできない値です", "sealed_json_value_invalid")
+    }
+
     const kid = ring.currentId
     const key = ring.key(kid)
-    if (key === null)
+
+    if (key === null) {
       return new UnavailableError("今の鍵を解決できません", "sealed_json_key_unknown")
+    }
+
     const iv = crypto.getRandomValues(new Uint8Array(NONCE_BYTE_LENGTH))
+
     const ciphertext = await crypto.subtle.encrypt(
       { name: "AES-GCM", iv, additionalData: associatedData(binding, kid) },
       key,
       new TextEncoder().encode(plaintext),
     )
+
     return {
       v: ENVELOPE_VERSION,
       kid,
@@ -143,22 +176,33 @@ export class JsonSealer {
   /** 封筒を開き、暗号化したJSONの値を返す。開けなければ失敗を返す。 */
   async open(envelope: unknown, binding: SealedBinding): Promise<unknown> {
     const shape = parseEnvelope(envelope)
-    if (shape === null || !isBinding(binding))
+
+    if (shape === null || !isBinding(binding)) {
       return new UnavailableError("暗号化した値の形が不正です", "sealed_json_envelope_invalid")
+    }
+
     const ring = await this.keys()
-    if (ring instanceof Error) return ring
+
+    if (ring instanceof Error) {
+      return ring
+    }
+
     const key = ring.key(shape.kid)
-    if (key === null)
+
+    if (key === null) {
       return new UnavailableError(
         `${this.name} に暗号化に使った鍵がありません: ${shape.kid}`,
         "sealed_json_key_unknown",
       )
+    }
+
     try {
       const plaintext = await crypto.subtle.decrypt(
         { name: "AES-GCM", iv: shape.iv, additionalData: associatedData(binding, shape.kid) },
         key,
         shape.ct,
       )
+
       return JSON.parse(
         new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(plaintext),
       ) as unknown

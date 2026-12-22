@@ -39,13 +39,15 @@ export class CommerceReferences {
     if (
       this.disabled.includes("counterparty") ||
       !this.actor.permissionKeys.has("counterparty:read")
-    )
+    ) {
       throw new HTTPException(403, { message: "customer_reference_forbidden" })
+    }
     return new RequireActiveCustomer(this.c).execute({ id, date: this.date })
   }
   readonly requireQuotation = (quote: QuotationCommand) => {
-    if (this.disabled.includes("offering") || !this.actor.permissionKeys.has("offering:read"))
+    if (this.disabled.includes("offering") || !this.actor.permissionKeys.has("offering:read")) {
       throw new HTTPException(403, { message: "offering_reference_forbidden" })
+    }
     return [
       batchGuard(this.actor.db, sql`${quote.valid_through} >= ${this.date}`),
       this.requireCustomer(quote.customer_id),

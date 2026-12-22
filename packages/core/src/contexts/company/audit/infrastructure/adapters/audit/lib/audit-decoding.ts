@@ -31,8 +31,9 @@ function decodeHexInto(
 
   for (let index = 0; index < expectedBytes; index += 1) {
     const byte = Number.parseInt(chunkHex.slice(index * 2, index * 2 + 2), 16)
-    if (!Number.isInteger(byte))
+    if (!Number.isInteger(byte)) {
       throw auditErrors.unavailable(new Error("audit text segment is invalid"))
+    }
     destination[destinationOffset + index] = byte
   }
 }
@@ -113,13 +114,15 @@ function decodeTextProjection(
     const storageType = row[`${column}_type`]
     const value = row[`${column}_value`]
     if (storageType === "null") {
-      if (value !== null)
+      if (value !== null) {
         throw auditErrors.unavailable(new Error("audit null text projection changed"))
+      }
       decoded[column] = null
       continue
     }
-    if (storageType !== "text")
+    if (storageType !== "text") {
       throw auditErrors.unavailable(new Error("audit text storage is invalid"))
+    }
     decoded[column] = decodeHexText(value)
   }
   return decoded
@@ -141,7 +144,9 @@ function parseEncodedSummaryRows(
       created_at: row.created_at,
       ...decoded,
     })
-    if (!parsed.success) throw auditErrors.unavailable(parsed.error)
+    if (!parsed.success) {
+      throw auditErrors.unavailable(parsed.error)
+    }
     return parsed.data
   })
 }
@@ -183,8 +188,9 @@ function parseExactExportDescriptor(descriptor: AuditExportReadDescriptor): Audi
     projection[`${entry[1]}_value`] = descriptor.exactHex[entry[0]]
   }
   const parsed = parseEncodedDetailRows([projection])[0]
-  if (parsed === undefined)
+  if (parsed === undefined) {
     throw auditErrors.unavailable(new Error("audit compact detail row is missing"))
+  }
   return parsed
 }
 

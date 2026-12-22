@@ -40,23 +40,38 @@ export class RecordPerson {
     const loaded = await this.deps.peopleRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
-    if (replay)
+
+    if (replay) {
       return PersonEntity.isSameRequest(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
     const candidate = PersonEntity.change(latest, omitKeys(props, ["key"]))
-    if (candidate instanceof ApplicationError) return candidate
+
+    if (candidate instanceof ApplicationError) {
+      return candidate
+    }
+
     const emails = candidate.claimedEmails(latest)
     const guard = emails.length > 0 ? await this.deps.externalEmailGuard(emails) : undefined
     const person = candidate.refuseInternalEmail(guard === null)
-    if (person instanceof ApplicationError) return person
+
+    if (person instanceof ApplicationError) {
+      return person
+    }
+
     const links = person.claimedLinks(latest)
+
     if (
       links.length > 0 &&
       (await this.deps.peopleRepository.findByLinks(links)).some((holder) => holder.id !== props.id)
-    )
+    ) {
       return new ConflictError("person_link_taken")
+    }
+
     const saved = await this.deps.peopleRepository.save(person, props.key, guard ? [guard] : [])
+
     return saved instanceof ApplicationError && saved.code === "reference_unavailable"
       ? new ConflictError("person_internal_email", undefined, { cause: saved })
       : saved

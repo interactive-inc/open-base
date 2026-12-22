@@ -45,14 +45,21 @@ export async function replaceSystemScopedRoleBinding(
     input.managerPermissionKey.length < 3 ||
     input.managerPermissionKey.length > 100 ||
     !Number.isSafeInteger(input.now.getTime())
-  )
+  ) {
     return "forbidden"
+  }
 
   const context = createContext(input.database)
   const role = await new SystemRoleCatalogRepository(context).find(roleId.data)
-  if (role instanceof Error) return role
-  if (role === null) return "not_found"
-  if (!role.acceptsBindingResource(input.resourceType)) return "conflict"
+  if (role instanceof Error) {
+    return role
+  }
+  if (role === null) {
+    return "not_found"
+  }
+  if (!role.acceptsBindingResource(input.resourceType)) {
+    return "conflict"
+  }
 
   const allowed = await RevokeSystemScopedRoleBindingAdapter.canActorManage({
     database: input.database,
@@ -62,11 +69,17 @@ export async function replaceSystemScopedRoleBinding(
     requiredPermissionKey: input.requiredPermissionKey,
     targetRoleId: role.id,
   })
-  if (allowed instanceof Error) return allowed
-  if (!allowed) return "forbidden"
+  if (allowed instanceof Error) {
+    return allowed
+  }
+  if (!allowed) {
+    return "forbidden"
+  }
 
   const allBindings = await new SystemRoleBindingRepository(context).findMany(target.data)
-  if (allBindings instanceof Error) return allBindings
+  if (allBindings instanceof Error) {
+    return allBindings
+  }
   const prior = allBindings.filter(
     (binding) =>
       binding.revokedAt === null &&
@@ -82,8 +95,12 @@ export async function replaceSystemScopedRoleBinding(
       requiredPermissionKey: input.requiredPermissionKey,
       targetRoleId: binding.roleId,
     })
-    if (mayRevoke instanceof Error) return mayRevoke
-    if (!mayRevoke) return "forbidden"
+    if (mayRevoke instanceof Error) {
+      return mayRevoke
+    }
+    if (!mayRevoke) {
+      return "forbidden"
+    }
   }
 
   const before = StableSystemAuditJsonValue.create(
@@ -97,8 +114,12 @@ export async function replaceSystemScopedRoleBinding(
     role_id: role.id,
     resource: { type: input.resourceType, id: input.resourceId },
   })
-  if (before instanceof Error) return before
-  if (after instanceof Error) return after
+  if (before instanceof Error) {
+    return before
+  }
+  if (after instanceof Error) {
+    return after
+  }
   const audit = createAuditEvent(context.var.uuid(), {
     actorAccountId: actor.data,
     action: SYSTEM_AUDIT_ACTIONS.systemIamRoleBindingReplaced,
@@ -112,7 +133,9 @@ export async function replaceSystemScopedRoleBinding(
     metadataJson: null,
     occurredAt: input.now,
   })
-  if (audit instanceof Error) return audit
+  if (audit instanceof Error) {
+    return audit
+  }
 
   return new ReplaceSystemScopedRoleBindingAdapter(context).execute({
     actorAccountId: actor.data,

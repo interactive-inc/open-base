@@ -15,7 +15,9 @@ import { ListSystemCaseMonthlyCountsAdapter } from "@open-base/core/system/workf
 export async function readDashboard(context: Context, now: string) {
   const monthLabels = buildDashboardMonthLabels(now)
   const firstMonth = monthLabels[0]
-  if (firstMonth === undefined) return new Error("dashboard month window is empty")
+  if (firstMonth === undefined) {
+    return new Error("dashboard month window is empty")
+  }
   const windowStartDate = new Date(`${firstMonth}-01T00:00:00Z`)
 
   const pendingCases = new CountPendingSystemCasesAdapter(context)
@@ -27,11 +29,19 @@ export async function readDashboard(context: Context, now: string) {
       readCompanyCanonicalOrganizationState(context),
       Promise.resolve([] as Partial<DashboardBusinessMetrics>[]),
     ])
-  if (pendingApplicationCount instanceof Error) return pendingApplicationCount
-  if (applicationTrendRows instanceof Error) return applicationTrendRows
-  if (companySnapshot instanceof Error) return companySnapshot
+  if (pendingApplicationCount instanceof Error) {
+    return pendingApplicationCount
+  }
+  if (applicationTrendRows instanceof Error) {
+    return applicationTrendRows
+  }
+  if (companySnapshot instanceof Error) {
+    return companySnapshot
+  }
   const business: DashboardBusinessMetrics = { ...EMPTY_DASHBOARD_BUSINESS_METRICS }
-  for (const metrics of providerMetrics) Object.assign(business, metrics)
+  for (const metrics of providerMetrics) {
+    Object.assign(business, metrics)
+  }
   const unitById = new Map(
     companySnapshot.organization.units.map((unit) => [unit.organizationUnitId, unit]),
   )

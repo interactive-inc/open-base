@@ -54,16 +54,28 @@ export class VerifyRecordRetirementCoverageAdapter {
     const parsed = z
       .strictObject({ planId: z.uuid(), planDigest: z.string().regex(/^[0-9a-f]{64}$/) })
       .safeParse(input)
-    if (!parsed.success) return parsed.error
-    if (options.assertions.length === 0)
+
+    if (!parsed.success) {
+      return parsed.error
+    }
+
+    if (options.assertions.length === 0) {
       return new Error("retirement coverage authorization required")
+    }
+
     const plan = await new RecordRetirementVerificationPlanRepository(this.c).find(
       options,
       parsed.data.planId,
     )
-    if (plan instanceof Error) return plan
-    if (plan === null || plan.digest !== parsed.data.planDigest)
+
+    if (plan instanceof Error) {
+      return plan
+    }
+
+    if (plan === null || plan.digest !== parsed.data.planDigest) {
       return new Error("retirement plan differs")
+    }
+
     const generation = await new RecordSourceFreezeRepository(this.c).prepareActiveGeneration(
       options,
       {
@@ -72,20 +84,30 @@ export class VerifyRecordRetirementCoverageAdapter {
         ownerContext: plan.ownerContext,
       },
     )
-    if (generation instanceof Error) return generation
+
+    if (generation instanceof Error) {
+      return generation
+    }
+
     const terminal = await new RecordRetirementVerificationReceiptRepository(this.c).findLatest(
       {
         assertions: generation.assertions,
       },
       plan.id,
     )
-    if (terminal instanceof Error) return terminal
+
+    if (terminal instanceof Error) {
+      return terminal
+    }
+
     if (
       terminal === null ||
       terminal.ordinal !== plan.totalPages ||
       terminal.planDigest !== plan.digest
-    )
+    ) {
       return new Error("retirement verification is incomplete")
+    }
+
     const guard = new OpenTaskApprovalGuard(this.c).withAuthorization(options).prepare(
       sql`SELECT CASE WHEN EXISTS (${completedSql({
         planId: plan.id,
@@ -97,11 +119,16 @@ export class VerifyRecordRetirementCoverageAdapter {
       })}) THEN 1
       ELSE json_extract('{}','retirement_verification_changed') END`,
     )
+
     const assertions = Object.freeze([...generation.assertions, guard])
+
     try {
       const checked = await this.c.env.DB.batch([...assertions])
-      if (checked.length !== assertions.length || checked.some((check) => !check.success))
+
+      if (checked.length !== assertions.length || checked.some((check) => !check.success)) {
         return new Error("retirement verification coverage unavailable")
+      }
+
       return Object.freeze({
         planId: plan.id,
         planDigest: plan.digest,

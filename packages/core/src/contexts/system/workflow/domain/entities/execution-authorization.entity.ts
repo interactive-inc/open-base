@@ -58,10 +58,14 @@ export class ExecutionAuthorizationEntity {
   static create(input: unknown): ExecutionAuthorizationEntity | InvalidSystemWorkflowError {
     const parsed = propsSchema.safeParse(input)
 
-    if (!parsed.success) return new InvalidSystemWorkflowError("invalid_shape", parsed.error)
+    if (!parsed.success) {
+      return new InvalidSystemWorkflowError("invalid_shape", parsed.error)
+    }
+
     if (parsed.data.expiresAt.getTime() <= parsed.data.grantedAt.getTime()) {
       return new InvalidSystemWorkflowError("invalid_chronology")
     }
+
     if (
       parsed.data.usedAt !== null &&
       (parsed.data.usedAt.getTime() < parsed.data.grantedAt.getTime() ||
@@ -92,6 +96,7 @@ export class ExecutionAuthorizationEntity {
     if (this.#usedAtEpochMilliseconds !== null) {
       return new InvalidSystemWorkflowError("authorization_already_used")
     }
+
     if (proposalDigest !== this.proposalDigest) {
       return new InvalidSystemWorkflowError("proposal_digest_mismatch")
     }
@@ -104,6 +109,7 @@ export class ExecutionAuthorizationEntity {
     ) {
       return new InvalidSystemWorkflowError("invalid_chronology")
     }
+
     if (atEpochMilliseconds >= this.#expiresAtEpochMilliseconds) {
       return new InvalidSystemWorkflowError("authorization_expired")
     }

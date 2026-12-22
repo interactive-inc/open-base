@@ -62,15 +62,27 @@ export class MinutesSignatureEntity {
   ): MinutesSignatureEntity | ApplicationError {
     const command = new MinutesSignatureValue(input)
     const minutes = context.minutes
-    if (!minutes || !context.meeting) return new NotFoundError("resolution_minutes_not_found")
-    if (minutes.revision !== command.minutes_revision || minutes.snapshot.status !== "draft")
+
+    if (!minutes || !context.meeting) {
+      return new NotFoundError("resolution_minutes_not_found")
+    }
+
+    if (minutes.revision !== command.minutes_revision || minutes.snapshot.status !== "draft") {
       return new ConflictError("resolution_signature_target_invalid")
-    if (!minutesSignaturesRules.signerIds(context.meeting.snapshot).includes(command.attendee_id))
+    }
+
+    if (!minutesSignaturesRules.signerIds(context.meeting.snapshot).includes(command.attendee_id)) {
       return new ConflictError("resolution_signer_not_attendee")
-    if (!minutesSignaturesRules.signatureMethodFits(minutes.snapshot.form, command.method))
+    }
+
+    if (!minutesSignaturesRules.signatureMethodFits(minutes.snapshot.form, command.method)) {
       return new ConflictError("resolution_signature_method_mismatch")
-    if (Date.parse(command.verification.verified_at) > context.now.getTime())
+    }
+
+    if (Date.parse(command.verification.verified_at) > context.now.getTime()) {
       return new ConflictError("resolution_signature_verified_in_future")
+    }
+
     return new MinutesSignatureEntity({
       id: command.id,
       meetingId: command.meeting_id,

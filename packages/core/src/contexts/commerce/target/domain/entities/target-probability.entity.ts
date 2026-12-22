@@ -43,17 +43,23 @@ export class TargetProbabilityEntity {
     input: TargetProbabilityCommand,
   ): TargetProbabilityEntity | ConflictError {
     const next = TargetChangeValue.probabilityCommandSchema.parse(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("target_probability_revision_conflict")
+    }
+
     if (
       (previous === null) !== (next.action === "define") ||
       (previous !== null &&
         (previous.id !== next.id ||
           previous.starts_on !== next.starts_on ||
           previous.ends_on !== next.ends_on))
-    )
+    ) {
       return new ConflictError("invalid_target_probability_transition")
+    }
+
     const fields: Readonly<TargetProbabilityRecord> = Object.freeze({ ...next })
+
     return new TargetProbabilityEntity({
       id: fields.id,
       expectedRevision: fields.expected_revision,

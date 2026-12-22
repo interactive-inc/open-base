@@ -28,11 +28,15 @@ export async function readSystemAccountInvitationCandidates(
          FROM system_account_invitations
          WHERE token IN (SELECT value FROM json_each(${JSON.stringify(tokens)})) ORDER BY id`,
     ).all<SystemAccountInvitationStorageRow>()
-    if (!rows.success) return new Error("System account invitation lookup failed")
+    if (!rows.success) {
+      return new Error("System account invitation lookup failed")
+    }
     const records: SystemAccountInvitationRecord[] = []
     for (const row of rows.results) {
       const record = toSystemAccountInvitationRecord(row)
-      if (record instanceof Error) return record
+      if (record instanceof Error) {
+        return record
+      }
       records.push(record)
     }
     return records

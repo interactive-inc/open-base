@@ -50,7 +50,9 @@ export default factory.createHandlers(
     const names = Object.keys(flags)
     const only = (...allowed: string[]) => names.every((name) => allowed.includes(name))
     const print = (value: unknown) => c.text(JSON.stringify(value, null, 2))
-    if (showHelp || operation === undefined) return c.text(help)
+    if (showHelp || operation === undefined) {
+      return c.text(help)
+    }
     const { person, ...query } = flags
     const notes = `/external/people/${encodeURIComponent(person ?? "")}/notes`
     const write = async (target: string) =>
@@ -65,21 +67,32 @@ export default factory.createHandlers(
       // 見ていた版を渡し、その間に変わっていればAPIが断る。
       print(await api(target, { method: "DELETE", query: { expected_revision: expected } }))
     const deletes = !data && !key && expected !== undefined && query.id !== undefined
-    if (operation === "delete" && deletes && names.length === 1)
+    if (operation === "delete" && deletes && names.length === 1) {
       return remove(`/external/people/${encodeURIComponent(query.id!)}`)
-    if (operation === "delete-note" && person && deletes && names.length === 2)
+    }
+    if (operation === "delete-note" && person && deletes && names.length === 2) {
       return remove(`${notes}/${encodeURIComponent(query.id!)}`)
-    if (expected !== undefined) throw new UsageError(help)
+    }
+    if (expected !== undefined) {
+      throw new UsageError(help)
+    }
     const reads = !data && !key
     const writes = Boolean(data && key)
-    if (operation === "list" && reads && only(...page, "search", "link_kind", "link_id"))
+    if (operation === "list" && reads && only(...page, "search", "link_kind", "link_id")) {
       return print(await api("/external/people", { query }))
-    if (operation === "save" && writes && names.length === 0) return write("/external/people")
-    if (operation === "register" && writes && names.length === 0)
+    }
+    if (operation === "save" && writes && names.length === 0) {
+      return write("/external/people")
+    }
+    if (operation === "register" && writes && names.length === 0) {
       return write("/external/people/registrations")
-    if (operation === "notes" && person && reads && only("person", ...page))
+    }
+    if (operation === "notes" && person && reads && only("person", ...page)) {
       return print(await api(notes, { query }))
-    if (operation === "note" && person && writes && only("person")) return write(notes)
+    }
+    if (operation === "note" && person && writes && only("person")) {
+      return write(notes)
+    }
     throw new UsageError(help)
   },
 )

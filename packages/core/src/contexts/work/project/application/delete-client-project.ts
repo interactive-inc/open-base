@@ -40,20 +40,28 @@ export class DeleteClientProject {
       id: props.id,
       expected_revision: props.expected_revision,
     })
+
     const result = await this.deps.clientProjectRepository.delete(
       props.kind,
       command,
       props.kind === "project" ? this.deps.unreferenced(command.id) : [],
     )
-    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable")
+
+    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
       return new NotFoundError("client_project_unavailable", undefined, { cause: result })
+    }
+
     if (
       result instanceof ApplicationError &&
       (result.code === "catalog_record_referenced" || result.code === "reference_unavailable")
-    )
+    ) {
       return new ConflictError("client_project_referenced", undefined, { cause: result })
-    if (result instanceof ApplicationError)
+    }
+
+    if (result instanceof ApplicationError) {
       return new ConflictError("client_project_write_conflict", undefined, { cause: result })
+    }
+
     return result
   }
 }

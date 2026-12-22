@@ -76,19 +76,26 @@ export class AppChangeEntity {
   }
   static prepare(input: unknown, actor: AppActor) {
     const parsed = appChange.safeParse(input)
-    if (!parsed.success) return new UnprocessableError("invalid")
+
+    if (!parsed.success) {
+      return new UnprocessableError("invalid")
+    }
+
     const command = parsed.data
+
     const permitted =
       command.action === "draft"
         ? actor.canDesign
         : command.action === "publish"
           ? actor.canPublish
           : actor.canWrite
+
     return permitted ? new AppChangeValue(command) : new ForbiddenError("forbidden")
   }
 
   static plan(request: AppChangeValue, actor: AppActor, current: AppSnapshot, now: number) {
     const command = request.operation
+
     const change = {
       actor,
       sequence: current.sequence + 1,
@@ -103,62 +110,112 @@ export class AppChangeEntity {
         command.action === "publish" ? command.expectedPublishedVersion : null,
       migration: command.action === "publish" ? (command.migration ?? null) : null,
     }
+
     const sequence = change.sequence
-    if ((request.effectiveAt ?? now) > now || !Number.isSafeInteger(sequence))
+
+    if ((request.effectiveAt ?? now) > now || !Number.isSafeInteger(sequence)) {
       return new UnprocessableError("invalid")
+    }
+
     if (command.action === "draft") {
-      if (!actor.canDesign) return new ForbiddenError("forbidden")
-      if (command.definition.id !== request.appId) return new UnprocessableError("invalid")
-      if (command.expectedVersion !== current.latest) return new ConflictError("conflict")
+      if (!actor.canDesign) {
+        return new ForbiddenError("forbidden")
+      }
+
+      if (command.definition.id !== request.appId) {
+        return new UnprocessableError("invalid")
+      }
+
+      if (command.expectedVersion !== current.latest) {
+        return new ConflictError("conflict")
+      }
+
       return new AppChangeEntity({ ...change, definition: command.definition, row: null })
     }
+
     const definition = current.definition
-    if (!definition || definition.id !== request.appId) return new ConflictError("conflict")
+
+    if (!definition || definition.id !== request.appId) {
+      return new ConflictError("conflict")
+    }
+
     if (command.action === "publish") {
-      if (command.migration && (!actor.canManage || !actor.canWrite || !actor.canDesign))
+      if (command.migration && (!actor.canManage || !actor.canWrite || !actor.canDesign)) {
         return new ForbiddenError("forbidden")
+      }
+
       if (
         command.migration &&
         (!current.published || command.migration.expectedSequence !== current.sequence)
-      )
+      ) {
         return new ConflictError("conflict")
-      if (!actor.canPublish) return new ForbiddenError("forbidden")
+      }
+
+      if (!actor.canPublish) {
+        return new ForbiddenError("forbidden")
+      }
+
       if (
         command.version !== current.latest ||
         command.version <= current.published ||
         command.expectedPublishedVersion !== current.published
-      )
+      ) {
         return new ConflictError("conflict")
+      }
+
       return new AppChangeEntity({ ...change, definition, row: null })
     }
-    if (!actor.canWrite) return new ForbiddenError("forbidden")
-    if (command.version !== current.published) return new ConflictError("conflict")
+
+    if (!actor.canWrite) {
+      return new ForbiddenError("forbidden")
+    }
+
+    if (command.version !== current.published) {
+      return new ConflictError("conflict")
+    }
+
     const collection = definition.collections.find((c) => c.id === command.collectionId)
-    if (!collection) return new UnprocessableError("invalid")
+
+    if (!collection) {
+      return new UnprocessableError("invalid")
+    }
+
     const previous = current.row
+
     if (
       !actor.canManage &&
       (collection.access !== "self" ||
         !actor.employeeId ||
         (command.action !== "create" &&
           (command.action !== "close" || previous?.owner !== actor.employeeId)))
-    )
+    ) {
       return new ForbiddenError("forbidden")
+    }
+
     if (
       command.action === "create"
         ? previous !== null
         : !previous || previous.revision !== command.revision || previous.state !== "active"
-    )
+    ) {
       return new ConflictError("conflict")
-    if (command.action === "create" && Object.values(command.values).includes(null))
+    }
+
+    if (command.action === "create" && Object.values(command.values).includes(null)) {
       return new UnprocessableError("invalid")
+    }
+
     if (command.action === "correct" && previous) {
-      if (!Object.keys(command.values).length) return new UnprocessableError("invalid")
+      if (!Object.keys(command.values).length) {
+        return new UnprocessableError("invalid")
+      }
+
       for (const entry of Object.entries(command.values)) {
-        if (entry[1] === null && !Object.hasOwn(previous.values, entry[0]))
+        if (entry[1] === null && !Object.hasOwn(previous.values, entry[0])) {
           return new UnprocessableError("invalid")
+        }
       }
     }
+
     const record =
       command.action === "create" || command.action === "correct"
         ? RecordEntity.create({
@@ -171,7 +228,11 @@ export class AppChangeEntity {
             manager: actor.canManage,
           })
         : previous
-    if (!record) return new UnprocessableError("invalid")
+
+    if (!record) {
+      return new UnprocessableError("invalid")
+    }
+
     const row: AppRow = Object.freeze({
       collectionId: collection.id,
       recordId: command.recordId,
@@ -180,6 +241,7 @@ export class AppChangeEntity {
       values: record.values,
       owner: record.owner,
     })
+
     return new AppChangeEntity({ ...change, definition, row })
   }
 }

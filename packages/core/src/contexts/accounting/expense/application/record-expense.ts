@@ -104,8 +104,15 @@ export class RecordExpense {
 
   async execute(props: Props) {
     const plan = await this.planExpense(omitKeys(props, ["key"]), props.key)
-    if (plan instanceof ApplicationError) return plan
-    if ("replay" in plan) return plan.replay
+
+    if (plan instanceof ApplicationError) {
+      return plan
+    }
+
+    if ("replay" in plan) {
+      return plan.replay
+    }
+
     return this.deps.expenseRepository.save(plan.expense, props.key, plan.references, plan.effects)
   }
   /**
@@ -118,28 +125,42 @@ export class RecordExpense {
     const replay = loaded.replay
     const latest = loaded.latest
     const recordedAt = loaded.recordedAt
-    if (replay)
+
+    if (replay) {
       return sameJson(ExpenseEntity.commandOf(replay.snapshot), command)
         ? { replay: { id: command.id, revision: replay.revision } }
         : new ConflictError("idempotency_key_reused")
-    if ((latest ? latest.expected_revision + 1 : 0) !== command.expected_revision)
+    }
+
+    if ((latest ? latest.expected_revision + 1 : 0) !== command.expected_revision) {
       return new ConflictError("expense_revision_conflict")
+    }
+
     const change = command.change
     const drafting = change.type === "drafted" || change.type === "revised"
+
     const prior: ExpensePriorTotal = (counterpartyId, from) =>
       this.deps.expenseRepository.priorFromPayee(counterpartyId, from, command.spent_on, command.id)
+
     const drafted = drafting ? await this.deps.draft(command, prior) : null
-    if (drafted instanceof ApplicationError) return drafted
+
+    if (drafted instanceof ApplicationError) {
+      return drafted
+    }
+
     const approving = change.type === "approved" || change.type === "voided"
     const author = change.type === "approved" ? latest?.prepared_by : this.deps.accountId
+
     const authorization =
       approving && latest && recordedAt && author
         ? await this.deps.authorize(change.application_number, author, recordedAt)
         : null
+
     const corrected =
       change.type === "drafted" && command.corrects
         ? await this.deps.expenseRepository.findCorrected(command.corrects.expense_id)
         : null
+
     const expense = ExpenseEntity.change(latest, command, {
       accountId: this.deps.accountId,
       employeeId: this.deps.employeeId,
@@ -156,14 +177,23 @@ export class RecordExpense {
         : null,
       corrected,
     })
-    if (expense instanceof ApplicationError) return expense
+
+    if (expense instanceof ApplicationError) {
+      return expense
+    }
+
     const effects = await this.deps.effects(expense, key)
-    if (effects instanceof ApplicationError) return effects
+
+    if (effects instanceof ApplicationError) {
+      return effects
+    }
+
     const references = [
       ...(authorization ? [authorization.guard] : []),
       ...(drafted?.guards ?? []),
       ...(await this.deps.references(expense)),
     ]
+
     return { expense, references, effects }
   }
 }

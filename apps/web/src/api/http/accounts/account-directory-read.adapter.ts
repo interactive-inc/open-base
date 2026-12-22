@@ -37,31 +37,50 @@ export class AccountDirectoryReadAdapter {
   async list(props: Props): Promise<AccountDirectoryPage | Error> {
     const accountsRepository = new SystemAccountCatalogRepository(this.context)
     const systemAccounts = await accountsRepository.findMany()
-    if (systemAccounts instanceof Error) return systemAccounts
+
+    if (systemAccounts instanceof Error) {
+      return systemAccounts
+    }
+
     const selectedAccounts = systemAccounts.filter(
       (account) => props.status === null || account.status === props.status,
     )
+
     const participants: CompanyAccountParticipant[] = []
+
     for (let index = 0; index < selectedAccounts.length; index += QUERY_CHUNK_SIZE) {
       const chunk = await resolveCompanyAccountParticipants(
         this.context,
         selectedAccounts.slice(index, index + QUERY_CHUNK_SIZE).map((account) => account.id),
       )
-      if (chunk instanceof Error) return chunk
+
+      if (chunk instanceof Error) {
+        return chunk
+      }
+
       participants.push(...chunk)
     }
+
     const currentParticipants = participants.filter(
       (participant) => participant.status === "ACTIVE" || participant.status === "ON_LEAVE",
     )
+
     const identitiesRepository = new SystemIdentityCatalogRepository(this.context)
+
     const emails = await identitiesRepository.primaryEmailsForAccounts(
       currentParticipants.map((participant) => participant.accountId),
     )
-    if (emails instanceof Error) return emails
+
+    if (emails instanceof Error) {
+      return emails
+    }
+
     const accountsById = new Map(selectedAccounts.map((account) => [account.id, account]))
+
     const entries = currentParticipants
       .flatMap((participant) => {
         const account = accountsById.get(participant.accountId)
+
         return account === undefined
           ? []
           : [
@@ -74,7 +93,10 @@ export class AccountDirectoryReadAdapter {
             ]
       })
       .toSorted((left, right) => {
-        if (left.name !== right.name) return left.name < right.name ? -1 : 1
+        if (left.name !== right.name) {
+          return left.name < right.name ? -1 : 1
+        }
+
         return left.account_id < right.account_id
           ? -1
           : left.account_id === right.account_id

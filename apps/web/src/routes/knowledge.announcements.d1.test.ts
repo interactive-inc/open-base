@@ -78,8 +78,9 @@ test("掲載した日の対象者を固定して知らせ、対象者だけが�
     audience: { type: "employees", employee_ids: [first.employeeId, second.employeeId] },
   })
   const key = crypto.randomUUID()
-  for (let attempt = 0; attempt < 2; attempt++)
+  for (let attempt = 0; attempt < 2; attempt++) {
     expect(await (await call(root, draft, key)).json()).toEqual({ id: draft.id, revision: 1 })
+  }
   expect((await call(root, { ...draft, body: "Other" }, key)).status).toBe(409)
   // 下書きは対象者にも見せない。
   expect(await list(first)).toEqual([])
@@ -160,7 +161,9 @@ test("掲載した日の対象者を固定して知らせ、対象者だけが�
   // 終了日の翌日には対象者にも見せず、確認も記録しない。
   const now = new Date(fixture.context.env.NOW!)
   const tomorrow = new Date(`${today}T15:00:00.000Z`)
-  if (tomorrow <= now) tomorrow.setUTCDate(tomorrow.getUTCDate() + 1)
+  if (tomorrow <= now) {
+    tomorrow.setUTCDate(tomorrow.getUTCDate() + 1)
+  }
   const later = new Date(tomorrow.getTime() + 60_000).toISOString()
   expect(await list(second, "", later)).toEqual([])
   expect((await as(second, acknowledgments, { revision: 3 }, undefined, later)).status).toBe(409)
@@ -210,7 +213,9 @@ test("全員を対象にした告知は在籍者の全員に届き、確認の�
   expect(await notified("announcement:published")).toEqual(
     fixture.people.map((person) => person.accountId).sort(),
   )
-  for (const reader of readers) expect(await list(reader)).toHaveLength(1)
+  for (const reader of readers) {
+    expect(await list(reader)).toHaveLength(1)
+  }
   expect(await list(readers[0]!, "?pending=true")).toEqual([])
   expect(
     (await as(readers[0]!, `${root}/${draft.id}/acknowledgments`, { revision: 2 })).status,
@@ -237,8 +242,9 @@ test("権限と機能の有効化を確かめ、版と確認の記録はデー�
   for (const statement of [
     "UPDATE announcement_revisions SET recorded_at = 'x'",
     "UPDATE announcement_acknowledgments SET acknowledged_at = 'x'",
-  ])
+  ]) {
     await expect(db.prepare(statement).run()).rejects.toThrow()
+  }
   // 対象者でない人の確認と、古い本文の版の確認はtriggerでも拒否する。
   await expect(
     db
@@ -319,8 +325,9 @@ test("告知は確認と通知の記録ごと読んだ版で消せ、理由は�
     "announcement_revisions",
     "announcement_acknowledgments",
     "announcement_reminders",
-  ])
+  ]) {
     expect(await db.prepare(`SELECT count(*) AS n FROM ${table}`).first("n")).toBe(0)
+  }
   expect(await countAuditEvents(db, "announcement.record.deleted", draft.id)).toBe(0)
   // 断った削除は記録を残さない。
   const kept = announcement(today, { id: crypto.randomUUID() })

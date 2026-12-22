@@ -27,6 +27,7 @@ export class DevelopmentChangeValue {
 
   constructor(props: Props) {
     const value = DevelopmentChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.name = value.name
@@ -36,7 +37,11 @@ export class DevelopmentChangeValue {
     this.expires_on = value.expires_on
     this.evidence = value.evidence
     this.level = value.level
-    if (value.reason !== undefined) this.reason = value.reason
+
+    if (value.reason !== undefined) {
+      this.reason = value.reason
+    }
+
     Object.freeze(this)
   }
 

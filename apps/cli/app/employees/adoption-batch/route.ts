@@ -25,9 +25,12 @@ export default factory.createHandlers(
   ),
   async (c) => {
     const input = c.req.valid("json")
-    if (input.help) return c.text(help)
-    if (input.data === undefined || input["idempotency-key"] === undefined)
+    if (input.help) {
+      return c.text(help)
+    }
+    if (input.data === undefined || input["idempotency-key"] === undefined) {
       throw new UsageError("保存は --data と --idempotency-key を指定してください")
+    }
     const body = z
       .object({
         expectedRevision: z
@@ -80,7 +83,9 @@ export default factory.createHandlers(
       })
       .strict()
       .safeParse(await readJsonObjectFile(input.data))
-    if (!body.success) throw new InputError("確認済み従業員一覧JSONの形式が不正です")
+    if (!body.success) {
+      throw new InputError("確認済み従業員一覧JSONの形式が不正です")
+    }
     const client = await createClient()
     const response = await client.company["employee-resource-adoption-batches"].$post({
       header: { "idempotency-key": input["idempotency-key"] },

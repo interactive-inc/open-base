@@ -228,6 +228,7 @@ export class InvoiceEntity {
   /** 保存した版から、版ごとに導いた項目を除いて依頼の形に戻す。再送の比較に使う。 */
   static commandOf(snapshot: InvoiceSnapshot): Readonly<InvoiceChangeValue> {
     const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
+
     return InvoiceChangeValue.schema.parse(Object.fromEntries(entries))
   }
 
@@ -235,7 +236,11 @@ export class InvoiceEntity {
   static approvalPayloadOf(snapshot: InvoiceSnapshot) {
     const action =
       snapshot.status === "draft" ? "issue" : snapshot.status === "issued" ? "void" : null
-    if (action === null) return null
+
+    if (action === null) {
+      return null
+    }
+
     return invoiceApprovalRules.payload(action, snapshot, {
       kind: snapshot.kind,
       counterparty: snapshot.counterparty.name,
@@ -254,37 +259,70 @@ export class InvoiceEntity {
     context: InvoiceContext,
   ): InvoiceEntity | ConflictError {
     const next = new InvoiceChangeValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("invoice_revision_conflict")
+    }
+
     if (
       previous &&
       (previous.status === "voided" ||
         previous.status === "discarded" ||
         (previous.status === "issued" && next.change.type !== "voided"))
-    )
+    ) {
       return new ConflictError("invoice_final")
-    if (previous && previous.id !== next.id) return new ConflictError("invalid_invoice_transition")
+    }
+
+    if (previous && previous.id !== next.id) {
+      return new ConflictError("invalid_invoice_transition")
+    }
+
     const prior = previous ? InvoiceEntity.commandOf(previous) : null
     const allowed = prior ? allowsTransition(prior, next) : next.change.type === "drafted"
-    if (!allowed) return new ConflictError("invalid_invoice_transition")
+
+    if (!allowed) {
+      return new ConflictError("invalid_invoice_transition")
+    }
+
     const type = next.change.type
     const drafting = type === "drafted" || type === "revised"
     const computed = drafting ? draftingSchema.safeParse(context.drafting) : null
-    if (computed && !computed.success) return new ConflictError("invoice_tax_mismatch")
+
+    if (computed && !computed.success) {
+      return new ConflictError("invoice_tax_mismatch")
+    }
+
     const issuer = computed?.data.issuer ?? previous?.issuer
     const tax = computed?.data.tax ?? previous?.tax_result
-    if (!issuer || !tax) return new ConflictError("invalid_invoice_transition")
-    if (computed && new ReconcileInvoiceTaxService().reconcileInvoiceTax(next, tax))
+
+    if (!issuer || !tax) {
+      return new ConflictError("invalid_invoice_transition")
+    }
+
+    if (computed && new ReconcileInvoiceTaxService().reconcileInvoiceTax(next, tax)) {
       return new ConflictError("invoice_tax_mismatch")
-    if (tax.total_minor <= 0) return new ConflictError("invoice_amount_invalid")
+    }
+
+    if (tax.total_minor <= 0) {
+      return new ConflictError("invoice_amount_invalid")
+    }
+
     if (drafting || type === "issued") {
       const failure =
         new CheckInvoiceOrderService().checkInvoiceOrder(next, context.order) ??
         new CheckInvoiceOriginalService().checkInvoiceOriginal(next, tax, context.original)
-      if (failure) return failure
+
+      if (failure) {
+        return failure
+      }
     }
+
     const approval = InvoiceEntity.approve(previous, next, context.approval)
-    if (approval instanceof ApplicationError) return approval
+
+    if (approval instanceof ApplicationError) {
+      return approval
+    }
+
     const snapshot = invoiceSnapshotSchema.parse({
       id: next.id,
       expected_revision: next.expected_revision,
@@ -307,6 +345,7 @@ export class InvoiceEntity {
       prepared_by: drafting ? context.accountId : previous?.prepared_by,
       approval,
     })
+
     return new InvoiceEntity({
       id: snapshot.id,
       expectedRevision: snapshot.expected_revision,
@@ -338,10 +377,16 @@ export class InvoiceEntity {
     next: InvoiceChangeValue,
     approval: ApprovedSubmission | null,
   ) {
-    if (next.change.type !== "issued" && next.change.type !== "voided") return null
+    if (next.change.type !== "issued" && next.change.type !== "voided") {
+      return null
+    }
+
     const payload = previous && InvoiceEntity.approvalPayloadOf(previous)
-    if (!payload || !approval?.matches(next.change.application_number, payload))
+
+    if (!payload || !approval?.matches(next.change.application_number, payload)) {
       return new ConflictError("invoice_approval_invalid")
+    }
+
     return {
       application_number: next.change.application_number,
       invoice_revision: payload.invoice_record_revision,

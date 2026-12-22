@@ -15,7 +15,11 @@ export class SystemTaskApprovalGuardAdapter {
 
   prepare(options: OperationOptions, query: SQL): D1PreparedStatement {
     const target = options.approvalTask
-    if (target === undefined) return toD1Statement(this.c.env.DB, query)
+
+    if (target === undefined) {
+      return toD1Statement(this.c.env.DB, query)
+    }
+
     return toD1Statement(
       this.c.env.DB,
       sql`SELECT CASE WHEN EXISTS (

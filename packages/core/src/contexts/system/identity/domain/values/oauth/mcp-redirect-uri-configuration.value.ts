@@ -40,6 +40,7 @@ export class McpRedirectUriConfigurationValue {
       props.productionRedirectUris.some((value) => {
         try {
           const url = new URL(value)
+
           return (
             url.protocol !== "https:" ||
             url.username !== "" ||
@@ -59,13 +60,18 @@ export class McpRedirectUriConfigurationValue {
   }
 
   isAllowed(value: string): boolean {
-    if (this.productionRedirectUris.includes(value)) return true
+    if (this.productionRedirectUris.includes(value)) {
+      return true
+    }
+
     let parsed: URL
+
     try {
       parsed = new URL(value)
     } catch {
       return false
     }
+
     return (
       parsed.protocol === "http:" &&
       parsed.username === "" &&

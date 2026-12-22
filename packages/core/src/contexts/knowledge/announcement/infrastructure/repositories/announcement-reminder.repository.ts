@@ -77,7 +77,9 @@ export class AnnouncementReminderRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = result?.results[0]
+
     return row ? toReminder(row) : null
   }
 
@@ -96,7 +98,11 @@ export class AnnouncementReminderRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
-    if (!result) throw new Error("announcement_reminders_unavailable")
+
+    if (!result) {
+      throw new Error("announcement_reminders_unavailable")
+    }
+
     return result.results.map((row) => ({
       ...toReminder(row),
       actor_account_id: row.actor_account_id,
@@ -115,6 +121,7 @@ export class AnnouncementReminderRepository {
     const latest = alias(announcementRevisions, "latest")
     const ack = announcementAcknowledgments
     const employees = JSON.stringify(reminder.recipients.map((item) => item.employee_id))
+
     const unchanged = batchGuard(
       this.c.env.DB,
       sql`EXISTS (SELECT 1 FROM ${announcementRevisions} ${head}
@@ -129,7 +136,9 @@ export class AnnouncementReminderRepository {
             AND ${ack.contentRevision} = ${reminder.revision}
             AND ${ack.employeeId} IN (SELECT value FROM json_each(${employees})))`,
     )
+
     const sentAt = this.c.var.revisions.access.now.toISOString()
+
     const names = [
       table.id,
       table.announcementId,
@@ -141,6 +150,7 @@ export class AnnouncementReminderRepository {
       table.reason,
       table.recipientsJson,
     ].map((column) => sql.identifier(column.name))
+
     const values = [
       reminder.id,
       reminder.announcement_id,
@@ -152,6 +162,7 @@ export class AnnouncementReminderRepository {
       reminder.reason,
       JSON.stringify(reminder.recipients),
     ]
+
     const insert = toD1Statement(
       this.c.env.DB,
       sql`INSERT INTO ${table} (${sql.join(names, sql`, `)}) VALUES (${sql.join(
@@ -159,6 +170,7 @@ export class AnnouncementReminderRepository {
         sql`, `,
       )})`,
     )
+
     try {
       await this.c.env.DB.batch([
         ...this.c.var.revisions.access.guards,
@@ -166,20 +178,26 @@ export class AnnouncementReminderRepository {
         ...input.notifications,
         insert,
       ])
+
       return { ...reminder, sent_at: sentAt }
     } catch (error) {
       const prior = await this.replay(input.key)
-      if (prior)
+
+      if (prior) {
         return prior.announcement_id === reminder.announcement_id &&
           prior.revision === reminder.revision &&
           prior.reason === reminder.reason
           ? prior
           : new ConflictError("idempotency_key_reused")
+      }
+
       if (
         error instanceof Error &&
         /malformed JSON|announcement_reminder_rejected|constraint/i.test(error.message)
-      )
+      ) {
         return new ConflictError("announcement_changed")
+      }
+
       throw error
     }
   }

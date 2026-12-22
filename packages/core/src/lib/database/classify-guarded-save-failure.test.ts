@@ -46,8 +46,9 @@ describe("検査文を含む保存の失敗の分類", () => {
     const missing = await classifyGuardedSaveFailure(
       failure({ database: database(async () => []) }),
     )
-    for (const result of [thrown, unsuccessful, missing])
+    for (const result of [thrown, unsuccessful, missing]) {
       expect(result).toMatchObject({ code: "example_changed" })
+    }
   })
 
   test("状態が変わった、または確認できなければ競合として返す", async () => {

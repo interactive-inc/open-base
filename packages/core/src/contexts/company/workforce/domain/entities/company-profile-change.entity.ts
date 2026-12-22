@@ -39,6 +39,7 @@ export class CompanyProfileChangeEntity {
     change: Omit<CompanyChangeInput, "actorAccountId">,
   ) {
     const organizationId = change.resources[0]?.organizationId ?? ""
+
     if (!actor.canAccessOrganization(organizationId) || !actor.hasCapability("company:write")) {
       return new CompanyForbiddenError()
     }
@@ -47,12 +48,15 @@ export class CompanyProfileChangeEntity {
       ...change,
       actorAccountId: actor.accountId,
     })
+
     if (command instanceof CompanyResourceValidationError) {
       return command
     }
 
-    if (!command.matches(action, resourceTypes))
+    if (!command.matches(action, resourceTypes)) {
       return new CompanyResourceValidationError("invalid_change")
+    }
+
     return new CompanyProfileChangeEntity({ entry: command })
   }
 }

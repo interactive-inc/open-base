@@ -63,10 +63,14 @@ function duplicateOfficerHolders(
   const seen = new Set<string>()
   const duplicates: string[] = []
   for (const officer of officers) {
-    if (except.includes(officer.attendee_id)) continue
+    if (except.includes(officer.attendee_id)) {
+      continue
+    }
     const holder =
       officer.person_id === null ? `officer:${officer.officer_id}` : `person:${officer.person_id}`
-    if (seen.has(holder)) duplicates.push(officer.attendee_id)
+    if (seen.has(holder)) {
+      duplicates.push(officer.attendee_id)
+    }
     seen.add(holder)
   }
   return duplicates

@@ -159,8 +159,9 @@ test("確定は直前の下書きを本人以外が承認したときだけで�
   const { save, listed, approved, establish, today, employee, db } = await setup()
   const draft = agreement(today, employee.employeeId)
   const key = crypto.randomUUID()
-  for (let i = 0; i < 2; i++)
+  for (let i = 0; i < 2; i++) {
     expect(await (await save(draft, { key })).json()).toEqual({ id: draft.id, revision: 1 })
+  }
   expect((await save({ ...draft, title: "Other" }, { key })).status).toBe(409)
   expect(await listed(draft.id)).toMatchObject({
     status: "draft",
@@ -444,9 +445,13 @@ test("原本はSystemの添付の内容と名前で固定し、版と同じバ�
       kekVersion: 1,
       createdAt: api.fixture.at,
     })
-    if (reserved instanceof Error) throw reserved
+    if (reserved instanceof Error) {
+      throw reserved
+    }
     const pending = await attachments.markPending(id)
-    if (pending instanceof Error) throw pending
+    if (pending instanceof Error) {
+      throw pending
+    }
     // 内容の検査を終えた添付として扱う。
     await api.db
       .prepare(

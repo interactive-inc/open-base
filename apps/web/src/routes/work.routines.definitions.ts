@@ -46,8 +46,12 @@ export const POST = factory.createHandlers(
     })
     const result = await recordRoutineDefinition.execute({ access, ...input })
     // 名簿を読めない失敗は、理由の文字列を応答の error に出さない。
-    if (result instanceof UnavailableError) throw new HTTPException(503, { cause: result })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof UnavailableError) {
+      throw new HTTPException(503, { cause: result })
+    }
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

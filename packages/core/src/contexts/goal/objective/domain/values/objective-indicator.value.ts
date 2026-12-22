@@ -32,6 +32,7 @@ export class ObjectiveIndicatorValue {
 
   constructor(props: Props) {
     const value = ObjectiveIndicatorValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.objective_id = value.objective_id
@@ -42,7 +43,11 @@ export class ObjectiveIndicatorValue {
     this.scale = value.scale
     this.target = value.target
     this.action = value.action
-    if (value.reason !== undefined) this.reason = value.reason
+
+    if (value.reason !== undefined) {
+      this.reason = value.reason
+    }
+
     Object.freeze(this)
   }
 

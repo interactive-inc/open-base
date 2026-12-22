@@ -79,10 +79,13 @@ export class AssignmentResourceAdoptionEntity {
 
   static create(props: Props): AssignmentResourceAdoptionEntity | CompanyValidationError {
     const parsed = schema.safeParse(props)
-    if (!parsed.success)
+
+    if (!parsed.success) {
       return new CompanyValidationError("所属の接続内容が不正です", "invalid_assignment_adoption", {
         cause: parsed.error,
       })
+    }
+
     return new AssignmentResourceAdoptionEntity(parsed.data)
   }
 
@@ -90,22 +93,28 @@ export class AssignmentResourceAdoptionEntity {
     snapshot: AssignmentResourceAdoptionSnapshotValue,
   ): Promise<ReadonlyArray<AdoptedAssignment> | Error> {
     const source = snapshot.value
+
     if (
       source.employeeId !== this.employeeId ||
       snapshot.digest !== this.snapshotDigest ||
       source.organizationRevision !== this.expectedRevision ||
       source.pendingOperations !== 0
-    )
+    ) {
       return new CompanyConflictError(
         "移行対象が変更されています。再確認してください",
         "assignment_resource_adoption_conflict",
       )
-    if (source.employeeOrganizationId !== COMPANY_DEFAULT_ORGANIZATION_ID)
+    }
+
+    if (source.employeeOrganizationId !== COMPANY_DEFAULT_ORGANIZATION_ID) {
       return new CompanyValidationError(
         "先に従業員と雇用の履歴を接続してください",
         "invalid_assignment_adoption",
       )
+    }
+
     const latest = new Map<string, (typeof source.periods)[number]>()
+
     for (const period of source.periods) {
       if (
         period.employeeId !== source.employeeId ||
@@ -116,34 +125,51 @@ export class AssignmentResourceAdoptionEntity {
         period.evidenceReferencesJson === null ||
         period.requestFingerprint === null ||
         (period.endsOn !== null && period.endsOn <= period.startsOn)
-      )
+      ) {
         return new CompanyValidationError(
           "所属履歴に欠落または所有者の不一致があります",
           "invalid_assignment_adoption",
         )
+      }
+
       latest.set(period.periodId, period)
     }
+
     if (
       [...latest.values()].some(
         (period) => period.resourceId !== null && period.periodRevision !== period.revision,
       )
-    )
+    ) {
       return new CompanyConflictError(
         "所属の接続版が更新されています",
         "assignment_resource_adoption_conflict",
       )
+    }
+
     const unbound = [...latest.values()].filter((period) => period.resourceId === null)
-    if (unbound.length === 0 || unbound.length > 1000)
+
+    if (unbound.length === 0 || unbound.length > 1000) {
       return new CompanyValidationError(
         "未接続の所属期間は1件から1000件で指定してください",
         "invalid_assignment_adoption",
       )
+    }
+
     const assignments: AdoptedAssignment[] = []
+
     for (const original of unbound) {
       const canonical = CanonicalSystemJsonValue.create(original.periodId)
-      if (canonical instanceof Error) return canonical
+
+      if (canonical instanceof Error) {
+        return canonical
+      }
+
       const digest = await ProposalDigestValue.create(canonical)
-      if (digest instanceof Error) return digest
+
+      if (digest instanceof Error) {
+        return digest
+      }
+
       const resource = ResourceRevisionValue.create({
         organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
         type: "assignment",
@@ -160,7 +186,11 @@ export class AssignmentResourceAdoptionEntity {
           positionTitle: original.positionTitle,
         },
       })
-      if (resource instanceof Error) return resource
+
+      if (resource instanceof Error) {
+        return resource
+      }
+
       assignments.push({
         resource,
         period: {
@@ -186,6 +216,7 @@ export class AssignmentResourceAdoptionEntity {
         },
       })
     }
+
     return this.connectExisting(assignments, snapshot)
   }
 
@@ -194,35 +225,49 @@ export class AssignmentResourceAdoptionEntity {
     snapshot: AssignmentResourceAdoptionSnapshotValue,
   ): ReadonlyArray<AdoptedAssignment> | Error {
     const mappings = this.mappings ?? []
+
     if (
       new Set(mappings.map((mapping) => mapping.periodId)).size !== mappings.length ||
       mappings.some(
         (mapping) => !assignments.some((entry) => entry.period.periodId === mapping.periodId),
       )
-    )
+    ) {
       return new CompanyValidationError(
         "接続する旧所属期間の指定が不正です",
         "invalid_assignment_connection",
       )
+    }
+
     const groups = new Map<string, AdoptedAssignment[]>()
     const connected: AdoptedAssignment[] = []
+
     for (const entry of assignments) {
       const target = mappings.find(
         (mapping) => mapping.periodId === entry.period.periodId,
       )?.existingResourceId
+
       if (target === undefined) {
         connected.push(entry)
+
         continue
       }
+
       const group = groups.get(target) ?? []
+
       group.push(entry)
       groups.set(target, group)
     }
+
     for (const entry of groups) {
       const resolved = this.connectGroup(entry[0], entry[1], snapshot)
-      if (resolved instanceof Error) return resolved
+
+      if (resolved instanceof Error) {
+        return resolved
+      }
+
       connected.push(...resolved)
     }
+
     return connected
   }
 
@@ -232,17 +277,23 @@ export class AssignmentResourceAdoptionEntity {
     snapshot: AssignmentResourceAdoptionSnapshotValue,
   ): ReadonlyArray<AdoptedAssignment> | Error {
     const first = entries[0]
-    if (first === undefined)
+
+    if (first === undefined) {
       return new CompanyValidationError("接続対象がありません", "invalid_assignment_connection")
+    }
+
     const history: ResourceRevisionValue[] = []
+
     for (const row of snapshot.value.publicAssignments.filter(
       (resource) => resource.resourceId === target,
     )) {
-      if (row.bindingEmployeeId !== null)
+      if (row.bindingEmployeeId !== null) {
         return new CompanyValidationError(
           "接続先は既に期間台帳へ接続されています",
           "invalid_assignment_connection",
         )
+      }
+
       const attributes = z.record(z.string(), z.json()).safeParse(
         (() => {
           try {
@@ -252,11 +303,14 @@ export class AssignmentResourceAdoptionEntity {
           }
         })(),
       )
-      if (!attributes.success)
+
+      if (!attributes.success) {
         return new CompanyValidationError(
           "公開所属の属性が不正です",
           "invalid_assignment_connection",
         )
+      }
+
       const resource = ResourceRevisionValue.create({
         organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
         type: "assignment",
@@ -267,19 +321,32 @@ export class AssignmentResourceAdoptionEntity {
         effectiveTo: row.effectiveTo === null ? null : CalendarDateValue.restore(row.effectiveTo),
         attributes: attributes.data,
       })
-      if (resource instanceof Error) return resource
+
+      if (resource instanceof Error) {
+        return resource
+      }
+
       history.push(resource)
     }
+
     const connection = AssignmentResourceConnectionValue.create({
       history,
       periods: entries.map((entry) => entry.period),
     })
-    if (connection instanceof Error) return connection
+
+    if (connection instanceof Error) {
+      return connection
+    }
+
     const resource = ResourceRevisionValue.create({
       ...connection.head.toProps(),
       revision: connection.head.revision + 1,
     })
-    if (resource instanceof Error) return resource
+
+    if (resource instanceof Error) {
+      return resource
+    }
+
     return entries.map((entry) => ({ ...entry, resource }))
   }
 
@@ -287,6 +354,7 @@ export class AssignmentResourceAdoptionEntity {
     resources: ReadonlyArray<ResourceRevisionValue>,
   ): ReadonlyArray<CompanyChangeValue> | Error {
     const groups = new Map<string, ResourceRevisionValue[]>()
+
     for (const resource of new Map(
       resources.map((resource) => [
         `${resource.type}:${resource.id}:${resource.revision}`,
@@ -295,18 +363,32 @@ export class AssignmentResourceAdoptionEntity {
     ).values()) {
       const key = `${resource.type}:${resource.id}`
       const versions = groups.get(key) ?? []
+
       versions.push(resource)
       groups.set(key, versions)
     }
+
     const changes: CompanyChangeValue[] = []
+
     while (groups.size > 0) {
       const batch: ResourceRevisionValue[] = []
+
       for (const entry of groups) {
-        if (batch.length === 100) break
+        if (batch.length === 100) {
+          break
+        }
+
         const resource = entry[1].shift()
-        if (resource !== undefined) batch.push(resource)
-        if (entry[1].length === 0) groups.delete(entry[0])
+
+        if (resource !== undefined) {
+          batch.push(resource)
+        }
+
+        if (entry[1].length === 0) {
+          groups.delete(entry[0])
+        }
       }
+
       const change = CompanyChangeValue.create({
         commandId: `assignment-adoption:${this.snapshotDigest}:${changes.length}`,
         expectedRevision: this.expectedRevision + changes.length,
@@ -315,9 +397,14 @@ export class AssignmentResourceAdoptionEntity {
         reason: this.reason,
         resources: batch,
       })
-      if (change instanceof Error) return change
+
+      if (change instanceof Error) {
+        return change
+      }
+
       changes.push(change)
     }
+
     return changes
   }
 }

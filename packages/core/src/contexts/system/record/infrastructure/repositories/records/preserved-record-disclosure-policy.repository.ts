@@ -29,6 +29,7 @@ export class PreservedRecordDisclosurePolicyRepository {
     audit: SystemAuditEventProps,
   ): ReadonlyArray<D1PreparedStatement> {
     const value = disclosurePolicyFields(entity)
+
     return [
       ...options.assertions,
       ...new OpenAuditWriter(this.c).prepareAppend(audit),
@@ -46,7 +47,10 @@ export class PreservedRecordDisclosurePolicyRepository {
     entity: PreservedRecordDisclosurePolicyEntity,
     request: unknown,
   ): ReadonlyArray<D1PreparedStatement> | Error {
-    if (!entity.permits(request)) return new Error("record disclosure is not permitted")
+    if (!entity.permits(request)) {
+      return new Error("record disclosure is not permitted")
+    }
+
     return [
       ...options.assertions,
       toD1Statement(
@@ -72,12 +76,21 @@ export class PreservedRecordDisclosurePolicyRepository {
           sql`SELECT snapshot_json FROM system_record_disclosure_policies WHERE id = ${id} ORDER BY revision DESC LIMIT 1`,
         ),
       ]
+
       const batch = await this.c.env.DB.batch<{ snapshot_json: string }>(statements)
-      if (batch.length !== statements.length || batch.some((result) => !result.success))
+
+      if (batch.length !== statements.length || batch.some((result) => !result.success)) {
         return new Error("record disclosure read failed")
+      }
+
       const row = batch.at(-1)?.results.at(0)
-      if (!row) return null
+
+      if (!row) {
+        return null
+      }
+
       const entity = PreservedRecordDisclosurePolicyEntity.create(JSON.parse(row.snapshot_json))
+
       return entity instanceof Error
         ? new Error("stored record disclosure is invalid", { cause: entity })
         : entity

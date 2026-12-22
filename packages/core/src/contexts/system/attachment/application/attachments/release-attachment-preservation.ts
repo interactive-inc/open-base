@@ -31,21 +31,34 @@ export class ReleaseAttachmentPreservation {
 
   async execute(props: Props) {
     const command = AttachmentPreservationEntity.prepareRelease(omitKeys(props, ["now"]), props.now)
-    if (command instanceof Error) return command
+
+    if (command instanceof Error) {
+      return command
+    }
+
     const existing = await this.deps.attachmentPreservationRepository.find(
       this.deps.authorization,
       command.id,
     )
-    if (existing instanceof Error) return existing
-    if (existing === null || existing.attachmentId !== command.attachmentId)
+
+    if (existing instanceof Error) {
+      return existing
+    }
+
+    if (existing === null || existing.attachmentId !== command.attachmentId) {
       return new NotFoundError("保全が見つかりません", "preservation_not_found")
+    }
+
     const release = existing.release
-    if (release !== null)
+
+    if (release !== null) {
       return release.operationId === command.operationId &&
         release.reason === command.reason &&
         release.actorAccountId === command.actorAccountId
         ? { kind: "replayed" as const, preservation: existing }
         : new ConflictError("保全の内容または対象の状態が変わっています", "preservation_conflict")
+    }
+
     const preservation = existing.lift({
       operationId: command.operationId,
       reason: command.reason,
@@ -53,27 +66,46 @@ export class ReleaseAttachmentPreservation {
       at: props.now.toISOString(),
       auditEventId: this.c.var.uuid(),
     })
-    if (preservation instanceof Error)
+
+    if (preservation instanceof Error) {
       return new ConflictError(
         "保全の内容または対象の状態が変わっています",
         "preservation_conflict",
         { cause: preservation },
       )
+    }
+
     const audit = preservation.audit(existing)
-    if (audit instanceof Error) return audit
+
+    if (audit instanceof Error) {
+      return audit
+    }
+
     const written = await this.deps.attachmentPreservationRepository.write(
       this.deps.authorization,
       preservation,
       audit,
     )
-    if (written === "written") return { kind: "released" as const, preservation }
-    if (!(written instanceof ConflictError)) return written
+
+    if (written === "written") {
+      return { kind: "released" as const, preservation }
+    }
+
+    if (!(written instanceof ConflictError)) {
+      return written
+    }
+
     const raced = await this.deps.attachmentPreservationRepository.find(
       this.deps.authorization,
       command.id,
     )
-    if (raced instanceof Error) return raced
+
+    if (raced instanceof Error) {
+      return raced
+    }
+
     const racedRelease = raced?.release
+
     return raced !== null &&
       racedRelease !== null &&
       racedRelease !== undefined &&

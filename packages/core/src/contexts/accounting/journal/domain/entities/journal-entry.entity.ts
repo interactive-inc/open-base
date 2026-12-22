@@ -52,7 +52,9 @@ function contentOf(source: EntryChangeValue) {
 /** 下書きの訂正で足した証憑。前の版の証憑を外さずに、後ろへ足すだけにする。 */
 function addedEvidence(previous: EntryChangeValue | null, next: EntryChangeValue) {
   const kept = previous?.evidence ?? []
-  if (!sameJson(next.evidence.slice(0, kept.length), kept)) return null
+  if (!sameJson(next.evidence.slice(0, kept.length), kept)) {
+    return null
+  }
   const added = next.evidence.slice(kept.length)
   return added.length <= MAX_ADDED_EVIDENCE ? added : null
 }
@@ -205,12 +207,16 @@ export class JournalEntryEntity {
   /** 保存した版から、版ごとに導いた項目を除いて依頼の形に戻す。再送の比較に使う。 */
   static commandOf(snapshot: JournalEntrySnapshot): Readonly<EntryChangeValue> {
     const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
+
     return EntryChangeValue.schema.parse(Object.fromEntries(entries))
   }
 
   /** 下書きの版を計上する申請の本文。下書きの版だけが申請に回せる。 */
   static approvalPayloadOf(snapshot: JournalEntrySnapshot) {
-    if (snapshot.status !== "draft") return null
+    if (snapshot.status !== "draft") {
+      return null
+    }
+
     return journalApprovalRules.payload("post", snapshot, {
       entry_date: snapshot.entry_date,
       description: snapshot.description,
@@ -229,31 +235,61 @@ export class JournalEntryEntity {
     context: JournalEntryContext,
   ): JournalEntryEntity | ConflictError {
     const next = new EntryChangeValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("journal_entry_revision_conflict")
-    if (previous && previous.status !== "draft") return new ConflictError("journal_entry_final")
-    if (previous && previous.id !== next.id)
+    }
+
+    if (previous && previous.status !== "draft") {
+      return new ConflictError("journal_entry_final")
+    }
+
+    if (previous && previous.id !== next.id) {
       return new ConflictError("invalid_journal_entry_transition")
+    }
+
     const prior = previous ? JournalEntryEntity.commandOf(previous) : null
     const allowed = prior ? allowsTransition(prior, next) : next.change.type === "drafted"
     const added = addedEvidence(prior, next)
-    if (!allowed || added === null) return new ConflictError("invalid_journal_entry_transition")
+
+    if (!allowed || added === null) {
+      return new ConflictError("invalid_journal_entry_transition")
+    }
+
     const drafting = next.change.type === "drafted" || next.change.type === "revised"
+
     if (next.change.type !== "discarded") {
       const failure =
         new CheckEntryAccountsService().checkEntryAccounts(next, context.accounts) ??
         new CheckEntryCorrectionService().checkEntryCorrection(next, context.original)
-      if (failure) return failure
+
+      if (failure) {
+        return failure
+      }
     }
+
     const parsed = drafting ? journalTaxRules.resultSchema.nullable().safeParse(context.tax) : null
-    if (parsed && !parsed.success) return new ConflictError("journal_tax_mismatch")
-    const tax = parsed ? parsed.data : (previous?.tax_result ?? null)
-    if (parsed && new ReconcileEntryTaxService().reconcileEntryTax(next, tax))
+
+    if (parsed && !parsed.success) {
       return new ConflictError("journal_tax_mismatch")
-    if (next.change.type === "posted" && context.closed)
+    }
+
+    const tax = parsed ? parsed.data : (previous?.tax_result ?? null)
+
+    if (parsed && new ReconcileEntryTaxService().reconcileEntryTax(next, tax)) {
+      return new ConflictError("journal_tax_mismatch")
+    }
+
+    if (next.change.type === "posted" && context.closed) {
       return new ConflictError("journal_period_closed")
+    }
+
     const approval = JournalEntryEntity.approve(previous, next, context.approval)
-    if (approval instanceof ApplicationError) return approval
+
+    if (approval instanceof ApplicationError) {
+      return approval
+    }
+
     const snapshot = journalEntrySnapshotSchema.parse({
       id: next.id,
       expected_revision: next.expected_revision,
@@ -273,6 +309,7 @@ export class JournalEntryEntity {
       approval,
       tax_result: tax,
     })
+
     return new JournalEntryEntity({
       id: snapshot.id,
       expectedRevision: snapshot.expected_revision,
@@ -302,10 +339,16 @@ export class JournalEntryEntity {
     next: EntryChangeValue,
     approval: ApprovedSubmission | null,
   ) {
-    if (next.change.type !== "posted") return null
+    if (next.change.type !== "posted") {
+      return null
+    }
+
     const payload = previous && JournalEntryEntity.approvalPayloadOf(previous)
-    if (!payload || !approval?.matches(next.change.application_number, payload))
+
+    if (!payload || !approval?.matches(next.change.application_number, payload)) {
       return new ConflictError("journal_approval_invalid")
+    }
+
     return {
       application_number: next.change.application_number,
       entry_revision: payload.journal_record_revision,

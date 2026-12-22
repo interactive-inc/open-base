@@ -4,7 +4,9 @@ import { ReviewEvaluationPolicyValue } from "@open-base/core/talent/review/domai
 
 /** 成功した値だけを取り出す。失敗が返ればテストを止める。 */
 function succeeded<T>(result: T): Exclude<T, ApplicationError> {
-  if (result instanceof ApplicationError) throw result
+  if (result instanceof ApplicationError) {
+    throw result
+  }
   return result as Exclude<T, ApplicationError>
 }
 

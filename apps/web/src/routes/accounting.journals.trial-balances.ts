@@ -20,7 +20,9 @@ export const GET = factory.createHandlers(
     const context = withRevisionAccess(c, actor)
     const journalBookAdapter = new JournalBookAdapter(context)
     const result = await journalBookAdapter.trialBalance(c.req.valid("query"))
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

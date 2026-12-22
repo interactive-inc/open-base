@@ -73,8 +73,10 @@ export class SystemServiceOperationAuthorizationAdapter {
       input.permissions.length === 0 ||
       input.permissions.length > 100 ||
       input.permissions.some((permission) => !permissionKeySchema.safeParse(permission).success)
-    )
+    ) {
       return "forbidden"
+    }
+
     const actor = authorizedActor({
       accountId: input.accountId,
       tokenVersion: input.tokenVersion,
@@ -82,9 +84,14 @@ export class SystemServiceOperationAuthorizationAdapter {
       permissions: JSON.stringify(input.permissions),
       sessionFamilyId: input.sessionFamilyId,
     })
+
     try {
       const snapshot = await toD1Statement(this.c.env.DB, actor).first<Snapshot>()
-      if (snapshot === null) return "forbidden"
+
+      if (snapshot === null) {
+        return "forbidden"
+      }
+
       const assertion = toD1Statement(
         this.c.env.DB,
         sql`SELECT CASE WHEN EXISTS (SELECT 1 FROM (${actor}) actor
@@ -92,6 +99,7 @@ export class SystemServiceOperationAuthorizationAdapter {
           AND actor.account_updated_at = ${snapshot.account_updated_at} AND actor.grants = ${snapshot.grants})
         THEN 1 ELSE json_extract('{}', 'system_service_authorization_changed') END AS ok`,
       )
+
       return { principalId: snapshot.principal_id, assertions: [assertion] }
     } catch (cause) {
       return new Error("service operation authorization is unavailable", { cause })
@@ -100,15 +108,19 @@ export class SystemServiceOperationAuthorizationAdapter {
 
   static rejected(cause: unknown): boolean {
     const visited = new Set<Error>()
+
     for (let error = cause; error instanceof Error && !visited.has(error); error = error.cause) {
       if (
         /(?:bad JSON path:|JSON path error near)\s*['"]system_service_authorization_changed['"]/i.test(
           error.message,
         )
-      )
+      ) {
         return true
+      }
+
       visited.add(error)
     }
+
     return false
   }
 }

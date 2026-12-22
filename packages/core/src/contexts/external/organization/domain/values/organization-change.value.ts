@@ -47,14 +47,22 @@ export class OrganizationChangeValue {
 
   constructor(props: Props) {
     const value = OrganizationChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.name = value.name
     this.aliases = value.aliases
     this.corporate_number = value.corporate_number
     this.status = value.status
-    if (value.links !== undefined) this.links = value.links
-    if (value.reason !== undefined) this.reason = value.reason
+
+    if (value.links !== undefined) {
+      this.links = value.links
+    }
+
+    if (value.reason !== undefined) {
+      this.reason = value.reason
+    }
+
     Object.freeze(this)
   }
 
@@ -137,6 +145,7 @@ export class OrganizationChangeValue {
     const periods = value.periods
     const ending = value.ending
     const last = periods.at(-1)
+
     return (
       last !== undefined &&
       periods.every(

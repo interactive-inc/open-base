@@ -51,21 +51,30 @@ export class OpportunityEntity {
   }
   static change(previous: OpportunityCommand | null, input: OpportunityCommand) {
     const next = new OpportunityChangeValue(input)
+
     if (previous === null) {
-      if (next.expected_revision !== 0 || next.stage !== "lead") return null
+      if (next.expected_revision !== 0 || next.stage !== "lead") {
+        return null
+      }
     } else {
       if (
         previous.id !== next.id ||
         previous.expected_revision + 1 !== next.expected_revision ||
         !stages[previous.stage].includes(next.stage)
-      )
+      ) {
         return null
-      if (previous.customer_id !== null && previous.customer_id !== next.customer_id) return null
+      }
+
+      if (previous.customer_id !== null && previous.customer_id !== next.customer_id) {
+        return null
+      }
     }
+
     const changed =
       previous?.customer_id !== next.customer_id ||
       (next.stage !== previous?.stage &&
         (next.stage === "qualified" || next.stage === "negotiating"))
+
     return new OpportunityEntity({
       id: next.id,
       expectedRevision: next.expected_revision,

@@ -30,16 +30,20 @@ export class ExpenseJournal {
   expense(entity: ExpenseEntity, accounts: ExpenseJournalAccounts, id: string) {
     const result = entity.taxResult
     const account = entity.accountCode ?? accounts.expense
+
     const groups = result.groups.flatMap((group) => {
       const first = entity.lines[group.lines[0] ?? -1]
+
       const tax = first && {
         category: first.category,
         taxed_on: entity.spentOn,
         date_basis: "delivery",
         transitional: first.transitional,
       }
+
       return group.total_minor > 0 && tax ? [line("debit", account, group.total_minor, tax)] : []
     })
+
     return {
       id,
       expected_revision: 0,
@@ -70,6 +74,7 @@ export class ExpenseJournal {
   /** 払い戻した事実の仕訳の下書き。未払金を借方に、払い戻しに使った科目を貸方に置く。送金はしない。 */
   reimbursement(entity: ExpenseEntity, accounts: ExpenseJournalAccounts, id: string) {
     const change = entity.change
+
     return {
       id,
       expected_revision: 0,

@@ -32,16 +32,23 @@ export class RecordPrivacyNotice {
     const loaded = await this.deps.noticesRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key", "today"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
     const notice = PrivacyNoticeEntity.change(
       latest,
       omitKeys(props, ["key", "today"]),
       props.today,
     )
-    if (notice instanceof ApplicationError) return notice
+
+    if (notice instanceof ApplicationError) {
+      return notice
+    }
+
     return this.deps.noticesRepository.save(notice, props.key)
   }
 }

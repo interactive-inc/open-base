@@ -28,6 +28,7 @@ export class HealthErasure {
       access,
       erasuresRepository: new HealthErasureRepository(c),
     })
+
     Object.freeze(this)
   }
 

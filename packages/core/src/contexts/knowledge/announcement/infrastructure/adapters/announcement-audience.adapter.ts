@@ -25,6 +25,7 @@ export class AnnouncementAudienceAdapter {
     const today = CalendarDateValue.restore(date)
     const directory = new OpenCompanyEmployeeDirectory(this.c)
     const candidates: AnnouncementCandidate[] = []
+
     for (let offset = 0; ; offset += PAGE) {
       const page = await directory.list(
         {
@@ -36,30 +37,51 @@ export class AnnouncementAudienceAdapter {
         },
         today,
       )
-      if (page instanceof Error)
+
+      if (page instanceof Error) {
         return new UnavailableError("employee_directory_unavailable", undefined, { cause: page })
-      if (page.total > MAX_CANDIDATES) return new ConflictError("announcement_audience_too_large")
-      for (const employee of page.employees)
-        if (employee.employment?.status === "ACTIVE")
+      }
+
+      if (page.total > MAX_CANDIDATES) {
+        return new ConflictError("announcement_audience_too_large")
+      }
+
+      for (const employee of page.employees) {
+        if (employee.employment?.status === "ACTIVE") {
           candidates.push({
             employeeId: employee.id,
             organizationUnitId: employee.primaryAssignment?.organizationUnitId ?? null,
           })
-      if (offset + PAGE >= page.total) break
+        }
+      }
+
+      if (offset + PAGE >= page.total) {
+        break
+      }
     }
+
     const selected = selectAnnouncementRecipientsService.selectAnnouncementRecipients(
       audience,
       candidates,
     )
-    if (selected instanceof ApplicationError) return selected
+
+    if (selected instanceof ApplicationError) {
+      return selected
+    }
+
     const accountLinks = new ReadCompanyAccountEmployeeLinks(this.c)
+
     const links = await accountLinks.findMany({
       employeeIds: selected,
       asOf: today,
     })
-    if (links instanceof Error)
+
+    if (links instanceof Error) {
       return new UnavailableError("employee_directory_unavailable", undefined, { cause: links })
+    }
+
     const accounts = new Map<string, string>(links.map((link) => [link.employeeId, link.accountId]))
+
     return selected.map((employeeId) => ({
       employee_id: employeeId,
       account_id: accounts.get(employeeId) ?? null,

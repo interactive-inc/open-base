@@ -33,6 +33,7 @@ export class AlcoholCheckChangeValue {
 
   constructor(props: Props) {
     const value = AlcoholCheckChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.phase = value.phase

@@ -216,8 +216,9 @@ test("状態は決めた遷移だけで進み、終了した問い合わせは�
     message: "inquiry_status_invalid",
   })
   const key = crypto.randomUUID()
-  for (let i = 0; i < 2; i++)
+  for (let i = 0; i < 2; i++) {
     expect(await (await send(root, inquiry, key)).json()).toEqual({ id: inquiry.id, revision: 1 })
+  }
   expect(await (await send(root, { ...inquiry, reason: "Changed" }, key)).json()).toMatchObject({
     error: "idempotency_key_reused",
   })
@@ -238,11 +239,12 @@ test("状態は決めた遷移だけで進み、終了した問い合わせは�
     expect(await status(root, next(inquiry, revision, { status: state }))).toBe(200)
     revision += 1
   }
-  for (const state of ["closed", "in_progress", "resolved"])
+  for (const state of ["closed", "in_progress", "resolved"]) {
     expect(await failure(root, next(inquiry, revision, { status: state }))).toMatchObject({
       status: 409,
       message: "inquiry_transition_invalid",
     })
+  }
   expect(
     await status(root, next(inquiry, revision, { status: "reopened", customer_type: "consumer" })),
   ).toBe(200)
@@ -505,7 +507,9 @@ test("本人の開示は人物を相手とする問い合わせと確定した�
   })
   const unknown = inquiryOf(at)
   const unrelated = inquiryOf(at)
-  for (const inquiry of [direct, unknown, unrelated]) expect(await status(root, inquiry)).toBe(200)
+  for (const inquiry of [direct, unknown, unrelated]) {
+    expect(await status(root, inquiry)).toBe(200)
+  }
   expect(await status(`${root}/${direct.id}/entries`, entryOf(direct.id))).toBe(200)
   expect(
     await status(`${root}/${unknown.id}/links`, {

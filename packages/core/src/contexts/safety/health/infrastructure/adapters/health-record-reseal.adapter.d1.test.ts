@@ -67,7 +67,7 @@ async function setup() {
     checkWorkingTime: async () => [],
   }
   const ids = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()].sort()
-  for (const id of ids)
+  for (const id of ids) {
     expect(
       await new RecordHealthRecord(execution, {
         access: handler(sealers.old),
@@ -78,6 +78,7 @@ async function setup() {
         key: crypto.randomUUID(),
       }),
     ).toEqual({ id, revision: 1 })
+  }
   // 二つ目の版も古い鍵で書く。
   expect(
     await new RecordHealthRecord(execution, {
@@ -156,10 +157,13 @@ test("古い鍵の版を今の鍵で暗号化し直し、古い鍵を外して�
   // 古い鍵を外した一覧でも、すべての版を元の値で読める。
   const repository = new HealthRecordRepository(execution)
   const read = await repository.read(ids[0]!, handler(sealers.current))
-  if (read instanceof Error || read === null) throw new Error("read failed")
+  if (read instanceof Error || read === null) {
+    throw new Error("read failed")
+  }
   expect(read.versions.map((version) => version.reason)).toEqual(["Invented correction.", null])
-  for (const id of ids.slice(1))
+  for (const id of ids.slice(1)) {
     expect(await repository.read(id, handler(sealers.current))).toMatchObject({ revision: 1 })
+  }
 
   // 閲覧の記録には鍵の識別子と行の数だけが残る。同じ時刻に並ぶため、行の数の順に比べる。
   const events = (await resealedEvents(rows)).toSorted(
@@ -234,7 +238,9 @@ test("triggerは封筒を鍵の識別子が大きい封筒へ替える更新だ�
   const binding = { table: "health_record_revisions", id, revision: 1 }
   const opened = await sealers.rotated.open(stored.sealed, binding)
   const newer = await sealers.rotated.seal(opened, binding)
-  if (newer instanceof Error) throw newer
+  if (newer instanceof Error) {
+    throw newer
+  }
   const update = (sql: string, ...values: unknown[]) =>
     db
       .prepare(sql)

@@ -19,6 +19,7 @@ export class ResolveWorkforceEmployeeRelationService {
     const states = new Map(props.states.map((state) => [state.employeeId, state]))
     const viewer = states.get(props.viewerEmployeeId)
     const target = states.get(props.targetEmployeeId)
+
     if (!WorkforceStateValue.isEligible(viewer) || !WorkforceStateValue.isEligible(target)) {
       return { isSelf: false, isReport: false, isSameDepartment: false }
     }
@@ -26,6 +27,7 @@ export class ResolveWorkforceEmployeeRelationService {
     const viewerOrganizationUnitIds = new Set(
       WorkforceStateValue.assignments(viewer).map((assignment) => assignment.organizationUnitId),
     )
+
     const isSameDepartment = WorkforceStateValue.assignments(target).some((assignment) =>
       viewerOrganizationUnitIds.has(assignment.organizationUnitId),
     )

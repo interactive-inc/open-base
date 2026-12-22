@@ -19,6 +19,7 @@ export class ConsumeSystemCliLoginStateAdapter {
        WHERE state = ${state} AND expires_at > ${now.getTime()}
        RETURNING port, cli_state, code_verifier`,
       ).first<{ port: number; cli_state: string; code_verifier: string }>()
+
       return row === null
         ? null
         : { port: row.port, cliState: row.cli_state, codeVerifier: row.code_verifier }

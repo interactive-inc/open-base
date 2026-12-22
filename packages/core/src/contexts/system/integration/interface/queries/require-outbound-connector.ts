@@ -21,8 +21,13 @@ export class RequireOutboundConnector {
         ...props.guards,
       ])
     )[0]
+
     const current = result?.results[0]
-    if (!current) return null
+
+    if (!current) {
+      return null
+    }
+
     return {
       revision: current.revision,
       guard: toD1Statement(

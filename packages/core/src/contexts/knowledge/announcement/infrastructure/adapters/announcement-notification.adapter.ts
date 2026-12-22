@@ -19,8 +19,13 @@ export class AnnouncementNotificationAdapter {
     }>,
   ) {
     const accountIds = [...new Set(input.accountIds)]
-    if (!accountIds.length) return []
+
+    if (!accountIds.length) {
+      return []
+    }
+
     const publicationBatch = new SystemNotificationPublicationBatch(this.c)
+
     const statements = publicationBatch.execute({
       inputs: [
         {
@@ -44,10 +49,13 @@ export class AnnouncementNotificationAdapter {
         },
       ],
     })
-    if (statements instanceof Error)
+
+    if (statements instanceof Error) {
       return new UnavailableError("announcement_notification_unavailable", undefined, {
         cause: statements,
       })
+    }
+
     return statements
   }
 }

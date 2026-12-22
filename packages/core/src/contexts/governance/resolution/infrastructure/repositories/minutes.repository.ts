@@ -50,7 +50,9 @@ export class MinutesRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = result?.results[0]
+
     return row ? { revision: row.revision, snapshot: parse(row) } : null
   }
 
@@ -60,8 +62,10 @@ export class MinutesRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? { revision: current.revision, snapshot: parse(current) } : null,
@@ -85,6 +89,7 @@ export class MinutesRepository {
       original: record.original,
       correction_reason: record.correctionReason,
     }
+
     return this.c.var.revisions.save(storage, { command, key })
   }
 }

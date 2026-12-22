@@ -9,8 +9,9 @@ test("削除対象は小文字の識別子と有効な版に固定する", () =>
     expect(Object.isFrozen(target)).toBe(true)
   }
   expect(() => new RevisionToDelete({ id: id.toUpperCase(), expected_revision: 1 })).toThrow()
-  for (const revision of [0, -1, 1.5, 2147483648, NaN])
+  for (const revision of [0, -1, 1.5, 2147483648, NaN]) {
     expect(() => new RevisionToDelete({ id, expected_revision: revision })).toThrow()
+  }
   expect(() => new RevisionToDelete({ id: "x", expected_revision: 1 })).toThrow()
 })
 

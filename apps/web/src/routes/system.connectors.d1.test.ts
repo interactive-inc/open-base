@@ -231,15 +231,21 @@ async function createClient() {
     jwtSecret: "system-session-test-jwt-secret",
     sessionTtlMilliseconds: 604_800_000,
   })
-  if (applications instanceof Error) throw applications
+  if (applications instanceof Error) {
+    throw applications
+  }
   const session = await applications.issue.execute({
     accountId,
     tokenVersion: 0,
     now: new Date(),
     auditContext: { authorizationJson: null, metadataJson: null },
   })
-  if (session instanceof Error) throw session
-  if (session.kind === "rejected") throw new Error("session was rejected")
+  if (session instanceof Error) {
+    throw session
+  }
+  if (session.kind === "rejected") {
+    throw new Error("session was rejected")
+  }
 
   const app = systemFactory
     .createApp()

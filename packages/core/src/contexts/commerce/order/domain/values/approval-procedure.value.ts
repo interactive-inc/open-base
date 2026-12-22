@@ -12,6 +12,7 @@ export class ApprovalProcedureValue {
   /** 設定が見積の通貨を扱うときだけ、Systemで照合する手続きを返す。 */
   forCurrency(currency: string): string | null {
     const suffix = `:${currency}`
+
     return this.configured.endsWith(suffix) ? this.configured.slice(0, -suffix.length) : null
   }
 }

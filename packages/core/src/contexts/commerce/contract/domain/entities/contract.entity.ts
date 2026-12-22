@@ -18,7 +18,9 @@ const MAX_ADDED_DOCUMENTS = 10
 function addedDocuments(previous: ContractCommand | null, next: ContractCommand) {
   const kept = previous?.documents ?? []
   const carried = next.documents.slice(0, kept.length)
-  if (JSON.stringify(carried) !== JSON.stringify(kept)) return null
+  if (JSON.stringify(carried) !== JSON.stringify(kept)) {
+    return null
+  }
   const added = next.documents.slice(kept.length)
   return added.length <= MAX_ADDED_DOCUMENTS ? added : null
 }
@@ -163,16 +165,32 @@ export class ContractEntity {
     input: ContractCommand,
   ): ContractEntity | ConflictError {
     const next = new ContractChangeValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("contract_revision_conflict")
-    if (previous?.status === "voided") return new ConflictError("contract_voided")
-    if (previous && (previous.id !== next.id || previous.counterparty_id !== next.counterparty_id))
+    }
+
+    if (previous?.status === "voided") {
+      return new ConflictError("contract_voided")
+    }
+
+    if (
+      previous &&
+      (previous.id !== next.id || previous.counterparty_id !== next.counterparty_id)
+    ) {
       return new ConflictError("invalid_contract_transition")
+    }
+
     const allowed = previous
       ? new ContractTransitionService().allowsTransition(previous, next)
       : next.change.type === "concluded"
+
     const added = addedDocuments(previous, next)
-    if (!allowed || !added) return new ConflictError("invalid_contract_transition")
+
+    if (!allowed || !added) {
+      return new ConflictError("invalid_contract_transition")
+    }
+
     const snapshot = contractSnapshotSchema.parse({
       id: next.id,
       expected_revision: next.expected_revision,
@@ -201,6 +219,7 @@ export class ContractEntity {
       reason: next.reason,
       deadline_on: new ContractDeadlineService().contractDeadline(next),
     })
+
     return new ContractEntity({
       id: snapshot.id,
       expectedRevision: snapshot.expected_revision,

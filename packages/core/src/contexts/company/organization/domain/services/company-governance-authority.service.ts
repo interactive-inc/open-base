@@ -91,9 +91,12 @@ export class CompanyGovernanceAuthorityService {
     ) {
       return this.error("governance_authority_snapshot_invalid")
     }
+
     const resources = new Map<string, ResourceRevisionValue>()
+
     for (const resource of projection.resources) {
       const key = this.resourceKey(resource.type, resource.id)
+
       if (
         resources.has(key) ||
         !resource.contains(projection.asOf) ||
@@ -101,17 +104,21 @@ export class CompanyGovernanceAuthorityService {
       ) {
         return this.error("governance_authority_resource_ambiguous")
       }
+
       resources.set(key, resource)
     }
 
     const accountLinks = projection.resources.filter(
       (resource) => resource.type === "account-employee-link",
     )
+
     const linksByEmployee = new Map<string, ResourceRevisionValue>()
     const linkedAccountIds = new Set<string>()
+
     for (const link of accountLinks) {
       const employeeId = this.text(link, "employeeId")
       const accountId = this.text(link, "accountId")
+
       if (
         employeeId === null ||
         accountId === null ||
@@ -120,49 +127,79 @@ export class CompanyGovernanceAuthorityService {
       ) {
         return this.error("governance_authority_account_link_ambiguous")
       }
+
       linksByEmployee.set(employeeId, link)
       linkedAccountIds.add(accountId)
     }
 
     const responsibilitiesByCode = new Map<string, ResourceRevisionValue>()
+
     for (const responsibility of projection.resources.filter(
       (resource) => resource.type === "responsibility",
     )) {
       const code = this.text(responsibility, "code")
+
       if (code === null || responsibilitiesByCode.has(code)) {
         return this.error("governance_authority_resource_ambiguous")
       }
+
       responsibilitiesByCode.set(code, responsibility)
     }
 
     const candidates = new Map<string, CandidateAccumulator>()
+
     for (const entry of projection.criteria.entries()) {
       const responsibility = responsibilitiesByCode.get(entry[1].responsibilityCode)
+
       if (responsibility === undefined) {
         return this.error("governance_authority_reference_missing")
       }
+
       const assignments = projection.resources.filter(
         (resource) =>
           resource.type === "responsibility-assignment" &&
           this.text(resource, "responsibilityId") === responsibility.id,
       )
+
       for (const assignment of assignments) {
         const resolvedScope = this.resolveScope(assignment, entry[1].scope, resources)
-        if (resolvedScope instanceof CompanyGovernanceAuthorityError) return resolvedScope
-        if (!resolvedScope.matched) continue
+
+        if (resolvedScope instanceof CompanyGovernanceAuthorityError) {
+          return resolvedScope
+        }
+
+        if (!resolvedScope.matched) {
+          continue
+        }
+
         const holders = this.expandHolders(assignment, projection.resources, resources)
-        if (holders instanceof CompanyGovernanceAuthorityError) return holders
+
+        if (holders instanceof CompanyGovernanceAuthorityError) {
+          return holders
+        }
+
         for (const holder of holders) {
-          if (holder.employeeId === projection.subjectEmployeeId) continue
+          if (holder.employeeId === projection.subjectEmployeeId) {
+            continue
+          }
+
           const employment = this.findEligibleEmployment(
             holder.employeeId,
             projection.resources,
             resources,
           )
-          if (employment instanceof CompanyGovernanceAuthorityError) return employment
-          if (employment === null) continue
+
+          if (employment instanceof CompanyGovernanceAuthorityError) {
+            return employment
+          }
+
+          if (employment === null) {
+            continue
+          }
+
           const link = linksByEmployee.get(holder.employeeId)
           const accountId = link === undefined ? null : this.text(link, "accountId")
+
           if (
             link === undefined ||
             accountId === null ||
@@ -170,14 +207,17 @@ export class CompanyGovernanceAuthorityService {
           ) {
             continue
           }
+
           const current = candidates.get(accountId) ?? {
             employeeId: holder.employeeId,
             accountId,
             qualifications: [],
           }
+
           if (current.employeeId !== holder.employeeId) {
             return this.error("governance_authority_account_link_ambiguous")
           }
+
           current.qualifications.push({
             criterionIndex: entry[0],
             responsibilityId: responsibility.id,
@@ -195,15 +235,18 @@ export class CompanyGovernanceAuthorityService {
             accountEmployeeLinkRevision: link.revision,
             collectiveDecision: holder.collectiveDecision,
           })
+
           candidates.set(accountId, current)
         }
       }
     }
 
     const exclusions: CompanyGovernanceAuthorityExclusion[] = []
+
     if (projection.subjectEmployeeId !== null) {
       const link = linksByEmployee.get(projection.subjectEmployeeId)
       const accountId = link === undefined ? null : this.text(link, "accountId")
+
       if (accountId !== null && projection.activeAccountIds.has(accountId)) {
         exclusions.push({ employeeId: projection.subjectEmployeeId, accountId, reason: "subject" })
       }
@@ -239,13 +282,31 @@ export class CompanyGovernanceAuthorityService {
     | Readonly<{ matched: boolean; resource: ResourceRevisionValue | null }>
     | CompanyGovernanceAuthorityError {
     const scopeId = this.nullableText(assignment, "authorityScopeId")
-    if (scopeId === undefined) return this.error("governance_authority_reference_missing")
-    if (scopeId === null) return { matched: true, resource: null }
+
+    if (scopeId === undefined) {
+      return this.error("governance_authority_reference_missing")
+    }
+
+    if (scopeId === null) {
+      return { matched: true, resource: null }
+    }
+
     const scope = resources.get(this.resourceKey("authority-scope", scopeId))
-    if (scope === undefined) return this.error("governance_authority_reference_missing")
-    if (criterion === null) return { matched: false, resource: scope }
+
+    if (scope === undefined) {
+      return this.error("governance_authority_reference_missing")
+    }
+
+    if (criterion === null) {
+      return { matched: false, resource: scope }
+    }
+
     const scopeType = this.text(scope, "scopeType")
-    if (scopeType !== criterion.scopeType) return { matched: false, resource: scope }
+
+    if (scopeType !== criterion.scopeType) {
+      return { matched: false, resource: scope }
+    }
+
     if (
       scopeType === "organization-unit" ||
       scopeType === "legal-entity" ||
@@ -253,23 +314,35 @@ export class CompanyGovernanceAuthorityService {
       scopeType === "workplace"
     ) {
       const targetId = this.text(scope, "scopeId")
-      if (targetId === null) return this.error("governance_authority_reference_missing")
+
+      if (targetId === null) {
+        return this.error("governance_authority_reference_missing")
+      }
+
       if (scopeType === "organization-unit") {
         const units = [...resources.values()].filter(
           (resource) =>
             resource.type === "organization-unit" &&
             this.text(resource, "organizationUnitId") === targetId,
         )
-        if (units.length === 0) return this.error("governance_authority_reference_missing")
-        if (units.length !== 1) return this.error("governance_authority_resource_ambiguous")
+
+        if (units.length === 0) {
+          return this.error("governance_authority_reference_missing")
+        }
+
+        if (units.length !== 1) {
+          return this.error("governance_authority_resource_ambiguous")
+        }
       } else if (!resources.has(this.resourceKey(scopeType, targetId))) {
         return this.error("governance_authority_reference_missing")
       }
+
       return {
         matched: "scopeId" in criterion && targetId === criterion.scopeId,
         resource: scope,
       }
     }
+
     if (scopeType === "region") {
       return {
         matched:
@@ -277,15 +350,19 @@ export class CompanyGovernanceAuthorityService {
         resource: scope,
       }
     }
+
     if (scopeType !== "amount" || !("amount" in criterion)) {
       return { matched: false, resource: scope }
     }
+
     const minimum = this.nullableNumber(scope, "minimumAmount")
     const maximum = this.nullableNumber(scope, "maximumAmount")
     const currency = this.text(scope, "currencyCode")
+
     if (minimum === undefined || maximum === undefined || currency === null) {
       return this.error("governance_authority_reference_missing")
     }
+
     return {
       matched:
         currency === criterion.currencyCode &&
@@ -309,6 +386,7 @@ export class CompanyGovernanceAuthorityService {
     | CompanyGovernanceAuthorityError {
     const holderType = this.text(assignment, "holderType")
     const holderId = this.text(assignment, "holderId")
+
     if (
       holderId === null ||
       (holderType !== "employee" &&
@@ -317,16 +395,20 @@ export class CompanyGovernanceAuthorityService {
     ) {
       return this.error("governance_authority_reference_missing")
     }
+
     if (holderType === "employee") {
       if (!resources.has(this.resourceKey("employee", holderId))) {
         return this.error("governance_authority_reference_missing")
       }
+
       return [{ employeeId: holderId, holderType, holderId, collectiveDecision: null }]
     }
+
     if (holderType === "organizational-office") {
       if (!resources.has(this.resourceKey("organizational-office", holderId))) {
         return this.error("governance_authority_reference_missing")
       }
+
       return allResources
         .filter(
           (resource) =>
@@ -342,7 +424,11 @@ export class CompanyGovernanceAuthorityService {
     }
 
     const body = resources.get(this.resourceKey("collective-body", holderId))
-    if (body === undefined) return this.error("governance_authority_reference_missing")
+
+    if (body === undefined) {
+      return this.error("governance_authority_reference_missing")
+    }
+
     const votingMembers = allResources
       .filter(
         (resource) =>
@@ -351,15 +437,19 @@ export class CompanyGovernanceAuthorityService {
           this.boolean(resource, "voting") === true,
       )
       .map((resource) => this.text(resource, "employeeId"))
+
     if (votingMembers.some((employeeId) => employeeId === null)) {
       return this.error("governance_authority_collective_body_invalid")
     }
+
     const memberIds = votingMembers.flatMap((employeeId) =>
       employeeId === null ? [] : [employeeId],
     )
+
     const quorumType = this.text(body, "quorumType")
     const quorumValue = this.number(body, "quorumValue")
     const decisionRule = this.text(body, "decisionRule")
+
     if (
       memberIds.length < 1 ||
       quorumValue === null ||
@@ -370,17 +460,21 @@ export class CompanyGovernanceAuthorityService {
     ) {
       return this.error("governance_authority_collective_body_invalid")
     }
+
     const quorumRequired =
       quorumType === "count" ? quorumValue : Math.ceil((memberIds.length * quorumValue) / 100)
+
     const approvalRequired =
       decisionRule === "unanimity"
         ? memberIds.length
         : decisionRule === "majority"
           ? Math.floor(memberIds.length / 2) + 1
           : Math.ceil((memberIds.length * 2) / 3)
+
     if (quorumRequired > memberIds.length) {
       return this.error("governance_authority_collective_body_invalid")
     }
+
     const collectiveDecision: CompanyCollectiveDecisionSnapshot = {
       collectiveBodyId: body.id,
       votingMemberCount: memberIds.length,
@@ -388,6 +482,7 @@ export class CompanyGovernanceAuthorityService {
       approvalRequired,
       decisionRule,
     }
+
     return memberIds.map((employeeId) => ({
       employeeId,
       holderType,
@@ -404,6 +499,7 @@ export class CompanyGovernanceAuthorityService {
     if (!resources.has(this.resourceKey("employee", employeeId))) {
       return this.error("governance_authority_reference_missing")
     }
+
     const employments = allResources.filter(
       (resource) =>
         resource.type === "employment" &&
@@ -411,8 +507,13 @@ export class CompanyGovernanceAuthorityService {
         (this.text(resource, "status") === "ACTIVE" ||
           this.text(resource, "status") === "ON_LEAVE"),
     )
-    if (employments.length > 1) return this.error("governance_authority_resource_ambiguous")
+
+    if (employments.length > 1) {
+      return this.error("governance_authority_resource_ambiguous")
+    }
+
     const employment = employments[0]
+
     return employment !== undefined && this.text(employment, "status") === "ACTIVE"
       ? employment
       : null
@@ -424,11 +525,13 @@ export class CompanyGovernanceAuthorityService {
 
   private text(resource: ResourceRevisionValue, key: string): string | null {
     const value = resource.attributes[key]
+
     return typeof value === "string" && value.length > 0 ? value : null
   }
 
   private nullableText(resource: ResourceRevisionValue, key: string): string | null | undefined {
     const value = resource.attributes[key]
+
     return value === null || value === undefined
       ? value
       : typeof value === "string" && value.length > 0
@@ -438,16 +541,19 @@ export class CompanyGovernanceAuthorityService {
 
   private boolean(resource: ResourceRevisionValue, key: string): boolean | null {
     const value = resource.attributes[key]
+
     return typeof value === "boolean" ? value : null
   }
 
   private number(resource: ResourceRevisionValue, key: string): number | null {
     const value = resource.attributes[key]
+
     return typeof value === "number" && Number.isFinite(value) ? value : null
   }
 
   private nullableNumber(resource: ResourceRevisionValue, key: string): number | null | undefined {
     const value = resource.attributes[key]
+
     return value === null || value === undefined
       ? value
       : typeof value === "number" && Number.isFinite(value)

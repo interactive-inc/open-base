@@ -44,7 +44,9 @@ export class AttachmentObjectAdapter {
   ): Promise<void | Error> {
     const bucket = this.bucket(options)
 
-    if (bucket instanceof Error) return bucket
+    if (bucket instanceof Error) {
+      return bucket
+    }
 
     try {
       const stored = await bucket.put(objectKey, ciphertext, {
@@ -73,7 +75,9 @@ export class AttachmentObjectAdapter {
   async get(options: OperationOptions, objectKey: string): Promise<AttachmentBytes | Error> {
     const bucket = this.bucket(options)
 
-    if (bucket instanceof Error) return bucket
+    if (bucket instanceof Error) {
+      return bucket
+    }
 
     try {
       const object = await bucket.get(objectKey)
@@ -100,7 +104,9 @@ export class AttachmentObjectAdapter {
   async exists(options: OperationOptions, objectKey: string): Promise<boolean | Error> {
     const bucket = this.bucket(options)
 
-    if (bucket instanceof Error) return bucket
+    if (bucket instanceof Error) {
+      return bucket
+    }
 
     try {
       return (await bucket.head(objectKey)) !== null
@@ -118,7 +124,9 @@ export class AttachmentObjectAdapter {
   async delete(options: OperationOptions, objectKey: string): Promise<void | Error> {
     const bucket = this.bucket(options)
 
-    if (bucket instanceof Error) return bucket
+    if (bucket instanceof Error) {
+      return bucket
+    }
 
     try {
       await bucket.delete(objectKey)

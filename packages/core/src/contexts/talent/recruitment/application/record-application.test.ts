@@ -76,7 +76,9 @@ function snapshotOf(
     shown: posting,
     approval: null,
   })
-  if (result instanceof ApplicationError) throw result
+  if (result instanceof ApplicationError) {
+    throw result
+  }
   return toApplicationRecord(result)
 }
 

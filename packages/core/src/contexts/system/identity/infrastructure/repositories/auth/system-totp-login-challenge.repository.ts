@@ -23,6 +23,7 @@ export class SystemTotpLoginChallengeRepository {
   async create(challenge: SystemTotpLoginChallengeEntity): Promise<null | Error> {
     try {
       const database = this.c.env.DB
+
       await database.batch([
         toD1Statement(
           database,
@@ -49,7 +50,10 @@ export class SystemTotpLoginChallengeRepository {
         sql`SELECT account_id, token_version, failed_attempts, created_at, expires_at
          FROM system_totp_login_challenges WHERE challenge_hash = ${challengeHash}`,
       ).first<ChallengeRow>()
-      if (row === null) return null
+
+      if (row === null) {
+        return null
+      }
 
       return SystemTotpLoginChallengeEntity.create({
         challengeHash,
@@ -71,6 +75,7 @@ export class SystemTotpLoginChallengeRepository {
   ): Promise<null | Error> {
     try {
       const database = this.c.env.DB
+
       await database.batch([
         toD1Statement(
           database,

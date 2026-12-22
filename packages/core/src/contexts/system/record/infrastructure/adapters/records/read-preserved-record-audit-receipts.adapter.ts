@@ -14,23 +14,32 @@ export class ReadPreservedRecordAuditReceiptsAdapter {
   }
 
   async read(eventIds: ReadonlyArray<string>, disclosure: PreparedSystemAuditDisclosure) {
-    if (disclosure.assertions.length === 0)
+    if (disclosure.assertions.length === 0) {
       return new Error("audit receipt authorization is required")
+    }
+
     if (
       !auditDisclosureFieldSchema.options.every((field) => disclosure.value.fields.includes(field))
-    )
+    ) {
       return new PreservedRecordDisclosureDeniedError()
-    if (eventIds.length === 0 || eventIds.some((id) => id.length === 0 || id.length > 256))
+    }
+
+    if (eventIds.length === 0 || eventIds.some((id) => id.length === 0 || id.length > 256)) {
       return new Error("required audit receipt identifiers are invalid")
+    }
+
     const ids = [...new Set(eventIds)].toSorted()
     const events: SystemAuditDisclosedEvent[] = []
     const guards: D1PreparedStatement[] = []
     const reader = new OpenSystemAuditEventQuery(this.c)
+
     const chunks = Array.from({ length: Math.ceil(ids.length / 100) }, (_, index) =>
       ids.slice(index * 100, (index + 1) * 100),
     )
+
     for (const chunk of chunks) {
       const encoded = JSON.stringify(chunk)
+
       const page = await reader.list(
         {
           action: null,
@@ -47,14 +56,23 @@ export class ReadPreservedRecordAuditReceiptsAdapter {
         disclosure,
         sql`event_id IN (SELECT value FROM json_each(${encoded}))`,
       )
-      if (page instanceof Error) return page
-      if (page.total !== chunk.length || page.events.length !== chunk.length)
+
+      if (page instanceof Error) {
+        return page
+      }
+
+      if (page.total !== chunk.length || page.events.length !== chunk.length) {
         return new Error("required audit receipts are missing or undisclosed")
+      }
+
       for (const event of page.events) {
-        if (!chunk.includes(event.eventId) || event.redactedFields.length !== 0)
+        if (!chunk.includes(event.eventId) || event.redactedFields.length !== 0) {
           return new Error("required audit receipt is incomplete")
+        }
+
         events.push(event)
       }
+
       guards.push(
         toD1Statement(
           this.c.env.DB,
@@ -64,6 +82,7 @@ export class ReadPreservedRecordAuditReceiptsAdapter {
         ),
       )
     }
+
     return Object.freeze({
       events: Object.freeze(
         events.toSorted((left, right) => left.eventId.localeCompare(right.eventId)),

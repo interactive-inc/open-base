@@ -54,8 +54,9 @@ export class InvoiceIntegration {
   }
 
   private readonly requires = (feature: string, key: string) => {
-    if (this.disabled.includes(feature) || !this.actor.permissionKeys.has(key))
+    if (this.disabled.includes(feature) || !this.actor.permissionKeys.has(key)) {
       throw new HTTPException(403, { message: `${feature}_reference_forbidden` })
+    }
   }
 
   /** 申請番号の承認を、申請した人と、承認する版の前の版を記録した時刻で確かめる。 */
@@ -82,16 +83,21 @@ export class InvoiceIntegration {
     const issuer = await new TaxRegistrations(withRevisionAccess(this.c, this.actor)).issuerOn(
       invoice.issued_on,
     )
-    if (!issuer?.registration_number) return new ConflictError("invoice_issuer_unregistered")
-    if (issuer.invoice_rounding === null) return new ConflictError("invoice_tax_rounding_unset")
+    if (!issuer?.registration_number) {
+      return new ConflictError("invoice_issuer_unregistered")
+    }
+    if (issuer.invoice_rounding === null) {
+      return new ConflictError("invoice_tax_rounding_unset")
+    }
     const tax = new TaxCalculator().invoice({
       currency: "JPY",
       price_basis: invoice.price_basis,
       rounding: issuer.invoice_rounding,
       lines: invoice.lines.map((line) => ({ amount_minor: line.amount_minor, ...line.tax })),
     })
-    if (tax instanceof ApplicationError)
+    if (tax instanceof ApplicationError) {
       return new ConflictError("invoice_tax_invalid", undefined, { cause: tax })
+    }
     return {
       issuer: {
         name: issuer.name,
@@ -116,7 +122,9 @@ export class InvoiceIntegration {
    * 指す版が最新で、取り消されておらず、交付の日に有効かを確かめる。
    */
   readonly references = async (invoice: InvoiceEntity) => {
-    if (!invoice.checksReferences) return []
+    if (!invoice.checksReferences) {
+      return []
+    }
     const { counterparty, contact, basis, issuedOn: issued_on, issuer, status } = invoice
     this.requires("counterparty", "counterparty:read")
     const statements = [
@@ -136,22 +144,28 @@ export class InvoiceIntegration {
       const subject = await new ReadCounterpartySubject(
         withRevisionAccess(this.c, this.actor),
       ).execute({ id: counterparty.id })
-      if (subject === null) throw new HTTPException(404, { message: "counterparty_not_found" })
+      if (subject === null) {
+        throw new HTTPException(404, { message: "counterparty_not_found" })
+      }
       if (
         !(await new IsSubjectContact(withRevisionAccess(this.c, this.actor)).execute({
           contact,
           subject,
           on: issued_on,
         }))
-      )
+      ) {
         throw new HTTPException(409, { message: "invoice_contact_mismatch" })
+      }
       statements.push(
         new RequireSubjectContact(this.c).execute({ contact, subject, on: issued_on }),
       )
     }
-    if (status === "issued")
+    if (status === "issued") {
       statements.push(new RequireTaxProfileVersion(this.c).execute(issuer.profile))
-    if (basis?.type !== "contract") return statements
+    }
+    if (basis?.type !== "contract") {
+      return statements
+    }
     this.requires("contract", "contract:read")
     const contract = { id: basis.contract_id, revision: basis.contract_revision }
     return [
@@ -171,7 +185,9 @@ export class InvoiceIntegration {
 
   /** 入金を記録する版で、支払い手の取引先の版と名称が最新のままかを確かめる。 */
   readonly payer = async (payment: InvoicePaymentEntity) => {
-    if (!payment.checksCounterparty) return []
+    if (!payment.checksCounterparty) {
+      return []
+    }
     this.requires("counterparty", "counterparty:read")
     const { counterparty } = payment
     return [

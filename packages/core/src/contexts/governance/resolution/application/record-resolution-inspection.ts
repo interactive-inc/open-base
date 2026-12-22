@@ -47,19 +47,28 @@ export class RecordResolutionInspection {
     const loaded = await this.deps.inspectionsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
     const inspection = ResolutionInspectionEntity.change(latest, omitKeys(props, ["key"]), {
       today: this.deps.today,
       decidedByHuman: this.deps.decidedByHuman,
     })
-    if (inspection instanceof ApplicationError) return inspection
-    if (!(await this.deps.inspectionsRepository.isKnownTarget(props.target)))
+
+    if (inspection instanceof ApplicationError) {
+      return inspection
+    }
+
+    if (!(await this.deps.inspectionsRepository.isKnownTarget(props.target))) {
       return props.target.type === "minutes"
         ? new NotFoundError("resolution_minutes_not_found")
         : new NotFoundError("resolution_written_not_found")
+    }
+
     return this.deps.inspectionsRepository.save(inspection, props.key)
   }
 }

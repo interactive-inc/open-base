@@ -23,6 +23,7 @@ export class LeaveChangeValue {
 
   constructor(props: Props) {
     const change = leaveChange.parse(props)
+
     this.id = change.id
     this.expected_revision = change.expected_revision
     this.reason = change.reason

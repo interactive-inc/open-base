@@ -49,7 +49,9 @@ function versionOn<T extends Readonly<{ effective_on: string }>>(
       startsOn: entry[1].effective_on,
       endsOn: versions[entry[0] + 1]?.effective_on ?? null,
     }
-    if (new HalfOpenPeriod(period).containsDate(date)) return entry[1]
+    if (new HalfOpenPeriod(period).containsDate(date)) {
+      return entry[1]
+    }
   }
   return null
 }
@@ -139,7 +141,9 @@ function entriesOf(movement: InventoryMovementCommand, recordedAt: string): Inve
 function onHandOn(entries: readonly InventoryEntry[], date: string): Map<string, number> {
   const balances = new Map<string, number>()
   for (const entry of entries) {
-    if (entry.effective_on > date) continue
+    if (entry.effective_on > date) {
+      continue
+    }
     const key = balanceKey(entry.item_id, entry.location_id)
     balances.set(key, (balances.get(key) ?? 0) + entry.quantity)
   }
@@ -157,7 +161,9 @@ function firstNegativeBalance(
   const byKey = new Map<string, Map<string, number>>()
   for (const entry of entries) {
     const key = balanceKey(entry.item_id, entry.location_id)
-    if (keys && !keys.has(key)) continue
+    if (keys && !keys.has(key)) {
+      continue
+    }
     const days = byKey.get(key) ?? new Map<string, number>()
     days.set(entry.effective_on, (days.get(entry.effective_on) ?? 0) + entry.quantity)
     byKey.set(key, days)
@@ -166,7 +172,9 @@ function firstNegativeBalance(
     let balance = 0
     for (const day of [...entry[1].keys()].toSorted()) {
       balance += entry[1].get(day) ?? 0
-      if (balance < 0) return entry[0]
+      if (balance < 0) {
+        return entry[0]
+      }
     }
   }
   return null
@@ -183,14 +191,17 @@ function countedBy(
   ownStocktakeId: string | null,
 ): string | null {
   for (const entry of stocktakes) {
-    if (entry[0] === ownStocktakeId) continue
+    if (entry[0] === ownStocktakeId) {
+      continue
+    }
     const current = entry[1].at(-1)
     if (
       current?.location_id === locationId &&
       current.status === "fixed" &&
       current.counted_on >= date
-    )
+    ) {
       return entry[0]
+    }
   }
   return null
 }

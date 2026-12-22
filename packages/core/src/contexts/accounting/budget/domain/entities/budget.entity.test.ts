@@ -30,7 +30,9 @@ function saved(
   extra: Partial<BudgetContext> = {},
 ) {
   const entity = BudgetEntity.change(previous, command, context(extra))
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   return entity.toSnapshot()
 }
 

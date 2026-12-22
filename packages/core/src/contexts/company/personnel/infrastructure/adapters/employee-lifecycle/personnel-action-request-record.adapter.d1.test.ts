@@ -53,7 +53,9 @@ test("申請番号は同じ系列で採番された提案番号を保存し、�
   ])
 
   const rows = await records.list()
-  if (rows instanceof Error) throw rows
+  if (rows instanceof Error) {
+    throw rows
+  }
 
   expect(rows.map((row) => [row.id, row.application_id])).toEqual([
     ["request-2", 42],

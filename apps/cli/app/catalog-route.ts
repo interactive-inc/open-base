@@ -92,12 +92,21 @@ base ${catalog} save --data <record.json> --idempotency-key <uuid>${deletable[ca
       help: showHelp,
       ...query
     } = flags
-    if (showHelp || operation === undefined) return c.text(help)
+    if (showHelp || operation === undefined) {
+      return c.text(help)
+    }
     if (operation === "delete" && deletable[catalog]) {
       // 見ていた版を渡し、その間に変わっていればAPIが断る。
       const { id, ...rest } = query
-      if (data || key || id === undefined || expected === undefined || Object.keys(rest).length > 0)
+      if (
+        data ||
+        key ||
+        id === undefined ||
+        expected === undefined ||
+        Object.keys(rest).length > 0
+      ) {
         throw new UsageError(help)
+      }
       return c.text(
         JSON.stringify(
           await api(`${path}/${encodeURIComponent(id)}`, {
@@ -109,9 +118,12 @@ base ${catalog} save --data <record.json> --idempotency-key <uuid>${deletable[ca
         ),
       )
     }
-    if (expected !== undefined) throw new UsageError(help)
-    if (operation === "list" && data === undefined && key === undefined)
+    if (expected !== undefined) {
+      throw new UsageError(help)
+    }
+    if (operation === "list" && data === undefined && key === undefined) {
       return c.text(JSON.stringify(await api(path, { query }), null, 2))
+    }
     if (operation === "save" && data && key && Object.keys(query).length === 0) {
       const json = await readJsonObjectFile(data)
       return c.text(

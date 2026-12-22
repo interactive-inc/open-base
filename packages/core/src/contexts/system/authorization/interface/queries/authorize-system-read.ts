@@ -30,11 +30,14 @@ export class AuthorizeSystemRead {
       props.authentication.issuedAtMs < 0 ||
       !Number.isSafeInteger(props.authentication.expiresAtMs) ||
       props.authentication.expiresAtMs <= props.authentication.issuedAtMs
-    )
+    ) {
       return new Error("read authentication is invalid")
+    }
+
     try {
       // 発行元の照合と付与の読取を同じ batch で読み、往復を 1 回にする。
       const authorization = new SystemD1AuthorizationAdapter(this.c)
+
       const batch2 = await this.c.env.DB.batch<Record<string, unknown>>([
         toD1Statement(
           this.c.env.DB,
@@ -42,29 +45,44 @@ export class AuthorizeSystemRead {
         ),
         authorization.statementForAccount(props.authentication.accountId),
       ])
+
       const current = batch2[0]
       const grants = batch2[1]
       const row = current?.results[0]
-      if (row === undefined) return null
+
+      if (row === undefined) {
+        return null
+      }
+
       const snapshot = snapshotSchema.parse(row)
       const permissions = permissionsSchema.parse(JSON.parse(snapshot.permissions))
+
       const canonical = authorization.resolveGraph(authorization.restoreForAccount(grants), {
         resource: null,
         at: new Date(Math.max(props.at.getTime(), this.c.var.wallTime())),
       })
-      if (canonical === null || canonical instanceof Error) return canonical
+
+      if (canonical === null || canonical instanceof Error) {
+        return canonical
+      }
+
       const keys = new Set(permissions)
+
       if (
         canonical.permissionKeys.size !== keys.size ||
         [...canonical.permissionKeys].some((key) => !keys.has(key))
-      )
+      ) {
         return null
+      }
+
       return {
         permissionKeys: keys,
         principalId: snapshot.principal_id,
         assertions: (now: Date): ReadonlyArray<D1PreparedStatement> | Error => {
-          if (!Number.isSafeInteger(now.getTime()) || now.getTime() < props.at.getTime())
+          if (!Number.isSafeInteger(now.getTime()) || now.getTime() < props.at.getTime()) {
             return new Error("read authorization time changed")
+          }
+
           return [
             toD1Statement(
               this.c.env.DB,

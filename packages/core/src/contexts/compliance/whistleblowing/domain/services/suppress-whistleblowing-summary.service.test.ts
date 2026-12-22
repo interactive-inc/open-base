@@ -44,10 +44,11 @@ test("下限の設定は未設定なら既定で、整数でないか2より小�
     SuppressWhistleblowingSummaryService.WHISTLEBLOWING_SUMMARY_DEFAULT_MINIMUM,
   )
   expect(suppressWhistleblowingSummaryService.parseWhistleblowingSummaryMinimum("10")).toBe(10)
-  for (const value of ["1", "0", "-3", "2.5", "five", "1001"])
+  for (const value of ["1", "0", "-3", "2.5", "five", "1001"]) {
     expect(
       suppressWhistleblowingSummaryService.parseWhistleblowingSummaryMinimum(value),
     ).toBeInstanceOf(Error)
+  }
 })
 
 test("年度は始まりの月から12か月で、うるう年の末日も求める", () => {

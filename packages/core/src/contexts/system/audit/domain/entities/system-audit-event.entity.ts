@@ -24,8 +24,12 @@ type Props<ActorAccountId extends SystemAuditIdentifier> = Readonly<{
 const vocabularyPattern = /^[a-z][a-z0-9_-]*(?:[.:][a-z][a-z0-9_-]*)*$/u
 
 function isJson(value: string | null): boolean {
-  if (value === null) return true
-  if (typeof value !== "string") return false
+  if (value === null) {
+    return true
+  }
+  if (typeof value !== "string") {
+    return false
+  }
   try {
     JSON.parse(value)
     return true
@@ -124,6 +128,7 @@ export class SystemAuditEventEntity<
     input: SystemAuditEventInput<ActorAccountId>,
   ): SystemAuditEventEntity<ActorAccountId> | InvalidSystemAuditEventError {
     let occurredAtEpochMilliseconds: number
+
     try {
       occurredAtEpochMilliseconds = Date.prototype.getTime.call(input.occurredAt)
     } catch (cause) {

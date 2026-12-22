@@ -114,7 +114,9 @@ describe("Company Account Profile", () => {
     })
     expect(before).not.toBeNull()
     expect(before).not.toBeInstanceOf(Error)
-    if (before === null || before instanceof Error) return
+    if (before === null || before instanceof Error) {
+      return
+    }
     expect(before.displayName).toBe("Before")
 
     const updated = await new UpdateCompanyAccountProfile(createContext(database), {
@@ -127,7 +129,9 @@ describe("Company Account Profile", () => {
     })
     expect(updated).not.toBeNull()
     expect(updated).not.toBeInstanceOf(Error)
-    if (updated === null || updated instanceof Error) return
+    if (updated === null || updated instanceof Error) {
+      return
+    }
     expect(updated.displayName).toBe("After")
     expect(
       await database

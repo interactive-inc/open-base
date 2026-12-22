@@ -292,7 +292,9 @@ function createAssertion(overrides: AssertionOverrides): ExternalAssertionEntity
     observedAt: overrides.observedAt ?? observedAt,
     receivedAt: overrides.receivedAt ?? firstReceivedAt,
   })
-  if (assertion instanceof Error) throw assertion
+  if (assertion instanceof Error) {
+    throw assertion
+  }
   return assertion
 }
 
@@ -321,7 +323,9 @@ function createRun(overrides: RunOverrides): ReconciliationRunEntity {
       },
     ],
   })
-  if (run instanceof Error) throw run
+  if (run instanceof Error) {
+    throw run
+  }
   return run
 }
 
@@ -339,7 +343,9 @@ function createAuditEvent(targetId: string): SystemAuditEventEntity {
     metadataJson: null,
     occurredAt: firstReceivedAt,
   })
-  if (event instanceof Error) throw event
+  if (event instanceof Error) {
+    throw event
+  }
   return event
 }
 
@@ -354,7 +360,9 @@ function createRacingDatabase(
       if (property === "batch") {
         return async (statements: D1PreparedStatement[]) => {
           state.batchCalls += 1
-          if (state.batchCalls === 1) await beforeFirstBatch()
+          if (state.batchCalls === 1) {
+            await beforeFirstBatch()
+          }
           return target.batch(statements)
         }
       }

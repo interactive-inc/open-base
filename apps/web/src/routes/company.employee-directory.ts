@@ -23,14 +23,22 @@ export const GET = companyFactory.createHandlers(
       offset: z.coerce.number().int().min(0).max(10_000).default(0),
     }),
     (validation) => {
-      if (!validation.success) throw new CompanyQueryInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyQueryInvalidError(validation.error)
+      }
     },
   ),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
-    if (!canReadCompanyResource(actor, "employee")) throw new CompanyReadForbiddenError()
-    if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+    if (actor === undefined) {
+      throw new CompanyAuthenticationRequiredError()
+    }
+    if (!canReadCompanyResource(actor, "employee")) {
+      throw new CompanyReadForbiddenError()
+    }
+    if (context.env.DB === undefined) {
+      throw new CompanyDatabaseUnavailableError()
+    }
     const c = { env: { ...context.env, DB: context.env.DB }, var: context.var }
 
     const query = context.req.valid("query")
@@ -51,7 +59,9 @@ export const GET = companyFactory.createHandlers(
       limit: query.limit,
       offset: query.offset,
     })
-    if (page instanceof Error) throw new CompanyReadUnavailableError(page)
+    if (page instanceof Error) {
+      throw new CompanyReadUnavailableError(page)
+    }
 
     return context.json(
       {

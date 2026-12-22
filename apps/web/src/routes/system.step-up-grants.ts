@@ -49,7 +49,9 @@ export const POST = systemFactory.createHandlers(
       throw new SystemPrincipalUnavailableError()
     }
     const accountId = zAccountId.safeParse(context.var.userId)
-    if (!accountId.success) throw new SystemPrincipalUnavailableError(accountId.error)
+    if (!accountId.success) {
+      throw new SystemPrincipalUnavailableError(accountId.error)
+    }
     const body = context.req.valid("json")
     let method: "password" | "passkey" | "external_identity" = "password"
     if ("method" in body && body.method === "session") {
@@ -77,7 +79,9 @@ export const POST = systemFactory.createHandlers(
         accountId: accountId.data,
         now: now.getTime(),
       })
-      if (gate.limited) throw new SystemAuthenticationRateLimitedError()
+      if (gate.limited) {
+        throw new SystemAuthenticationRateLimitedError()
+      }
       const systemPasswordCredentialAdapter = new SystemPasswordCredentialAdapter(context)
       const authentication = await systemPasswordCredentialAdapter.authenticateAccount(
         { accountId: accountId.data, password: body.password, now },
@@ -90,7 +94,9 @@ export const POST = systemFactory.createHandlers(
       if (authentication instanceof Error) {
         throw new SystemPrincipalUnavailableError(authentication)
       }
-      if (authentication.kind === "rejected") throw new SystemCredentialsInvalidError()
+      if (authentication.kind === "rejected") {
+        throw new SystemCredentialsInvalidError()
+      }
       await rateLimit.resetPasswordReauthentication({ accountId: accountId.data })
     } else if (body.method === "external_identity") {
       method = "external_identity"
@@ -132,7 +138,9 @@ export const POST = systemFactory.createHandlers(
       }
       const systemIdentityLoginAdapter = new SystemIdentityLoginAdapter(context)
       const login = await systemIdentityLoginAdapter.find("oidc", claims.sub)
-      if (login instanceof Error) throw new SystemPrincipalUnavailableError(login)
+      if (login instanceof Error) {
+        throw new SystemPrincipalUnavailableError(login)
+      }
       if (
         login === null ||
         login.account.id !== accountId.data ||
@@ -148,15 +156,23 @@ export const POST = systemFactory.createHandlers(
         expiresAt: new Date(claims.exp * 1_000),
         usedAt: now,
       })
-      if (replay instanceof Error) throw new SystemPrincipalUnavailableError(replay)
-      if (replay === "replayed") throw new SystemCredentialsInvalidError()
+      if (replay instanceof Error) {
+        throw new SystemPrincipalUnavailableError(replay)
+      }
+      if (replay === "replayed") {
+        throw new SystemCredentialsInvalidError()
+      }
     }
 
     const material = new SystemPrincipalSecretService()
     const rawToken = material.generateRawSecret()
-    if (rawToken instanceof Error) throw new SystemPrincipalUnavailableError(rawToken)
+    if (rawToken instanceof Error) {
+      throw new SystemPrincipalUnavailableError(rawToken)
+    }
     const tokenHash = await material.hashRawSecret(rawToken)
-    if (tokenHash instanceof Error) throw new SystemPrincipalUnavailableError(tokenHash)
+    if (tokenHash instanceof Error) {
+      throw new SystemPrincipalUnavailableError(tokenHash)
+    }
     const expiresAt = new Date(now.getTime() + STEP_UP_LIFETIME_MILLISECONDS)
     const metadata = StableSystemAuditJsonValue.create({
       expires_at: expiresAt.toISOString(),
@@ -178,7 +194,9 @@ export const POST = systemFactory.createHandlers(
       metadataJson: metadata.toString(),
       occurredAt: now,
     })
-    if (event instanceof Error) throw new SystemPrincipalUnavailableError(event)
+    if (event instanceof Error) {
+      throw new SystemPrincipalUnavailableError(event)
+    }
     const grant = SystemStepUpGrantEntity.create({
       id: crypto.randomUUID(),
       accountId: accountId.data,
@@ -187,12 +205,16 @@ export const POST = systemFactory.createHandlers(
       issuedAt: now,
       expiresAt,
     })
-    if (grant instanceof Error) throw new SystemPrincipalUnavailableError(grant)
+    if (grant instanceof Error) {
+      throw new SystemPrincipalUnavailableError(grant)
+    }
     const systemStepUpGrantRepository = new SystemStepUpGrantRepository(context)
     const auditRepository = new SystemAuditEventRepository(context)
     const auditStatements = auditRepository.prepareAppend(event)
     const result = await systemStepUpGrantRepository.create(grant, auditStatements)
-    if (result instanceof Error) throw new SystemPrincipalUnavailableError(result)
+    if (result instanceof Error) {
+      throw new SystemPrincipalUnavailableError(result)
+    }
 
     return context.json(
       { step_up_token: rawToken, method, expires_at: expiresAt.toISOString() },

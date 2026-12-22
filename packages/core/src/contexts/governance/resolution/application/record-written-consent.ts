@@ -47,17 +47,25 @@ export class RecordWrittenConsent {
     const loaded = await this.deps.consentsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const existing = loaded.existing
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
-    if (existing) return new ConflictError("resolution_consent_exists")
+    }
+
+    if (existing) {
+      return new ConflictError("resolution_consent_exists")
+    }
+
     const results = await Promise.all([
       this.deps.proposalsRepository.readLatest(props.written_resolution_id),
       this.deps.consentsRepository.readFor(props.written_resolution_id),
     ])
+
     const proposal = results[0]
     const consents = results[1]
+
     const consent = WrittenConsentEntity.record(omitKeys(props, ["key"]), {
       now: this.deps.now,
       dateOf: this.deps.dateOf,
@@ -65,7 +73,11 @@ export class RecordWrittenConsent {
       proposal,
       consents,
     })
-    if (consent instanceof ApplicationError) return consent
+
+    if (consent instanceof ApplicationError) {
+      return consent
+    }
+
     return this.deps.consentsRepository.save(consent, props.key)
   }
 }

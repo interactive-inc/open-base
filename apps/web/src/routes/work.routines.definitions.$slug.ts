@@ -32,8 +32,12 @@ export const DELETE = factory.createHandlers(
       query.expected_revision,
       query.with_runs === "true",
     )
-    if (deleted instanceof ApplicationError) throw toHttpException(deleted)
-    if (deleted === null) throw new HTTPException(404)
+    if (deleted instanceof ApplicationError) {
+      throw toHttpException(deleted)
+    }
+    if (deleted === null) {
+      throw new HTTPException(404)
+    }
     return c.json(deleted)
   },
 )

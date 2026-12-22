@@ -36,7 +36,9 @@ test("等級と役職の限定資格は他の定義を読まず変更せず、�
     await next()
   })
   app.onError((error, context) => {
-    if (!(error instanceof CompanyHTTPException)) throw error
+    if (!(error instanceof CompanyHTTPException)) {
+      throw error
+    }
     return context.json({ code: error.code }, error.status)
   })
   app.get("/definitions", ...GET).post("/definitions", ...POST)
@@ -62,10 +64,11 @@ test("等級と役職の限定資格は他の定義を読まず変更せず、�
   }
   expect((await app.request("/definitions", create, { DB: database })).status).toBe(201)
   expect((await app.request("/definitions", create, { DB: database })).status).toBe(200)
-  for (const suffix of ["", "?type=position", "?id=grade:test"])
+  for (const suffix of ["", "?type=position", "?id=grade:test"]) {
     expect((await app.request(`/definitions${suffix}`, { headers }, { DB: database })).status).toBe(
       403,
     )
+  }
   expect((await app.request("/people", { headers }, { DB: database })).status).toBe(403)
   expect(
     (

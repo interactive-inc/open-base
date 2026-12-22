@@ -55,7 +55,11 @@ export class SystemWorkChangeValue {
   }
   static parse(input: unknown) {
     const parsed = SystemWorkChangeValue.schema.safeParse(input)
-    if (!parsed.success) return null
+
+    if (!parsed.success) {
+      return null
+    }
+
     return new SystemWorkChangeValue(parsed.data)
   }
   matchesRevision(previous: Readonly<{ id: string; revision: number }>) {

@@ -45,19 +45,32 @@ export class EraseExpiredHealthRecords {
   }
 
   async execute(props: Props): Promise<HealthErasureResult | ApplicationError> {
-    if (!props.context.decidedByHuman) return new ForbiddenError("health_human_required")
+    if (!props.context.decidedByHuman) {
+      return new ForbiddenError("health_human_required")
+    }
+
     const candidates = await this.deps.erasuresRepository.readCandidates(
       props.employee_id,
       this.deps.access,
     )
+
     const expired = []
     const retained: string[] = []
+
     for (const candidate of candidates) {
       const until = HealthRetention.healthRetainUntil(candidate.type, candidate.lastRecordedOn)
-      if (until === null) continue
-      if (props.context.today > until) expired.push({ ...candidate, retainUntil: until })
-      else retained.push(until)
+
+      if (until === null) {
+        continue
+      }
+
+      if (props.context.today > until) {
+        expired.push({ ...candidate, retainUntil: until })
+      } else {
+        retained.push(until)
+      }
     }
+
     if (expired.length > 0) {
       const erased = await this.deps.erasuresRepository.erase(
         expired,
@@ -68,8 +81,12 @@ export class EraseExpiredHealthRecords {
         },
         this.deps.access,
       )
-      if (erased instanceof ApplicationError) return erased
+
+      if (erased instanceof ApplicationError) {
+        return erased
+      }
     }
+
     return {
       erased: expired.length,
       retained: retained.length,

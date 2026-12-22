@@ -50,7 +50,9 @@ test("資源履歴は取消と訂正元・原資料を含み、会社版を固�
         },
       ],
     })
-    if (change instanceof Error) throw change
+    if (change instanceof Error) {
+      throw change
+    }
     expect(await repository.write(change)).toMatchObject({ kind: "applied" })
   }
   await record(1)
@@ -74,7 +76,9 @@ test("資源履歴は取消と訂正元・原資料を含み、会社版を固�
     await next()
   })
   app.onError((error, context) => {
-    if (!(error instanceof CompanyHTTPException)) throw error
+    if (!(error instanceof CompanyHTTPException)) {
+      throw error
+    }
     return context.json({ code: error.code }, error.status)
   })
   app.get("/resource-history/:type/:resource", ...GET)

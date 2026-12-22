@@ -104,6 +104,7 @@ export class FinalizePreservedRecord {
   async execute(props: Props): Promise<PreservedRecordEntity | Error> {
     const record = preservedRecordFields(props.record)
     const policy = disclosurePolicyFields(props.disclosure)
+
     if (
       !props.record.matchesPreservation(props.preservation) ||
       policy.id !== record.disclosurePolicyId ||
@@ -112,37 +113,62 @@ export class FinalizePreservedRecord {
       policy.status !== "active" ||
       policy.actorAccountId !== record.actorAccountId ||
       Date.parse(policy.publishedAt) > Date.parse(record.finalizedAt)
-    )
+    ) {
       return new Error("record preservation or disclosure does not match finalization")
+    }
+
     const authorized = await this.deps.persistence.authorize()
-    if (authorized instanceof Error) return authorized
+
+    if (authorized instanceof Error) {
+      return authorized
+    }
+
     const existing = await this.deps.persistence.find(props)
-    if (existing !== null) return existing
+
+    if (existing !== null) {
+      return existing
+    }
+
     const verified = await this.deps.verifier.execute({
       options: this.deps,
       record: props.record,
       expectedStatus: "pending",
     })
+
     if (verified instanceof Error) {
       const raced = await this.deps.persistence.find(props)
+
       return raced ?? verified
     }
+
     const recordAudit = this.audit({
       snapshot: record,
       action: SYSTEM_AUDIT_ACTIONS.systemRecordPreserved,
       targetType: "system:preserved-record",
       at: record.finalizedAt,
     })
-    if (recordAudit instanceof Error) return recordAudit
+
+    if (recordAudit instanceof Error) {
+      return recordAudit
+    }
+
     const policyAudit = this.audit({
       snapshot: policy,
       action: SYSTEM_AUDIT_ACTIONS.systemRecordDisclosurePolicyPublished,
       targetType: "system:record-disclosure-policy",
       at: policy.publishedAt,
     })
-    if (policyAudit instanceof Error) return policyAudit
+
+    if (policyAudit instanceof Error) {
+      return policyAudit
+    }
+
     const holdAudit = props.preservation.audit(null)
-    if (holdAudit instanceof Error) return holdAudit
+
+    if (holdAudit instanceof Error) {
+      return holdAudit
+    }
+
     const written = await this.deps.persistence.executeAuthorized({
       command: props,
       recordAudit,
@@ -150,7 +176,11 @@ export class FinalizePreservedRecord {
       holdAudit,
       attachment: verified.attachment,
     })
-    if (written instanceof Error) return (await this.deps.persistence.find(props)) ?? written
+
+    if (written instanceof Error) {
+      return (await this.deps.persistence.find(props)) ?? written
+    }
+
     return props.record
   }
 

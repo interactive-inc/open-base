@@ -25,13 +25,14 @@ export const POST = factory.createHandlers(
             : "collection:write",
       target: command,
     })
-    if (command.action === "publish" && command.migration?.confirmAccessChange)
+    if (command.action === "publish" && command.migration?.confirmAccessChange) {
       await access.requireIntent({
         version: command.version,
         expectedPublishedVersion: command.expectedPublishedVersion,
         commandId: command.commandId,
         reason: command.reason,
       })
+    }
     const appRepository = new AppRepository(c)
     const changeApp = new ChangeApp(c, {
       access,
@@ -39,7 +40,9 @@ export const POST = factory.createHandlers(
       appRepository,
     })
     const result = await changeApp.execute(command)
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

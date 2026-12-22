@@ -16,12 +16,17 @@ export class SystemWorkEvidenceGuardAdapter {
   ): Promise<SystemWorkItemError | null> {
     try {
       const checked = await this.c.env.DB.batch([...statements])
-      if (checked.length !== statements.length || checked.some((item) => !item.success))
+
+      if (checked.length !== statements.length || checked.some((item) => !item.success)) {
         return new SystemWorkItemError("unavailable")
+      }
+
       return null
     } catch (cause) {
-      if (cause instanceof Error && /work_item_(read|evidence)_changed/.test(cause.message))
+      if (cause instanceof Error && /work_item_(read|evidence)_changed/.test(cause.message)) {
         return new SystemWorkItemError("not_found", cause)
+      }
+
       return new SystemWorkItemError("unavailable", cause)
     }
   }
@@ -34,6 +39,7 @@ export class SystemWorkEvidenceGuardAdapter {
     const createdAt = row.createdAt.getTime()
     const linkedAt = row.linkedAt?.getTime() ?? null
     const now = input.now.getTime()
+
     return toD1Statement(
       this.c.env.DB,
       sql`SELECT CASE WHEN EXISTS (

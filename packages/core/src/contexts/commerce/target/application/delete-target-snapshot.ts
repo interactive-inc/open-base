@@ -31,10 +31,15 @@ export class DeleteTargetSnapshot {
       new RevisionToDelete({ id: props.id, expected_revision: props.expected_revision }),
       props.employeeId,
     )
-    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable")
+
+    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
       return new NotFoundError("target_snapshot_unavailable", undefined, { cause: result })
-    if (result instanceof ApplicationError)
+    }
+
+    if (result instanceof ApplicationError) {
       return new ConflictError("target_snapshot_revision_conflict", undefined, { cause: result })
+    }
+
     return result
   }
 }

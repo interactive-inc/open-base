@@ -95,8 +95,9 @@ export async function createEmployeeAdoptionFixture(
     const organizationRevision = await database
       .prepare("SELECT revision FROM company_organization_lifecycle_states WHERE id = 1")
       .first<number>("revision")
-    if (employeeRevision === null || organizationRevision === null)
+    if (employeeRevision === null || organizationRevision === null) {
       throw new Error("missing lifecycle revision")
+    }
     return createDirectPersonnelAction(
       {
         env: { ...environment, NOW: clock.now.toISOString() },
@@ -124,7 +125,9 @@ export async function createEmployeeAdoptionFixture(
     },
     "legacy-leave",
   )
-  if (leave instanceof Error) throw leave
+  if (leave instanceof Error) {
+    throw leave
+  }
   const person: AdoptionResource = {
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     type: "person",
@@ -187,7 +190,9 @@ export async function createEmployeeAdoptionFixture(
     await next()
   })
   app.onError((error, c) => {
-    if (!(error instanceof CompanyHTTPException)) throw error
+    if (!(error instanceof CompanyHTTPException)) {
+      throw error
+    }
     return c.json({ code: error.code }, error.status)
   })
   app.route("/company", companyAuthenticatedRoutes).route("/company", companyAuditedRoutes)
@@ -199,7 +204,9 @@ export async function createEmployeeAdoptionFixture(
     )
   const input = async () => {
     const response = await read()
-    if (response.status !== 200) throw new Error(`snapshot failed: ${response.status}`)
+    if (response.status !== 200) {
+      throw new Error(`snapshot failed: ${response.status}`)
+    }
     return {
       ...z
         .object({

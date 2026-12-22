@@ -27,6 +27,7 @@ export class LicenseChangeValue {
 
   constructor(props: Props) {
     const change = licenseChange.parse(props)
+
     this.id = change.id
     this.expected_revision = change.expected_revision
     this.name = change.name

@@ -45,7 +45,9 @@ test("原文出力の最終検査は開始時点を含み終了時点を含め�
     },
     f.policy.id,
   )
-  if (policy === null || policy instanceof Error) throw new Error("policy missing")
+  if (policy === null || policy instanceof Error) {
+    throw new Error("policy missing")
+  }
   const guard = new BuildPreservedRecordExportPeriodGuardAdapter(createContext(f.db))
   for (const at of [starts, ends - 1]) {
     await f.db.batch([
@@ -80,7 +82,9 @@ test("原文出力の最終検査は開始時点を含み終了時点を含め�
     },
     f.policy.id,
   )
-  if (readOnly === null || readOnly instanceof Error) throw new Error("policy missing")
+  if (readOnly === null || readOnly instanceof Error) {
+    throw new Error("policy missing")
+  }
   expect(
     await f.db
       .batch([
@@ -103,7 +107,9 @@ test("開示設定の全版を取得し、取得後の追加と移入履歴の�
     assertions: [f.db.prepare("SELECT 1")],
   } as const
   const initial = await reader.read(options, f.record)
-  if (initial instanceof Error) throw initial
+  if (initial instanceof Error) {
+    throw initial
+  }
   expect(initial.policies).toEqual([f.policy])
   await f.db.batch([initial.guard])
   expect(
@@ -119,7 +125,9 @@ test("開示設定の全版を取得し、取得後の追加と移入履歴の�
   expect(changed).toBeInstanceOf(Error)
   await publishSearchGrant(f, [], 3)
   const complete = await reader.read(options, f.record)
-  if (complete instanceof Error) throw complete
+  if (complete instanceof Error) {
+    throw complete
+  }
   expect(complete.policies.map((policy) => policy.revision)).toEqual([1, 2, 3])
   expect(new Set(complete.policies.map((policy) => policy.auditEventId)).size).toBe(3)
   await f.db.batch([complete.guard])
@@ -151,7 +159,9 @@ function audit(
     metadataJson: null,
     occurredAtEpochMilliseconds: Date.parse(now),
   })
-  if (entity instanceof Error) throw entity
+  if (entity instanceof Error) {
+    throw entity
+  }
   return entity
 }
 
@@ -204,7 +214,9 @@ async function fixture(existing: D1Database | null = null) {
     reason: "Preserve original",
     auditEventId: crypto.randomUUID(),
   })
-  if (record instanceof Error) throw record
+  if (record instanceof Error) {
+    throw record
+  }
   const value = preservedRecordFields(record)
   const hold = AttachmentPreservationEntity.create({
     id: value.preservationId,
@@ -219,7 +231,9 @@ async function fixture(existing: D1Database | null = null) {
     revision: 1,
     release: null,
   })
-  if (hold instanceof Error) throw hold
+  if (hold instanceof Error) {
+    throw hold
+  }
   const policy = PreservedRecordDisclosurePolicyEntity.create({
     id: value.disclosurePolicyId,
     revision: 1,
@@ -231,7 +245,9 @@ async function fixture(existing: D1Database | null = null) {
     auditEventId: crypto.randomUUID(),
     grants: [],
   })
-  if (policy instanceof Error) throw policy
+  if (policy instanceof Error) {
+    throw policy
+  }
   await db
     .prepare(`INSERT INTO system_attachments (id, owner_account_id, object_key, status, content_type, byte_size, file_name,
     plaintext_sha256, wrapped_dek, wrapped_dek_iv, content_iv, kek_version, created_at)
@@ -314,10 +330,11 @@ test("record, attachment link, hold, disclosure and audits commit together or al
     "system_record_disclosure_policies",
     "system_attachment_preservations",
     "system_audit_events",
-  ])
+  ]) {
     expect(
       await f.db.prepare(`SELECT count(*) AS count FROM ${table}`).first<Record<string, unknown>>(),
     ).toEqual({ count: 0 })
+  }
   expect(
     await f.db.prepare("SELECT status FROM system_attachments").first<Record<string, unknown>>(),
   ).toEqual({
@@ -325,7 +342,9 @@ test("record, attachment link, hold, disclosure and audits commit together or al
   })
   await f.db.batch(statements)
   const stored = await f.repository.find(f.record.id)
-  if (stored instanceof Error || stored === null) throw new Error("record missing")
+  if (stored instanceof Error || stored === null) {
+    throw new Error("record missing")
+  }
   expect(preservedRecordFields(stored)).toEqual(preservedRecordFields(f.record))
   expect(
     await f.db
@@ -460,7 +479,9 @@ test("approved record execution binds intent and actor and atomically consumes a
     )
     const command = { record: f.record, disclosure: f.policy, preservation: f.hold }
     const proposal = await RecordPreservationProposalValue.create(command)
-    if (proposal instanceof Error) throw proposal
+    if (proposal instanceof Error) {
+      throw proposal
+    }
     const digest = proposal.digest.toString()
     await f.db
       .prepare(`INSERT INTO system_cases
@@ -484,11 +505,15 @@ test("approved record execution binds intent and actor and atomically consumes a
       ),
       usedAt: null,
     })
-    if (authorization instanceof Error) throw authorization
+    if (authorization instanceof Error) {
+      throw authorization
+    }
     const attachment = await new AttachmentAdapter(createContext(f.db)).findById(
       f.record.attachmentId,
     )
-    if (attachment === null || attachment instanceof Error) throw new Error("missing attachment")
+    if (attachment === null || attachment instanceof Error) {
+      throw new Error("missing attachment")
+    }
     const adapter = new FinalizePreservedRecordPersistenceAdapter(
       createContext(f.db),
     ).withAuthorization({
@@ -502,7 +527,9 @@ test("approved record execution binds intent and actor and atomically consumes a
         ),
       ],
     })
-    if (scenario === "source") await execSql(f.db, "UPDATE test_source_revision SET revision = 2")
+    if (scenario === "source") {
+      await execSql(f.db, "UPDATE test_source_revision SET revision = 2")
+    }
     const input = {
       command,
       authorization,
@@ -539,7 +566,9 @@ test("approved record execution binds intent and actor and atomically consumes a
         expiresAt: authorization.expiresAt,
         usedAt: null,
       })
-      if (otherAuthorization instanceof Error) throw otherAuthorization
+      if (otherAuthorization instanceof Error) {
+        throw otherAuthorization
+      }
       const replayWithOtherAuthorization = new FinalizePreservedRecordPersistenceAdapter(
         createContext(f.db),
       ).withAuthorization({
@@ -548,14 +577,16 @@ test("approved record execution binds intent and actor and atomically consumes a
         executionGuards: [f.db.prepare("SELECT 1")],
       })
       expect(await replayWithOtherAuthorization.find(command)).toBeInstanceOf(Error)
-    } else expect(result).toBeInstanceOf(Error)
+    } else {
+      expect(result).toBeInstanceOf(Error)
+    }
     const expected = Number(scenario === "allowed")
     for (const table of [
       "system_preserved_records",
       "system_execution_authorizations",
       "system_attachment_preservations",
       "system_record_disclosure_policies",
-    ])
+    ]) {
       expect(
         await f.db
           .prepare(`SELECT count(*) AS count FROM ${table}`)
@@ -563,6 +594,7 @@ test("approved record execution binds intent and actor and atomically consumes a
       ).toEqual({
         count: expected,
       })
+    }
     expect(
       await f.db.prepare("SELECT status FROM system_cases").first<Record<string, unknown>>(),
     ).toEqual({
@@ -606,7 +638,9 @@ async function publishSearchGrant(
     auditEventId: crypto.randomUUID(),
     grants,
   })
-  if (policy instanceof Error) throw policy
+  if (policy instanceof Error) {
+    throw policy
+  }
   await f.db.batch([
     ...new PreservedRecordDisclosurePolicyRepository(createContext(f.db)).preparePublish(
       {
@@ -652,10 +686,14 @@ test("Systemだけで保全物を探し、未許可の記録をcursorや件数�
       ...item.finalizeStatements,
     ])
   }
-  for (const item of others) await publishSearchGrant(item, [searchGrant])
+  for (const item of others) {
+    await publishSearchGrant(item, [searchGrant])
+  }
   const service = searchService(f)
   const first = await service.execute(searchInput)
-  if (first instanceof Error) throw first
+  if (first instanceof Error) {
+    throw first
+  }
   const ids = others.map((item) => item.record.id).sort()
   expect(first.records.map((record) => record.recordId)).toEqual(ids.slice(0, 1))
   expect(first.nextCursor).toBe(ids[0])
@@ -664,7 +702,9 @@ test("Systemだけで保全物を探し、未許可の記録をcursorや件数�
   expect(JSON.stringify(first)).not.toContain(f.record.id)
   expect(first).not.toHaveProperty("total")
   const second = await service.execute({ ...searchInput, after: first.nextCursor })
-  if (second instanceof Error) throw second
+  if (second instanceof Error) {
+    throw second
+  }
   expect(second.records.map((record) => record.recordId)).toEqual(ids.slice(1))
   expect(second.nextCursor).toBeNull()
   for (const filter of [
@@ -707,13 +747,16 @@ test("期限到来・資格変更・監査失敗では保全物の一覧を返�
     // 2回目の時刻取得で変更を予約し、確定のbatchを送る直前に割り込ませる。
     const interleaved = new Proxy(f.db, {
       get(target, property) {
-        if (property === "batch")
+        if (property === "batch") {
           return async (statements: Array<D1PreparedStatement>) => {
             const change = pendingChange
             pendingChange = null
-            if (change !== null) await execSql(target, change)
+            if (change !== null) {
+              await execSql(target, change)
+            }
             return target.batch(statements)
           }
+        }
         const value: unknown = Reflect.get(target, property, target)
         return typeof value === "function" ? value.bind(target) : value
       },
@@ -724,7 +767,9 @@ test("期限到来・資格変更・監査失敗では保全物の一覧を返�
       () => {
         calls.push(new Date(now))
         if (calls.length === 2) {
-          if (failure === "expiry") return new Date(Date.parse(now) + 1000)
+          if (failure === "expiry") {
+            return new Date(Date.parse(now) + 1000)
+          }
           pendingChange = changes[failure] ?? null
         }
         return new Date(now)
@@ -766,11 +811,15 @@ test("期限外の候補が一取得分を超えても許可済み記録まで�
   }
   const service = searchService(f)
   const first = await service.execute({ ...searchInput, sourceRecordId: "original-1" })
-  if (first instanceof Error) throw first
+  if (first instanceof Error) {
+    throw first
+  }
   expect(first.records.map((record) => record.recordId)).toEqual([allowed[0]?.record.id])
   expect(first.nextCursor).toBe(allowed[0]?.record.id)
   const second = await service.execute({ ...searchInput, after: first.nextCursor })
-  if (second instanceof Error) throw second
+  if (second instanceof Error) {
+    throw second
+  }
   expect(second.records.map((record) => record.recordId)).toEqual([allowed[1]?.record.id])
   expect(second.nextCursor).toBeNull()
   expect(second.records[0]?.source.sourceRevision).toBeNull()
@@ -798,9 +847,13 @@ test("過去のcursorで開示設定の最新版を迂回せず、将来の許�
     await publishSearchGrant(item, [searchGrant])
   }
   const page = await searchService(f).execute(searchInput)
-  if (page instanceof Error) throw page
+  if (page instanceof Error) {
+    throw page
+  }
   const later = records[1]
-  if (later === undefined || page.nextCursor === null) throw new Error("second page missing")
+  if (later === undefined || page.nextCursor === null) {
+    throw new Error("second page missing")
+  }
   await publishSearchGrant(later, [], 3)
   expect(await searchService(f).execute({ ...searchInput, after: page.nextCursor })).toEqual({
     records: [],
@@ -819,7 +872,9 @@ test("過去のcursorで開示設定の最新版を迂回せず、将来の許�
     ...searchInput,
     after: page.nextCursor,
   })
-  if (effective instanceof Error) throw effective
+  if (effective instanceof Error) {
+    throw effective
+  }
   expect(effective.records.map((record) => record.recordId)).toEqual([later.record.id])
   expect(effective.nextCursor).toBeNull()
 })
@@ -874,9 +929,13 @@ for (const action of ["read", "export"] as const) {
       )
       const result = await searchService(f, () => appAt).execute({ ...searchInput, action })
       if (kind === "matching") {
-        if (result instanceof Error) throw result
+        if (result instanceof Error) {
+          throw result
+        }
         expect(result.records.map((record) => record.recordId)).toEqual([f.record.id])
-      } else expect(result).toBeInstanceOf(Error)
+      } else {
+        expect(result).toBeInstanceOf(Error)
+      }
       expect(
         await f.db
           .prepare(
@@ -911,7 +970,9 @@ test.each(["read", "export"] as const)(
       },
       f.policy.id,
     )
-    if (policy === null || policy instanceof Error) throw new Error("policy missing")
+    if (policy === null || policy instanceof Error) {
+      throw new Error("policy missing")
+    }
     const writer = new DisclosePreservedRecordIndexPersistenceAdapter(
       createContext(f.db),
     ).withAuthorization({

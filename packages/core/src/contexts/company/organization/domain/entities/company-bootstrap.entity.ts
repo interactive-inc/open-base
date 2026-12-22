@@ -68,12 +68,15 @@ export class CompanyBootstrapEntity {
   }
   static create(props: Props): CompanyBootstrapEntity | CompanyValidationError {
     const parsed = schema.safeParse(props)
-    if (!parsed.success)
+
+    if (!parsed.success) {
       return new CompanyValidationError(
         "初期登録の内容が不正です",
         "invalid_company_bootstrap_input",
         { cause: parsed.error },
       )
+    }
+
     if (
       parsed.data.effectiveOn > parsed.data.observedOn ||
       [
@@ -83,11 +86,13 @@ export class CompanyBootstrapEntity {
         parsed.data.representativeName,
         parsed.data.reason,
       ].some((value) => value.includes("\0"))
-    )
+    ) {
       return new CompanyValidationError(
         "現在在籍している最初の従業員の事実を指定してください",
         "invalid_company_bootstrap_input",
       )
+    }
+
     try {
       new Intl.DateTimeFormat(parsed.data.locale, { timeZone: parsed.data.timeZone }).format(
         parsed.data.recordedAt,
@@ -99,6 +104,7 @@ export class CompanyBootstrapEntity {
         { cause },
       )
     }
+
     return new CompanyBootstrapEntity(parsed.data)
   }
 }

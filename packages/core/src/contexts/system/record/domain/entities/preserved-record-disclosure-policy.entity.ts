@@ -45,33 +45,52 @@ export class PreservedRecordDisclosurePolicyEntity {
 
   static prepareSearch(input: unknown, accountId: string) {
     const parsed = preservedRecordSearchSchema.safeParse(input)
-    if (!parsed.success) return parsed.error
+
+    if (!parsed.success) {
+      return parsed.error
+    }
+
     return Object.freeze({ ...parsed.data, accountId })
   }
 
   static prepareDisclosure(input: unknown, accountId: string) {
     const parsed = disclosure.safeParse(input)
-    if (!parsed.success) return new Error("invalid record disclosure request")
+
+    if (!parsed.success) {
+      return new Error("invalid record disclosure request")
+    }
+
     return Object.freeze({ ...parsed.data, accountId })
   }
 
   static create(input: unknown): PreservedRecordDisclosurePolicyEntity | Error {
     const parsed = preservedRecordDisclosurePolicySchema.safeParse(input)
-    if (!parsed.success) return parsed.error
+
+    if (!parsed.success) {
+      return parsed.error
+    }
+
     return new PreservedRecordDisclosurePolicyEntity(parsed.data)
   }
 
   permits(input: unknown): boolean {
     const parsed = requestSchema.safeParse(input)
-    if (!parsed.success) return false
+
+    if (!parsed.success) {
+      return false
+    }
+
     const request = parsed.data
     const at = request.at.getTime()
+
     if (
       this.status !== "active" ||
       this.recordId !== request.recordId ||
       Date.parse(this.publishedAt) > at
-    )
+    ) {
       return false
+    }
+
     return this.grants.some(
       (grant) =>
         grant.accountId === request.accountId &&

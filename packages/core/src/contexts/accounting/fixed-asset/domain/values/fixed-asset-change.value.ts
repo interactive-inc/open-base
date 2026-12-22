@@ -91,6 +91,7 @@ export class FixedAssetChangeValue {
 
   constructor(props: Props) {
     const fields = FixedAssetChangeValue.schema.parse(props)
+
     this.name = fields.name
     this.category = fields.category
     this.acquired_on = fields.acquired_on
@@ -108,7 +109,11 @@ export class FixedAssetChangeValue {
     this.disposal = fields.disposal
     this.change = fields.change
     this.reason = fields.reason
-    if (fields.non_core_lending !== undefined) this.non_core_lending = fields.non_core_lending
+
+    if (fields.non_core_lending !== undefined) {
+      this.non_core_lending = fields.non_core_lending
+    }
+
     Object.freeze(this)
   }
 
@@ -243,6 +248,7 @@ export class FixedAssetChangeValue {
   static isWellFormedContent(this: void, value: FixedAssetContent) {
     const opening = value.opening
     const lives = FixedAssetChangeValue.usesUsefulLife(value.method)
+
     return (
       value.acquired_on <= value.service_started_on &&
       (value.useful_life_years !== null) === lives &&
@@ -270,6 +276,7 @@ export class FixedAssetChangeValue {
     const carries = FixedAssetChangeValue.CARRIES[value.change.type]
     const disposal = value.disposal
     const correction = value.correction
+
     return (
       FixedAssetChangeValue.isWellFormedContent(value) &&
       (correction === null || FixedAssetChangeValue.isWellFormedContent(correction)) &&

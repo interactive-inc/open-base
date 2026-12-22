@@ -42,7 +42,11 @@ export class JournalDrafts {
 
   private async plan(input: unknown, key: string) {
     const parsed = journalDraftSchema.safeParse(input)
-    if (!parsed.success) return new ConflictError("journal_draft_invalid")
+
+    if (!parsed.success) {
+      return new ConflictError("journal_draft_invalid")
+    }
+
     const sources = {
       ...this.options,
       authorize: () => Promise.reject(new Error("journal drafts are never posted here")),
@@ -50,6 +54,7 @@ export class JournalDrafts {
       journalAccountRepository: new JournalAccountRepository(this.c),
       journalPeriodRepository: new JournalPeriodRepository(this.c),
     }
+
     return planJournalEntry(sources, parsed.data, key)
   }
 
@@ -59,9 +64,17 @@ export class JournalDrafts {
    */
   async prepare(input: unknown, key: string) {
     const planned = await this.plan(input, key)
-    if (planned instanceof ApplicationError) return planned
-    if ("replay" in planned) return { ...planned.replay, statements: [] }
+
+    if (planned instanceof ApplicationError) {
+      return planned
+    }
+
+    if ("replay" in planned) {
+      return { ...planned.replay, statements: [] }
+    }
+
     const snapshot = planned.entry.toSnapshot()
+
     return {
       id: snapshot.id,
       revision: snapshot.expected_revision + 1,
@@ -72,8 +85,15 @@ export class JournalDrafts {
   /** 下書きだけを保存する。 */
   async save(input: unknown, key: string) {
     const planned = await this.plan(input, key)
-    if (planned instanceof ApplicationError) return planned
-    if ("replay" in planned) return planned.replay
+
+    if (planned instanceof ApplicationError) {
+      return planned
+    }
+
+    if ("replay" in planned) {
+      return planned.replay
+    }
+
     return this.entries.save(planned.entry, key, planned.references)
   }
 }

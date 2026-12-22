@@ -67,20 +67,38 @@ export class AlcoholCheckEntity {
     context: Readonly<{ today: string; now: Date; detector: AlcoholDetectorChangeValue | null }>,
   ): AlcoholCheckEntity | ApplicationError {
     const next = new AlcoholCheckChangeValue(input)
-    if (!previous && (next.status !== "recorded" || next.reason !== null))
+
+    if (!previous && (next.status !== "recorded" || next.reason !== null)) {
       return new ConflictError("alcohol_check_first_revision_invalid")
-    if (previous && next.reason === null) return new ConflictError("alcohol_check_reason_required")
-    if (previous?.status === "voided") return new ConflictError("alcohol_check_voided")
+    }
+
+    if (previous && next.reason === null) {
+      return new ConflictError("alcohol_check_reason_required")
+    }
+
+    if (previous?.status === "voided") {
+      return new ConflictError("alcohol_check_voided")
+    }
+
     if (
       previous &&
       (previous.phase !== next.phase || previous.driver_employee_id !== next.driver_employee_id)
-    )
+    ) {
       return new ConflictError("alcohol_check_fixed")
-    if (next.recorded_on !== context.today) return new ConflictError("alcohol_check_date_invalid")
-    if (Date.parse(next.checked_at) > context.now.getTime())
+    }
+
+    if (next.recorded_on !== context.today) {
+      return new ConflictError("alcohol_check_date_invalid")
+    }
+
+    if (Date.parse(next.checked_at) > context.now.getTime()) {
       return new ConflictError("alcohol_check_in_future")
-    if (next.detector && context.detector?.id !== next.detector.detector_id)
+    }
+
+    if (next.detector && context.detector?.id !== next.detector.detector_id) {
       return new NotFoundError("alcohol_detector_not_found")
+    }
+
     return new AlcoholCheckEntity({
       id: next.id,
       baseRevision: next.expected_revision,

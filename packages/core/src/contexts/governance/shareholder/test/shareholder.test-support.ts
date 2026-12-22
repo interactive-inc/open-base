@@ -124,17 +124,19 @@ export function registerOf(
   }>,
 ) {
   const classes = new Map<string, StoredShareClass[]>()
-  for (const versions of input.classes ?? [])
+  for (const versions of input.classes ?? []) {
     classes.set(
       versions[0]!.id,
       versions.map((version) => stored(version)),
     )
+  }
   const shareholders = new Map<string, StoredShareholder[]>()
-  for (const versions of input.shareholders ?? [])
+  for (const versions of input.shareholders ?? []) {
     shareholders.set(
       versions[0]!.id,
       versions.map((version) => stored(version)),
     )
+  }
   const movements: StoredShareholderMovement[] = (input.movements ?? []).map((movement, index) =>
     stored(movement, `2027-04-01T00:00:${String(index).padStart(2, "0")}.000Z`),
   )

@@ -16,7 +16,9 @@ describe("SystemStepUpGrantEntity", () => {
     })
 
     expect(grant).toBeInstanceOf(SystemStepUpGrantEntity)
-    if (!(grant instanceof SystemStepUpGrantEntity)) return
+    if (!(grant instanceof SystemStepUpGrantEntity)) {
+      return
+    }
     issuedAt.setUTCFullYear(2030)
     expect(grant.issuedAt.toISOString()).toBe("2026-08-31T00:00:00.000Z")
     expect(grant.isUsableAt(new Date("2026-08-31T00:04:59.999Z"))).toBe(true)

@@ -43,8 +43,15 @@ export class DeleteOfficerTerms {
 
   async execute(props: Props): Promise<Result> {
     const aggregate = OfficerChangeEntity.plan("void", this.deps.actor, props)
-    if (aggregate instanceof CompanyForbiddenError) return { kind: "forbidden" }
-    if (aggregate instanceof Error) return { kind: "invalid", error: aggregate }
+
+    if (aggregate instanceof CompanyForbiddenError) {
+      return { kind: "forbidden" }
+    }
+
+    if (aggregate instanceof Error) {
+      return { kind: "invalid", error: aggregate }
+    }
+
     try {
       return await this.deps.officerChangeRepository.save(
         this.deps.companyRevisionRepository.append,

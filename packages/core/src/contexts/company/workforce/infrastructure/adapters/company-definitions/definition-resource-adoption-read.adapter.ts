@@ -22,7 +22,11 @@ export class DefinitionResourceAdoptionReadAdapter {
         snapshot_digest, source_json, recorded_at FROM ${companyDefinitionResourceAdoptions}
         WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND command_id = ${commandId}`,
       ).first()
-      if (row === null) return null
+
+      if (row === null) {
+        return null
+      }
+
       const record = z
         .object({
           command_id: z.string(),
@@ -38,10 +42,17 @@ export class DefinitionResourceAdoptionReadAdapter {
           recorded_at: z.number().int().nonnegative(),
         })
         .parse(row)
+
       const source = await DefinitionResourceAdoptionSnapshotValue.create(record.source_json)
-      if (source instanceof Error) return this.unavailable(source)
-      if (source.digest !== record.snapshot_digest)
+
+      if (source instanceof Error) {
+        return this.unavailable(source)
+      }
+
+      if (source.digest !== record.snapshot_digest) {
         return this.unavailable(new Error("definition adoption evidence digest mismatch"))
+      }
+
       return {
         commandId: record.command_id,
         type: record.resource_type,

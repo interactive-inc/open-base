@@ -32,18 +32,28 @@ export class FixedAssetRuleResolver {
     const method = content.method
     const acquired = content.acquired_on
     const cost = content.acquisition_cost_yen
+
     if (method === "straight_line" || method === "declining_balance") {
       const version = FixedAssetRules.ruleVersionOn(
         FixedAssetRules.DEPRECIATION_RULE_VERSIONS.filter((item) => item.method === method),
         acquired,
       )
+
       const years = content.useful_life_years
-      if (!version || years === null) return new ConflictError("fixed_asset_rule_unavailable")
+
+      if (!version || years === null) {
+        return new ConflictError("fixed_asset_rule_unavailable")
+      }
+
       const rates =
         method === "straight_line"
           ? { rate: FixedAssetRuleResolver.straightLineRate(years), revised: null, guarantee: null }
           : (version.declining[years] ?? null)
-      if (!rates) return new ConflictError("fixed_asset_rate_unavailable")
+
+      if (!rates) {
+        return new ConflictError("fixed_asset_rate_unavailable")
+      }
+
       return {
         version: `${method}:${version.id}`,
         residual_yen: version.residual_yen,
@@ -51,13 +61,24 @@ export class FixedAssetRuleResolver {
         sme_annual_cap_yen: null,
       }
     }
+
     const small = FixedAssetRules.ruleVersionOn(FixedAssetRules.SMALL_ASSET_RULE_VERSIONS, acquired)
-    if (!small) return new ConflictError("fixed_asset_rule_unavailable")
+
+    if (!small) {
+      return new ConflictError("fixed_asset_rule_unavailable")
+    }
+
     if (method === "immediate" || method === "lump_sum") {
       const below = method === "immediate" ? small.immediate_below_yen : small.lump_sum_below_yen
-      if (cost >= below) return new ConflictError("fixed_asset_cost_out_of_range")
-      if (small.excludes_non_core_lending && content.non_core_lending)
+
+      if (cost >= below) {
+        return new ConflictError("fixed_asset_cost_out_of_range")
+      }
+
+      if (small.excludes_non_core_lending && content.non_core_lending) {
         return new ConflictError("fixed_asset_lending_excluded")
+      }
+
       return {
         version: `small:${small.id}`,
         residual_yen: 0,
@@ -65,16 +86,24 @@ export class FixedAssetRuleResolver {
         sme_annual_cap_yen: null,
       }
     }
+
     const sme = FixedAssetRules.ruleVersionOn(
       FixedAssetRules.SME_SMALL_ASSET_RULE_VERSIONS,
       acquired,
     )
-    if (!sme || (sme.ends_on !== null && content.service_started_on > sme.ends_on))
+
+    if (!sme || (sme.ends_on !== null && content.service_started_on > sme.ends_on)) {
       return new ConflictError("fixed_asset_rule_unavailable")
-    if (cost < small.immediate_below_yen || cost >= sme.below_yen)
+    }
+
+    if (cost < small.immediate_below_yen || cost >= sme.below_yen) {
       return new ConflictError("fixed_asset_cost_out_of_range")
-    if (sme.excludes_non_core_lending && content.non_core_lending)
+    }
+
+    if (sme.excludes_non_core_lending && content.non_core_lending) {
       return new ConflictError("fixed_asset_lending_excluded")
+    }
+
     return {
       version: `sme:${sme.id}`,
       residual_yen: 0,

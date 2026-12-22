@@ -47,6 +47,7 @@ export class ProjectPersonnelActionService {
     input: Extract<PersonnelActionInput, { kind: "hire" | "rehire" }>,
   ): PersonnelActionSummary | CompanyOperationError {
     const employment = context.addEmployment(input.eventOn)
+
     context.addStatus(employment, "active", input.eventOn)
 
     const departmentCode = input.departmentCode ?? null
@@ -75,6 +76,7 @@ export class ProjectPersonnelActionService {
         positionTitle: input.positionTitle ?? null,
         managerEmployeeId: managerId,
       })
+
       snapshot = { code: departmentReference.code, name: departmentReference.officialName }
     }
 
@@ -170,9 +172,13 @@ export class ProjectPersonnelActionService {
       departmentReference.organizationUnitId,
       input.assignmentType,
     )
-    if (current instanceof CompanyOperationError) return current
+
+    if (current instanceof CompanyOperationError) {
+      return current
+    }
 
     context.closePeriod("assignment", current, input.eventOn)
+
     return personnelActionSummarySchema.parse({
       kind: input.kind,
       eventOn: input.eventOn,
@@ -202,7 +208,10 @@ export class ProjectPersonnelActionService {
       departmentReference.organizationUnitId,
       input.assignmentType,
     )
-    if (current instanceof CompanyOperationError) return current
+
+    if (current instanceof CompanyOperationError) {
+      return current
+    }
 
     const nextManagerId =
       input.kind === "manager_changed"
@@ -214,6 +223,7 @@ export class ProjectPersonnelActionService {
     }
 
     context.closePeriod("assignment", current, input.eventOn)
+
     context.addAssignment({
       employment,
       startsOn: input.eventOn,
@@ -263,6 +273,7 @@ export class ProjectPersonnelActionService {
         period.employeeId === context.command.employeeId &&
         new HalfOpenPeriod(period).containsDate(input.eventOn),
     )
+
     const requiredStatus = input.kind === "leave_started" ? "active" : "leave"
     const nextStatus = input.kind === "leave_started" ? "leave" : "active"
 
@@ -272,6 +283,7 @@ export class ProjectPersonnelActionService {
 
     context.closePeriod("status", current, input.eventOn)
     context.addStatus(employment, nextStatus, input.eventOn)
+
     return personnelActionSummarySchema.parse({
       kind: input.kind,
       eventOn: input.eventOn,
@@ -316,6 +328,7 @@ export class ProjectPersonnelActionService {
         recordedByActionId: context.command.actionId,
         recordedAt: context.command.recordedAt,
       }
+
       context.recordMutation({
         periodType: "responsibility",
         before: null,
@@ -415,25 +428,31 @@ export class ProjectPersonnelActionService {
           assignment.isVoid ||
           assignment.employeeId === context.command.employeeId ||
           assignment.managerEmployeeId !== context.command.employeeId
-        )
+        ) {
           continue
+        }
+
         const periods = splitAssignmentManagerPeriod({
           assignment,
           startsOn,
           endsOn: employment.endsOn,
         })
+
         for (const entry of periods.entries()) {
           const index = entry[0]
           const period = entry[1]
           const after = context.revisedPeriod(assignment, period)
+
           if (index === 0) {
             context.recordMutation({
               periodType: "assignment",
               before: assignment,
               after,
             })
+
             continue
           }
+
           context.recordMutation({
             periodType: "assignment",
             before: null,
@@ -455,9 +474,12 @@ export class ProjectPersonnelActionService {
     let snapshot: { code: string; name: string } | null = null
 
     if (input.initialStatus !== "retired") {
-      if (input.employmentType === null)
+      if (input.employmentType === null) {
         return this.transitionError("有効な初期雇用の区分が必要です")
+      }
+
       const employment = context.addEmployment(input.eventOn)
+
       context.addStatus(employment, input.initialStatus, input.eventOn)
 
       if (input.departmentCode !== null) {
@@ -483,6 +505,7 @@ export class ProjectPersonnelActionService {
           positionTitle: input.positionTitle,
           managerEmployeeId: managerId,
         })
+
         snapshot = { code: departmentReference.code, name: departmentReference.officialName }
       }
     }
@@ -553,6 +576,7 @@ export class ProjectPersonnelActionService {
       }
 
       restorationMutationCount = context.mutations.length
+
       const replacementSummary = this.projectNonCorrection(context, parsed.data.replacementAction)
 
       if (replacementSummary instanceof CompanyOperationError) {
@@ -585,6 +609,7 @@ export class ProjectPersonnelActionService {
 
     const effectiveInput =
       parsed.data.kind === "corrected" ? parsed.data.replacementAction : parsed.data
+
     return {
       newEmploymentType: "employmentType" in effectiveInput ? effectiveInput.employmentType : null,
       schedule: context.schedule,

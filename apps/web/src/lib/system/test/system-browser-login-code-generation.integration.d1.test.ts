@@ -46,7 +46,9 @@ async function createFixture() {
     jwtSecret: secret,
     sessionTtlMilliseconds: 3_600_000,
   })
-  if (applications instanceof Error) throw applications
+  if (applications instanceof Error) {
+    throw applications
+  }
   const session = await applications.issue.execute({
     accountId,
     tokenVersion: 0,

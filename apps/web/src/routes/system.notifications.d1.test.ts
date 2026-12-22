@@ -51,7 +51,9 @@ describe("System Notification HTTP", () => {
       sessionTtlMilliseconds: 604_800_000,
     })
     expect(applications).not.toBeInstanceOf(Error)
-    if (applications instanceof Error) return
+    if (applications instanceof Error) {
+      return
+    }
     const issuance = requireIssuedSystemSession(
       await applications.issue.execute({
         accountId,
@@ -103,10 +105,14 @@ describe("System Notification HTTP", () => {
     expect(published.status).toBe(201)
     const publishedBody = await published.json()
     expect("delivery_ids" in publishedBody).toBe(true)
-    if (!("delivery_ids" in publishedBody)) return
+    if (!("delivery_ids" in publishedBody)) {
+      return
+    }
     const deliveryId = publishedBody.delivery_ids[0]
     expect(deliveryId).toBeTypeOf("string")
-    if (deliveryId === undefined) return
+    if (deliveryId === undefined) {
+      return
+    }
 
     const unknownRecipient = await client.system.notifications.$post({
       json: {

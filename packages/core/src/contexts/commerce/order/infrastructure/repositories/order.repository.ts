@@ -31,6 +31,7 @@ export class OrderRepository {
       key,
       compare: "first",
     })
+
     return {
       replay: loaded.replay ? this.restore(loaded.replay.snapshot_json) : null,
       confirmed: loaded.current ? this.restore(loaded.current.snapshot_json) : null,
@@ -38,7 +39,10 @@ export class OrderRepository {
   }
 
   save(order: OrderEntity, key: string, references: readonly D1PreparedStatement[]) {
-    if (!references.length) throw new Error("missing_order_guards")
+    if (!references.length) {
+      throw new Error("missing_order_guards")
+    }
+
     return this.c.var.revisions.save(storage, {
       command: this.toRecord(order),
       key,
@@ -48,6 +52,7 @@ export class OrderRepository {
 
   private restore(json: string): OrderEntity {
     const record = orderRecordSchema.parse(JSON.parse(json))
+
     return new OrderEntity({
       id: record.id,
       revision: record.expected_revision === 0 ? 1 : 2,

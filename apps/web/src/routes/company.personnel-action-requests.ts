@@ -34,7 +34,9 @@ export const GET = factory.createHandlers(
   ),
   async (context) => {
     const session = context.var.session
-    if (session === null) throw new UnauthorizedError()
+    if (session === null) {
+      throw new UnauthorizedError()
+    }
     const query = context.req.valid("query")
     const listPersonnelActionRequests = new ListPersonnelActionRequests(context)
     const requests = await listPersonnelActionRequests.execute({
@@ -45,7 +47,9 @@ export const GET = factory.createHandlers(
         limit: query.limit,
       },
     })
-    if (requests instanceof ApplicationError) throw toHttpException(requests)
+    if (requests instanceof ApplicationError) {
+      throw toHttpException(requests)
+    }
     return context.json(
       {
         requests: requests.map((request) => ({
@@ -77,7 +81,9 @@ export const POST = factory.createHandlers(
   zValidator("json", requestSchema),
   async (context) => {
     const session = context.var.session
-    if (session === null) throw new UnauthorizedError()
+    if (session === null) {
+      throw new UnauthorizedError()
+    }
     const idempotencyKey = context.req.header("Idempotency-Key")
     if (idempotencyKey === undefined || !z.uuid().lowercase().safeParse(idempotencyKey).success) {
       throw new BadRequestError("A UUID Idempotency-Key is required")
@@ -88,7 +94,9 @@ export const POST = factory.createHandlers(
       body.action,
       body.base_company_revision,
     )
-    if (input instanceof CompanyOperationError) throw toCompanyHttpException(input)
+    if (input instanceof CompanyOperationError) {
+      throw toCompanyHttpException(input)
+    }
     const createPersonnelActionRequest = CreatePersonnelActionRequest.create(context)
     const result = await createPersonnelActionRequest.execute({
       idempotencyKey,
@@ -98,7 +106,9 @@ export const POST = factory.createHandlers(
       baseOrganizationRevision: body.base_organization_revision,
       createdAt: context.var.now(),
     })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return context.json(
       {
         id: result.id,

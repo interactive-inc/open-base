@@ -43,6 +43,7 @@ export class QuotationChangeValue {
 
   constructor(props: Props) {
     const value = QuotationChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.name = value.name

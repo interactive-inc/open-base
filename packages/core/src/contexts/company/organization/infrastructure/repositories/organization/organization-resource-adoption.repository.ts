@@ -63,33 +63,63 @@ export class OrganizationResourceAdoptionRepository {
         : { initializationConfirmation: command.initializationConfirmation }),
       recordedAt: null,
     })
-    if (canonical instanceof Error) return this.unavailable(canonical)
+
+    if (canonical instanceof Error) {
+      return this.unavailable(canonical)
+    }
+
     const digest = await ProposalDigestValue.create(canonical)
-    if (digest instanceof Error) return this.unavailable(digest)
+
+    if (digest instanceof Error) {
+      return this.unavailable(digest)
+    }
+
     const fingerprint = digest.toString()
+
     try {
       const replay = await this.replay(command.commandId, fingerprint)
-      if (replay !== null) return replay
+
+      if (replay !== null) {
+        return replay
+      }
+
       const snapshot = await new OrganizationResourceAdoptionSnapshotAdapter(this.c).find(
         command.organizationUnitId,
       )
-      if (snapshot instanceof Error) return this.unavailable(snapshot)
-      if (snapshot === null)
+
+      if (snapshot instanceof Error) {
+        return this.unavailable(snapshot)
+      }
+
+      if (snapshot === null) {
         return new CompanyNotFoundError("組織が見つかりません", "organization_unit_not_found")
+      }
+
       const applied = await this.apply(command, fingerprint, snapshot).catch((cause: unknown) =>
         this.unavailable(cause),
       )
-      if (!(applied instanceof Error)) return applied
+
+      if (!(applied instanceof Error)) {
+        return applied
+      }
+
       const raced = await this.replay(command.commandId, fingerprint)
-      if (raced !== null) return raced
+
+      if (raced !== null) {
+        return raced
+      }
+
       const current = await new OrganizationResourceAdoptionSnapshotAdapter(this.c).find(
         command.organizationUnitId,
       )
+
       if (
         current === null ||
         (!(current instanceof Error) && current.digest !== command.snapshotDigest)
-      )
+      ) {
         return this.conflict()
+      }
+
       return applied
     } catch (cause) {
       return this.unavailable(cause)
@@ -104,19 +134,41 @@ export class OrganizationResourceAdoptionRepository {
       now: new Date(command.recordedAt).toISOString(),
       timeZone: this.c.env.COMPANY_TIME_ZONE,
     })
-    if (today instanceof Error) return this.unavailable(today)
-    if (today !== command.observedOn) return this.conflict()
+
+    if (today instanceof Error) {
+      return this.unavailable(today)
+    }
+
+    if (today !== command.observedOn) {
+      return this.conflict()
+    }
+
     const snapshots = new OrganizationResourceAdoptionSnapshotAdapter(this.c)
     const changes = command.toChanges(snapshot)
-    if (changes instanceof Error) return changes
-    if (await this.hasResources(command.organizationUnitId, changes)) return this.conflict()
+
+    if (changes instanceof Error) {
+      return changes
+    }
+
+    if (await this.hasResources(command.organizationUnitId, changes)) {
+      return this.conflict()
+    }
+
     const repository = new ReadCompanyResources(this.c)
+
     const current = await repository.findMany({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       types: ["organization-unit"],
     })
-    if (!current.ok) return this.unavailable(current.cause)
-    if (current.organizationRevision !== command.expectedRevision) return this.conflict()
+
+    if (!current.ok) {
+      return this.unavailable(current.cause)
+    }
+
+    if (current.organizationRevision !== command.expectedRevision) {
+      return this.conflict()
+    }
+
     const latest = changes
       .flatMap((change) => change.resources)
       .filter(
@@ -127,6 +179,7 @@ export class OrganizationResourceAdoptionRepository {
             ),
           ),
       )
+
     const validationChange = CompanyChangeValue.create({
       commandId: command.commandId,
       expectedRevision: command.expectedRevision,
@@ -135,36 +188,52 @@ export class OrganizationResourceAdoptionRepository {
       reason: command.reason,
       resources: latest,
     })
-    if (validationChange instanceof Error)
+
+    if (validationChange instanceof Error) {
       return new CompanyValidationError("組織履歴が不正です", "invalid_organization_adoption", {
         cause: validationChange,
       })
+    }
+
     const reportingHistory = await repository.findReportingRelationHistory(
       COMPANY_DEFAULT_ORGANIZATION_ID,
       current.organizationRevision,
     )
-    if (reportingHistory instanceof Error) return this.unavailable(reportingHistory)
+
+    if (reportingHistory instanceof Error) {
+      return this.unavailable(reportingHistory)
+    }
+
     const invalid = new CompanyOrganizationService().validate(
       current.resources,
       validationChange,
       reportingHistory,
     )
-    if (invalid !== null)
+
+    if (invalid !== null) {
       return new CompanyValidationError(
         "先に親組織の履歴を接続し、期間と階層を確認してください",
         "invalid_organization_adoption",
         { cause: invalid },
       )
+    }
+
     const statements: D1PreparedStatement[] = [snapshots.prepareGuard(snapshot)]
+
     if (command.initializationConfirmation !== undefined) {
       const confirmed = latest[0] === undefined ? undefined : projectOrganizationUnit(latest[0])
-      if (confirmed === null || confirmed === undefined)
+
+      if (confirmed === null || confirmed === undefined) {
         return this.unavailable("missing confirmed period")
+      }
+
       const operationKey = `org-confirm:${fingerprint}`
+
       const operationId = restoreWorkforceId(
         "personnel_action",
         companyId.organizationOperationId(operationKey),
       )
+
       const correction = OrganizationWorkforceChangeEntity.restore({
         operationId,
         operationKey,
@@ -181,17 +250,28 @@ export class OrganizationResourceAdoptionRepository {
         assignments: [],
         responsibilities: [],
       })
-      if (correction instanceof Error) return this.unavailable(correction)
+
+      if (correction instanceof Error) {
+        return this.unavailable(correction)
+      }
+
       statements.push(
         ...new OrganizationUnitChangeStatementAdapter(this.c).prepare(correction, fingerprint),
       )
     }
+
     const journal = new OpenCompanyResourceJournal(this.c)
+
     for (const change of changes) {
       const prepared = await journal.prepare(change)
-      if (prepared instanceof Error) return this.unavailable(prepared)
+
+      if (prepared instanceof Error) {
+        return this.unavailable(prepared)
+      }
+
       statements.push(...prepared.statements, prepared.commit)
     }
+
     statements.push(
       toD1Statement(
         this.c.env.DB,
@@ -199,7 +279,9 @@ export class OrganizationResourceAdoptionRepository {
       (organization_unit_id, organization_id, recorded_at) VALUES (${command.organizationUnitId}, ${COMPANY_DEFAULT_ORGANIZATION_ID}, ${command.recordedAt})`,
       ),
     )
+
     const organizationRevision = command.expectedRevision + changes.length
+
     statements.push(
       toD1Statement(
         this.c.env.DB,
@@ -208,7 +290,9 @@ export class OrganizationResourceAdoptionRepository {
        observed_on, snapshot_digest, source_json, recorded_at) VALUES (${command.commandId}, ${command.organizationUnitId}, ${fingerprint}, ${command.actorAccountId}, ${command.reason}, ${command.expectedRevision}, ${organizationRevision}, ${command.observedOn}, ${snapshot.digest}, ${snapshot.sourceJson}, ${command.recordedAt})`,
       ),
     )
+
     await this.c.env.DB.batch(statements)
+
     return {
       organizationUnitId: command.organizationUnitId,
       organizationRevision,
@@ -223,9 +307,17 @@ export class OrganizationResourceAdoptionRepository {
       this.c.env.DB,
       sql`SELECT fingerprint, organization_unit_id, organization_revision FROM ${companyOrganizationResourceAdoptions} WHERE command_id = ${commandId}`,
     ).first()
-    if (row === null) return null
+
+    if (row === null) {
+      return null
+    }
+
     const receipt = receiptSchema.parse(row)
-    if (receipt.fingerprint !== fingerprint) return this.conflict()
+
+    if (receipt.fingerprint !== fingerprint) {
+      return this.conflict()
+    }
+
     return {
       organizationUnitId: receipt.organization_unit_id,
       organizationRevision: receipt.organization_revision,
@@ -239,6 +331,7 @@ export class OrganizationResourceAdoptionRepository {
     const resourceIds = JSON.stringify(
       changes.flatMap((change) => change.resources.map((resource) => resource.id)),
     )
+
     return (
       (await toD1Statement(
         this.c.env.DB,

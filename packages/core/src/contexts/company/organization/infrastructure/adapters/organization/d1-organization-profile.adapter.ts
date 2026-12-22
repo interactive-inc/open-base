@@ -40,16 +40,26 @@ export class D1OrganizationProfileAdapter {
     organizationId: string,
     effectiveOn: string,
   ): Promise<OrganizationProfileValue | null | Error> {
-    if (!z.string().date().safeParse(effectiveOn).success)
+    if (!z.string().date().safeParse(effectiveOn).success) {
       return new Error("invalid company business date")
+    }
+
     try {
       const sourceJson = await toD1Statement(
         this.c.env.DB,
         organizationProfileSnapshotSql(organizationId, effectiveOn),
       ).first<string>("source_json")
-      if (sourceJson === null) return null
+
+      if (sourceJson === null) {
+        return null
+      }
+
       const source = sourceSchema.parse(JSON.parse(sourceJson))
-      if (source.profileCount > 1) return new Error("company profile identity is ambiguous")
+
+      if (source.profileCount > 1) {
+        return new Error("company profile identity is ambiguous")
+      }
+
       const version = {
         organizationId,
         organizationRevision: source.organizationRevision,
@@ -59,8 +69,12 @@ export class D1OrganizationProfileAdapter {
         effectiveTo: source.effectiveTo,
         sourceFingerprint: await lifecycleSha256(sourceJson),
       }
+
       if (source.profileCount === 0) {
-        if (source.legacyName === "") return null
+        if (source.legacyName === "") {
+          return null
+        }
+
         return OrganizationProfileValue.create({
           name: source.legacyName,
           representativeName: source.legacyRepresentativeName || null,
@@ -71,13 +85,17 @@ export class D1OrganizationProfileAdapter {
           sourceJson,
         })
       }
+
       if (
         source.state !== "active" ||
         source.attributesJson === null ||
         (source.effectiveTo !== null && source.effectiveTo <= effectiveOn)
-      )
+      ) {
         return null
+      }
+
       const attributes = attributesSchema.parse(JSON.parse(source.attributesJson))
+
       return OrganizationProfileValue.create({
         name: attributes.displayName,
         representativeName: attributes.representativeName ?? null,
@@ -96,6 +114,7 @@ export class D1OrganizationProfileAdapter {
       profile.version.organizationId,
       profile.version.effectiveOn,
     )
+
     return toD1Statement(
       this.c.env.DB,
       sql`SELECT CASE WHEN (${snapshot}) = ${profile.sourceJson} THEN 1 ELSE json_extract('', '$') END`,

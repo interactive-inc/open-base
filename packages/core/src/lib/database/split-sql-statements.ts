@@ -23,7 +23,9 @@ export function splitSqlStatements(sql: string): string[] {
     statement += character
 
     if (lineComment) {
-      if (character === "\n") lineComment = false
+      if (character === "\n") {
+        lineComment = false
+      }
       continue
     }
     if (blockComment) {
@@ -69,15 +71,23 @@ export function splitSqlStatements(sql: string): string[] {
       quote = "]"
       continue
     }
-    if (character !== ";") continue
-    if (isTrigger() && !/\bEND\s*;\s*$/i.test(statement)) continue
+    if (character !== ";") {
+      continue
+    }
+    if (isTrigger() && !/\bEND\s*;\s*$/i.test(statement)) {
+      continue
+    }
 
     const complete = statement.trim()
-    if (hasSql(complete)) statements.push(complete)
+    if (hasSql(complete)) {
+      statements.push(complete)
+    }
     statement = ""
   }
 
   const trailing = statement.trim()
-  if (hasSql(trailing)) statements.push(trailing)
+  if (hasSql(trailing)) {
+    statements.push(trailing)
+  }
   return statements
 }

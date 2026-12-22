@@ -43,8 +43,12 @@ const contactOf = (owner: Json, extra: Json = {}): Json & { id: string } => ({
 /** 持ち主の識別子を、記録されていないものに差し替える。部署は組織を残して部署だけを差し替える。 */
 const missing = (owner: Json): Json => {
   const key = { person: "person_id", affiliation: "affiliation_id" }[owner.type as string]
-  if (key) return { ...owner, [key]: crypto.randomUUID() }
-  if (owner.type === "organization") return { ...owner, organization_id: crypto.randomUUID() }
+  if (key) {
+    return { ...owner, [key]: crypto.randomUUID() }
+  }
+  if (owner.type === "organization") {
+    return { ...owner, organization_id: crypto.randomUUID() }
+  }
   return { ...owner, department_id: crypto.randomUUID() }
 }
 
@@ -94,7 +98,9 @@ test("連絡先は機能と、連絡先、人物、組織、所属の参照の�
   expect((await without("person,organization,contact")).status).toBe(404)
   await grant("contact:read").run()
   expect(await status("contacts")).toBe(403)
-  for (const key of readers) await grant(key).run()
+  for (const key of readers) {
+    await grant(key).run()
+  }
   expect(await status("contacts")).toBe(200)
   const { person } = await seed(status)
   const contact = contactOf({ type: "person", person_id: person.id })
@@ -146,11 +152,12 @@ test("連絡先の持ち主は人物、所属、組織、部署のどれか一�
     { type: "organization", organization_id: organization.id },
     { type: "department", organization_id: organization.id, department_id: department.id },
   ]
-  for (const owner of owners)
+  for (const owner of owners) {
     expect(await failure("contacts", contactOf(missing(owner)))).toMatchObject({
       status: 404,
       error: "contact_owner_not_found",
     })
+  }
   const saved = []
   for (const owner of owners) {
     const contact = contactOf(owner, {
@@ -158,11 +165,12 @@ test("連絡先の持ち主は人物、所属、組織、部署のどれか一�
       purpose: "general",
     })
     const key = crypto.randomUUID()
-    for (let i = 0; i < 2; i++)
+    for (let i = 0; i < 2; i++) {
       expect(await (await call("contacts", contact, key)).json()).toEqual({
         id: contact.id,
         revision: 1,
       })
+    }
     expect(await status("contacts", { ...contact, purpose: "billing" }, key)).toBe(409)
     saved.push(contact)
   }

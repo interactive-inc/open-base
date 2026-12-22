@@ -23,7 +23,9 @@ const invoice = (lines: TaxLine[], overrides: Partial<InvoiceTaxInput> = {}): In
 })
 function calculate(lines: TaxLine[], overrides: Partial<InvoiceTaxInput> = {}) {
   const result = InvoiceTaxCalculator.calculateInvoiceTax(invoice(lines, overrides))
-  if (result instanceof ApplicationError) throw result
+  if (result instanceof ApplicationError) {
+    throw result
+  }
   return result
 }
 const percents = (lines: TaxLine[]) =>

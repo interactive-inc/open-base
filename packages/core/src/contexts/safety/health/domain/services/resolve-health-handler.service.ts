@@ -32,12 +32,18 @@ export class ResolveHealthHandlerService {
    * 根拠にしない。権限の一覧はこの判定に渡さない。
    */
   resolveHealthHandler(requester: HealthRequester): HealthHandlerGrant | ForbiddenError {
-    if (!requester.human || requester.machine || !requester.activeEmployee)
+    if (!requester.human || requester.machine || !requester.activeEmployee) {
       return new ForbiddenError("health_handler_required")
+    }
+
     const effective = requester.designations.filter((designation) =>
       HealthDesignationEntity.isEffective(designation),
     )
-    if (effective.length === 0) return new ForbiddenError("health_handler_required")
+
+    if (effective.length === 0) {
+      return new ForbiddenError("health_handler_required")
+    }
+
     return {
       scopes: new Set(effective.flatMap((designation) => designation.scopes)),
       designationIds: effective.map((designation) => designation.id),

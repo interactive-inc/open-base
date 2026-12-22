@@ -57,9 +57,15 @@ export class DrivingRetentionRule {
    */
   static drivingRecordRetainUntil(target: DrivingRetentionTarget, lastRecordedOn: string) {
     const years = DrivingRetentionRule.drivingRetentionRuleOn(lastRecordedOn)?.years[target] ?? null
-    if (years === null) return null
+
+    if (years === null) {
+      return null
+    }
+
     const value = new Date(`${lastRecordedOn}T00:00:00Z`)
+
     value.setUTCFullYear(value.getUTCFullYear() + years)
+
     return value.toISOString().slice(0, 10)
   }
 }

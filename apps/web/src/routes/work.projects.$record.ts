@@ -34,7 +34,9 @@ export const DELETE = factory.createHandlers(
       ...projectDeletionGuards(context),
     })
     const result = await deleteClientProject.execute({ kind, id, expected_revision })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

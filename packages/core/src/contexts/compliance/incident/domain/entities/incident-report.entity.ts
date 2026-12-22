@@ -76,20 +76,40 @@ export class IncidentReportEntity {
     context: IncidentReportContext,
   ): IncidentReportEntity | ApplicationError {
     const next = new IncidentReportChange(input)
-    if (!context.decidedByHuman) return new ForbiddenError("incident_human_decision_required")
-    if (context.status === "closed") return new ConflictError("incident_closed")
+
+    if (!context.decidedByHuman) {
+      return new ForbiddenError("incident_human_decision_required")
+    }
+
+    if (context.status === "closed") {
+      return new ConflictError("incident_closed")
+    }
+
     const recipient = next.recipient
+
     if (
       !RECIPIENTS[next.kind].includes(recipient.type) ||
       (recipient.type === "other" && recipient.description === null)
-    )
+    ) {
       return new ConflictError("incident_report_recipient_invalid")
+    }
+
     const sentAt = Date.parse(next.sent_at)
-    if (sentAt > context.now.getTime()) return new ConflictError("incident_report_sent_in_future")
-    if (sentAt < Date.parse(context.discoveredAt))
+
+    if (sentAt > context.now.getTime()) {
+      return new ConflictError("incident_report_sent_in_future")
+    }
+
+    if (sentAt < Date.parse(context.discoveredAt)) {
       return new ConflictError("incident_report_sent_before_discovery")
+    }
+
     const correction = checkIncidentCorrectionService.checkIncidentCorrection(next, context)
-    if (correction) return correction
+
+    if (correction) {
+      return correction
+    }
+
     return new IncidentReportEntity({
       id: next.id,
       incidentId: next.incident_id,

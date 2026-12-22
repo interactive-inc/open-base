@@ -21,9 +21,11 @@ export class ProposalDigestValue {
   ): Promise<ProposalDigestValue | InvalidSystemProposalError> {
     const bytes = new TextEncoder().encode(canonicalJson.toString())
     const digest = await crypto.subtle.digest("SHA-256", bytes)
+
     const hexadecimal = [...new Uint8Array(digest)]
       .map((byte) => byte.toString(16).padStart(2, "0"))
       .join("")
+
     const parsed = proposalDigestSchema.safeParse(hexadecimal)
 
     return parsed.success

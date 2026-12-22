@@ -45,10 +45,11 @@ test("無い車両、古い版、運転の記録が指す車両を符号で分�
     [new NotFoundError("catalog_record_unavailable"), NotFoundError, "vehicle_unavailable"],
     [new ConflictError("catalog_revision_conflict"), ConflictError, "vehicle_revision_conflict"],
     [new ConflictError("reference_unavailable"), ConflictError, "vehicle_referenced"],
-  ] as const)
+  ] as const) {
     expect(
       await new DeleteVehicle(unitContext, { ...fake(result).context, ...preparation }).execute(
         command,
       ),
     ).toMatchObject({ constructor, code })
+  }
 })

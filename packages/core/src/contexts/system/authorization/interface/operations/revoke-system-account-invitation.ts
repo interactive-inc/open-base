@@ -15,6 +15,7 @@ export class RevokeSystemAccountInvitation {
     const database = this.c.env.DB
 
     const writtenAt = props.writtenAt.getTime()
+
     if (props.id.length < 1 || props.id.length > 255 || !Number.isSafeInteger(writtenAt)) {
       return new Error("Invalid System account invitation revocation")
     }
@@ -28,14 +29,24 @@ export class RevokeSystemAccountInvitation {
            AND created_at <= ${writtenAt}
          RETURNING id`,
       ).all<{ id: string }>()
-      if (!revoked.success) return new Error("System account invitation revocation failed")
-      if (revoked.results.length > 0) return "revoked"
+
+      if (!revoked.success) {
+        return new Error("System account invitation revocation failed")
+      }
+
+      if (revoked.results.length > 0) {
+        return "revoked"
+      }
 
       const invitation = await toD1Statement(
         database,
         sql`SELECT accepted_by_account_id FROM system_account_invitations WHERE id = ${props.id}`,
       ).first<{ accepted_by_account_id: string | null }>()
-      if (invitation === null) return "not_found"
+
+      if (invitation === null) {
+        return "not_found"
+      }
+
       return invitation.accepted_by_account_id === null ? "already_revoked" : "used"
     } catch (cause) {
       return cause instanceof Error

@@ -67,13 +67,23 @@ export class CompleteSystemTotpLogin {
     props: Props,
   ): Promise<SystemTotpLoginCompletion | SystemTotpLoginRejection | Error> {
     const now = this.c.var.now()
-    if (!Number.isSafeInteger(now.getTime())) return new Error("System clock is invalid")
+
+    if (!Number.isSafeInteger(now.getTime())) {
+      return new Error("System clock is invalid")
+    }
 
     const challengeHash = await systemLoginCodeHash(props.challenge)
-    if (challengeHash instanceof Error) return challengeHash
+
+    if (challengeHash instanceof Error) {
+      return challengeHash
+    }
 
     const challenge = await this.deps.systemTotpLoginChallengeRepository.find(challengeHash)
-    if (challenge instanceof Error) return challenge
+
+    if (challenge instanceof Error) {
+      return challenge
+    }
+
     if (challenge === null || !challenge.acceptsCodeAt(now)) {
       return this.rejected("invalid_challenge", challenge?.accountId ?? null)
     }
@@ -82,10 +92,17 @@ export class CompleteSystemTotpLogin {
       accountId: challenge.accountId,
       now: now.getTime(),
     })
-    if (gate.limited) return this.rejected("rate_limited", challenge.accountId)
+
+    if (gate.limited) {
+      return this.rejected("rate_limited", challenge.accountId)
+    }
 
     const credential = await this.deps.systemTotpCredentialRepository.find(challenge.accountId)
-    if (credential instanceof Error) return credential
+
+    if (credential instanceof Error) {
+      return credential
+    }
+
     if (credential === null || !credential.isActive) {
       return this.rejected("invalid_challenge", challenge.accountId)
     }
@@ -96,7 +113,10 @@ export class CompleteSystemTotpLogin {
       keyMaterial: props.keyMaterial,
       now,
     })
-    if (matched instanceof Error) return matched
+
+    if (matched instanceof Error) {
+      return matched
+    }
 
     if (matched === null) {
       const denied = createAuditEvent(this.c.var.uuid(), {
@@ -112,13 +132,19 @@ export class CompleteSystemTotpLogin {
         metadataJson: null,
         occurredAt: now,
       })
-      if (denied instanceof Error) return denied
+
+      if (denied instanceof Error) {
+        return denied
+      }
 
       const recorded = await this.deps.systemTotpLoginChallengeRepository.recordFailure(
         challenge,
         this.deps.systemAuditEventRepository.prepareAppend(denied),
       )
-      if (recorded instanceof Error) return recorded
+
+      if (recorded instanceof Error) {
+        return recorded
+      }
 
       return this.rejected("invalid_code", challenge.accountId)
     }
@@ -141,7 +167,10 @@ export class CompleteSystemTotpLogin {
             occurredAt: now,
           })
         : null
-    if (recoveryCodeUsed instanceof Error) return recoveryCodeUsed
+
+    if (recoveryCodeUsed instanceof Error) {
+      return recoveryCodeUsed
+    }
 
     const written = await this.deps.systemTotpCredentialRepository.write(
       { kind: "update", previous: credential, credential: matched.credential },
@@ -152,9 +181,14 @@ export class CompleteSystemTotpLogin {
           : this.deps.systemAuditEventRepository.prepareAppend(recoveryCodeUsed)),
       ],
     )
-    if (written instanceof ConflictError)
+
+    if (written instanceof ConflictError) {
       return this.rejected("invalid_challenge", challenge.accountId)
-    if (written instanceof Error) return written
+    }
+
+    if (written instanceof Error) {
+      return written
+    }
 
     await this.deps.rateLimit.resetSecondFactor({ accountId: challenge.accountId })
 

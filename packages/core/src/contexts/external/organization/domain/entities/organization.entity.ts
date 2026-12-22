@@ -68,10 +68,15 @@ export class OrganizationEntity {
     input: OrganizationChangeValue,
   ): OrganizationEntity | ConflictError {
     const next = Object.freeze(carryLinks(new OrganizationChangeValue(input), previous))
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("organization_revision_conflict")
-    if (previous && previous.id !== next.id)
+    }
+
+    if (previous && previous.id !== next.id) {
       return new ConflictError("invalid_organization_transition")
+    }
+
     return new OrganizationEntity({
       id: next.id,
       baseRevision: next.expected_revision,
@@ -87,6 +92,7 @@ export class OrganizationEntity {
   /** 保存した版と同じ依頼の再送か。外部リンクを省いた依頼は、保存した版が引き継いだ外部リンクと比べる。 */
   static isSameRequest(saved: OrganizationChangeValue, input: OrganizationChangeValue) {
     const command = new OrganizationChangeValue(input)
+
     return JSON.stringify(carryLinks(command, saved)) === JSON.stringify(carryLinks(saved, null))
   }
 
@@ -102,6 +108,7 @@ export class OrganizationEntity {
       status: "active",
       reason: registration.reason,
     })
+
     return new OrganizationEntity({
       id: fields.id,
       baseRevision: fields.expected_revision,
@@ -123,18 +130,26 @@ export class OrganizationEntity {
     registration: OrganizationRegistration,
   ): OrganizationEntity | ConflictError | null {
     const known = new Set([current.name, ...current.aliases])
+
     const aliases = [
       ...current.aliases,
       ...new Set([registration.name, ...registration.aliases].filter((alias) => !known.has(alias))),
     ]
+
     const held = current.links ?? []
     const links = [...held, ...registration.links.filter((link) => !includesLink(held, link))]
-    if (aliases.length === current.aliases.length && links.length === held.length) return null
+
+    if (aliases.length === current.aliases.length && links.length === held.length) {
+      return null
+    }
+
     if (
       aliases.length > OrganizationChangeValue.MAX_ORGANIZATION_ALIASES ||
       links.length > MAX_EXTERNAL_LINKS
-    )
+    ) {
       return new ConflictError("organization_registration_limit_exceeded")
+    }
+
     const fields = OrganizationChangeValue.schema.parse({
       id: current.id,
       name: current.name,
@@ -145,6 +160,7 @@ export class OrganizationEntity {
       links,
       reason: registration.reason,
     })
+
     return new OrganizationEntity({
       id: fields.id,
       baseRevision: fields.expected_revision,
@@ -160,6 +176,7 @@ export class OrganizationEntity {
   /** 別の組織と重ならないかを確かめる法人番号。前の版と同じなら確かめ直さない。 */
   claimedCorporateNumber(previous: OrganizationChangeValue | null) {
     const value = this.corporateNumber
+
     return value !== null && value !== previous?.corporate_number ? value : null
   }
 

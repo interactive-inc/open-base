@@ -12,11 +12,12 @@ test("複数資料の閲覧条件を本文、検索、履歴と検証に適用�
   )
   const reader = fixture.people[1]!,
     outsider = fixture.people[2]!
-  for (const p of [reader, outsider])
+  for (const p of [reader, outsider]) {
     await db
       .prepare("INSERT INTO system_role_bindings(id,account_id,role_id,created_at) VALUES(?,?,?,0)")
       .bind(crypto.randomUUID(), p.accountId, role)
       .run()
+  }
   const read = async (who: typeof person, query: string) => {
     const res = await call(path + "?" + query, undefined, undefined, undefined, undefined, who)
     expect(res.status).toBe(200)
@@ -78,7 +79,9 @@ test("複数資料の閲覧条件を本文、検索、履歴と検証に適用�
   const bad = { ...summary, id: crypto.randomUUID() }
   expect((await call(path, bad, undefined, undefined, undefined, outsider)).status).toBe(409)
   const key = crypto.randomUUID()
-  for (let i = 0; i < 2; i++) expect((await call(path, summary, key)).status).toBe(200)
+  for (let i = 0; i < 2; i++) {
+    expect((await call(path, summary, key)).status).toBe(200)
+  }
   expect((await call(path, publish(summary.id))).status).toBe(200)
   const verify = { ...publish(summary.id, 2), action: "verify" }
   expect((await call(path, verify)).status).toBe(409)

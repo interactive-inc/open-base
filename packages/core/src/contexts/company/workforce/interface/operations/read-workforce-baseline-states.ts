@@ -25,10 +25,16 @@ export class ReadWorkforceBaselineStates {
          WHERE kind = 'initial_state'
          ORDER BY employee_id, recorded_at, id`,
     ).all<BaselineRow>()
+
     const states = new Map<EmployeeId, WorkforceBaselineState>()
+
     for (const row of rows.results) {
       const employeeId = row.employee_id
-      if (states.has(employeeId)) throw new Error("employee has duplicate lifecycle baselines")
+
+      if (states.has(employeeId)) {
+        throw new Error("employee has duplicate lifecycle baselines")
+      }
+
       if (
         row.status !== "active" &&
         row.status !== "leave" &&
@@ -37,6 +43,7 @@ export class ReadWorkforceBaselineStates {
       ) {
         throw new Error("employee lifecycle baseline status is invalid")
       }
+
       if (row.status === "retired" || row.status === "terminated") {
         states.set(employeeId, {
           asOf: CalendarDateValue.restore(row.event_on),

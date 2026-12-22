@@ -14,14 +14,17 @@ import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/
 async function fixture() {
   const imported: AdoptionResource[] = []
   const context = await createEmployeeAdoptionBatchFixture(2, 0, (resource) => {
-    if (!["person:batch-1", batchEmployeeId(1), batchEmploymentId(1)].includes(resource.id))
+    if (!["person:batch-1", batchEmployeeId(1), batchEmploymentId(1)].includes(resource.id)) {
       return resource
+    }
     const stale = {
       ...resource,
       effectiveFrom: "2026-07-31",
       attributes: { ...resource.attributes },
     }
-    if (stale.type === "employment") stale.attributes["status"] = "RETIRED"
+    if (stale.type === "employment") {
+      stale.attributes["status"] = "RETIRED"
+    }
     imported.push(stale)
     return stale
   })
@@ -32,7 +35,9 @@ async function fixture() {
     attributes: { ...resource.attributes },
   }))
   const employment = corrections.find((resource) => resource.type === "employment")
-  if (employment === undefined) throw new Error("missing employment")
+  if (employment === undefined) {
+    throw new Error("missing employment")
+  }
   employment.attributes["status"] = "ACTIVE"
   corrections.push({ ...employment, revision: 3, effectiveFrom: "2020-01-01" })
   const input = await context.input()
@@ -82,7 +87,9 @@ test("原履歴を保全して訂正と全員の接続を原子的に保存し�
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     id: batchEmploymentId(1),
   })
-  if (history instanceof Error) throw history
+  if (history instanceof Error) {
+    throw history
+  }
   expect(history[0]?.attributes["status"]).toBe("RETIRED")
   expect(CompanyEmploymentResourceTimelineValue.create(history)).toMatchObject({
     revision: 3,

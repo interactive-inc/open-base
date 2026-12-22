@@ -25,7 +25,7 @@ test("規則の版は施行日の順に隙間なく続き、根拠と出典と�
     ...TaxRateRules.TAX_RATE_VERSIONS,
     ...TaxDeductionRules.TAX_DEDUCTION_VERSIONS,
     ...TaxDeductionRules.TAX_UNREGISTERED_CAP_VERSIONS,
-  ])
+  ]) {
     expect({
       id: version.id,
       basis: version.basis.length > 0,
@@ -33,6 +33,7 @@ test("規則の版は施行日の順に隙間なく続き、根拠と出典と�
         version.sources.length > 0 && version.sources.every((url) => url.startsWith("https://")),
       reviewed: /^\d{4}-\d{2}-\d{2}$/.test(version.reviewed),
     }).toEqual({ id: version.id, basis: true, sources: true, reviewed: true })
+  }
   expect(
     TaxDeductionRules.TAX_UNREGISTERED_CAP_VERSIONS.map((version) => version.periods_from),
   ).toEqual(TaxDeductionRules.TAX_UNREGISTERED_CAP_VERSIONS.map((version) => version.id).toSorted())

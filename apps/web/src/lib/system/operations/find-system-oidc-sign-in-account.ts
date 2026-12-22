@@ -20,7 +20,9 @@ export async function findSystemOidcSignInAccount(
   context: SystemD1Context,
   subject: string,
 ): Promise<SystemOidcSignInAccount | null | Error> {
-  if (subject.length === 0 || subject.length > 255) return null
+  if (subject.length === 0 || subject.length > 255) {
+    return null
+  }
   try {
     const row = await toD1Statement(
       context.env.DB,
@@ -34,9 +36,13 @@ export async function findSystemOidcSignInAccount(
          AND identity.activated_at IS NOT NULL AND identity.revoked_at IS NULL
        LIMIT 1`,
     ).first<{ account_id: string; email: string | null }>()
-    if (row === null) return null
+    if (row === null) {
+      return null
+    }
     const accountId = zAccountId.safeParse(row.account_id)
-    if (!accountId.success) return new Error("OIDC Account id is invalid")
+    if (!accountId.success) {
+      return new Error("OIDC Account id is invalid")
+    }
     return Object.freeze({ accountId: accountId.data, email: row.email })
   } catch (caught) {
     return caught instanceof Error ? caught : new Error("failed to find OIDC sign-in Account")

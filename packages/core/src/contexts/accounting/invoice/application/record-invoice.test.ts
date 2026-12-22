@@ -236,7 +236,9 @@ test("取消は取り消す人を申請した人として承認を確かめ、�
     original: null,
     order: null,
   })
-  if (issued instanceof ApplicationError) throw issued
+  if (issued instanceof ApplicationError) {
+    throw issued
+  }
   const { store, saved, reads } = fake({ latest: issued.toSnapshot() })
   const { prepare, calls } = preparation({
     accountId: approver,

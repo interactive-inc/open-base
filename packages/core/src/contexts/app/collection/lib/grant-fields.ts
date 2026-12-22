@@ -32,9 +32,15 @@ const grantCommand = z.discriminatedUnion("action", [
 ])
 
 function requiredPermissions(action: string) {
-  if (action === "draft") return ["collection:design"]
-  if (action === "definition") return ["collection:read", "collection:design"]
-  if (action === "search") return ["collection:read"]
+  if (action === "draft") {
+    return ["collection:design"]
+  }
+  if (action === "definition") {
+    return ["collection:read", "collection:design"]
+  }
+  if (action === "search") {
+    return ["collection:read"]
+  }
   return ["collection:write"]
 }
 

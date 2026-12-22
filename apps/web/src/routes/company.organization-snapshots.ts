@@ -126,8 +126,9 @@ export const GET = companyFactory.createHandlers(
     })
     const result = await openCompanyResources.findMany(query)
     if (!result.ok) {
-      if (result.cause instanceof CompanySnapshotRevisionError)
+      if (result.cause instanceof CompanySnapshotRevisionError) {
         throw new CompanyQueryInvalidError(result.cause)
+      }
       throw new CompanyReadUnavailableError(result.cause)
     }
 

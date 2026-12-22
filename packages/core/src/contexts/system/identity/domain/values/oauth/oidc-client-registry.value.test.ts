@@ -14,7 +14,9 @@ const registryProps = {
 
 function restore(input: unknown): OidcClientRegistryValue {
   const registry = OidcClientRegistryValue.restore(input)
-  if (registry instanceof Error) throw registry
+  if (registry instanceof Error) {
+    throw registry
+  }
   return registry
 }
 
@@ -70,7 +72,9 @@ describe("OidcClientRegistryValue", () => {
       redirectUri: redirectUris[0]!,
     })
     expect(resolved).not.toBeNull()
-    if (resolved === null) return
+    if (resolved === null) {
+      return
+    }
 
     client.name = "Changed"
     redirectUris[0] = "https://attacker.example/callback"

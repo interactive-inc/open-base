@@ -34,8 +34,12 @@ export const POST = factory.createHandlers(
       slug,
       ...replacement,
     })
-    if (replaced instanceof ApplicationError) throw toHttpException(replaced)
-    if (replaced === null) throw new HTTPException(404)
+    if (replaced instanceof ApplicationError) {
+      throw toHttpException(replaced)
+    }
+    if (replaced === null) {
+      throw new HTTPException(404)
+    }
     return c.json(replaced)
   },
 )

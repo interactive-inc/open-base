@@ -25,14 +25,17 @@ export class ReadCanonicalOrganizationStateAdapter {
         now: this.c.var.now().toISOString(),
         timeZone: this.c.env.COMPANY_TIME_ZONE,
       })
+
     if (typeof businessDate !== "string") {
       return new CompanyUnexpectedError("会社営業日を解決できません", { cause: businessDate })
     }
+
     const result = await new ReadOrganizationWorkforceState({
       organization: new ReadOrganizationUnits(this.c),
       workforce: new ReadOrganizationWorkforceSnapshot(this.c),
       reporting: new CompanyReportingRelationsReadAdapter(this.c),
     }).execute({ asOf: CalendarDateValue.restore(businessDate) })
+
     if (result.kind === "unavailable") {
       return new CompanyUnavailableError(
         "Company組織snapshotを読み出せません",
@@ -40,6 +43,7 @@ export class ReadCanonicalOrganizationStateAdapter {
         { cause: result.cause },
       )
     }
+
     if (result.kind === "invalid") {
       return new CompanyConflictError(
         "Company組織snapshotが不整合です",
@@ -47,6 +51,7 @@ export class ReadCanonicalOrganizationStateAdapter {
         { cause: result.error },
       )
     }
+
     return result
   }
 }

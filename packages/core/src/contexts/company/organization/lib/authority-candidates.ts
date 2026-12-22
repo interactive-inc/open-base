@@ -70,8 +70,11 @@ function listOrganizationalAuthorityManagementChainCandidates(props: {
     compareOrganizationalAuthorityManagementRelations,
   )) {
     const edges = edgesByEmployee.get(relation.employeeId)
-    if (edges === undefined) edgesByEmployee.set(relation.employeeId, [relation])
-    else edges.push(relation)
+    if (edges === undefined) {
+      edgesByEmployee.set(relation.employeeId, [relation])
+    } else {
+      edges.push(relation)
+    }
   }
 
   const pending = (edgesByEmployee.get(props.subjectEmployeeId) ?? []).map((edge) => ({
@@ -83,8 +86,12 @@ function listOrganizationalAuthorityManagementChainCandidates(props: {
 
   for (let index = 0; index < pending.length; index += 1) {
     const current = pending[index]
-    if (current === undefined) continue
-    if (visited.has(current.employeeId)) continue
+    if (current === undefined) {
+      continue
+    }
+    if (visited.has(current.employeeId)) {
+      continue
+    }
     visited.add(current.employeeId)
     candidates.push({
       employeeId: current.employeeId,
@@ -221,7 +228,9 @@ export function resolveOrganizationalAuthorityCriterion(props: {
         }),
       )
   }
-  if (props.subjectEmployeeId === null) return []
+  if (props.subjectEmployeeId === null) {
+    return []
+  }
 
   return listOrganizationalAuthorityManagementChainCandidates({
     managementRelations: props.managementRelations,

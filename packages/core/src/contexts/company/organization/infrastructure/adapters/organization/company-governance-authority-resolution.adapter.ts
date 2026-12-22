@@ -56,27 +56,43 @@ export class CompanyGovernanceAuthorityResolutionAdapter {
       types: CompanyGovernanceAuthorityResolutionAdapter.authorityResourceTypes,
       effectiveOn: input.asOf,
     })
-    if (!read.ok) return { kind: "unavailable", cause: read.cause }
+
+    if (!read.ok) {
+      return { kind: "unavailable", cause: read.cause }
+    }
 
     const accountIds = new Set<string>()
+
     for (const resource of read.resources) {
-      if (resource.type !== "account-employee-link") continue
+      if (resource.type !== "account-employee-link") {
+        continue
+      }
+
       const accountId = resource.readText("accountId")
+
       if (accountId === null) {
         return {
           kind: "invalid",
           error: new CompanyGovernanceAuthorityError("governance_authority_account_link_ambiguous"),
         }
       }
+
       accountIds.add(accountId)
     }
+
     const activeAccountIds = await sources.readActiveAccountIds([...accountIds].toSorted())
-    if (activeAccountIds instanceof Error) return { kind: "unavailable", cause: activeAccountIds }
-    if ([...activeAccountIds].some((accountId) => !accountIds.has(accountId)))
+
+    if (activeAccountIds instanceof Error) {
+      return { kind: "unavailable", cause: activeAccountIds }
+    }
+
+    if ([...activeAccountIds].some((accountId) => !accountIds.has(accountId))) {
       return {
         kind: "unavailable",
         cause: new Error("active Account response contains an unexpected identity"),
       }
+    }
+
     const resolution = new CompanyGovernanceAuthorityService().resolve({
       asOf: input.asOf,
       organizationRevision: read.organizationRevision,
@@ -85,6 +101,7 @@ export class CompanyGovernanceAuthorityResolutionAdapter {
       resources: read.resources,
       activeAccountIds,
     })
+
     return resolution instanceof CompanyGovernanceAuthorityError
       ? { kind: "invalid", error: resolution }
       : { kind: "resolved", resolution }

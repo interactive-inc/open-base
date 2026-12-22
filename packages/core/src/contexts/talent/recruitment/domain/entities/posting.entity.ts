@@ -82,17 +82,28 @@ export class PostingEntity {
     employeeId: string,
   ): PostingEntity | ApplicationError {
     const next = new PostingChangeValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("recruitment_posting_revision_conflict")
+    }
+
     if (
       !next.selectors.includes(employeeId) ||
       (previous !== null && !previous.selectors.includes(employeeId))
-    )
+    ) {
       return new ForbiddenError("recruitment_selector_required")
-    if (previous && previous.id !== next.id)
+    }
+
+    if (previous && previous.id !== next.id) {
       return new ConflictError("invalid_recruitment_posting_transition")
+    }
+
     const allowed = previous ? allowsTransition(previous, next) : next.change.type === "opened"
-    if (!allowed) return new ConflictError("invalid_recruitment_posting_transition")
+
+    if (!allowed) {
+      return new ConflictError("invalid_recruitment_posting_transition")
+    }
+
     return new PostingEntity({
       id: next.id,
       baseRevision: next.expected_revision,

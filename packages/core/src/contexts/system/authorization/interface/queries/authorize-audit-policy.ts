@@ -24,10 +24,21 @@ export class AuthorizeAuditPolicy {
       permissions: ["system:admin"],
       now: props.now,
     })
-    if (proof instanceof Error || proof === "forbidden") return proof
-    if (props.stepUpToken === null) return proof.assertions
+
+    if (proof instanceof Error || proof === "forbidden") {
+      return proof
+    }
+
+    if (props.stepUpToken === null) {
+      return proof.assertions
+    }
+
     const hash = await new OpenPrincipalSecrets().hashRawSecret(props.stepUpToken)
-    if (hash instanceof Error) return hash
+
+    if (hash instanceof Error) {
+      return hash
+    }
+
     return [
       ...proof.assertions,
       toD1Statement(

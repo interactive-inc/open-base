@@ -34,7 +34,7 @@ export const requestContextMiddleware = factory.createMiddleware(async (c, next)
 
   await next()
   c.header("X-Request-ID", requestId)
-  if (c.env?.APP_OPERATION_LOGS === "1" || c.env?.OPERATION_LOGS === "1")
+  if (c.env?.APP_OPERATION_LOGS === "1" || c.env?.OPERATION_LOGS === "1") {
     logOperation({
       metrics: c.env.OPERATION_METRICS,
       path: c.req.path,
@@ -45,4 +45,5 @@ export const requestContextMiddleware = factory.createMiddleware(async (c, next)
       status: c.res.status,
       started,
     })
+  }
 })

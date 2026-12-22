@@ -41,14 +41,18 @@ function approved(draft: ExpenseSnapshot = draftSnapshot()) {
     command,
     contextOf(command, { approval: approvalFor(ExpenseEntity.approvalPayloadOf(draft)!) }),
   )
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   return entity.toSnapshot()
 }
 
 test("下書きは立て替えた本人を固定し、証憑ごとに版に足した日と受け取りからの日数を残す", () => {
   const command = draftOf({ evidence: [evidenceOf({ form: "scan", received_on: "2027-04-02" })] })
   const entity = ExpenseEntity.change(null, command, contextOf(command))
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   expect(entity.claimant).toEqual({
     account_id: claimant,
     employee_id: expect.any(String),
@@ -98,7 +102,9 @@ test("登録番号の無い領収書は登録の無い相手として、控除�
     payee: { name: "Street Stall", registration_number: null, counterparty: null },
   })
   const entity = ExpenseEntity.change(null, command, contextOf(command))
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   expect(entity.supplier.status).toBe("unregistered")
   expect(entity.taxPeriod).toEqual({ starts_on: "2027-04-01", prior_inclusive_minor: 0 })
   const registered = taxingOf(draftOf())
@@ -121,7 +127,9 @@ test("訂正は本人だけで、証憑は外さず並びも変えずに後ろ�
     reason: "Add the card slip",
   })
   const entity = ExpenseEntity.change(draft, revised, contextOf(revised))
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   expect(entity.addedEvidence).toEqual([added])
   expect(entity.inputs).toEqual([...draft.inputs, { attached_on: today, input_days: 0 }])
   expect(
@@ -158,7 +166,9 @@ test("承認の版は直前の下書きの版を本文にした、本人以外�
   expect(approvalFor(payload, { decider: claimant })).toBeNull()
   const approval = approvalFor(payload)
   const entity = ExpenseEntity.change(draft, command, contextOf(command, { approval }))
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   expect(entity.approval).toEqual({ application_number: 7, expense_revision: 1 })
   expect(entity.checksPayee).toBe(false)
   expect(entity.addedEvidence).toEqual([])
@@ -177,7 +187,9 @@ test("申請した後に訂正した下書きは、訂正前の版の承認で�
     change: { type: "revised" },
   })
   const second = ExpenseEntity.change(draft, revised, contextOf(revised))
-  if (second instanceof ApplicationError) throw second
+  if (second instanceof ApplicationError) {
+    throw second
+  }
   const command = next(second.toSnapshot(), {
     status: "approved",
     change: { type: "approved", application_number: 7 },
@@ -216,7 +228,9 @@ test("承認した経費は訂正できず、払い戻しの記録は精算の�
     reimbursed,
     contextOf(reimbursed, { accountId: settler, settles: true }),
   )
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   expect(entity.claimant.account_id).toBe(claimant)
   expect(entity.preparedBy).toBe(claimant)
   const again = next(entity.toSnapshot(), {
@@ -253,7 +267,9 @@ test("承認した経費の取消は精算の権限と、取り消す人以外�
     voiding,
     contextOf(voiding, { accountId: settler, settles: true, approval }),
   )
-  if (voided instanceof ApplicationError) throw voided
+  if (voided instanceof ApplicationError) {
+    throw voided
+  }
   expect(voided.voiding).toEqual({ application_number: 9, expense_revision: 2 })
   expect(voided.approval).toEqual(snapshot.approval)
   const replacement = draftOf({
@@ -267,16 +283,19 @@ test("承認した経費の取消は精算の権限と、取り消す人以外�
     attachment_ids: snapshot.evidence.map((item) => item.attachment_id),
   }
   const entity = ExpenseEntity.change(null, replacement, contextOf(replacement, { corrected }))
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   expect([...entity.reusedAttachmentIds]).toEqual(corrected.attachment_ids)
   for (const target of [
     null,
     { ...corrected, status: "approved" as const },
     { ...corrected, claimant_account_id: approver },
-  ])
+  ]) {
     expect(
       ExpenseEntity.change(null, replacement, contextOf(replacement, { corrected: target })),
     ).toMatchObject({ constructor: ConflictError, code: "expense_correction_invalid" })
+  }
 })
 
 test("下書きの取り下げは本人か精算の権限を持つ人だけで、取り下げた経費には版を足さない", () => {
@@ -286,7 +305,9 @@ test("下書きの取り下げは本人か精算の権限を持つ人だけで�
     ExpenseEntity.change(draft, discarding, contextOf(discarding, { accountId: settler })),
   ).toMatchObject({ constructor: ConflictError, code: "expense_settlement_forbidden" })
   const entity = ExpenseEntity.change(draft, discarding, contextOf(discarding))
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   expect(ExpenseEntity.approvalPayloadOf(entity.toSnapshot())).toBeNull()
   const revived = next(entity.toSnapshot(), {
     status: "draft",

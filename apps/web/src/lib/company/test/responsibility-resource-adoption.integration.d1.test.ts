@@ -92,7 +92,9 @@ async function fixture(
       reason: "Confirm responsibility definitions",
       resources,
     })
-    if (change instanceof Error) throw change
+    if (change instanceof Error) {
+      throw change
+    }
     return repository.write(change)
   }
   const envelope = {
@@ -211,7 +213,9 @@ async function fixture(
   const clock = { now: base.at }
   const app = new Hono<CompanyHttpEnvironment>()
   app.use("*", async (context, next) => {
-    if (actor !== undefined) context.set("companyActor", actor)
+    if (actor !== undefined) {
+      context.set("companyActor", actor)
+    }
     context.set("now", () => clock.now)
     context.set("wallTime", () => Date.now())
     context.set("uuid", () => crypto.randomUUID())
@@ -222,7 +226,9 @@ async function fixture(
     await next()
   })
   app.onError((error, context) => {
-    if (!(error instanceof CompanyHTTPException)) throw error
+    if (!(error instanceof CompanyHTTPException)) {
+      throw error
+    }
     return context.json({ code: error.code }, error.status)
   })
   const routes = app
@@ -273,7 +279,9 @@ async function fixture(
       types: ["responsibility-assignment"],
       effectiveOn: CalendarDateValue.restore(date),
     })
-    if (!snapshot.ok) throw snapshot.cause
+    if (!snapshot.ok) {
+      throw snapshot.cause
+    }
     return snapshot.resources.filter(
       (resource) => resource.readText("holderId") === base.creator.employeeId,
     )
@@ -343,7 +351,9 @@ test("移行の確認対象に既存公開責務の全版と来歴を含め、�
   expect(await f.define([existing], "existing:initial")).toMatchObject({ kind: "applied" })
   const adapter = new ResponsibilityResourceAdoptionSnapshotAdapter(createContext(f.database))
   const before = await adapter.find(f.creator.employeeId)
-  if (before === null || before instanceof Error) throw new Error("snapshot missing")
+  if (before === null || before instanceof Error) {
+    throw new Error("snapshot missing")
+  }
   expect(before.value.publicResponsibilities).toMatchObject([
     {
       resourceId: existing.id,
@@ -356,7 +366,9 @@ test("移行の確認対象に既存公開責務の全版と来歴を含め、�
     await f.define([{ ...existing, revision: 2, state: "void" }], "existing:cancel"),
   ).toMatchObject({ kind: "applied" })
   const after = await adapter.find(f.creator.employeeId)
-  if (after === null || after instanceof Error) throw new Error("snapshot missing")
+  if (after === null || after instanceof Error) {
+    throw new Error("snapshot missing")
+  }
   expect(
     after.value.publicResponsibilities.map((entry) => ({
       revision: entry.revision,
@@ -566,7 +578,9 @@ test("新しい接続制約を適用しても旧制約で保存した移行証�
   const next = readdirSync(COMPANY_TEST_MIGRATIONS_DIR).find((file) =>
     file.endsWith("_connect_existing_company_responsibilities.sql"),
   )
-  if (previous === undefined || next === undefined) throw new Error("migration missing")
+  if (previous === undefined || next === undefined) {
+    throw new Error("migration missing")
+  }
   const previousSql = readFileSync(join(COMPANY_TEST_MIGRATIONS_DIR, previous), "utf8")
   const start = previousSql.indexOf(
     "DROP TRIGGER IF EXISTS company_responsibility_adoption_insert_guard;",
@@ -633,13 +647,17 @@ describe("確認済みの既存責務を公開履歴へ接続する", () => {
       resolution: { candidates: [{ employeeId: f.creator.employeeId }] },
     })
     const manager = (await f.publicOn("2030-02-01"))[0]
-    if (manager === undefined) throw new Error("manager missing")
+    if (manager === undefined) {
+      throw new Error("manager missing")
+    }
     const change = ResourceRevisionValue.create({
       ...resourceProps(manager),
       revision: 2,
       effectiveTo: CalendarDateValue.restore("2030-03-15"),
     })
-    if (change instanceof Error) throw change
+    if (change instanceof Error) {
+      throw change
+    }
     expect(await f.define([change], "responsibility:public-after-adoption")).toMatchObject({
       kind: "applied",
     })
@@ -656,7 +674,9 @@ describe("確認済みの既存責務を公開履歴へ接続する", () => {
       },
       "responsibility:retire-after-adoption",
     )
-    if (retired instanceof Error) throw retired
+    if (retired instanceof Error) {
+      throw retired
+    }
     expect(await f.publicOn("2030-06-16")).toEqual([])
     expect(
       await f.personnel(
@@ -680,7 +700,9 @@ describe("確認済みの既存責務を公開履歴へ接続する", () => {
     const receipt = await f.database
       .prepare("SELECT source_json, mappings_json FROM company_responsibility_resource_adoptions")
       .first<{ source_json: string; mappings_json: string }>()
-    if (receipt === null) throw new Error("receipt missing")
+    if (receipt === null) {
+      throw new Error("receipt missing")
+    }
     expect(JSON.parse(receipt.source_json).periods).toEqual(f.first.snapshot.periods)
     expect(JSON.parse(receipt.mappings_json)).toEqual(f.body.mappings)
   })
@@ -831,13 +853,27 @@ test.each([
   const f = await fixture()
   const mappings = f.body.mappings.map((mapping) => ({ ...mapping }))
   const first = mappings[0]
-  if (first === undefined) throw new Error("mapping missing")
-  if (kind === "missing-period") mappings.pop()
-  if (kind === "duplicate-period") mappings[1] = { ...first }
-  if (kind === "unknown-period") first.periodId = fixtureIds.unknownPeriod
-  if (kind === "wrong-code") first.responsibilityId = "responsibility:people"
-  if (kind === "wrong-scope") first.authorityScopeId = "scope:root"
-  if (kind === "unknown-definition") first.responsibilityId = "responsibility:missing"
+  if (first === undefined) {
+    throw new Error("mapping missing")
+  }
+  if (kind === "missing-period") {
+    mappings.pop()
+  }
+  if (kind === "duplicate-period") {
+    mappings[1] = { ...first }
+  }
+  if (kind === "unknown-period") {
+    first.periodId = fixtureIds.unknownPeriod
+  }
+  if (kind === "wrong-code") {
+    first.responsibilityId = "responsibility:people"
+  }
+  if (kind === "wrong-scope") {
+    first.authorityScopeId = "scope:root"
+  }
+  if (kind === "unknown-definition") {
+    first.responsibilityId = "responsibility:missing"
+  }
   const before = await f.state()
   expect(Number((await f.adopt("responsibility:invalid", { ...f.body, mappings })).status)).toBe(
     422,
@@ -910,7 +946,9 @@ test("最新状態が取消でも過去の責務との重複を拒否し、隣�
   const f = await fixture()
   expect(Number((await f.adopt()).status)).toBe(201)
   const original = (await f.publicOn("2030-02-15"))[0]
-  if (original === undefined) throw new Error("responsibility missing")
+  if (original === undefined) {
+    throw new Error("responsibility missing")
+  }
   expect(
     await f.define(
       [
@@ -952,7 +990,9 @@ test("既存の期間重複があるmigrationは一意制約を置換する前�
   const migration = files.find((file) =>
     file.endsWith("_record_company_responsibility_resource_adoptions.sql"),
   )
-  if (migration === undefined) throw new Error("responsibility adoption migration missing")
+  if (migration === undefined) {
+    throw new Error("responsibility adoption migration missing")
+  }
   const database = await createLocalD1Database({
     schema: files
       .filter((file) => file < migration)
@@ -1052,7 +1092,9 @@ test("期間との接続を欠く保存はDBで拒否し、移行証跡を残さ
 test("接続先の定義が責務の全期間を覆わない場合は全体を拒否する", async () => {
   const f = await fixture()
   const scope = f.definitions.find((resource) => resource.id === "scope:team")
-  if (scope === undefined) throw new Error("scope missing")
+  if (scope === undefined) {
+    throw new Error("scope missing")
+  }
   expect(
     await f.define([
       { ...scope, revision: 2, effectiveTo: CalendarDateValue.restore("2030-04-01") },

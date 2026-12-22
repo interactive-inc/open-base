@@ -5,8 +5,12 @@ import type { HonoEnv } from "@/bindings"
 /** 配備の設定から、GDPRの72時間の通知の期限を示すかを読む。読めない値は設定の誤りとして止める。 */
 function parseIncidentGdprApplies(raw: string | undefined) {
   const value = raw?.trim() ?? ""
-  if (value === "" || value === "false") return false
-  if (value === "true") return true
+  if (value === "" || value === "false") {
+    return false
+  }
+  if (value === "true") {
+    return true
+  }
   throw new HTTPException(503, { message: "incident_gdpr_setting_invalid" })
 }
 

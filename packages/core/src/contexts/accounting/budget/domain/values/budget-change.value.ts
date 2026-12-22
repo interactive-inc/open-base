@@ -31,6 +31,7 @@ export class BudgetChangeValue {
 
   constructor(props: Props) {
     const fields = BudgetChangeValue.schema.parse(props)
+
     this.id = fields.id
     this.expected_revision = fields.expected_revision
     this.title = fields.title
@@ -38,7 +39,11 @@ export class BudgetChangeValue {
     this.scope = fields.scope
     this.lines = fields.lines
     this.change = fields.change
-    if (fields.reason !== undefined) this.reason = fields.reason
+
+    if (fields.reason !== undefined) {
+      this.reason = fields.reason
+    }
+
     Object.freeze(this)
   }
 
@@ -71,6 +76,7 @@ export class BudgetChangeValue {
   static isWellFormed(this: void, value: BudgetFields) {
     const months = new Set(budgetMonthRules.list(value.fiscal_year))
     const keys = value.lines.map((line) => `${line.account_id}:${line.month}`)
+
     return value.lines.every((line) => months.has(line.month)) && new Set(keys).size === keys.length
   }
 

@@ -25,7 +25,9 @@ function whistleblowingApprovalPayloadOf(
       : designation.status === "release_proposed"
         ? "release"
         : null
-  if (action === null) return null
+  if (action === null) {
+    return null
+  }
   return {
     whistleblowing_action: action,
     whistleblowing_designation_id: designation.id,

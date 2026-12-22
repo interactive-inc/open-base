@@ -51,7 +51,10 @@ export class SystemIdentityLoginAdapter {
            AND identity.activated_at IS NOT NULL AND identity.revoked_at IS NULL
          LIMIT 1`,
       ).first<Row>()
-      if (row === null) return null
+
+      if (row === null) {
+        return null
+      }
 
       const account = AccountEntity.create({
         id: row.account_id,
@@ -66,7 +69,11 @@ export class SystemIdentityLoginAdapter {
             ? new Date(row.account_updated_at)
             : row.account_updated_at,
       })
-      if (account instanceof Error) return account
+
+      if (account instanceof Error) {
+        return account
+      }
+
       const identity = IdentityBindingEntity.create({
         id: row.identity_id,
         accountId: row.account_id,
@@ -85,7 +92,10 @@ export class SystemIdentityLoginAdapter {
             ? new Date(row.identity_revoked_at)
             : row.identity_revoked_at,
       })
-      if (identity instanceof Error) return identity
+
+      if (identity instanceof Error) {
+        return identity
+      }
 
       return Object.freeze({ account, identity })
     } catch (caught) {

@@ -48,21 +48,27 @@ export class RecordInventoryStocktake {
     const loaded = await this.deps.inventoryStocktakeRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
     const filter = { location_id: props.location_id }
+
     const results = await Promise.all([
       this.deps.inventoryItemRepository.readVersions(props.lines.map((line) => line.item_id)),
       this.deps.inventoryLocationRepository.readVersions([props.location_id]),
       this.deps.inventoryStocktakeRepository.readAtLocations([props.location_id]),
       this.deps.inventoryEntryAdapter.readEntries(filter),
     ])
+
     const items = results[0]
     const locations = results[1]
     const stocktakes = results[2]
     const entries = results[3]
+
     const stocktake = InventoryStocktakeEntity.change(latest, omitKeys(props, ["key"]), {
       today: this.deps.today,
       items,
@@ -70,7 +76,11 @@ export class RecordInventoryStocktake {
       stocktakes,
       entries,
     })
-    if (stocktake instanceof ApplicationError) return stocktake
+
+    if (stocktake instanceof ApplicationError) {
+      return stocktake
+    }
+
     return this.deps.inventoryStocktakeRepository.save(stocktake, props.key, [
       this.deps.inventoryEntryAdapter.requireCount(filter, entries.length),
       ...(stocktake.adjustment

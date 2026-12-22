@@ -65,18 +65,29 @@ export default factory.createHandlers(
     const second = c.req.param("operation")
     const names = Object.keys(query)
     const print = (value: unknown) => c.text(JSON.stringify(value, null, 2))
-    if (showHelp || first === undefined) return c.text(help)
+    if (showHelp || first === undefined) {
+      return c.text(help)
+    }
     // `base objective list` は目標を、`base objective indicator list` などは指標と実績値を扱う。
     const nested = first === "indicator" || first === "measurement"
-    if (!nested && second !== undefined) throw new UsageError(help)
+    if (!nested && second !== undefined) {
+      throw new UsageError(help)
+    }
     const target = nested ? resources[first] : resources.objective
     const operation = nested ? second : first
     const filters: readonly string[] = target.filters
     if (operation === "delete") {
       // 見ていた版を渡し、その間に変わっていればAPIが断る。
       const { id, ...rest } = query
-      if (data || key || id === undefined || expected === undefined || Object.keys(rest).length > 0)
+      if (
+        data ||
+        key ||
+        id === undefined ||
+        expected === undefined ||
+        Object.keys(rest).length > 0
+      ) {
         throw new UsageError(help)
+      }
       return print(
         await api(`${target.path}/${encodeURIComponent(id)}`, {
           method: "DELETE",
@@ -84,10 +95,13 @@ export default factory.createHandlers(
         }),
       )
     }
-    if (expected !== undefined) throw new UsageError(help)
-    if (operation === "list" && !data && !key && names.every((name) => filters.includes(name)))
+    if (expected !== undefined) {
+      throw new UsageError(help)
+    }
+    if (operation === "list" && !data && !key && names.every((name) => filters.includes(name))) {
       return print(await api(target.path, { query }))
-    if (operation === "save" && data && key && names.length === 0)
+    }
+    if (operation === "save" && data && key && names.length === 0) {
       return print(
         await api(target.path, {
           method: "POST",
@@ -95,6 +109,7 @@ export default factory.createHandlers(
           idempotencyKey: key,
         }),
       )
+    }
     throw new UsageError(help)
   },
 )

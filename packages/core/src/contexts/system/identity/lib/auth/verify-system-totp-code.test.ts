@@ -26,7 +26,9 @@ describe("verifySystemTotpCode", () => {
     const step = systemTotpStepAt(now)
     const previous = await generateSystemTotpCode(RFC_SECRET, step - 1)
     const tooOld = await generateSystemTotpCode(RFC_SECRET, step - 2)
-    if (previous instanceof Error || tooOld instanceof Error) throw new Error("setup failed")
+    if (previous instanceof Error || tooOld instanceof Error) {
+      throw new Error("setup failed")
+    }
 
     expect(
       await verifySystemTotpCode({ secret: RFC_SECRET, code: previous, now, lastUsedStep: null }),
@@ -40,7 +42,9 @@ describe("verifySystemTotpCode", () => {
     const now = new Date(1_234_567_890_000)
     const step = systemTotpStepAt(now)
     const code = await generateSystemTotpCode(RFC_SECRET, step)
-    if (code instanceof Error) throw code
+    if (code instanceof Error) {
+      throw code
+    }
 
     expect(
       await verifySystemTotpCode({ secret: RFC_SECRET, code, now, lastUsedStep: step }),

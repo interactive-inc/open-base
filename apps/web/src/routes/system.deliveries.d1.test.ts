@@ -30,7 +30,9 @@ describe("System delivery HTTP", () => {
     await seedWorker(fixture)
     const stepUpToken = await seedSystemStepUpGrant(fixture, accountId, now)
     const accessToken = await issueAccessToken(fixture)
-    if (accessToken instanceof Error) throw accessToken
+    if (accessToken instanceof Error) {
+      throw accessToken
+    }
     const repository = new SystemDeliveryRepository(createContext(fixture.context.env.DB))
     const queued = SystemDeliveryEntity.create({
       id: "01900054-0000-7000-8000-000000000003",
@@ -51,7 +53,9 @@ describe("System delivery HTTP", () => {
       updatedAt: now,
       completedAt: null,
     })
-    if (queued instanceof Error) throw queued
+    if (queued instanceof Error) {
+      throw queued
+    }
     expect(await repository.create(queued, accountId, null, [])).toMatchObject({
       status: "created",
     })
@@ -91,7 +95,9 @@ describe("System delivery HTTP", () => {
       ).status,
     ).toBe(403)
     const leased = queued.claim(accountId, "b".repeat(64), now, 30_000)
-    if (leased instanceof Error) throw leased
+    if (leased instanceof Error) {
+      throw leased
+    }
     expect(await repository.update(queued, leased, [])).toBe("updated")
     for (const action of ["succeed", "heartbeat", "fail", "recover"]) {
       const body =
@@ -113,10 +119,14 @@ describe("System delivery HTTP", () => {
     }
     expect(await repository.find("job", queued.id)).toMatchObject({ status: "leased", attempt: 1 })
     const failed = leased.fail(accountId, "b".repeat(64), "handler.failed", now, now)
-    if (failed instanceof Error) throw failed
+    if (failed instanceof Error) {
+      throw failed
+    }
     expect(await repository.update(leased, failed, [])).toBe("updated")
     const letters = await repository.findDeadLetters()
-    if (letters instanceof Error || letters[0] === undefined) throw new Error("missing dead letter")
+    if (letters instanceof Error || letters[0] === undefined) {
+      throw new Error("missing dead letter")
+    }
     expect(
       (
         await request(`/system/dead-letters/${letters[0].id}/requeue`, "POST", {
@@ -134,7 +144,9 @@ describe("System delivery HTTP", () => {
     await seedWorker(fixture)
     const stepUpToken = await seedSystemStepUpGrant(fixture, accountId, now)
     const accessToken = await issueAccessToken(fixture)
-    if (accessToken instanceof Error) return
+    if (accessToken instanceof Error) {
+      return
+    }
     const app = systemFactory
       .createApp()
       .use("*", systemDatabaseMiddleware)
@@ -184,7 +196,9 @@ describe("System delivery HTTP", () => {
     })
     expect(replayed.status).toBe(200)
     const replayBody = await replayed.json()
-    if (!("delivery" in replayBody)) throw new Error("missing replay delivery")
+    if (!("delivery" in replayBody)) {
+      throw new Error("missing replay delivery")
+    }
     expect(replayBody.delivery.id).toBe("01900054-0000-7000-8000-000000000001")
 
     const claimed = await client.system.deliveries[":deliveryId"].$patch({
@@ -195,7 +209,9 @@ describe("System delivery HTTP", () => {
     const claimedBody = await claimed.json()
     expect("lease_token" in claimedBody).toBe(true)
     const leaseToken = "lease_token" in claimedBody ? claimedBody.lease_token : undefined
-    if (leaseToken === undefined) return
+    if (leaseToken === undefined) {
+      return
+    }
     const failed = await client.system.deliveries[":deliveryId"].$patch({
       param: { deliveryId: replayBody.delivery.id },
       json: {
@@ -237,7 +253,9 @@ describe("System delivery HTTP", () => {
     })
     const deadLetterBody = await (await client.system["dead-letters"].$get()).json()
     const deadLetterId = deadLetterBody.dead_letters[0]?.id
-    if (deadLetterId === undefined) return
+    if (deadLetterId === undefined) {
+      return
+    }
     const requeued = await client.system["dead-letters"][":deadLetterId"].requeue.$post({
       header: { "x-system-step-up": stepUpToken },
       param: { deadLetterId },
@@ -359,7 +377,9 @@ describe("System delivery HTTP", () => {
         lastErrorCode: null,
         completedAt: null,
       })
-      if (managed instanceof Error) throw managed
+      if (managed instanceof Error) {
+        throw managed
+      }
       const repository = new SystemDeliveryRepository(createContext(fixture.database))
       expect(
         await repository.create(
@@ -448,11 +468,15 @@ describe("System delivery HTTP", () => {
           differentDigest ? [201, 409] : [200, 201],
         )
         const accepted = responses.find((response) => response.status === 201)
-        if (accepted === undefined) throw new Error("missing accepted response")
+        if (accepted === undefined) {
+          throw new Error("missing accepted response")
+        }
         savedId = (await inboxJson(accepted)).id
         if (!differentDigest) {
           const replay = responses.find((response) => response.status === 200)
-          if (replay === undefined) throw new Error("missing replay response")
+          if (replay === undefined) {
+            throw new Error("missing replay response")
+          }
           expect(await inboxJson(replay)).toEqual({ id: savedId, kind: "inbox", replayed: true })
         }
       } finally {
@@ -474,7 +498,9 @@ describe("System delivery HTTP", () => {
         .prepare("SELECT payload_digest FROM system_inbox_messages WHERE id = ?1")
         .bind(savedId)
         .first<{ payload_digest: string }>()
-      if (saved === null) throw new Error("missing inbox")
+      if (saved === null) {
+        throw new Error("missing inbox")
+      }
       const replay = await fixture.request("/system/deliveries", "POST", {
         ...body,
         id: crypto.randomUUID(),
@@ -599,7 +625,9 @@ async function seedWorker(fixture: SystemSessionTestContext): Promise<void> {
 async function issueAccessToken(fixture: SystemSessionTestContext): Promise<string | Error> {
   const rawSecret = "1".repeat(64)
   const hash = await new SystemPrincipalSecretService().hashRawSecret(rawSecret)
-  if (hash instanceof Error) throw hash
+  if (hash instanceof Error) {
+    throw hash
+  }
   await fixture.database
     .prepare(`INSERT INTO system_machine_credentials
     (id, principal_id, name, secret_hash, status, created_at, updated_at)
@@ -628,7 +656,9 @@ async function createHttpFixture() {
   await seedWorker(fixture)
   const stepUpToken = await seedSystemStepUpGrant(fixture, accountId, now)
   const accessToken = await issueAccessToken(fixture)
-  if (accessToken instanceof Error) throw accessToken
+  if (accessToken instanceof Error) {
+    throw accessToken
+  }
   let currentNow = now
   const app = systemFactory
     .createApp()
@@ -697,7 +727,9 @@ function synchronizeCreationBatches(database: D1Database): () => void {
   const synchronized = vi.spyOn(database, "batch").mockImplementation(async (statements) => {
     // 両要求がINSERT直前へ到達するまで待ち、事前SELECTが両方とも空を返す順序を固定する。
     arrivals += 1
-    if (arrivals === 2) release()
+    if (arrivals === 2) {
+      release()
+    }
     await barrier
     return batch(statements)
   })

@@ -123,23 +123,35 @@ export class RecordApplication {
     const replay = loaded.replay
     const latest = loaded.latest
     const recordedAt = loaded.recordedAt
-    if (replay)
+
+    if (replay) {
       return sameJson(ApplicationEntity.commandOf(replay.snapshot), omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
-    if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision)
+    }
+
+    if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision) {
       return new ConflictError("recruitment_application_revision_conflict")
+    }
+
     const posting = await this.deps.postingsRepository.read(
       props.posting_id,
       props.posting_revision,
     )
-    if (!posting) return new NotFoundError("recruitment_posting_not_found")
-    if (!posting.latest.snapshot.selectors.includes(this.deps.employeeId))
+
+    if (!posting) {
+      return new NotFoundError("recruitment_posting_not_found")
+    }
+
+    if (!posting.latest.snapshot.selectors.includes(this.deps.employeeId)) {
       return new ForbiddenError("recruitment_selector_required")
+    }
+
     const authorization =
       props.change.type === "offered" && latest?.proposed_by && recordedAt
         ? await this.deps.authorize(props.change.application_number, latest.proposed_by, recordedAt)
         : null
+
     const application = ApplicationEntity.change(latest, omitKeys(props, ["key"]), {
       accountId: this.deps.accountId,
       employeeId: this.deps.employeeId,
@@ -147,14 +159,21 @@ export class RecordApplication {
       shown: posting.shown,
       approval: authorization?.approval ?? null,
     })
-    if (application instanceof ApplicationError) return application
+
+    if (application instanceof ApplicationError) {
+      return application
+    }
+
     const handover = application.handover
+
     if (
       props.change.type === "handed_over" &&
       handover &&
       !(await this.deps.employeeExists(handover.employee_id))
-    )
+    ) {
       return new ConflictError("recruitment_handover_employee_not_found")
+    }
+
     return this.deps.applicationsRepository.save(application, props.key, [
       ...(authorization ? [authorization.guard] : []),
       this.deps.postingsRepository.requireLatest(props.posting_id, posting.latest.revision),

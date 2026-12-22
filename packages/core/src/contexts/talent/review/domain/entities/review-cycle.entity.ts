@@ -58,11 +58,19 @@ export class ReviewCycleEntity {
   }
   static create(input: unknown): ReviewCycleEntity | UnprocessableError {
     const parsed = cycleSchema.safeParse(input)
-    if (!parsed.success || parsed.data.starts_on > parsed.data.ends_on)
+
+    if (!parsed.success || parsed.data.starts_on > parsed.data.ends_on) {
       return new UnprocessableError("invalid_review_period")
+    }
+
     const policy = ReviewEvaluationPolicyValue.create(parsed.data.evaluation_policy)
-    if (policy instanceof ApplicationError) return policy
+
+    if (policy instanceof ApplicationError) {
+      return policy
+    }
+
     parsed.data.evaluation_policy = policy.terms()
+
     return new ReviewCycleEntity({
       id: parsed.data.id,
       name: parsed.data.name,

@@ -83,8 +83,9 @@ test("HTTPとMCPはAccessを必須とし、専用宛先・通常宛先・失効�
     "/connector/",
     "/connector/other",
     "/sign-in",
-  ])
+  ]) {
     expect((await call(path, undefined, "tools/list", {}, locked)).status).toBe(401)
+  }
   expect((await call("/connector")).headers.get("www-authenticate")).toContain(issuer + "/resource")
   expect((await call("/mcp")).status).toBe(401)
   expect((await call("/connector", normal)).status).toBe(401)
@@ -141,7 +142,9 @@ test("デバイス承認を経たCLIセッションをAPIとMCPで照合し、�
     { hash: (value) => hashPassword(value, pepper) },
     { email, password, now: new Date() },
   )
-  if (account instanceof Error || account.kind !== "created") throw Error("bootstrap failed")
+  if (account instanceof Error || account.kind !== "created") {
+    throw Error("bootstrap failed")
+  }
   const env: Environment = {
     DB,
     API_ORIGIN: origin,

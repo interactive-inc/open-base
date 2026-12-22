@@ -71,7 +71,9 @@ test("見積と受注のどれかの版の明細が指す商品・サービス�
   const line = (id: string) => ({ offering_id: id, offering_revision: 1, offering_name: "Example" })
   const quoted = productOf()
   const ordered = productOf()
-  for (const product of [quoted, ordered]) expect((await call(offerings, product)).status).toBe(200)
+  for (const product of [quoted, ordered]) {
+    expect((await call(offerings, product)).status).toBe(200)
+  }
   await refer("quotation_catalog_revisions", {
     id: crypto.randomUUID(),
     lines: [line(crypto.randomUUID()), line(quoted.id)],

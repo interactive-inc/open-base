@@ -26,7 +26,9 @@ describe("SystemIdentityTokenVerifier", () => {
       now,
     })
 
-    if ("reason" in claims) throw new Error("expected valid claims")
+    if ("reason" in claims) {
+      throw new Error("expected valid claims")
+    }
     expect(String(claims.sub)).toBe("ext-1")
     expect(claims.email).toBe("you+ext@example.com")
     expect(claims.email_verified).toBe(true)

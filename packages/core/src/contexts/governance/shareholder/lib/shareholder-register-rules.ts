@@ -59,7 +59,9 @@ function versionOn<T extends Readonly<{ effective_on: string }>>(
       startsOn: entry[1].effective_on,
       endsOn: versions[entry[0] + 1]?.effective_on ?? null,
     }
-    if (new HalfOpenPeriod(period).containsDate(date)) return entry[1]
+    if (new HalfOpenPeriod(period).containsDate(date)) {
+      return entry[1]
+    }
   }
   return null
 }
@@ -87,7 +89,9 @@ function applyMovement(
 ) {
   const holdingOf = (key: string) => {
     const current = holdings.get(key)
-    if (current) return current
+    if (current) {
+      return current
+    }
     const created: MutableHolding = { shares: 0, acquired_on: null, certificates: new Set() }
     holdings.set(key, created)
     return created
@@ -98,11 +102,19 @@ function applyMovement(
     const before = holding.shares
     holding.shares += line.shares
     if (line.shares > 0) {
-      if (before <= 0) holding.acquired_on = line.acquired_on
-      for (const number of line.certificate_numbers) holding.certificates.add(number)
+      if (before <= 0) {
+        holding.acquired_on = line.acquired_on
+      }
+      for (const number of line.certificate_numbers) {
+        holding.certificates.add(number)
+      }
     } else {
-      for (const number of line.certificate_numbers) holding.certificates.delete(number)
-      if (holding.shares <= 0) holding.acquired_on = null
+      for (const number of line.certificate_numbers) {
+        holding.certificates.delete(number)
+      }
+      if (holding.shares <= 0) {
+        holding.acquired_on = null
+      }
     }
   }
 }
@@ -114,7 +126,9 @@ function holdingsOn(
 ): Map<string, MutableHolding> {
   const holdings = new Map<string, MutableHolding>()
   for (const movement of orderMovements(movements)) {
-    if (date !== null && movement.effective_on > date) break
+    if (date !== null && movement.effective_on > date) {
+      break
+    }
     applyMovement(holdings, movement)
   }
   return holdings
@@ -158,8 +172,12 @@ function groupVersions<T extends Readonly<{ id: string; revision: number }>>(
   rows: readonly T[],
 ): Map<string, T[]> {
   const grouped = new Map<string, T[]>()
-  for (const row of rows) grouped.set(row.id, [...(grouped.get(row.id) ?? []), row])
-  for (const versions of grouped.values()) versions.sort((a, b) => a.revision - b.revision)
+  for (const row of rows) {
+    grouped.set(row.id, [...(grouped.get(row.id) ?? []), row])
+  }
+  for (const versions of grouped.values()) {
+    versions.sort((a, b) => a.revision - b.revision)
+  }
   return grouped
 }
 
@@ -180,7 +198,9 @@ function composeShareholderRegister(
   const classes: RegisterClass[] = []
   for (const entry of input.classes) {
     const version = versionOn(entry[1], input.asOf)
-    if (!version) continue
+    if (!version) {
+      continue
+    }
     const heldShares = held.get(entry[0]) ?? 0
     classes.push({
       id: entry[0],
@@ -192,16 +212,19 @@ function composeShareholderRegister(
     })
   }
   const byShareholder = new Map<string, ShareholderHolding[]>()
-  for (const holding of listHoldings(holdings))
+  for (const holding of listHoldings(holdings)) {
     byShareholder.set(holding.shareholder_id, [
       ...(byShareholder.get(holding.shareholder_id) ?? []),
       holding,
     ])
+  }
   const entries: RegisterEntry[] = []
   for (const entry of byShareholder) {
     const versions = input.shareholders.get(entry[0]) ?? []
     const shareholder = versionOn(versions, input.asOf) ?? versions[0]
-    if (shareholder) entries.push({ shareholder, holdings: entry[1] })
+    if (shareholder) {
+      entries.push({ shareholder, holdings: entry[1] })
+    }
   }
   return {
     as_of: input.asOf,

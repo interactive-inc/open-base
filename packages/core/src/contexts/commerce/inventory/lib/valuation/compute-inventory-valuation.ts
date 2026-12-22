@@ -55,30 +55,51 @@ export class InventoryValuationCalculator {
     asOf: string,
   ): InventoryValuation | ConflictError {
     const rule = InventoryValuationRules.inventoryValuationRuleOn(asOf)
-    if (!rule?.methods.includes("moving_average"))
+
+    if (!rule?.methods.includes("moving_average")) {
       return new ConflictError("inventory_valuation_rule_unavailable")
+    }
+
     let quantity = 0
     let amount = 0n
+
     for (const entry of InventoryValuationCalculator.orderEntries(entries)) {
-      if (entry.effective_on > asOf || entry.kind === "transfer") continue
+      if (entry.effective_on > asOf || entry.kind === "transfer") {
+        continue
+      }
+
       if (entry.kind === "receipt") {
-        if (entry.unit_cost_yen === null)
+        if (entry.unit_cost_yen === null) {
           return new ConflictError("inventory_valuation_cost_missing")
-        if (quantity < 0) return new ConflictError("inventory_valuation_negative")
+        }
+
+        if (quantity < 0) {
+          return new ConflictError("inventory_valuation_negative")
+        }
+
         amount += BigInt(entry.unit_cost_yen) * BigInt(entry.quantity)
         quantity += entry.quantity
       } else if (entry.quantity > 0) {
-        if (quantity <= 0) return new ConflictError("inventory_valuation_cost_missing")
+        if (quantity <= 0) {
+          return new ConflictError("inventory_valuation_cost_missing")
+        }
+
         amount += InventoryValuationCalculator.share(amount, entry.quantity, quantity)
         quantity += entry.quantity
       } else {
         const out = -entry.quantity
-        if (out > quantity) return new ConflictError("inventory_valuation_negative")
+
+        if (out > quantity) {
+          return new ConflictError("inventory_valuation_negative")
+        }
+
         amount =
           out === quantity ? 0n : amount - InventoryValuationCalculator.share(amount, out, quantity)
+
         quantity -= out
       }
     }
+
     return {
       method: "moving_average",
       rule_version: rule.id,
@@ -102,31 +123,57 @@ export class InventoryValuationCalculator {
     period: Readonly<{ starts_on: string; ends_on: string; opening_amount_yen: number | null }>,
   ): InventoryValuation | ConflictError {
     const rule = InventoryValuationRules.inventoryValuationRuleOn(period.ends_on)
-    if (!rule?.methods.includes("total_average"))
+
+    if (!rule?.methods.includes("total_average")) {
       return new ConflictError("inventory_valuation_rule_unavailable")
+    }
+
     let opening = 0
     let closing = 0
     let acquired = 0
     let cost = 0n
+
     for (const entry of entries) {
-      if (entry.kind === "transfer" || entry.effective_on > period.ends_on) continue
-      closing += entry.quantity
-      if (entry.effective_on < period.starts_on) {
-        opening += entry.quantity
+      if (entry.kind === "transfer" || entry.effective_on > period.ends_on) {
         continue
       }
-      if (entry.kind !== "receipt") continue
-      if (entry.unit_cost_yen === null) return new ConflictError("inventory_valuation_cost_missing")
+
+      closing += entry.quantity
+
+      if (entry.effective_on < period.starts_on) {
+        opening += entry.quantity
+
+        continue
+      }
+
+      if (entry.kind !== "receipt") {
+        continue
+      }
+
+      if (entry.unit_cost_yen === null) {
+        return new ConflictError("inventory_valuation_cost_missing")
+      }
+
       acquired += entry.quantity
       cost += BigInt(entry.unit_cost_yen) * BigInt(entry.quantity)
     }
-    if (opening < 0 || closing < 0) return new ConflictError("inventory_valuation_negative")
-    if (opening > 0 && period.opening_amount_yen === null)
+
+    if (opening < 0 || closing < 0) {
+      return new ConflictError("inventory_valuation_negative")
+    }
+
+    if (opening > 0 && period.opening_amount_yen === null) {
       return new ConflictError("inventory_valuation_opening_required")
+    }
+
     const total = opening + acquired
     const amount = BigInt(opening > 0 ? (period.opening_amount_yen ?? 0) : 0) + cost
+
     if (total === 0) {
-      if (closing !== 0) return new ConflictError("inventory_valuation_cost_missing")
+      if (closing !== 0) {
+        return new ConflictError("inventory_valuation_cost_missing")
+      }
+
       return {
         method: "total_average",
         rule_version: rule.id,
@@ -136,6 +183,7 @@ export class InventoryValuationCalculator {
         unit_cost: null,
       }
     }
+
     return {
       method: "total_average",
       rule_version: rule.id,

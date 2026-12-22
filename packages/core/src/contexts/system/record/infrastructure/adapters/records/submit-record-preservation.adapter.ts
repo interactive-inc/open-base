@@ -76,107 +76,183 @@ export class SubmitRecordPreservationAdapter {
   ): Promise<Reply | RecordPreservationSubmissionError> {
     const authentication = input.authentication
     const sourceScope = options.source
+
     if (
       !z
         .string()
         .regex(/^\S{1,255}$/)
         .safeParse(sourceScope.sourceNamespace).success
-    )
+    ) {
       return new RecordPreservationSubmissionError("unavailable")
-    if (!recordPreservationRequestSchema.safeParse(input.conditions).success)
+    }
+
+    if (!recordPreservationRequestSchema.safeParse(input.conditions).success) {
       return new RecordPreservationSubmissionError("invalid")
+    }
+
     const recordAuthorization = new PreservedRecordAuthorizationAdapter(this.c)
+
     const proof = await recordAuthorization.authorize({
       action: "preserve",
       authentication: authentication,
       at: options.var.now(),
     })
-    if (proof instanceof Error)
+
+    if (proof instanceof Error) {
       return new RecordPreservationSubmissionError("unavailable", { cause: proof })
-    if (proof === null) return new RecordPreservationSubmissionError("forbidden")
-    const actor = await sourceScope.authorize()
-    if (actor instanceof Error || actor.assertions.length === 0)
+    }
+
+    if (proof === null) {
       return new RecordPreservationSubmissionError("forbidden")
+    }
+
+    const actor = await sourceScope.authorize()
+
+    if (actor instanceof Error || actor.assertions.length === 0) {
+      return new RecordPreservationSubmissionError("forbidden")
+    }
+
     const query = new OpenSystemProposals(this.c).withVisibility({
       visibleCompletionOperationKeys: ["system.record.preserve"],
     })
+
     const resolveVersion = async () => {
       if (input.revision.mode === "create") {
-        if (!z.uuid().safeParse(input.revision.idempotencyKey).success)
+        if (!z.uuid().safeParse(input.revision.idempotencyKey).success) {
           return new RecordPreservationSubmissionError("invalid")
+        }
+
         const identity = CanonicalSystemJsonValue.create({
           operation: `${sourceScope.ownerContext}.record-preservation.request`,
           accountId: authentication.accountId,
           key: input.revision.idempotencyKey,
         })
-        if (identity instanceof Error) return new RecordPreservationSubmissionError("invalid")
+
+        if (identity instanceof Error) {
+          return new RecordPreservationSubmissionError("invalid")
+        }
+
         const digest = await ProposalDigestValue.create(identity)
-        if (digest instanceof Error) return new RecordPreservationSubmissionError("invalid")
+
+        if (digest instanceof Error) {
+          return new RecordPreservationSubmissionError("invalid")
+        }
+
         return {
           seriesId: createProposalSeriesIdFromDigest(digest.toString()),
           version: 1,
           supersedesProposalId: null,
         }
       }
+
       const previous = await query.findByNumber(
         input.revision.number,
         input.revision.previousVersion,
       )
-      if (previous instanceof Error) return new RecordPreservationSubmissionError("unavailable")
-      if (previous === null) return new RecordPreservationSubmissionError("not_found")
-      if (previous.createdByAccountId !== authentication.accountId)
+
+      if (previous instanceof Error) {
+        return new RecordPreservationSubmissionError("unavailable")
+      }
+
+      if (previous === null) {
+        return new RecordPreservationSubmissionError("not_found")
+      }
+
+      if (previous.createdByAccountId !== authentication.accountId) {
         return new RecordPreservationSubmissionError("forbidden")
+      }
+
       if (
         previous.digest !== input.revision.previousDigest ||
         !["returned", "rejected", "cancelled"].includes(previous.status)
-      )
+      ) {
         return new RecordPreservationSubmissionError("conflict")
+      }
+
       const oldIntent = recordPreservationIntentSchema.safeParse(JSON.parse(previous.bodyJson))
-      if (!oldIntent.success) return new RecordPreservationSubmissionError("unavailable")
+
+      if (!oldIntent.success) {
+        return new RecordPreservationSubmissionError("unavailable")
+      }
+
       const source = PreservedRecordSourceValue.create(oldIntent.data.source)
-      if (source instanceof Error) return new RecordPreservationSubmissionError("unavailable")
-      if (!this.matchesScope(options, source) || !Number.isSafeInteger(previous.version + 1))
+
+      if (source instanceof Error) {
+        return new RecordPreservationSubmissionError("unavailable")
+      }
+
+      if (!this.matchesScope(options, source) || !Number.isSafeInteger(previous.version + 1)) {
         return new RecordPreservationSubmissionError("conflict")
+      }
+
       return {
         seriesId: previous.seriesId,
         version: previous.version + 1,
         supersedesProposalId: previous.proposalId,
       }
     }
+
     const revision = await resolveVersion()
-    if (revision instanceof Error) return revision
+
+    if (revision instanceof Error) {
+      return revision
+    }
+
     const replay = async () => {
       const existing = await query.findBySeriesVersion({
         seriesId: revision.seriesId,
         version: revision.version,
         creatorAccountId: authentication.accountId,
       })
-      if (existing instanceof Error) return new RecordPreservationSubmissionError("unavailable")
-      if (existing === null) return null
+
+      if (existing instanceof Error) {
+        return new RecordPreservationSubmissionError("unavailable")
+      }
+
+      if (existing === null) {
+        return null
+      }
+
       const stored = await RecordPreservationProposalValue.restore(JSON.parse(existing.bodyJson))
       const body = recordPreservationIntentSchema.safeParse(JSON.parse(existing.bodyJson))
-      if (stored instanceof Error || !body.success)
+
+      if (stored instanceof Error || !body.success) {
         return new RecordPreservationSubmissionError("unavailable")
+      }
+
       const source = PreservedRecordSourceValue.create(body.data.source)
-      if (source instanceof Error) return new RecordPreservationSubmissionError("unavailable")
+
+      if (source instanceof Error) {
+        return new RecordPreservationSubmissionError("unavailable")
+      }
+
       if (
         existing.supersedesProposalId !== revision.supersedesProposalId ||
         existing.procedureKey !== input.procedureKey ||
         !stored.matchesRequest(input.conditions) ||
         body.data.actorAccountId !== authentication.accountId ||
         !this.matchesScope(options, source)
-      )
+      ) {
         return new RecordPreservationSubmissionError("conflict")
+      }
+
       const guards = proof.assertions(options.var.now())
-      if (guards instanceof Error) return new RecordPreservationSubmissionError("forbidden")
+
+      if (guards instanceof Error) {
+        return new RecordPreservationSubmissionError("forbidden")
+      }
+
       const assertions = [...guards, ...actor.assertions]
       const verified = await this.c.env.DB.batch(assertions).catch(() => null)
+
       if (
         verified === null ||
         verified.length !== assertions.length ||
         verified.some((result) => !result.success)
-      )
+      ) {
         return new RecordPreservationSubmissionError("forbidden")
+      }
+
       return {
         number: existing.number,
         case_id: existing.caseId,
@@ -184,17 +260,28 @@ export class SubmitRecordPreservationAdapter {
         status: existing.status,
       }
     }
+
     const existing = await replay()
-    if (existing instanceof Error) return existing
-    if (existing !== null) return { httpStatus: 200, body: existing }
+
+    if (existing instanceof Error) {
+      return existing
+    }
+
+    if (existing !== null) {
+      return { httpStatus: 200, body: existing }
+    }
+
     const captured = await sourceScope.capture()
+
     if (
       captured instanceof Error ||
       captured.assertions.length === 0 ||
       captured.actorAccountId !== authentication.accountId ||
       !this.matchesScope(options, captured.source)
-    )
+    ) {
       return new RecordPreservationSubmissionError("forbidden")
+    }
+
     const stored = await new StorePreservedRecordContent(this.c, {
       attachments: new OpenStoreEncryptedAttachment(this.c).forStorage(options),
     }).execute({
@@ -203,8 +290,13 @@ export class SubmitRecordPreservationAdapter {
       ownerAccountId: authentication.accountId,
       now: options.var.now(),
     })
-    if (stored instanceof Error) return new RecordPreservationSubmissionError("unavailable")
+
+    if (stored instanceof Error) {
+      return new RecordPreservationSubmissionError("unavailable")
+    }
+
     const recordId = this.c.var.uuid()
+
     const proposal = await RecordPreservationProposalValue.fromRequest({
       request: input.conditions,
       recordId,
@@ -216,34 +308,54 @@ export class SubmitRecordPreservationAdapter {
       preservationId: this.c.var.uuid(),
       disclosurePolicyId: this.c.var.uuid(),
     })
-    if (proposal instanceof Error) return new RecordPreservationSubmissionError("invalid")
+
+    if (proposal instanceof Error) {
+      return new RecordPreservationSubmissionError("invalid")
+    }
+
     const at = options.var.now()
+
     const task = await options.prepareTask({
       procedureKey: input.procedureKey,
       proposal,
       applicantAccountId: authentication.accountId,
       at,
     })
+
     if (
       task instanceof Error ||
       task.resolved.guards.length === 0 ||
       task.definition.key !== input.procedureKey
-    )
+    ) {
       return new RecordPreservationSubmissionError("forbidden")
+    }
+
     const finalization = proposal.toFinalization({
       uuid: this.c.var.uuid,
       actorAccountId: authentication.accountId,
       at,
     })
-    if (finalization instanceof Error) return new RecordPreservationSubmissionError("invalid")
+
+    if (finalization instanceof Error) {
+      return new RecordPreservationSubmissionError("invalid")
+    }
+
     const verified = await new VerifyPreservedRecordContentAdapter(this.c).execute({
       options,
       record: finalization.record,
       expectedStatus: "pending",
     })
-    if (verified instanceof Error) return new RecordPreservationSubmissionError("unavailable")
+
+    if (verified instanceof Error) {
+      return new RecordPreservationSubmissionError("unavailable")
+    }
+
     const guards = proof.assertions(options.var.now())
-    if (guards instanceof Error) return new RecordPreservationSubmissionError("forbidden")
+
+    if (guards instanceof Error) {
+      return new RecordPreservationSubmissionError("forbidden")
+    }
+
     const started = await new OpenProcedureStart(this.c, {
       writer: new OpenSystemWorkflow(this.c).withGuards({
         startGuards: [
@@ -265,12 +377,21 @@ export class SubmitRecordPreservationAdapter {
       firstTask: task.resolved.task,
       subject: { context: "system", kind: "record-preservation", id: recordId, version: "1" },
     })
+
     if (started instanceof Error) {
       const concurrent = await replay()
-      if (concurrent instanceof Error) return concurrent
-      if (concurrent !== null) return { httpStatus: 200, body: concurrent }
+
+      if (concurrent instanceof Error) {
+        return concurrent
+      }
+
+      if (concurrent !== null) {
+        return { httpStatus: 200, body: concurrent }
+      }
+
       return new RecordPreservationSubmissionError("conflict")
     }
+
     return {
       httpStatus: 201,
       body: {

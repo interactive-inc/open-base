@@ -13,7 +13,10 @@ export class AuthorizeIdentityAttachment {
     actorAccountId: AccountId
     now: Date
   }): Promise<boolean | Error> {
-    if (!Number.isSafeInteger(input.now.getTime())) return false
+    if (!Number.isSafeInteger(input.now.getTime())) {
+      return false
+    }
+
     try {
       return await new AuthorizeCredentialIssuance(this.c).canIssue({
         ...input,

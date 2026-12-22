@@ -21,11 +21,12 @@ type ApprovalRequest = Parameters<VerifyApprovedSubmission["execute"]>[0] & {
 export async function verifyApproval(c: Context<HonoEnv>, input: ApprovalRequest) {
   const verifier = new VerifyRequestApproval(c)
   const result = await verifier.execute(input)
-  if (result instanceof UnavailableError)
+  if (result instanceof UnavailableError) {
     throw toHttpException(
       new UnavailableError(`${input.subject}_approval_unavailable`, undefined, { cause: result }),
     )
-  if (result instanceof ApplicationError)
+  }
+  if (result instanceof ApplicationError) {
     throw toHttpException(
       new ConflictError(
         input.subject === "recruitment"
@@ -35,5 +36,6 @@ export async function verifyApproval(c: Context<HonoEnv>, input: ApprovalRequest
         { cause: result },
       ),
     )
+  }
   return result
 }

@@ -97,8 +97,9 @@ export const GET = systemFactory.createHandlers(
       action: SYSTEM_AUDIT_ACTIONS.systemAuditList,
       targetId: null,
     })
-    if (disclosure instanceof Error || typeof disclosure === "string")
+    if (disclosure instanceof Error || typeof disclosure === "string") {
       throw new SystemAuditDisclosureHttpError(auditReadFailure(disclosure))
+    }
 
     const systemAuditEventQueryAdapter = new SystemAuditEventQueryAdapter(context)
     const page = await systemAuditEventQueryAdapter.list(

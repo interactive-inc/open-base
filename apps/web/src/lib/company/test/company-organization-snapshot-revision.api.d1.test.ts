@@ -45,7 +45,9 @@ test("公開組織snapshotは指定会社版と有効日を維持し、未来版
         },
       ],
     })
-    if (command instanceof Error) throw command
+    if (command instanceof Error) {
+      throw command
+    }
     expect(await repository.write(command)).toMatchObject({ kind: "applied" })
   }
   const state = { authorized: true }
@@ -67,7 +69,9 @@ test("公開組織snapshotは指定会社版と有効日を維持し、未来版
     await next()
   })
   app.onError((error, context) => {
-    if (!(error instanceof CompanyHTTPException)) throw error
+    if (!(error instanceof CompanyHTTPException)) {
+      throw error
+    }
     return context.json({ code: error.code }, error.status)
   })
   const routes = app.get("/snapshots", ...GET)

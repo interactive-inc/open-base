@@ -36,6 +36,7 @@ export class ShareClassRepository {
   async readAll(): Promise<Map<string, StoredShareClass[]>> {
     const silent = { ...this.c.var.revisions.access, disclose: async () => {} }
     const rows: StoredShareClass[] = []
+
     for (let offset = 0; ; offset += PAGE) {
       const page = await this.c.var.revisions
         .forActor(silent)
@@ -43,8 +44,12 @@ export class ShareClassRepository {
           { ...storage, predicate: () => sql`0` },
           { offset, limit: PAGE, history: true },
         )
+
       rows.push(...page)
-      if (page.length < PAGE) return shareholderRegisterRules.groupVersions(rows)
+
+      if (page.length < PAGE) {
+        return shareholderRegisterRules.groupVersions(rows)
+      }
     }
   }
 
@@ -54,8 +59,10 @@ export class ShareClassRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -71,6 +78,7 @@ export class ShareClassRepository {
       effective_on: shareClass.effectiveOn,
       reason: shareClass.reason,
     }
+
     return this.c.var.revisions.save(storage, { command, key })
   }
 }

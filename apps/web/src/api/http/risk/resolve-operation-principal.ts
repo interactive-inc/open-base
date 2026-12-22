@@ -19,7 +19,9 @@ export function resolveOperationPrincipal(c: Context<HonoEnv>): OperationPrincip
     const kind = authentication?.machinePrincipalKind
     return kind === "service" || kind === "connector" ? "service" : "autonomous_agent"
   }
-  if ((c.get("userId") as string | undefined) === undefined) return "anonymous"
+  if ((c.get("userId") as string | undefined) === undefined) {
+    return "anonymous"
+  }
   const channel = requestChannel.getStore()
   return channel === "mcp" || channel === "connector" ? "delegated_agent" : "human"
 }

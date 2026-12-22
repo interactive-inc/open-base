@@ -86,7 +86,9 @@ describe("discoverOidcProvider", () => {
 
   test("discoveryを読み、許可した署名方式だけを残す", async () => {
     const provider = await discoverOidcProvider(configuration, respond(document))
-    if (provider instanceof Error) throw provider
+    if (provider instanceof Error) {
+      throw provider
+    }
     expect(provider.authorizationEndpoint).toBe(`${issuer}/authorize`)
     expect(provider.algorithms).toEqual(["EdDSA"])
     // 宣言が無ければ、再認証でもprompt=loginを送らない。
@@ -98,7 +100,9 @@ describe("discoverOidcProvider", () => {
       configuration,
       respond({ ...document, prompt_values_supported: ["none", "login"] }),
     )
-    if (provider instanceof Error) throw provider
+    if (provider instanceof Error) {
+      throw provider
+    }
     expect(provider.supportsLoginPrompt).toBe(true)
   })
 
@@ -140,7 +144,9 @@ describe("exchangeOidcCode", () => {
       fetcher,
     )
     expect(result).toBe("token")
-    if (!(sent?.body instanceof URLSearchParams)) throw new Error("Missing form body")
+    if (!(sent?.body instanceof URLSearchParams)) {
+      throw new Error("Missing form body")
+    }
     const body = sent.body
     expect(body.get("code_verifier")).toBe("v")
     expect(body.get("client_id")).toBe("web-client")

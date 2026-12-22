@@ -24,15 +24,24 @@ export class ReadRecordKeyFingerprintsAdapter {
       toD1Statement(this.c.env.DB, props.query),
       ...props.assertions,
     ]
+
     const results = await this.c.env.DB.batch(statements)
-    if (results.length !== statements.length || results.some((result) => !result.success))
+
+    if (results.length !== statements.length || results.some((result) => !result.success)) {
       return new Error("retirement storage key lookup failed")
+    }
+
     const rows = keyVersions.parse(results[props.assertions.length]?.results)
     const versions = rows.map((row) => row.version)
+
     const fingerprints = await new OpenAttachmentKekFingerprint(this.c)
       .forStorage({ env: props.env })
       .prepare(versions)
-    if (fingerprints instanceof Error) return fingerprints
+
+    if (fingerprints instanceof Error) {
+      return fingerprints
+    }
+
     return { versions, fingerprints }
   }
 }

@@ -80,20 +80,26 @@ export class AttachmentReadGuardAdapter {
         /(?:bad JSON path:|JSON path error near)\s*['"]attachment_read_actor_changed['"]/i.test(
           error.message,
         )
-      )
+      ) {
         return "actor"
+      }
+
       if (
         /(?:bad JSON path:|JSON path error near)\s*['"]attachment_read_target_changed['"]/i.test(
           error.message,
         )
-      )
+      ) {
         return "target"
+      }
+
       if (
         /(?:bad JSON path:|JSON path error near)\s*['"]attachment_read_scan_unaccepted['"]/i.test(
           error.message,
         )
-      )
+      ) {
         return "scan"
+      }
+
       visited.add(error)
     }
 

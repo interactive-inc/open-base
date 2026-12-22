@@ -31,8 +31,9 @@ const measure = {
 }
 
 test("どの種類も人の本人だけが記録し、最初の版は理由を持たない", () => {
-  for (const record of [checkupOf(), interviewOf(), roundOf(), resultOf()])
+  for (const record of [checkupOf(), interviewOf(), roundOf(), resultOf()]) {
     expect(change(record)).toBeInstanceOf(HealthRecordEntity)
+  }
   expect(change(checkupOf(), null, { decidedByHuman: false })).toMatchObject({
     constructor: ForbiddenError,
     code: "health_human_handler_required",

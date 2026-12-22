@@ -64,29 +64,54 @@ export class CommitteeMeetingEntity {
     context: Readonly<{ today: string; committee: CommitteeChangeValue | null }>,
   ): CommitteeMeetingEntity | ApplicationError {
     const next = Object.freeze(CommitteeChangeValue.committeeMeetingSchema.parse(input))
-    if (!previous && (next.status !== "recorded" || next.reason !== null))
+
+    if (!previous && (next.status !== "recorded" || next.reason !== null)) {
       return new ConflictError("committee_meeting_first_revision_invalid")
-    if (previous && next.reason === null)
+    }
+
+    if (previous && next.reason === null) {
       return new ConflictError("committee_meeting_reason_required")
-    if (previous?.status === "voided") return new ConflictError("committee_meeting_voided")
-    if (previous && previous.committee_id !== next.committee_id)
+    }
+
+    if (previous?.status === "voided") {
+      return new ConflictError("committee_meeting_voided")
+    }
+
+    if (previous && previous.committee_id !== next.committee_id) {
       return new ConflictError("committee_meeting_committee_fixed")
+    }
+
     const committee = context.committee
-    if (!committee || committee.id !== next.committee_id)
+
+    if (!committee || committee.id !== next.committee_id) {
       return new NotFoundError("committee_not_found")
-    if (!previous && committee.status !== "active") return new NotFoundError("committee_not_found")
+    }
+
+    if (!previous && committee.status !== "active") {
+      return new NotFoundError("committee_not_found")
+    }
+
     const members = new Set(committee.members.map((member) => member.employee_id))
     const kept = new Set(previous?.attendee_employee_ids ?? [])
+
     if (
       next.attendee_employee_ids.some((employee) => !members.has(employee) && !kept.has(employee))
-    )
+    ) {
       return new ConflictError("committee_attendee_not_member")
-    if (next.recorded_on !== context.today)
+    }
+
+    if (next.recorded_on !== context.today) {
       return new ConflictError("committee_meeting_date_invalid")
-    if (next.held_on > context.today || (next.notice && next.notice.informed_on > context.today))
+    }
+
+    if (next.held_on > context.today || (next.notice && next.notice.informed_on > context.today)) {
       return new ConflictError("committee_meeting_in_future")
-    if (next.notice && next.notice.informed_on < next.held_on)
+    }
+
+    if (next.notice && next.notice.informed_on < next.held_on) {
       return new ConflictError("committee_meeting_date_invalid")
+    }
+
     return new CommitteeMeetingEntity({
       id: next.id,
       baseRevision: next.expected_revision,

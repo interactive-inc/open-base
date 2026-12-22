@@ -35,17 +35,29 @@ export class RecordAlcoholDetector {
     const loaded = await this.deps.detectorsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const state = loaded.state
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
-    if ((state?.revision ?? 0) !== props.expected_revision)
+    }
+
+    if ((state?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("catalog_write_conflict")
+    }
+
     const detector = AlcoholDetectorEntity.change(state?.detector ?? null, omitKeys(props, ["key"]))
-    if (detector instanceof ApplicationError) return detector
+
+    if (detector instanceof ApplicationError) {
+      return detector
+    }
+
     const references: WriteEffect[] = []
-    if (state)
+
+    if (state) {
       references.push(this.deps.detectorsRepository.requireRevision(props.id, state.revision))
+    }
+
     return this.deps.detectorsRepository.save(detector, props.key, references)
   }
 }

@@ -17,7 +17,9 @@ test("監査の公開値は入力時の事実だけを保持し、復元時に�
     metadataJson: null,
     occurredAt,
   })
-  if (event instanceof Error) throw event
+  if (event instanceof Error) {
+    throw event
+  }
   occurredAt.setTime(2000)
   expect(event.occurredAtEpochMilliseconds).toBe(1000)
   expect(Object.isFrozen(event)).toBe(true)

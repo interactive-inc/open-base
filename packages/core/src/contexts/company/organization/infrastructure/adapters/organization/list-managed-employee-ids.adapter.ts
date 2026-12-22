@@ -17,13 +17,17 @@ export class ListManagedEmployeeIdsAdapter {
     const snapshot = await new ReadCanonicalOrganizationStateAdapter(
       this.c,
     ).readCanonicalOrganizationState(asOf)
-    if (snapshot instanceof Error) return snapshot
+
+    if (snapshot instanceof Error) {
+      return snapshot
+    }
 
     const employeeIds = new ListManagedWorkforceEmployeeIdsService().list({
       states: snapshot.employees,
       managementRelations: snapshot.managementRelations,
       actorEmployeeId,
     })
+
     return employeeIds.toSorted((left, right) => left.localeCompare(right))
   }
 }

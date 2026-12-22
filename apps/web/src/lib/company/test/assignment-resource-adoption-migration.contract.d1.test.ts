@@ -19,7 +19,9 @@ describe("所属移行の上長対応を追加するmigration", () => {
     const first = files.find((file) =>
       file.endsWith("_record_company_assignment_resource_adoptions.sql"),
     )
-    if (first === undefined) throw new Error("missing assignment adoption migration")
+    if (first === undefined) {
+      throw new Error("missing assignment adoption migration")
+    }
     // このfixtureでは初期化の仮期間ではなく、移行前に確認済みだった組織を再現する。
     // 旧schemaへ後年の複数revision同時保存を持ち込まず、実migrationは変更しない。
     const database = await createLocalD1Database({
@@ -76,7 +78,9 @@ describe("所属移行の上長対応を追加するmigration", () => {
       },
       "manager:before-migration",
     )
-    if (changed instanceof Error) throw changed
+    if (changed instanceof Error) {
+      throw changed
+    }
     expect(changed).toMatchObject({ replayed: false })
     const before = (
       await database
@@ -86,10 +90,12 @@ describe("所属移行の上長対応を追加するmigration", () => {
     expect(before).toHaveLength(1)
     const history = await f.publicReporting("2030-03-01")
     for (const file of files.filter((file) => file >= first && !auditMigrations.has(file))) {
-      if (file.endsWith("_bind_company_account_employee_resources.sql"))
+      if (file.endsWith("_bind_company_account_employee_resources.sql")) {
         await execSql(database, "DROP VIEW company_account_employee_resource_bindings")
-      if (file.endsWith("_create_company_account_employee_link_periods.sql"))
+      }
+      if (file.endsWith("_create_company_account_employee_link_periods.sql")) {
         await execSql(database, "DROP VIEW company_account_employee_link_periods")
+      }
       if (file.endsWith("_connect_company_responsibility_resources.sql")) {
         await execSql(database, "DROP VIEW company_responsibility_period_bindings")
         await execSql(database, "DROP VIEW company_responsibility_resource_bindings")
@@ -121,7 +127,9 @@ describe("所属移行の上長対応を追加するmigration", () => {
         .run()
         .catch((cause: unknown) => cause)
       expect(failure).toBeInstanceOf(Error)
-      if (!(failure instanceof Error)) throw new Error("missing immutable reporting binding guard")
+      if (!(failure instanceof Error)) {
+        throw new Error("missing immutable reporting binding guard")
+      }
       expect(failure.message).toContain("immutable")
     }
     const next = await f.personnel(
@@ -151,7 +159,9 @@ test("既存の移行証跡へ接続先を推測して補わず、新しい列�
   const first = files.find((file) =>
     file.endsWith("_record_company_assignment_connection_mappings.sql"),
   )
-  if (first === undefined) throw new Error("connection mapping migration missing")
+  if (first === undefined) {
+    throw new Error("connection mapping migration missing")
+  }
   const database = await createLocalD1Database({
     schema: files
       .filter((file) => file < first)

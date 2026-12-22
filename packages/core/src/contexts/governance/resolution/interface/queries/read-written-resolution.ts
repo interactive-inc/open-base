@@ -27,9 +27,15 @@ export class ReadWrittenResolution {
       offset: 0,
       limit: 100,
     })
+
     const proposal = revisions[0]
-    if (!proposal) return null
+
+    if (!proposal) {
+      return null
+    }
+
     const consents = await this.consentsRepository.readFor(props.id, true)
+
     return {
       proposal,
       revisions,

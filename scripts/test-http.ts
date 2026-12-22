@@ -10,7 +10,9 @@ export async function serveTestHttp(options: {
   const server = serve({ ...options, hostname })
   await once(server, "listening")
   const address = server.address()
-  if (!address || typeof address === "string") throw new Error("Missing test port")
+  if (!address || typeof address === "string") {
+    throw new Error("Missing test port")
+  }
   return {
     port: address.port,
     url: new URL(`http://${hostname}:${address.port}`),

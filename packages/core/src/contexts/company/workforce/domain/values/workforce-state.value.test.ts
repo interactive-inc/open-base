@@ -18,7 +18,9 @@ describe("WorkforceStateValue", () => {
       responsibilities: [],
     })
     expect(state).toBeInstanceOf(WorkforceStateValue)
-    if (!(state instanceof WorkforceStateValue)) return
+    if (!(state instanceof WorkforceStateValue)) {
+      return
+    }
     expect(state.isEligible).toBe(false)
     expect(state.assignments).toEqual([])
     expect(Object.isFrozen(state)).toBe(true)

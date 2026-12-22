@@ -36,6 +36,7 @@ export class WhistleblowingIntakeNoticeAdapter {
         ORDER BY event.occurred_on`,
       ).all<{ occurred_on: string }>()
     ).results
+
     return results.map((row) => row.occurred_on)
   }
 }

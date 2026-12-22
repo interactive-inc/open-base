@@ -22,7 +22,11 @@ export class CompanyResponsibilityResourceHistoryAdapter {
       FROM company_resource_revisions WHERE organization_id = ${resource.organizationId} AND resource_type = 'responsibility-assignment' AND resource_id = ${resource.id}
       ORDER BY revision`,
     ).all()
-    if (!rows.success) return new Error("failed to read responsibility resource history")
+
+    if (!rows.success) {
+      return new Error("failed to read responsibility resource history")
+    }
+
     const parsed = z
       .array(
         z.object({
@@ -34,11 +38,20 @@ export class CompanyResponsibilityResourceHistoryAdapter {
         }),
       )
       .safeParse(rows.results)
-    if (!parsed.success) return parsed.error
+
+    if (!parsed.success) {
+      return parsed.error
+    }
+
     const history: ResourceRevisionValue[] = []
+
     for (const row of parsed.data) {
       const attributes = z.record(z.string(), z.json()).safeParse(JSON.parse(row.attributes_json))
-      if (!attributes.success) return attributes.error
+
+      if (!attributes.success) {
+        return attributes.error
+      }
+
       const entity = ResourceRevisionValue.create({
         organizationId: resource.organizationId,
         type: "responsibility-assignment",
@@ -49,9 +62,14 @@ export class CompanyResponsibilityResourceHistoryAdapter {
         effectiveTo: row.effective_to,
         attributes: attributes.data,
       })
-      if (entity instanceof Error) return entity
+
+      if (entity instanceof Error) {
+        return entity
+      }
+
       history.push(entity)
     }
+
     return history
   }
 }

@@ -26,9 +26,15 @@ export class DeleteAffiliationRole {
       new RevisionToDelete({ id: props.id, expected_revision: props.expected_revision }),
       props.affiliationId,
     )
-    if (!(result instanceof ApplicationError)) return result
-    if (result.code === "catalog_record_unavailable")
+
+    if (!(result instanceof ApplicationError)) {
+      return result
+    }
+
+    if (result.code === "catalog_record_unavailable") {
       return new NotFoundError("affiliation_role_not_found", undefined, { cause: result })
+    }
+
     return new ConflictError("affiliation_role_revision_conflict", undefined, { cause: result })
   }
 }

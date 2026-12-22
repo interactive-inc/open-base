@@ -25,7 +25,9 @@ function resource(overrides: Partial<ResourceRevisionInput> = {}) {
     },
     ...overrides,
   })
-  if (created instanceof Error) throw created
+  if (created instanceof Error) {
+    throw created
+  }
   return created
 }
 
@@ -60,7 +62,9 @@ test("所属内容が同じ隣接期間を統合し、既存IDと全改訂を保
     history: history.toReversed(),
     periods: [period()],
   })
-  if (connected instanceof Error) throw connected
+  if (connected instanceof Error) {
+    throw connected
+  }
   expect(connected.head).toBe(history[1]!)
   expect(history.map((entry) => entry.revision)).toEqual([1, 2])
 })
@@ -122,10 +126,11 @@ test("過去の開始日・空白・将来終了の相違を補完しない", ()
         startsOn: CalendarDateValue.restore("2025-01-01"),
       }),
     ],
-  ])
+  ]) {
     expect(
       AssignmentResourceConnectionValue.create({ history: [resource()], periods }),
     ).toBeInstanceOf(Error)
+  }
 })
 
 test("将来の取消を期間の終端として扱い、取消前の所属を保全する", () => {

@@ -22,15 +22,19 @@ export class CompanyAccountProfileRenameGuardAdapter {
 
   static isBlocked(cause: unknown): boolean {
     const visited = new Set<Error>()
+
     for (let error = cause; error instanceof Error && !visited.has(error); error = error.cause) {
       if (
         /(?:bad JSON path:|JSON path error near)\s*['"]company_account_name_managed_by_employee['"]/i.test(
           error.message,
         )
-      )
+      ) {
         return true
+      }
+
       visited.add(error)
     }
+
     return false
   }
 }

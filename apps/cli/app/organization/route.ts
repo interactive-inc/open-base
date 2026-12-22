@@ -57,7 +57,9 @@ export default factory.createHandlers(
     const names = Object.keys(flags)
     const only = (...allowed: string[]) => names.every((name) => allowed.includes(name))
     const print = (value: unknown) => c.text(JSON.stringify(value, null, 2))
-    if (showHelp || operation === undefined) return c.text(help)
+    if (showHelp || operation === undefined) {
+      return c.text(help)
+    }
     const { organization, ...query } = flags
     const path = (resource: string) =>
       `/external/organizations/${encodeURIComponent(organization ?? "")}/${resource}`
@@ -73,41 +75,54 @@ export default factory.createHandlers(
       // 見ていた版を渡し、その間に変わっていればAPIが断る。
       print(await api(target, { method: "DELETE", query: { expected_revision: expected } }))
     const deletes = !data && !key && expected !== undefined && query.id !== undefined
-    if (operation === "delete" && deletes && names.length === 1)
+    if (operation === "delete" && deletes && names.length === 1) {
       return remove(`/external/organizations/${encodeURIComponent(query.id!)}`)
-    if (operation === "delete-department" && organization && deletes && names.length === 2)
+    }
+    if (operation === "delete-department" && organization && deletes && names.length === 2) {
       return remove(`${path("departments")}/${encodeURIComponent(query.id!)}`)
-    if (operation === "delete-note" && organization && deletes && names.length === 2)
+    }
+    if (operation === "delete-note" && organization && deletes && names.length === 2) {
       return remove(`${path("notes")}/${encodeURIComponent(query.id!)}`)
-    if (expected !== undefined) throw new UsageError(help)
+    }
+    if (expected !== undefined) {
+      throw new UsageError(help)
+    }
     const reads = !data && !key
     const writes = Boolean(data && key)
-    if (operation === "list" && reads && only(...page, "search", "link_kind", "link_id"))
+    if (operation === "list" && reads && only(...page, "search", "link_kind", "link_id")) {
       return print(await api("/external/organizations", { query }))
-    if (operation === "save" && writes && names.length === 0)
+    }
+    if (operation === "save" && writes && names.length === 0) {
       return write("/external/organizations")
-    if (operation === "register" && writes && names.length === 0)
+    }
+    if (operation === "register" && writes && names.length === 0) {
       return write("/external/organizations/registrations")
+    }
     if (
       operation === "departments" &&
       organization &&
       reads &&
       only("organization", ...page, "search")
-    )
+    ) {
       return print(await api(path("departments"), { query }))
-    if (operation === "department" && organization && writes && only("organization"))
+    }
+    if (operation === "department" && organization && writes && only("organization")) {
       return write(path("departments"))
-    if (operation === "chart" && organization && reads && only("organization", "on"))
+    }
+    if (operation === "chart" && organization && reads && only("organization", "on")) {
       return print(await api(path("chart"), { query }))
+    }
     if (
       operation === "notes" &&
       organization &&
       reads &&
       only("organization", ...page, "department_id")
-    )
+    ) {
       return print(await api(path("notes"), { query }))
-    if (operation === "note" && organization && writes && only("organization"))
+    }
+    if (operation === "note" && organization && writes && only("organization")) {
       return write(path("notes"))
+    }
     throw new UsageError(help)
   },
 )

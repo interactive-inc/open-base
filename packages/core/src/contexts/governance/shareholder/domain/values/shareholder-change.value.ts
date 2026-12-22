@@ -24,6 +24,7 @@ export class ShareholderChangeValue {
 
   constructor(props: Props) {
     const value = ShareholderChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.kind = value.kind

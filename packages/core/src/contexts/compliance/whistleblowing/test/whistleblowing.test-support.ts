@@ -111,7 +111,9 @@ export function approvalOf(body: Record<string, string | number>, number = 7) {
     author: proposer,
     submittedAt: "2027-04-01T00:00:00.000Z",
   })
-  if (!approval) throw new Error("approval fixture invalid")
+  if (!approval) {
+    throw new Error("approval fixture invalid")
+  }
   return approval
 }
 

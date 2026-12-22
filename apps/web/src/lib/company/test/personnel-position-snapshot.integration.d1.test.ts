@@ -36,7 +36,9 @@ test("旧役職台帳の撤去後も確認した会社版と発効日の役職�
         },
       ],
     })
-    if (change instanceof Error) throw change
+    if (change instanceof Error) {
+      throw change
+    }
     expect(await repository.write(change)).toMatchObject({ kind: "applied" })
   }
   const latest = await f.companyRevision()
@@ -98,7 +100,9 @@ test("旧役職台帳の撤去後も確認した会社版と発効日の役職�
       },
     ],
   })
-  if (sameName instanceof Error) throw sameName
+  if (sameName instanceof Error) {
+    throw sameName
+  }
   expect(await repository.write(sameName)).toMatchObject({ kind: "applied" })
   const first = await resolvePersonnelActionInput(f.context, action, latest + 1)
   const second = await resolvePersonnelActionInput(
@@ -106,8 +110,12 @@ test("旧役職台帳の撤去後も確認した会社版と発効日の役職�
     { ...action, positionCode: "DISTINCT" },
     latest + 1,
   )
-  if (first instanceof Error) throw first
-  if (second instanceof Error) throw second
+  if (first instanceof Error) {
+    throw first
+  }
+  if (second instanceof Error) {
+    throw second
+  }
   expect(first).toMatchObject({ positionTitle: "Lead Coordinator" })
   expect(second).toMatchObject({ positionTitle: "Lead Coordinator" })
   expect(
@@ -123,11 +131,14 @@ test("旧役職台帳の撤去後も確認した会社版と発効日の役職�
       latest + 1,
     ),
   )
-  if (first.kind !== "position_changed" || first.positionReference === undefined)
+  if (first.kind !== "position_changed" || first.positionReference === undefined) {
     throw new Error("Position reference missing")
+  }
   const employeeId = f.people[0]!.employeeId
   const revisions = await new ReadEmployeeLifecycle(f.context).loadRevisions(employeeId)
-  if (revisions instanceof Error) throw revisions
+  if (revisions instanceof Error) {
+    throw revisions
+  }
   const command = {
     session: {
       accountId: zAccountId.parse(f.creator.accountId),
@@ -157,7 +168,9 @@ test("旧役職台帳の撤去後も確認した会社版と発効日の役職�
     expect(await f.persisted()).toEqual(before)
   }
   const applied = await applyAction.execute(command)
-  if (applied instanceof Error) throw applied
+  if (applied instanceof Error) {
+    throw applied
+  }
   expect(applied.replayed).toBe(false)
   expect(await applyAction.execute(command)).toMatchObject({ replayed: true })
   const audit = await f.database

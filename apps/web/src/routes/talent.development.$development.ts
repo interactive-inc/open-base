@@ -33,7 +33,9 @@ export const DELETE = factory.createHandlers(
       id,
       expected_revision,
     })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

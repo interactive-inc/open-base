@@ -105,14 +105,19 @@ export class AnnouncementEntity {
   }
   /** 掲載時は全対象者、本文の訂正時は過去の版を確認済みの対象者に通知する。 */
   publication(acknowledged: readonly { employee_id: string }[]) {
-    if (this.notification === null || this.recipients === null) return null
+    if (this.notification === null || this.recipients === null) {
+      return null
+    }
+
     const accounts = new Map(
       this.recipients.map((recipient) => [recipient.employee_id, recipient.account_id]),
     )
+
     const employees =
       this.notification === "published"
         ? [...accounts.keys()]
         : [...new Set(acknowledged.map((item) => item.employee_id))]
+
     return {
       kind: this.notification,
       announcementId: this.id,
@@ -127,6 +132,7 @@ export class AnnouncementEntity {
     notification: "published" | "amended" | null,
   ) {
     const version = announcementSnapshotSchema.parse(fields)
+
     return new AnnouncementEntity({
       id: version.id,
       baseRevision: version.expected_revision,
@@ -153,20 +159,32 @@ export class AnnouncementEntity {
   ): AnnouncementEntity | ApplicationError {
     const next = new AnnouncementChangeValue(input)
     const revision = next.expected_revision + 1
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("announcement_revision_conflict")
-    if (previous?.status === "withdrawn") return new ConflictError("announcement_withdrawn")
-    if (previous && previous.id !== next.id)
+    }
+
+    if (previous?.status === "withdrawn") {
+      return new ConflictError("announcement_withdrawn")
+    }
+
+    if (previous && previous.id !== next.id) {
       return new ConflictError("invalid_announcement_transition")
+    }
+
     const type = next.change.type
-    if (!previous)
+
+    if (!previous) {
       return type === "drafted"
         ? AnnouncementEntity.fromVersion(AnnouncementEntity.draft(next), null)
         : new ConflictError("invalid_announcement_transition")
+    }
+
     const before = commandOf(previous)
     // 理由は版ごとに書くので、取り下げの版に前の版の理由を引き継がない。
     const kept = omitKeys(previous, ["reason"])
-    if (type === "withdrawn")
+
+    if (type === "withdrawn") {
       return sameContent(before, next)
         ? AnnouncementEntity.fromVersion(
             {
@@ -185,12 +203,21 @@ export class AnnouncementEntity {
             null,
           )
         : new ConflictError("invalid_announcement_transition")
+    }
+
     if (previous.status === "draft") {
-      if (type === "revised")
+      if (type === "revised") {
         return AnnouncementEntity.fromVersion(AnnouncementEntity.draft(next), null)
-      if (type !== "published" || !context.recipients?.length)
+      }
+
+      if (type !== "published" || !context.recipients?.length) {
         return new ConflictError("invalid_announcement_transition")
-      if (next.ends_on < context.today) return new ConflictError("announcement_ended")
+      }
+
+      if (next.ends_on < context.today) {
+        return new ConflictError("announcement_ended")
+      }
+
       return AnnouncementEntity.fromVersion(
         {
           id: next.id,
@@ -210,11 +237,17 @@ export class AnnouncementEntity {
         "published",
       )
     }
-    if (type !== "amended" || !sameContent(before, next, AMENDABLE) || sameContent(before, next))
+
+    if (type !== "amended" || !sameContent(before, next, AMENDABLE) || sameContent(before, next)) {
       return new ConflictError("invalid_announcement_transition")
-    if (next.ends_on < context.today || next.ends_on < (previous.published_on ?? ""))
+    }
+
+    if (next.ends_on < context.today || next.ends_on < (previous.published_on ?? "")) {
       return new ConflictError("announcement_ended")
+    }
+
     const rewritten = before.title !== next.title || before.body !== next.body
+
     return AnnouncementEntity.fromVersion(
       {
         id: next.id,

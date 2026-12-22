@@ -55,9 +55,13 @@ export class RevalidateCompanyProcedureExecutionAdapter {
     const proposal = await new OpenSystemProposals(this.c)
       .withVisibility({})
       .findByNumber(input.applicationId)
-    if (proposal instanceof Error)
+
+    if (proposal instanceof Error) {
       return new CompanyUnexpectedError("承認証跡を取得できません", { cause: proposal })
+    }
+
     const payload = CanonicalSystemJsonValue.create(input.expectedPayload)
+
     if (
       proposal === null ||
       payload instanceof Error ||
@@ -70,15 +74,22 @@ export class RevalidateCompanyProcedureExecutionAdapter {
     ) {
       return new CompanyForbiddenError("承認された業務内容を確認できません")
     }
+
     const policy = this.parsePolicy(proposal.decisionPolicyJson)
-    if (policy instanceof Error || policy.workflow === null)
+
+    if (policy instanceof Error || policy.workflow === null) {
       return new CompanyForbiddenError("承認規程を確認できません")
+    }
+
     const evidence = await new RevalidateSystemExecutionAttestations(this.c).prepare({
       caseId: proposal.caseId,
       executedAt: input.executedAt,
     })
-    if (evidence instanceof Error)
+
+    if (evidence instanceof Error) {
       return new CompanyUnexpectedError("人の承認証跡を取得できません", { cause: evidence })
+    }
+
     const guard = await new CompanyAuthoritySnapshotGuard(this.c).execute({
       accountIds: [
         input.executorAccountId,
@@ -94,10 +105,14 @@ export class RevalidateCompanyProcedureExecutionAdapter {
         ),
       ),
     })
-    if (guard instanceof Error)
+
+    if (guard instanceof Error) {
       return new CompanyUnexpectedError("会社資格を固定できません", { cause: guard })
+    }
+
     const excluded = input.excludedEmployeeIds
     const latestTasks = new Map(evidence.tasks.map((task) => [task.key, task]))
+
     if (
       latestTasks.size === 0 ||
       policy.workflow.steps.some(
@@ -106,9 +121,12 @@ export class RevalidateCompanyProcedureExecutionAdapter {
     ) {
       return new CompanyForbiddenError("必要な承認段階がありません")
     }
+
     const validExecutors = new Set<AccountId>()
+
     for (const task of latestTasks.values()) {
       const step = policy.workflow.steps.find((candidate) => candidate.key === task.key)
+
       if (
         step === undefined ||
         task.outcome !== "approved" ||
@@ -117,31 +135,41 @@ export class RevalidateCompanyProcedureExecutionAdapter {
       ) {
         return new CompanyForbiddenError("承認段階が完了していません")
       }
+
       const approvals = new Set<EmployeeId>()
       const participants = new Set<EmployeeId>()
       const actors = new Set<EmployeeId>()
+
       for (const attestation of evidence.attestations.filter(
         (candidate) => candidate.taskKey === task.key && candidate.round === task.round,
       )) {
         const actor = await this.activeEmployee(attestation.actorAccountId, input.executedAt)
+
         const represented = await this.activeEmployee(
           attestation.representedAccountId,
           input.executedAt,
         )
-        if (actor instanceof Error || represented instanceof Error)
+
+        if (actor instanceof Error || represented instanceof Error) {
           return new CompanyUnexpectedError("承認者の在籍を確認できません")
+        }
+
         if (
           actor === null ||
           represented === null ||
           excluded.has(actor) ||
           excluded.has(represented)
-        )
+        ) {
           continue
+        }
+
         if (
           attestation.delegationId !== null &&
           (task.delegationPolicy === "forbidden" || !step.allow_delegation)
-        )
+        ) {
           continue
+        }
+
         const qualified = await new RevalidateCompanyProcedureAuthority(this.c).revalidate({
           step,
           task,
@@ -153,24 +181,33 @@ export class RevalidateCompanyProcedureExecutionAdapter {
           dueAt: task.dueAt,
           decidedAt: input.executedAt,
         })
-        if (qualified instanceof Error)
+
+        if (qualified instanceof Error) {
           return new CompanyForbiddenError("実行時点の承認資格を確認できません", "forbidden", {
             cause: qualified,
           })
-        if (!qualified || actors.has(actor) || participants.has(represented)) continue
+        }
+
+        if (!qualified || actors.has(actor) || participants.has(represented)) {
+          continue
+        }
+
         if (
           attestation.action === "return" ||
           (attestation.action === "reject" && task.negativeDecisionRule === "any-reject")
         ) {
           return new CompanyForbiddenError("有効な否定判断があります")
         }
+
         actors.add(actor)
         participants.add(represented)
+
         if (attestation.action === "approve") {
           approvals.add(represented)
           validExecutors.add(attestation.actorAccountId)
         }
       }
+
       if (
         approvals.size < task.requiredApprovals ||
         participants.size < task.requiredParticipants
@@ -178,18 +215,22 @@ export class RevalidateCompanyProcedureExecutionAdapter {
         return new CompanyForbiddenError("実行時点で承認の必要人数を満たしません")
       }
     }
+
     if (executorMustApprove) {
       const executor = await this.activeEmployee(input.executorAccountId, input.executedAt)
+
       if (executor !== input.executorEmployeeId || !validExecutors.has(input.executorAccountId)) {
         return new CompanyForbiddenError("有効な承認者だけが業務の実行を確定できます")
       }
     }
+
     return [guard, evidence.guard]
   }
 
   private parsePolicy(value: string) {
     try {
       const input: unknown = JSON.parse(value)
+
       return CompanyProcedureDecisionValue.parse(input)
     } catch (cause) {
       return new Error("invalid Company procedure policy", { cause })
@@ -207,15 +248,30 @@ export class RevalidateCompanyProcedureExecutionAdapter {
       kind: "by_account",
       accountId: restoreOpaqueWorkforceId("system_account", accountId),
     })
-    if (!links.ok) return new Error("Company Account link is unavailable", { cause: links.cause })
-    if (links.records.length !== 1) return null
+
+    if (!links.ok) {
+      return new Error("Company Account link is unavailable", { cause: links.cause })
+    }
+
+    if (links.records.length !== 1) {
+      return null
+    }
+
     const employeeId = links.records[0]?.link.employeeId
-    if (employeeId === undefined) return null
+
+    if (employeeId === undefined) {
+      return null
+    }
+
     const access = await new ResolveLiveEmployeeAccess({
       ...this.c,
       var: { ...this.c.var, now: () => executedAt },
     }).resolveLiveEmployeeAccess(employeeId)
-    if (access instanceof Error) return access
+
+    if (access instanceof Error) {
+      return access
+    }
+
     return access?.status === "ACTIVE" ? employeeId : null
   }
 }

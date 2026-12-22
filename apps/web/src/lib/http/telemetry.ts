@@ -16,7 +16,9 @@ export function measure(
   read = 0,
   written = 0,
 ) {
-  if (!dataset) return
+  if (!dataset) {
+    return
+  }
   try {
     dataset.writeDataPoint({
       indexes: [kind],

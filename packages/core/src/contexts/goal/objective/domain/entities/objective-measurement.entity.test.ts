@@ -66,7 +66,9 @@ test("記録は指標の最新の版を指し、値を指標の桁数で書き�
 
 test("定義を改定した後も、訂正は記録した時点の指標の版のまま行い、記録した人を版ごとに残す", () => {
   const first = ObjectiveMeasurementEntity.change(null, recorded, current, context)
-  if (first instanceof ApplicationError) throw first
+  if (first instanceof ApplicationError) {
+    throw first
+  }
   const corrector = { ...context, employeeId: crypto.randomUUID() }
   const revised = { indicator, latestRevision: 3 }
   const correct = {
@@ -104,7 +106,9 @@ test("定義を改定した後も、訂正は記録した時点の指標の版�
 
 test("取消は内容を変えず、取り消した実績値には版を足さない", () => {
   const first = ObjectiveMeasurementEntity.change(null, recorded, current, context)
-  if (first instanceof ApplicationError) throw first
+  if (first instanceof ApplicationError) {
+    throw first
+  }
   const voiding = { ...recorded, expected_revision: 1, action: "void" as const, reason: "Mistake" }
   expect(
     ObjectiveMeasurementEntity.change(
@@ -120,7 +124,9 @@ test("取消は内容を変えず、取り消した実績値には版を足さ�
     current,
     context,
   )
-  if (voided instanceof ApplicationError) throw voided
+  if (voided instanceof ApplicationError) {
+    throw voided
+  }
   expect(voided.status).toBe("void")
   expect(
     ObjectiveMeasurementEntity.change(

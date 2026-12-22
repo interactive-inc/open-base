@@ -26,6 +26,7 @@ export class AffiliationRepository {
     const organization_id = query.organization_id
     const department_id = query.department_id
     const page = omitKeys(query, ["person_id", "organization_id", "department_id"])
+
     const filters: SQL[] = [
       ...(person_id === undefined
         ? []
@@ -37,6 +38,7 @@ export class AffiliationRepository {
         ? []
         : [sql`json_extract(current.snapshot_json, '$.department_id') = ${department_id}`]),
     ]
+
     return this.c.var.revisions.read<AffiliationChangeValue>(
       {
         ...storage,
@@ -54,8 +56,10 @@ export class AffiliationRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -65,10 +69,12 @@ export class AffiliationRepository {
   /** 人物のすべての所属の最新の版を読む。上限を超える人物では `affiliation_limit` の失敗を返す。 */
   async readOfPerson(personId: string) {
     const latest = alias(affiliations, "latest")
+
     const newest = new QueryBuilder()
       .select({ revision: sql<number>`max(${latest.revision})` })
       .from(latest)
       .where(eq(latest.recordId, affiliations.recordId))
+
     const result = (
       await this.c.env.DB.batch<{ snapshot_json: string }>([
         toD1Statement(
@@ -87,9 +93,13 @@ export class AffiliationRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const rows = result?.results ?? []
-    if (rows.length > AffiliationChangeValue.MAX_PERSON_AFFILIATIONS)
+
+    if (rows.length > AffiliationChangeValue.MAX_PERSON_AFFILIATIONS) {
       return new ConflictError("affiliation_limit")
+    }
+
     return rows.map(parse)
   }
 
@@ -105,7 +115,9 @@ export class AffiliationRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const status = result?.results[0]?.status
+
     return status === "active" || status === "voided" ? status : null
   }
 
@@ -123,6 +135,7 @@ export class AffiliationRepository {
       status: affiliation.status,
       reason: affiliation.reason,
     }
+
     return this.c.var.revisions.save(storage, {
       command,
       key,

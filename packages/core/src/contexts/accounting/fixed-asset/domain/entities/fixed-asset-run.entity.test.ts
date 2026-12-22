@@ -32,7 +32,9 @@ test("候補ごとに前の記録の次の月から指定の月までを一行�
     ...context,
     journalEntryId: entry,
   })
-  if (run instanceof ApplicationError) throw run
+  if (run instanceof ApplicationError) {
+    throw run
+  }
   expect(run.lines.map((line) => [line.fixed_asset_id, line.from_month, line.amount_yen])).toEqual([
     [rack.snapshot.id, "2027-04", 100000],
     [desk.snapshot.id, "2027-06", 350000],
@@ -81,7 +83,9 @@ test("特例の資産は記録済みと合わせて事業年度の上限を超�
 test("上限を超えた候補は次の記録に回し、残りがあることを示す", () => {
   const many = Array.from({ length: 201 }, () => candidate())
   const run = FixedAssetRunEntity.plan(runOf(), many, context)
-  if (run instanceof ApplicationError) throw run
+  if (run instanceof ApplicationError) {
+    throw run
+  }
   expect(run.lines).toHaveLength(200)
   expect(run.remaining).toBe(true)
   expect(run.journalEntry).toBeNull()

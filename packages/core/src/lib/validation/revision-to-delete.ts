@@ -12,6 +12,7 @@ export class RevisionToDelete {
 
   constructor(input: Readonly<{ id: string; expected_revision: number }>) {
     const target = targetSchema.parse(input)
+
     this.id = target.id
     this.expected_revision = target.expected_revision
     Object.freeze(this)

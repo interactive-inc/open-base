@@ -34,7 +34,9 @@ describe("ProposalEntity", () => {
 
     expect(left).toBeInstanceOf(ProposalEntity)
     expect(right).toBeInstanceOf(ProposalEntity)
-    if (!(left instanceof ProposalEntity) || !(right instanceof ProposalEntity)) return
+    if (!(left instanceof ProposalEntity) || !(right instanceof ProposalEntity)) {
+      return
+    }
     expect(left.bodyJson).toBe('{"a":{"x":null,"y":true},"z":2}')
     expect(left.digest).toBe(right.digest)
     expect(left.digest).toMatch(/^[0-9a-f]{64}$/)
@@ -62,7 +64,9 @@ describe("ProposalEntity", () => {
 
     expect(left).toBeInstanceOf(ProposalEntity)
     expect(right).toBeInstanceOf(ProposalEntity)
-    if (!(left instanceof ProposalEntity) || !(right instanceof ProposalEntity)) return
+    if (!(left instanceof ProposalEntity) || !(right instanceof ProposalEntity)) {
+      return
+    }
     expect(left.bodyJson).not.toBe(right.bodyJson)
     expect(left.digest).not.toBe(right.digest)
     expect(left.bodyJson).toBe('{"__proto__":{"requested":"first"},"value":1}')
@@ -82,7 +86,9 @@ describe("ProposalEntity", () => {
     }
     const restored = await ProposalEntity.restore(stored)
     expect(restored).toBeInstanceOf(ProposalEntity)
-    if (!(restored instanceof ProposalEntity)) return
+    if (!(restored instanceof ProposalEntity)) {
+      return
+    }
     expect(restored.bodyJson).toBe(left.bodyJson)
     expect(restored.digest).toBe(left.digest)
     const replaced = await ProposalEntity.restore({
@@ -90,8 +96,9 @@ describe("ProposalEntity", () => {
       bodyJson: right.bodyJson,
     })
     expect(replaced).toBeInstanceOf(InvalidSystemProposalError)
-    if (replaced instanceof InvalidSystemProposalError)
+    if (replaced instanceof InvalidSystemProposalError) {
       expect(replaced.code).toBe("digest_mismatch")
+    }
   })
 
   test("restore時にbody差替えとdigest不一致を拒否する", async () => {
@@ -109,7 +116,9 @@ describe("ProposalEntity", () => {
     })
 
     expect(result).toBeInstanceOf(InvalidSystemProposalError)
-    if (result instanceof InvalidSystemProposalError) expect(result.code).toBe("digest_mismatch")
+    if (result instanceof InvalidSystemProposalError) {
+      expect(result.code).toBe("digest_mismatch")
+    }
   })
 
   test("版とsupersedesのshapeを検査する", async () => {

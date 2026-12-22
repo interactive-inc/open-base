@@ -14,6 +14,7 @@ export class TaxCalculator {
   /** 一枚の請求書の、税率ごとの対価の合計と税額。 */
   invoice(input: unknown) {
     const parsed = taxLineRules.invoiceTaxInputSchema.safeParse(input)
+
     return parsed.success
       ? InvoiceTaxCalculator.calculateInvoiceTax(parsed.data)
       : new UnprocessableError("tax_input_invalid")
@@ -22,6 +23,7 @@ export class TaxCalculator {
   /** 一つの仕入の控除できる割合。相手の登録の有無は取引の日付で判定した結果を渡す。 */
   deduction(input: unknown) {
     const parsed = taxDeductionInputRules.taxDeductionInputSchema.safeParse(input)
+
     return parsed.success
       ? TaxDeductionCalculator.determineDeduction(parsed.data)
       : new UnprocessableError("tax_input_invalid")

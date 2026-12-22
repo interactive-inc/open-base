@@ -16,9 +16,13 @@ export default factory.createHandlers(
   ),
   async (c) => {
     const query = c.req.valid("json")
-    if (query.help) return c.text(help)
+    if (query.help) {
+      return c.text(help)
+    }
     const id = c.req.param("app_id") ?? query.app_id
-    if (!id || !query.payload) throw new UsageError("app_id と --payload が必要です")
+    if (!id || !query.payload) {
+      throw new UsageError("app_id と --payload が必要です")
+    }
     let payload: unknown
     try {
       payload = JSON.parse(query.payload)

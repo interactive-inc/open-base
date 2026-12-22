@@ -15,7 +15,9 @@ describe("SQL migrationの文境界", () => {
         -- trailing comment;
       `)
     expect(statements).toHaveLength(2)
-    for (const statement of statements) database.prepare(statement).run()
+    for (const statement of statements) {
+      database.prepare(statement).run()
+    }
     expect(database.prepare('SELECT * FROM "sample;rows"').all()).toEqual([
       { "text;value": "it's; preserved" },
     ])
@@ -35,7 +37,9 @@ describe("SQL migrationの文境界", () => {
         INSERT INTO events VALUES ('first');
       `)
     expect(statements).toHaveLength(4)
-    for (const statement of statements) database.prepare(statement).run()
+    for (const statement of statements) {
+      database.prepare(statement).run()
+    }
     expect(database.prepare("SELECT value FROM effects ORDER BY rowid").all()).toEqual([
       { value: "first" },
       { value: "second;effect" },
@@ -52,8 +56,9 @@ describe("SQL migrationの文境界", () => {
           INSERT INTO items VALUES (1);
           INSERT INTO items VALUES (0);
           INSERT INTO items VALUES (2);
-        `))
+        `)) {
           database.prepare(statement).run()
+        }
       })
     expect(() => migrate()).toThrow()
     expect(database.prepare("SELECT * FROM items").all()).toEqual([])

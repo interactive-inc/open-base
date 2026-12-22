@@ -97,11 +97,12 @@ test("外された担当者はその通報をどの経路でも読み書きで�
     ],
     [exclusions, exclusionOf(target.id, approverB), "excluded"],
   ]
-  for (const [path, body] of attempts)
+  for (const [path, body] of attempts) {
     expect(await failure(path, body, { as: designee, stepUp: true })).toEqual({
       status: 404,
       message: "whistleblowing_report_not_found",
     })
+  }
   const denied = (await rows("whistleblowing_access_events")).slice(before)
   expect(denied).toHaveLength(attempts.length)
   expect(denied.map((row) => [row.action, row.actor, row.outcome, row.report_id])).toEqual(
@@ -237,16 +238,18 @@ test("年度ごとの件数は小さな件数と差から求まる件数を伏�
   const fixture = await setup({ WHISTLEBLOWING_SUMMARY_MINIMUM_COUNT: "2" })
   const { ok, failure, submit, designee, approverB, proposer, rows } = fixture
   const submitted = []
-  for (let index = 0; index < 4; index += 1)
+  for (let index = 0; index < 4; index += 1) {
     submitted.push(await submit(submissionOf({ subject: `Invented subject ${index}` })))
+  }
   await submit(submissionOf({ kind: "other", subject: "Unhandled kind" }))
   await twoHandlers(fixture)
-  for (const report of submitted.slice(0, 2))
+  for (const report of submitted.slice(0, 2)) {
     await ok(
       revisions,
       revisionOf(report.id, { status: "closed", outcome: "corrected", reason: "Corrected." }),
       { as: designee, stepUp: true },
     )
+  }
   const received = submitted[0]!.received_on
   const year = Number(received.slice(0, 4))
   type Summary = {
@@ -284,7 +287,9 @@ test("年度ごとの件数は小さな件数と差から求まる件数を伏�
     suppressed: false,
   })
   const text = JSON.stringify(summary)
-  for (const report of submitted) expect(text).not.toContain(report.id)
+  for (const report of submitted) {
+    expect(text).not.toContain(report.id)
+  }
   expect(text).not.toContain(received)
   expect(text).not.toContain("Invented subject")
 
@@ -315,8 +320,9 @@ test("年度ごとの件数は小さな件数と差から求まる件数を伏�
 
 test("件数を伏せる下限は既定で5、壊れた設定では集計を断る", async () => {
   const fixture = await setup()
-  for (let index = 0; index < 3; index += 1)
+  for (let index = 0; index < 3; index += 1) {
     await fixture.submit(submissionOf({ subject: `Invented subject ${index}` }))
+  }
   await (await fixture.designate(fixture.designee)).acknowledge()
   const year = Number((await fixture.submit()).received_on.slice(0, 4))
   const summary = await fixture.ok<{ minimum_count: number; periods: Array<Json> }>(
@@ -390,8 +396,9 @@ test("新しい受付の知らせは前の日までの受付だけを、中身�
   expect(text).not.toContain(report.id)
   expect(text).not.toContain("public_interest")
   expect(text).not.toContain("Invented subject")
-  for (const person of base.people.filter((person) => person !== approverB))
+  for (const person of base.people.filter((person) => person !== approverB)) {
     expect(text).not.toContain(String(person.accountId))
+  }
 })
 
 test("読み書きの間に外されたときは、同じバッチの文が読み書きを取り消す", async () => {

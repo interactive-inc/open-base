@@ -31,7 +31,9 @@ export const DELETE = factory.createHandlers(
       ...c.req.valid("query"),
       employeeId: actor.employeeId,
     })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

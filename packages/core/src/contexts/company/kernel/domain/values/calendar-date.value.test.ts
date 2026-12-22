@@ -26,7 +26,9 @@ test("不正な暦日の復元を拒否する", () => {
 
 test("日付を保持し、翌暦日の計算で元の日を変えない", () => {
   const date = CalendarDateValue.create("2024-02-28")
-  if (date instanceof Error) throw date
+  if (date instanceof Error) {
+    throw date
+  }
   expect(date.next()).toBe("2024-02-29")
   expect(date.date).toBe("2024-02-28")
   expect(Object.isFrozen(date)).toBe(true)

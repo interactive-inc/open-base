@@ -27,9 +27,12 @@ export function authenticationOrigin(authentication: SystemReadAuthentication, f
   const accountId = zAccountId.safeParse(authentication.accountId)
   const tokenVersion = z.number().int().nonnegative().safeParse(authentication.tokenVersion)
   const sessionFamilyId = zSessionFamilyId.nullable().safeParse(familyId)
-  if (!accountId.success || !tokenVersion.success || !sessionFamilyId.success)
+  if (!accountId.success || !tokenVersion.success || !sessionFamilyId.success) {
     return new Error("browser login code is unavailable")
-  if (authentication.machineCredentialId !== null) return null
+  }
+  if (authentication.machineCredentialId !== null) {
+    return null
+  }
   return Object.freeze({
     accountId: accountId.data,
     tokenVersion: tokenVersion.data,

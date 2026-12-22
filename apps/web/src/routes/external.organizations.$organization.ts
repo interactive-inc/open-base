@@ -32,7 +32,9 @@ export const DELETE = factory.createHandlers(
       id: c.req.valid("param").organization,
       ...c.req.valid("query"),
     })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

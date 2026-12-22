@@ -26,18 +26,33 @@ export class DeleteBudget {
   async execute(props: Props) {
     const command = new RevisionToDelete(props)
     const found = await this.deps.budgetRepository.find(command.id, undefined)
-    if (!found) return new NotFoundError("budget_unavailable")
-    if (!BudgetEntity.isDeletable(found.latest.snapshot))
+
+    if (!found) {
+      return new NotFoundError("budget_unavailable")
+    }
+
+    if (!BudgetEntity.isDeletable(found.latest.snapshot)) {
       return new ConflictError("budget_confirmed_retained")
-    if (found.latest.revision !== command.expected_revision)
+    }
+
+    if (found.latest.revision !== command.expected_revision) {
       return new ConflictError("budget_revision_conflict")
+    }
+
     const result = await this.deps.budgetRepository.delete(command)
-    if (result instanceof NotFoundError)
+
+    if (result instanceof NotFoundError) {
       return new NotFoundError("budget_unavailable", undefined, { cause: result })
-    if (result instanceof ConflictError && result.code === "catalog_record_referenced")
+    }
+
+    if (result instanceof ConflictError && result.code === "catalog_record_referenced") {
       return new ConflictError("budget_confirmed_retained", undefined, { cause: result })
-    if (result instanceof ApplicationError)
+    }
+
+    if (result instanceof ApplicationError) {
       return new ConflictError("budget_revision_conflict", undefined, { cause: result })
+    }
+
     return result
   }
 }

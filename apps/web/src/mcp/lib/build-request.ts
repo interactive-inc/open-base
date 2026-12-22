@@ -16,11 +16,18 @@ export function buildRequest(
   }
 
   const headers: Record<string, string> = {}
-  if (options.idempotencyKey !== undefined) headers["Idempotency-Key"] = options.idempotencyKey
-  if (options.organizationId !== undefined)
+  if (options.idempotencyKey !== undefined) {
+    headers["Idempotency-Key"] = options.idempotencyKey
+  }
+  if (options.organizationId !== undefined) {
     headers["x-company-organization-id"] = options.organizationId
-  if (options.ifMatch !== undefined) headers["if-match"] = options.ifMatch
-  if (options.stepUpToken !== undefined) headers["x-system-step-up"] = options.stepUpToken
+  }
+  if (options.ifMatch !== undefined) {
+    headers["if-match"] = options.ifMatch
+  }
+  if (options.stepUpToken !== undefined) {
+    headers["x-system-step-up"] = options.stepUpToken
+  }
 
   if (token !== null) {
     headers.Authorization = `Bearer ${token}`

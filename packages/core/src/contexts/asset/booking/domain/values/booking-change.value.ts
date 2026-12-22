@@ -21,6 +21,7 @@ export class BookingChangeValue {
 
   constructor(props: Props) {
     const change = bookingChange.parse(props)
+
     this.id = change.id
     this.expected_revision = change.expected_revision
     this.facility_id = change.facility_id

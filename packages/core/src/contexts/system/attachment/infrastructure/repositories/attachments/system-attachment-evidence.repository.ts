@@ -31,11 +31,13 @@ export class SystemAttachmentEvidenceRepository {
           (SELECT state FROM system_attachment_scans WHERE attachment_id = system_attachments.id) AS scan
           FROM system_attachments WHERE id = ${id}`,
     ).first()
+
     return stored === null ? null : rowSchema.safeParse(stored)
   }
   guard(attachment: z.infer<typeof rowSchema>) {
     const id = attachment.id
     const status = attachment.status
+
     return toD1Statement(
       this.c.env.DB,
       sql`SELECT CASE WHEN EXISTS (

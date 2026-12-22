@@ -16,18 +16,25 @@ import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/
 // @authorization permission - 会社へのアクセス資格を持つ本人または属性閲覧権限者が保全済み原記録を参照する
 export const GET = companyFactory.createHandlers(
   zValidator("param", z.object({ employeeId: z.string().regex(/^\S{1,200}$/) }), (validation) => {
-    if (!validation.success) throw new CompanyQueryInvalidError(validation.error)
+    if (!validation.success) {
+      throw new CompanyQueryInvalidError(validation.error)
+    }
   }),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
+    if (actor === undefined) {
+      throw new CompanyAuthenticationRequiredError()
+    }
     if (
       !actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
       (actor.employeeId !== context.req.valid("param").employeeId &&
         !actor.hasPermission("employee:attributes:read"))
-    )
+    ) {
       throw new CompanyAccessDeniedError()
-    if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+    }
+    if (context.env.DB === undefined) {
+      throw new CompanyDatabaseUnavailableError()
+    }
     const gradeAwardArchiveReadAdapter = new GradeAwardArchiveReadAdapter({
       env: { ...context.env, DB: context.env.DB },
       var: context.var,
@@ -35,11 +42,14 @@ export const GET = companyFactory.createHandlers(
     const archive = await gradeAwardArchiveReadAdapter.findByEmployee(
       context.req.valid("param").employeeId,
     )
-    if (archive instanceof Error) throw new CompanyReadUnavailableError(archive)
-    if (archive === null)
+    if (archive instanceof Error) {
+      throw new CompanyReadUnavailableError(archive)
+    }
+    if (archive === null) {
       throw toHttpException(
         new CompanyNotFoundError("保全記録が見つかりません", "grade_award_archive_not_found"),
       )
+    }
     return context.json(archive)
   },
 )

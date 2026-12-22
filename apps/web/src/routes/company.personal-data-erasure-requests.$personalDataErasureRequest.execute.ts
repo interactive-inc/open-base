@@ -16,8 +16,12 @@ export const POST = factory.createHandlers(verifyBearer, async (context) => {
     context.req.param("personalDataErasureRequest"),
     "application",
   )
-  if (context.var.session === null) throw new UnauthorizedError()
+  if (context.var.session === null) {
+    throw new UnauthorizedError()
+  }
   const result = await executeSystemApplicationErasure(context, applicationId, context.var.now())
-  if (result instanceof ApplicationError) throw toHttpException(result)
+  if (result instanceof ApplicationError) {
+    throw toHttpException(result)
+  }
   return context.json({ status: result.kind, attachment_ids: result.attachmentIds }, 200)
 })

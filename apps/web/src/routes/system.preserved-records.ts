@@ -27,7 +27,9 @@ export const GET = systemFactory.createHandlers(
   async (context) => {
     context.header("Cache-Control", "no-store")
     const authentication = context.var.bearerReadAuthentication
-    if (authentication === undefined) throw new SystemForbiddenError()
+    if (authentication === undefined) {
+      throw new SystemForbiddenError()
+    }
     const query = context.req.valid("query")
     const recordAuthorization = new PreservedRecordAuthorizationAdapter(context)
     const authorization = await recordAuthorization.authorize({
@@ -35,8 +37,12 @@ export const GET = systemFactory.createHandlers(
       action: query.action,
       at: context.var.now(),
     })
-    if (authorization instanceof Error) throw new SystemPreservedRecordUnavailableError()
-    if (authorization === null) throw new SystemForbiddenError()
+    if (authorization instanceof Error) {
+      throw new SystemPreservedRecordUnavailableError()
+    }
+    if (authorization === null) {
+      throw new SystemForbiddenError()
+    }
     const disclosePreservedRecordIndexPersistenceAdapter =
       new DisclosePreservedRecordIndexPersistenceAdapter(context)
     const persistence = disclosePreservedRecordIndexPersistenceAdapter.withAuthorization({
@@ -54,7 +60,9 @@ export const GET = systemFactory.createHandlers(
       after: query.cursor,
       limit: query.limit,
     })
-    if (page instanceof Error) throw new SystemPreservedRecordUnavailableError()
+    if (page instanceof Error) {
+      throw new SystemPreservedRecordUnavailableError()
+    }
     return context.json(page, 200)
   },
 )

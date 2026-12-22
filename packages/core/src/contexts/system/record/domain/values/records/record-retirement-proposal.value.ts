@@ -55,8 +55,13 @@ export class RecordRetirementProposalValue {
     const plan = input.plan
     const receipt = input.terminalReceipt
     const target = plan.target(plan.totalPages)
-    if (target instanceof Error) return target
+
+    if (target instanceof Error) {
+      return target
+    }
+
     const terminal = plan.coverage.at(-1)
+
     if (
       terminal === undefined ||
       receipt.planId !== plan.id ||
@@ -65,8 +70,10 @@ export class RecordRetirementProposalValue {
       receipt.coveragePageId !== terminal.terminalPageId ||
       receipt.coveragePageDigest !== terminal.terminalDigest ||
       Date.parse(receipt.checkedAt) < Date.parse(plan.createdAt)
-    )
+    ) {
       return new Error("retirement proposal does not reference the plan terminal receipt")
+    }
+
     const parsed = intentSchema.safeParse({
       version: 1,
       operation: "system.record.retire",
@@ -77,11 +84,23 @@ export class RecordRetirementProposalValue {
       terminalReceipt: verificationReceiptFields(receipt),
       terminalReceiptDigest: receipt.digest,
     })
-    if (!parsed.success) return parsed.error
+
+    if (!parsed.success) {
+      return parsed.error
+    }
+
     const canonical = CanonicalSystemJsonValue.create(parsed.data)
-    if (canonical instanceof Error) return canonical
+
+    if (canonical instanceof Error) {
+      return canonical
+    }
+
     const digest = await ProposalDigestValue.create(canonical)
-    if (digest instanceof Error) return digest
+
+    if (digest instanceof Error) {
+      return digest
+    }
+
     return new RecordRetirementProposalValue(
       Object.freeze({
         canonical,
@@ -110,17 +129,29 @@ export class RecordRetirementProposalValue {
 
   static async restore(input: unknown): Promise<RecordRetirementProposalValue | Error> {
     const parsed = intentSchema.safeParse(input)
-    if (!parsed.success) return parsed.error
+
+    if (!parsed.success) {
+      return parsed.error
+    }
+
     const plan = await RecordRetirementVerificationPlanEntity.restore(
       parsed.data.plan,
       parsed.data.planDigest,
     )
-    if (plan instanceof Error) return plan
+
+    if (plan instanceof Error) {
+      return plan
+    }
+
     const receipt = await RecordRetirementVerificationReceiptEntity.restore(
       parsed.data.terminalReceipt,
       parsed.data.terminalReceiptDigest,
     )
-    if (receipt instanceof Error) return receipt
+
+    if (receipt instanceof Error) {
+      return receipt
+    }
+
     return this.create({
       plan,
       terminalReceipt: receipt,

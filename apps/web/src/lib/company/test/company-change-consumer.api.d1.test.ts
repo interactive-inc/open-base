@@ -87,7 +87,9 @@ async function fixture() {
     await next()
   })
   app.onError((error, context) => {
-    if (!(error instanceof CompanyHTTPException)) throw error
+    if (!(error instanceof CompanyHTTPException)) {
+      throw error
+    }
     return context.json({ code: error.code }, error.status)
   })
   app.get("/changes", ...changes)
@@ -107,7 +109,9 @@ async function fixture() {
         recordedAt: revision,
         resources,
       })
-      if (command instanceof Error) throw command
+      if (command instanceof Error) {
+        throw command
+      }
       expect(await repository.write(command)).toMatchObject({ kind: "applied" })
     },
     async request(this: void, path: string) {
@@ -243,13 +247,19 @@ async function advance(props: {
 }) {
   const state = props.consumer
   const query = new URLSearchParams({ limit: String(props.limit) })
-  if (state.cursor !== null) query.set("cursor", state.cursor)
-  if (state.throughRevision !== null) query.set("through_revision", String(state.throughRevision))
+  if (state.cursor !== null) {
+    query.set("cursor", state.cursor)
+  }
+  if (state.throughRevision !== null) {
+    query.set("through_revision", String(state.throughRevision))
+  }
   const page = pageSchema.parse(await props.request(`/changes?${query.toString()}`))
   state.throughRevision = page.through_revision
   for (const change of page.data) {
     const path = paths.get(change.resource_type)
-    if (path === undefined) throw new Error("Unmapped Company resource")
+    if (path === undefined) {
+      throw new Error("Unmapped Company resource")
+    }
     const snapshot = snapshotSchema.parse(
       await props.request(
         `/${path}?${new URLSearchParams({
@@ -263,8 +273,9 @@ async function advance(props: {
     const key = `${change.resource_type}:${change.resource_id}`
     delete state.staged[key]
     for (const resource of snapshot.resources) {
-      if (resource.type === change.resource_type && resource.id === change.resource_id)
+      if (resource.type === change.resource_type && resource.id === change.resource_id) {
         state.staged[key] = resource
+      }
     }
   }
   state.cursor = page.next_cursor
@@ -278,7 +289,9 @@ async function advance(props: {
 
 async function complete(props: Parameters<typeof advance>[0]) {
   for (const attempt of Array.from({ length: 100 }, (_, index) => index)) {
-    if (!(await advance(props))) return
+    if (!(await advance(props))) {
+      return
+    }
     expect(attempt).toBeLessThan(99)
   }
   throw new Error("Company feed did not complete")
@@ -300,8 +313,9 @@ async function snapshot(props: {
       ),
     )
     expect(response.organizationRevision).toBe(props.revision)
-    for (const resource of response.resources)
+    for (const resource of response.resources) {
       collected[`${resource.type}:${resource.id}`] = resource
+    }
   }
   return collected
 }

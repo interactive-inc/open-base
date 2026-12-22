@@ -30,7 +30,9 @@ export const GET = systemFactory.createHandlers(
     const exchangeId = context.req.valid("param").exchangeId
     const systemIntegrationExchangeRepository = new SystemIntegrationExchangeRepository(context)
     const exchange = await systemIntegrationExchangeRepository.find(exchangeId)
-    if (exchange instanceof Error) throw new SystemIntegrationUnavailableError(exchange)
+    if (exchange instanceof Error) {
+      throw new SystemIntegrationUnavailableError(exchange)
+    }
     if (
       exchange === null ||
       !authorizeSystemOperation(context.var.permissions, "integration:read", context.var.now(), {
@@ -42,7 +44,9 @@ export const GET = systemFactory.createHandlers(
     }
     const systemReconciliationRepository = new SystemReconciliationRepository(context)
     const runs = await systemReconciliationRepository.findMany(exchangeId)
-    if (runs instanceof Error) throw new SystemIntegrationUnavailableError(runs)
+    if (runs instanceof Error) {
+      throw new SystemIntegrationUnavailableError(runs)
+    }
     return context.json(
       {
         reconciliations: runs.map((run) => ({
@@ -96,7 +100,9 @@ export const POST = systemFactory.createHandlers(
     const exchangeId = context.req.valid("param").exchangeId
     const systemIntegrationExchangeRepository = new SystemIntegrationExchangeRepository(context)
     const exchange = await systemIntegrationExchangeRepository.find(exchangeId)
-    if (exchange instanceof Error) throw new SystemIntegrationUnavailableError(exchange)
+    if (exchange instanceof Error) {
+      throw new SystemIntegrationUnavailableError(exchange)
+    }
     if (
       exchange === null ||
       exchange.connectorId !== body.connector_id ||
@@ -150,7 +156,9 @@ export const POST = systemFactory.createHandlers(
       metadataJson: null,
       occurredAt: now,
     })
-    if (event instanceof Error) throw new SystemIntegrationUnavailableError(event)
+    if (event instanceof Error) {
+      throw new SystemIntegrationUnavailableError(event)
+    }
     const repository = new SystemReconciliationRepository(context)
     const auditRepository = new SystemAuditEventRepository(context)
     const auditStatements = auditRepository.prepareAppend(event)
@@ -161,9 +169,15 @@ export const POST = systemFactory.createHandlers(
       assertion: assertionInput,
       reconciliation: reconciliationInput,
     })
-    if (result instanceof Error) throw new SystemIntegrationInvalidError(result)
-    if (result.kind === "conflict") throw new SystemIntegrationConflictError()
-    if (result.kind === "unavailable") throw new SystemIntegrationUnavailableError(result.cause)
+    if (result instanceof Error) {
+      throw new SystemIntegrationInvalidError(result)
+    }
+    if (result.kind === "conflict") {
+      throw new SystemIntegrationConflictError()
+    }
+    if (result.kind === "unavailable") {
+      throw new SystemIntegrationUnavailableError(result.cause)
+    }
     return context.json({ reconciliation: systemReconciliationRunResponse(result.run) }, 201)
   },
 )

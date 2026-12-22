@@ -40,7 +40,9 @@ export const POST = factory.createHandlers(
       access,
     })
     const result = await recordHistoryExceptionAction.execute(command)
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

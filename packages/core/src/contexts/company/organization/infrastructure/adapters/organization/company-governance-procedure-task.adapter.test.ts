@@ -29,7 +29,9 @@ describe("CompanyGovernanceProcedureTaskAdapter", () => {
     })
 
     expect(task).not.toBeInstanceOf(CompanyGovernanceAuthorityError)
-    if (task instanceof CompanyGovernanceAuthorityError) return
+    if (task instanceof CompanyGovernanceAuthorityError) {
+      return
+    }
     expect(task).toMatchObject({
       requiredApprovals: 2,
       requiredParticipants: 2,
@@ -52,7 +54,9 @@ describe("CompanyGovernanceProcedureTaskAdapter", () => {
       proposalDigest: proposalDigestSchema.parse("a".repeat(64)),
     })
     expect(persistence).not.toBeInstanceOf(Error)
-    if (persistence instanceof Error) return
+    if (persistence instanceof Error) {
+      return
+    }
     expect(persistence.task).toMatchObject({
       requiredApprovals: 2,
       requiredParticipants: 2,
@@ -65,7 +69,9 @@ describe("CompanyGovernanceProcedureTaskAdapter", () => {
   test("異なる責務assignmentや個人資格を一つの合議として混ぜずfail closedにする", async () => {
     const resolution = collectiveResolution()
     const first = resolution.candidates[0]
-    if (first === undefined) throw new Error("candidate fixture is missing")
+    if (first === undefined) {
+      throw new Error("candidate fixture is missing")
+    }
     const mixed: CompanyGovernanceAuthorityResolution = {
       ...resolution,
       candidates: [

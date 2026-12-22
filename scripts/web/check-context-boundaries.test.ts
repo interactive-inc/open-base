@@ -87,8 +87,9 @@ test("Systemのwebはpackage名で書いても下位コンテキスト、全体s
     "@/api/app",
     "@/routes/company.employees",
     "./example",
-  ])
+  ]) {
     expect(reasons(specifier), specifier).toHaveLength(1)
+  }
 })
 
 test("境界の検査が使う分類の一覧はcoreのexportsと一致する", () => {

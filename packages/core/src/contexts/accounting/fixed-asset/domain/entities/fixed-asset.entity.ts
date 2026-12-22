@@ -331,18 +331,30 @@ export class FixedAssetEntity {
   /** 保存した版から利用者が送った版を取り出す。再送の比較に使う。 */
   static commandOf(snapshot: FixedAssetSnapshot): Readonly<FixedAssetChangeValue> {
     const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
+
     return FixedAssetChangeValue.schema.parse(Object.fromEntries(entries))
   }
 
   /** 申請の版を承認に回す本文。申請の版でなければ無い。 */
   static approvalPayloadOf(snapshot: FixedAssetSnapshot) {
-    if (snapshot.pending === null) return null
-    if (snapshot.pending === "register")
+    if (snapshot.pending === null) {
+      return null
+    }
+
+    if (snapshot.pending === "register") {
       return fixedAssetApprovalRules.payload("register", snapshot, termsOf(snapshot))
-    if (snapshot.pending === "correct" && snapshot.correction)
+    }
+
+    if (snapshot.pending === "correct" && snapshot.correction) {
       return fixedAssetApprovalRules.payload("correct", snapshot, termsOf(snapshot.correction))
+    }
+
     const disposal = snapshot.disposal
-    if (!disposal) return null
+
+    if (!disposal) {
+      return null
+    }
+
     return fixedAssetApprovalRules.payload("dispose", snapshot, {
       name: snapshot.name,
       acquisition_cost_yen: snapshot.acquisition_cost_yen,
@@ -362,15 +374,22 @@ export class FixedAssetEntity {
     next: FixedAssetContent,
     thresholdYen: number,
   ) {
-    if (type === "disposed" || type === "disposal_requested") return true
-    if (type === "registered" || type === "drafted")
+    if (type === "disposed" || type === "disposal_requested") {
+      return true
+    }
+
+    if (type === "registered" || type === "drafted") {
       return next.acquisition_cost_yen >= thresholdYen
-    if (type === "corrected" || type === "correction_requested")
+    }
+
+    if (type === "corrected" || type === "correction_requested") {
       return (
         previous !== null &&
         FixedAssetChangeValue.differs(previous, next, FixedAssetChangeValue.BASIS_KEYS) &&
         Math.max(previous.acquisition_cost_yen, next.acquisition_cost_yen) >= thresholdYen
       )
+    }
+
     return false
   }
 
@@ -383,13 +402,20 @@ export class FixedAssetEntity {
   ): FixedAssetJournalLine[] {
     const result = snapshot.disposal_result
     const disposal = snapshot.disposal
-    if (!result || !disposal) return []
-    if (snapshot.method === "lump_sum")
+
+    if (!result || !disposal) {
+      return []
+    }
+
+    if (snapshot.method === "lump_sum") {
       return depreciationLineRules.journalLinesOf([
         { role: "proceeds", side: "debit", amount_yen: disposal.proceeds_yen },
         { role: "gain", side: "credit", amount_yen: result.gain_yen },
       ])
+    }
+
     const catchUp = result.catch_up?.amount_yen ?? 0
+
     return depreciationLineRules.journalLinesOf([
       { role: "depreciation", side: "debit", amount_yen: catchUp },
       { role: "accumulated", side: "debit", amount_yen: result.accumulated_yen - catchUp },
@@ -404,7 +430,11 @@ export class FixedAssetEntity {
   static disposalJournalDraftOf(snapshot: FixedAssetSnapshot): FixedAssetJournalDraft | null {
     const entry = snapshot.disposal_result?.journal_entry
     const disposal = snapshot.disposal
-    if (!entry || !disposal) return null
+
+    if (!entry || !disposal) {
+      return null
+    }
+
     return {
       entry_id: entry.id,
       entry_date: disposal.on,
@@ -425,20 +455,34 @@ export class FixedAssetEntity {
     context: FixedAssetContext,
   ): FixedAssetEntity | ConflictError {
     const next = new FixedAssetChangeValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("fixed_asset_revision_conflict")
-    if (previous && previous.id !== next.id)
+    }
+
+    if (previous && previous.id !== next.id) {
       return new ConflictError("invalid_fixed_asset_transition")
-    if (previous && FINAL.has(previous.status)) return new ConflictError("fixed_asset_closed")
+    }
+
+    if (previous && FINAL.has(previous.status)) {
+      return new ConflictError("fixed_asset_closed")
+    }
+
     const type = next.change.type
     const transition = transitionOf(previous, next)
-    if (!transition.ok) return new ConflictError("invalid_fixed_asset_transition")
+
+    if (!transition.ok) {
+      return new ConflictError("invalid_fixed_asset_transition")
+    }
+
     if (
       (type === "correction_requested" || (type === "corrected" && previous?.pending === null)) &&
       previous &&
       FixedAssetChangeValue.sameContent(previous, transition.content)
-    )
+    ) {
       return new ConflictError("fixed_asset_unchanged")
+    }
+
     if (
       (type === "correction_requested" || type === "corrected") &&
       previous &&
@@ -448,15 +492,30 @@ export class FixedAssetEntity {
         transition.content,
         FixedAssetChangeValue.FIXED_AFTER_DEPRECIATION_KEYS,
       )
-    )
+    ) {
       return new ConflictError("fixed_asset_basis_fixed")
+    }
+
     const rule = FixedAssetRuleResolver.resolveFixedAssetRule(transition.content)
-    if (rule instanceof ApplicationError) return rule
+
+    if (rule instanceof ApplicationError) {
+      return rule
+    }
+
     const approval = FixedAssetEntity.approve(previous, next, context)
-    if (approval instanceof ApplicationError) return approval
+
+    if (approval instanceof ApplicationError) {
+      return approval
+    }
+
     const disposal = FixedAssetEntity.dispose(next, rule, context)
-    if (disposal instanceof ApplicationError) return disposal
+
+    if (disposal instanceof ApplicationError) {
+      return disposal
+    }
+
     const effective = previous?.status === "in_service" && type !== "corrected" ? previous : null
+
     const status =
       type === "drafted"
         ? "pending"
@@ -465,6 +524,7 @@ export class FixedAssetEntity {
           : type === "withdrawn" && previous?.pending === "register"
             ? "withdrawn"
             : "in_service"
+
     const basis =
       type === "registered" || type === "corrected"
         ? {
@@ -472,6 +532,7 @@ export class FixedAssetEntity {
             application_number: next.change.application_number,
           }
         : (previous?.basis ?? null)
+
     const snapshot = fixedAssetSnapshotSchema.parse({
       name: next.name,
       category: next.category,
@@ -502,6 +563,7 @@ export class FixedAssetEntity {
       residual_yen: effective ? effective.residual_yen : rule.residual_yen,
       disposal_result: disposal,
     })
+
     return new FixedAssetEntity({
       name: snapshot.name,
       category: snapshot.category,
@@ -541,21 +603,32 @@ export class FixedAssetEntity {
     context: FixedAssetContext,
   ) {
     const change = next.change
-    if (change.type !== "registered" && change.type !== "corrected" && change.type !== "disposed")
+
+    if (change.type !== "registered" && change.type !== "corrected" && change.type !== "disposed") {
       return null
+    }
+
     const number = change.application_number
     const before = change.type === "registered" ? null : previous
     const target = change.type === "corrected" && previous?.correction ? previous.correction : next
+
     const required = FixedAssetEntity.requiresApproval(
       change.type,
       before,
       target,
       context.thresholdYen,
     )
-    if (number === null) return required ? new ConflictError("fixed_asset_approval_required") : null
+
+    if (number === null) {
+      return required ? new ConflictError("fixed_asset_approval_required") : null
+    }
+
     const payload = previous && FixedAssetEntity.approvalPayloadOf(previous)
-    if (!payload || !context.approval?.matches(number, payload))
+
+    if (!payload || !context.approval?.matches(number, payload)) {
       return new ConflictError("fixed_asset_approval_invalid")
+    }
+
     return number
   }
 
@@ -569,14 +642,22 @@ export class FixedAssetEntity {
     context: FixedAssetContext,
   ) {
     const disposal = next.disposal
-    if (next.change.type !== "disposed" || !disposal) return null
+
+    if (next.change.type !== "disposed" || !disposal) {
+      return null
+    }
+
     const last = context.last
     const cost = next.acquisition_cost_yen
     const opening = next.opening?.accumulated_yen ?? 0
     const month = fixedAssetMonthRules.monthOf(disposal.on)
-    if (last && last.to_month > month)
+
+    if (last && last.to_month > month) {
       return new ConflictError("fixed_asset_disposal_before_depreciation")
+    }
+
     let catchUp: DepreciationLine | null = null
+
     if (next.method !== "lump_sum") {
       const line = DepreciationCalculator.computeDepreciation({
         content: next,
@@ -585,8 +666,13 @@ export class FixedAssetEntity {
         fiscalYear: disposal.fiscal_year,
         through: month,
       })
-      if (line instanceof ApplicationError) return line
+
+      if (line instanceof ApplicationError) {
+        return line
+      }
+
       catchUp = line
+
       if (next.method === "immediate_sme" && line && line.amount_yen > 0) {
         const cap = SmallAssetCap.checkSmeCap(
           rule,
@@ -594,14 +680,19 @@ export class FixedAssetEntity {
           context.smeUsedYen,
           line.amount_yen,
         )
-        if (cap) return cap
+
+        if (cap) {
+          return cap
+        }
       }
     }
+
     const accumulated = catchUp?.accumulated_yen ?? last?.accumulated_yen ?? opening
     const book = cost - accumulated
     const lump = next.method === "lump_sum"
     const gain = lump ? disposal.proceeds_yen : Math.max(0, disposal.proceeds_yen - book)
     const loss = lump ? 0 : Math.max(0, book - disposal.proceeds_yen)
+
     const result = {
       catch_up: catchUp,
       accumulated_yen: accumulated,
@@ -610,12 +701,14 @@ export class FixedAssetEntity {
       loss_yen: loss,
       journal_entry: null,
     }
+
     const lines = FixedAssetEntity.disposalJournalLinesOf({
       acquisition_cost_yen: next.acquisition_cost_yen,
       method: next.method,
       disposal: next.disposal,
       disposal_result: result,
     })
+
     return {
       ...result,
       journal_entry:

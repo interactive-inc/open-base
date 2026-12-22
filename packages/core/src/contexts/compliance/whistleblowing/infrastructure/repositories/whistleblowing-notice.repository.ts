@@ -29,8 +29,10 @@ export class WhistleblowingNoticeRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       current: current ? { notice: parse(current), revision: current.revision } : null,
@@ -62,6 +64,7 @@ export class WhistleblowingNoticeRepository {
       status: notice.status,
       reason: notice.reason,
     }
+
     return this.c.var.revisions.save(storage, { command, key, references })
   }
 }

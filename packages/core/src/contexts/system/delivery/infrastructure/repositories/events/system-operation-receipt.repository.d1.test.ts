@@ -27,7 +27,9 @@ async function fixture() {
   })
   const repository = new SystemOperationReceiptRepository(createContext(database))
   const entity = await SystemOperationReceiptEntity.create(input)
-  if (entity instanceof Error) throw entity
+  if (entity instanceof Error) {
+    throw entity
+  }
   return { database, repository, entity }
 }
 async function failure(operation: Promise<unknown>) {
@@ -47,7 +49,9 @@ test("準備だけでは保存せず、業務変更と結果を一緒に確定�
   ])
   const read = await repository.find(input)
   expect(read).toBeInstanceOf(SystemOperationReceiptEntity)
-  if (!(read instanceof SystemOperationReceiptEntity)) throw read
+  if (!(read instanceof SystemOperationReceiptEntity)) {
+    throw read
+  }
   expect(read).toEqual(entity)
   expect(Object.isFrozen(read)).toBe(true)
   expect(
@@ -90,7 +94,9 @@ test("結果読取にも同じtransactionの認可条件を適用する", async 
 test("対象範囲ごとにキーを分け、結果の不正なdigestを成功として返さない", async () => {
   const { database, repository, entity } = await fixture()
   const other = await SystemOperationReceiptEntity.create({ ...input, scopeKey: "scope:2" })
-  if (other instanceof Error) throw other
+  if (other instanceof Error) {
+    throw other
+  }
   await database.batch([repository.prepare(entity), repository.prepare(other)])
   expect(await repository.find({ ...input, scopeKey: "scope:missing" })).toBeNull()
   await execSql(database, "DROP TRIGGER system_operation_receipts_no_update")
@@ -113,14 +119,16 @@ test("入力の識別子・digest・結果JSONと容量を検証する", async (
     { recordedAt: -1 },
     { result: undefined },
     { result: "x".repeat(1_000_001) },
-  ])
+  ]) {
     expect(await SystemOperationReceiptEntity.create({ ...input, ...override })).toBeInstanceOf(
       Error,
     )
+  }
   const first = await SystemOperationReceiptEntity.create({ ...input, result: { b: 2, a: 1 } })
   const second = await SystemOperationReceiptEntity.create({ ...input, result: { a: 1, b: 2 } })
-  if (first instanceof Error || second instanceof Error)
+  if (first instanceof Error || second instanceof Error) {
     throw new Error("canonical result is invalid")
+  }
   expect(first.resultJson).toBe(second.resultJson)
   expect(first.resultDigest).toBe(second.resultDigest)
 })
@@ -160,8 +168,9 @@ test("各製品の追記migrationが同じ列・索引・変更禁止triggerを�
     "create_system_operation_receipts",
     "guard_system_operation_receipt_update",
     "guard_system_operation_receipt_delete",
-  ])
+  ]) {
     released.exec(readReleasedSystemMigration(name))
+  }
   const structure = (database: DatabaseSync) =>
     database
       .prepare(

@@ -6,6 +6,8 @@ const TOKEN_PATTERN = /^[0-9a-f]{64}$/
 export async function hashSystemPasskeyEnrollmentToken(
   token: string,
 ): Promise<string | null | Error> {
-  if (!TOKEN_PATTERN.test(token)) return null
+  if (!TOKEN_PATTERN.test(token)) {
+    return null
+  }
   return await new SystemPrincipalSecretService().hashRawSecret(token)
 }

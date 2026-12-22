@@ -133,6 +133,7 @@ export class SystemProcedureRepository {
            ORDER BY definition.key
            LIMIT ${input.limit} OFFSET ${input.offset}`,
       ).all<ProcedureRow>()
+
       const total = await toD1Statement(
         this.c.env.DB,
         sql`SELECT count(*) AS total
@@ -143,10 +144,16 @@ export class SystemProcedureRepository {
            WHERE definition.status = 'active'
              AND (${input.category} IS NULL OR revision.category = ${input.category})`,
       ).first<number>("total")
+
       const definitions: ProcedureDefinitionEntity[] = []
+
       for (const row of rows.results) {
         const definition = this.restore(row)
-        if (definition instanceof Error) return definition
+
+        if (definition instanceof Error) {
+          return definition
+        }
+
         definitions.push(definition)
       }
 
@@ -175,6 +182,7 @@ export class SystemProcedureRepository {
       if (isAbortedByGuard(cause) || this.isConstraintConflict(cause)) {
         return new ConflictError("revision_conflict", undefined, { cause })
       }
+
       return cause instanceof Error
         ? cause
         : new Error("failed to publish system procedure", { cause })
@@ -190,8 +198,10 @@ export class SystemProcedureRepository {
       !Number.isSafeInteger(expectedRevision) ||
       expectedRevision < 0 ||
       definition.revision !== expectedRevision + 1
-    )
+    ) {
       throw new Error("invalid procedure revision")
+    }
+
     return expectedRevision === 0
       ? this.prepareInitialPublish(definition)
       : this.prepareRevisionPublish(definition, expectedRevision)
@@ -207,9 +217,15 @@ export class SystemProcedureRepository {
         this.c.env.DB,
         sql`SELECT current_revision, status FROM system_procedure_definitions WHERE key = ${input.key}`,
       ).first<{ current_revision: number; status: "active" | "retired" }>()
-      if (existing === null || existing.status === "retired") return new NotFoundError("not_found")
-      if (existing.current_revision !== input.expectedRevision)
+
+      if (existing === null || existing.status === "retired") {
+        return new NotFoundError("not_found")
+      }
+
+      if (existing.current_revision !== input.expectedRevision) {
         return new ConflictError("revision_conflict")
+      }
+
       await this.c.env.DB.batch([
         toD1Statement(
           this.c.env.DB,
@@ -222,8 +238,10 @@ export class SystemProcedureRepository {
 
       return true
     } catch (cause) {
-      if (isAbortedByGuard(cause))
+      if (isAbortedByGuard(cause)) {
         return new ConflictError("revision_conflict", undefined, { cause })
+      }
+
       return cause instanceof Error
         ? cause
         : new Error("failed to retire system procedure", { cause })
@@ -289,7 +307,10 @@ export class SystemProcedureRepository {
   private restore(row: ProcedureRow): ProcedureDefinitionEntity | Error {
     try {
       const accountId = zAccountId.safeParse(row.created_by_account_id)
-      if (!accountId.success) return new InvalidSystemProposalError("invalid_shape")
+
+      if (!accountId.success) {
+        return new InvalidSystemProposalError("invalid_shape")
+      }
 
       return ProcedureDefinitionEntity.create({
         key: row.procedure_key,

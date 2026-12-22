@@ -42,8 +42,9 @@ export async function revokeSystemScopedRoleBindingsWithEffects(
     !Number.isSafeInteger(input.now.getTime()) ||
     relatedResourceIds.length > 500 ||
     relatedResourceIds.some((id) => id.length < 1 || id.length > 255)
-  )
+  ) {
     return "forbidden"
+  }
 
   const allowed = await RevokeSystemScopedRoleBindingAdapter.canActorManage({
     database: input.database,
@@ -52,19 +53,27 @@ export async function revokeSystemScopedRoleBindingsWithEffects(
     resourceId: input.resourceId,
     requiredPermissionKey: input.requiredPermissionKey,
   })
-  if (allowed instanceof Error) return allowed
-  if (!allowed) return "forbidden"
+  if (allowed instanceof Error) {
+    return allowed
+  }
+  if (!allowed) {
+    return "forbidden"
+  }
 
   const context = createContext(input.database)
   const all = await new SystemRoleBindingRepository(context).findMany(target.data)
-  if (all instanceof Error) return all
+  if (all instanceof Error) {
+    return all
+  }
   const bindings = all.filter(
     (binding) =>
       binding.revokedAt === null &&
       binding.resource?.type === input.resourceType &&
       binding.resource.id === input.resourceId,
   )
-  if (bindings.length > 0 && actor.data === target.data) return "forbidden"
+  if (bindings.length > 0 && actor.data === target.data) {
+    return "forbidden"
+  }
 
   const auditRepository = new SystemAuditEventRepository(context)
   const auditStatements: D1PreparedStatement[] = []
@@ -77,15 +86,21 @@ export async function revokeSystemScopedRoleBindingsWithEffects(
       requiredPermissionKey: input.requiredPermissionKey,
       targetRoleId: binding.roleId,
     })
-    if (mayRevoke instanceof Error) return mayRevoke
-    if (!mayRevoke) return "forbidden"
+    if (mayRevoke instanceof Error) {
+      return mayRevoke
+    }
+    if (!mayRevoke) {
+      return "forbidden"
+    }
 
     const before = StableSystemAuditJsonValue.create({
       account_id: target.data,
       role_id: binding.roleId,
       resource: { type: input.resourceType, id: input.resourceId },
     })
-    if (before instanceof Error) return before
+    if (before instanceof Error) {
+      return before
+    }
     const audit = createAuditEvent(context.var.uuid(), {
       actorAccountId: actor.data,
       action: SYSTEM_AUDIT_ACTIONS.systemIamRoleBindingRevoked,
@@ -99,7 +114,9 @@ export async function revokeSystemScopedRoleBindingsWithEffects(
       metadataJson: null,
       occurredAt: input.now,
     })
-    if (audit instanceof Error) return audit
+    if (audit instanceof Error) {
+      return audit
+    }
     auditStatements.push(...auditRepository.prepareAppend(audit))
   }
 
@@ -120,7 +137,9 @@ export async function revokeSystemScopedRoleBindingsWithEffects(
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("System invitation lookup failed")
     }
-    if (!invitations.success) return new Error("System invitation lookup did not succeed")
+    if (!invitations.success) {
+      return new Error("System invitation lookup did not succeed")
+    }
     for (const invitation of invitations.results) {
       const mayRevoke = await RevokeSystemScopedRoleBindingAdapter.canActorManage({
         database: input.database,
@@ -130,14 +149,20 @@ export async function revokeSystemScopedRoleBindingsWithEffects(
         requiredPermissionKey: input.requiredPermissionKey,
         targetRoleId: invitation.role_id,
       })
-      if (mayRevoke instanceof Error) return mayRevoke
-      if (!mayRevoke) return "forbidden"
+      if (mayRevoke instanceof Error) {
+        return mayRevoke
+      }
+      if (!mayRevoke) {
+        return "forbidden"
+      }
       invitationIds.push(invitation.id)
       const before = StableSystemAuditJsonValue.create({
         role_id: invitation.role_id,
         resource: { type: input.resourceType, id: input.resourceId },
       })
-      if (before instanceof Error) return before
+      if (before instanceof Error) {
+        return before
+      }
       const audit = createAuditEvent(context.var.uuid(), {
         actorAccountId: actor.data,
         action: SYSTEM_AUDIT_ACTIONS.systemAccountInvitationRevoked,
@@ -151,7 +176,9 @@ export async function revokeSystemScopedRoleBindingsWithEffects(
         metadataJson: null,
         occurredAt: input.now,
       })
-      if (audit instanceof Error) return audit
+      if (audit instanceof Error) {
+        return audit
+      }
       invitationAuditStatements.push(...auditRepository.prepareAppend(audit))
     }
   }

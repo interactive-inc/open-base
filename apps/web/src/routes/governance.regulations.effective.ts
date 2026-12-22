@@ -30,7 +30,9 @@ export const GET = factory.createHandlers(
       on,
       kind: query.kind,
     })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     const manages = actor.permissionKeys.has("regulation:read")
     const withheld = manages ? result.withheld : []
     await actor.disclose(

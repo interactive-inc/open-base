@@ -23,7 +23,9 @@ const saved = WrittenResolutionEntity.change(null, command, {
   articles: { revision: 1, board_written_resolution: true },
   consents: [],
 })
-if (saved instanceof ApplicationError) throw saved
+if (saved instanceof ApplicationError) {
+  throw saved
+}
 const proposal = {
   revision: 1,
   snapshot: {

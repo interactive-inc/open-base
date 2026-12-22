@@ -71,40 +71,74 @@ export class RecordInquiry {
     const loaded = await this.deps.inquiriesRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
     if (latest) {
       const state = await this.deps.inquiriesRepository.readState(props.id)
-      if (!isInquiryVisibleService.isInquiryVisible(state, this.deps.canReadEscalated))
+
+      if (!isInquiryVisibleService.isInquiryVisible(state, this.deps.canReadEscalated)) {
         return new NotFoundError("inquiry_not_found")
-      if (state?.erased) return new ConflictError("inquiry_erased")
+      }
+
+      if (state?.erased) {
+        return new ConflictError("inquiry_erased")
+      }
     }
+
     const inquiry = InquiryEntity.change(latest, omitKeys(props, ["key"]), this.deps.now)
-    if (inquiry instanceof ApplicationError) return inquiry
+
+    if (inquiry instanceof ApplicationError) {
+      return inquiry
+    }
+
     const references: WriteEffect[] = []
+
     if (!latest) {
       const requester = await this.deps.checkRequester(props.requester)
-      if (requester instanceof ApplicationError) return requester
+
+      if (requester instanceof ApplicationError) {
+        return requester
+      }
+
       references.push(...requester)
     }
+
     if (inquiry.assigneeChanged && props.assignee_id !== null) {
       const directory = this.deps.directory
       const principal = await directory.findPrincipal(props.assignee_id)
-      if (principal instanceof Error)
+
+      if (principal instanceof Error) {
         return new UnavailableError("principal_directory_unavailable", undefined, {
           cause: principal,
         })
-      if (!principal) return new NotFoundError("inquiry_assignee_not_found")
-      if (principal.kind !== "human" && principal.kind !== "agent")
+      }
+
+      if (!principal) {
+        return new NotFoundError("inquiry_assignee_not_found")
+      }
+
+      if (principal.kind !== "human" && principal.kind !== "agent") {
         return new ConflictError("inquiry_assignee_kind_invalid")
+      }
+
       const status = await directory.accountStatus(principal.accountId)
-      if (status instanceof Error)
+
+      if (status instanceof Error) {
         return new UnavailableError("principal_directory_unavailable", undefined, { cause: status })
-      if (status !== "active") return new ConflictError("inquiry_assignee_inactive")
+      }
+
+      if (status !== "active") {
+        return new ConflictError("inquiry_assignee_inactive")
+      }
+
       references.push(directory.activePrincipalGuard(props.assignee_id, ["human", "agent"]))
     }
+
     return this.deps.inquiriesRepository.save(inquiry, props.key, references)
   }
 }

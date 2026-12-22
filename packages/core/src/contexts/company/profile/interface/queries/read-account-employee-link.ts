@@ -19,7 +19,11 @@ export class ReadAccountEmployeeLink implements AccountEmployeeLinkReadPort {
         ? { accountIds: [query.accountId] }
         : { employeeIds: [query.employeeId] }),
     })
-    if (links instanceof Error) return { ok: false, cause: links }
+
+    if (links instanceof Error) {
+      return { ok: false, cause: links }
+    }
+
     return { ok: true, records: links.map((link) => ({ link })) }
   }
 }

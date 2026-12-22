@@ -32,16 +32,24 @@ export class DeleteOpportunity {
 
   async execute(props: Props) {
     const command = new RevisionToDelete(props)
+
     const result = await this.deps.opportunityRepository.delete(
       command,
       this.deps.unreferenced(command.id),
     )
-    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable")
+
+    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
       return new NotFoundError("opportunity_not_found", undefined, { cause: result })
-    if (result instanceof ApplicationError && result.code === "catalog_revision_conflict")
+    }
+
+    if (result instanceof ApplicationError && result.code === "catalog_revision_conflict") {
       return new ConflictError("opportunity_revision_conflict", undefined, { cause: result })
-    if (result instanceof ApplicationError)
+    }
+
+    if (result instanceof ApplicationError) {
       return new ConflictError("opportunity_referenced", undefined, { cause: result })
+    }
+
     return result
   }
 }

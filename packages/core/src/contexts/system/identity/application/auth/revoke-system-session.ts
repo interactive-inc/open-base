@@ -35,10 +35,20 @@ export class RevokeSystemSession {
     }
 
     const tokenHash = await this.deps.materialService.hashRawToken(props.rawToken)
-    if (tokenHash instanceof Error) return tokenHash
+
+    if (tokenHash instanceof Error) {
+      return tokenHash
+    }
+
     const session = await this.deps.sessionRepository.find(tokenHash)
-    if (session instanceof Error) return session
-    if (session === null || session.revokedAt !== null) return RevokeSystemSession.completed()
+
+    if (session instanceof Error) {
+      return session
+    }
+
+    if (session === null || session.revokedAt !== null) {
+      return RevokeSystemSession.completed()
+    }
 
     const audit = createSessionAuditService.create(this.c.var.uuid(), {
       actorAccountId: session.accountId,
@@ -49,7 +59,10 @@ export class RevokeSystemSession {
       occurredAt: props.now,
       context: props.auditContext,
     })
-    if (audit instanceof Error) return audit
+
+    if (audit instanceof Error) {
+      return audit
+    }
 
     const revocationError = await this.deps.sessionRepository.revokeFamilyWithAudit({
       familyId: session.familyId,

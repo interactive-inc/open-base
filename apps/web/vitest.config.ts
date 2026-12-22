@@ -17,7 +17,9 @@ export default defineConfig({
       // coreのテストに限りwebのテスト補助も探す。
       name: "project-paths",
       async resolveId(id, importer) {
-        if (!id.startsWith("@/")) return
+        if (!id.startsWith("@/")) {
+          return
+        }
         return this.resolve(resolve(webSource, id.slice(2)), importer, { skipSelf: true })
       },
     },

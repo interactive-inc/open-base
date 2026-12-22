@@ -48,6 +48,7 @@ export class SystemPasswordCredentialAdapter {
   async findBySubject(subject: IdentitySubject): Promise<SystemPasswordCredential | null | Error> {
     try {
       const database = this.c.var.database
+
       const rows = await database
         .select({
           account: systemAccounts,
@@ -67,13 +68,24 @@ export class SystemPasswordCredentialAdapter {
           ),
         )
         .limit(1)
+
       const row = rows.at(0)
 
-      if (row === undefined) return null
+      if (row === undefined) {
+        return null
+      }
+
       const account = AccountEntity.create(row.account)
-      if (account instanceof Error) return account
+
+      if (account instanceof Error) {
+        return account
+      }
+
       const identity = IdentityBindingEntity.create(row.identity)
-      if (identity instanceof Error) return identity
+
+      if (identity instanceof Error) {
+        return identity
+      }
 
       return Object.freeze({ account, identity, passwordHash: row.passwordHash })
     } catch (caught) {
@@ -93,6 +105,7 @@ export class SystemPasswordCredentialAdapter {
   ): Promise<ReadonlyArray<SystemPasswordCredential> | Error> {
     try {
       const database = this.c.var.database
+
       const rows = await database
         .select({
           account: systemAccounts,
@@ -122,11 +135,20 @@ export class SystemPasswordCredentialAdapter {
         .limit(MAX_ACCOUNT_PASSWORD_CANDIDATES)
 
       const credentials: Array<SystemPasswordCredential> = []
+
       for (const row of rows) {
         const account = AccountEntity.create(row.account)
-        if (account instanceof Error) return account
+
+        if (account instanceof Error) {
+          return account
+        }
+
         const identity = IdentityBindingEntity.create(row.identity)
-        if (identity instanceof Error) return identity
+
+        if (identity instanceof Error) {
+          return identity
+        }
+
         credentials.push(Object.freeze({ account, identity, passwordHash: row.passwordHash }))
       }
 
@@ -147,13 +169,20 @@ export class SystemPasswordCredentialAdapter {
     }
 
     const credential = await this.findBySubject(command.subject)
-    if (credential instanceof Error) return credential
+
+    if (credential instanceof Error) {
+      return credential
+    }
 
     const verified = await passwordMaterialService.verify(
       command.password,
       credential?.passwordHash ?? passwordMaterialService.dummyHash,
     )
-    if (verified instanceof Error) return verified
+
+    if (verified instanceof Error) {
+      return verified
+    }
+
     if (
       credential === null ||
       !verified ||
@@ -186,11 +215,16 @@ export class SystemPasswordCredentialAdapter {
     }
 
     const credentials = await this.findActiveByAccountId(command.accountId, command.now)
-    if (credentials instanceof Error) return credentials
+
+    if (credentials instanceof Error) {
+      return credentials
+    }
+
     const candidates = credentials.filter(
       (credential) =>
         credential.account.status === "active" && credential.identity.wasActiveAt(command.now),
     )
+
     const rejected = Object.freeze({
       kind: "rejected" as const,
       reason: "invalid_credentials" as const,
@@ -201,7 +235,11 @@ export class SystemPasswordCredentialAdapter {
         command.password,
         passwordMaterialService.dummyHash,
       )
-      if (verified instanceof Error) return verified
+
+      if (verified instanceof Error) {
+        return verified
+      }
+
       return rejected
     }
 
@@ -210,8 +248,14 @@ export class SystemPasswordCredentialAdapter {
         command.password,
         credential.passwordHash,
       )
-      if (verified instanceof Error) return verified
-      if (!verified) continue
+
+      if (verified instanceof Error) {
+        return verified
+      }
+
+      if (!verified) {
+        continue
+      }
 
       return Object.freeze({
         kind: "authenticated" as const,

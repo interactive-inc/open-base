@@ -57,41 +57,84 @@ export class DecideRecordPreservationAdapter {
   private async decide(options: OperationOptions, input: Command) {
     const authentication = input.authentication
     const action = input.action
-    if (authentication.machineCredentialId !== null)
+
+    if (authentication.machineCredentialId !== null) {
       return new RecordPreservationDecisionError("forbidden")
+    }
+
     const at = options.var.now()
+
     const proof = await new AuthorizeSystemRead(this.c).execute({
       authentication: authentication,
       at: at,
     })
-    if (proof instanceof Error) return new RecordPreservationDecisionError("unavailable")
-    if (proof === null) return new RecordPreservationDecisionError("forbidden")
+
+    if (proof instanceof Error) {
+      return new RecordPreservationDecisionError("unavailable")
+    }
+
+    if (proof === null) {
+      return new RecordPreservationDecisionError("forbidden")
+    }
+
     const technical = proof.assertions(at)
-    if (technical instanceof Error) return new RecordPreservationDecisionError("forbidden")
+
+    if (technical instanceof Error) {
+      return new RecordPreservationDecisionError("forbidden")
+    }
+
     const query = new OpenSystemProposals(this.c).withVisibility({
       visibleCompletionOperationKeys: ["system.record.preserve"],
     })
+
     const proposal = await query.findByNumber(input.number)
-    if (proposal instanceof Error) return new RecordPreservationDecisionError("unavailable")
-    if (proposal === null) return new RecordPreservationDecisionError("not_found")
+
+    if (proposal instanceof Error) {
+      return new RecordPreservationDecisionError("unavailable")
+    }
+
+    if (proposal === null) {
+      return new RecordPreservationDecisionError("not_found")
+    }
+
     const intent = recordPreservationIntentSchema.safeParse(JSON.parse(proposal.bodyJson))
-    if (!intent.success) return new RecordPreservationDecisionError("unavailable")
+
+    if (!intent.success) {
+      return new RecordPreservationDecisionError("unavailable")
+    }
+
     const source = PreservedRecordSourceValue.create(intent.data.source)
-    if (source instanceof Error) return new RecordPreservationDecisionError("unavailable")
+
+    if (source instanceof Error) {
+      return new RecordPreservationDecisionError("unavailable")
+    }
+
     if (
       source.ownerContext !== options.source.ownerContext ||
       source.recordKind !== options.source.recordKind ||
       source.recordId !== options.source.recordId ||
       source.sourceNamespace !== options.source.sourceNamespace
-    )
+    ) {
       return new RecordPreservationDecisionError("not_found")
+    }
+
     const body = input.body
     const target = body.decision_target
-    if (proposal.version !== target.proposal_version || proposal.digest !== target.proposal_digest)
+
+    if (
+      proposal.version !== target.proposal_version ||
+      proposal.digest !== target.proposal_digest
+    ) {
       return new RecordPreservationDecisionError("conflict")
+    }
+
     if (["pending", "approved", "executed", "rejected", "returned"].includes(proposal.status)) {
       const attestations = await query.listAttestations(proposal.caseId)
-      if (attestations instanceof Error) return new RecordPreservationDecisionError("unavailable")
+
+      if (attestations instanceof Error) {
+        return new RecordPreservationDecisionError("unavailable")
+      }
+
       const original = attestations.find(
         (attestation) =>
           attestation.actorAccountId === authentication.accountId &&
@@ -101,14 +144,20 @@ export class DecideRecordPreservationAdapter {
             (action === "reject" && attestation.action === "return")) &&
           attestation.comment === body.comment,
       )
+
       if (original !== undefined) {
         const guard = await new RequireSystemCaseAccess(this.c).prepare({
           caseId: proposal.caseId,
           accountId: authentication.accountId,
           at: options.var.now(),
         })
-        if (guard instanceof Error) return new RecordPreservationDecisionError("unavailable")
+
+        if (guard instanceof Error) {
+          return new RecordPreservationDecisionError("unavailable")
+        }
+
         const current = await query.findByNumber(proposal.number)
+
         if (
           current === null ||
           current instanceof Error ||
@@ -116,19 +165,33 @@ export class DecideRecordPreservationAdapter {
           current.status !== proposal.status ||
           current.currentTaskKey !== proposal.currentTaskKey ||
           current.currentTaskRound !== proposal.currentTaskRound
-        )
+        ) {
           return new RecordPreservationDecisionError("conflict")
+        }
+
         const now = options.var.now()
         const assertions = proof.assertions(now)
-        if (assertions instanceof Error) return new RecordPreservationDecisionError("forbidden")
+
+        if (assertions instanceof Error) {
+          return new RecordPreservationDecisionError("forbidden")
+        }
+
         const verified = await new VerifyRecordProcedureReplayAdapter(this.c).execute({
           assertions: [...assertions, guard(now)],
         })
-        if (verified instanceof Error) return new RecordPreservationDecisionError("conflict")
+
+        if (verified instanceof Error) {
+          return new RecordPreservationDecisionError("conflict")
+        }
+
         return { status: proposal.status === "executed" ? "approved" : proposal.status }
       }
-      if (proposal.status !== "pending") return new RecordPreservationDecisionError("forbidden")
+
+      if (proposal.status !== "pending") {
+        return new RecordPreservationDecisionError("forbidden")
+      }
     }
+
     const decision = await options.prepareDecision({
       proposal,
       decisionTarget: {
@@ -141,9 +204,15 @@ export class DecideRecordPreservationAdapter {
       action,
       decidedAt: at,
     })
-    if (decision instanceof RecordPreservationDecisionError) return decision
-    if (decision instanceof Error || decision.guards.length === 0)
+
+    if (decision instanceof RecordPreservationDecisionError) {
+      return decision
+    }
+
+    if (decision instanceof Error || decision.guards.length === 0) {
       return new RecordPreservationDecisionError("forbidden")
+    }
+
     if (
       decision.actorAccountId !== authentication.accountId ||
       decision.caseId !== proposal.caseId ||
@@ -153,21 +222,31 @@ export class DecideRecordPreservationAdapter {
       (action === "approve"
         ? decision.action !== "approve"
         : !["reject", "return"].includes(decision.action))
-    )
+    ) {
       return new RecordPreservationDecisionError("conflict")
+    }
+
     const writer = new OpenSystemWorkflow(this.c).withGuards({
       decisionGuards: [...technical, ...decision.guards],
       approvalGuards: decision.approvalGuards,
     })
+
     const command = { ...decision, comment: body.comment, decidedAt: at }
-    if (!["approve", "reject", "return"].includes(decision.action))
+
+    if (!["approve", "reject", "return"].includes(decision.action)) {
       return new RecordPreservationDecisionError("unavailable")
+    }
+
     const approved = await new DecideWorkflowTask(this.c).execute({
       writer,
       action: decision.action,
       command,
     })
-    if (approved instanceof Error) return new RecordPreservationDecisionError("conflict")
+
+    if (approved instanceof Error) {
+      return new RecordPreservationDecisionError("conflict")
+    }
+
     return { status: approved.caseStatus }
   }
 }

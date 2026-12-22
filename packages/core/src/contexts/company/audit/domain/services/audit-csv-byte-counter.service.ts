@@ -18,6 +18,7 @@ export class AuditCsvByteCounter {
 
   add(row: AuditEventDetail): void {
     this.byteLength += UTF8_ENCODER.encode(auditCsvRow(row)).byteLength
+
     if (this.byteLength > AUDIT_CSV_MAX_BYTES) {
       throw new CompanyPayloadTooLargeError("audit export is too large", "audit_export_too_large")
     }

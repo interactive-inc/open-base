@@ -34,6 +34,7 @@ export class RecordSourceRetirementRepository {
   ): Promise<true | Error> {
     const snapshot = sourceRetirementFields(input.retirement)
     const authorization = input.authorization
+
     if (
       options.assertions.length === 0 ||
       input.executionGuards.length === 0 ||
@@ -42,16 +43,23 @@ export class RecordSourceRetirementRepository {
       authorization.operationKey !== "system.record.retire" ||
       authorization.proposalDigest !== snapshot.proposalDigest ||
       authorization.grantedToAccountId !== snapshot.actorAccountId
-    )
+    ) {
       return new Error("record retirement execution authority differs")
+    }
+
     const audit = input.retirement.audit()
-    if (audit instanceof Error) return audit
+
+    if (audit instanceof Error) {
+      return audit
+    }
+
     const executionWindow = toD1Statement(
       this.c.env.DB,
       sql`SELECT CASE WHEN
           max(${authorization.grantedAt.getTime()}, CAST(round((julianday('now')-2440587.5)*86400000) AS INTEGER)) < ${authorization.expiresAt.getTime()}
           THEN 1 ELSE json_extract('{}','record_retirement_authorization_expired') END`,
     )
+
     return new OpenAuthorizedExecution(this.c).execute({
       authorization,
       proposalDigest: authorization.proposalDigest,
@@ -75,8 +83,10 @@ export class RecordSourceRetirementRepository {
     options: OperationOptions,
     freezeId: string,
   ): Promise<RecordSourceRetirementEntity | null | Error> {
-    if (options.assertions.length === 0)
+    if (options.assertions.length === 0) {
       return new Error("record retirement read authority required")
+    }
+
     try {
       const statements = [
         ...options.assertions,
@@ -86,10 +96,15 @@ export class RecordSourceRetirementRepository {
         ),
         ...options.assertions,
       ]
+
       const results = await this.c.env.DB.batch<{ snapshot_json: string }>(statements)
-      if (results.length !== statements.length || results.some((result) => !result.success))
+
+      if (results.length !== statements.length || results.some((result) => !result.success)) {
         return new Error("record retirement read failed")
+      }
+
       const row = results[options.assertions.length]?.results[0]
+
       return row === undefined
         ? null
         : RecordSourceRetirementEntity.restore(JSON.parse(row.snapshot_json))

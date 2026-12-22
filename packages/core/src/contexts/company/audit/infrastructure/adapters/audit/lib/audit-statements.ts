@@ -62,16 +62,24 @@ function filterSql(filters: AuditEventFilters): SqlParts {
   if (filters.actorAccountId !== undefined) {
     addBoundClause(parts, "actor_account_id", "=", filters.actorAccountId)
   }
-  if (filters.action !== undefined) addBoundClause(parts, "action", "=", filters.action)
+  if (filters.action !== undefined) {
+    addBoundClause(parts, "action", "=", filters.action)
+  }
   if (filters.targetType !== undefined) {
     addBoundClause(parts, "target_type", "=", filters.targetType)
   }
-  if (filters.targetId !== undefined) addBoundClause(parts, "target_id", "=", filters.targetId)
-  if (filters.outcome !== undefined) addBoundClause(parts, "outcome", "=", filters.outcome)
+  if (filters.targetId !== undefined) {
+    addBoundClause(parts, "target_id", "=", filters.targetId)
+  }
+  if (filters.outcome !== undefined) {
+    addBoundClause(parts, "outcome", "=", filters.outcome)
+  }
   if (filters.fromEpoch !== undefined) {
     addBoundClause(parts, "created_at", ">=", filters.fromEpoch)
   }
-  if (filters.toEpoch !== undefined) addBoundClause(parts, "created_at", "<", filters.toEpoch)
+  if (filters.toEpoch !== undefined) {
+    addBoundClause(parts, "created_at", "<", filters.toEpoch)
+  }
 
   return parts
 }
@@ -138,7 +146,9 @@ function admitSummaryDescriptors(
   const admitted: AuditSummaryDescriptorRow[] = []
   let estimatedArrayBytes = 2
   for (const descriptor of descriptors) {
-    if (admitted.length >= limit) break
+    if (admitted.length >= limit) {
+      break
+    }
 
     const separatorBytes = admitted.length === 0 ? 0 : 1
     if (
@@ -244,10 +254,14 @@ function exportSegmentPlanGroups(
 
   for (const descriptorEntry of descriptors.entries()) {
     const descriptor = descriptorEntry[1]
-    if (descriptor.exactHex !== null) continue
+    if (descriptor.exactHex !== null) {
+      continue
+    }
     for (const column of descriptor.byteLengths.entries()) {
       const byteLength = column[1]
-      if (byteLength === null || byteLength === 0) continue
+      if (byteLength === null || byteLength === 0) {
+        continue
+      }
       totalSourceBytes += byteLength
       let offset = 0
       while (offset < byteLength) {
@@ -279,7 +293,9 @@ function exportSegmentPlanGroups(
       }
     }
   }
-  if (group.length > 0) groups.push(group)
+  if (group.length > 0) {
+    groups.push(group)
+  }
 
   // The planner fills each group exactly except the last. Since accepted exports have at most
   // 16 MiB of raw source text, ceil(16 MiB / 1,998,000) = 9 segment queries is a hard maximum.

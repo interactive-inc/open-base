@@ -16,6 +16,7 @@ export class TaxRegistrations {
   /** 自社の登録情報。登録番号、課税事業者か、請求書の端数処理。 */
   async self() {
     const found = await this.repository.findCurrent("self")
+
     return found ? { profile: { id: found.id, revision: found.revision }, ...found.snapshot } : null
   }
 
@@ -25,11 +26,16 @@ export class TaxRegistrations {
    */
   async issuerOn(on: string) {
     const found = await this.repository.findCurrent("self")
-    if (!found) return null
+
+    if (!found) {
+      return null
+    }
+
     const registration = new RegistrationOnService().registrationOn(
       found.snapshot.registrations,
       on,
     )
+
     return {
       profile: { id: found.id, revision: found.revision },
       name: found.snapshot.name,
@@ -44,9 +50,11 @@ export class TaxRegistrations {
    */
   async supplierOn(counterpartyId: string, on: string) {
     const found = await this.repository.findCurrent(`counterparty:${counterpartyId}`)
+
     const registration = found
       ? new RegistrationOnService().registrationOn(found.snapshot.registrations, on)
       : null
+
     return {
       supplier: registration ? ("registered" as const) : ("unregistered" as const),
       registration,

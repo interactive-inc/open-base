@@ -32,8 +32,9 @@ test("資格情報と送り手を結び付けうるヘッダーを外し、本�
     "x-request-id",
     "x-open-base-client",
     "cf-access-jwt-assertion",
-  ])
+  ]) {
     expect(stripped.headers.get(name)).toBeNull()
+  }
   expect(stripped.headers.get("idempotency-key")).toBe("8f14e45f-ceea-4e7a-9b2b-0c1d2e3f4a5b")
   expect(await stripped.text()).toBe("{}")
 })

@@ -43,8 +43,9 @@ export class InquiryReferences {
     })
   }
   readonly reference = (feature: string) => {
-    if (this.disabled.includes(feature) || !this.has(`${feature}:read`))
+    if (this.disabled.includes(feature) || !this.has(`${feature}:read`)) {
       throw new HTTPException(403, { message: `${feature}_reference_forbidden` })
+    }
   }
   get canReadEscalated() {
     return this.has("inquiry:escalated:read")
@@ -60,8 +61,9 @@ export class InquiryReferences {
           !(await new IsKnownPerson(withRevisionAccess(this.c, this.actor)).execute({
             id: requester.person_id,
           }))
-        )
+        ) {
           return new NotFoundError("person_not_found")
+        }
         const statements = [new RequireKnownPerson(this.c).execute({ id: requester.person_id })]
         if (requester.contact_id !== null) {
           this.reference("contact")
@@ -70,8 +72,9 @@ export class InquiryReferences {
               contactId: requester.contact_id,
               personId: requester.person_id,
             }))
-          )
+          ) {
             return new NotFoundError("contact_not_found")
+          }
           statements.push(
             new RequirePersonContact(this.c).execute({
               contactId: requester.contact_id,
@@ -87,8 +90,9 @@ export class InquiryReferences {
           !(await new IsKnownOrganization(withRevisionAccess(this.c, this.actor)).execute({
             id: requester.organization_id,
           }))
-        )
+        ) {
           return new NotFoundError("organization_not_found")
+        }
         return [new RequireKnownOrganization(this.c).execute({ id: requester.organization_id })]
       case "counterparty":
         this.reference("counterparty")
@@ -96,8 +100,9 @@ export class InquiryReferences {
           !(await new IsKnownCounterparty(withRevisionAccess(this.c, this.actor)).execute({
             id: requester.counterparty_id,
           }))
-        )
+        ) {
           return new NotFoundError("counterparty_not_found")
+        }
         return [new RequireKnownCounterparty(this.c).execute({ id: requester.counterparty_id })]
       case "employee":
         return (await this.isKnownEmployee(requester.employee_id))
@@ -121,22 +126,31 @@ export class InquiryReferences {
       checkTarget: async (target) => {
         if (target.type === "person") {
           this.reference("person")
+
           if (
             !(await new IsKnownPerson(withRevisionAccess(this.c, this.actor)).execute({
               id: target.person_id,
             }))
-          )
+          ) {
             return new NotFoundError("person_not_found")
+          }
+
           return {
             statements: [new RequireKnownPerson(this.c).execute({ id: target.person_id })],
             corporateNumber: null,
           }
         }
+
         this.reference("organization")
+
         const organization = await new ReadOrganizationCorporateNumber(
           withRevisionAccess(this.c, this.actor),
         ).execute({ id: target.organization_id })
-        if (!organization) return new NotFoundError("organization_not_found")
+
+        if (!organization) {
+          return new NotFoundError("organization_not_found")
+        }
+
         return {
           statements: [
             new RequireOrganizationCorporateNumber(this.c).execute({

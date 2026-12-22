@@ -53,20 +53,31 @@ export class RecordLicense {
     const loaded = await this.deps.licenseRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
+
     if (replay) {
       const stored = omitKeys(replay.snapshot, ["status"])
+
       return sameJson(stored, omitKeys(props, ["key"]))
         ? { id: stored.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
+
     const assigned = latest
       ? ((await this.deps.assignments.countActive([latest.id])).get(latest.id) ?? 0)
       : 0
+
     const license = LicenseEntity.change(latest, omitKeys(props, ["key"]), { assigned })
-    if (license instanceof ApplicationError) return license
-    if (license.checksOwner && !(await this.deps.isActiveEmployee(license.ownerId)))
+
+    if (license instanceof ApplicationError) {
+      return license
+    }
+
+    if (license.checksOwner && !(await this.deps.isActiveEmployee(license.ownerId))) {
       return new ConflictError("license_owner_unavailable")
+    }
+
     const contract = license.contract
+
     return this.deps.licenseRepository.save(
       license,
       props.key,

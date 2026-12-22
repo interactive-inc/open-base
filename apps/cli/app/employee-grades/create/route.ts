@@ -25,9 +25,12 @@ export default factory.createHandlers(
   ),
   async (context) => {
     const input = context.req.valid("json")
-    if (input.help) return context.text(help)
-    if (input.data === undefined || input["idempotency-key"] === undefined)
+    if (input.help) {
+      return context.text(help)
+    }
+    if (input.data === undefined || input["idempotency-key"] === undefined) {
       throw new UsageError("確認済みの --data と --idempotency-key が必要です")
+    }
     const identity = z.string().regex(/^\S{1,255}$/)
     const parsed = z
       .strictObject({
@@ -59,7 +62,9 @@ export default factory.createHandlers(
           .max(100),
       })
       .safeParse(await readJsonObjectFile(input.data))
-    if (!parsed.success) throw new InputError("確認済み等級割当JSONの形式が不正です")
+    if (!parsed.success) {
+      throw new InputError("確認済み等級割当JSONの形式が不正です")
+    }
     const command = parsed.data
     if (
       command.resources.some(
@@ -67,8 +72,9 @@ export default factory.createHandlers(
           entry.organizationId !== command.organizationId ||
           (entry.effectiveTo !== null && entry.effectiveTo <= entry.effectiveFrom),
       )
-    )
+    ) {
       throw new InputError("会社または有効期間が不正です")
+    }
     const client = await createClient()
     const response = await client.company["organization-changes"].$post({
       header: {

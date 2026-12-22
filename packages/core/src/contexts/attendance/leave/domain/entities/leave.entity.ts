@@ -73,8 +73,11 @@ export class LeaveEntity {
     const action = command.action
     const starts_at = command.starts_at
     const ends_at = command.ends_at
+
     if (!previous) {
-      if (expected_revision !== 0 || action !== "notify") return null
+      if (expected_revision !== 0 || action !== "notify") {
+        return null
+      }
     } else {
       if (
         previous.id !== id ||
@@ -83,25 +86,43 @@ export class LeaveEntity {
         previous.status === "cancelled" ||
         previous.command.category !== command.category ||
         action === "notify"
-      )
+      ) {
         return null
-      if (previous.status === "taken" && action !== "correct" && action !== "cancel") return null
-      if (action === "correct" && previous.status !== "taken") return null
+      }
+
+      if (previous.status === "taken" && action !== "correct" && action !== "cancel") {
+        return null
+      }
+
+      if (action === "correct" && previous.status !== "taken") {
+        return null
+      }
+
       if (
         (action === "take" || action === "cancel") &&
         (previous.starts_at !== starts_at || previous.ends_at !== ends_at)
-      )
+      ) {
         return null
-      if (action === "cancel" && previous.status === "taken" && !command.reference) return null
+      }
+
+      if (action === "cancel" && previous.status === "taken" && !command.reference) {
+        return null
+      }
     }
+
     const status =
       action === "take" || action === "correct"
         ? "taken"
         : action === "cancel"
           ? "cancelled"
           : "notified"
-    if (status === "taken" && ends_at > now.toISOString()) return null
+
+    if (status === "taken" && ends_at > now.toISOString()) {
+      return null
+    }
+
     const time_zone = previous?.time_zone ?? zone
+
     const fields: Readonly<LeaveSnapshot> = {
       id,
       expected_revision,
@@ -113,6 +134,7 @@ export class LeaveEntity {
       business_date: calendarDate(starts_at, time_zone),
       time_zone,
     }
+
     return new LeaveEntity({
       id: fields.id,
       expectedRevision: fields.expected_revision,

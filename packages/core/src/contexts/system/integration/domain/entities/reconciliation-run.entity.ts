@@ -57,10 +57,15 @@ export class ReconciliationRunEntity {
 
   static create(input: unknown): ReconciliationRunEntity | InvalidSystemIntegrationError {
     const parsed = runInputSchema.safeParse(input)
-    if (!parsed.success) return new InvalidSystemIntegrationError("invalid_shape", parsed.error)
+
+    if (!parsed.success) {
+      return new InvalidSystemIntegrationError("invalid_shape", parsed.error)
+    }
+
     if (new Set(parsed.data.items.map((item) => item.key)).size !== parsed.data.items.length) {
       return new InvalidSystemIntegrationError("duplicate_item")
     }
+
     return new ReconciliationRunEntity({
       ...parsed.data,
       items: parsed.data.items.map(toReconciliationItem),
@@ -73,7 +78,11 @@ export class ReconciliationRunEntity {
 }
 
 function toReconciliationItem(item: ItemInput): ReconciliationItem {
-  if (item.localDigest === null) return { ...item, status: "missing_local" }
-  if (item.externalDigest === null) return { ...item, status: "missing_external" }
+  if (item.localDigest === null) {
+    return { ...item, status: "missing_local" }
+  }
+  if (item.externalDigest === null) {
+    return { ...item, status: "missing_external" }
+  }
   return { ...item, status: item.localDigest === item.externalDigest ? "matched" : "different" }
 }

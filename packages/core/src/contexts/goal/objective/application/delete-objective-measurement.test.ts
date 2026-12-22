@@ -63,7 +63,7 @@ const as = (employeeId: string) => ({ employeeId, organizationUnitId: null })
 test("目標を閲覧できる人は誰でも実績値を消せ、閲覧できない人には無い実績値と返す", async () => {
   const { context, deleted } = fake()
   const command = { id: measurement.id, expected_revision: 1 }
-  for (const employee of [recorder, owner, viewer])
+  for (const employee of [recorder, owner, viewer]) {
     expect(
       await new DeleteObjectiveMeasurement(unitContext, context).execute({
         ...command,
@@ -73,6 +73,7 @@ test("目標を閲覧できる人は誰でも実績値を消せ、閲覧でき�
       id: measurement.id,
       deleted_revisions: 1,
     })
+  }
   expect(
     await new DeleteObjectiveMeasurement(unitContext, context).execute({
       ...command,

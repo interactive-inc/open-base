@@ -24,10 +24,12 @@ export class ReadShareholdersLinkedTo {
   }
   async execute(props: Props) {
     const latest = alias(links, "latest")
+
     const expected =
       props.subject.type === "person"
         ? sql`json_object('type', 'person', 'person_id', ${props.subject.person_id})`
         : sql`json_object('type', 'organization', 'organization_id', ${props.subject.organization_id})`
+
     // D1の結果はDrizzleの写像を通らないので、行は表の列名で読む。
     const result = (
       await this.c.env.DB.batch<{ record_id: string; revision: number }>([
@@ -54,6 +56,7 @@ export class ReadShareholdersLinkedTo {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     return (result?.results ?? []).map((row) => ({
       shareholder_id: row.record_id,
       link_revision: row.revision,

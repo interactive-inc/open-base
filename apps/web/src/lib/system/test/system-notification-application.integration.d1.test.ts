@@ -168,7 +168,9 @@ describe("canonical System Notification Application + D1 repository", () => {
     }
     const batch = new SystemNotificationPublicationBatch(createContext(database))
     const statements = batch.execute({ inputs: input.publications })
-    if (statements instanceof Error) throw statements
+    if (statements instanceof Error) {
+      throw statements
+    }
     expect(statements).toHaveLength(4)
     await database.batch([
       database.prepare("INSERT INTO business_effects (id) VALUES ('business-public')"),
@@ -228,7 +230,9 @@ describe("canonical System Notification Application + D1 repository", () => {
       }
     })
     const statements = repository.preparePublishBatch(publications)
-    if (statements instanceof Error) throw statements
+    if (statements instanceof Error) {
+      throw statements
+    }
     expect(statements).toHaveLength(4)
     queryCount = 0
     await database.batch([...statements])
@@ -251,7 +255,9 @@ describe("canonical System Notification Application + D1 repository", () => {
       }
     })
     const replayStatements = repository.preparePublishBatch(retries)
-    if (replayStatements instanceof Error) throw replayStatements
+    if (replayStatements instanceof Error) {
+      throw replayStatements
+    }
     queryCount = 0
     await database.batch([...replayStatements])
     expect(queryCount).toBe(4)
@@ -290,7 +296,9 @@ describe("canonical System Notification Application + D1 repository", () => {
     })
     const repository = new SystemNotificationRepository(createContext(database))
     const statements = repository.preparePublishBatch(publications)
-    if (statements instanceof Error) throw statements
+    if (statements instanceof Error) {
+      throw statements
+    }
     await expect(
       database.batch([
         database.prepare("INSERT INTO business_effects (id) VALUES ('business-1')"),
@@ -327,7 +335,9 @@ describe("canonical System Notification Application + D1 repository", () => {
         ]),
       },
     ])
-    if (first instanceof Error) throw first
+    if (first instanceof Error) {
+      throw first
+    }
     await database.batch([...first])
 
     for (const [index, change] of [
@@ -347,7 +357,9 @@ describe("canonical System Notification Application + D1 repository", () => {
         createdAt: original.createdAt,
         ...change,
       })
-      if (changed instanceof Error) throw changed
+      if (changed instanceof Error) {
+        throw changed
+      }
       const replay = repository.preparePublishBatch([
         {
           message: changed,
@@ -360,7 +372,9 @@ describe("canonical System Notification Application + D1 repository", () => {
           ]),
         },
       ])
-      if (replay instanceof Error) throw replay
+      if (replay instanceof Error) {
+        throw replay
+      }
       await expect(database.batch([...replay])).rejects.toThrow()
     }
 
@@ -377,7 +391,9 @@ describe("canonical System Notification Application + D1 repository", () => {
         ]),
       },
     ])
-    if (replay instanceof Error) throw replay
+    if (replay instanceof Error) {
+      throw replay
+    }
     await expect(database.batch([...replay])).rejects.toThrow()
     expect(
       await database
@@ -515,7 +531,9 @@ describe("canonical System Notification Application + D1 repository", () => {
       zAccountId.parse("4f810255-55d5-43c8-b43f-2df5e7bf5a3c"),
     )
     expect(stored).not.toBeInstanceOf(Error)
-    if (stored instanceof Error || stored === null) throw stored ?? new Error("missing delivery")
+    if (stored instanceof Error || stored === null) {
+      throw stored ?? new Error("missing delivery")
+    }
     expect(stored.message.publicationKey).toBe("system:test:publication-1")
   })
 
@@ -548,7 +566,9 @@ describe("canonical System Notification Application + D1 repository", () => {
       publicationKey: original.publicationKey,
       createdAt: original.createdAt,
     })
-    if (changedContent instanceof Error) throw changedContent
+    if (changedContent instanceof Error) {
+      throw changedContent
+    }
     expect(
       await publish.execute({
         message: changedContent,
@@ -641,7 +661,9 @@ describe("canonical System Notification Application + D1 repository", () => {
       zAccountId.parse("4f810255-55d5-43c8-b43f-2df5e7bf5a3c"),
     )
     expect(saved).not.toBeInstanceOf(Error)
-    if (saved instanceof Error || saved === null) throw saved ?? new Error("missing delivery")
+    if (saved instanceof Error || saved === null) {
+      throw saved ?? new Error("missing delivery")
+    }
     expect(saved.message).toMatchObject({
       priority: "high",
       action: { type: "care:shift_request", id: "facility-1" },
@@ -667,7 +689,9 @@ describe("canonical System Notification Application + D1 repository", () => {
         createdAt: message.createdAt,
         ...changedField,
       })
-      if (changed instanceof Error) throw changed
+      if (changed instanceof Error) {
+        throw changed
+      }
       expect(
         await publish.execute({
           message: changed,
@@ -773,9 +797,13 @@ describe("canonical System Notification Application + D1 repository", () => {
       readAt: new Date(3_000),
     })
     expect(marked).not.toBeInstanceOf(Error)
-    if (marked instanceof Error) throw marked
+    if (marked instanceof Error) {
+      throw marked
+    }
     expect(marked.kind).toBe("marked")
-    if (marked.kind !== "marked") return
+    if (marked.kind !== "marked") {
+      return
+    }
     expect(marked.delivery.readAt).toEqual(new Date(3_000))
 
     expect(
@@ -792,9 +820,13 @@ describe("canonical System Notification Application + D1 repository", () => {
       readAt: new Date(4_000),
     })
     expect(idempotent).not.toBeInstanceOf(Error)
-    if (idempotent instanceof Error) throw idempotent
+    if (idempotent instanceof Error) {
+      throw idempotent
+    }
     expect(idempotent.kind).toBe("marked")
-    if (idempotent.kind !== "marked") return
+    if (idempotent.kind !== "marked") {
+      return
+    }
     expect(idempotent.delivery.readAt).toEqual(new Date(3_000))
   })
 
@@ -837,7 +869,9 @@ describe("canonical System Notification Application + D1 repository", () => {
       offset: 0,
     })
     expect(page).not.toBeInstanceOf(Error)
-    if (page instanceof Error) throw page
+    if (page instanceof Error) {
+      throw page
+    }
     expect(page.total).toBe(2)
     expect(page.items).toHaveLength(1)
     expect(page.items[0]?.message.title).toBe("System test notification")
@@ -899,7 +933,9 @@ describe("canonical System Notification Application + D1 repository", () => {
         ]),
       },
     ])
-    if (replay instanceof Error) throw replay
+    if (replay instanceof Error) {
+      throw replay
+    }
     await database.batch([...replay])
     expect(await repository.countUnreadForAccount(accountId)).toBe(0)
     expect(
@@ -938,7 +974,9 @@ function createMessage(
     createdAt: new Date(1_000),
   })
 
-  if (message instanceof Error) throw message
+  if (message instanceof Error) {
+    throw message
+  }
   return message
 }
 
@@ -955,7 +993,9 @@ function createScopedMessage(id: string, publicationKey: string): NotificationMe
     publicationKey,
     createdAt: new Date(1_000),
   })
-  if (message instanceof Error) throw message
+  if (message instanceof Error) {
+    throw message
+  }
   return message
 }
 
@@ -973,7 +1013,9 @@ function createDelivery(props: {
     dismissedAt: null,
   })
 
-  if (delivery instanceof Error) throw delivery
+  if (delivery instanceof Error) {
+    throw delivery
+  }
   return delivery
 }
 
@@ -982,7 +1024,9 @@ function createDeliveryBatch(
 ): NotificationDeliveryBatchValue {
   const batch = NotificationDeliveryBatchValue.create(deliveries)
 
-  if (batch instanceof Error) throw batch
+  if (batch instanceof Error) {
+    throw batch
+  }
   return batch
 }
 

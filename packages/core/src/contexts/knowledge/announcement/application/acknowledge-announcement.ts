@@ -36,14 +36,21 @@ export class AcknowledgeAnnouncement {
     const loaded = await this.deps.acknowledgmentsRepository.load({ ...target, key: props.key })
     const replay = loaded.replay
     const existing = loaded.existing
-    if (replay)
+
+    if (replay) {
       return replay.announcement_id === props.id &&
         replay.revision === revision &&
         replay.employee_id === props.viewer.employeeId
         ? replay
         : new ConflictError("idempotency_key_reused")
-    if (existing) return existing
+    }
+
+    if (existing) {
+      return existing
+    }
+
     const latest = await this.deps.announcementsRepository.latest(props.id)
+
     const failure = announcementAcknowledgmentService.acknowledgmentFailure(
       latest?.snapshot ?? null,
       {
@@ -51,7 +58,11 @@ export class AcknowledgeAnnouncement {
         today: props.viewer.today,
       },
     )
-    if (failure) return failure
+
+    if (failure) {
+      return failure
+    }
+
     return this.deps.acknowledgmentsRepository.save(
       { ...target, today: props.viewer.today },
       props.key,

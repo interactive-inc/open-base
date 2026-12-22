@@ -16,8 +16,9 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
     designations.map((designation) => restoreWorkforceId("employee", designation.employee_id)),
     actor.today,
   )
-  if (entries instanceof Error)
+  if (entries instanceof Error) {
     throw new HTTPException(503, { message: "employee_directory_unavailable" })
+  }
   const names = new Map(entries.map((entry) => [String(entry.id), entry.officialName]))
   return c.json({
     data: designations.map((designation) => ({

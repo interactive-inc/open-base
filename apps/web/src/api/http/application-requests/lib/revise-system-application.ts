@@ -31,7 +31,9 @@ export async function reviseSystemApplication(
   if (current instanceof Error) {
     return new UnexpectedError("failed to find application", { cause: current })
   }
-  if (current === null) return new NotFoundError("application not found", "application_not_found")
+  if (current === null) {
+    return new NotFoundError("application not found", "application_not_found")
+  }
   const participant = await resolveActiveCompanyAccountParticipant(c, current.createdByAccountId)
   if (participant instanceof Error) {
     return new UnexpectedError("failed to resolve application owner", { cause: participant })

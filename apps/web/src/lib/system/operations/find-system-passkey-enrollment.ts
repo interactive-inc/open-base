@@ -12,7 +12,9 @@ export async function findSystemPasskeyEnrollment(
   input: Readonly<{ token: string; now: Date }>,
 ): Promise<SystemPasskeyEnrollmentTarget | null | Error> {
   const tokenHash = await hashSystemPasskeyEnrollmentToken(input.token)
-  if (tokenHash === null || tokenHash instanceof Error) return tokenHash
+  if (tokenHash === null || tokenHash instanceof Error) {
+    return tokenHash
+  }
   return await new SystemPasskeyEnrollmentAdapter(createContext(context)).findUsable(
     tokenHash,
     input.now,

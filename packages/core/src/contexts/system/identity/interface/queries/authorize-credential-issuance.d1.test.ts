@@ -57,18 +57,20 @@ for (const scenario of [
     expect(await adapter.canIssue(input)).toBe(
       !["missing", "scoped", "scoped-role", "future-role"].includes(scenario),
     )
-    if (scenario === "revoked")
+    if (scenario === "revoked") {
       await database
         .prepare("UPDATE system_role_bindings SET revoked_at = ?1 WHERE account_id = ?2")
         .bind(now.getTime(), actorAccountId)
         .run()
-    if (scenario === "promoted")
+    }
+    if (scenario === "promoted") {
       await database
         .prepare(
           "INSERT INTO system_iam_role_permissions (role_id, permission_key) VALUES (?1, 'records:write')",
         )
         .bind(targetRoleId)
         .run()
+    }
     const guard = adapter.prepare(input).toSQL()
     const save = database.batch([
       database.prepare(guard.sql).bind(...guard.params),
@@ -77,8 +79,11 @@ for (const scenario of [
         .bind(accountId),
     ])
     const allowed = scenario === "allowed" || scenario === "admin"
-    if (allowed) await save
-    else await expect(save).rejects.toThrow("integer overflow")
+    if (allowed) {
+      await save
+    } else {
+      await expect(save).rejects.toThrow("integer overflow")
+    }
     expect(
       await database
         .prepare("SELECT token_version AS version FROM system_accounts WHERE id = ?1")

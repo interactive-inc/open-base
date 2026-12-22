@@ -39,8 +39,15 @@ export class WhistleblowingReportRevisionEntity {
     context: Readonly<{ decidedByHuman: boolean }>,
   ): WhistleblowingReportRevisionEntity | ApplicationError {
     const next = new WhistleblowingReportRevisionValue(input)
-    if (!context.decidedByHuman) return new ForbiddenError("whistleblowing_human_handler_required")
-    if (next.status === current) return new ConflictError("whistleblowing_status_unchanged")
+
+    if (!context.decidedByHuman) {
+      return new ForbiddenError("whistleblowing_human_handler_required")
+    }
+
+    if (next.status === current) {
+      return new ConflictError("whistleblowing_status_unchanged")
+    }
+
     return new WhistleblowingReportRevisionEntity({
       id: next.id,
       baseRevision: next.expected_revision,

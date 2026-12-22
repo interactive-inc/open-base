@@ -8,8 +8,12 @@ export async function generateSystemTotpCode(
   step: number,
 ): Promise<string | Error> {
   const key = decodeBase32(secret)
-  if (key instanceof Error) return key
-  if (!Number.isSafeInteger(step) || step < 0) return new Error("TOTP step is invalid")
+  if (key instanceof Error) {
+    return key
+  }
+  if (!Number.isSafeInteger(step) || step < 0) {
+    return new Error("TOTP step is invalid")
+  }
 
   try {
     const counter = new Uint8Array(8)
@@ -37,7 +41,9 @@ export async function generateSystemTotpCode(
 
 function decodeBase32(input: string): Uint8Array<ArrayBuffer> | Error {
   const normalized = input.replace(/=+$/, "").toUpperCase()
-  if (normalized.length === 0) return new Error("TOTP secret is empty")
+  if (normalized.length === 0) {
+    return new Error("TOTP secret is empty")
+  }
 
   const bytes: Array<number> = []
   let bits = 0
@@ -45,7 +51,9 @@ function decodeBase32(input: string): Uint8Array<ArrayBuffer> | Error {
 
   for (const character of normalized) {
     const index = BASE32_ALPHABET.indexOf(character)
-    if (index === -1) return new Error("TOTP secret is not base32")
+    if (index === -1) {
+      return new Error("TOTP secret is not base32")
+    }
     value = (value << 5) | index
     bits += 5
     if (bits >= 8) {

@@ -161,7 +161,9 @@ test("担当の組織を範囲に含めると、その組織を主務とする�
   const open = objective(unit, owner.employeeId, {
     visibility: { organization: true, viewer_ids: [] },
   })
-  for (const body of [closed, open]) expect((await as(owner, objectives, body)).status).toBe(200)
+  for (const body of [closed, open]) {
+    expect((await as(owner, objectives, body)).status).toBe(200)
+  }
   const context = {
     db,
     guards: [],
@@ -246,7 +248,9 @@ test("指標の定義を改定しても、前の実績値は記録した時点�
   expect((await as(owner, measurements, { ...correct, value: "19.00" })).status).toBe(409)
   expect((await as(owner, measurements, { ...correct, indicator_revision: 2 })).status).toBe(409)
   const key = crypto.randomUUID()
-  for (let i = 0; i < 2; i++) expect((await as(owner, measurements, correct, key)).status).toBe(200)
+  for (let i = 0; i < 2; i++) {
+    expect((await as(owner, measurements, correct, key)).status).toBe(200)
+  }
   expect((await as(owner, measurements, { ...correct, reason: "Other" }, key)).status).toBe(409)
   const history = await read(owner, `${measurements}?id=${first.id}&history=true`)
   expect(history).toMatchObject([
@@ -345,13 +349,15 @@ test("参照、変更、記録の権限を分け、版の更新と参照が残�
     "objective_revisions",
     "objective_indicator_revisions",
     "objective_measurement_revisions",
-  ])
+  ]) {
     await expect(db.prepare(`UPDATE ${table} SET recorded_at = 'x'`).run()).rejects.toThrow()
+  }
   // 指標が残る目標と、実績値が残る指標は消せない。
-  for (const table of ["objective_revisions", "objective_indicator_revisions"])
+  for (const table of ["objective_revisions", "objective_indicator_revisions"]) {
     await expect(db.prepare(`DELETE FROM ${table}`).run()).rejects.toThrow(
       /catalog_revision_retained/,
     )
+  }
   const row = await db
     .prepare("SELECT actor_account_id, snapshot_json FROM objective_measurement_revisions LIMIT 1")
     .first<{ actor_account_id: string; snapshot_json: string }>()
@@ -508,8 +514,9 @@ test("目標、指標、実績値は理由を省いて記録でき、参照が�
     ["objective_indicator.record.deleted", kpi.id],
     ["objective.record.deleted", child.id],
     ["objective.record.deleted", goal.id],
-  ] as const)
+  ] as const) {
     expect(await countAuditEvents(db, action, id)).toBe(0)
+  }
 })
 
 test("目標の変更権限が無い人は目標と指標を消せず、記録の権限が無い人は実績値を消せない", async () => {

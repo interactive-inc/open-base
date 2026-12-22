@@ -29,8 +29,9 @@ export async function classifyGuardedSaveFailure<Guard>(
   if (failure.guards.length > 0) {
     try {
       const results = await failure.database.batch([...failure.guards])
-      if (results.length !== failure.guards.length || results.some((result) => !result.success))
+      if (results.length !== failure.guards.length || results.some((result) => !result.success)) {
         return failure.conflict
+      }
     } catch {
       return failure.conflict
     }
@@ -41,7 +42,9 @@ export async function classifyGuardedSaveFailure<Guard>(
   } catch {
     return failure.conflict
   }
-  if (!unchanged) return failure.conflict
+  if (!unchanged) {
+    return failure.conflict
+  }
   return new UnavailableError(
     "保存できませんでした。時間をおいて同じ操作を再送してください",
     failure.unavailableCode,

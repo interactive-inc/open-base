@@ -48,6 +48,7 @@ export class WrittenResolutionValue {
 
   constructor(props: Props) {
     const value = WrittenResolutionValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.body = value.body
@@ -118,8 +119,15 @@ export class WrittenResolutionValue {
   private static checkWritten(this: void, value: WrittenFields, context: z.RefinementCtx) {
     const issue = (message: string) => context.addIssue({ code: "custom", message })
     const ids = [...value.targets.map((target) => target.id), ...value.auditors.map((a) => a.id)]
-    if (!resolutionFieldsRules.unique(ids, (item) => item)) issue("duplicate target")
-    if (ids.includes(WrittenResolutionValue.PROPOSER_REFERENCE_ID)) issue("reserved target id")
+
+    if (!resolutionFieldsRules.unique(ids, (item) => item)) {
+      issue("duplicate target")
+    }
+
+    if (ids.includes(WrittenResolutionValue.PROPOSER_REFERENCE_ID)) {
+      issue("reserved target id")
+    }
+
     const references = [
       ...value.targets.map((target) =>
         target.kind === "director"
@@ -128,18 +136,31 @@ export class WrittenResolutionValue {
       ),
       ...value.auditors.map((auditor) => `officer:${auditor.officer_id}`),
     ]
-    if (!resolutionFieldsRules.unique(references, (item) => item))
+
+    if (!resolutionFieldsRules.unique(references, (item) => item)) {
       issue("duplicate target reference")
+    }
+
     if (value.body === "board") {
-      if (value.targets.some((target) => target.kind !== "director"))
+      if (value.targets.some((target) => target.kind !== "director")) {
         issue("a board proposal asks directors")
-      if (value.proposer.kind !== "director") issue("a director proposes to the board")
-      if (value.targets.length + value.auditors.length > MeetingChangeValue.MAX_MEETING_OFFICERS)
+      }
+
+      if (value.proposer.kind !== "director") {
+        issue("a director proposes to the board")
+      }
+
+      if (value.targets.length + value.auditors.length > MeetingChangeValue.MAX_MEETING_OFFICERS) {
         issue("too many officers")
+      }
     } else {
-      if (value.targets.some((target) => target.kind !== "shareholder"))
+      if (value.targets.some((target) => target.kind !== "shareholder")) {
         issue("a shareholders proposal asks shareholders")
-      if (value.auditors.length > 0) issue("auditors object only to a board proposal")
+      }
+
+      if (value.auditors.length > 0) {
+        issue("auditors object only to a board proposal")
+      }
     }
   }
 

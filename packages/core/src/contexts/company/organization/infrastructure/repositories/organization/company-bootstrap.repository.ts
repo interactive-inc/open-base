@@ -67,23 +67,47 @@ export class CompanyBootstrapRepository {
       recordedAt: null,
       observedOn: null,
     })
-    if (canonical instanceof Error) return this.unavailable(canonical)
+
+    if (canonical instanceof Error) {
+      return this.unavailable(canonical)
+    }
+
     const digest = await ProposalDigestValue.create(canonical)
-    if (digest instanceof Error) return this.unavailable(digest)
+
+    if (digest instanceof Error) {
+      return this.unavailable(digest)
+    }
+
     const fingerprint = digest.toString()
+
     try {
       const replay = await this.replay(command.commandId, fingerprint)
-      if (replay !== null) return replay
+
+      if (replay !== null) {
+        return replay
+      }
+
       const applied = await this.apply(
         command,
         fingerprint,
         canonical.toString(),
         commitAssertions,
       ).catch((cause: unknown) => this.unavailable(cause))
-      if (!(applied instanceof Error)) return applied
+
+      if (!(applied instanceof Error)) {
+        return applied
+      }
+
       const raced = await this.replay(command.commandId, fingerprint)
-      if (raced !== null) return raced
-      if (await this.hasCompanyState(command)) return this.conflict()
+
+      if (raced !== null) {
+        return raced
+      }
+
+      if (await this.hasCompanyState(command)) {
+        return this.conflict()
+      }
+
       return applied instanceof CompanyConflictError || applied instanceof CompanyValidationError
         ? applied
         : this.unavailable(applied)
@@ -98,31 +122,54 @@ export class CompanyBootstrapRepository {
     commitAssertions?: ReadonlyArray<D1PreparedStatement>,
   ) {
     const db = this.c.env.DB
-    if (command.timeZone !== this.c.env.COMPANY_TIME_ZONE || (await this.hasCompanyState(command)))
+
+    if (
+      command.timeZone !== this.c.env.COMPANY_TIME_ZONE ||
+      (await this.hasCompanyState(command))
+    ) {
       return this.conflict()
+    }
+
     const rootId = await toD1Statement(
       db,
       sql`SELECT organization_unit_id FROM ${organizationUnitPeriodVersions} WHERE kind = 'COMPANY' LIMIT 1`,
     ).first<string>("organization_unit_id")
-    if (rootId === null) return this.conflict()
+
+    if (rootId === null) {
+      return this.conflict()
+    }
+
     const snapshots = new OrganizationResourceAdoptionSnapshotAdapter(this.c)
     const snapshot = await snapshots.find(rootId)
-    if (snapshot instanceof Error) return this.unavailable(snapshot)
-    if (snapshot === null) return this.conflict()
+
+    if (snapshot instanceof Error) {
+      return this.unavailable(snapshot)
+    }
+
+    if (snapshot === null) {
+      return this.conflict()
+    }
+
     const employeeId = this.c.var.uuid()
     const employmentId = this.c.var.uuid()
     const assignmentPeriodId = companyId.generateCompanyId("bootstrap-assignment", employeeId)
+
     const companyResources = await new InitialCompanyResourceJournalAdapter(this.c).prepare(
       command,
       snapshot,
       fingerprint,
       { employeeId, employmentId, assignmentPeriodId },
     )
-    if (companyResources instanceof Error) return companyResources
+
+    if (companyResources instanceof Error) {
+      return companyResources
+    }
+
     const actionId = companyId.generateCompanyId("bootstrap-employee", employeeId)
     const organizationActionId = companyId.generateCompanyId("bootstrap-organization", employeeId)
     const recordedAt = command.recordedAt
     const actionRecordedAt = Math.floor(recordedAt / 1_000)
+
     const summary = CanonicalSystemJsonValue.create({
       kind: "initial_state",
       eventOn: command.effectiveOn,
@@ -136,11 +183,20 @@ export class CompanyBootstrapRepository {
       actorAccountId: command.accountId,
       reason: command.reason,
     })
-    if (summary instanceof Error) return summary
+
+    if (summary instanceof Error) {
+      return summary
+    }
+
     const digest = await ProposalDigestValue.create(summary)
-    if (digest instanceof Error) return digest
+
+    if (digest instanceof Error) {
+      return digest
+    }
+
     const summaryJson = summary.toString()
     const changeCount = 3 + command.initialResponsibilities.length
+
     // 最初の従業員と雇用は公開 resource を正本として作り、表と期間はその投影として書く。
     const initialWorkforce = await new OpenPublishedInitialWorkforce(this.c).prepare({
       employeeId,
@@ -161,7 +217,10 @@ export class CompanyBootstrapRepository {
       businessDate: command.observedOn,
       lifecycleRevision: 0,
     })
-    if (initialWorkforce instanceof Error) return initialWorkforce
+
+    if (initialWorkforce instanceof Error) {
+      return initialWorkforce
+    }
 
     const statements: D1PreparedStatement[] = [
       ...(commitAssertions ?? []),
@@ -273,8 +332,11 @@ export class CompanyBootstrapRepository {
     ]
 
     const results = await this.c.env.DB.batch(statements)
-    if (results.length !== statements.length || results.some((result) => !result.success))
+
+    if (results.length !== statements.length || results.some((result) => !result.success)) {
       return this.unavailable(new Error("Company bootstrap batch did not succeed"))
+    }
+
     return { employeeId, organizationRevision: 3, replayed: false }
   }
   private async hasCompanyState(command: CompanyBootstrapEntity): Promise<boolean> {
@@ -300,9 +362,17 @@ export class CompanyBootstrapRepository {
       this.c.env.DB,
       sql`SELECT fingerprint, employee_id, organization_revision FROM ${companyBootstrapReceipts} WHERE command_id = ${commandId}`,
     ).first()
-    if (row === null) return null
+
+    if (row === null) {
+      return null
+    }
+
     const receipt = receiptSchema.parse(row)
-    if (receipt.fingerprint !== fingerprint) return this.conflict()
+
+    if (receipt.fingerprint !== fingerprint) {
+      return this.conflict()
+    }
+
     return {
       employeeId: receipt.employee_id,
       organizationRevision: receipt.organization_revision,

@@ -41,7 +41,9 @@ test("個別雇用APIも契約を保存し、履歴保存の失敗を全取消�
     types: ["employment"],
     ids: [f.employment.id],
   })
-  if (!snapshot.ok) throw snapshot.cause
+  if (!snapshot.ok) {
+    throw snapshot.cause
+  }
   expect(snapshot.resources[0]?.attributes["contractTerm"]).toEqual(
     resource.attributes.contractTerm,
   )
@@ -100,7 +102,9 @@ test("休職・復職と将来の契約更新を同じ雇用履歴に保持す�
     },
   ]) {
     const applied = await f.personnel(input, `contract:${input.kind}`)
-    if (applied instanceof Error) throw applied
+    if (applied instanceof Error) {
+      throw applied
+    }
   }
   const repository = new RevisionFixture({ database: f.database })
   for (const scenario of [
@@ -115,7 +119,9 @@ test("休職・復職と将来の契約更新を同じ雇用履歴に保持す�
       types: ["employment"],
       ids: [initial.id],
     })
-    if (!snapshot.ok) throw snapshot.cause
+    if (!snapshot.ok) {
+      throw snapshot.cause
+    }
     expect(snapshot.resources[0]?.attributes["status"]).toBe(scenario.status)
     expect(snapshot.resources[0]?.attributes["contractTerm"]).toEqual(scenario.contractTerm)
   }
@@ -183,7 +189,9 @@ test("将来の契約更新を取消しても旧会社版から取消前の内�
       types: ["employment"],
       ids: [initial.id],
     })
-    if (!snapshot.ok) throw snapshot.cause
+    if (!snapshot.ok) {
+      throw snapshot.cause
+    }
     expect(snapshot.resources[0]?.attributes["contractTerm"]).toEqual(scenario.contractTerm)
   }
 })
@@ -226,7 +234,9 @@ test("契約更新を会社版へ追記し、未記録・過去版・現在・�
     throughRevision: null,
     limit: 100,
   })
-  if (changePage instanceof Error) throw changePage
+  if (changePage instanceof Error) {
+    throw changePage
+  }
   expect(changePage.changes).toContainEqual(
     expect.objectContaining({
       organization_revision: await f.companyRevision(),
@@ -257,7 +267,9 @@ test("契約更新を会社版へ追記し、未記録・過去版・現在・�
       ids: [initial.id],
     })
     expect(snapshot.ok).toBe(true)
-    if (!snapshot.ok) throw snapshot.cause
+    if (!snapshot.ok) {
+      throw snapshot.cause
+    }
     if (scenario.term === undefined) {
       expect(snapshot.resources[0]?.attributes["contractTerm"]).toBeUndefined()
     } else {
@@ -301,7 +313,9 @@ test("退職と遡及訂正は契約を保持し、再入社の契約は推測�
     },
     "contract:retire",
   )
-  if (retired instanceof Error) throw retired
+  if (retired instanceof Error) {
+    throw retired
+  }
   const retiredRevision = await f.companyRevision()
   const corrected = await f.personnel(
     {
@@ -317,7 +331,9 @@ test("退職と遡及訂正は契約を保持し、再入社の契約は推測�
     },
     "contract:correct-retirement",
   )
-  if (corrected instanceof Error) throw corrected
+  if (corrected instanceof Error) {
+    throw corrected
+  }
   const repository = new RevisionFixture({ database: f.database })
   for (const scenario of [
     { revision: retiredRevision, status: "TERMINATED" },
@@ -330,7 +346,9 @@ test("退職と遡及訂正は契約を保持し、再入社の契約は推測�
       types: ["employment"],
       ids: [f.employment.id],
     })
-    if (!snapshot.ok) throw snapshot.cause
+    if (!snapshot.ok) {
+      throw snapshot.cause
+    }
     expect(snapshot.resources[0]?.attributes["contractTerm"]).toEqual(contractTerm)
     expect(snapshot.resources[0]?.attributes["status"]).toBe(scenario.status)
   }
@@ -343,14 +361,18 @@ test("退職と遡及訂正は契約を保持し、再入社の契約は推測�
     },
     "contract:rehire",
   )
-  if (rehired instanceof Error) throw rehired
+  if (rehired instanceof Error) {
+    throw rehired
+  }
   const snapshot = await repository.findMany({
     organizationId: f.employment.organizationId,
     organizationRevision: await f.companyRevision(),
     effectiveOn: CalendarDateValue.restore("2030-09-01"),
     types: ["employment"],
   })
-  if (!snapshot.ok) throw snapshot.cause
+  if (!snapshot.ok) {
+    throw snapshot.cause
+  }
   const newEmployment = snapshot.resources.filter(
     (resource) =>
       resource.id !== f.employment.id &&

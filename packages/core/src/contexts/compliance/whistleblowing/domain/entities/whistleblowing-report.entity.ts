@@ -57,11 +57,14 @@ export class WhistleblowingReportEntity {
   /** 受け付けた日と翌日は同じ冪等キーの再送を受け付ける。 */
   static keyExpiresOn(today: string) {
     const date = new Date(today + "T00:00:00.000Z")
+
     date.setUTCDate(date.getUTCDate() + 2)
+
     return date.toISOString().slice(0, 10)
   }
   static receive(input: WhistleblowingSubmission): WhistleblowingReportEntity {
     const next = new WhistleblowingSubmissionValue(input)
+
     return new WhistleblowingReportEntity({
       kind: next.kind,
       identity: next.identity,

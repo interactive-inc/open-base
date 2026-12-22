@@ -28,8 +28,9 @@ test("固定パス、単一の変数、残りのパスの順に一致する", as
       authorization: null,
     })),
   )
-  for (const { url, module } of sortRegistrations(routes))
+  for (const { url, module } of sortRegistrations(routes)) {
     app.get(url, (c) => c.json([module, c.req.param()]))
+  }
   expect(await (await app.request("/users/me")).json()).toEqual(["users.me.ts", {}])
   expect(await (await app.request("/users/one")).json()).toEqual([
     "users.$user.ts",

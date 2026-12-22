@@ -93,10 +93,14 @@ export class CreateSystemBrowserLoginCodeAdapter {
       metadataJson: null,
       occurredAt: input.createdAt,
     })
-    if (audit instanceof Error) return audit
+
+    if (audit instanceof Error) {
+      return audit
+    }
 
     try {
       const database = this.c.env.DB
+
       const statements = [
         toD1Statement(
           database,
@@ -114,13 +118,16 @@ export class CreateSystemBrowserLoginCodeAdapter {
         ),
         ...new OpenAuditWriter(this.c).prepareAppend(audit),
       ]
+
       const results = await database.batch(statements)
 
       return results.length === statements.length && results.every((result) => result.success)
         ? "created"
         : new Error("System browser login code creation did not succeed")
     } catch (caught) {
-      if (caught instanceof Error && caught.message.includes("malformed JSON")) return "rejected"
+      if (caught instanceof Error && caught.message.includes("malformed JSON")) {
+        return "rejected"
+      }
 
       return caught instanceof Error
         ? caught

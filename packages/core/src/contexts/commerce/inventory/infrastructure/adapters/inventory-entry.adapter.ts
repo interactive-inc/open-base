@@ -59,8 +59,13 @@ export class InventoryEntryAdapter {
    */
   async readEntries(filter: InventoryEntryFilter): Promise<InventoryEntry[]> {
     const condition = conditionOf(filter)
-    if (condition === undefined || filter.pairs?.length === 0) return []
+
+    if (condition === undefined || filter.pairs?.length === 0) {
+      return []
+    }
+
     const rows: InventoryEntry[] = []
+
     for (let offset = 0; ; offset += PAGE) {
       const result = (
         await this.c.env.DB.batch<InventoryEntry>([
@@ -83,15 +88,21 @@ export class InventoryEntryAdapter {
           ...this.c.var.revisions.access.guards,
         ])
       )[0]
+
       const page = result?.results ?? []
+
       rows.push(...page)
-      if (page.length < PAGE) return rows
+
+      if (page.length < PAGE) {
+        return rows
+      }
     }
   }
 
   /** 読んだ範囲の増減の数が保存の時にも変わっていないことを、保存と同じバッチで確かめる文。 */
   requireCount(filter: InventoryEntryFilter, count: number) {
     const condition = conditionOf(filter) ?? sql`0`
+
     return batchGuard(
       this.c.env.DB,
       sql`(SELECT count(*) FROM ${entries} WHERE ${condition}) = ${count}`,
@@ -104,6 +115,7 @@ export class InventoryEntryAdapter {
    */
   async readOnHand(query: Readonly<{ as_of: string; item_id?: string; location_id?: string }>) {
     const latestRevision = sql<number>`(SELECT max(${items.revision}) FROM ${items} WHERE ${items.recordId} = ${entries.itemId})`
+
     const result = (
       await this.c.env.DB.batch<{
         item_id: string
@@ -134,13 +146,19 @@ export class InventoryEntryAdapter {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
-    if (!result) throw new Error("inventory_read_unavailable")
+
+    if (!result) {
+      throw new Error("inventory_read_unavailable")
+    }
+
     const rows = result.results
     const disclosed = new Map(rows.map((row) => [row.item_id, row.item_revision]))
+
     await this.c.var.revisions.access.disclose(
       "inventory_item",
       [...disclosed].map((entry) => ({ id: entry[0], revision: entry[1] })),
     )
+
     return rows.map((source) => omitKeys(source, ["item_revision"]))
   }
 }

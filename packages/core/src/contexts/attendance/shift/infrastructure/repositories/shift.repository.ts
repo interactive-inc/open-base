@@ -59,9 +59,14 @@ export class ShiftRepository {
     )
   }
   save(entity: ShiftEntity, key: string, references: readonly D1PreparedStatement[]) {
-    if (entity.action === "apply" && references.length !== 1)
+    if (entity.action === "apply" && references.length !== 1) {
       throw new Error("missing_approval_guard")
-    if (entity.employeeId !== this.c.var.revisions.employeeId) throw new Error("invalid_employee")
+    }
+
+    if (entity.employeeId !== this.c.var.revisions.employeeId) {
+      throw new Error("invalid_employee")
+    }
+
     return this.c.var.revisions.save(storage, {
       command: ShiftRepository.revisionOf(entity),
       key,

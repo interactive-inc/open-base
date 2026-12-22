@@ -48,9 +48,13 @@ const hold = {
 
 test("本文の保全対象と確定主体を照合し、別の保全を根拠にしない", () => {
   const record = PreservedRecordEntity.create(input)
-  if (record instanceof Error) throw record
+  if (record instanceof Error) {
+    throw record
+  }
   const preservation = AttachmentPreservationEntity.create(hold)
-  if (preservation instanceof Error) throw preservation
+  if (preservation instanceof Error) {
+    throw preservation
+  }
   expect(record.matchesPreservation(preservation)).toBe(true)
   for (const different of [
     { ...hold, id: crypto.randomUUID() },
@@ -60,7 +64,9 @@ test("本文の保全対象と確定主体を照合し、別の保全を根拠�
     { ...hold, createdAt: "2026-09-13T00:00:00.000Z" },
   ]) {
     const mismatch = AttachmentPreservationEntity.create(different)
-    if (mismatch instanceof Error) throw mismatch
+    if (mismatch instanceof Error) {
+      throw mismatch
+    }
     expect(record.matchesPreservation(mismatch)).toBe(false)
   }
 })
@@ -72,10 +78,13 @@ test("取得前の確定や保持・開示・移管根拠の欠落を拒否す�
     { ...input, disclosurePolicyRevision: 0 },
     { ...input, sourceAuthorizationRef: undefined },
     { ...input, preservationId: undefined },
-  ])
+  ]) {
     expect(PreservedRecordEntity.create(invalid)).toBeInstanceOf(Error)
+  }
   const record = PreservedRecordEntity.create(input)
-  if (record instanceof Error) throw record
+  if (record instanceof Error) {
+    throw record
+  }
   expect(Object.isFrozen(record.sourceAuthorizationRef)).toBe(true)
   expect(record.source.sourceRevision).toBeNull()
   expect(record.source.sourceRecordedAt).toBeNull()

@@ -56,15 +56,23 @@ export class ReviewWorkflowAdapter {
     workflows: { goals: unknown; evaluation: unknown },
   ) {
     const publications: D1PreparedStatement[] = []
+
     for (const phase of ["goals", "evaluation"] as const) {
       const workflow = zApplicationWorkflow.safeParse(workflows[phase])
-      if (!workflow.success) return new UnprocessableError("invalid_approval_workflow")
+
+      if (!workflow.success) {
+        return new UnprocessableError("invalid_approval_workflow")
+      }
+
       const policy = CompanyProcedureDecisionValue.create({
         approverRoles: [],
         workflow: workflow.data,
       })
-      if (policy instanceof Error)
+
+      if (policy instanceof Error) {
         return new UnprocessableError("invalid_approval_policy", undefined, { cause: policy })
+      }
+
       const statements = new BuildProcedurePublication(this.c).execute({
         key: phase === "goals" ? cycle.goalsProcedureKey : cycle.evaluationProcedureKey,
         revision: 1,
@@ -78,10 +86,14 @@ export class ReviewWorkflowAdapter {
         createdByAccountId: session.actor.accountId,
         createdAt: new Date(cycle.createdAt),
       })
-      if (statements instanceof Error)
+
+      if (statements instanceof Error) {
         return new UnprocessableError("invalid_review_procedure", undefined, { cause: statements })
+      }
+
       publications.push(...statements)
     }
+
     return publications
   }
   async submit(
@@ -93,24 +105,45 @@ export class ReviewWorkflowAdapter {
   ) {
     const next = sheet.submit(phase, session.now().toISOString()),
       repo = new ReviewSheetRepository(this.c)
-    if (next instanceof ApplicationError) return next
+
+    if (next instanceof ApplicationError) {
+      return next
+    }
+
     const cycle = await new ReviewCycleRepository(this.c).find(sheet.cycleId)
-    if (cycle instanceof ApplicationError) return cycle
-    if (cycle === null) return new NotFoundError("cycle_not_found")
+
+    if (cycle instanceof ApplicationError) {
+      return cycle
+    }
+
+    if (cycle === null) {
+      return new NotFoundError("cycle_not_found")
+    }
+
     const key = phase === "goals" ? cycle.goalsProcedureKey : cycle.evaluationProcedureKey
+
     const definition = await new OpenSystemProcedures(this.c)
       .withGuards({})
       .find(procedureKeySchema.parse(key))
-    if (definition instanceof Error || definition === null || definition.revision !== 1)
+
+    if (definition instanceof Error || definition === null || definition.revision !== 1) {
       return new ConflictError("review_procedure_changed")
+    }
+
     const policy = CompanyProcedureDecisionValue.parse(JSON.parse(definition.decisionPolicyJson))
-    if (policy instanceof Error)
+
+    if (policy instanceof Error) {
       return new UnprocessableError("invalid_approval_policy", undefined, { cause: policy })
+    }
+
     const applicant = await new OpenCompanyEmployeeDirectory(this.c).findById(
       session.actor.employeeId,
     )
-    if (applicant instanceof Error || applicant?.employment?.status !== "ACTIVE")
+
+    if (applicant instanceof Error || applicant?.employment?.status !== "ACTIVE") {
       return new ForbiddenError("applicant_unavailable")
+    }
+
     const payload = {
       sheet_id: sheet.id,
       sheet_revision: next.revision,
@@ -119,6 +152,7 @@ export class ReviewWorkflowAdapter {
       goals: sheet.goals,
       self_assessments: phase === "evaluation" ? sheet.selfAssessments : [],
     }
+
     const resolved = await new ResolveCompanyProcedureTask(this.c).resolveCompanyProcedureTask({
       policy,
       payload,
@@ -135,26 +169,36 @@ export class ReviewWorkflowAdapter {
       afterTaskKey: null,
       excludedEmployeeIds: new Set([session.actor.employeeId]),
     })
-    if (resolved instanceof Error || resolved === null)
+
+    if (resolved instanceof Error || resolved === null) {
       return new UnprocessableError("approval_authority_unresolvable", undefined, {
         cause: resolved,
       })
+    }
+
     const writer = new OpenSystemWorkflow(this.c).withGuards({
       startGuards: [...guards, repo.guard(sheet.id, sheet.revision), ...resolved.guards],
     })
+
     const started = await new OpenProcedureStart(this.c, {
       writer: {
         start: async (packet) => {
           try {
             const statements = writer.prepareStartStatements(packet)
+
             const approval = {
               number: 1,
               proposal_id: packet.proposal.id,
               case_id: packet.workflowCase.id,
               phase,
             }
+
             const saved = next.withApproval(approval)
-            if (saved instanceof ApplicationError) return saved
+
+            if (saved instanceof ApplicationError) {
+              return saved
+            }
+
             const records = repo.statements(
               session.actor.accountId,
               saved,
@@ -165,7 +209,11 @@ export class ReviewWorkflowAdapter {
                 seriesId: packet.proposal.seriesId,
               },
             )
-            if (records instanceof ApplicationError) return records
+
+            if (records instanceof ApplicationError) {
+              return records
+            }
+
             const results = await this.c.env.DB.batch<{ number: number }>([
               ...statements,
               ...records,
@@ -174,6 +222,7 @@ export class ReviewWorkflowAdapter {
                 sql`SELECT number FROM system_proposal_numbers WHERE series_id = ${packet.proposal.seriesId}`,
               ),
             ])
+
             return results.at(-1)?.results[0]?.number ?? new Error("proposal missing")
           } catch (cause) {
             return cause instanceof Error ? cause : new Error("review_submission_failed", { cause })
@@ -200,13 +249,23 @@ export class ReviewWorkflowAdapter {
         version: String(next.revision),
       },
     })
+
     if (started instanceof Error) {
       const replay = await this.revealed(session, sheet.id, command)
-      if (replay !== null) return replay
+
+      if (replay !== null) {
+        return replay
+      }
+
       return new ConflictError("review_submission_conflict", undefined, { cause: started })
     }
+
     const result = await repo.replay(session.actor.accountId, command)
-    if (result === null) return new UnavailableError("sheet_unavailable")
+
+    if (result === null) {
+      return new UnavailableError("sheet_unavailable")
+    }
+
     return result
   }
   async decide(
@@ -222,25 +281,39 @@ export class ReviewWorkflowAdapter {
   ) {
     const approval = sheet.approval,
       repo = new ReviewSheetRepository(this.c)
-    if (approval === null || !["goals_pending", "evaluation_pending"].includes(sheet.status))
+
+    if (approval === null || !["goals_pending", "evaluation_pending"].includes(sheet.status)) {
       return new ConflictError("sheet_not_pending")
+    }
+
     if (approval.phase === "evaluation" && input.action === "approve") {
       const refused = sheet.validateAssessments(input.assessments ?? [])
-      if (refused) return refused
+
+      if (refused) {
+        return refused
+      }
     }
-    if (input.action !== "approve" && input.assessments !== undefined)
+
+    if (input.action !== "approve" && input.assessments !== undefined) {
       return new UnprocessableError("assessments_not_expected")
-    if (approval.phase === "goals" && input.assessments !== undefined)
+    }
+
+    if (approval.phase === "goals" && input.assessments !== undefined) {
       return new UnprocessableError("assessments_not_expected")
+    }
+
     const proposal = await new OpenSystemProposals(this.c)
       .withVisibility({ visibleCompletionOperationKeys: [...REVIEW_COMPLETION_KEYS] })
       .findByNumber(approval.number)
+
     if (
       proposal instanceof Error ||
       proposal === null ||
       proposal.proposalId !== approval.proposal_id
-    )
+    ) {
       return new ConflictError("proposal_changed")
+    }
+
     const prepared = await new AuthorizeCompanyProcedureDecision(this.c).execute({
       proposal,
       decisionTarget: {
@@ -257,21 +330,34 @@ export class ReviewWorkflowAdapter {
       action: input.action === "approve" ? "approve" : "reject",
       decidedAt: session.now(),
     })
-    if (prepared instanceof CompanyOperationError)
+
+    if (prepared instanceof CompanyOperationError) {
       return prepared.code === "decision_target_changed"
         ? new ConflictError("decision_not_authorized", undefined, { cause: prepared })
         : new ForbiddenError("decision_not_authorized", undefined, { cause: prepared })
-    if (prepared.action !== input.action)
+    }
+
+    if (prepared.action !== input.action) {
       return new UnprocessableError("decision_action_does_not_match_workflow")
+    }
+
     const now = session.now().toISOString()
     // Systemが算出した案件の状態を、同じbatch内の評価snapshotへ反映する。
     const next = sheet.decide("pending", now)
-    if (next instanceof ApplicationError) return next
+
+    if (next instanceof ApplicationError) {
+      return next
+    }
+
     const summary =
       approval.phase === "evaluation" && input.action === "approve"
         ? sheet.summarizeAssessments(input.assessments ?? [])
         : null
-    if (summary instanceof ApplicationError) return summary
+
+    if (summary instanceof ApplicationError) {
+      return summary
+    }
+
     const effects = repo.statements(
       session.actor.accountId,
       next,
@@ -287,11 +373,16 @@ export class ReviewWorkflowAdapter {
       },
       { kind: "decision", caseId: approval.case_id, phase: approval.phase },
     )
-    if (effects instanceof ApplicationError) return effects
+
+    if (effects instanceof ApplicationError) {
+      return effects
+    }
+
     const writer = new OpenSystemWorkflow(this.c).withGuards({
       decisionGuards: [...guards, repo.guard(sheet.id, sheet.revision), ...prepared.guards],
       decisionEffects: effects,
     })
+
     const result = await new DecideWorkflowTask(this.c).execute({
       writer,
       action: input.action,
@@ -301,13 +392,23 @@ export class ReviewWorkflowAdapter {
         decidedAt: session.now(),
       },
     })
+
     if (result instanceof Error) {
       const replay = await this.revealed(session, sheet.id, command)
-      if (replay !== null) return replay
+
+      if (replay !== null) {
+        return replay
+      }
+
       return new ConflictError("review_decision_conflict", undefined, { cause: result })
     }
+
     const saved = await repo.replay(session.actor.accountId, command)
-    if (saved === null) return new UnavailableError("sheet_unavailable")
+
+    if (saved === null) {
+      return new UnavailableError("sheet_unavailable")
+    }
+
     return saved
   }
   async cancel(
@@ -318,31 +419,59 @@ export class ReviewWorkflowAdapter {
   ) {
     const next = sheet.cancel(session.now().toISOString()),
       repo = new ReviewSheetRepository(this.c)
-    if (next instanceof ApplicationError) return next
-    if (!["goals_pending", "evaluation_pending"].includes(sheet.status) || sheet.approval === null)
+
+    if (next instanceof ApplicationError) {
+      return next
+    }
+
+    if (
+      !["goals_pending", "evaluation_pending"].includes(sheet.status) ||
+      sheet.approval === null
+    ) {
       return repo.save(session.actor.accountId, next, sheet.revision, command, guards, async () => {
         const current = await repo.find(sheet.id)
-        if (current instanceof ApplicationError) return current
+
+        if (current instanceof ApplicationError) {
+          return current
+        }
+
         const read = await new ReviewAccessAdapter(this.c).revealReplay(session, current)
-        if (read instanceof ApplicationError) return read
+
+        if (read instanceof ApplicationError) {
+          return read
+        }
+
         return [...read.guards, repo.guard(read.sheet.id, read.sheet.revision)]
       })
+    }
+
     const effects = repo.statements(session.actor.accountId, next, sheet.revision, command)
-    if (effects instanceof ApplicationError) return effects
+
+    if (effects instanceof ApplicationError) {
+      return effects
+    }
+
     const writer = new OpenSystemWorkflow(this.c).withGuards({
       cancelGuards: [...guards, repo.guard(sheet.id, sheet.revision)],
       cancelEffects: effects,
     })
+
     const result = await new OpenCancelSystemProcedure(this.c, { writer }).execute({
       number: sheet.approval.number,
       createdByAccountId: session.actor.accountId,
       cancelledAt: session.now(),
     })
+
     if (result !== true) {
       const replay = await this.revealed(session, sheet.id, command)
-      if (replay !== null) return replay
+
+      if (replay !== null) {
+        return replay
+      }
+
       return new ConflictError("review_cancellation_conflict")
     }
+
     return {
       id: next.id,
       cycle_id: next.cycleId,
@@ -363,15 +492,28 @@ export class ReviewWorkflowAdapter {
   private async revealed(session: ReviewSession, sheetId: string, command: ReviewCommand) {
     const repo = new ReviewSheetRepository(this.c)
     const replay = await repo.replay(session.actor.accountId, command)
-    if (replay === null || replay instanceof ApplicationError) return replay
+
+    if (replay === null || replay instanceof ApplicationError) {
+      return replay
+    }
+
     const current = await repo.find(sheetId)
-    if (current instanceof ApplicationError) return current
+
+    if (current instanceof ApplicationError) {
+      return current
+    }
+
     const read = await new ReviewAccessAdapter(this.c).revealReplay(session, current)
-    if (read instanceof ApplicationError) return read
+
+    if (read instanceof ApplicationError) {
+      return read
+    }
+
     const changed = await repo.verify([
       ...read.guards,
       repo.guard(read.sheet.id, read.sheet.revision),
     ])
+
     return changed ?? replay
   }
 }

@@ -27,18 +27,22 @@ export default factory.createHandlers(
   ),
   async (c) => {
     const input = c.req.valid("json")
-    if (input.help) return c.text(help)
+    if (input.help) {
+      return c.text(help)
+    }
     if (input.data === undefined) {
-      if (!input["employee-id"] || input["idempotency-key"] !== undefined)
+      if (!input["employee-id"] || input["idempotency-key"] !== undefined) {
         throw new UsageError("参照は --employee-id を指定してください")
+      }
       const client = await createClient()
       const response = await client.company["assignment-resource-adoptions"].$get({
         query: { employee_id: input["employee-id"] },
       })
       return c.json(await response.json())
     }
-    if (input["employee-id"] !== undefined || input["idempotency-key"] === undefined)
+    if (input["employee-id"] !== undefined || input["idempotency-key"] === undefined) {
       throw new UsageError("保存は --data と --idempotency-key を指定してください")
+    }
     const body = z
       .object({
         employeeId: z.string(),
@@ -63,7 +67,9 @@ export default factory.createHandlers(
       })
       .strict()
       .safeParse(await readJsonObjectFile(input.data))
-    if (!body.success) throw new InputError("確認済み履歴JSONの形式が不正です")
+    if (!body.success) {
+      throw new InputError("確認済み履歴JSONの形式が不正です")
+    }
     const client = await createClient()
     const response = await client.company["assignment-resource-adoptions"].$post({
       header: { "idempotency-key": input["idempotency-key"] },

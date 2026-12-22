@@ -32,12 +32,15 @@ export class NotificationDeliveryBatchValue {
       if (ids.has(delivery.id)) {
         return new InvalidNotificationDeliveryBatchError("duplicate_delivery_id")
       }
+
       ids.add(delivery.id)
 
       const recipients = recipientsByMessage.get(delivery.messageId) ?? new Set<string>()
+
       if (recipients.has(delivery.recipientAccountId)) {
         return new InvalidNotificationDeliveryBatchError("duplicate_message_recipient")
       }
+
       recipients.add(delivery.recipientAccountId)
       recipientsByMessage.set(delivery.messageId, recipients)
     }

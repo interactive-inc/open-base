@@ -50,7 +50,11 @@ export class RecordPreservationProposalValue {
     }>,
   ): Promise<RecordPreservationProposalValue | Error> {
     const request = recordPreservationRequestSchema.safeParse(input.request)
-    if (!request.success) return request.error
+
+    if (!request.success) {
+      return request.error
+    }
+
     return RecordPreservationProposalValue.restore({
       version: 1,
       operation: "system.record.preserve",
@@ -69,9 +73,17 @@ export class RecordPreservationProposalValue {
   /** 再送された保持・開示条件を照合する。申請者・原記録・手続きの同一性と現在の権限は別途検査する。 */
   matchesRequest(request: unknown): boolean {
     const parsed = recordPreservationRequestSchema.safeParse(request)
-    if (!parsed.success) return false
+
+    if (!parsed.success) {
+      return false
+    }
+
     const intent = recordPreservationIntentSchema.safeParse(JSON.parse(this.canonical.toString()))
-    if (!intent.success) return false
+
+    if (!intent.success) {
+      return false
+    }
+
     const expected = CanonicalSystemJsonValue.create({
       reason: intent.data.reason,
       preservation: {
@@ -81,7 +93,9 @@ export class RecordPreservationProposalValue {
       },
       disclosure: { reason: intent.data.disclosure.reason, grants: intent.data.disclosure.grants },
     })
+
     const received = CanonicalSystemJsonValue.create(parsed.data)
+
     return !(expected instanceof Error) && !(received instanceof Error) && expected.equals(received)
   }
 
@@ -95,6 +109,7 @@ export class RecordPreservationProposalValue {
     const record = preservedRecordFields(input.record)
     const disclosure = input.disclosure
     const preservation = input.preservation
+
     if (
       !input.record.matchesPreservation(input.preservation) ||
       disclosure.recordId !== record.id ||
@@ -103,8 +118,10 @@ export class RecordPreservationProposalValue {
       disclosure.status !== "active" ||
       disclosure.actorAccountId !== record.actorAccountId ||
       Date.parse(disclosure.publishedAt) > Date.parse(record.finalizedAt)
-    )
+    ) {
       return new Error("record preservation proposal references do not match")
+    }
+
     return RecordPreservationProposalValue.restore({
       version: 1,
       operation: "system.record.preserve",
@@ -132,21 +149,40 @@ export class RecordPreservationProposalValue {
 
   static async restore(input: unknown): Promise<RecordPreservationProposalValue | Error> {
     const parsed = recordPreservationIntentSchema.safeParse(input)
-    if (!parsed.success) return parsed.error
+
+    if (!parsed.success) {
+      return parsed.error
+    }
+
     const source = PreservedRecordSourceValue.create(parsed.data.source)
-    if (source instanceof Error) return source
+
+    if (source instanceof Error) {
+      return source
+    }
+
     const retention = parsed.data.preservation
+
     if (
       (retention.kind === "hold" && retention.retainUntil !== null) ||
       (retention.kind === "retention" &&
         (retention.retainUntil === null ||
           Date.parse(retention.retainUntil) <= Date.parse(source.capturedAt)))
-    )
+    ) {
       return new Error("invalid preservation intent period")
+    }
+
     const canonical = CanonicalSystemJsonValue.create({ ...parsed.data, source: source.fields() })
-    if (canonical instanceof Error) return canonical
+
+    if (canonical instanceof Error) {
+      return canonical
+    }
+
     const digest = await ProposalDigestValue.create(canonical)
-    if (digest instanceof Error) return digest
+
+    if (digest instanceof Error) {
+      return digest
+    }
+
     return new RecordPreservationProposalValue(
       Object.freeze({
         canonical,
@@ -164,13 +200,24 @@ export class RecordPreservationProposalValue {
         preservation: AttachmentPreservationSnapshot
       }>
     | Error {
-    if (!Number.isSafeInteger(input.at.getTime())) return new Error("invalid record execution time")
+    if (!Number.isSafeInteger(input.at.getTime())) {
+      return new Error("invalid record execution time")
+    }
+
     const parsed = recordPreservationIntentSchema.safeParse(JSON.parse(this.canonical.toString()))
-    if (!parsed.success) return parsed.error
+
+    if (!parsed.success) {
+      return parsed.error
+    }
+
     const intent = parsed.data
-    if (intent.actorAccountId !== input.actorAccountId)
+
+    if (intent.actorAccountId !== input.actorAccountId) {
       return new Error("record execution actor differs from proposal")
+    }
+
     const at = input.at.toISOString()
+
     const record = PreservedRecordEntity.create({
       id: intent.recordId,
       source: intent.source,
@@ -185,7 +232,11 @@ export class RecordPreservationProposalValue {
       reason: intent.reason,
       auditEventId: input.uuid(),
     })
-    if (record instanceof Error) return record
+
+    if (record instanceof Error) {
+      return record
+    }
+
     const preservation = restoreAttachmentPreservationSnapshot({
       ...intent.preservation,
       attachmentId: intent.attachmentId,
@@ -196,7 +247,11 @@ export class RecordPreservationProposalValue {
       revision: 1,
       release: null,
     })
-    if (preservation instanceof Error) return preservation
+
+    if (preservation instanceof Error) {
+      return preservation
+    }
+
     const disclosure = PreservedRecordDisclosurePolicyEntity.create({
       ...intent.disclosure,
       recordId: intent.recordId,
@@ -205,7 +260,11 @@ export class RecordPreservationProposalValue {
       publishedAt: at,
       auditEventId: input.uuid(),
     })
-    if (disclosure instanceof Error) return disclosure
+
+    if (disclosure instanceof Error) {
+      return disclosure
+    }
+
     return Object.freeze({ record, disclosure, preservation })
   }
 }

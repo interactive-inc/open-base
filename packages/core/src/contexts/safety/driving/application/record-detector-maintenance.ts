@@ -53,13 +53,19 @@ export class RecordDetectorMaintenance {
     const loaded = await this.deps.maintenancesRepository.load(props.id, props.key)
     const replay = loaded.replay
     const state = loaded.state
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
-    if ((state?.revision ?? 0) !== props.expected_revision)
+    }
+
+    if ((state?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("catalog_write_conflict")
+    }
+
     const detector = await this.deps.detectorsRepository.readState(props.detector_id)
+
     const maintenance = DetectorMaintenanceEntity.change(
       state?.maintenance ?? null,
       omitKeys(props, ["key"]),
@@ -68,12 +74,23 @@ export class RecordDetectorMaintenance {
         detector: detector?.detector ?? null,
       },
     )
-    if (maintenance instanceof ApplicationError) return maintenance
+
+    if (maintenance instanceof ApplicationError) {
+      return maintenance
+    }
+
     const employees = await this.deps.checkEmployees([props.performer_employee_id])
-    if (employees instanceof ApplicationError) return employees
+
+    if (employees instanceof ApplicationError) {
+      return employees
+    }
+
     const references = [...employees]
-    if (state)
+
+    if (state) {
       references.push(this.deps.maintenancesRepository.requireRevision(props.id, state.revision))
+    }
+
     return this.deps.maintenancesRepository.save(maintenance, props.key, references)
   }
 }

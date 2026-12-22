@@ -38,7 +38,9 @@ const zDestroyedAfter = z.object({
 /** 監査行を検査し、ledgerの一行へ変換する。形式の崩れた行は破棄を推測せずErrorを返す。 */
 export function toLedgerEntry(row: unknown): ErasureLedgerEntry | Error {
   const audit = zAuditRow.safeParse(row)
-  if (!audit.success) return new Error("destroyed audit row is invalid")
+  if (!audit.success) {
+    return new Error("destroyed audit row is invalid")
+  }
   let after: unknown
   try {
     after = JSON.parse(audit.data.after_json)
@@ -46,8 +48,9 @@ export function toLedgerEntry(row: unknown): ErasureLedgerEntry | Error {
     return new Error(`destroyed audit ${audit.data.event_id} has invalid after_json`)
   }
   const parsed = zDestroyedAfter.safeParse(after)
-  if (!parsed.success || parsed.data.requestId !== audit.data.target_id)
+  if (!parsed.success || parsed.data.requestId !== audit.data.target_id) {
     return new Error(`destroyed audit ${audit.data.event_id} does not describe a destruction`)
+  }
   return {
     eventId: audit.data.event_id,
     requestId: parsed.data.requestId,
@@ -59,11 +62,15 @@ export function toLedgerEntry(row: unknown): ErasureLedgerEntry | Error {
 
 /** ledger fileを読み、全行を検査する。一行でも壊れていれば再適用の根拠にしない。 */
 export function readLedger(path: string): ReadonlyArray<ErasureLedgerEntry> | Error {
-  if (!existsSync(path)) return []
+  if (!existsSync(path)) {
+    return []
+  }
   const entries: ErasureLedgerEntry[] = []
   const lines = readFileSync(path, "utf8").split("\n")
   for (const [index, line] of lines.entries()) {
-    if (line.trim() === "") continue
+    if (line.trim() === "") {
+      continue
+    }
     let value: unknown
     try {
       value = JSON.parse(line)
@@ -71,7 +78,9 @@ export function readLedger(path: string): ReadonlyArray<ErasureLedgerEntry> | Er
       return new Error(`ledger line ${index + 1} is not JSON`)
     }
     const entry = zLedgerEntry.safeParse(value)
-    if (!entry.success) return new Error(`ledger line ${index + 1} is invalid`)
+    if (!entry.success) {
+      return new Error(`ledger line ${index + 1} is invalid`)
+    }
     entries.push(entry.data)
   }
   return entries
@@ -84,16 +93,21 @@ export function selectNewEntries(
 ): ReadonlyArray<ErasureLedgerEntry> {
   const seen = new Set(known.map((entry) => entry.eventId))
   return fetched.filter((entry) => {
-    if (seen.has(entry.eventId)) return false
+    if (seen.has(entry.eventId)) {
+      return false
+    }
     seen.add(entry.eventId)
     return true
   })
 }
 
 export function buildDestroyedAuditQuery(afterOccurredAtMs: number, limit: number): string | Error {
-  if (!Number.isSafeInteger(afterOccurredAtMs) || afterOccurredAtMs < 0)
+  if (!Number.isSafeInteger(afterOccurredAtMs) || afterOccurredAtMs < 0) {
     return new Error("cursor is invalid")
-  if (!Number.isInteger(limit) || limit < 1 || limit > 1000) return new Error("limit is invalid")
+  }
+  if (!Number.isInteger(limit) || limit < 1 || limit > 1000) {
+    return new Error("limit is invalid")
+  }
   return `SELECT event_id, target_id, occurred_at, after_json FROM system_audit_events WHERE action = '${DESTROYED_ACTION}' AND target_type = 'system:attachment-erasure' AND outcome = 'succeeded' AND occurred_at >= ${afterOccurredAtMs} ORDER BY occurred_at, event_id LIMIT ${limit}`
 }
 
@@ -103,7 +117,9 @@ export function buildDestroyedAuditQuery(afterOccurredAtMs: number, limit: numbe
  */
 export function buildReapplyStatement(entry: ErasureLedgerEntry): string | Error {
   const parsed = zLedgerEntry.safeParse(entry)
-  if (!parsed.success) return new Error("ledger entry is invalid")
+  if (!parsed.success) {
+    return new Error("ledger entry is invalid")
+  }
   const erasedAt = Date.parse(parsed.data.erasedAt)
   const ids = parsed.data.attachmentIds.map((id) => `'${id}'`).join(", ")
   return `UPDATE system_attachments SET status = 'erased', wrapped_dek = NULL, wrapped_dek_iv = NULL, erased_at = coalesce(erased_at, ${erasedAt}) WHERE id IN (${ids}) AND wrapped_dek IS NOT NULL RETURNING id`
@@ -118,28 +134,39 @@ export async function exportErasures(input: {
   append: (path: string, lines: string) => void
 }): Promise<Readonly<{ appended: number }> | Error> {
   const known = readLedger(input.ledgerPath)
-  if (known instanceof Error) return known
+  if (known instanceof Error) {
+    return known
+  }
   const since = known.reduce((latest, entry) => Math.max(latest, Date.parse(entry.occurredAt)), 0)
   const fetched: ErasureLedgerEntry[] = []
   let cursor = since
   for (;;) {
     const query = buildDestroyedAuditQuery(cursor, 500)
-    if (query instanceof Error) return query
+    if (query instanceof Error) {
+      return query
+    }
     const rows = await input.query(query)
     for (const row of rows) {
       const entry = toLedgerEntry(row)
-      if (entry instanceof Error) return entry
+      if (entry instanceof Error) {
+        return entry
+      }
       fetched.push(entry)
     }
     const last = fetched.at(-1)
-    if (rows.length < 500 || last === undefined) break
+    if (rows.length < 500 || last === undefined) {
+      break
+    }
     const next = Date.parse(last.occurredAt)
-    if (next === cursor) return new Error("too many destructions share one timestamp")
+    if (next === cursor) {
+      return new Error("too many destructions share one timestamp")
+    }
     cursor = next
   }
   const additions = selectNewEntries(known, fetched)
-  if (additions.length > 0)
+  if (additions.length > 0) {
     input.append(input.ledgerPath, additions.map((entry) => `${JSON.stringify(entry)}\n`).join(""))
+  }
   return { appended: additions.length }
 }
 
@@ -149,15 +176,21 @@ export async function reapplyErasures(input: {
   ledgerPath: string
 }): Promise<ReadonlyArray<string> | Error> {
   const entries = readLedger(input.ledgerPath)
-  if (entries instanceof Error) return entries
+  if (entries instanceof Error) {
+    return entries
+  }
   const reapplied: string[] = []
   for (const entry of entries) {
     const statement = buildReapplyStatement(entry)
-    if (statement instanceof Error) return statement
+    if (statement instanceof Error) {
+      return statement
+    }
     const rows = await input.query(statement)
     for (const row of rows) {
       const parsed = z.object({ id: z.string() }).safeParse(row)
-      if (!parsed.success) return new Error("reapply returned an invalid row")
+      if (!parsed.success) {
+        return new Error("reapply returned an invalid row")
+      }
       reapplied.push(parsed.data.id)
     }
   }
@@ -181,7 +214,9 @@ export async function main(argv: ReadonlyArray<string>): Promise<number> {
   const configPath = process.env.ATTACHMENT_ERASURE_WRANGLER_CONFIG?.trim() || "wrangler.jsonc"
   const query: Query = async (statement) => {
     const rows = await fetchRemoteD1Rows({ binding, configPath, query: statement })
-    if (rows === null) throw new Error("D1 query returned no result")
+    if (rows === null) {
+      throw new Error("D1 query returned no result")
+    }
     return rows
   }
   try {
@@ -200,7 +235,9 @@ export async function main(argv: ReadonlyArray<string>): Promise<number> {
       return 1
     }
     console.log(`attachment erasure reapply completed: reapplied=${reapplied.length}`)
-    if (reapplied.length > 0) console.log(`reapplied attachment ids: ${reapplied.join(",")}`)
+    if (reapplied.length > 0) {
+      console.log(`reapplied attachment ids: ${reapplied.join(",")}`)
+    }
     return 0
   } catch (cause) {
     console.error(
@@ -210,4 +247,6 @@ export async function main(argv: ReadonlyArray<string>): Promise<number> {
   }
 }
 
-if (import.meta.main) process.exit(await main(process.argv.slice(2)))
+if (import.meta.main) {
+  process.exit(await main(process.argv.slice(2)))
+}

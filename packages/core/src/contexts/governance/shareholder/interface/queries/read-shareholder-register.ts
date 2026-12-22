@@ -34,15 +34,18 @@ export class ReadShareholderRegister {
       this.sources.shareholdersRepository.readAll(),
       this.sources.movementsRepository.readAll(),
     ])
+
     const classes = results[0]
     const shareholders = results[1]
     const movements = results[2]
+
     const register = shareholderRegisterRules.composeShareholderRegister({
       asOf: props.asOf,
       classes,
       shareholders,
       movements,
     })
+
     await this.sources.shareholdersRepository.disclose(
       register.entries.map((entry) => ({
         id: entry.shareholder.id,
@@ -50,6 +53,7 @@ export class ReadShareholderRegister {
       })),
       props.personal,
     )
+
     return {
       as_of: register.as_of,
       classes: register.classes,

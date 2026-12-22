@@ -9,13 +9,18 @@ export class ConsolidateCompanyProcedureCandidatesService {
       WorkflowStepCandidateSnapshot["accountId"],
       WorkflowStepCandidateSnapshot
     >()
+
     for (const candidate of candidates) {
       const previous = byAccount.get(candidate.accountId)
+
       if (previous === undefined) {
         byAccount.set(candidate.accountId, candidate)
+
         continue
       }
+
       const preferred = previous.source === "primary" ? previous : candidate
+
       byAccount.set(candidate.accountId, {
         ...preferred,
         selectorsJson: JSON.stringify([
@@ -24,6 +29,7 @@ export class ConsolidateCompanyProcedureCandidatesService {
         ]),
       })
     }
+
     return [...byAccount.values()]
   }
 }

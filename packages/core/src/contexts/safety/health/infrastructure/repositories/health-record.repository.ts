@@ -67,9 +67,13 @@ async function openHealthRecord(
   row: Readonly<{ revision: number; snapshot_json: string }>,
 ): Promise<HealthRecord | UnavailableError> {
   const stored = JSON.parse(row.snapshot_json) as { id?: unknown }
-  if (typeof stored.id !== "string") return contentUnavailable()
+  if (typeof stored.id !== "string") {
+    return contentUnavailable()
+  }
   const opened = await openRecord(contents, stored, bindingOf(stored.id, row.revision))
-  if (opened instanceof Error) return contentUnavailable(opened)
+  if (opened instanceof Error) {
+    return contentUnavailable(opened)
+  }
   const parsed = healthRecordRules.schema.safeParse(opened)
   return parsed.success ? parsed.data : contentUnavailable(parsed.error)
 }
@@ -143,8 +147,11 @@ export class HealthRecordRepository {
    */
   async list(query: HealthRecordQuery, access: HealthRecordAccess) {
     const filters: SQL[] = [sql`json_extract(current.snapshot_json, '$.type') = ${query.type}`]
-    if (query.employeeId !== undefined)
+
+    if (query.employeeId !== undefined) {
       filters.push(sql`json_extract(current.snapshot_json, '$.employee_id') = ${query.employeeId}`)
+    }
+
     const result = (
       await this.c.env.DB.batch<Row>([
         toD1Statement(
@@ -155,11 +162,16 @@ export class HealthRecordRepository {
         ...access.guards,
       ])
     )[0]
-    if (!result) throw new Error("health_records_unavailable")
+
+    if (!result) {
+      throw new Error("health_records_unavailable")
+    }
+
     const rows = result.results.map((row) => ({
       row,
       record: JSON.parse(row.snapshot_json) as PlainRecord,
     }))
+
     await this.c.env.DB.batch([
       ...access.guards,
       access.record(
@@ -173,6 +185,7 @@ export class HealthRecordRepository {
         })),
       ),
     ])
+
     return rows.map((item) => ({
       id: item.row.record_id,
       revision: item.row.revision,
@@ -205,23 +218,41 @@ export class HealthRecordRepository {
       ),
       ...access.guards,
     ])
+
     const latest = batch2[0]
     const history = batch2[1]
     const head = latest?.results[0]
-    if (!head) return null
+
+    if (!head) {
+      return null
+    }
+
     const current = await openHealthRecord(access.contents, head)
-    if (current instanceof Error) return current
+
+    if (current instanceof Error) {
+      return current
+    }
+
     const opened = await Promise.all(
       (history?.results ?? []).map(async (row) => ({
         row,
         record: await openHealthRecord(access.contents, row),
       })),
     )
+
     const failed = opened.find((item) => item.record instanceof Error)
-    if (failed) return contentUnavailable(failed.record)
+
+    if (failed) {
+      return contentUnavailable(failed.record)
+    }
+
     const versions = opened.flatMap((item) => {
-      if (item.record instanceof Error) return []
+      if (item.record instanceof Error) {
+        return []
+      }
+
       const snapshot = omitKeys(item.record, ["expected_revision"])
+
       return [
         {
           ...snapshot,
@@ -231,6 +262,7 @@ export class HealthRecordRepository {
         },
       ]
     })
+
     await this.c.env.DB.batch([
       ...access.guards,
       access.record(
@@ -240,6 +272,7 @@ export class HealthRecordRepository {
         [{ type: current.type, id, revision: head.revision }],
       ),
     ])
+
     return { id, revision: head.revision, versions }
   }
 
@@ -261,12 +294,25 @@ export class HealthRecordRepository {
         ...access.guards,
       ])
     )[0]
+
     const row = result?.results[0]
-    if (!row) return null
+
+    if (!row) {
+      return null
+    }
+
     const plain = JSON.parse(row.snapshot_json) as PlainRecord
-    if (!access.scopes.includes(healthRecordRules.HEALTH_RECORD_SCOPES[plain.type])) return null
+
+    if (!access.scopes.includes(healthRecordRules.HEALTH_RECORD_SCOPES[plain.type])) {
+      return null
+    }
+
     const record = await openHealthRecord(access.contents, row)
-    if (record instanceof Error) return record
+
+    if (record instanceof Error) {
+      return record
+    }
+
     return { record, revision: row.revision }
   }
 
@@ -278,6 +324,7 @@ export class HealthRecordRepository {
         ...access.guards,
       ])
     )[0]
+
     return (result?.results.length ?? 0) > 0
   }
 
@@ -313,8 +360,13 @@ export class HealthRecordRepository {
         compare: "latest",
       })
     ).replay
-    if (!replay) return null
+
+    if (!replay) {
+      return null
+    }
+
     const snapshot = await openHealthRecord(access.contents, replay)
+
     return snapshot instanceof Error ? snapshot : { snapshot, revision: replay.revision }
   }
 
@@ -332,8 +384,13 @@ export class HealthRecordRepository {
     const next = snapshot.expected_revision + 1
     const plain = Object.keys(snapshot).filter((name) => !SEALED.includes(name))
     const stored = await sealRecord(access.contents, snapshot, plain, bindingOf(snapshot.id, next))
-    if (stored instanceof Error) return contentUnavailable(stored)
+
+    if (stored instanceof Error) {
+      return contentUnavailable(stored)
+    }
+
     const expected = JSON.stringify(snapshot)
+
     return this.c.var.revisions
       .forActor(
         revisionAccessOf(access, [
@@ -353,6 +410,7 @@ export class HealthRecordRepository {
           references,
           same: async (prior) => {
             const opened = await openHealthRecord(access.contents, prior)
+
             return !(opened instanceof Error) && JSON.stringify(opened) === expected
           },
         },

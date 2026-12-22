@@ -23,7 +23,10 @@ export class OidcIssuerConfigurationValue {
   }
 
   private static isOidcIssuerConfiguration(value: unknown): value is OidcIssuerConfiguration {
-    if (!OidcIssuerConfigurationValue.isPlainRecord(value)) return false
+    if (!OidcIssuerConfigurationValue.isPlainRecord(value)) {
+      return false
+    }
+
     const issuersByHostname = value.issuersByHostname
     const localProxyHostnames = value.localProxyHostnames
     const localIssuerHostname = value.localIssuerHostname
@@ -41,15 +44,22 @@ export class OidcIssuerConfigurationValue {
   }
 
   private static isPlainRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-    if (value === null || typeof value !== "object" || Array.isArray(value)) return false
+    if (value === null || typeof value !== "object" || Array.isArray(value)) {
+      return false
+    }
+
     const prototype = Object.getPrototypeOf(value)
+
     return prototype === Object.prototype || prototype === null
   }
 
   private static parseForwardedAuthority(value: string): URL | null {
-    if (value.trim() !== value || value.length === 0 || value.length > 253) return null
+    if (value.trim() !== value || value.length === 0 || value.length > 253) {
+      return null
+    }
 
     let parsed: URL
+
     try {
       parsed = new URL(`https://${value}`)
     } catch {
@@ -70,6 +80,7 @@ export class OidcIssuerConfigurationValue {
     if (!OidcIssuerConfigurationValue.isOidcIssuerConfiguration(props)) {
       throw new InvalidOidcIssuerError()
     }
+
     this.issuersByHostname = Object.freeze({ ...props.issuersByHostname })
     this.localProxyHostnames = Object.freeze([...props.localProxyHostnames])
     this.localIssuerHostname = props.localIssuerHostname
@@ -80,6 +91,7 @@ export class OidcIssuerConfigurationValue {
     if (!OidcIssuerConfigurationValue.isOidcIssuerConfiguration(value)) {
       return new InvalidOidcIssuerError()
     }
+
     return new OidcIssuerConfigurationValue(value)
   }
 
@@ -92,19 +104,25 @@ export class OidcIssuerConfigurationValue {
     }
 
     let requestUrl: URL
+
     try {
       requestUrl = new URL(props.requestUrl)
     } catch {
       return new InvalidOidcIssuerError()
     }
+
     if (requestUrl.username !== "" || requestUrl.password !== "") {
       return new InvalidOidcIssuerError()
     }
 
     const requestHostname = requestUrl.hostname.toLowerCase()
+
     if (requestUrl.protocol === "https:" && requestUrl.port === "") {
       const directIssuer = this.configuredIssuer(requestHostname)
-      if (directIssuer !== null) return directIssuer
+
+      if (directIssuer !== null) {
+        return directIssuer
+      }
     }
 
     if (
@@ -118,6 +136,7 @@ export class OidcIssuerConfigurationValue {
     }
 
     const forwardedUrl = OidcIssuerConfigurationValue.parseForwardedAuthority(props.forwardedHost)
+
     if (forwardedUrl === null || forwardedUrl.hostname.toLowerCase() !== this.localIssuerHostname) {
       return new InvalidOidcIssuerError()
     }
@@ -127,6 +146,7 @@ export class OidcIssuerConfigurationValue {
 
   private configuredIssuer(hostname: string): string | null {
     const descriptor = Object.getOwnPropertyDescriptor(this.issuersByHostname, hostname)
+
     if (
       descriptor === undefined ||
       !("value" in descriptor) ||
@@ -136,9 +156,13 @@ export class OidcIssuerConfigurationValue {
     }
 
     const issuer = descriptor.value
-    if (issuer.length === 0 || issuer.length > 2_048) return null
+
+    if (issuer.length === 0 || issuer.length > 2_048) {
+      return null
+    }
 
     let parsedIssuer: URL
+
     try {
       parsedIssuer = new URL(issuer)
     } catch {

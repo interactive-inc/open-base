@@ -29,6 +29,7 @@ export class PeriodChangeValue {
 
   constructor(props: Props) {
     const fields = PeriodChangeValue.schema.parse(props)
+
     this.id = fields.id
     this.expected_revision = fields.expected_revision
     this.period = fields.period
@@ -90,6 +91,7 @@ export class PeriodChangeValue {
   static isConsistent(this: void, value: JournalPeriodFields) {
     const state =
       value.change.type === "withdrawn" ? null : PeriodChangeValue.STATE_OF[value.change.type]
+
     return (
       journalPeriodRules.range(value.period) !== null &&
       (state === null

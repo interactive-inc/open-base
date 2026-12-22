@@ -20,6 +20,7 @@ export class ListManagedWorkforceEmployeeIdsService {
           actorEmployeeId: props.actorEmployeeId,
           targetEmployeeId: employeeId,
         })
+
         return authority.managementChain || authority.departmentManager
       })
       .toSorted()

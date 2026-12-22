@@ -29,15 +29,21 @@ export class CompleteWorkforceConnection {
     if (
       !this.deps.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
       !this.deps.actor.hasCapability("company:admin")
-    )
+    ) {
       return new CompanyForbiddenError()
+    }
+
     const completion = WorkforceConnectionCompletionEntity.create({
       ...props,
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       actorAccountId: this.deps.actor.accountId,
       recordedAt: this.deps.now.getTime(),
     })
-    if (completion instanceof Error) return completion
+
+    if (completion instanceof Error) {
+      return completion
+    }
+
     return this.deps.workforceConnectionCompletionRepository.complete(completion)
   }
 }

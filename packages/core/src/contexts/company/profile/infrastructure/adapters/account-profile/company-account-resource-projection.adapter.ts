@@ -16,7 +16,11 @@ export class CompanyAccountResourceProjectionAdapter {
   /** 対応は従業員を参照するため、人と従業員の投影の後に置く。 */
   prepare(change: CompanyChangeValue): ReadonlyArray<D1PreparedStatement> | Error {
     const links = this.linkStatements(change)
-    if (links instanceof Error) return links
+
+    if (links instanceof Error) {
+      return links
+    }
+
     return [...this.displayNameStatements(change), ...links]
   }
 
@@ -45,18 +49,28 @@ export class CompanyAccountResourceProjectionAdapter {
   private linkStatements(change: CompanyChangeValue): ReadonlyArray<D1PreparedStatement> | Error {
     const statements: D1PreparedStatement[] = []
     const finalLinks = new Map<string, ResourceRevisionValue>()
+
     for (const resource of change.resources) {
-      if (resource.type === "account-employee-link") finalLinks.set(resource.id, resource)
+      if (resource.type === "account-employee-link") {
+        finalLinks.set(resource.id, resource)
+      }
     }
+
     for (const resource of finalLinks.values()) {
-      if (resource.organizationId !== COMPANY_DEFAULT_ORGANIZATION_ID)
+      if (resource.organizationId !== COMPANY_DEFAULT_ORGANIZATION_ID) {
         return new CompanyResourceValidationError("invalid_resource")
+      }
+
       const accountId = resource.readText("accountId")
       const employeeId = resource.readText("employeeId")
-      if (accountId === null || employeeId === null)
+
+      if (accountId === null || employeeId === null) {
         return new CompanyResourceValidationError("invalid_resource")
+      }
+
       // 終了・取消済みの既存の対応は保全し、新しい対応は保存時点でも未削除のAccountだけに作る。
       const historical = resource.state === "void" || resource.effectiveTo !== null
+
       statements.push(
         toD1Statement(
           this.c.env.DB,
@@ -67,7 +81,11 @@ export class CompanyAccountResourceProjectionAdapter {
         )) THEN 1 ELSE json_extract('{}', 'company account link account is closed') END AS ok`,
         ),
       )
-      if (historical) continue
+
+      if (historical) {
+        continue
+      }
+
       statements.push(
         toD1Statement(this.c.env.DB, profileChanges.linkEmployee({ accountId, employeeId })),
         toD1Statement(
@@ -78,6 +96,7 @@ export class CompanyAccountResourceProjectionAdapter {
         ),
       )
     }
+
     return statements
   }
 }

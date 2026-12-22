@@ -10,6 +10,7 @@ export type CompanyRevisionStorage = Omit<
 export class OpenCompanyRevisions extends OpenCompanyRevisionRepository {
   constructor(c: Context, options: CompanyRevisionStorage = {}) {
     const projection = new OrganizationRevisionProjectionAdapter(c)
+
     super(c, {
       ...options,
       prepareProjection: projection.prepare.bind(projection),

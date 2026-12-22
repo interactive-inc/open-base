@@ -35,6 +35,7 @@ export class OrganizationProfileValue {
   }
   static create(value: unknown): OrganizationProfileValue | Error {
     const parsed = schema.safeParse(value)
+
     return parsed.success ? new OrganizationProfileValue(parsed.data) : parsed.error
   }
 }

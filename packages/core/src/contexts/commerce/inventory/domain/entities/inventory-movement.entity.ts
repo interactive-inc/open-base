@@ -91,8 +91,11 @@ export class InventoryMovementEntity {
     context: InventoryMovementContext,
   ): InventoryMovementEntity | ConflictError {
     const next = new InventoryMovementChangeValue(input)
-    if (next.movement.kind === "adjustment" && next.movement.stocktake !== null)
+
+    if (next.movement.kind === "adjustment" && next.movement.stocktake !== null) {
       return new ConflictError("inventory_stocktake_adjustment_reserved")
+    }
+
     return InventoryMovementEntity.check(next, context)
   }
 
@@ -109,21 +112,44 @@ export class InventoryMovementEntity {
     context: InventoryMovementContext,
   ): InventoryMovementEntity | ConflictError {
     const next = change.movement
-    if (change.effective_on > context.today)
+
+    if (change.effective_on > context.today) {
       return new ConflictError("inventory_movement_in_future")
+    }
+
     const entries = inventoryLedgerRules.entriesOf(next, "")
+
     for (const entry of entries) {
       const items = context.items.get(entry.item_id)
-      if (!items?.length) return new ConflictError("inventory_item_not_found")
+
+      if (!items?.length) {
+        return new ConflictError("inventory_item_not_found")
+      }
+
       const item = inventoryLedgerRules.versionOn(items, entry.effective_on)
-      if (!item) return new ConflictError("inventory_item_not_effective")
-      if (items[0]?.unit !== entry.unit) return new ConflictError("inventory_unit_mismatch")
-      if (entry.kind === "receipt" && item.status !== "active")
+
+      if (!item) {
+        return new ConflictError("inventory_item_not_effective")
+      }
+
+      if (items[0]?.unit !== entry.unit) {
+        return new ConflictError("inventory_unit_mismatch")
+      }
+
+      if (entry.kind === "receipt" && item.status !== "active") {
         return new ConflictError("inventory_item_discontinued")
+      }
+
       const locations = context.locations.get(entry.location_id)
-      if (!locations?.length) return new ConflictError("inventory_location_not_found")
-      if (inventoryLedgerRules.versionOn(locations, entry.effective_on)?.status !== "active")
+
+      if (!locations?.length) {
+        return new ConflictError("inventory_location_not_found")
+      }
+
+      if (inventoryLedgerRules.versionOn(locations, entry.effective_on)?.status !== "active") {
         return new ConflictError("inventory_location_not_active")
+      }
+
       if (
         inventoryLedgerRules.countedBy(
           context.stocktakes,
@@ -131,19 +157,24 @@ export class InventoryMovementEntity {
           entry.effective_on,
           entry.stocktake_id,
         )
-      )
+      ) {
         return new ConflictError("inventory_period_counted")
+      }
     }
+
     const rejecting = new Set(
       entries
         .filter((entry) => context.items.get(entry.item_id)?.at(-1)?.negative_on_hand === "reject")
         .map((entry) => inventoryLedgerRules.balanceKey(entry.item_id, entry.location_id)),
     )
+
     if (
       inventoryLedgerRules.firstNegativeBalance([...context.entries, ...entries], rejecting) !==
       null
-    )
+    ) {
       return new ConflictError("inventory_on_hand_negative")
+    }
+
     return new InventoryMovementEntity({
       id: change.id,
       expectedRevision: change.expected_revision,

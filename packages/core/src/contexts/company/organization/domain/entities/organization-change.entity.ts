@@ -36,27 +36,43 @@ export class OrganizationChangeEntity {
     const organizationId = change.resources[0]?.organizationId ?? ""
     const props = { ...change, actorAccountId: actor.accountId }
     const identities = new Set<string>()
+
     const historyBatch = change.resources.some((resource) => {
       const identity = `${resource.type}\u0000${resource.id}`
-      if (identities.has(identity)) return true
+
+      if (identities.has(identity)) {
+        return true
+      }
+
       identities.add(identity)
+
       return false
     })
+
     const command = historyBatch
       ? CompanyChangeValue.createHistoryBatch(props)
       : CompanyChangeValue.create(props)
+
     if (command instanceof CompanyResourceValidationError) {
       return command
     }
+
     const targets = new OrganizationChangeValue({
       resourceTypes: change.resources.map((resource) => resource.type),
     })
+
     const basicWorkforceUpdateOnly = change.resources.every((resource) => {
       if (!basicWorkforceResourceTypes.includes(resource.type) || resource.revision <= 1) {
         return false
       }
-      if (resource.state === "active") return true
-      if (resource.type !== "employment" || !change.evidenceReferences?.length) return false
+
+      if (resource.state === "active") {
+        return true
+      }
+
+      if (resource.type !== "employment" || !change.evidenceReferences?.length) {
+        return false
+      }
 
       const source = change.corrections?.find(
         (correction) =>
@@ -64,6 +80,7 @@ export class OrganizationChangeEntity {
           correction.id === resource.id &&
           correction.revision === resource.revision,
       )
+
       return (
         source !== undefined &&
         change.resources.some(
@@ -82,6 +99,7 @@ export class OrganizationChangeEntity {
         )
       )
     })
+
     if (
       !actor.canAccessOrganization(organizationId) ||
       (!targets.canBeAppliedBy(actor) && !(basicWorkforceUpdateOnly && actor.canUpdateWorkforce()))

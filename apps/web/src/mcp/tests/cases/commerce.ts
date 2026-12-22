@@ -181,7 +181,7 @@ commerceCases.push({
 for (const [name, path, record] of [
   ["opportunity", "/commerce/opportunities", opportunity],
   ["activity", "/commerce/activities", activity],
-] as const)
+] as const) {
   commerceCases.push({
     tool: name + "_delete",
     args: { id: record.id, expected_revision: 1 },
@@ -189,3 +189,4 @@ for (const [name, path, record] of [
     path: `${path}/${record.id}`,
     query: { expected_revision: "1" },
   })
+}

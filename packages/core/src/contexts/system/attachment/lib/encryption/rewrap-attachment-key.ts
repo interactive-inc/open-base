@@ -18,7 +18,9 @@ export async function rewrapAttachmentKey(
 ): Promise<WrappedKeyMaterial | Error> {
   const dek = await unwrapDek(material, currentKek)
 
-  if (dek instanceof Error) return dek
+  if (dek instanceof Error) {
+    return dek
+  }
 
   const dekIv = crypto.getRandomValues(new Uint8Array(ATTACHMENT_IV_BYTE_LENGTH))
 

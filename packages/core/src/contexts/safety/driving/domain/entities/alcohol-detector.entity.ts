@@ -34,11 +34,19 @@ export class AlcoholDetectorEntity {
     input: AlcoholDetectorChangeValue,
   ): AlcoholDetectorEntity | ApplicationError {
     const next = new AlcoholDetectorChangeValue(input)
-    if (!previous && (next.status !== "in_use" || next.reason !== null))
+
+    if (!previous && (next.status !== "in_use" || next.reason !== null)) {
       return new ConflictError("alcohol_detector_first_revision_invalid")
-    if (previous && next.reason === null)
+    }
+
+    if (previous && next.reason === null) {
       return new ConflictError("alcohol_detector_reason_required")
-    if (previous?.status === "retired") return new ConflictError("alcohol_detector_retired")
+    }
+
+    if (previous?.status === "retired") {
+      return new ConflictError("alcohol_detector_retired")
+    }
+
     return new AlcoholDetectorEntity({
       id: next.id,
       baseRevision: next.expected_revision,

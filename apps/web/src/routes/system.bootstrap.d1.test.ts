@@ -49,7 +49,9 @@ describe("System Bootstrap HTTP", () => {
     expect(created.status).toBe(201)
     const createdBody = await created.json()
     expect("account_id" in createdBody).toBe(true)
-    if (!("account_id" in createdBody)) return
+    if (!("account_id" in createdBody)) {
+      return
+    }
     expect(createdBody.email).toBe("root@example.com")
     expect(
       await fixture.database

@@ -28,6 +28,8 @@ test("System招待一覧は未受諾の招待を新しい順に限定する", as
 
   const rows = await listSystemAccountInvitations(database, 1)
   expect(rows).not.toBeInstanceOf(Error)
-  if (rows instanceof Error) throw rows
+  if (rows instanceof Error) {
+    throw rows
+  }
   expect(rows.map((row) => row.id)).toEqual(["new"])
 })

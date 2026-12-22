@@ -56,8 +56,9 @@ async function createOrganizationFixture(
     await base.input(),
     "organization-test-employee-adoption",
   )
-  if (employeeAdoption.status !== 200)
+  if (employeeAdoption.status !== 200) {
     throw new Error(`employee adoption failed: ${employeeAdoption.status}`)
+  }
   const fetcher: typeof fetch = async (
     input: Parameters<typeof fetch>[0],
     init?: Parameters<typeof fetch>[1],
@@ -71,7 +72,9 @@ async function createOrganizationFixture(
       "SELECT organization_unit_id AS id FROM company_organization_unit_period_versions WHERE kind = 'COMPANY' LIMIT 1",
     )
     .first<{ id: string }>()
-  if (root === null) throw new Error("root missing")
+  if (root === null) {
+    throw new Error("root missing")
+  }
   const preview = async (id: string) => {
     const response = await reads["organization-resource-adoptions"].$get({
       query: { organization_unit_id: id },
@@ -193,13 +196,16 @@ async function dropPeriodVersionOperationReference(database: D1Database): Promis
     .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?1")
     .bind(table)
     .first<{ sql: string }>()
-  if (definition === null) throw new Error(`${table} is missing`)
+  if (definition === null) {
+    throw new Error(`${table} is missing`)
+  }
   const withoutReference = definition.sql.replace(
     /(recorded_by_action_id\s+TEXT[^,]*?)\s+REFERENCES\s+"?[A-Za-z0-9_]+"?\s*\(\s*id\s*\)(?:\s+ON\s+DELETE\s+RESTRICT)?/iu,
     "$1",
   )
-  if (withoutReference === definition.sql)
+  if (withoutReference === definition.sql) {
     throw new Error(`${table} has no operation reference to remove`)
+  }
   const unconstrained = withoutReference.replace(
     /^CREATE TABLE\s+("?)[A-Za-z0-9_]+\1/u,
     `CREATE TABLE "__unconstrained_${table}"`,
@@ -323,7 +329,9 @@ describe("organization resources and the company period records", () => {
         "SELECT source_json FROM company_organization_resource_adoptions WHERE command_id = 'history-adoption'",
       )
       .first<{ source_json: string }>()
-    if (receipt === null) throw new Error("receipt missing")
+    if (receipt === null) {
+      throw new Error("receipt missing")
+    }
     expect(
       z
         .object({
@@ -361,7 +369,9 @@ describe("organization resources and the company period records", () => {
     expect(Number((await f.create("SHARED")).status)).toBe(201)
     const current = await f.snapshot()
     const resource = current.resources.find((resource) => resource.attributes.code === "SHARED")
-    if (resource === undefined) throw new Error("public organization missing")
+    if (resource === undefined) {
+      throw new Error("public organization missing")
+    }
     const changed = {
       ...resource,
       revision: resource.revision + 1,
@@ -470,7 +480,9 @@ describe("organization resources and the company period records", () => {
     expect(Number((await f.create("FUTURE")).status)).toBe(201)
     const current = await f.snapshot()
     const resource = current.resources.find((resource) => resource.attributes.code === "FUTURE")
-    if (resource === undefined) throw new Error("public organization missing")
+    if (resource === undefined) {
+      throw new Error("public organization missing")
+    }
     expect(
       Number(
         (
@@ -547,7 +559,9 @@ describe("organization resources and the company period records", () => {
         "SELECT organization_unit_id AS id FROM company_organization_unit_period_versions WHERE code = 'INCOMPLETE' LIMIT 1",
       )
       .first<{ id: string }>()
-    if (unit === null) throw new Error("organization fixture missing")
+    if (unit === null) {
+      throw new Error("organization fixture missing")
+    }
     await f.connect()
     const mutation = missing === "operation" ? "update" : "delete"
     const triggers = await f.database
@@ -613,7 +627,9 @@ describe("organization resources and the company period records", () => {
         .prepare(`DELETE FROM ${table}`)
         .run()
         .catch((cause: unknown) => cause)
-      if (!(deleted instanceof Error)) throw new Error("immutable history was deleted")
+      if (!(deleted instanceof Error)) {
+        throw new Error("immutable history was deleted")
+      }
       expect(deleted.message).toContain("immutable")
     }
   })
@@ -707,7 +723,9 @@ describe("organization resources and the company period records", () => {
     expect(Number((await f.create("PERIODS")).status)).toBe(201)
     const current = await f.snapshot()
     const resource = current.resources.find((resource) => resource.attributes.code === "PERIODS")
-    if (resource === undefined) throw new Error("resource missing")
+    if (resource === undefined) {
+      throw new Error("resource missing")
+    }
     const future = {
       ...resource,
       id: "0190005f-0000-7000-8000-0e010000000d",
@@ -792,7 +810,9 @@ describe("organization resources and the company period records", () => {
     const resource = current.resources.find(
       (resource) => resource.attributes.code === "PUBLIC-GUARD",
     )
-    if (resource === undefined) throw new Error("resource missing")
+    if (resource === undefined) {
+      throw new Error("resource missing")
+    }
     const before = await f.state()
     const interception = vi
       .spyOn(CompanyOrganizationResourceProjectionAdapter.prototype, "prepare")
@@ -827,7 +847,9 @@ describe("organization resources and the company period records", () => {
     expect(Number((await f.create("CONCURRENT")).status)).toBe(201)
     const current = await f.snapshot()
     const resource = current.resources.find((resource) => resource.attributes.code === "CONCURRENT")
-    if (resource === undefined) throw new Error("resource missing")
+    if (resource === undefined) {
+      throw new Error("resource missing")
+    }
     const journalAdapter = new CompanyOrganizationResourceJournalAdapter(createContext(f.database))
     const original = journalAdapter.prepare.bind(journalAdapter)
     const interception = vi
@@ -878,7 +900,9 @@ describe("organization resources and the company period records", () => {
     expect(Number((await f.create("FAILURE")).status)).toBe(201)
     const current = await f.snapshot()
     const resource = current.resources.find((resource) => resource.attributes.code === "FAILURE")
-    if (resource === undefined) throw new Error("resource missing")
+    if (resource === undefined) {
+      throw new Error("resource missing")
+    }
     const changed = {
       ...resource,
       revision: 2,

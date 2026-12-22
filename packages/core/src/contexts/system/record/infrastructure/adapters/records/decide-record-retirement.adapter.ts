@@ -62,38 +62,66 @@ export class DecideRecordRetirementAdapter {
   private async decide(options: OperationOptions, input: Command) {
     const authentication = input.authentication
     const action = input.action
-    if (authentication.machineCredentialId !== null)
+
+    if (authentication.machineCredentialId !== null) {
       return new RecordRetirementDecisionError("forbidden")
+    }
+
     const at = options.var.now()
+
     const proof = await new AuthorizeSystemRead(this.c).execute({
       authentication: authentication,
       at: at,
     })
-    if (proof instanceof Error) return new RecordRetirementDecisionError("unavailable")
-    if (proof === null || !proof.permissionKeys.has("system:procedure:read"))
+
+    if (proof instanceof Error) {
+      return new RecordRetirementDecisionError("unavailable")
+    }
+
+    if (proof === null || !proof.permissionKeys.has("system:procedure:read")) {
       return new RecordRetirementDecisionError("forbidden")
+    }
+
     const technical = proof.assertions(at)
-    if (technical instanceof Error) return new RecordRetirementDecisionError("forbidden")
+
+    if (technical instanceof Error) {
+      return new RecordRetirementDecisionError("forbidden")
+    }
+
     const query = new OpenSystemProposals(this.c).withVisibility({
       visibleCompletionOperationKeys: ["system.record.retire"],
     })
+
     const proposal = await query.findByNumber(input.number)
-    if (proposal instanceof Error) return new RecordRetirementDecisionError("unavailable")
-    if (proposal === null) return new RecordRetirementDecisionError("not_found")
+
+    if (proposal instanceof Error) {
+      return new RecordRetirementDecisionError("unavailable")
+    }
+
+    if (proposal === null) {
+      return new RecordRetirementDecisionError("not_found")
+    }
+
     const value = await RecordRetirementProposalValue.restore(JSON.parse(proposal.bodyJson))
+
     if (
       value instanceof Error ||
       value.digest.toString() !== proposal.digest ||
       value.actorAccountId !== proposal.createdByAccountId
-    )
+    ) {
       return new RecordRetirementDecisionError("unavailable")
+    }
+
     const source = verificationPlanFields(value.plan)
+
     if (
       source.ownerContext !== options.source.ownerContext ||
       source.id !== options.source.planId ||
       source.sourceNamespace !== options.source.sourceNamespace
-    )
+    ) {
       return new RecordRetirementDecisionError("not_found")
+    }
+
     const prepareApproval = async (assertions: ReadonlyArray<D1PreparedStatement>) => {
       const context = {
         env: options.env,
@@ -104,34 +132,52 @@ export class DecideRecordRetirementAdapter {
           round: input.body.decision_target.task_round,
         },
       }
+
       const target = { planId: source.id, planDigest: value.plan.digest }
+
       const retained = await new VerifyRecordRetirementRetentionAdapter(this.c).verify(
         context,
         target,
         options.var.now(),
       )
-      if (retained instanceof Error) return retained
+
+      if (retained instanceof Error) {
+        return retained
+      }
+
       if (
         retained.coverage.terminalReceiptId !== value.terminalReceipt.id ||
         retained.coverage.terminalReceiptDigest !== value.terminalReceipt.digest
-      )
+      ) {
         return new Error("retirement receipt differs from approved target")
+      }
+
       const originals = await new VerifyRecordRetirementSourceAttachmentsAdapter(this.c).verify(
         context,
         target,
       )
-      if (originals instanceof Error) return originals
+
+      if (originals instanceof Error) {
+        return originals
+      }
+
       const keys = await new VerifyRecordRetirementStorageKeysAdapter(this.c).verify(
         context,
         target,
       )
-      if (keys instanceof Error) return keys
+
+      if (keys instanceof Error) {
+        return keys
+      }
+
       return [...retained.assertions, ...originals.assertions, ...keys.assertions].filter(
         (statement) => !assertions.includes(statement),
       )
     }
+
     const approvalAssertions = async (assertions: ReadonlyArray<D1PreparedStatement>) => {
       const prepared = await prepareApproval(assertions)
+
       return prepared instanceof Error
         ? [
             new OpenTaskApprovalGuard(this.c)
@@ -146,13 +192,24 @@ export class DecideRecordRetirementAdapter {
           ]
         : prepared
     }
+
     const body = input.body
     const target = body.decision_target
-    if (proposal.version !== target.proposal_version || proposal.digest !== target.proposal_digest)
+
+    if (
+      proposal.version !== target.proposal_version ||
+      proposal.digest !== target.proposal_digest
+    ) {
       return new RecordRetirementDecisionError("conflict")
+    }
+
     if (["pending", "approved", "executed", "rejected", "returned"].includes(proposal.status)) {
       const attestations = await query.listAttestations(proposal.caseId)
-      if (attestations instanceof Error) return new RecordRetirementDecisionError("unavailable")
+
+      if (attestations instanceof Error) {
+        return new RecordRetirementDecisionError("unavailable")
+      }
+
       const original = attestations.find(
         (attestation) =>
           attestation.actorAccountId === authentication.accountId &&
@@ -162,14 +219,20 @@ export class DecideRecordRetirementAdapter {
             (action === "reject" && attestation.action === "return")) &&
           attestation.comment === body.comment,
       )
+
       if (original !== undefined) {
         const guard = await new RequireSystemCaseAccess(this.c).prepare({
           caseId: proposal.caseId,
           accountId: authentication.accountId,
           at: options.var.now(),
         })
-        if (guard instanceof Error) return new RecordRetirementDecisionError("unavailable")
+
+        if (guard instanceof Error) {
+          return new RecordRetirementDecisionError("unavailable")
+        }
+
         const current = await query.findByNumber(proposal.number)
+
         if (
           current === null ||
           current instanceof Error ||
@@ -177,31 +240,49 @@ export class DecideRecordRetirementAdapter {
           current.status !== proposal.status ||
           current.currentTaskKey !== proposal.currentTaskKey ||
           current.currentTaskRound !== proposal.currentTaskRound
-        )
+        ) {
           return new RecordRetirementDecisionError("conflict")
+        }
+
         const now = options.var.now()
         const assertions = proof.assertions(now)
-        if (assertions instanceof Error) return new RecordRetirementDecisionError("forbidden")
+
+        if (assertions instanceof Error) {
+          return new RecordRetirementDecisionError("forbidden")
+        }
+
         const qualification = await options.prepareReplay({
           proposal,
           attestation: original,
           at: now,
         })
-        if (qualification instanceof Error || qualification.guards.length === 0)
+
+        if (qualification instanceof Error || qualification.guards.length === 0) {
           return new RecordRetirementDecisionError("forbidden")
+        }
+
         const approvalGuards = await approvalAssertions([
           ...assertions,
           ...qualification.guards,
           guard(now),
         ])
+
         const verified = await new VerifyRecordProcedureReplayAdapter(this.c).execute({
           assertions: [...assertions, ...qualification.guards, guard(now), ...approvalGuards],
         })
-        if (verified instanceof Error) return new RecordRetirementDecisionError("conflict")
+
+        if (verified instanceof Error) {
+          return new RecordRetirementDecisionError("conflict")
+        }
+
         return { status: proposal.status === "executed" ? "approved" : proposal.status }
       }
-      if (proposal.status !== "pending") return new RecordRetirementDecisionError("forbidden")
+
+      if (proposal.status !== "pending") {
+        return new RecordRetirementDecisionError("forbidden")
+      }
     }
+
     const decision = await options.prepareDecision({
       proposal,
       decisionTarget: {
@@ -214,9 +295,15 @@ export class DecideRecordRetirementAdapter {
       action,
       decidedAt: at,
     })
-    if (decision instanceof RecordRetirementDecisionError) return decision
-    if (decision instanceof Error || decision.guards.length === 0)
+
+    if (decision instanceof RecordRetirementDecisionError) {
+      return decision
+    }
+
+    if (decision instanceof Error || decision.guards.length === 0) {
       return new RecordRetirementDecisionError("forbidden")
+    }
+
     if (
       decision.actorAccountId !== authentication.accountId ||
       decision.caseId !== proposal.caseId ||
@@ -226,22 +313,33 @@ export class DecideRecordRetirementAdapter {
       (action === "approve"
         ? decision.action !== "approve"
         : !["reject", "return"].includes(decision.action))
-    )
+    ) {
       return new RecordRetirementDecisionError("conflict")
+    }
+
     const approvalGuards = await approvalAssertions([...technical, ...decision.guards])
+
     const writer = new OpenSystemWorkflow(this.c).withGuards({
       decisionGuards: [...technical, ...decision.guards],
       approvalGuards: [...(decision.approvalGuards ?? []), ...approvalGuards],
     })
+
     const command = { ...decision, comment: body.comment, decidedAt: at }
-    if (!["approve", "reject", "return"].includes(decision.action))
+
+    if (!["approve", "reject", "return"].includes(decision.action)) {
       return new RecordRetirementDecisionError("unavailable")
+    }
+
     const approved = await new DecideWorkflowTask(this.c).execute({
       writer,
       action: decision.action,
       command,
     })
-    if (approved instanceof Error) return new RecordRetirementDecisionError("conflict")
+
+    if (approved instanceof Error) {
+      return new RecordRetirementDecisionError("conflict")
+    }
+
     return { status: approved.caseStatus }
   }
 }

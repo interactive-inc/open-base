@@ -84,7 +84,11 @@ export class SoftwareWebauthnAuthenticator {
       "sign",
       "verify",
     ])
-    if (!("publicKey" in keyPair)) throw new Error("Missing public key")
+
+    if (!("publicKey" in keyPair)) {
+      throw new Error("Missing public key")
+    }
+
     const credentialIdBytes = crypto.getRandomValues(new Uint8Array(32))
 
     return new SoftwareWebauthnAuthenticator(keyPair, credentialIdBytes, userHandle, algorithm)
@@ -92,6 +96,7 @@ export class SoftwareWebauthnAuthenticator {
 
   async createRegistrationResponse(props: CeremonyProps & Readonly<{ signCount?: number }>) {
     const clientDataJSON = encodeClientData("webauthn.create", props)
+
     const authenticatorData = isoUint8Array.concat([
       await rpIdHash(props.rpId),
       Uint8Array.of(toFlags(props) | FLAG_ATTESTED_CREDENTIAL),
@@ -101,6 +106,7 @@ export class SoftwareWebauthnAuthenticator {
       this.#credentialIdBytes,
       await this.encodePublicKey(),
     ])
+
     const attestationObject = isoCBOR.encode(
       new Map<string, string | Bytes | Map<string, string>>([
         ["fmt", "none"],
@@ -126,12 +132,15 @@ export class SoftwareWebauthnAuthenticator {
       Readonly<{ signCount?: number; userHandle?: string | null; tamperSignature?: boolean }>,
   ) {
     const clientDataJSON = encodeClientData("webauthn.get", props)
+
     const authenticatorData = isoUint8Array.concat([
       await rpIdHash(props.rpId),
       Uint8Array.of(toFlags(props)),
       toSignCount(props.signCount ?? 0),
     ])
+
     const clientDataHash = new Uint8Array(await crypto.subtle.digest("SHA-256", clientDataJSON))
+
     const raw = new Uint8Array(
       await crypto.subtle.sign(
         ALGORITHMS[this.#algorithm].signParams,
@@ -139,6 +148,7 @@ export class SoftwareWebauthnAuthenticator {
         isoUint8Array.concat([authenticatorData, clientDataHash]),
       ),
     )
+
     const signature = this.#algorithm === "RS256" ? raw : toDerSignature(raw)
 
     if (props.tamperSignature === true) {
@@ -162,7 +172,11 @@ export class SoftwareWebauthnAuthenticator {
 
   private async encodePublicKey(): Promise<Bytes> {
     const jwk = await crypto.subtle.exportKey("jwk", this.#keyPair.publicKey)
-    if (jwk instanceof ArrayBuffer) throw new Error("Missing JWK")
+
+    if (jwk instanceof ArrayBuffer) {
+      throw new Error("Missing JWK")
+    }
+
     const algorithm = ALGORITHMS[this.#algorithm]
 
     if (algorithm.coseCurve === null) {

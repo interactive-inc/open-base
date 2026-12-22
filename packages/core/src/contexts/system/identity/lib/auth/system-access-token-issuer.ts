@@ -19,7 +19,10 @@ export class SystemAccessTokenIssuer {
 
   async issue(input: Props): Promise<string | Error> {
     const accessTokenSecret = SystemAccessTokenSecretValue.create(this.secret)
-    if (!(accessTokenSecret instanceof SystemAccessTokenSecretValue)) return accessTokenSecret
+
+    if (!(accessTokenSecret instanceof SystemAccessTokenSecretValue)) {
+      return accessTokenSecret
+    }
 
     return new AccessTokenService({ profile: SYSTEM_ACCESS_TOKEN_PROFILE }).create(
       {

@@ -47,12 +47,23 @@ export class PlanReportRepository {
   /** 作業報告の版を一覧する。`from` と `to` は報告の日で絞る。 */
   list(query: PlanReportQuery) {
     const conditions: SQL[] = []
+
     for (const name of ["project_id", "phase_id", "reporter_id"] as const) {
       const value = query[name]
-      if (value !== undefined) conditions.push(sql`${field(name)} = ${value}`)
+
+      if (value !== undefined) {
+        conditions.push(sql`${field(name)} = ${value}`)
+      }
     }
-    if (query.from !== undefined) conditions.push(sql`${field("reported_on")} >= ${query.from}`)
-    if (query.to !== undefined) conditions.push(sql`${field("reported_on")} <= ${query.to}`)
+
+    if (query.from !== undefined) {
+      conditions.push(sql`${field("reported_on")} >= ${query.from}`)
+    }
+
+    if (query.to !== undefined) {
+      conditions.push(sql`${field("reported_on")} <= ${query.to}`)
+    }
+
     return this.c.var.revisions.read<PlanReportSnapshot>(
       {
         ...storage,
@@ -73,8 +84,10 @@ export class PlanReportRepository {
       compare: "latest",
       owner: sql`json_extract(${reports.snapshotJson}, '$.reporter_id') = ${employeeId}`,
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -95,6 +108,7 @@ export class PlanReportRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     return result?.results[0]?.found === 1
   }
 
@@ -110,7 +124,9 @@ export class PlanReportRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = result?.results[0]
+
     return row ? { revision: row.revision, snapshot: parse(row) } : null
   }
 
@@ -126,6 +142,7 @@ export class PlanReportRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     return result?.results[0]?.found === 1
   }
 
@@ -144,6 +161,7 @@ export class PlanReportRepository {
       reporter_id: report.reporterId,
       status: report.status,
     }
+
     return this.c.var.revisions.save(storage, { command, key, references })
   }
 
@@ -153,6 +171,7 @@ export class PlanReportRepository {
       id: report.snapshot.id,
       expected_revision: report.revision,
     })
+
     return result instanceof ApplicationError
       ? new ConflictError("reference_unavailable", undefined, { cause: result })
       : result

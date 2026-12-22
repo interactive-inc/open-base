@@ -56,11 +56,22 @@ export class SystemAuditDisclosurePolicyRepository {
         ...options.assertions,
         statement,
       ])
-      if (batch.length !== options.assertions.length + 1 || batch.some((result) => !result.success))
+
+      if (
+        batch.length !== options.assertions.length + 1 ||
+        batch.some((result) => !result.success)
+      ) {
         return new SystemAuditDisclosureError("unavailable")
+      }
+
       const row = batch.at(-1)?.results.at(0)
-      if (row === undefined) return null
+
+      if (row === undefined) {
+        return null
+      }
+
       const entity = SystemAuditDisclosurePolicyEntity.create(JSON.parse(row.snapshot_json))
+
       return entity instanceof Error
         ? new SystemAuditDisclosureError("unavailable", entity)
         : entity
@@ -75,8 +86,13 @@ export class SystemAuditDisclosurePolicyRepository {
     before: SystemAuditDisclosurePolicyEntity | null,
   ): Promise<void | SystemAuditDisclosureError> {
     const audit = entity.audit(before)
-    if (audit instanceof Error) return new SystemAuditDisclosureError("invalid", audit)
+
+    if (audit instanceof Error) {
+      return new SystemAuditDisclosureError("invalid", audit)
+    }
+
     const value = auditDisclosurePolicyFields(entity)
+
     try {
       const statements = [
         ...options.assertions,
@@ -89,17 +105,22 @@ export class SystemAuditDisclosurePolicyRepository {
         ),
         abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
       ]
+
       const results = await this.c.env.DB.batch(statements)
-      if (results.length !== statements.length || results.some((result) => !result.success))
+
+      if (results.length !== statements.length || results.some((result) => !result.success)) {
         return new SystemAuditDisclosureError("unavailable")
+      }
     } catch (cause) {
       if (
         cause instanceof Error &&
         /UNIQUE constraint failed|audit_disclosure_revision_conflict|audit_disclosure_scope_unavailable/.test(
           cause.message,
         )
-      )
+      ) {
         return new SystemAuditDisclosureError("conflict", cause)
+      }
+
       return new SystemAuditDisclosureError("unavailable", cause)
     }
   }

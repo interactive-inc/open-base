@@ -38,15 +38,32 @@ export class AccidentReportDue {
   ): ReportDeadline {
     const day = AccidentReportDue.accidentOccurredOn(accident)
     const rule = AccidentReportRule.accidentReportRuleOn(day)
-    if (!rule) return { kind: "no_rule" }
-    if (accident.outcome === "no_absence") return { kind: "not_applicable" }
-    if (accident.outcome === "death") return { kind: "without_delay" }
-    if (accident.absence_days === null) return { kind: "undetermined" }
-    if (accident.absence_days >= rule.quarterly_below_days) return { kind: "without_delay" }
+
+    if (!rule) {
+      return { kind: "no_rule" }
+    }
+
+    if (accident.outcome === "no_absence") {
+      return { kind: "not_applicable" }
+    }
+
+    if (accident.outcome === "death") {
+      return { kind: "without_delay" }
+    }
+
+    if (accident.absence_days === null) {
+      return { kind: "undetermined" }
+    }
+
+    if (accident.absence_days >= rule.quarterly_below_days) {
+      return { kind: "without_delay" }
+    }
+
     const year = Number(day.slice(0, 4))
     const quarter = Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1
     // 四半期の最後の月の翌月の末日は、翌々月の0日。
     const due = new Date(Date.UTC(year, quarter * 3 + 1, 0))
+
     return { kind: "quarterly", year, quarter, due_on: due.toISOString().slice(0, 10) }
   }
 
@@ -54,6 +71,7 @@ export class AccidentReportDue {
 
   static accidentQuarterOf(accident: Pick<Accident, "occurred_at">) {
     const day = AccidentReportDue.accidentOccurredOn(accident)
+
     return {
       year: Number(day.slice(0, 4)),
       quarter: Math.floor((Number(day.slice(5, 7)) - 1) / 3) + 1,

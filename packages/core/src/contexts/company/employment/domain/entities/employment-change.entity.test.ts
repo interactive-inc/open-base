@@ -53,7 +53,9 @@ test("更新権限から登録や取消に切り替えられず、別会社と�
 test("保存は検証済みの雇用変更だけを受け取り、依頼者は認証した主体に固定する", async () => {
   const request = { ...change, actorAccountId: "other" }
   const aggregate = EmploymentChangeEntity.plan("update", actor, request)
-  if (aggregate instanceof Error) throw new Error("expected valid employment")
+  if (aggregate instanceof Error) {
+    throw new Error("expected valid employment")
+  }
   const saved: string[] = []
   const repository = new EmploymentChangeRepository(unitContext)
   const append: Parameters<EmploymentChangeRepository["save"]>[0] = async (entry) => {

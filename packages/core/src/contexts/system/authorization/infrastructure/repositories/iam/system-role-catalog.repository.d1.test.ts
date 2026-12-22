@@ -42,7 +42,9 @@ describe("SystemRoleCatalogRepository.delete", () => {
       createdAt: now,
       updatedAt: now,
     })
-    if (staleRole instanceof Error) throw staleRole
+    if (staleRole instanceof Error) {
+      throw staleRole
+    }
     const repository = new SystemRoleCatalogRepository(createContext(fixture.context.env.DB))
     const countRoles = async () =>
       await fixture.database
@@ -134,9 +136,13 @@ describe("System Role update guard", () => {
     const fixture = await createFixture()
     const repository = new SystemRoleCatalogRepository(createContext(fixture.context.env.DB))
     const previous = await repository.find(targetRoleId)
-    if (previous === null || previous instanceof Error) throw new Error("role missing")
+    if (previous === null || previous instanceof Error) {
+      throw new Error("role missing")
+    }
     const next = previous.replacePermissions(["iam:write"], new Date(now.getTime() + 1_000))
-    if (next instanceof Error) throw next
+    if (next instanceof Error) {
+      throw next
+    }
 
     expect(await repository.update(writerActor, previous, next, [])).toBe("forbidden")
     expect(permissionKeysOf(await repository.find(targetRoleId))).toEqual([

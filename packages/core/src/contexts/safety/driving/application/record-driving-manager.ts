@@ -51,24 +51,39 @@ export class RecordDrivingManager {
     const loaded = await this.deps.managersRepository.load(props.id, props.key)
     const replay = loaded.replay
     const state = loaded.state
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
-    if ((state?.revision ?? 0) !== props.expected_revision)
+    }
+
+    if ((state?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("catalog_write_conflict")
+    }
+
     const manager = DrivingManagerEntity.change(state?.manager ?? null, omitKeys(props, ["key"]), {
       today: this.deps.today,
     })
-    if (manager instanceof ApplicationError) return manager
+
+    if (manager instanceof ApplicationError) {
+      return manager
+    }
+
     const references: WriteEffect[] = []
-    if (state)
+
+    if (state) {
       references.push(this.deps.managersRepository.requireRevision(props.id, state.revision))
-    else {
+    } else {
       const employees = await this.deps.checkEmployees([props.employee_id])
-      if (employees instanceof ApplicationError) return employees
+
+      if (employees instanceof ApplicationError) {
+        return employees
+      }
+
       references.push(...employees)
     }
+
     return this.deps.managersRepository.save(manager, props.key, references)
   }
 }

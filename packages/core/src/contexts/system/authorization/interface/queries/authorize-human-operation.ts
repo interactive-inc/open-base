@@ -50,8 +50,10 @@ export class AuthorizeHumanOperation {
       props.permissions.length === 0 ||
       props.permissions.length > 100 ||
       props.permissions.some((permission) => !permissionKeySchema.safeParse(permission).success)
-    )
+    ) {
       return "forbidden"
+    }
+
     const actor = AuthorizeHumanOperation.authorizedActor({
       accountId: props.accountId,
       tokenVersion: props.tokenVersion,
@@ -60,9 +62,14 @@ export class AuthorizeHumanOperation {
       explicit: props.requireExplicitPermissions === true ? 1 : 0,
       sessionFamilyId: props.sessionFamilyId,
     })
+
     try {
       const snapshot = await toD1Statement(this.c.env.DB, actor).first<Snapshot>()
-      if (snapshot === null) return "forbidden"
+
+      if (snapshot === null) {
+        return "forbidden"
+      }
+
       const assertion = toD1Statement(
         this.c.env.DB,
         sql`SELECT CASE WHEN EXISTS (SELECT 1 FROM (${actor}) actor
@@ -70,6 +77,7 @@ export class AuthorizeHumanOperation {
           AND actor.account_updated_at = ${snapshot.account_updated_at} AND actor.grants = ${snapshot.grants})
         THEN 1 ELSE json_extract('{}', 'system_human_authorization_changed') END AS ok`,
       )
+
       return { principalId: snapshot.principal_id, assertions: [assertion] }
     } catch (cause) {
       return new Error("human operation authorization is unavailable", { cause })

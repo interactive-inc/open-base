@@ -6,10 +6,14 @@ const HASH_BYTES = 32
 /** 保存済みpassword hashが現行parameterで再hashを要するか判定する。 */
 export function passwordHashNeedsRehash(stored: string): boolean {
   const parts = stored.split("$")
-  if (parts.length !== 5 || parts[0] !== "pbkdf2" || parts[1] !== "sha256") return true
+  if (parts.length !== 5 || parts[0] !== "pbkdf2" || parts[1] !== "sha256") {
+    return true
+  }
 
   const iterations = Number.parseInt(parts[2]!, 10)
-  if (!Number.isFinite(iterations) || iterations <= 0 || iterations > MAX_ITERATIONS) return true
+  if (!Number.isFinite(iterations) || iterations <= 0 || iterations > MAX_ITERATIONS) {
+    return true
+  }
 
   try {
     return (

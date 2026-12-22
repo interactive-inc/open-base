@@ -48,6 +48,7 @@ export class RecordAnnouncement {
     const loaded = await this.deps.announcementRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
+
     if (replay) {
       const stored = omitKeys(replay.snapshot, [
         "status",
@@ -55,30 +56,49 @@ export class RecordAnnouncement {
         "content_revision",
         "recipients",
       ])
+
       return sameJson(stored, omitKeys(props, ["key"]))
         ? { id: stored.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
-    if ((latest?.expected_revision ?? -1) + 1 !== props.expected_revision)
+
+    if ((latest?.expected_revision ?? -1) + 1 !== props.expected_revision) {
       return new ConflictError("announcement_revision_conflict")
+    }
+
     const publishes = latest?.status === "draft" && props.change.type === "published"
+
     const recipients = publishes
       ? await this.deps.audienceAdapter.resolve(props.audience, this.deps.today)
       : null
-    if (recipients instanceof ApplicationError) return recipients
+
+    if (recipients instanceof ApplicationError) {
+      return recipients
+    }
+
     const announcement = AnnouncementEntity.change(latest, omitKeys(props, ["key"]), {
       today: this.deps.today,
       recipients,
     })
-    if (announcement instanceof ApplicationError) return announcement
+
+    if (announcement instanceof ApplicationError) {
+      return announcement
+    }
+
     const acknowledged =
       announcement.notification === "amended"
         ? await this.deps.acknowledgmentsRepository.list(announcement.id)
         : []
+
     const publication = announcement.publication(acknowledged)
+
     const notifications =
       publication === null ? [] : this.deps.notificationAdapter.notify(this.deps.at, publication)
-    if (notifications instanceof ApplicationError) return notifications
+
+    if (notifications instanceof ApplicationError) {
+      return notifications
+    }
+
     return this.deps.announcementRepository.save(announcement, props.key, notifications)
   }
 }

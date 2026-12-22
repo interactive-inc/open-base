@@ -42,8 +42,15 @@ export class DeleteCompanyProfile {
 
   async execute(props: Props): Promise<Result> {
     const aggregate = CompanyProfileChangeEntity.plan("delete", this.deps.actor, props)
-    if (aggregate instanceof CompanyForbiddenError) return { kind: "forbidden" }
-    if (aggregate instanceof Error) return { kind: "invalid", error: aggregate }
+
+    if (aggregate instanceof CompanyForbiddenError) {
+      return { kind: "forbidden" }
+    }
+
+    if (aggregate instanceof Error) {
+      return { kind: "invalid", error: aggregate }
+    }
+
     try {
       return await this.deps.companyProfileChangeRepository.save(
         this.deps.companyRevisionRepository.append,

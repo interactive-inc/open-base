@@ -54,7 +54,9 @@ export function repositoryFake<R extends object>(
 ): R {
   return new Proxy(instance, {
     get(target, key) {
-      if (Object.hasOwn(methods, key)) return Reflect.get(methods, key)
+      if (Object.hasOwn(methods, key)) {
+        return Reflect.get(methods, key)
+      }
       return Reflect.get(target, key)
     },
   })

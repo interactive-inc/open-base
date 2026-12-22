@@ -58,7 +58,9 @@ describe("System Role Binding HTTP", () => {
       sessionTtlMilliseconds: 604_800_000,
     })
     expect(applications).not.toBeInstanceOf(Error)
-    if (applications instanceof Error) return
+    if (applications instanceof Error) {
+      return
+    }
     const issuance = requireIssuedSystemSession(
       await applications.issue.execute({
         accountId: rootAccountId,
@@ -102,7 +104,9 @@ describe("System Role Binding HTTP", () => {
     expect(created.status).toBe(201)
     const createdBody = await created.json()
     expect("id" in createdBody).toBe(true)
-    if (!("id" in createdBody)) return
+    if (!("id" in createdBody)) {
+      return
+    }
     expect(createdBody).toMatchObject({
       account_id: targetAccountId,
       role_id: "04635707-bd54-47ea-81d4-38426e3ce8a2",
@@ -120,7 +124,9 @@ describe("System Role Binding HTTP", () => {
     expect(listed.status).toBe(200)
     const listedBody = await listed.json()
     expect("total" in listedBody).toBe(true)
-    if (!("total" in listedBody)) return
+    if (!("total" in listedBody)) {
+      return
+    }
     expect(listedBody.total).toBe(1)
 
     const selfAssignment = await client.system.accounts[":accountId"]["role-bindings"].$post({

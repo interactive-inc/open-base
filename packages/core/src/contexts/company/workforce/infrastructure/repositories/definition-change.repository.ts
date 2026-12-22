@@ -12,11 +12,13 @@ export class DefinitionChangeRepository {
     append: AppendChange,
     aggregate: DefinitionChangeEntity,
   ): Promise<CompanyResourceWriteResult> {
-    if (!DefinitionChangeEntity.isValid(aggregate))
+    if (!DefinitionChangeEntity.isValid(aggregate)) {
       return Promise.resolve({
         kind: "invalid",
         error: new CompanyResourceValidationError("invalid_change"),
       })
+    }
+
     return append(aggregate.entry)
   }
 }

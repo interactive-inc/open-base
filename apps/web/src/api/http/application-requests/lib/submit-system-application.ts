@@ -28,7 +28,9 @@ export async function submitSystemApplication(
   if (definition instanceof Error) {
     return new UnexpectedError("failed to find application template", { cause: definition })
   }
-  if (definition === null) return new NotFoundError("template not found", "template_not_found")
+  if (definition === null) {
+    return new NotFoundError("template not found", "template_not_found")
+  }
   if (definition.completionOperationKey !== null) {
     return new UnprocessableError(
       "system template requires its dedicated request route",

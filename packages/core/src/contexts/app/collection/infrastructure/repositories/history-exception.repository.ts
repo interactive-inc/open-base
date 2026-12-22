@@ -33,15 +33,19 @@ export class HistoryExceptionRepository {
     const account = item.actor.accountId
     const id = item.exceptionId
     const appId = item.appId
+
     const eligible = await toD1Statement(
       db,
       sql`SELECT 1 FROM ${collectionHistoryExceptions} x WHERE id=${id} AND organization_id=${org} AND app_id=${appId} AND recipient=${account} AND expires_at>${clock} AND NOT EXISTS(SELECT 1 FROM ${collectionExceptionActions} WHERE exception_id=x.id)`,
     ).first()
+
     return !!eligible
   }
   async save(access: ExceptionAccess, exception: HistoryExceptionEntity) {
-    if (!(exception instanceof HistoryExceptionEntity) || access.actor !== exception.actor)
+    if (!(exception instanceof HistoryExceptionEntity) || access.actor !== exception.actor) {
       return new ForbiddenError("", "forbidden")
+    }
+
     const actor = exception.actor
     const now = exception.now
     const metadata = exception.metadata
@@ -54,6 +58,7 @@ export class HistoryExceptionRepository {
     const action = exception.action
     const reason = exception.reason
     const statements: D1PreparedStatement[] = []
+
     if (exception.action === "issue") {
       const recipient = exception.recipient
       const expiresAt = exception.expiresAt
@@ -61,6 +66,7 @@ export class HistoryExceptionRepository {
       const recordId = exception.recordId
       const collectionId = exception.collectionId
       const recordSequence = exception.recordSequence
+
       statements.push(
         toD1Statement(
           db,
@@ -79,6 +85,7 @@ export class HistoryExceptionRepository {
           : action === "review"
             ? sql`recipient<>${account} AND (expires_at<=${clock} OR EXISTS(SELECT 1 FROM ${collectionExceptionActions} WHERE exception_id=x.id AND action IN ('read','revoke')))`
             : sql`recipient<>${account} AND NOT EXISTS(SELECT 1 FROM ${collectionExceptionActions} WHERE exception_id=x.id AND action IN ('read','review'))`
+
       statements.push(
         toD1Statement(
           db,
@@ -86,13 +93,15 @@ export class HistoryExceptionRepository {
         ),
       )
     }
+
     statements.push(
       toD1Statement(
         db,
         sql`SELECT CASE WHEN changes()=1 THEN 1 ELSE json_extract('{}','exception_denied') END`,
       ),
     )
-    if (action === "read")
+
+    if (action === "read") {
       statements.push(
         toD1Statement(
           db,
@@ -103,16 +112,27 @@ WHERE x.id=${id} AND e.sequence<=x.record_sequence AND (m.sequence IS NOT NULL O
 ORDER BY e.sequence DESC LIMIT 21`,
         ),
       )
+    }
+
     const audit = access.auditRead(appId, "exception." + action, metadata)
-    if (!audit.length) return new ForbiddenError("", "forbidden")
+
+    if (!audit.length) {
+      return new ForbiddenError("", "forbidden")
+    }
+
     try {
       const result = await db.batch<{ sequence: number; recorded_at: number; snapshot: string }>([
         ...guards,
         ...statements,
         ...audit,
       ])
-      if (action !== "read") return { exceptionId: id, action }
+
+      if (action !== "read") {
+        return { exceptionId: id, action }
+      }
+
       const rows = result[guards.length + 2]!.results
+
       return {
         exceptionId: id,
         history: rows.slice(0, 20).map((row) => ({
@@ -128,8 +148,10 @@ ORDER BY e.sequence DESC LIMIT 21`,
         /exception_denied|UNIQUE constraint failed: collection_(exception_actions|history_exceptions)/.test(
           error.message,
         )
-      )
+      ) {
         return new ForbiddenError("", "forbidden", { cause: error })
+      }
+
       throw error
     }
   }

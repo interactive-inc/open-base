@@ -21,10 +21,14 @@ export const GET = factory.createHandlers(
       query = c.req.valid("query")
     const reviewAccessAdapter = new ReviewAccessAdapter(c)
     const access = await reviewAccessAdapter.prepare(context, "review:read")
-    if (access instanceof ApplicationError) throw toHttpException(access)
+    if (access instanceof ApplicationError) {
+      throw toHttpException(access)
+    }
     const reviewCycleRepository = new ReviewCycleRepository(c)
     const data = await reviewCycleRepository.list(query.limit, query.offset)
-    if (data instanceof ApplicationError) throw toHttpException(data)
+    if (data instanceof ApplicationError) {
+      throw toHttpException(data)
+    }
     await context.env.DB.batch(access.guards)
     const result = {
       data,
@@ -52,7 +56,9 @@ export const POST = factory.createHandlers(
       session: context,
     })
     const result = await createReviewCycle.execute({ ...input, command })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result, 201)
   },
 )

@@ -37,7 +37,9 @@ function paymentOf(extra: Partial<PaymentChangeValue> = {}): Readonly<PaymentCha
 
 function recorded(command: Readonly<PaymentChangeValue>, targets: InvoiceReceivableTarget[]) {
   const entity = InvoicePaymentEntity.change(null, command, targets)
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   return entity
 }
 
@@ -134,7 +136,9 @@ test("記録した入金は受け取った事実を変えず、消し込みの�
     change: { type: "reallocated" },
   }
   const reallocated = InvoicePaymentEntity.change(payment, reallocate, [target])
-  if (reallocated instanceof ApplicationError) throw reallocated
+  if (reallocated instanceof ApplicationError) {
+    throw reallocated
+  }
   expect(reallocated.allocatedMinor).toBe(10000)
   expect(reallocated.checksCounterparty).toBe(false)
   expect(
@@ -156,7 +160,9 @@ test("記録した入金は受け取った事実を変えず、消し込みの�
     change: { type: "voided" },
   } as const
   const voided = InvoicePaymentEntity.change(payment, voiding, [])
-  if (voided instanceof ApplicationError) throw voided
+  if (voided instanceof ApplicationError) {
+    throw voided
+  }
   expect(voided.unappliedMinor).toBe(10000)
   expect(
     PaymentChangeValue.schema.safeParse({

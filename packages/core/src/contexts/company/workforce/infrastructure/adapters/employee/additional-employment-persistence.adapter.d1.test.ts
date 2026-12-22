@@ -56,9 +56,13 @@ async function write(
     reason: "Confirmed company facts",
     recordedAt: Date.parse("2026-09-08T00:00:00Z"),
   })
-  if (change instanceof Error) throw change
+  if (change instanceof Error) {
+    throw change
+  }
   const result = await new RevisionFixture({ database }).write(change)
-  if (result.kind !== "applied") throw new Error(JSON.stringify(result))
+  if (result.kind !== "applied") {
+    throw new Error(JSON.stringify(result))
+  }
 }
 async function fixture() {
   const database = await createLocalD1Database({ schema: schemaSql })
@@ -82,7 +86,9 @@ async function prepare(database: D1Database, effectiveOn = "2026-09-01") {
   const result = await new AdditionalEmploymentPersistenceAdapter(
     createContext(database),
   ).prepareMany([input(effectiveOn)], 1)
-  if (result instanceof Error) throw result
+  if (result instanceof Error) {
+    throw result
+  }
   return [...result]
 }
 async function counts(database: D1Database) {
@@ -157,7 +163,9 @@ test("既存の人物・従業員・旧雇用を保ち、追加雇用の公開�
       types: ["employment"],
       effectiveOn: CalendarDateValue.restore(date),
     })
-    if (!result.ok) throw result.cause
+    if (!result.ok) {
+      throw result.cause
+    }
     expect(result.resources.map((resource) => resource.id)).toEqual([...ids])
   }
   expect(

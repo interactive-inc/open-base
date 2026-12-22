@@ -39,11 +39,15 @@ function resolveSelfReference(
   for (const [key, target] of Object.entries(pkg.exports)) {
     const path = typeof target === "string" ? target : target[condition]
     if (!key.endsWith("*")) {
-      if (key === subpath) return path
+      if (key === subpath) {
+        return path
+      }
       continue
     }
     const prefix = key.slice(0, -1)
-    if (subpath.startsWith(prefix)) return path.replace("*", subpath.slice(prefix.length))
+    if (subpath.startsWith(prefix)) {
+      return path.replace("*", subpath.slice(prefix.length))
+    }
   }
   return null
 }
@@ -63,7 +67,9 @@ function inspectSpecifier(
   if (specifier.startsWith(`${pkg.name}/`)) {
     const subpath = `./${specifier.slice(pkg.name.length + 1)}`
     const target = resolveSelfReference(pkg, subpath, declaration ? "types" : "import")
-    if (target === null) return `exports に無い自己参照です: ${specifier}`
+    if (target === null) {
+      return `exports に無い自己参照です: ${specifier}`
+    }
     return existsSync(resolve(packageDir, target))
       ? null
       : `自己参照の解決先が配布物にありません: ${specifier}`
@@ -81,7 +87,9 @@ export function inspectCorePackage(packageDir: string): ReadonlyArray<string> {
     JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8")),
   )
   const violations: string[] = []
-  if (pkg.private === true) violations.push("package.json: private のままです")
+  if (pkg.private === true) {
+    violations.push("package.json: private のままです")
+  }
 
   for (const [key, target] of Object.entries(pkg.exports)) {
     for (const path of typeof target === "string" ? [target] : Object.values(target)) {
@@ -112,7 +120,9 @@ export function inspectCorePackage(packageDir: string): ReadonlyArray<string> {
     )
     for (const specifier of new Set(specifiers)) {
       const violation = inspectSpecifier(pkg, packageDir, path, specifier)
-      if (violation !== null) violations.push(`${file}: ${violation}`)
+      if (violation !== null) {
+        violations.push(`${file}: ${violation}`)
+      }
     }
   }
   return violations
@@ -127,7 +137,9 @@ async function checkCorePackage(): Promise<ReadonlyArray<string>> {
       stdio: ["ignore", "ignore", "inherit"],
     })
     const tarball = readdirSync(destination).find((name) => name.endsWith(".tgz"))
-    if (tarball === undefined) return ["pnpm pack がtarballを作りませんでした"]
+    if (tarball === undefined) {
+      return ["pnpm pack がtarballを作りませんでした"]
+    }
     execFileSync("tar", ["-xzf", join(destination, tarball), "-C", destination])
     const packageDir = join(destination, "package")
     const violations = [...inspectCorePackage(packageDir)]
@@ -144,7 +156,11 @@ async function checkCorePackage(): Promise<ReadonlyArray<string>> {
 
 if (import.meta.main) {
   const violations = await checkCorePackage()
-  for (const violation of violations) console.error(violation)
-  if (violations.length > 0) process.exit(1)
+  for (const violation of violations) {
+    console.error(violation)
+  }
+  if (violations.length > 0) {
+    process.exit(1)
+  }
   console.log("core package: ok")
 }

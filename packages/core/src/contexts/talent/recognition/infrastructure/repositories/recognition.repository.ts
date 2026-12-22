@@ -30,17 +30,23 @@ export class RecognitionRepository {
       compare: "first",
       owner: sql`json_extract(${recognitionCatalogRevisions.snapshotJson},'$.sender_id')=${this.c.var.revisions.employeeId}`,
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     const parse = (row: { snapshot_json: string }) =>
       recognitionSnapshotSchema.parse(JSON.parse(row.snapshot_json))
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       original: current ? parse(current) : null,
     }
   }
   save(entity: RecognitionEntity, key: string) {
-    if (entity.senderId !== this.c.var.revisions.employeeId) throw new Error("invalid_sender")
+    if (entity.senderId !== this.c.var.revisions.employeeId) {
+      throw new Error("invalid_sender")
+    }
+
     const command = {
       id: entity.id,
       expected_revision: entity.baseRevision,
@@ -52,6 +58,7 @@ export class RecognitionRepository {
       month: entity.month,
       reason: entity.reason,
     }
+
     return this.c.var.revisions.save(storage, { command, key })
   }
   /** 送った人の称賛を全ての版ごと消す。他の人の称賛は無いものとして扱う。 */

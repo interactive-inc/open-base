@@ -19,7 +19,9 @@ test("表示用の氏名と従業員 code を、接続済みは公開 resource�
     employeeIds: [f.creator.employeeId, "31cf526f-0921-48a3-be38-c1458aaf2671", "employee:missing"],
     asOf: CalendarDateValue.restore("2030-06-01"),
   })
-  if (profiles instanceof Error) throw profiles
+  if (profiles instanceof Error) {
+    throw profiles
+  }
 
   expect(profiles.get(f.creator.employeeId)).toMatchObject({
     employeeCode: "EMPLOYEE-001",

@@ -52,7 +52,9 @@ export default factory.createHandlers(
     const names = Object.keys(flags)
     const only = (...allowed: string[]) => names.every((name) => allowed.includes(name))
     const print = (value: unknown) => c.text(JSON.stringify(value, null, 2))
-    if (showHelp || operation === undefined) return c.text(help)
+    if (showHelp || operation === undefined) {
+      return c.text(help)
+    }
     const { inquiry, ...query } = flags
     const path = (resource: string) =>
       `/support/inquiries/${encodeURIComponent(inquiry ?? "")}/${resource}`
@@ -80,26 +82,41 @@ export default factory.createHandlers(
         "assignee_id",
         "status",
       )
-    )
+    ) {
       return print(await api("/support/inquiries", { query }))
-    if (operation === "save" && writes && names.length === 0) return write("/support/inquiries")
-    if (operation === "entries" && reads && scoped("offset", "limit"))
+    }
+    if (operation === "save" && writes && names.length === 0) {
+      return write("/support/inquiries")
+    }
+    if (operation === "entries" && reads && scoped("offset", "limit")) {
       return print(await api(path("entries"), { query }))
-    if (operation === "append" && writes && scoped()) return write(path("entries"))
-    if (operation === "links" && reads && scoped(...page))
+    }
+    if (operation === "append" && writes && scoped()) {
+      return write(path("entries"))
+    }
+    if (operation === "links" && reads && scoped(...page)) {
       return print(await api(path("links"), { query }))
-    if (operation === "link" && writes && scoped()) return write(path("links"))
-    if (operation === "harassment" && reads && scoped("history", "offset", "limit"))
+    }
+    if (operation === "link" && writes && scoped()) {
+      return write(path("links"))
+    }
+    if (operation === "harassment" && reads && scoped("history", "offset", "limit")) {
       return print(await api(path("harassment"), { query }))
-    if (operation === "flag" && writes && scoped()) return write(path("harassment"))
+    }
+    if (operation === "flag" && writes && scoped()) {
+      return write(path("harassment"))
+    }
     if (
       operation === "disclosure" &&
       reads &&
       query.person_id &&
       only("person_id", "offset", "limit")
-    )
+    ) {
       return print(await api("/support/inquiries/disclosure", { query }))
-    if (operation === "erase" && writes && scoped()) return write(path("erasure"))
+    }
+    if (operation === "erase" && writes && scoped()) {
+      return write(path("erasure"))
+    }
     throw new UsageError(help)
   },
 )

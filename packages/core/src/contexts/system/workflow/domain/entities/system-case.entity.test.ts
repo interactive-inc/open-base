@@ -27,7 +27,9 @@ function caseInput(overrides: Partial<SystemCaseInput> = {}): SystemCaseInput {
 function requireCase(input: SystemCaseInput): SystemCaseEntity {
   const systemCase = SystemCaseEntity.create(input)
   expect(systemCase).toBeInstanceOf(SystemCaseEntity)
-  if (systemCase instanceof Error) throw systemCase
+  if (systemCase instanceof Error) {
+    throw systemCase
+  }
 
   return systemCase
 }
@@ -37,11 +39,15 @@ describe("SystemCaseEntity", () => {
     const pending = requireCase(caseInput())
     const approved = pending.decide("approved", DIGEST, new Date(CREATED_AT.getTime() + 1))
     expect(approved).toBeInstanceOf(SystemCaseEntity)
-    if (approved instanceof Error) throw approved
+    if (approved instanceof Error) {
+      throw approved
+    }
 
     const executed = approved.markExecuted(DIGEST, new Date(CREATED_AT.getTime() + 2))
     expect(executed).toBeInstanceOf(SystemCaseEntity)
-    if (executed instanceof Error) throw executed
+    if (executed instanceof Error) {
+      throw executed
+    }
 
     expect(executed.status).toBe("executed")
     expect(executed.markExecuted(DIGEST, new Date(CREATED_AT.getTime() + 3))).toBeInstanceOf(
@@ -54,7 +60,9 @@ describe("SystemCaseEntity", () => {
     const digestMismatch = pending.decide("approved", OTHER_DIGEST, CREATED_AT)
     const timeReversal = pending.decide("approved", DIGEST, new Date(CREATED_AT.getTime() - 1))
     const approved = pending.decide("approved", DIGEST, CREATED_AT)
-    if (approved instanceof Error) throw approved
+    if (approved instanceof Error) {
+      throw approved
+    }
 
     expect(digestMismatch).toBeInstanceOf(InvalidSystemWorkflowError)
     expect(
@@ -70,7 +78,9 @@ describe("SystemCaseEntity", () => {
     const pending = requireCase(caseInput())
     const returned = pending.decide("returned", DIGEST, CREATED_AT)
     expect(returned).toBeInstanceOf(SystemCaseEntity)
-    if (returned instanceof Error) throw returned
+    if (returned instanceof Error) {
+      throw returned
+    }
 
     expect(returned.status).toBe("returned")
     expect(returned.decide("approved", DIGEST, CREATED_AT)).toBeInstanceOf(

@@ -31,7 +31,9 @@ export class SystemSignedInSessionChannel<Env extends object> {
   /** セッションを結び付けたenvの複製を返す。元のenvは変更しない。 */
   attach(session: SystemSignedInSession): Env {
     const env = { ...this.props.env }
+
     sessions.set(env, Object.freeze({ ...session }))
+
     return env
   }
 

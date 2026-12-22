@@ -33,7 +33,9 @@ function saved(
   extra: Partial<JournalEntryContext> = {},
 ) {
   const result = JournalEntryEntity.change(previous, command, context(extra))
-  if (result instanceof ApplicationError) throw result
+  if (result instanceof ApplicationError) {
+    throw result
+  }
   return result.toSnapshot()
 }
 
@@ -183,7 +185,9 @@ describe("下書きと計上", () => {
         context({ accountId: approver }),
       )
     const revised = revise({ description: "Changed" })
-    if (revised instanceof ApplicationError) throw revised
+    if (revised instanceof ApplicationError) {
+      throw revised
+    }
     expect(revised.preparedBy).toBe(approver)
     expect(revise({ source: null })).toMatchObject({
       constructor: ConflictError,
@@ -201,7 +205,9 @@ describe("下書きと計上", () => {
       byte_size: 100,
     })
     const one = revise({ evidence: [evidence(1)] })
-    if (one instanceof ApplicationError) throw one
+    if (one instanceof ApplicationError) {
+      throw one
+    }
     expect(one.addedEvidence).toHaveLength(1)
     const withEvidence = one.toSnapshot()
     const dropped = JournalEntryEntity.change(

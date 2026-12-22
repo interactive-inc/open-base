@@ -53,7 +53,9 @@ describe("SystemAccountRepository", () => {
       const bind = statement.bind.bind(statement)
       statement.bind = (...values: unknown[]) => {
         maximumParameters = Math.max(maximumParameters, values.length)
-        if (values.length > 100) throw new Error("D1 bound parameter limit exceeded")
+        if (values.length > 100) {
+          throw new Error("D1 bound parameter limit exceeded")
+        }
         return bind(...values)
       }
       return statement
@@ -65,7 +67,9 @@ describe("SystemAccountRepository", () => {
         ids[0]!,
         zAccountId.parse(testAccountId("missing")),
       ])
-      if (accounts instanceof Error) throw accounts
+      if (accounts instanceof Error) {
+        throw accounts
+      }
       expect(accounts).toHaveLength(1001)
       expect(accounts.filter((account) => account.status === "active")).toHaveLength(999)
       expect(accounts.find((account) => account.id === ids[0])?.status).toBe("locked")

@@ -43,6 +43,7 @@ export class IssueSystemSession {
 
   async execute(props: Props): Promise<IssueSystemSessionResult | Error> {
     const nowEpochMilliseconds = props.now.getTime()
+
     // 初回のexpiresAtも絶対寿命を超えないようにし、寿命の設定がTTLより短い配備でも延長しない。
     const expiresAtEpochMilliseconds =
       nowEpochMilliseconds +
@@ -64,21 +65,40 @@ export class IssueSystemSession {
       props.tokenVersion,
     )
 
-    if (accountSession instanceof Error) return accountSession
+    if (accountSession instanceof Error) {
+      return accountSession
+    }
+
     if (accountSession.kind === "rejected") {
       return Object.freeze({ kind: "rejected" as const, reason: accountSession.reason })
     }
 
     const sessionId = this.deps.materialService.generateSessionId()
-    if (sessionId instanceof Error) return sessionId
+
+    if (sessionId instanceof Error) {
+      return sessionId
+    }
+
     const familyId = this.deps.materialService.generateFamilyId()
-    if (familyId instanceof Error) return familyId
+
+    if (familyId instanceof Error) {
+      return familyId
+    }
+
     const rawToken = this.deps.materialService.generateRawToken()
-    if (rawToken instanceof Error) return rawToken
+
+    if (rawToken instanceof Error) {
+      return rawToken
+    }
+
     const tokenHash = await this.deps.materialService.hashRawToken(rawToken)
-    if (tokenHash instanceof Error) return tokenHash
+
+    if (tokenHash instanceof Error) {
+      return tokenHash
+    }
 
     const expiresAt = new Date(expiresAtEpochMilliseconds)
+
     const session = SessionEntity.create({
       id: sessionId,
       accountId: accountSession.account.id,
@@ -91,7 +111,10 @@ export class IssueSystemSession {
       rotatedAt: null,
       revokedAt: null,
     })
-    if (session instanceof Error) return session
+
+    if (session instanceof Error) {
+      return session
+    }
 
     const audit = createSessionAuditService.create(this.c.var.uuid(), {
       actorAccountId: session.accountId,
@@ -102,7 +125,10 @@ export class IssueSystemSession {
       occurredAt: props.now,
       context: props.auditContext,
     })
-    if (audit instanceof Error) return audit
+
+    if (audit instanceof Error) {
+      return audit
+    }
 
     const accessToken = await this.deps.accessTokenIssuer.issue({
       accountId: session.accountId,
@@ -110,10 +136,16 @@ export class IssueSystemSession {
       sessionFamilyId: session.familyId,
       now: props.now,
     })
-    if (accessToken instanceof Error) return accessToken
+
+    if (accessToken instanceof Error) {
+      return accessToken
+    }
 
     const creationError = await this.deps.sessionRepository.createWithAudit(session, audit)
-    if (creationError instanceof Error) return creationError
+
+    if (creationError instanceof Error) {
+      return creationError
+    }
 
     return Object.freeze({
       kind: "issued" as const,

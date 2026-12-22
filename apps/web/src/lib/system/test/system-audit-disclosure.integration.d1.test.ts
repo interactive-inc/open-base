@@ -93,7 +93,9 @@ async function fixture() {
     jwtSecret,
     sessionTtlMilliseconds: 604_800_000,
   })
-  if (applications instanceof Error) throw applications
+  if (applications instanceof Error) {
+    throw applications
+  }
   const sessions = applications
   const rawTokens = new Map<string, string>()
   async function headers(id: string) {
@@ -103,12 +105,15 @@ async function fixture() {
       now: new Date(),
       auditContext: { authorizationJson: null, metadataJson: null },
     })
-    if (session instanceof Error || session.kind === "rejected")
+    if (session instanceof Error || session.kind === "rejected") {
       throw new Error("session issuance failed")
+    }
     rawTokens.set(id, session.rawToken)
     const raw = `${crypto.randomUUID()}${crypto.randomUUID()}`.replaceAll("-", "")
     const hash = await new SystemPrincipalSecretService().hashRawSecret(raw)
-    if (hash instanceof Error) throw hash
+    if (hash instanceof Error) {
+      throw hash
+    }
     await db
       .prepare(
         "INSERT INTO system_step_up_grants (id, account_id, token_hash, method, issued_at, expires_at) VALUES (?1, ?2, ?3, 'password', ?4, ?5)",
@@ -147,14 +152,18 @@ async function fixture() {
     request(`/system/audit-events?action=records.updated${query}`, { headers: actor })
   const logout = async (accountId: string) => {
     const rawToken = rawTokens.get(accountId)
-    if (rawToken === undefined) throw new Error("session missing")
+    if (rawToken === undefined) {
+      throw new Error("session missing")
+    }
 
     const revoked = await sessions.revoke.execute({
       rawToken,
       now: new Date(),
       auditContext: { authorizationJson: null, metadataJson: null },
     })
-    if (revoked instanceof Error) throw revoked
+    if (revoked instanceof Error) {
+      throw revoked
+    }
   }
   return { db, clock, admin, reader, other, command, request, publish, read, logout }
 }
@@ -326,11 +335,12 @@ test("一覧・詳細・検索件数へ開示制御を適用し、目的省略�
     "&actor_account_id=other",
     "&target_id=private-target",
     "&target_type=system:session",
-  ])
+  ]) {
     expect(await (await f.read(`&purpose=review${query}`)).json()).toMatchObject({
       total: 0,
       events: [],
     })
+  }
   const detail = await f.request(`/system/audit-events/${eventId}?purpose=review`, {
     headers: f.reader,
   })
@@ -405,7 +415,9 @@ test("読取資格のsnapshotは付与元・Account変更をtransactionで再検
     purpose: null,
     now: at,
   })
-  if (proof instanceof Error) throw proof
+  if (proof instanceof Error) {
+    throw proof
+  }
   await f.db
     .prepare("DELETE FROM system_iam_role_permissions WHERE role_id = ?1")
     .bind(roleIdOf("f43d89f4-ac52-411f-828b-78838556ce92"))
@@ -434,7 +446,7 @@ test("監査または設定の保存失敗は全取消し、同じ依頼で再�
   for (const query of [
     "UPDATE system_audit_disclosure_policy_revisions SET enabled = 0",
     "DELETE FROM system_audit_disclosure_policy_revisions",
-  ])
+  ]) {
     expect(
       await f.db
         .prepare(query)
@@ -444,6 +456,7 @@ test("監査または設定の保存失敗は全取消し、同じ依頼で再�
           (error: unknown) => error,
         ),
     ).toBeInstanceOf(Error)
+  }
 })
 
 test("保存前に管理資格が失効した場合は再送を含めて拒否する", async () => {
@@ -545,17 +558,21 @@ test.each(["list", "detail", "after-list"])(
     const listInterception = vi
       .spyOn(SystemAuditEventQueryAdapter.prototype, "list")
       .mockImplementationOnce(async function (this: SystemAuditEventQueryAdapter, ...args) {
-        if (stage === "list") await fixtureContext.logout("f43d89f4-ac52-411f-828b-78838556ce92")
-        const page = await list.apply(this, args)
-        if (stage === "after-list")
+        if (stage === "list") {
           await fixtureContext.logout("f43d89f4-ac52-411f-828b-78838556ce92")
+        }
+        const page = await list.apply(this, args)
+        if (stage === "after-list") {
+          await fixtureContext.logout("f43d89f4-ac52-411f-828b-78838556ce92")
+        }
         return page
       })
     const request = () => {
-      if (stage === "detail")
+      if (stage === "detail") {
         return fixtureContext.request(`/system/audit-events/${eventId}`, {
           headers: fixtureContext.reader,
         })
+      }
       return fixtureContext.read()
     }
     try {
@@ -591,7 +608,9 @@ test("監査開示は別Accountと不在のfamilyを拒否し、sidのない資�
       "SELECT family_id FROM system_sessions WHERE account_id = '28689052-c77f-42e5-8f85-1b461d9f5514'",
     )
     .first<string>("family_id")
-  if (foreignFamily === null) throw new Error("session missing")
+  if (foreignFamily === null) {
+    throw new Error("session missing")
+  }
 
   const input = {
     accountId: "f43d89f4-ac52-411f-828b-78838556ce92",
@@ -600,14 +619,17 @@ test("監査開示は別Accountと不在のfamilyを拒否し、sidのない資�
     purpose: null,
     now: at,
   }
-  for (const familyId of ["missing-family", foreignFamily])
+  for (const familyId of ["missing-family", foreignFamily]) {
     expect(await adapter.prepare({ ...input, sessionFamilyId: familyId })).toMatchObject({
       kind: "forbidden",
     })
+  }
 
   await fixtureContext.logout(input.accountId)
   const proof = await adapter.prepare({ ...input, sessionFamilyId: null })
-  if (proof instanceof Error) throw proof
+  if (proof instanceof Error) {
+    throw proof
+  }
 
   await fixtureContext.db.batch([...proof.assertions])
 })

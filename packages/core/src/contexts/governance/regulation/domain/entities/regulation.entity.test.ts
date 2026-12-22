@@ -66,7 +66,9 @@ describe("版の遷移", () => {
     expect(invalidRegulationTransition2).toBeInstanceOf(ConflictError)
     expect(invalidRegulationTransition2).toMatchObject({ code: "invalid_regulation_transition" })
     const first = RegulationEntity.change(null, draft, context)
-    if (first instanceof ApplicationError) throw first
+    if (first instanceof ApplicationError) {
+      throw first
+    }
     expect(toRegulationRecord(first)).toMatchObject({
       status: "draft",
       drafted_by: drafter,
@@ -92,7 +94,9 @@ describe("版の遷移", () => {
   test("確定は直前の下書きを本人以外が承認したときだけで、下書きの内容を変えない", () => {
     const draft = draftOf()
     const first = RegulationEntity.change(null, draft, context)
-    if (first instanceof ApplicationError) throw first
+    if (first instanceof ApplicationError) {
+      throw first
+    }
     const payload = RegulationEntity.approvalPayloadOf(toRegulationRecord(first))!
     const establish = {
       ...draft,
@@ -129,7 +133,9 @@ describe("版の遷移", () => {
       accountId: approver,
       approval: approvalFor(payload),
     })
-    if (established instanceof ApplicationError) throw established
+    if (established instanceof ApplicationError) {
+      throw established
+    }
     expect(toRegulationRecord(established)).toMatchObject({
       status: "established",
       drafted_by: drafter,
@@ -179,7 +185,9 @@ describe("版の遷移", () => {
       { ...amendment, amendment_summary: "Renew" },
       context,
     )
-    if (drafted instanceof ApplicationError) throw drafted
+    if (drafted instanceof ApplicationError) {
+      throw drafted
+    }
     expect(toRegulationRecord(drafted)).toMatchObject({
       status: "draft",
       version: null,
@@ -211,13 +219,17 @@ describe("版の遷移", () => {
   test("取消は一度も確定していない下書きだけで、取り消した規程には版を足さない", () => {
     const draft = draftOf()
     const first = RegulationEntity.change(null, draft, context)
-    if (first instanceof ApplicationError) throw first
+    if (first instanceof ApplicationError) {
+      throw first
+    }
     const cancelled = RegulationEntity.change(
       toRegulationRecord(first),
       { ...draft, expected_revision: 1, change: { type: "cancelled" }, reason: "Not needed" },
       context,
     )
-    if (cancelled instanceof ApplicationError) throw cancelled
+    if (cancelled instanceof ApplicationError) {
+      throw cancelled
+    }
     expect(cancelled.status).toBe("cancelled")
     const regulationCancelled = RegulationEntity.change(
       toRegulationRecord(cancelled),
@@ -232,7 +244,9 @@ describe("版の遷移", () => {
     const kept = documentOf()
     const draft = draftOf({ documents: [kept] })
     const first = RegulationEntity.change(null, draft, context)
-    if (first instanceof ApplicationError) throw first
+    if (first instanceof ApplicationError) {
+      throw first
+    }
     expect(first.addedDocuments).toEqual([kept])
     const added = documentOf()
     const next = RegulationEntity.change(
@@ -240,7 +254,9 @@ describe("版の遷移", () => {
       { ...draft, expected_revision: 1, documents: [kept, added] },
       context,
     )
-    if (next instanceof ApplicationError) throw next
+    if (next instanceof ApplicationError) {
+      throw next
+    }
     expect(next.addedDocuments).toEqual([added])
     const invalidRegulationTransition = RegulationEntity.change(
       toRegulationRecord(first),

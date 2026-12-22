@@ -39,6 +39,7 @@ export class ShareholderRepository {
       { ...storage, target: shareholderDisclosureTarget(personal), predicate: () => sql`0` },
       query,
     )
+
     return rows.map((row) => shareholderViewRules.viewShareholder(row, personal))
   }
 
@@ -49,6 +50,7 @@ export class ShareholderRepository {
   async readAll(): Promise<Map<string, StoredShareholder[]>> {
     const silent = { ...this.c.var.revisions.access, disclose: async () => {} }
     const rows: StoredShareholder[] = []
+
     for (let offset = 0; ; offset += PAGE) {
       const page = await this.c.var.revisions
         .forActor(silent)
@@ -56,8 +58,12 @@ export class ShareholderRepository {
           { ...storage, predicate: () => sql`0` },
           { offset, limit: PAGE, history: true },
         )
+
       rows.push(...page)
-      if (page.length < PAGE) return shareholderRegisterRules.groupVersions(rows)
+
+      if (page.length < PAGE) {
+        return shareholderRegisterRules.groupVersions(rows)
+      }
     }
   }
 
@@ -78,7 +84,9 @@ export class ShareholderRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = result?.results[0]
+
     return row ? parse(row) : null
   }
 
@@ -88,8 +96,10 @@ export class ShareholderRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -106,6 +116,7 @@ export class ShareholderRepository {
       effective_on: shareholder.effectiveOn,
       reason: shareholder.reason,
     }
+
     return this.c.var.revisions.save(storage, { command, key })
   }
 }

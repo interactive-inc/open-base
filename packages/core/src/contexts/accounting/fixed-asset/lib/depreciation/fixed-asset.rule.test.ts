@@ -21,17 +21,18 @@ function contiguous(
 test("規則の版は施行日の順に隙間なく続き、根拠と出典と確認日を持つ", () => {
   expect(contiguous(FixedAssetRules.SMALL_ASSET_RULE_VERSIONS)).toBe(true)
   expect(contiguous(FixedAssetRules.SME_SMALL_ASSET_RULE_VERSIONS)).toBe(true)
-  for (const method of ["straight_line", "declining_balance"])
+  for (const method of ["straight_line", "declining_balance"]) {
     expect(
       contiguous(
         FixedAssetRules.DEPRECIATION_RULE_VERSIONS.filter((item) => item.method === method),
       ),
     ).toBe(true)
+  }
   for (const version of [
     ...FixedAssetRules.SMALL_ASSET_RULE_VERSIONS,
     ...FixedAssetRules.SME_SMALL_ASSET_RULE_VERSIONS,
     ...FixedAssetRules.DEPRECIATION_RULE_VERSIONS,
-  ])
+  ]) {
     expect({
       id: version.id,
       basis: version.basis.length > 0,
@@ -39,6 +40,7 @@ test("規則の版は施行日の順に隙間なく続き、根拠と出典と�
         version.sources.length > 0 && version.sources.every((url) => url.startsWith("https://")),
       reviewed: /^\d{4}-\d{2}-\d{2}$/.test(version.reviewed),
     }).toEqual({ id: version.id, basis: true, sources: true, reviewed: true })
+  }
 })
 
 /**
@@ -94,7 +96,9 @@ test("200%定率法の率は耐用年数で割った率の2倍で、改定償却
   )
   for (const [years, rate] of Object.entries(declining?.declining ?? {})) {
     expect(Math.abs(rate.rate - 2000 / Number(years))).toBeLessThan(1)
-    if (rate.revised !== null) expect(rate.revised).toBeGreaterThanOrEqual(rate.rate)
+    if (rate.revised !== null) {
+      expect(rate.revised).toBeGreaterThanOrEqual(rate.rate)
+    }
   }
 })
 

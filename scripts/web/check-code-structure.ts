@@ -29,25 +29,34 @@ export function exportedOperations(source: ts.SourceFile): string[] {
     if (
       !ts.canHaveModifiers(statement) ||
       !ts.getModifiers(statement)?.some((it) => it.kind === ts.SyntaxKind.ExportKeyword)
-    )
+    ) {
       continue
-    if (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement))
+    }
+    if (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) {
       names.add(statement.name?.text ?? "default")
-    if (!ts.isVariableStatement(statement)) continue
+    }
+    if (!ts.isVariableStatement(statement)) {
+      continue
+    }
     for (const declaration of statement.declarationList.declarations) {
       const value = declaration.initializer
-      if (value && (ts.isArrowFunction(value) || ts.isFunctionExpression(value)))
+      if (value && (ts.isArrowFunction(value) || ts.isFunctionExpression(value))) {
         names.add(declaration.name.getText(source))
+      }
     }
   }
   return [...names]
 }
 
 export function inspectSingleRole(file: string, text: string): StructureViolation[] {
-  if (isCollection(file)) return []
+  if (isCollection(file)) {
+    return []
+  }
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
   const names = exportedOperations(source)
-  if (names.length <= 1) return []
+  if (names.length <= 1) {
+    return []
+  }
   return [{ file, reason: `一つのファイルが複数の処理を公開しています: ${names.join(", ")}` }]
 }
 
@@ -56,11 +65,17 @@ export function inspectExecuteProps(file: string, text: string): StructureViolat
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
   const violations: StructureViolation[] = []
   for (const statement of source.statements) {
-    if (!ts.isClassDeclaration(statement)) continue
+    if (!ts.isClassDeclaration(statement)) {
+      continue
+    }
     for (const member of statement.members) {
-      if (!ts.isMethodDeclaration(member) || member.name.getText(source) !== "execute") continue
+      if (!ts.isMethodDeclaration(member) || member.name.getText(source) !== "execute") {
+        continue
+      }
       const parameters = member.parameters.map((it) => it.getText(source)).join(", ")
-      if (parameters === "" || /^props: Props(?:<\w+>)?$/.test(parameters)) continue
+      if (parameters === "" || /^props: Props(?:<\w+>)?$/.test(parameters)) {
+        continue
+      }
       violations.push({
         file,
         reason: `execute は同じファイルの type Props を props: Props で受け取ってください: ${parameters.replace(/\s+/g, " ")}`,
@@ -73,25 +88,34 @@ export function inspectExecuteProps(file: string, text: string): StructureViolat
 /** `execute` の戻り値の型に、文字列そのものが含まれるユースケースを探す。 */
 export function inspectUseCaseFailures(program: ts.Program, file: string): StructureViolation[] {
   const source = program.getSourceFile(file)
-  if (!source) return []
+  if (!source) {
+    return []
+  }
   const checker = program.getTypeChecker()
   const violations: StructureViolation[] = []
   for (const statement of source.statements) {
-    if (!ts.isClassDeclaration(statement)) continue
+    if (!ts.isClassDeclaration(statement)) {
+      continue
+    }
     for (const member of statement.members) {
-      if (!ts.isMethodDeclaration(member) || member.name.getText() !== "execute") continue
+      if (!ts.isMethodDeclaration(member) || member.name.getText() !== "execute") {
+        continue
+      }
       const signature = checker.getSignatureFromDeclaration(member)
-      if (!signature) continue
+      if (!signature) {
+        continue
+      }
       const result = checker.getAwaitedType(checker.getReturnTypeOfSignature(signature))
       const variants = result?.isUnion() ? result.types : result ? [result] : []
       const strings = variants.filter((type) => type.flags & ts.TypeFlags.StringLike)
-      if (strings.length > 0)
+      if (strings.length > 0) {
         violations.push({
           file,
           reason: `ユースケースが文字列を返しています。失敗は lib/errors の Error で返してください: ${strings
             .map((type) => checker.typeToString(type))
             .join(", ")}`,
         })
+      }
     }
   }
   return violations
@@ -110,22 +134,29 @@ export function inspectBorrowedShapes(file: string, text: string): StructureViol
       ts.isTypeAliasDeclaration(statement) &&
       statement.modifiers?.some((it) => it.kind === ts.SyntaxKind.ExportKeyword) &&
       /^(?:Readonly<)?Props>?$/.test(statement.type.getText(source))
-    )
+    ) {
       violations.push({
         file,
         reason: `引数の型 Props を ${statement.name.text} として公開しています。使う側は必要な項目を自分で書いてください`,
       })
+    }
     if (
       !ts.isImportDeclaration(statement) ||
       !ts.isStringLiteral(statement.moduleSpecifier) ||
       !statement.moduleSpecifier.text.includes("/domain/")
-    )
+    ) {
       continue
+    }
     const bindings = statement.importClause?.namedBindings
-    if (bindings && ts.isNamedImports(bindings))
-      for (const element of bindings.elements) domainNames.add(element.name.text)
+    if (bindings && ts.isNamedImports(bindings)) {
+      for (const element of bindings.elements) {
+        domainNames.add(element.name.text)
+      }
+    }
   }
-  if (/\/domain\//.test(file)) return violations
+  if (/\/domain\//.test(file)) {
+    return violations
+  }
   const borrowed = new Set<string>()
   const visit = (node: ts.Node): void => {
     if (
@@ -133,16 +164,18 @@ export function inspectBorrowedShapes(file: string, text: string): StructureViol
       node.name.text === "schema" &&
       ts.isIdentifier(node.expression) &&
       domainNames.has(node.expression.text)
-    )
+    ) {
       borrowed.add(node.expression.text)
+    }
     ts.forEachChild(node, visit)
   }
   visit(source)
-  for (const name of borrowed)
+  for (const name of borrowed) {
     violations.push({
       file,
       reason: `${name}.schema をdomainの外で使っています。入力や保存の形は使う側の所有者が自分で書いてください`,
     })
+  }
   return violations
 }
 
@@ -163,6 +196,64 @@ export function compareWithPending(
   ]
 }
 
+/** モジュールではなく値を表す型。日時、主体、設定などは `Props` で受け取る。 */
+const VALUE_TYPES = new Set(["Date", "CalendarDate", "WriteEffect", "D1PreparedStatement"])
+
+/**
+ * ユースケースの `Deps` が、名前の付いたモジュール（Repository、Adapter、公開操作、port）だけを並べているか。
+ * 関数の型、その場の型、ほかの型との合成、値、domainの値とEntityを断る。
+ */
+export function inspectDeps(file: string, text: string): StructureViolation[] {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
+  const local = new Set<string>()
+  const domain = new Set<string>()
+  for (const statement of source.statements) {
+    if (ts.isTypeAliasDeclaration(statement) || ts.isInterfaceDeclaration(statement)) {
+      local.add(statement.name.text)
+    }
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) {
+      continue
+    }
+    const bindings = statement.importClause?.namedBindings
+    if (!/\/domain\/(?:values|entities)\//.test(statement.moduleSpecifier.text)) {
+      continue
+    }
+    if (bindings && ts.isNamedImports(bindings)) {
+      for (const element of bindings.elements) {
+        domain.add(element.name.text)
+      }
+    }
+  }
+  const deps = source.statements.find(
+    (it): it is ts.TypeAliasDeclaration => ts.isTypeAliasDeclaration(it) && it.name.text === "Deps",
+  )
+  if (!deps) {
+    return []
+  }
+  const members =
+    ts.isTypeReferenceNode(deps.type) && deps.type.typeName.getText(source) === "Readonly"
+      ? deps.type.typeArguments?.[0]
+      : undefined
+  if (deps.typeParameters || !members || !ts.isTypeLiteralNode(members)) {
+    return [{ file, reason: "Deps は Readonly<{ 名前: モジュール }> だけで書いてください" }]
+  }
+  return members.members.flatMap((member) => {
+    const type = ts.isPropertySignature(member) ? member.type : undefined
+    if (type && ts.isTypeReferenceNode(type) && !type.typeArguments) {
+      const name = type.typeName.getText(source)
+      if (!VALUE_TYPES.has(name) && !local.has(name) && !domain.has(name)) {
+        return []
+      }
+    }
+    return [
+      {
+        file,
+        reason: `Deps の ${member.name?.getText(source) ?? "項目"} がモジュールではありません。値は Props に、ほかの業務に確かめることは interface/ports に名前を付けて定義してください`,
+      },
+    ]
+  })
+}
+
 type SourceText = Readonly<{ file: string; text: string }>
 
 /**
@@ -181,17 +272,21 @@ export function inspectUnusedTypes(
       if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
         const bindings = node.importClause?.namedBindings
         const from = nameOf(node.moduleSpecifier.text)
-        if (bindings && ts.isNamedImports(bindings))
-          for (const it of bindings.elements)
+        if (bindings && ts.isNamedImports(bindings)) {
+          for (const it of bindings.elements) {
             used.add(`${from}#${(it.propertyName ?? it.name).text}`)
-        else if (bindings) used.add(`${from}#*`)
+          }
+        } else if (bindings) {
+          used.add(`${from}#*`)
+        }
       }
       if (
         ts.isImportTypeNode(node) &&
         ts.isLiteralTypeNode(node.argument) &&
         ts.isStringLiteral(node.argument.literal)
-      )
+      ) {
         used.add(`${nameOf(node.argument.literal.text)}#${node.qualifier?.getText(source) ?? "*"}`)
+      }
       ts.forEachChild(node, visit)
     }
     visit(source)
@@ -199,7 +294,9 @@ export function inspectUnusedTypes(
   const violations: StructureViolation[] = []
   for (const definition of definitions) {
     const from = nameOf(definition.file)
-    if (used.has(`${from}#*`)) continue
+    if (used.has(`${from}#*`)) {
+      continue
+    }
     const source = ts.createSourceFile(
       definition.file,
       definition.text,
@@ -207,9 +304,15 @@ export function inspectUnusedTypes(
       true,
     )
     for (const statement of source.statements) {
-      if (!ts.isTypeAliasDeclaration(statement) && !ts.isInterfaceDeclaration(statement)) continue
-      if (!statement.modifiers?.some((it) => it.kind === ts.SyntaxKind.ExportKeyword)) continue
-      if (used.has(`${from}#${statement.name.text}`)) continue
+      if (!ts.isTypeAliasDeclaration(statement) && !ts.isInterfaceDeclaration(statement)) {
+        continue
+      }
+      if (!statement.modifiers?.some((it) => it.kind === ts.SyntaxKind.ExportKeyword)) {
+        continue
+      }
+      if (used.has(`${from}#${statement.name.text}`)) {
+        continue
+      }
       violations.push({
         file: definition.file,
         reason: `型 ${statement.name.text} を公開していますが、どのファイルも使っていません。export を外してください`,
@@ -279,7 +382,9 @@ function main(): void {
   const config = ts.readConfigFile(resolve(packageRoot, "tsconfig.json"), (path) =>
     ts.sys.readFile(path),
   )
-  if (config.error) throw new Error("core の tsconfig.json を読めません")
+  if (config.error) {
+    throw new Error("core の tsconfig.json を読めません")
+  }
   const options = ts.parseJsonConfigFileContent(config.config, ts.sys, packageRoot).options
   const program = ts.createProgram(useCases, { ...options, noEmit: true })
   const httpRoot = resolve(webRoot, "api/http")
@@ -315,8 +420,9 @@ function main(): void {
     ...useCases.flatMap((file) => inspectUseCaseFailures(program, file)),
   ]
   if (violations.length > 0) {
-    for (const violation of violations)
+    for (const violation of violations) {
       console.error(`${relative(repositoryRoot, violation.file)}: ${violation.reason}`)
+    }
     console.error(`${violations.length} 件の構成の違反があります`)
     process.exit(1)
   }
@@ -325,4 +431,6 @@ function main(): void {
   )
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) main()
+if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
+  main()
+}

@@ -256,16 +256,23 @@ export class ApplyDirectPersonnelAction {
       expectedEmployeeRevision: props.expectedEmployeeRevision,
       expectedOrganizationRevision: props.expectedOrganizationRevision,
     })
+
     if (
       !(result instanceof CompanyValidationError || result instanceof CompanyConflictError) ||
       ApplyDirectPersonnelAction.finalRejectionCodes.has(result.code)
-    )
+    ) {
       return result
+    }
+
     // 呼出し側が確認した後に同じ従業員の人事情報が確定すると、発令の読取や投影は確認していない状態に
     // 対する検証になり、不正な遷移や投影の不一致として失敗する。確認した版が古い発令として返し、
     // 呼出し側に再確認させる。版が変わっていなければ、検証の結果をそのまま返す。
     const current = await this.deps.lifecycle.loadRevisions(props.employeeId)
-    if (current instanceof CompanyOperationError) return result
+
+    if (current instanceof CompanyOperationError) {
+      return result
+    }
+
     return current.employeeRevision === props.expectedEmployeeRevision
       ? result
       : new CompanyConflictError("従業員の人事情報が更新されています", "personnel_action_stale", {
@@ -289,9 +296,11 @@ export class ApplyDirectPersonnelAction {
     const operationResult = ApplyDirectPersonnelAction.idempotencyKeySchema.safeParse(
       command.idempotencyKey,
     )
+
     const employeeRevisionResult = ApplyDirectPersonnelAction.revisionSchema.safeParse(
       command.expectedEmployeeRevision,
     )
+
     const organizationRevisionResult = z
       .union([ApplyDirectPersonnelAction.revisionSchema, z.null()])
       .safeParse(command.expectedOrganizationRevision)
@@ -313,12 +322,17 @@ export class ApplyDirectPersonnelAction {
     }
 
     const referenceError = new ValidatePersonnelPositionReferenceService().validate(command)
-    if (referenceError !== null) return referenceError
+
+    if (referenceError !== null) {
+      return referenceError
+    }
+
     const fingerprint = await new FingerprintPersonnelActionService().fingerprint(
       command.employeeId,
       command.input,
       command.expectedCompanyRevision,
     )
+
     const actionRepository = this.deps.actions
     const existing = await actionRepository.findByOperationId(command.idempotencyKey)
 
@@ -333,6 +347,7 @@ export class ApplyDirectPersonnelAction {
     const lifecycleRepository = this.deps.lifecycle
 
     const now = this.c.var.now().toISOString()
+
     const businessDate = new ResolveCompanyBusinessDateService().resolve({
       now,
       timeZone: this.c.env.COMPANY_TIME_ZONE,
@@ -354,6 +369,7 @@ export class ApplyDirectPersonnelAction {
       lifecycleRepository.loadReferences(businessDate),
       lifecycleRepository.loadRevisions(command.employeeId),
     ])
+
     const schedule = results[0]
     const organizationSchedules = results[1]
     const references = results[2]
@@ -378,6 +394,7 @@ export class ApplyDirectPersonnelAction {
     }
 
     const target = loadedReferences.employees.find((employee) => employee.id === command.employeeId)
+
     const commandEmployeeCode =
       command.input.kind === "corrected"
         ? command.input.replacementAction.employeeCode
@@ -403,6 +420,7 @@ export class ApplyDirectPersonnelAction {
         actionRepository.hasCorrection(command.input.correctsActionId),
         actionRepository.findById(command.input.correctsActionId),
       ])
+
       const mutations = results2[0]
       const alreadyCorrected = results2[1]
       const original = results2[2]
@@ -429,6 +447,7 @@ export class ApplyDirectPersonnelAction {
 
     const actionId = this.c.var.uuid()
     const recordedAt = Math.floor(Date.parse(now) / 1_000)
+
     const projected = new ProjectPersonnelActionService().project({
       schedule: loadedSchedule,
       organizationSchedules: loadedOrganizationSchedules,
@@ -453,6 +472,7 @@ export class ApplyDirectPersonnelAction {
     ) {
       return new CompanyConflictError("組織情報が更新されています", "personnel_action_stale")
     }
+
     if (projected.affectsOrganization) {
       const validation = await new ValidatePersonnelOrganizationChange(this.c).execute({
         organization: this.deps.organization,
@@ -474,7 +494,10 @@ export class ApplyDirectPersonnelAction {
         ],
         projection: projected,
       })
-      if (validation !== null) return validation
+
+      if (validation !== null) {
+        return validation
+      }
     }
 
     const action: PersonnelActionRecord = {

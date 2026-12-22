@@ -4,7 +4,9 @@ import type { CompanyActorValue } from "@open-base/core/company/workforce/domain
 
 /** 資源の公開属性と履歴・変更理由に必要な、会社共通の閲覧資格。 */
 function companyResourceReadPermission(type: CompanyResourceType): CompanyPermissionKey | null {
-  if (type === "grade-assignment") return "employee:attributes:read"
+  if (type === "grade-assignment") {
+    return "employee:attributes:read"
+  }
   if (
     type === "person" ||
     type === "employee" ||
@@ -21,7 +23,9 @@ export function canReadCompanyResource(
   actor: CompanyActorValue,
   type: CompanyResourceType,
 ): boolean {
-  if (!actor.hasCapability("company:read")) return false
+  if (!actor.hasCapability("company:read")) {
+    return false
+  }
   const permission = companyResourceReadPermission(type)
   return permission === null || actor.hasPermission(permission)
 }

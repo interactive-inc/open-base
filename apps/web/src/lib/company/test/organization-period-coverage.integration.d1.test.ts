@@ -21,13 +21,16 @@ async function fixture() {
     .bind(adoptionEmployeeId)
     .first<string>("id")
   const accountId = f.actors.current?.accountId
-  if (root === null || employmentId === null || accountId === undefined)
+  if (root === null || employmentId === null || accountId === undefined) {
     throw new Error("organization fixture missing")
+  }
   const operation = async (create: (id: string) => D1PreparedStatement[], count?: number) => {
     const revision = await f.database
       .prepare("SELECT revision FROM company_organization_lifecycle_states WHERE id = 1")
       .first<number>("revision")
-    if (revision === null) throw new Error("organization revision missing")
+    if (revision === null) {
+      throw new Error("organization revision missing")
+    }
     const id = crypto.randomUUID()
     const changes = create(id)
     return f.database.batch([
@@ -139,7 +142,9 @@ describe("両製品のDBで連続した組織・所属期間を参照する", ()
         ])
         .catch((cause: unknown) => cause)
       if (gap) {
-        if (!(written instanceof Error)) throw new Error("assignment crossed an organization gap")
+        if (!(written instanceof Error)) {
+          throw new Error("assignment crossed an organization gap")
+        }
         expect(written.message).toContain("unit is not active")
         expect(await f.state()).toEqual(before)
       } else {
@@ -157,8 +162,9 @@ describe("両製品のDBで連続した組織・所属期間を参照する", ()
             }),
           ])
           .catch((cause: unknown) => cause)
-        if (!(cancelled instanceof Error))
+        if (!(cancelled instanceof Error)) {
           throw new Error("unit cancellation orphaned an assignment")
+        }
         expect(cancelled.message).toContain("orphan assignment")
         expect(await f.state()).toEqual(recorded)
       }
@@ -187,7 +193,9 @@ describe("両製品のDBで連続した組織・所属期間を参照する", ()
         .operation((id) => [f.responsibility(id)])
         .catch((cause: unknown) => cause)
       if (gap) {
-        if (!(written instanceof Error)) throw new Error("responsibility crossed an assignment gap")
+        if (!(written instanceof Error)) {
+          throw new Error("responsibility crossed an assignment gap")
+        }
         expect(written.message).toContain("matching assignment")
         expect(await f.state()).toEqual(before)
       } else {
@@ -198,8 +206,9 @@ describe("両製品のDBで連続した組織・所属期間を参照する", ()
             f.assignment(id, { periodId: "assignment:next", revision: 2, startsOn: "2026-08-02" }),
           ])
           .catch((cause: unknown) => cause)
-        if (!(gapAfterCorrection instanceof Error))
+        if (!(gapAfterCorrection instanceof Error)) {
           throw new Error("assignment correction orphaned a responsibility")
+        }
         expect(gapAfterCorrection.message).toContain("orphan responsibility")
         expect(await f.state()).toEqual(recorded)
       }
@@ -230,7 +239,9 @@ describe("両製品のDBで連続した組織・所属期間を参照する", ()
       )
       .catch((cause: unknown) => cause)
     if (gap) {
-      if (!(written instanceof Error)) throw new Error("child crossed a parent gap")
+      if (!(written instanceof Error)) {
+        throw new Error("child crossed a parent gap")
+      }
       expect(written.message).toContain("orphan organization unit")
       expect(await f.state()).toEqual(before)
     } else {
@@ -238,7 +249,9 @@ describe("両製品のDBで連続した組織・所属期間を参照する", ()
       const read = await new ReadOrganizationUnits(createContext(f.database)).readSnapshot(
         CalendarDateValue.restore("2026-09-07"),
       )
-      if (!read.ok) throw new Error("organization snapshot missing")
+      if (!read.ok) {
+        throw new Error("organization snapshot missing")
+      }
       expect(OrganizationStructureValue.restore(read.snapshot)).toBeInstanceOf(
         OrganizationStructureValue,
       )
@@ -280,7 +293,9 @@ describe("両製品のDBで連続した組織・所属期間を参照する", ()
     const written = await f
       .operation((id) => [f.responsibility(id)])
       .catch((cause: unknown) => cause)
-    if (!(written instanceof Error)) throw new Error("another employee covered the responsibility")
+    if (!(written instanceof Error)) {
+      throw new Error("another employee covered the responsibility")
+    }
     expect(written.message).toContain("matching assignment")
     expect(await f.state()).toEqual(before)
   })

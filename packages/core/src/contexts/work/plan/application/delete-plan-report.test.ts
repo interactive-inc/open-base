@@ -69,7 +69,9 @@ test("無い報告、古い版、読んだ後の変更では消さない", async
       expected_revision: 1,
     }),
   ).toMatchObject({ constructor: ConflictError, code: "plan_report_revision_conflict" })
-  for (const item of [missing, stale]) expect(item.deleted).toEqual([])
+  for (const item of [missing, stale]) {
+    expect(item.deleted).toEqual([])
+  }
   const raced = fake({ result: new ConflictError("reference_unavailable") })
   expect(await new DeletePlanReport(unitContext, raced.deps).execute(command)).toMatchObject({
     constructor: ConflictError,

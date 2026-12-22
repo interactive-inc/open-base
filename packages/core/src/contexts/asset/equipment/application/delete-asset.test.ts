@@ -49,11 +49,12 @@ test("無い記録、古い版、予約が指す施設を符号で分けて断�
     [new ConflictError("catalog_revision_conflict"), ConflictError, "asset_revision_conflict"],
     [new ConflictError("catalog_record_referenced"), ConflictError, "asset_referenced"],
     [new ConflictError("reference_unavailable"), ConflictError, "asset_referenced"],
-  ] as const)
+  ] as const) {
     expect(
       await new DeleteAsset(unitContext, {
         assetRepository: repositoryFake(AssetRepository, fake(result).repository),
         unreferenced: none,
       }).execute(command),
     ).toMatchObject({ constructor, code })
+  }
 })

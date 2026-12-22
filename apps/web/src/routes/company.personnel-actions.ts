@@ -38,18 +38,25 @@ export const GET = companyFactory.createHandlers(
         (query) => query.from === undefined || query.to === undefined || query.from <= query.to,
       ),
     (validation) => {
-      if (!validation.success) throw new CompanyQueryInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyQueryInvalidError(validation.error)
+      }
     },
   ),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
+    if (actor === undefined) {
+      throw new CompanyAuthenticationRequiredError()
+    }
     if (
       !actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
       !(actor.hasPermission("employee:attributes:read") || actor.hasPermission("employee:write"))
-    )
+    ) {
       throw new CompanyReadForbiddenError()
-    if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+    }
+    if (context.env.DB === undefined) {
+      throw new CompanyDatabaseUnavailableError()
+    }
     const c = { env: { ...context.env, DB: context.env.DB }, var: context.var }
     const query = context.req.valid("query")
     const companyPersonnelHistoryRepository = new CompanyPersonnelHistoryRepository({
@@ -64,8 +71,12 @@ export const GET = companyFactory.createHandlers(
       limit: query.limit,
       cursor: query.cursor ?? null,
     })
-    if (result instanceof CompanyValidationError) throw new CompanyQueryInvalidError(result)
-    if (result instanceof Error) throw new CompanyReadUnavailableError(result)
+    if (result instanceof CompanyValidationError) {
+      throw new CompanyQueryInvalidError(result)
+    }
+    if (result instanceof Error) {
+      throw new CompanyReadUnavailableError(result)
+    }
     const companyEmployeeDirectoryReadAdapter = new CompanyEmployeeDirectoryReadAdapter({
       ...c,
       env: {
@@ -77,7 +88,9 @@ export const GET = companyFactory.createHandlers(
     const employees = await companyEmployeeDirectoryReadAdapter.findForEmployeeIds(
       result.data.map((event) => restoreOpaqueWorkforceId("employee", event.employeeId)),
     )
-    if (employees instanceof Error) throw new CompanyReadUnavailableError(employees)
+    if (employees instanceof Error) {
+      throw new CompanyReadUnavailableError(employees)
+    }
     const employeeById = new Map(employees.map((employee) => [String(employee.id), employee]))
     context.header("Cache-Control", "private, no-store")
     return context.json(

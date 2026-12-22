@@ -21,12 +21,21 @@ export class DeletePlanReport {
   async execute(props: Props) {
     const command = new RevisionToDelete(props)
     const report = await this.deps.reportsRepository.latest(command.id)
-    if (!report) return new NotFoundError("plan_report_unavailable")
-    if (report.revision !== command.expected_revision)
+
+    if (!report) {
+      return new NotFoundError("plan_report_unavailable")
+    }
+
+    if (report.revision !== command.expected_revision) {
       return new ConflictError("plan_report_revision_conflict")
+    }
+
     const result = await this.deps.reportsRepository.delete(report)
-    if (result instanceof ApplicationError && result.code === "reference_unavailable")
+
+    if (result instanceof ApplicationError && result.code === "reference_unavailable") {
       return new ConflictError("plan_write_conflict", undefined, { cause: result })
+    }
+
     return result
   }
 }

@@ -22,7 +22,9 @@ export const POST = factory.createHandlers(
   ),
   async (c) => {
     const session = c.var.session
-    if (session === null) throw new UnauthorizedError()
+    if (session === null) {
+      throw new UnauthorizedError()
+    }
 
     const body = c.req.valid("json")
     const result = await reassignSystemApplicationTask(c, {
@@ -33,7 +35,9 @@ export const POST = factory.createHandlers(
       reassignedAt: new Date(c.env.NOW ?? Date.now()),
     })
 
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
 
     return c.json(
       {

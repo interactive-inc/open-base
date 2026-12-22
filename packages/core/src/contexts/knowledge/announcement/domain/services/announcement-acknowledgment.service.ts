@@ -24,13 +24,22 @@ export class AnnouncementAcknowledgmentService {
     if (
       latest?.status !== "published" ||
       !latest.recipients?.some((recipient) => recipient.employee_id === input.employeeId)
-    )
+    ) {
       return new NotFoundError("announcement_not_found")
-    if (!this.isOnDisplay(latest, input.today))
+    }
+
+    if (!this.isOnDisplay(latest, input.today)) {
       return new ConflictError("announcement_not_on_display")
-    if (!latest.requires_acknowledgment) return new ConflictError("acknowledgment_not_required")
-    if (latest.content_revision !== input.revision)
+    }
+
+    if (!latest.requires_acknowledgment) {
+      return new ConflictError("acknowledgment_not_required")
+    }
+
+    if (latest.content_revision !== input.revision) {
       return new ConflictError("announcement_revision_conflict")
+    }
+
     return null
   }
 
@@ -41,17 +50,27 @@ export class AnnouncementAcknowledgmentService {
     latest: AnnouncementSnapshot | null,
     input: Readonly<{ revision: number; today: string; acknowledged: ReadonlySet<string> }>,
   ): AnnouncementRecipient[] | ApplicationError {
-    if (latest?.status !== "published" || !latest.recipients)
+    if (latest?.status !== "published" || !latest.recipients) {
       return new NotFoundError("announcement_not_found")
-    if (!this.isOnDisplay(latest, input.today))
+    }
+
+    if (!this.isOnDisplay(latest, input.today)) {
       return new ConflictError("announcement_not_on_display")
-    if (!latest.requires_acknowledgment) return new ConflictError("acknowledgment_not_required")
-    if (latest.content_revision !== input.revision)
+    }
+
+    if (!latest.requires_acknowledgment) {
+      return new ConflictError("acknowledgment_not_required")
+    }
+
+    if (latest.content_revision !== input.revision) {
       return new ConflictError("announcement_revision_conflict")
+    }
+
     const pending = latest.recipients.filter(
       (recipient) =>
         recipient.account_id !== null && !input.acknowledged.has(recipient.employee_id),
     )
+
     return pending.length ? pending : new ConflictError("no_pending_acknowledgments")
   }
 }

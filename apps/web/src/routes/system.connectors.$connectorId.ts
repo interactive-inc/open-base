@@ -47,12 +47,20 @@ export const PATCH = systemFactory.createHandlers(
     }
     const repository = new SystemConnectorRepository(context)
     const current = await repository.find(connectorId)
-    if (current instanceof Error) throw new SystemIntegrationUnavailableError(current)
-    if (current === null) throw new SystemIntegrationNotFoundError()
+    if (current instanceof Error) {
+      throw new SystemIntegrationUnavailableError(current)
+    }
+    if (current === null) {
+      throw new SystemIntegrationNotFoundError()
+    }
     const body = context.req.valid("json")
-    if (current.revision !== body.expected_revision) throw new SystemIntegrationConflictError()
+    if (current.revision !== body.expected_revision) {
+      throw new SystemIntegrationConflictError()
+    }
     const changed = current.revise({ name: body.name, status: body.status, at: now })
-    if (changed instanceof Error) throw new SystemIntegrationInvalidError(changed)
+    if (changed instanceof Error) {
+      throw new SystemIntegrationInvalidError(changed)
+    }
     const before = StableSystemAuditJsonValue.create(systemConnectorResponse(current))
     const after = StableSystemAuditJsonValue.create(systemConnectorResponse(changed))
     if (before === null || after === null || before instanceof Error || after instanceof Error) {
@@ -73,13 +81,21 @@ export const PATCH = systemFactory.createHandlers(
       metadataJson: null,
       occurredAt: now,
     })
-    if (event instanceof Error) throw new SystemIntegrationUnavailableError(event)
+    if (event instanceof Error) {
+      throw new SystemIntegrationUnavailableError(event)
+    }
     const auditRepository = new SystemAuditEventRepository(context)
     const auditStatements = auditRepository.prepareAppend(event)
     const update = await repository.update(changed, body.expected_revision, auditStatements)
-    if (update instanceof Error) throw new SystemIntegrationUnavailableError(update)
-    if (update === "not_found") throw new SystemIntegrationNotFoundError()
-    if (update === "conflict") throw new SystemIntegrationConflictError()
+    if (update instanceof Error) {
+      throw new SystemIntegrationUnavailableError(update)
+    }
+    if (update === "not_found") {
+      throw new SystemIntegrationNotFoundError()
+    }
+    if (update === "conflict") {
+      throw new SystemIntegrationConflictError()
+    }
     return context.json({ connector: systemConnectorResponse(changed) }, 200)
   },
 )

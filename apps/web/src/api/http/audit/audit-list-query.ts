@@ -35,7 +35,9 @@ function optionalBoundedString(
   allowEmpty: boolean,
 ): string | undefined {
   const value = values.get(key)
-  if (value === undefined) return undefined
+  if (value === undefined) {
+    return undefined
+  }
   if ((!allowEmpty && value.length === 0) || value.length > maximum) {
     throw new Error(`${key} is outside its length bound`)
   }
@@ -67,31 +69,58 @@ export class AuditListQuery {
     try {
       const url = new URL(input)
       const values = new Map<string, string>()
+
       for (const [key, value] of url.searchParams) {
         if (!LIST_QUERY_KEYS.has(key) || values.has(key)) {
           throw new Error("audit query contains an unknown or repeated key")
         }
+
         values.set(key, value)
       }
 
       const filters: AuditEventFilters = {}
       const actorAccountId = values.get("actor_account_id")
+
       if (actorAccountId !== undefined) {
         filters.actorAccountId = zAccountId.parse(actorAccountId)
       }
+
       const action = optionalBoundedString(values, "action", 200, false)
-      if (action !== undefined) filters.action = action
+
+      if (action !== undefined) {
+        filters.action = action
+      }
+
       const targetType = optionalBoundedString(values, "target_type", 200, false)
-      if (targetType !== undefined) filters.targetType = targetType
+
+      if (targetType !== undefined) {
+        filters.targetType = targetType
+      }
+
       const targetId = optionalBoundedString(values, "target_id", 512, true)
-      if (targetId !== undefined) filters.targetId = targetId
+
+      if (targetId !== undefined) {
+        filters.targetId = targetId
+      }
+
       const outcome = values.get("outcome")
-      if (outcome !== undefined)
+
+      if (outcome !== undefined) {
         filters.outcome = CompanyAuditRecordValue.auditOutcomeSchema.parse(outcome)
+      }
+
       const from = values.get("from")
-      if (from !== undefined) filters.fromEpoch = parseExactSecond(from)
+
+      if (from !== undefined) {
+        filters.fromEpoch = parseExactSecond(from)
+      }
+
       const to = values.get("to")
-      if (to !== undefined) filters.toEpoch = parseExactSecond(to)
+
+      if (to !== undefined) {
+        filters.toEpoch = parseExactSecond(to)
+      }
+
       if (
         filters.fromEpoch !== undefined &&
         filters.toEpoch !== undefined &&
@@ -101,11 +130,14 @@ export class AuditListQuery {
       }
 
       const rawLimit = values.get("limit")
+
       if (rawLimit !== undefined && !LIMIT_PATTERN.test(rawLimit)) {
         throw new Error("audit limit is not canonical")
       }
+
       const limit = rawLimit === undefined ? 50 : Number(rawLimit)
       const cursor = values.get("cursor")
+
       if (cursor !== undefined && cursor.length > AUDIT_CURSOR_MAX_LENGTH) {
         throw new Error("audit cursor is outside its length bound")
       }

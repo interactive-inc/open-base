@@ -50,8 +50,9 @@ export const submissionOf = (extra: Json = {}) => ({
 /** 通報と相談の窓口のD1試験の組み立て。4人の従業員と、指定の承認の手続きを用意する。 */
 export async function setup(settings: Parameters<typeof employedApiFixture>[4] = {}) {
   // 試験の途中で鍵を替えられるよう、渡された設定の値をそのまま要求ごとに読む。
-  if (!("WHISTLEBLOWING_CONTENT_KEYS" in settings))
+  if (!("WHISTLEBLOWING_CONTENT_KEYS" in settings)) {
     settings.WHISTLEBLOWING_CONTENT_KEYS = contentKeysOf()
+  }
   const api = await employedApiFixture("/", "whistleblowing", managing, 0, settings)
   const { call, db, fixture } = api
   const now = new Date(fixture.context.env.NOW ?? Date.now())
@@ -67,7 +68,9 @@ export async function setup(settings: Parameters<typeof employedApiFixture>[4] =
       byte.toString(16).padStart(2, "0"),
     ).join("")
     const hash = await new SystemPrincipalSecretService().hashRawSecret(raw)
-    if (hash instanceof Error) throw hash
+    if (hash instanceof Error) {
+      throw hash
+    }
     await db
       .prepare(`INSERT INTO system_step_up_grants
          (id, account_id, token_hash, method, issued_at, expires_at, last_used_at, revoked_at)
@@ -98,8 +101,9 @@ export async function setup(settings: Parameters<typeof employedApiFixture>[4] =
   }
   const ok = async <T = Json>(path: string, body?: unknown, options: Options = {}) => {
     const response = await send(path, body, options)
-    if (response.status !== 200)
+    if (response.status !== 200) {
       throw new Error(`${path} ${response.status} ${await response.text()}`)
+    }
     return (await response.json()) as T
   }
   const review = await prepareReview(fixture, call, "whistleblowing_review")
@@ -187,7 +191,9 @@ export async function setup(settings: Parameters<typeof employedApiFixture>[4] =
       { key, as: approverA },
     )
     const id = [...(await reportIds())].find((value) => !before.has(value)) ?? submitted.get(key)
-    if (id === undefined) throw new Error("submitted report not found")
+    if (id === undefined) {
+      throw new Error("submitted report not found")
+    }
     submitted.set(key, id)
     return { ...receipt, id, key }
   }

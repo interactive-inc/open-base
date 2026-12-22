@@ -29,6 +29,7 @@ export class ReadSystemBatchJobsAdapter {
     ) {
       return new Error("invalid System batch job page")
     }
+
     try {
       const results2 = await Promise.all([
         toD1Statement(
@@ -50,8 +51,10 @@ export class ReadSystemBatchJobsAdapter {
           sql`SELECT count(*) AS total FROM system_batch_jobs`,
         ).first<number>("total"),
       ])
+
       const rows = results2[0]
       const total = results2[1]
+
       return {
         jobs: rows.results.map((row) => ({
           id: row.id,

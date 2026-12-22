@@ -29,12 +29,24 @@ export class CompanyResourceJournalAdapter {
     change: CompanyChangeValue,
     atomicPayload?: unknown,
   ): Promise<PreparedCompanyResourceJournal | Error> {
-    if (!CompanyChangeValue.isValid(change)) return new Error("Invalid company change")
+    if (!CompanyChangeValue.isValid(change)) {
+      return new Error("Invalid company change")
+    }
+
     const d1 = this.c.env.DB
-    if (d1 === undefined) return new Error("D1 statement preparation is unavailable")
+
+    if (d1 === undefined) {
+      return new Error("D1 statement preparation is unavailable")
+    }
+
     const journal = await this.build(change, atomicPayload)
-    if (journal instanceof Error) return journal
+
+    if (journal instanceof Error) {
+      return journal
+    }
+
     const prepare = (statement: CompanyResourceJournalStatement) => toD1Statement(d1, statement)
+
     return {
       fingerprint: journal.fingerprint,
       statements: journal.statements.map(prepare),
@@ -45,7 +57,11 @@ export class CompanyResourceJournalAdapter {
   private async build(change: CompanyChangeValue, atomicPayload?: unknown) {
     const database = this.c.var.database
     const organizationId = change.resources[0]?.organizationId
-    if (organizationId === undefined) return new Error("empty Company command")
+
+    if (organizationId === undefined) {
+      return new Error("empty Company command")
+    }
+
     const commandPayload = {
       expectedRevision: change.expectedRevision,
       actorAccountId: change.actorAccountId,
@@ -65,15 +81,25 @@ export class CompanyResourceJournalAdapter {
         attributes: resource.attributes,
       })),
     }
+
     const canonical = CanonicalSystemJsonValue.create(
       atomicPayload === undefined ? commandPayload : { ...commandPayload, atomicPayload },
     )
-    if (canonical instanceof Error) return canonical
+
+    if (canonical instanceof Error) {
+      return canonical
+    }
+
     const digest = await ProposalDigestValue.create(canonical)
-    if (digest instanceof Error) return digest
+
+    if (digest instanceof Error) {
+      return digest
+    }
+
     const commandFingerprint = digest.toString()
     const organizationRevision = change.expectedRevision + 1
     const statements: CompanyResourceJournalStatement[] = []
+
     if (change.expectedRevision === 0) {
       statements.push(
         database.insert(companyOrganizations).select(sql`
@@ -82,6 +108,7 @@ export class CompanyResourceJournalAdapter {
         `),
       )
     }
+
     statements.push(
       database.insert(companyCommandReceipts).values({
         organizationId,
@@ -94,32 +121,50 @@ export class CompanyResourceJournalAdapter {
     )
 
     const groups = new Map<string, ResourceRevisionValue[]>()
+
     for (const resource of change.resources) {
       const key = `${resource.type}:${resource.id}`
       const versions = groups.get(key) ?? []
+
       versions.push(resource)
       groups.set(key, versions)
     }
+
     const ordering = new CompareCompanyResourcePersistenceService()
+
     const ordered = [...groups.values()]
       .toSorted((left, right) => {
         const firstLeft = left[0]
         const firstRight = right[0]
-        if (firstLeft === undefined || firstRight === undefined) return 0
+
+        if (firstLeft === undefined || firstRight === undefined) {
+          return 0
+        }
+
         return ordering.compare(firstLeft, firstRight)
       })
       .flatMap((versions) => versions.toSorted((left, right) => left.revision - right.revision))
+
     const corrections = new Map(
       change.corrections.map((correction) => [
         `${correction.type}\u0000${correction.id}\u0000${correction.revision}`,
         correction.correctsRevision,
       ]),
     )
+
     for (const resource of ordered) {
       const attributesJson = CanonicalSystemJsonValue.create(resource.attributes)
-      if (attributesJson instanceof Error) return attributesJson
+
+      if (attributesJson instanceof Error) {
+        return attributesJson
+      }
+
       const evidenceReferencesJson = CanonicalSystemJsonValue.create(change.evidenceReferences)
-      if (evidenceReferencesJson instanceof Error) return evidenceReferencesJson
+
+      if (evidenceReferencesJson instanceof Error) {
+        return evidenceReferencesJson
+      }
+
       const values = {
         organizationId: resource.organizationId,
         resourceType: resource.type,
@@ -131,6 +176,7 @@ export class CompanyResourceJournalAdapter {
         effectiveTo: resource.effectiveTo,
         attributesJson: attributesJson.toString(),
       }
+
       statements.push(
         database.insert(companyResourceRevisions).values({
           ...values,

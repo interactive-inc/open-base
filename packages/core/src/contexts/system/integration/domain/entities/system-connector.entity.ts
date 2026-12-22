@@ -44,10 +44,15 @@ export class SystemConnectorEntity {
 
   static create(input: unknown): SystemConnectorEntity | InvalidSystemIntegrationError {
     const parsed = connectorPropsSchema.safeParse(input)
-    if (!parsed.success) return new InvalidSystemIntegrationError("invalid_shape", parsed.error)
+
+    if (!parsed.success) {
+      return new InvalidSystemIntegrationError("invalid_shape", parsed.error)
+    }
+
     if (parsed.data.updatedAt.getTime() < parsed.data.createdAt.getTime()) {
       return new InvalidSystemIntegrationError("update_before_creation")
     }
+
     return new SystemConnectorEntity(parsed.data)
   }
 
@@ -65,6 +70,7 @@ export class SystemConnectorEntity {
     if (input.at.getTime() < this.#updatedAtEpochMilliseconds) {
       return new InvalidSystemIntegrationError("update_before_last_update")
     }
+
     return SystemConnectorEntity.create({
       id: this.id,
       key: this.key,

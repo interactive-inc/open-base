@@ -31,18 +31,25 @@ export const GET = companyFactory.createHandlers(
       })
       .strict(),
     (validation) => {
-      if (!validation.success) throw new CompanyQueryInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyQueryInvalidError(validation.error)
+      }
     },
   ),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
+    if (actor === undefined) {
+      throw new CompanyAuthenticationRequiredError()
+    }
     if (
       !actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
       !(actor.hasPermission("employee:attributes:read") || actor.hasPermission("employee:write"))
-    )
+    ) {
       throw new CompanyReadForbiddenError()
-    if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+    }
+    if (context.env.DB === undefined) {
+      throw new CompanyDatabaseUnavailableError()
+    }
     const query = context.req.valid("query")
     const companyPersonnelEventRepository = new CompanyPersonnelEventRepository({
       env: { ...context.env, DB: context.env.DB },
@@ -53,7 +60,9 @@ export const GET = companyFactory.createHandlers(
       limit: query.limit,
       recordedSince: Math.ceil(Date.parse(query.recorded_since) / 1000),
     })
-    if (events instanceof Error) throw new CompanyReadUnavailableError(events)
+    if (events instanceof Error) {
+      throw new CompanyReadUnavailableError(events)
+    }
     return context.json(
       {
         data: events.map((event) => {

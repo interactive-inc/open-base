@@ -17,8 +17,9 @@ beforeAll(async () => {
     port: 0,
     fetch(request) {
       paths.push(new URL(request.url).pathname)
-      if (request.headers.get("authorization") !== "Bearer cli-session")
+      if (request.headers.get("authorization") !== "Bearer cli-session") {
         return Response.json({ error: "unauthorized" }, { status: 401 })
+      }
       return Response.json({ ok: true })
     },
   })

@@ -59,7 +59,9 @@ describe("System Audit HTTP", () => {
       occurredAt,
     })
     expect(seedEvent).not.toBeInstanceOf(Error)
-    if (seedEvent instanceof Error) return
+    if (seedEvent instanceof Error) {
+      return
+    }
     expect(
       await new SystemAuditEventRepository(createContext(fixture.context.env.DB)).append(seedEvent),
     ).toBeUndefined()
@@ -70,7 +72,9 @@ describe("System Audit HTTP", () => {
       sessionTtlMilliseconds: 604_800_000,
     })
     expect(applications).not.toBeInstanceOf(Error)
-    if (applications instanceof Error) return
+    if (applications instanceof Error) {
+      return
+    }
     const readerSession = requireIssuedSystemSession(
       await applications.issue.execute({
         accountId: readerAccountId,
@@ -118,7 +122,9 @@ describe("System Audit HTTP", () => {
     expect(listed.status).toBe(200)
     const listedBody = await listed.json()
     expect("events" in listedBody).toBe(true)
-    if (!("events" in listedBody)) return
+    if (!("events" in listedBody)) {
+      return
+    }
     expect(listedBody.total).toBe(3)
     expect(listedBody.events.some((event) => event.event_id === seedEvent.eventId)).toBe(true)
 
@@ -187,7 +193,9 @@ describe("System Audit HTTP", () => {
         metadataJson: null,
         occurredAt: props.occurredAt,
       })
-      if (event instanceof Error) throw event
+      if (event instanceof Error) {
+        throw event
+      }
       expect(await repository.append(event)).toBeUndefined()
       return event.eventId
     }
@@ -203,15 +211,18 @@ describe("System Audit HTTP", () => {
       jwtSecret: "system-session-test-jwt-secret",
       sessionTtlMilliseconds: 604_800_000,
     })
-    if (applications instanceof Error) throw applications
+    if (applications instanceof Error) {
+      throw applications
+    }
     const readerSession = await applications.issue.execute({
       accountId: readerAccountId,
       tokenVersion: 0,
       now: issuedAt,
       auditContext: { authorizationJson: null, metadataJson: null },
     })
-    if (readerSession instanceof Error || readerSession.kind === "rejected")
+    if (readerSession instanceof Error || readerSession.kind === "rejected") {
       throw new Error("reader session was not issued")
+    }
 
     const app = systemFactory
       .createApp()

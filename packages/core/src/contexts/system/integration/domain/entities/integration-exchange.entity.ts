@@ -60,10 +60,15 @@ export class IntegrationExchangeEntity {
 
   static create(input: unknown): IntegrationExchangeEntity | InvalidSystemIntegrationError {
     const parsed = exchangePropsSchema.safeParse(input)
-    if (!parsed.success) return new InvalidSystemIntegrationError("invalid_shape", parsed.error)
+
+    if (!parsed.success) {
+      return new InvalidSystemIntegrationError("invalid_shape", parsed.error)
+    }
+
     if (!hasCanonicalChronology(parsed.data)) {
       return new InvalidSystemIntegrationError("update_before_creation")
     }
+
     return new IntegrationExchangeEntity(parsed.data)
   }
 
@@ -89,9 +94,11 @@ export class IntegrationExchangeEntity {
     if (!isAllowedTransition(this.status, nextStatus)) {
       return new InvalidSystemIntegrationError("invalid_transition")
     }
+
     if (at.getTime() < this.#updatedAtEpochMilliseconds) {
       return new InvalidSystemIntegrationError("update_before_last_update")
     }
+
     return IntegrationExchangeEntity.create({
       ...this.toProps(),
       status: nextStatus,
@@ -126,13 +133,21 @@ function hasCanonicalChronology(props: Props): boolean {
   const createdAt = props.createdAt.getTime()
   const updatedAt = props.updatedAt.getTime()
   const completedAt = props.completedAt?.getTime() ?? null
-  if (updatedAt < createdAt) return false
-  if ((props.status === "pending") !== (completedAt === null)) return false
+  if (updatedAt < createdAt) {
+    return false
+  }
+  if ((props.status === "pending") !== (completedAt === null)) {
+    return false
+  }
   return completedAt === null || completedAt >= createdAt
 }
 
 function isAllowedTransition(current: Props["status"], next: Props["status"]): boolean {
-  if (current === "pending") return next !== "pending"
-  if (current === "failed") return next === "pending"
+  if (current === "pending") {
+    return next !== "pending"
+  }
+  if (current === "failed") {
+    return next === "pending"
+  }
   return false
 }

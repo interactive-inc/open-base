@@ -16,7 +16,9 @@ export const GET = systemFactory.createHandlers(
   async (context) => {
     context.header("Cache-Control", "no-store")
     const authentication = context.var.bearerReadAuthentication
-    if (authentication === undefined) throw new SystemForbiddenError()
+    if (authentication === undefined) {
+      throw new SystemForbiddenError()
+    }
     const purpose = context.req.valid("query").purpose
     const verifier = new VerifyPreservedRecordContentAdapter(context)
     const disclosePreservedRecordDossierPersistenceAdapter =
@@ -34,8 +36,12 @@ export const GET = systemFactory.createHandlers(
     const dossier = await disclosePreservedRecordDossier.execute({
       recordId: context.req.valid("param").recordId,
     })
-    if (dossier instanceof PreservedRecordDisclosureDeniedError) throw new SystemForbiddenError()
-    if (dossier instanceof Error) throw new SystemPreservedRecordUnavailableError()
+    if (dossier instanceof PreservedRecordDisclosureDeniedError) {
+      throw new SystemForbiddenError()
+    }
+    if (dossier instanceof Error) {
+      throw new SystemPreservedRecordUnavailableError()
+    }
     context.header("Content-Type", "application/vnd.record-preservation-dossier+json")
     context.header("Content-Disposition", 'attachment; filename="preserved-record-dossier.json"')
     context.header("X-Content-Type-Options", "nosniff")

@@ -16,13 +16,19 @@ const firstInput = {
 }
 
 const first = PreservedRecordSourceValue.create(firstInput)
-if (first instanceof Error) throw first
+if (first instanceof Error) {
+  throw first
+}
 const second = PreservedRecordSourceValue.create({ ...firstInput, recordId: "original-2" })
-if (second instanceof Error) throw second
+if (second instanceof Error) {
+  throw second
+}
 
 test("順序が異なっても原記録と保全先の同じ集合を照合できる", () => {
   const verified = RecordPreservationCoverageValue.create([first, second], [second, first])
-  if (verified instanceof Error) throw verified
+  if (verified instanceof Error) {
+    throw verified
+  }
   expect(verified.recordCount).toBe(2)
 })
 
@@ -45,7 +51,9 @@ test("元IDが一致しても別の出所や取得後の内容変更を受け入
     { ...firstInput, sourceRecordedAt: "2026-09-12T00:00:00.000Z" },
   ]) {
     const changed = PreservedRecordSourceValue.create(input)
-    if (changed instanceof Error) throw changed
+    if (changed instanceof Error) {
+      throw changed
+    }
     expect(RecordPreservationCoverageValue.create([first], [changed])).toBeInstanceOf(Error)
   }
 })

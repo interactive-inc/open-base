@@ -86,14 +86,23 @@ export class SystemWorkAuthorizationAdapter {
     authentication: SystemReadAuthentication | undefined,
     input: Readonly<{ permission: string; stepUpToken: string | null }>,
   ): Promise<SystemWorkAuthorization | SystemWorkItemError> {
-    if (authentication === undefined) return new SystemWorkItemError("forbidden")
-    if (!/^system:work:(read|create|perform|review|manage)$/.test(input.permission))
+    if (authentication === undefined) {
       return new SystemWorkItemError("forbidden")
+    }
+
+    if (!/^system:work:(read|create|perform|review|manage)$/.test(input.permission)) {
+      return new SystemWorkItemError("forbidden")
+    }
+
     const hash =
       input.stepUpToken === null
         ? null
         : await new OpenPrincipalSecrets().hashRawSecret(input.stepUpToken)
-    if (hash instanceof Error) return new SystemWorkItemError("forbidden", hash)
+
+    if (hash instanceof Error) {
+      return new SystemWorkItemError("forbidden", hash)
+    }
+
     const parameters = (now: Date): AuthorizationParameters => ({
       accountId: authentication.accountId,
       tokenVersion: authentication.tokenVersion,
@@ -106,8 +115,10 @@ export class SystemWorkAuthorizationAdapter {
       identityBindingId: authentication.identityBindingId,
       sessionFamilyId: authentication.sessionFamilyId,
     })
+
     const validTime = () => {
       const now = this.c.var.now().getTime()
+
       return (
         Number.isSafeInteger(now) &&
         now >= authentication.issuedAtMs &&
@@ -115,32 +126,47 @@ export class SystemWorkAuthorizationAdapter {
         this.c.var.wallTime() < authentication.expiresAtMs
       )
     }
-    if (!validTime()) return new SystemWorkItemError("forbidden")
+
+    if (!validTime()) {
+      return new SystemWorkItemError("forbidden")
+    }
+
     try {
       const snapshot = await toD1Statement(
         this.c.env.DB,
         authorized(parameters(this.c.var.now())),
       ).first<Snapshot>()
-      if (snapshot === null) return new SystemWorkItemError("forbidden")
+
+      if (snapshot === null) {
+        return new SystemWorkItemError("forbidden")
+      }
+
       const actor = systemWorkActorRules.schema.safeParse({
         accountId: authentication.accountId,
         principalId: snapshot.principal_id,
         kind: snapshot.kind,
       })
+
       const parsedAuthentication = systemWorkActorRules.systemWorkAuthenticationSchema.safeParse({
         tokenVersion: authentication.tokenVersion,
         credentialId: authentication.machineCredentialId ?? null,
         stepUpGrantId: snapshot.step_up_id,
       })
-      if (!actor.success || !parsedAuthentication.success)
+
+      if (!actor.success || !parsedAuthentication.success) {
         return new SystemWorkItemError("unavailable")
+      }
+
       return Object.freeze({
         actor: actor.data,
         authentication: parsedAuthentication.data,
         isAdmin: snapshot.is_admin === 1,
         permission: input.permission,
         assertions: () => {
-          if (!validTime()) return new SystemWorkItemError("forbidden")
+          if (!validTime()) {
+            return new SystemWorkItemError("forbidden")
+          }
+
           return [
             toD1Statement(
               this.c.env.DB,
@@ -160,6 +186,7 @@ export class SystemWorkAuthorizationAdapter {
   async recipient(accountId: string): Promise<SystemWorkActor | SystemWorkItemError> {
     try {
       const now = this.c.var.now().getTime()
+
       const row = await toD1Statement(
         this.c.env.DB,
         sql`SELECT account.id AS accountId, principal.id AS principalId, principal.kind
@@ -167,7 +194,9 @@ export class SystemWorkAuthorizationAdapter {
         WHERE account.id=${accountId} AND account.status='active' AND account.closed_at IS NULL
           AND principal.kind IN ('human','agent') AND account.created_at<=${now} AND principal.created_at<=${now}`,
       ).first()
+
       const actor = systemWorkActorRules.schema.safeParse(row)
+
       return actor.success ? actor.data : new SystemWorkItemError("invalid")
     } catch (cause) {
       return new SystemWorkItemError("unavailable", cause)

@@ -240,12 +240,16 @@ describe("resolveOrganizationalAuthority", () => {
         { ...reportingRelation("relation", subjectId, executiveId), organizationUnitId: financeId },
       ],
     })
-    if (combined instanceof Error) throw combined
+    if (combined instanceof Error) {
+      throw combined
+    }
     const resolved = new ResolveOrganizationalAuthorityService().resolve({
       ...projection,
       managementRelations: combined,
     })
-    if (resolved instanceof Error) throw resolved
+    if (resolved instanceof Error) {
+      throw resolved
+    }
     expect(resolved.candidates.map((candidate) => candidate.employeeId)).toEqual([
       managerId,
       executiveId,
@@ -255,7 +259,9 @@ describe("resolveOrganizationalAuthority", () => {
       states: projection.states,
       reportingRelations: [reportingRelation("cycle", executiveId, subjectId)],
     })
-    if (cyclic instanceof Error) throw cyclic
+    if (cyclic instanceof Error) {
+      throw cyclic
+    }
     expectError(
       { ...projection, managementRelations: cyclic },
       "organizational_authority_manager_cycle",

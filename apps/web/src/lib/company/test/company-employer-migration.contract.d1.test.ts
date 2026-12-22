@@ -34,12 +34,13 @@ test.each([false, true])(
     })
     await prepareHistoricalCompanyResourceRevisionFixture(database)
     const f = await createCompanyEmployerTestContext(database)
-    if (invalid)
+    if (invalid) {
       expect(
         Number(
           (await f.write([f.employment], await f.companyRevision(), "employer:unresolved")).status,
         ),
       ).toBe(201)
+    }
     const before = await database
       .prepare(
         "SELECT * FROM company_resource_revisions ORDER BY organization_id, resource_type, resource_id, revision",
@@ -99,16 +100,22 @@ test("Applicationを迂回した法人短縮もDBの最終確定で拒否し、�
       },
     ],
   })
-  if (change instanceof Error) throw change
+  if (change instanceof Error) {
+    throw change
+  }
   const prepared = await new CompanyResourceJournalAdapter(createContext(f.database)).prepare(
     change,
   )
-  if (prepared instanceof Error) throw prepared
+  if (prepared instanceof Error) {
+    throw prepared
+  }
   const applied = await f.database
     .batch([...prepared.statements, prepared.commit])
     .catch((cause: unknown) => cause)
   expect(applied).toBeInstanceOf(Error)
-  if (!(applied instanceof Error)) throw new Error("Uncovered employment was committed")
+  if (!(applied instanceof Error)) {
+    throw new Error("Uncovered employment was committed")
+  }
   expect(applied.message).toContain("company_employment_employer_reference_invalid")
   expect(await f.persisted()).toEqual(before)
   expect((await f.readEmployer("2030-08-01"))[0]?.attributes.employerLegalEntityId).toBe(

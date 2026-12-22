@@ -18,11 +18,13 @@ export class HealthRecordReseal {
   private readonly operation: ResealHealthRecords
   constructor(c: Context, sealer: HealthRecordSealer) {
     this.records = new HealthRecordResealAdapter(c)
+
     this.operation = new ResealHealthRecords(c, {
       sealer,
       healthRecordResealAdapter: this.records,
       eventsRepository: new HealthAccessEventRepository(c),
     })
+
     Object.freeze(this)
   }
 

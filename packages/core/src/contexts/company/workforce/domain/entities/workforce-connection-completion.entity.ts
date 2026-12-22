@@ -34,12 +34,15 @@ export class WorkforceConnectionCompletionEntity {
 
   static create(value: Props): WorkforceConnectionCompletionEntity | CompanyValidationError {
     const parsed = schema.safeParse(value)
-    if (!parsed.success || parsed.data.reason.includes("\0"))
+
+    if (!parsed.success || parsed.data.reason.includes("\0")) {
       return new CompanyValidationError(
         "接続完了の記録が不正です",
         "invalid_workforce_connection_completion",
         { cause: parsed.success ? undefined : parsed.error },
       )
+    }
+
     return new WorkforceConnectionCompletionEntity(parsed.data)
   }
 }

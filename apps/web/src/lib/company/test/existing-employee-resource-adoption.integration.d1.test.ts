@@ -119,7 +119,9 @@ test.each(["past-name", "missing-revision"])(
       const former = resources[0]!
       resources[0] = { ...former, attributes: { officialName: "Unconfirmed history" } }
     }
-    if (difference === "missing-revision") resources.splice(0, 1)
+    if (difference === "missing-revision") {
+      resources.splice(0, 1)
+    }
     const before = await context.publicHistory()
     expect(
       (await context.post({ ...original, resources, reuseExistingHistory: true })).status,

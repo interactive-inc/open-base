@@ -58,18 +58,37 @@ export class IncidentJudgmentEntity {
     context: IncidentJudgmentContext,
   ): IncidentJudgmentEntity | ApplicationError {
     const next = new IncidentJudgmentChange(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("incident_judgment_revision_conflict")
-    if (!context.decidedByHuman) return new ForbiddenError("incident_human_decision_required")
-    if (context.status === "closed") return new ConflictError("incident_closed")
-    if (next.incident_revision !== context.incidentRevision)
+    }
+
+    if (!context.decidedByHuman) {
+      return new ForbiddenError("incident_human_decision_required")
+    }
+
+    if (context.status === "closed") {
+      return new ConflictError("incident_closed")
+    }
+
+    if (next.incident_revision !== context.incidentRevision) {
       return new ConflictError("incident_revision_stale")
+    }
+
     const judgedAt = Date.parse(next.judged_at)
-    if (judgedAt > context.now.getTime()) return new ConflictError("incident_judged_in_future")
-    if (judgedAt < Date.parse(context.discoveredAt))
+
+    if (judgedAt > context.now.getTime()) {
+      return new ConflictError("incident_judged_in_future")
+    }
+
+    if (judgedAt < Date.parse(context.discoveredAt)) {
       return new ConflictError("incident_judged_before_discovery")
-    if (previous && next.reason === null)
+    }
+
+    if (previous && next.reason === null) {
       return new ConflictError("incident_judgment_reason_required")
+    }
+
     return new IncidentJudgmentEntity({
       incidentId: next.incident_id,
       baseRevision: next.expected_revision,

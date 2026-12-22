@@ -17,7 +17,9 @@ export const GET = factory.createHandlers(verifyBearer, async (c) => {
   }
 
   const body = await readDashboard(c, c.env.NOW ?? new Date().toISOString())
-  if (body instanceof Error) throw new InternalError("failed to read dashboard")
+  if (body instanceof Error) {
+    throw new InternalError("failed to read dashboard")
+  }
 
   return c.json(body, 200)
 })

@@ -14,7 +14,9 @@ export async function resolveSystemServiceBindingWhoami(
   input: Readonly<{ accessToken: unknown; now: Date }>,
 ): Promise<SystemServiceBindingWhoamiResult> {
   const resolution = await resolveSystemServiceBindingAccount(context, input)
-  if (resolution.kind !== "accepted") return { ok: false, reason: resolution.kind }
+  if (resolution.kind !== "accepted") {
+    return { ok: false, reason: resolution.kind }
+  }
 
   return { ok: true, account: { accountId: resolution.accountId } }
 }

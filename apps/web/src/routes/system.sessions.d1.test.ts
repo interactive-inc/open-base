@@ -36,7 +36,9 @@ function createApp() {
     .delete("/system/sessions", ...DELETE)
 
   app.onError((error, context) => {
-    if (!(error instanceof SystemHTTPException)) throw error
+    if (!(error instanceof SystemHTTPException)) {
+      throw error
+    }
     return context.json({ error: error.detail, code: error.code, ...error.metadata }, error.status)
   })
 
@@ -108,7 +110,9 @@ describe("System Session HTTP", () => {
     const issuedBody = await issued.json()
     expect("access_token" in issuedBody).toBe(true)
     expect("refresh_token" in issuedBody).toBe(true)
-    if (!("access_token" in issuedBody) || !("refresh_token" in issuedBody)) return
+    if (!("access_token" in issuedBody) || !("refresh_token" in issuedBody)) {
+      return
+    }
     expect(issuedBody).toMatchObject({ account_id: accountId })
 
     const rotated = await rotationClient.system.sessions.$patch({
@@ -118,7 +122,9 @@ describe("System Session HTTP", () => {
     const rotatedBody = await rotated.json()
     expect("access_token" in rotatedBody).toBe(true)
     expect("refresh_token" in rotatedBody).toBe(true)
-    if (!("access_token" in rotatedBody) || !("refresh_token" in rotatedBody)) return
+    if (!("access_token" in rotatedBody) || !("refresh_token" in rotatedBody)) {
+      return
+    }
     expect(rotatedBody.access_token).not.toBe(issuedBody.access_token)
     expect(rotatedBody.refresh_token).not.toBe(issuedBody.refresh_token)
 
@@ -310,9 +316,13 @@ describe("System Session HTTP の二段階認証", () => {
       issuer: "Example",
       accountName: totpSubject,
     })
-    if (enrollment instanceof Error || "kind" in enrollment) throw new Error("enrollment failed")
+    if (enrollment instanceof Error || "kind" in enrollment) {
+      throw new Error("enrollment failed")
+    }
     const enableCode = await generateSystemTotpCode(enrollment.secret, systemTotpStepAt(issuedAt))
-    if (enableCode instanceof Error) throw enableCode
+    if (enableCode instanceof Error) {
+      throw enableCode
+    }
     const enabled = await new EnableSystemTotp(totpContext, {
       systemTotpCredentialRepository: credentials,
       rateLimit: new LoginRateLimitAdapter(totpContext),
@@ -322,7 +332,9 @@ describe("System Session HTTP の二段階認証", () => {
       code: enableCode,
       keyMaterial: pepper,
     })
-    if (enabled instanceof Error || "kind" in enabled) throw new Error("activation failed")
+    if (enabled instanceof Error || "kind" in enabled) {
+      throw new Error("activation failed")
+    }
 
     const loginAt = new Date(issuedAt.getTime() + 30_000)
     const app = createApp()
@@ -351,7 +363,9 @@ describe("System Session HTTP の二段階認証", () => {
     expect(await wrongCode.json()).toMatchObject({ code: "invalid_credentials" })
 
     const code = await generateSystemTotpCode(enrollment.secret, systemTotpStepAt(loginAt))
-    if (code instanceof Error) throw code
+    if (code instanceof Error) {
+      throw code
+    }
     const issued = await request({ subject: totpSubject, password, totp_code: code })
     expect(issued.status).toBe(201)
     expect(await issued.json()).toMatchObject({ account_id: totpAccountId })
@@ -372,7 +386,9 @@ for (const mode of ["logout", "known-reuse"] as const) {
       jwtSecret,
       sessionTtlMilliseconds: 604800000,
     })
-    if (applications instanceof Error) throw applications
+    if (applications instanceof Error) {
+      throw applications
+    }
     const issued = requireIssuedSystemSession(
       await applications.issue.execute({
         accountId: zAccountId.parse(accountId),
@@ -401,8 +417,9 @@ for (const mode of ["logout", "known-reuse"] as const) {
     })
     expect(rotated.status).toBe(200)
     const rotatedBody = await rotated.json()
-    if (!("refresh_token" in rotatedBody))
+    if (!("refresh_token" in rotatedBody)) {
       throw new Error("rotation did not return a refresh token")
+    }
     if (mode === "logout") {
       expect(
         (

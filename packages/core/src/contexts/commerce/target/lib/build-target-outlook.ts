@@ -47,21 +47,30 @@ export async function buildTargetOutlook<Effect extends object>(
   access: "view" | "manage",
 ) {
   const target = await sources.targetRepository.latest(targetId)
-  if (!target || !new TargetVisibilityService().canViewTarget(target.record, sources.employeeId))
+  if (!target || !new TargetVisibilityService().canViewTarget(target.record, sources.employeeId)) {
     return new NotFoundError("target_unavailable")
-  if (target.record.status !== "active") return new ConflictError("target_cancelled")
+  }
+  if (target.record.status !== "active") {
+    return new ConflictError("target_cancelled")
+  }
   if (
     access === "manage" &&
     !new TargetVisibilityService().canManageTarget(target.record, sources.employeeId)
-  )
+  ) {
     return new ConflictError("target_manager_required")
-  if (target.record.scope.kind !== "company")
+  }
+  if (target.record.scope.kind !== "company") {
     return new ConflictError("target_outlook_unattributed")
+  }
   const period = { starts_on: target.record.starts_on, ends_on: target.record.ends_on }
   const probability = await sources.targetProbabilityRepository.forPeriod(period)
-  if (!probability) return new ConflictError("target_probability_unavailable")
+  if (!probability) {
+    return new ConflictError("target_probability_unavailable")
+  }
   const sales = await sources.readSales(period)
-  if (sales.truncated) return new ConflictError("target_outlook_too_large")
+  if (sales.truncated) {
+    return new ConflictError("target_outlook_too_large")
+  }
   const outlook = new CalculateTargetOutlookService().calculateTargetOutlook({
     target,
     probability,
@@ -71,6 +80,8 @@ export async function buildTargetOutlook<Effect extends object>(
     orderedOpportunityIds: sales.orderedOpportunityIds,
     orders: sales.orders,
   })
-  if (outlook instanceof ApplicationError) return outlook
+  if (outlook instanceof ApplicationError) {
+    return outlook
+  }
   return { target, probability, outlook, guards: sales.guards }
 }

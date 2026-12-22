@@ -26,6 +26,7 @@ export class OpportunityChangeValue {
 
   constructor(props: Props) {
     const value = OpportunityChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.name = value.name

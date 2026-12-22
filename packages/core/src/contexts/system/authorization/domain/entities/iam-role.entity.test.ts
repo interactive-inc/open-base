@@ -21,7 +21,9 @@ function roleProps(overrides: Readonly<Record<string, unknown>> = {}) {
 function requireRole(input: unknown): IamRoleEntity {
   const role = IamRoleEntity.create(input)
   expect(role).toBeInstanceOf(IamRoleEntity)
-  if (role instanceof Error) throw role
+  if (role instanceof Error) {
+    throw role
+  }
   return role
 }
 
@@ -63,7 +65,9 @@ describe("IamRoleEntity", () => {
     const role = requireRole(roleProps({ permissionKeys: ["iam:read"] }))
     const updated = role.replacePermissions(["iam:read", "iam:write"], UPDATED_AT)
     expect(updated).toBeInstanceOf(IamRoleEntity)
-    if (updated instanceof Error) throw updated
+    if (updated instanceof Error) {
+      throw updated
+    }
 
     expect(updated.permissionKeys).toEqual(["iam:read", "iam:write"])
     expect(updated.updatedAt).toEqual(UPDATED_AT)

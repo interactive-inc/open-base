@@ -38,12 +38,14 @@ export class MeetingRepository {
     const body = query.body
     const status = query.status
     const page = omitKeys(query, ["body", "status"])
+
     const filters: SQL[] = [
       ...(body === undefined ? [] : [sql`json_extract(current.snapshot_json, '$.body') = ${body}`]),
       ...(status === undefined
         ? []
         : [sql`json_extract(current.snapshot_json, '$.status') = ${status}`]),
     ]
+
     return this.c.var.revisions.read<StoredMeetingCommand>(
       {
         ...storage,
@@ -83,7 +85,9 @@ export class MeetingRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = result?.results[0]
+
     return row ? { revision: row.revision, snapshot: parse(row) } : null
   }
 
@@ -93,8 +97,10 @@ export class MeetingRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? { revision: current.revision, snapshot: parse(current) } : null,
@@ -119,6 +125,7 @@ export class MeetingRepository {
       status: meeting.status,
       reason: meeting.reason,
     }
+
     return this.c.var.revisions.save(storage, {
       command,
       key,

@@ -26,14 +26,32 @@ export class ResponsibilityResourceConnectionValue {
 
   static create(props: CreateProps): ResponsibilityResourceConnectionValue | Error {
     const timeline = CompanyResponsibilityResourceTimelineValue.create(props.history, props.source)
-    if (timeline instanceof Error) return timeline
-    if (!this.matchesSource(props)) return this.invalid()
+
+    if (timeline instanceof Error) {
+      return timeline
+    }
+
+    if (!this.matchesSource(props)) {
+      return this.invalid()
+    }
+
     const publicSpans = this.normalize(timeline.segments)
     const legacySpans = this.normalize(props.periods.filter((period) => !period.isVoid))
-    if (publicSpans === null || legacySpans === null) return this.invalid()
-    if (JSON.stringify(publicSpans) !== JSON.stringify(legacySpans)) return this.invalid()
+
+    if (publicSpans === null || legacySpans === null) {
+      return this.invalid()
+    }
+
+    if (JSON.stringify(publicSpans) !== JSON.stringify(legacySpans)) {
+      return this.invalid()
+    }
+
     const head = props.history.toSorted((left, right) => right.revision - left.revision)[0]
-    if (head === undefined) return this.invalid()
+
+    if (head === undefined) {
+      return this.invalid()
+    }
+
     return new ResponsibilityResourceConnectionValue({ head })
   }
 
@@ -55,19 +73,27 @@ export class ResponsibilityResourceConnectionValue {
 
   private static normalize(spans: ReadonlyArray<Span>): ReadonlyArray<Span> | null {
     const normalized: Span[] = []
+
     for (const span of spans.toSorted((left, right) =>
       left.startsOn.localeCompare(right.startsOn),
     )) {
       const previous = normalized.at(-1)
+
       if (previous !== undefined) {
-        if (previous.endsOn === null || previous.endsOn > span.startsOn) return null
+        if (previous.endsOn === null || previous.endsOn > span.startsOn) {
+          return null
+        }
+
         if (previous.endsOn === span.startsOn) {
           normalized[normalized.length - 1] = { startsOn: previous.startsOn, endsOn: span.endsOn }
+
           continue
         }
       }
+
       normalized.push({ startsOn: span.startsOn, endsOn: span.endsOn })
     }
+
     return normalized
   }
 

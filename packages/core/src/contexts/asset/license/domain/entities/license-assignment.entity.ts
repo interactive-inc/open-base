@@ -80,14 +80,27 @@ export class LicenseAssignmentEntity {
     context: LicenseAssignmentContext,
   ): LicenseAssignmentEntity | ApplicationError {
     const next = new LicenseAssignmentChangeValue(input)
-    if (next.expected_revision !== 0)
+
+    if (next.expected_revision !== 0) {
       return new ConflictError("license_assignment_revision_conflict")
-    if (next.revoked_on !== null || next.assigned_on > context.today)
+    }
+
+    if (next.revoked_on !== null || next.assigned_on > context.today) {
       return new ConflictError("invalid_license_assignment")
-    if (usage.license?.status !== "active" || usage.license.id !== next.license_id)
+    }
+
+    if (usage.license?.status !== "active" || usage.license.id !== next.license_id) {
       return new ConflictError("license_unavailable")
-    if (usage.held) return new ConflictError("license_already_assigned")
-    if (usage.assigned >= usage.license.seats) return new ConflictError("license_seats_exhausted")
+    }
+
+    if (usage.held) {
+      return new ConflictError("license_already_assigned")
+    }
+
+    if (usage.assigned >= usage.license.seats) {
+      return new ConflictError("license_seats_exhausted")
+    }
+
     const fields: Readonly<LicenseAssignmentSnapshot> = Object.freeze({
       id: next.id,
       expected_revision: next.expected_revision,
@@ -99,6 +112,7 @@ export class LicenseAssignmentEntity {
       assigned_by: context.employeeId,
       revoked_by: null,
     })
+
     return new LicenseAssignmentEntity({
       id: fields.id,
       expectedRevision: fields.expected_revision,
@@ -118,8 +132,11 @@ export class LicenseAssignmentEntity {
     context: LicenseAssignmentContext,
   ): LicenseAssignmentEntity | ApplicationError {
     const next = new LicenseAssignmentChangeValue(input)
-    if (!previous || previous.expected_revision + 1 !== next.expected_revision)
+
+    if (!previous || previous.expected_revision + 1 !== next.expected_revision) {
       return new ConflictError("license_assignment_revision_conflict")
+    }
+
     if (
       previous.revoked_on !== null ||
       previous.id !== next.id ||
@@ -128,8 +145,10 @@ export class LicenseAssignmentEntity {
       previous.assigned_on !== next.assigned_on ||
       next.revoked_on === null ||
       next.revoked_on > context.today
-    )
+    ) {
       return new ConflictError("invalid_license_assignment")
+    }
+
     const fields: Readonly<LicenseAssignmentSnapshot> = Object.freeze({
       id: next.id,
       expected_revision: next.expected_revision,
@@ -141,6 +160,7 @@ export class LicenseAssignmentEntity {
       assigned_by: previous.assigned_by,
       revoked_by: context.employeeId,
     })
+
     return new LicenseAssignmentEntity({
       id: fields.id,
       expectedRevision: fields.expected_revision,

@@ -79,7 +79,9 @@ function fake(state: {
     authorize: async (number, author, submittedAt) => {
       calls.push(`authorize:${number}:${author}:${submittedAt}`)
       const payload = state.latest && FixedAssetEntity.approvalPayloadOf(state.latest)
-      if (!payload) throw new Error("no payload")
+      if (!payload) {
+        throw new Error("no payload")
+      }
       return { approval: approvalFor(payload, { number }), guard: approvalGuard }
     },
     organizationUnit: async (id) => {

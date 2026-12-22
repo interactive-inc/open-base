@@ -91,9 +91,13 @@ async function setup() {
     recordedAt: Date.parse("2026-06-01T00:00:00Z"),
     resources: [person("person:outside"), person("person:auditor")],
   })
-  if (change instanceof Error) throw change
+  if (change instanceof Error) {
+    throw change
+  }
   const seeded = await new RevisionFixture({ database }).write(change)
-  if (seeded.kind !== "applied") throw new Error(`seed failed: ${seeded.kind}`)
+  if (seeded.kind !== "applied") {
+    throw new Error(`seed failed: ${seeded.kind}`)
+  }
   const appFor = (actor: CompanyActorValue) =>
     new Hono<CompanyHttpEnvironment>()
       .use("*", async (context, next) => {
@@ -102,7 +106,9 @@ async function setup() {
         await next()
       })
       .onError((error, context) => {
-        if (!(error instanceof CompanyHTTPException)) throw error
+        if (!(error instanceof CompanyHTTPException)) {
+          throw error
+        }
         return context.json({ code: error.code }, error.status)
       })
       .get("/company/officers", ...GET)
@@ -321,7 +327,9 @@ describe("/company/officers", () => {
       kinds: ["director", "auditor", "accounting-auditor"],
       effectiveOn: CalendarDateValue.restore("2026-07-01"),
     })
-    if (officers instanceof Error) throw officers
+    if (officers instanceof Error) {
+      throw officers
+    }
     expect(
       [...officers.values()].map((item) => [item.kind, item.holder_type, item.outside]),
     ).toEqual(
@@ -353,7 +361,9 @@ describe("/company/officers through the API root", () => {
         "SELECT resource_id, json_extract(attributes_json, '$.personId') AS person_id FROM company_resource_heads WHERE resource_type = 'employee' AND state = 'active' ORDER BY resource_id LIMIT 1",
       )
       .first<{ resource_id: string; person_id: string }>()
-    if (employee === null) throw new Error("employee fixture is missing")
+    if (employee === null) {
+      throw new Error("employee fixture is missing")
+    }
     const revision = await api.db
       .prepare("SELECT revision FROM company_organizations WHERE id = ?")
       .bind(organizationId)

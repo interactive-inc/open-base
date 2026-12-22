@@ -12,7 +12,9 @@ export async function readJsonObjectFile(path: string): Promise<Record<string, u
       let size = 0
       while (size < buffer.length) {
         const { bytesRead } = await handle.read(buffer, size, buffer.length - size)
-        if (!bytesRead) break
+        if (!bytesRead) {
+          break
+        }
         size += bytesRead
       }
       bytes = buffer.subarray(0, size)

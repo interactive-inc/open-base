@@ -41,30 +41,41 @@ export class UpdateOrganizationProfile {
     if (
       !this.deps.actor.canAccessOrganization(props.version.organizationId) ||
       !this.deps.actor.hasCapability("company:write")
-    )
+    ) {
       return new CompanyForbiddenError()
-    if (!Number.isSafeInteger(this.deps.now.getTime()))
+    }
+
+    if (!Number.isSafeInteger(this.deps.now.getTime())) {
       return new CompanyUnavailableError(
         "会社営業日を解決できません",
         "organization_profile_unavailable",
       )
+    }
+
     const observedOn = new ResolveCompanyBusinessDateService().resolve({
       now: this.deps.now.toISOString(),
       timeZone: this.deps.timeZone,
     })
-    if (observedOn instanceof Error)
+
+    if (observedOn instanceof Error) {
       return new CompanyUnavailableError(
         "会社営業日を解決できません",
         "organization_profile_unavailable",
         { cause: observedOn },
       )
+    }
+
     const command = OrganizationProfileChangeEntity.create({
       ...props,
       actorAccountId: this.deps.actor.accountId,
       observedOn,
       recordedAt: this.deps.now.getTime(),
     })
-    if (command instanceof Error) return command
+
+    if (command instanceof Error) {
+      return command
+    }
+
     return this.deps.organizationProfileChangeRepository.change(command)
   }
 }

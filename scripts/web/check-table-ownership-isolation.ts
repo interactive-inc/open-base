@@ -42,9 +42,15 @@ function isTestFile(file: string): boolean {
  * 同じcontextは常に許可し、業務から別の業務、基盤から業務、systemからcompanyを拒否する。
  */
 export function canOwnerReference(source: string, target: string): boolean {
-  if (source === target) return true
-  if (source === "auth" || source === "lib" || target === "auth") return false
-  if (target.startsWith("system/") || target === "system") return true
+  if (source === target) {
+    return true
+  }
+  if (source === "auth" || source === "lib" || target === "auth") {
+    return false
+  }
+  if (target.startsWith("system/") || target === "system") {
+    return true
+  }
   return isCompany(target) && source !== "system" && !source.startsWith("system/")
 }
 
@@ -85,17 +91,23 @@ export function inspectSoftReferences(
   columns: ReadonlyArray<string>,
   owners: ReadonlyMap<string, string>,
 ): TableOwnershipViolation[] {
-  if (isFoundation(owner)) return []
+  if (isFoundation(owner)) {
+    return []
+  }
   const violations: TableOwnershipViolation[] = []
   for (const column of columns) {
     const stem = SOFT_REFERENCE_COLUMN_PATTERN.exec(column)?.[1]
-    if (stem === undefined) continue
+    if (stem === undefined) {
+      continue
+    }
     const names = referencedTableNames(stem)
     const referenced = [...owners].find(
       ([candidate, target]) =>
         target !== owner && !isFoundation(target) && names.includes(candidate),
     )
-    if (referenced === undefined) continue
+    if (referenced === undefined) {
+      continue
+    }
     violations.push({
       file: MIGRATIONS_FILE,
       reason: `${owner} の ${table}.${column} が ${referenced[1]} の ${referenced[0]} を列名で参照しています`,
@@ -109,8 +121,12 @@ const API_COMPOSITION = "api-composition"
 /** 業務はCompanyの保存先を公開operation経由で使う。外部キーによる参照整合性は許可する。 */
 export function canSourceQueryOwner(_file: string, source: string, target: string): boolean {
   // API compositionは複数contextのread modelを束ねるため、業務とSystemのtableは読める。
-  if (source !== API_COMPOSITION && !canOwnerReference(source, target)) return false
-  if (!isCompany(target) || isCompany(source)) return true
+  if (source !== API_COMPOSITION && !canOwnerReference(source, target)) {
+    return false
+  }
+  if (!isCompany(target) || isCompany(source)) {
+    return true
+  }
   return false
 }
 
@@ -134,19 +150,26 @@ export function inspectTableReferences(
     ) {
       for (const match of node.text.matchAll(TABLE_WRITE_PATTERN)) {
         const table = match[1]?.toLowerCase()
-        if (!table) continue
+        if (!table) {
+          continue
+        }
         const owner = owners.get(table)
-        if (owner && owner !== sourceContext)
+        if (owner && owner !== sourceContext) {
           violations.set(table, {
             file,
             reason: sourceContext + " から " + owner + " の " + table + " への直接書き込み",
           })
+        }
       }
       for (const match of node.text.matchAll(TABLE_REFERENCE_PATTERN)) {
         const table = match[1]?.toLowerCase()
-        if (table === undefined) continue
+        if (table === undefined) {
+          continue
+        }
         const owner = owners.get(table)
-        if (owner === undefined || canSourceQueryOwner(file, sourceContext, owner)) continue
+        if (owner === undefined || canSourceQueryOwner(file, sourceContext, owner)) {
+          continue
+        }
         violations.set(table, {
           file,
           reason: `${sourceContext} が ${owner} の table を SQL で直接参照しています: ${table}`,
@@ -164,7 +187,9 @@ function listProductionSources() {
   const sources: { context: string; path: string }[] = []
   for (const root of [coreRoot, webRoot]) {
     for (const file of globSync("**/*.ts", { cwd: root })) {
-      if (isTestFile(file)) continue
+      if (isTestFile(file)) {
+        continue
+      }
       const [category, name] = file.split("/")
       const context =
         root === coreRoot
@@ -184,7 +209,9 @@ function listProductionSources() {
               : category === "api"
                 ? API_COMPOSITION
                 : null
-      if (context) sources.push({ context, path: resolve(root, file) })
+      if (context) {
+        sources.push({ context, path: resolve(root, file) })
+      }
     }
   }
   return sources
@@ -200,18 +227,20 @@ function collectTableOwnershipViolations(): TableOwnershipViolation[] {
   const migrationFiles = readdirSync(MIGRATIONS_ROOT)
     .filter((file) => file.endsWith(".sql"))
     .sort()
-  for (const file of migrationFiles)
+  for (const file of migrationFiles) {
     executeSql(database, readFileSync(resolve(MIGRATIONS_ROOT, file), "utf8"), `migration ${file}`)
+  }
   const violations: TableOwnershipViolation[] = []
   const sources = listProductionSources()
   const declaredOwners = new Map<string, string>()
   function register(table: string, owner: string, file: string) {
     const existing = declaredOwners.get(table)
-    if (existing && existing !== owner)
+    if (existing && existing !== owner) {
       violations.push({
         file,
         reason: "テーブルの二重所有 " + table + " " + existing + " " + owner,
       })
+    }
     declaredOwners.set(table, owner)
   }
   for (const file of globSync("database/schema/*/*/*.sql", { cwd: coreRoot })) {
@@ -224,7 +253,9 @@ function collectTableOwnershipViolations(): TableOwnershipViolation[] {
   for (const source of sources) {
     for (const match of readFileSync(source.path, "utf8").matchAll(TABLE_DECLARATION_PATTERN)) {
       const table = match[1]
-      if (table !== undefined) register(table, source.context, source.path)
+      if (table !== undefined) {
+        register(table, source.context, source.path)
+      }
     }
   }
 
@@ -239,7 +270,9 @@ function collectTableOwnershipViolations(): TableOwnershipViolation[] {
   for (const table of tables) {
     if (AUTH_TABLES.has(table)) {
       for (const foreignTable of foreignTables(database, table)) {
-        if (AUTH_TABLES.has(foreignTable)) continue
+        if (AUTH_TABLES.has(foreignTable)) {
+          continue
+        }
         violations.push({
           file: MIGRATIONS_FILE,
           reason: `Better Authのtableがcontextのtableを参照しています: ${table} -> ${foreignTable}`,
@@ -262,7 +295,9 @@ function collectTableOwnershipViolations(): TableOwnershipViolation[] {
   for (const [table, owner] of owners) {
     for (const foreignTable of foreignTables(database, table)) {
       const target = owners.get(foreignTable)
-      if (target === undefined || canOwnerReference(owner, target)) continue
+      if (target === undefined || canOwnerReference(owner, target)) {
+        continue
+      }
       violations.push({
         file: MIGRATIONS_FILE,
         reason: `${owner} の ${table} が ${target} の ${foreignTable} へ外部キーで依存しています`,
@@ -293,7 +328,9 @@ if (import.meta.main) {
   const violations = collectTableOwnershipViolations()
 
   if (violations.length > 0) {
-    for (const violation of violations) console.error(`${violation.file}: ${violation.reason}`)
+    for (const violation of violations) {
+      console.error(`${violation.file}: ${violation.reason}`)
+    }
     process.exit(1)
   }
 

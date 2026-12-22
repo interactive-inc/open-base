@@ -16,13 +16,17 @@ const departmentId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 
 test("組織の版は一つずつ足し、新しく持たせた法人番号だけを確かめ直す", () => {
   const first = OrganizationEntity.change(null, organizationOf())
-  if (first instanceof ApplicationError) throw new Error(first.code)
+  if (first instanceof ApplicationError) {
+    throw new Error(first.code)
+  }
   expect(first.claimedCorporateNumber(null)).toBe("9999999999990")
   const renamed = OrganizationEntity.change(
     toOrganizationRecord(first),
     organizationOf({ expected_revision: 1, name: "Renamed" }),
   )
-  if (renamed instanceof ApplicationError) throw new Error(renamed.code)
+  if (renamed instanceof ApplicationError) {
+    throw new Error(renamed.code)
+  }
   expect(renamed.claimedCorporateNumber(toOrganizationRecord(first))).toBeNull()
   const organizationRevisionConflict = OrganizationEntity.change(
     toOrganizationRecord(first),
@@ -43,7 +47,9 @@ test("部署の組織は最初の版から変えない", () => {
     null,
     departmentOf(departmentId, [periodOf("2027-04-01", null)]),
   )
-  if (first instanceof ApplicationError) throw new Error(first.code)
+  if (first instanceof ApplicationError) {
+    throw new Error(first.code)
+  }
   const departmentOrganizationFixed = DepartmentEntity.change(
     toDepartmentRecord(first),
     departmentOf(departmentId, [periodOf("2027-04-01", null)], {
@@ -72,7 +78,9 @@ test("メモの対象は変えず、取り下げたメモには版を足さな�
     reason: "Meeting memo",
   }
   const first = OrganizationNoteEntity.change(null, note)
-  if (first instanceof ApplicationError) throw new Error(first.code)
+  if (first instanceof ApplicationError) {
+    throw new Error(first.code)
+  }
   const organizationNoteSubjectFixed = OrganizationNoteEntity.change(
     toOrganizationNoteRecord(first),
     {
@@ -88,7 +96,9 @@ test("メモの対象は変えず、取り下げたメモには版を足さな�
     expected_revision: 1,
     status: "retracted",
   })
-  if (retracted instanceof ApplicationError) throw new Error(retracted.code)
+  if (retracted instanceof ApplicationError) {
+    throw new Error(retracted.code)
+  }
   const organizationNoteRetracted = OrganizationNoteEntity.change(
     toOrganizationNoteRecord(retracted),
     {
@@ -104,25 +114,33 @@ test("外部リンクを省いた版は前の版の外部リンクを引き継�
   const crm = { kind: "crm-account", id: "A-1" }
   const page = { kind: "doc-page", id: "p-1" }
   const first = OrganizationEntity.change(null, organizationOf({ links: [crm] }))
-  if (first instanceof ApplicationError) throw new Error(first.code)
+  if (first instanceof ApplicationError) {
+    throw new Error(first.code)
+  }
   expect(first.claimedLinks(null)).toEqual([crm])
   const renamed = OrganizationEntity.change(
     toOrganizationRecord(first),
     organizationOf({ expected_revision: 1, name: "Renamed" }),
   )
-  if (renamed instanceof ApplicationError) throw new Error(renamed.code)
+  if (renamed instanceof ApplicationError) {
+    throw new Error(renamed.code)
+  }
   expect(renamed.links).toEqual([crm])
   const linked = OrganizationEntity.change(
     toOrganizationRecord(renamed),
     organizationOf({ expected_revision: 2, links: [crm, page] }),
   )
-  if (linked instanceof ApplicationError) throw new Error(linked.code)
+  if (linked instanceof ApplicationError) {
+    throw new Error(linked.code)
+  }
   expect(linked.claimedLinks(toOrganizationRecord(renamed))).toEqual([page])
   const cleared = OrganizationEntity.change(
     toOrganizationRecord(linked),
     organizationOf({ expected_revision: 3, links: [] }),
   )
-  if (cleared instanceof ApplicationError) throw new Error(cleared.code)
+  if (cleared instanceof ApplicationError) {
+    throw new Error(cleared.code)
+  }
   expect(cleared.links).toEqual([])
   expect(OrganizationEntity.isSameRequest(toOrganizationRecord(first), organizationOf())).toBe(true)
   expect(
@@ -148,7 +166,9 @@ test("登録は名称を別名から除いて作り、名称の一致では足�
   const current = organizationOf({ name: "Example", aliases: ["Ex"], links: [crm] })
   expect(OrganizationEntity.absorb(current, registration)).toBeNull()
   const absorbed = OrganizationEntity.absorb(organizationOf(), registration)
-  if (absorbed === null || absorbed instanceof ApplicationError) throw new Error("not absorbed")
+  if (absorbed === null || absorbed instanceof ApplicationError) {
+    throw new Error("not absorbed")
+  }
   expect(toOrganizationRecord(absorbed)).toMatchObject({
     name: "Example Holdings",
     aliases: ["Example", "Ex"],

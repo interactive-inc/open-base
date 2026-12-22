@@ -25,7 +25,9 @@ export default factory.createHandlers(
   ),
   async (c) => {
     const input = c.req.valid("json")
-    if (input.help) return c.text(help)
+    if (input.help) {
+      return c.text(help)
+    }
     if (
       !input["action-id"] ||
       !input.payload ||

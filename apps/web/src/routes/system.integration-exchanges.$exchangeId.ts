@@ -35,8 +35,12 @@ export const GET = systemFactory.createHandlers(
     const exchange = await systemIntegrationExchangeRepository.find(
       context.req.valid("param").exchangeId,
     )
-    if (exchange instanceof Error) throw new SystemIntegrationUnavailableError(exchange)
-    if (exchange === null) throw new SystemIntegrationNotFoundError()
+    if (exchange instanceof Error) {
+      throw new SystemIntegrationUnavailableError(exchange)
+    }
+    if (exchange === null) {
+      throw new SystemIntegrationNotFoundError()
+    }
     if (
       !authorizeSystemOperation(context.var.permissions, "integration:read", context.var.now(), {
         scopedPermissionKeys: context.var.scopedPermissions,
@@ -71,8 +75,12 @@ export const PATCH = systemFactory.createHandlers(
     const repository = new SystemIntegrationExchangeRepository(context)
     const exchangeId = context.req.valid("param").exchangeId
     const current = await repository.find(exchangeId)
-    if (current instanceof Error) throw new SystemIntegrationUnavailableError(current)
-    if (current === null) throw new SystemIntegrationNotFoundError()
+    if (current instanceof Error) {
+      throw new SystemIntegrationUnavailableError(current)
+    }
+    if (current === null) {
+      throw new SystemIntegrationNotFoundError()
+    }
     if (
       !authorizeSystemOperation(context.var.permissions, "integration:write", now, {
         scopedPermissionKeys: context.var.scopedPermissions,
@@ -85,7 +93,9 @@ export const PATCH = systemFactory.createHandlers(
       externalReference: body.external_reference,
       errorCode: body.error_code,
     })
-    if (updated instanceof Error) throw new SystemIntegrationInvalidError(updated)
+    if (updated instanceof Error) {
+      throw new SystemIntegrationInvalidError(updated)
+    }
     const before = StableSystemAuditJsonValue.create(systemIntegrationExchangeResponse(current))
     const after = StableSystemAuditJsonValue.create(systemIntegrationExchangeResponse(updated))
     if (before === null || after === null || before instanceof Error || after instanceof Error) {
@@ -106,7 +116,9 @@ export const PATCH = systemFactory.createHandlers(
       metadataJson: null,
       occurredAt: now,
     })
-    if (event instanceof Error) throw new SystemIntegrationUnavailableError(event)
+    if (event instanceof Error) {
+      throw new SystemIntegrationUnavailableError(event)
+    }
     const auditRepository = new SystemAuditEventRepository(context)
     const auditStatements = auditRepository.prepareAppend(event)
     const updateIntegrationExchange = new UpdateIntegrationExchange(context, {
@@ -121,10 +133,18 @@ export const PATCH = systemFactory.createHandlers(
       externalReference: body.external_reference,
       errorCode: body.error_code,
     })
-    if (result === null) throw new SystemIntegrationNotFoundError()
-    if (result instanceof Error) throw new SystemIntegrationInvalidError(result)
-    if (result.kind === "conflict") throw new SystemIntegrationConflictError()
-    if (result.kind === "unavailable") throw new SystemIntegrationUnavailableError(result.cause)
+    if (result === null) {
+      throw new SystemIntegrationNotFoundError()
+    }
+    if (result instanceof Error) {
+      throw new SystemIntegrationInvalidError(result)
+    }
+    if (result.kind === "conflict") {
+      throw new SystemIntegrationConflictError()
+    }
+    if (result.kind === "unavailable") {
+      throw new SystemIntegrationUnavailableError(result.cause)
+    }
     return context.json({ exchange: systemIntegrationExchangeResponse(result.exchange) }, 200)
   },
 )

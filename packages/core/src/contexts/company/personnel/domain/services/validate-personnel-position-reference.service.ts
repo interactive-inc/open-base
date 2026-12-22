@@ -10,8 +10,13 @@ export class ValidatePersonnelPositionReferenceService {
     expectedCompanyRevision?: number
   }): CompanyValidationError | null {
     const action = props.input.kind === "corrected" ? props.input.replacementAction : props.input
-    if (!("positionReference" in action) || action.positionReference === undefined) return null
+
+    if (!("positionReference" in action) || action.positionReference === undefined) {
+      return null
+    }
+
     const reference = personnelPositionReferenceSchema.safeParse(action.positionReference)
+
     if (
       !reference.success ||
       reference.data.organizationId !== COMPANY_DEFAULT_ORGANIZATION_ID ||
@@ -23,6 +28,7 @@ export class ValidatePersonnelPositionReferenceService {
         "invalid_change",
       )
     }
+
     return null
   }
 }

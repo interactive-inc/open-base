@@ -1,7 +1,9 @@
 import type { SignInMethod } from "@/api/http/auth/sign-in-method"
 
 export function humanPage(method: SignInMethod | null) {
-  if (!method) return new Response(null, { status: 503 })
+  if (!method) {
+    return new Response(null, { status: 503 })
+  }
   const nonce = crypto.randomUUID()
   return new Response(
     `<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

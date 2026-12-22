@@ -66,6 +66,7 @@ export class InvoiceChangeValue {
 
   constructor(props: Props) {
     const fields = InvoiceChangeValue.schema.parse(props)
+
     this.id = fields.id
     this.expected_revision = fields.expected_revision
     this.kind = fields.kind
@@ -199,7 +200,9 @@ export class InvoiceChangeValue {
     const ordered = invoice.lines.flatMap((line) =>
       line.order_line === null ? [] : [line.order_line],
     )
+
     const byOrder = invoice.basis?.type === "order"
+
     const kind =
       invoice.kind === "invoice"
         ? invoice.due_on !== null && invoice.issued_on <= invoice.due_on
@@ -207,6 +210,7 @@ export class InvoiceChangeValue {
           invoice.basis === null &&
           invoice.due_on === null &&
           invoice.lines.every((line) => line.tax.date_basis === "original_sale")
+
     return (
       kind &&
       (byOrder ? ordered.length > 0 : ordered.length === 0) &&

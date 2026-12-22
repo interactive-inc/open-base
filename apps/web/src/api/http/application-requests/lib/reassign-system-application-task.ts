@@ -85,7 +85,9 @@ export async function reassignSystemApplicationTask(
   const currentTask = tasks.find(
     (task) => task.key === proposal.currentTaskKey && task.round === proposal.currentTaskRound,
   )
-  if (currentTask === undefined) return new UnexpectedError("current System Task is missing")
+  if (currentTask === undefined) {
+    return new UnexpectedError("current System Task is missing")
+  }
   const requiredApprovals = input.requiredApprovals ?? currentTask.requiredApprovals
   if (requiredApprovals !== currentTask.requiredApprovals) {
     return new UnprocessableError(
@@ -158,7 +160,9 @@ export async function reassignSystemApplicationTask(
     })
   }
   const caseId = systemCaseIdSchema.safeParse(proposal.caseId)
-  if (!caseId.success) return new UnexpectedError("invalid System Case ID")
+  if (!caseId.success) {
+    return new UnexpectedError("invalid System Case ID")
+  }
   const round = proposal.currentTaskRound + 1
   const replacement = decisionTaskService.create({
     task: {
@@ -190,7 +194,9 @@ export async function reassignSystemApplicationTask(
     reassignedAt: input.reassignedAt,
     replacement,
   })
-  if (result instanceof ApplicationError) return result
+  if (result instanceof ApplicationError) {
+    return result
+  }
   if (result instanceof Error) {
     return new UnexpectedError("failed to reassign workflow", { cause: result })
   }

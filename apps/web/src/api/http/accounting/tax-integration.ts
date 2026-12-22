@@ -24,12 +24,15 @@ export class TaxIntegration {
 
   readonly references = (profile: TaxProfileEntity) => {
     const { subject } = profile
-    if (!profile.checksCounterparty || subject.type !== "counterparty") return []
+    if (!profile.checksCounterparty || subject.type !== "counterparty") {
+      return []
+    }
     if (
       this.disabled.includes("counterparty") ||
       !this.actor.permissionKeys.has("counterparty:read")
-    )
+    ) {
       throw new HTTPException(403, { message: "counterparty_reference_forbidden" })
+    }
     const { counterparty_id, counterparty_revision, counterparty_name } = subject
     return [
       new RequireCustomerVersion(this.c).execute({

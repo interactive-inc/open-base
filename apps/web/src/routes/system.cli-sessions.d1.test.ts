@@ -44,7 +44,9 @@ async function seedCode(
   tokenVersion = 0,
 ): Promise<void> {
   const codeHash = await systemLoginCodeHash(code)
-  if (codeHash instanceof Error) throw codeHash
+  if (codeHash instanceof Error) {
+    throw codeHash
+  }
   await fixture.database
     .prepare(`INSERT INTO system_cli_login_codes
          (code_hash, account_id, token_version, created_at, expires_at)
@@ -64,7 +66,9 @@ describe("POST /system/cli-sessions", () => {
 
     expect(response.status).toBe(201)
     const body = await response.json()
-    if (!("account_id" in body)) throw new Error("expected issued System Session")
+    if (!("account_id" in body)) {
+      throw new Error("expected issued System Session")
+    }
     expect(String(body.account_id)).toBe("1cb0c8e2-74ea-4cf3-b33a-321991689e26")
     expect(body.access_token.length > 0).toBe(true)
     expect(body.refresh_token.length).toBe(64)

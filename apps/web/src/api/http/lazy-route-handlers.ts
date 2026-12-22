@@ -52,7 +52,9 @@ export function lazyRouteHandlers(
     const handlers = await resolveHandlers()
     let index = -1
     const dispatch = async (position: number): Promise<void> => {
-      if (position <= index) throw new Error("next() called multiple times")
+      if (position <= index) {
+        throw new Error("next() called multiple times")
+      }
       index = position
       const handler = handlers[position]
       if (handler === undefined) {
@@ -64,12 +66,16 @@ export function lazyRouteHandlers(
       try {
         response = await handler(c, () => dispatch(position + 1))
       } catch (error) {
-        if (!(error instanceof Error)) throw error
+        if (!(error instanceof Error)) {
+          throw error
+        }
         c.error = error
         response = handleApiError(error, c)
         isError = true
       }
-      if (response instanceof Response && (!c.finalized || isError)) c.res = response
+      if (response instanceof Response && (!c.finalized || isError)) {
+        c.res = response
+      }
     }
     await dispatch(0)
     return c.finalized ? c.res : undefined

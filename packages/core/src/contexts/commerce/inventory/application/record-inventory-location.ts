@@ -37,16 +37,25 @@ export class RecordInventoryLocation {
     const loaded = await this.deps.inventoryLocationRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
     const closing = props.status === "closed"
+
     const entries = closing
       ? await this.deps.inventoryEntryAdapter.readEntries({ location_id: props.id })
       : []
+
     const location = InventoryLocationEntity.change(latest, omitKeys(props, ["key"]), { entries })
-    if (location instanceof ApplicationError) return location
+
+    if (location instanceof ApplicationError) {
+      return location
+    }
+
     return this.deps.inventoryLocationRepository.save(
       location,
       props.key,

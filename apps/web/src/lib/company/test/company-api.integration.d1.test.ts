@@ -43,7 +43,9 @@ function createClient(database: D1Database, currentActor: CompanyActorValue = ac
       await next()
     })
     .onError((error, context) => {
-      if (!(error instanceof CompanyHTTPException)) throw error
+      if (!(error instanceof CompanyHTTPException)) {
+        throw error
+      }
 
       return context.json({ code: error.code, detail: error.detail }, error.status)
     })

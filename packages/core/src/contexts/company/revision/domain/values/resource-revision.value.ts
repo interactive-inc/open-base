@@ -35,18 +35,31 @@ export class ResourceRevisionValue {
   }
 
   private static isCompanyJson(value: unknown, depth = 0): value is CompanyJson {
-    if (depth > 20) return false
-    if (value === null || typeof value === "boolean" || typeof value === "string") return true
-    if (typeof value === "number") return Number.isFinite(value)
+    if (depth > 20) {
+      return false
+    }
+
+    if (value === null || typeof value === "boolean" || typeof value === "string") {
+      return true
+    }
+
+    if (typeof value === "number") {
+      return Number.isFinite(value)
+    }
+
     if (Array.isArray(value)) {
       return (
         value.length <= 1_000 &&
         value.every((item) => ResourceRevisionValue.isCompanyJson(item, depth + 1))
       )
     }
-    if (typeof value !== "object") return false
+
+    if (typeof value !== "object") {
+      return false
+    }
 
     const entries = Object.entries(value)
+
     return (
       entries.length <= 1_000 &&
       entries.every(
@@ -59,10 +72,14 @@ export class ResourceRevisionValue {
   }
 
   private static freezeCompanyJson(this: void, value: CompanyJson): CompanyJson {
-    if (ResourceRevisionValue.isCompanyJsonArray(value))
+    if (ResourceRevisionValue.isCompanyJsonArray(value)) {
       return Object.freeze(value.map(ResourceRevisionValue.freezeCompanyJson))
-    if (value !== null && typeof value === "object")
+    }
+
+    if (value !== null && typeof value === "object") {
       return ResourceRevisionValue.freezeCompanyJsonObject(value)
+    }
+
     return value
   }
 
@@ -108,22 +125,28 @@ export class ResourceRevisionValue {
     if (
       !ResourceRevisionValue.isType(props.type) ||
       (props.state !== "active" && props.state !== "void")
-    )
+    ) {
       return new CompanyResourceValidationError("invalid_resource")
+    }
+
     if (
       !ResourceRevisionValue.isIdentifier(props.organizationId) ||
       !ResourceRevisionValue.isIdentifier(props.id)
     ) {
       return new CompanyResourceValidationError("invalid_identifier")
     }
+
     if (
       (props.type === "employee" || props.type === "employment") &&
       !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(props.id)
-    )
+    ) {
       return new CompanyResourceValidationError("invalid_identifier")
+    }
+
     if (!Number.isSafeInteger(props.revision) || props.revision < 1) {
       return new CompanyResourceValidationError("invalid_revision")
     }
+
     if (
       !CalendarDateValue.isValid(props.effectiveFrom) ||
       (props.effectiveTo !== null &&
@@ -131,6 +154,7 @@ export class ResourceRevisionValue {
     ) {
       return new CompanyResourceValidationError("invalid_period")
     }
+
     if (
       !props.attributes ||
       Array.isArray(props.attributes) ||
@@ -139,6 +163,7 @@ export class ResourceRevisionValue {
     ) {
       return new CompanyResourceValidationError("invalid_attributes")
     }
+
     if (!isCanonicalCompanyResourceAttributes(props.type, props.attributes)) {
       return new CompanyResourceValidationError("invalid_resource")
     }
@@ -184,12 +209,17 @@ export class ResourceRevisionValue {
 
   readText(key: string): string | null {
     const value = this.attributes[key]
+
     return typeof value === "string" && value.length > 0 && value.trim() === value ? value : null
   }
 
   readNullableText(key: string): string | null | undefined {
     const value = this.attributes[key]
-    if (value === null || value === undefined) return value
+
+    if (value === null || value === undefined) {
+      return value
+    }
+
     return typeof value === "string" && value.length > 0 && value.trim() === value
       ? value
       : undefined

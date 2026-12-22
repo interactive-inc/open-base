@@ -54,19 +54,35 @@ export class DetectorMaintenanceEntity {
     context: Readonly<{ today: string; detector: AlcoholDetectorChangeValue | null }>,
   ): DetectorMaintenanceEntity | ApplicationError {
     const next = new DetectorMaintenanceChangeValue(input)
-    if (!previous && (next.status !== "recorded" || next.reason !== null))
+
+    if (!previous && (next.status !== "recorded" || next.reason !== null)) {
       return new ConflictError("detector_maintenance_first_revision_invalid")
-    if (previous && next.reason === null)
+    }
+
+    if (previous && next.reason === null) {
       return new ConflictError("detector_maintenance_reason_required")
-    if (previous?.status === "voided") return new ConflictError("detector_maintenance_voided")
-    if (previous && previous.detector_id !== next.detector_id)
+    }
+
+    if (previous?.status === "voided") {
+      return new ConflictError("detector_maintenance_voided")
+    }
+
+    if (previous && previous.detector_id !== next.detector_id) {
       return new ConflictError("detector_maintenance_detector_fixed")
-    if (context.detector?.id !== next.detector_id)
+    }
+
+    if (context.detector?.id !== next.detector_id) {
       return new NotFoundError("alcohol_detector_not_found")
-    if (next.recorded_on !== context.today)
+    }
+
+    if (next.recorded_on !== context.today) {
       return new ConflictError("detector_maintenance_date_invalid")
-    if (next.performed_on > context.today)
+    }
+
+    if (next.performed_on > context.today) {
       return new ConflictError("detector_maintenance_in_future")
+    }
+
     return new DetectorMaintenanceEntity({
       id: next.id,
       baseRevision: next.expected_revision,

@@ -71,8 +71,15 @@ export class RecordJournalEntry {
 
   async execute(props: Props) {
     const plan = await planJournalEntry(this.deps, omitKeys(props, ["key"]), props.key)
-    if (plan instanceof ApplicationError) return plan
-    if ("replay" in plan) return plan.replay
+
+    if (plan instanceof ApplicationError) {
+      return plan
+    }
+
+    if ("replay" in plan) {
+      return plan.replay
+    }
+
     return this.deps.journalEntryRepository.save(plan.entry, props.key, plan.references)
   }
 }

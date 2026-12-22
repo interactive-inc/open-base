@@ -40,7 +40,9 @@ export async function readCompanyEmploymentAccount(
     includeEnded: input.includeEndedEmployment,
     organizationRevision: input.organizationRevision,
   })
-  if (!employments.ok) return asError(employments.cause)
+  if (!employments.ok) {
+    return asError(employments.cause)
+  }
   const employment = employments.resources[0]
   if (employment === undefined) {
     return { organizationRevision: employments.organizationRevision, employment: null }
@@ -48,7 +50,9 @@ export async function readCompanyEmploymentAccount(
 
   const employeeId = employment.readText("employeeId")
   const status = employment.readText("status")
-  if (employeeId === null || status === null) return new Error("Company employment is incomplete")
+  if (employeeId === null || status === null) {
+    return new Error("Company employment is incomplete")
+  }
 
   const links = await repository.findMany({
     organizationId: input.organizationId,
@@ -57,8 +61,12 @@ export async function readCompanyEmploymentAccount(
     effectiveOn: input.effectiveOn,
     organizationRevision: employments.organizationRevision,
   })
-  if (!links.ok) return asError(links.cause)
-  if (links.resources.length > 1) return new Error("Company employee Account link is ambiguous")
+  if (!links.ok) {
+    return asError(links.cause)
+  }
+  if (links.resources.length > 1) {
+    return new Error("Company employee Account link is ambiguous")
+  }
   const accountId = links.resources[0]?.readText("accountId") ?? null
   if (links.resources.length === 1 && accountId === null) {
     return new Error("Company employee Account link is incomplete")

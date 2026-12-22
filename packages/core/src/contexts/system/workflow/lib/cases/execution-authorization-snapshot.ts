@@ -18,7 +18,9 @@ export function restoreExecutionAuthorizationSnapshot(
   ...input: Parameters<typeof ExecutionAuthorizationEntity.create>
 ) {
   const record = ExecutionAuthorizationEntity.create(...input)
-  if (record instanceof Error) return record
+  if (record instanceof Error) {
+    return record
+  }
   return Object.freeze({
     caseId: record.caseId,
     get expiresAt() {

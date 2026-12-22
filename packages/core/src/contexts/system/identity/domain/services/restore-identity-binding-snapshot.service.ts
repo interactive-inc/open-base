@@ -17,7 +17,11 @@ export type IdentityBindingSnapshot = Readonly<
 export class RestoreIdentityBindingSnapshotService {
   restore(...input: Parameters<typeof IdentityBindingEntity.create>) {
     const record = IdentityBindingEntity.create(...input)
-    if (record instanceof Error) return record
+
+    if (record instanceof Error) {
+      return record
+    }
+
     return Object.freeze({
       accountId: record.accountId,
       get activatedAt() {

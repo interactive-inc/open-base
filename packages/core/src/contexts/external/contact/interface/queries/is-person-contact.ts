@@ -32,6 +32,7 @@ export class IsPersonContact {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     return (result?.results.length ?? 0) > 0
   }
 }

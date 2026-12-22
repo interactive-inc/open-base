@@ -33,7 +33,9 @@ function authentication(actor: SystemWorkActor, stepUp = true) {
 }
 
 function must(result: SystemWorkItemEntity | SystemWorkItemError): SystemWorkItemEntity {
-  if (result instanceof Error) throw result
+  if (result instanceof Error) {
+    throw result
+  }
   return result
 }
 

@@ -7,7 +7,10 @@ export class SystemAttachmentTestBucket {
     value: unknown,
     options?: { onlyIf?: { etagDoesNotMatch?: string } },
   ): Promise<{ key: string } | null> {
-    if (options?.onlyIf?.etagDoesNotMatch === "*" && this.objects.has(key)) return null
+    if (options?.onlyIf?.etagDoesNotMatch === "*" && this.objects.has(key)) {
+      return null
+    }
+
     this.objects.set(key, SystemAttachmentTestBucket.toBytes(value))
 
     return { key }
@@ -16,7 +19,9 @@ export class SystemAttachmentTestBucket {
   async get(key: string): Promise<{ arrayBuffer: () => Promise<ArrayBuffer> } | null> {
     const stored = this.objects.get(key)
 
-    if (stored === undefined) return null
+    if (stored === undefined) {
+      return null
+    }
 
     return {
       arrayBuffer: async () => {
@@ -58,7 +63,9 @@ export class SystemAttachmentTestBucket {
       return copy
     }
 
-    if (value instanceof ArrayBuffer) return new Uint8Array(value)
+    if (value instanceof ArrayBuffer) {
+      return new Uint8Array(value)
+    }
 
     throw new Error("SystemAttachmentTestBucket は Uint8Array か ArrayBuffer だけを受け付けます")
   }

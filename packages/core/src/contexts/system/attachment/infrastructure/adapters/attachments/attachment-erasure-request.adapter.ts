@@ -51,40 +51,67 @@ export class AttachmentErasureRequestAdapter {
     input: Parameters<AttachmentErasureRequestAdapter["build"]>[0],
   ): Promise<PreparedAttachmentErasureRequest | AttachmentErasureError> {
     const scope = attachmentErasureScopeSchema.safeParse(input.scope)
+
     if (
       !scope.success ||
       !z.uuid().safeParse(input.requestId).success ||
       !Number.isSafeInteger(input.at.getTime())
-    )
+    ) {
       return new AttachmentErasureError("invalid")
-    if (input.authentication.machineCredentialId !== null)
+    }
+
+    if (input.authentication.machineCredentialId !== null) {
       return new AttachmentErasureError("forbidden")
+    }
+
     const proof = await new AuthorizeSystemRead(this.c).execute({
       authentication: input.authentication,
       at: input.at,
     })
-    if (proof instanceof Error) return new AttachmentErasureError("unavailable", { cause: proof })
+
+    if (proof instanceof Error) {
+      return new AttachmentErasureError("unavailable", { cause: proof })
+    }
+
     if (
       proof === null ||
       !(
         proof.permissionKeys.has(SystemFeaturePermission.PERSONAL_DATA_ERASE.key) ||
         proof.permissionKeys.has("system:admin")
       )
-    )
+    ) {
       return new AttachmentErasureError("forbidden")
+    }
+
     const destruction = new AttachmentKeyDestructionAdapter(this.c)
     const targets = await destruction.findTargets(scope.data, input.at)
-    if (targets instanceof Error)
+
+    if (targets instanceof Error) {
       return new AttachmentErasureError("unavailable", { cause: targets })
+    }
+
     if (targets.erasable.length === 0) {
-      if (targets.preserved.length > 0) return new AttachmentErasureError("preserved")
-      if (targets.erased.length > 0) return new AttachmentErasureError("already_erased")
+      if (targets.preserved.length > 0) {
+        return new AttachmentErasureError("preserved")
+      }
+
+      if (targets.erased.length > 0) {
+        return new AttachmentErasureError("already_erased")
+      }
+
       return new AttachmentErasureError("not_found")
     }
+
     const duplicate = await destruction.hasOpenErasure(targets.erasable)
-    if (duplicate instanceof Error)
+
+    if (duplicate instanceof Error) {
       return new AttachmentErasureError("unavailable", { cause: duplicate })
-    if (duplicate) return new AttachmentErasureError("duplicate")
+    }
+
+    if (duplicate) {
+      return new AttachmentErasureError("duplicate")
+    }
+
     const request = AttachmentErasureRequestValue.create({
       requestId: input.requestId,
       scope: scope.data,
@@ -94,7 +121,11 @@ export class AttachmentErasureRequestAdapter {
       targetAttachmentIds: targets.erasable,
       preservedAttachmentIds: targets.preserved,
     })
-    if (request instanceof Error) return new AttachmentErasureError("invalid", { cause: request })
+
+    if (request instanceof Error) {
+      return new AttachmentErasureError("invalid", { cause: request })
+    }
+
     const audit = createAuditEvent(this.c.var.uuid(), {
       actorAccountId: input.authentication.accountId,
       action: SYSTEM_AUDIT_ACTIONS.systemAttachmentErasureRequested,
@@ -108,9 +139,17 @@ export class AttachmentErasureRequestAdapter {
       metadataJson: null,
       occurredAt: input.at,
     })
-    if (audit instanceof Error) return new AttachmentErasureError("invalid", { cause: audit })
+
+    if (audit instanceof Error) {
+      return new AttachmentErasureError("invalid", { cause: audit })
+    }
+
     const assertions = proof.assertions(input.at)
-    if (assertions instanceof Error) return new AttachmentErasureError("forbidden")
+
+    if (assertions instanceof Error) {
+      return new AttachmentErasureError("forbidden")
+    }
+
     return {
       body: request.body,
       seriesId: request.body.requestId,

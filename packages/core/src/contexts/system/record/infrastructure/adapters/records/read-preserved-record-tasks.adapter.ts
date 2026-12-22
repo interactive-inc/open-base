@@ -44,18 +44,28 @@ export class ReadPreservedRecordTasksAdapter {
       const snapshot = await toD1Statement(this.c.env.DB, snapshotSql(input.caseId)).first<string>(
         "snapshot",
       )
-      if (snapshot === null) return new Error("record task history is unavailable")
+
+      if (snapshot === null) {
+        return new Error("record task history is unavailable")
+      }
+
       const parsed = z.array(taskSchema).min(1).safeParse(JSON.parse(snapshot))
-      if (!parsed.success) return new Error("record task history is invalid")
+
+      if (!parsed.success) {
+        return new Error("record task history is invalid")
+      }
+
       for (const task of parsed.data) {
         if (
           task.proposalDigest !== input.proposalDigest ||
           task.closedAt < task.openedAt ||
           task.closedAt.getTime() > Date.parse(input.executedAt) ||
           (task.dueAt !== null && task.dueAt < task.openedAt)
-        )
+        ) {
           return new Error("record task history does not match execution")
+        }
       }
+
       return Object.freeze({
         tasks: Object.freeze(parsed.data),
         guard: toD1Statement(

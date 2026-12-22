@@ -57,7 +57,9 @@ describe("System root bootstrap", () => {
 
     expect(result).not.toBeInstanceOf(Error)
     expect(result).toMatchObject({ kind: "created" })
-    if (result instanceof Error || result.kind !== "created") throw new Error("bootstrap failed")
+    if (result instanceof Error || result.kind !== "created") {
+      throw new Error("bootstrap failed")
+    }
 
     expect(
       await database
@@ -152,7 +154,9 @@ describe("System root bootstrap", () => {
     const first = await application.execute(command)
     const second = await application.execute(command)
     expect(first).not.toBeInstanceOf(Error)
-    if (first instanceof Error || first.kind !== "created") throw new Error("bootstrap failed")
+    if (first instanceof Error || first.kind !== "created") {
+      throw new Error("bootstrap failed")
+    }
     expect(second).toEqual({
       kind: "already_initialized",
       accountId: first.accountId,

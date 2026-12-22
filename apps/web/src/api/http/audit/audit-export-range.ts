@@ -29,13 +29,17 @@ function invalidExportRange(cause?: unknown): ValidationError {
 async function readBoundedExportJson(request: Request): Promise<unknown> {
   try {
     const reader = request.body?.getReader()
-    if (reader === undefined) throw new Error("audit export body is missing")
+    if (reader === undefined) {
+      throw new Error("audit export body is missing")
+    }
     const chunks: Uint8Array[] = []
     let byteLength = 0
 
     while (true) {
       const part = await reader.read()
-      if (part.done) break
+      if (part.done) {
+        break
+      }
       byteLength += part.value.byteLength
       if (byteLength > EXPORT_BODY_MAX_BYTES) {
         await reader.cancel().catch(() => undefined)
@@ -75,16 +79,33 @@ export class AuditExportRange {
       const parsed = exportRangeSchema.parse(input)
       const fromEpoch = parseExactSecond(parsed.from)
       const toEpoch = parseExactSecond(parsed.to)
+
       if (fromEpoch >= toEpoch || toEpoch - fromEpoch > EXPORT_MAX_RANGE_SECONDS) {
         throw new Error("audit export range is empty, reversed, or too wide")
       }
 
       const filters: AuditEventFilters = { fromEpoch, toEpoch }
-      if (parsed.actor_account_id !== undefined) filters.actorAccountId = parsed.actor_account_id
-      if (parsed.action !== undefined) filters.action = parsed.action
-      if (parsed.target_type !== undefined) filters.targetType = parsed.target_type
-      if (parsed.target_id !== undefined) filters.targetId = parsed.target_id
-      if (parsed.outcome !== undefined) filters.outcome = parsed.outcome
+
+      if (parsed.actor_account_id !== undefined) {
+        filters.actorAccountId = parsed.actor_account_id
+      }
+
+      if (parsed.action !== undefined) {
+        filters.action = parsed.action
+      }
+
+      if (parsed.target_type !== undefined) {
+        filters.targetType = parsed.target_type
+      }
+
+      if (parsed.target_id !== undefined) {
+        filters.targetId = parsed.target_id
+      }
+
+      if (parsed.outcome !== undefined) {
+        filters.outcome = parsed.outcome
+      }
+
       return new AuditExportRange({ filters })
     } catch (error) {
       throw invalidExportRange(error)
@@ -94,6 +115,7 @@ export class AuditExportRange {
   /** Reads and buffers no more than the route-local 16 KiB JSON body budget, then parses it. */
   static async fromRequest(request: Request): Promise<AuditExportRange> {
     const body = await readBoundedExportJson(request)
+
     return AuditExportRange.parse(body)
   }
 }

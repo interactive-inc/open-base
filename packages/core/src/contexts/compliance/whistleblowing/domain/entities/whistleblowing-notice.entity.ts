@@ -55,11 +55,19 @@ export class WhistleblowingNoticeEntity {
     context: Readonly<{ today: string; decidedByHuman: boolean }>,
   ): WhistleblowingNoticeEntity | ApplicationError {
     const next = new WhistleblowingNoticeValue(input)
-    if (!context.decidedByHuman) return new ForbiddenError("whistleblowing_notice_human_required")
-    if (next.informed_on > context.today)
+
+    if (!context.decidedByHuman) {
+      return new ForbiddenError("whistleblowing_notice_human_required")
+    }
+
+    if (next.informed_on > context.today) {
       return new ConflictError("whistleblowing_notice_in_future")
-    if (current === null ? next.status !== "recorded" : current.status === "voided")
+    }
+
+    if (current === null ? next.status !== "recorded" : current.status === "voided") {
       return new ConflictError("whistleblowing_notice_status_invalid")
+    }
+
     return new WhistleblowingNoticeEntity({
       id: next.id,
       baseRevision: next.expected_revision,

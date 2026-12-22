@@ -31,37 +31,70 @@ export class AssignmentResourceConnectionValue {
 
   static create(props: CreateProps): AssignmentResourceConnectionValue | Error {
     const timeline = CompanyAssignmentResourceTimelineValue.create(props.history)
-    if (timeline instanceof Error) return timeline
-    if (props.periods.length === 0) return this.invalid()
-    if (new Set(props.periods.map((period) => period.periodId)).size !== props.periods.length)
+
+    if (timeline instanceof Error) {
+      return timeline
+    }
+
+    if (props.periods.length === 0) {
       return this.invalid()
-    if (props.periods.some((period) => period.employeeId !== timeline.employeeId))
+    }
+
+    if (new Set(props.periods.map((period) => period.periodId)).size !== props.periods.length) {
       return this.invalid()
+    }
+
+    if (props.periods.some((period) => period.employeeId !== timeline.employeeId)) {
+      return this.invalid()
+    }
+
     const actual = this.normalize(timeline.segments)
     const expected = this.normalize(props.periods.filter((period) => !period.isVoid))
-    if (actual === null || expected === null) return this.invalid()
-    if (JSON.stringify(actual) !== JSON.stringify(expected)) return this.invalid()
+
+    if (actual === null || expected === null) {
+      return this.invalid()
+    }
+
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) {
+      return this.invalid()
+    }
+
     const head = props.history.toSorted((left, right) => right.revision - left.revision)[0]
-    if (head === undefined) return this.invalid()
+
+    if (head === undefined) {
+      return this.invalid()
+    }
+
     return new AssignmentResourceConnectionValue({ head })
   }
 
   private static normalize(spans: ReadonlyArray<Span>): ReadonlyArray<Span> | null {
     const normalized: Span[] = []
+
     for (const span of spans.toSorted((left, right) =>
       left.startsOn.localeCompare(right.startsOn),
     )) {
-      if (span.endsOn !== null && span.startsOn >= span.endsOn) return null
+      if (span.endsOn !== null && span.startsOn >= span.endsOn) {
+        return null
+      }
+
       const previous = normalized.at(-1)
+
       if (previous !== undefined) {
-        if (previous.endsOn === null || previous.endsOn > span.startsOn) return null
+        if (previous.endsOn === null || previous.endsOn > span.startsOn) {
+          return null
+        }
+
         if (previous.endsOn === span.startsOn && this.sameAssignment(previous, span)) {
           normalized[normalized.length - 1] = { ...previous, endsOn: span.endsOn }
+
           continue
         }
       }
+
       normalized.push(this.toSpan(span))
     }
+
     return normalized
   }
 

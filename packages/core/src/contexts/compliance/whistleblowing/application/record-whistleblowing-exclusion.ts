@@ -93,22 +93,41 @@ export class RecordWhistleblowingExclusion {
 
   async execute(props: Props) {
     const loaded = await this.deps.exclusionsRepository.load(props.id, props.key, this.deps.access)
-    if (loaded instanceof ApplicationError) return loaded
+
+    if (loaded instanceof ApplicationError) {
+      return loaded
+    }
+
     const replay = loaded.replay
     const current = loaded.current
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
     const state = await this.deps.reportsRepository.readState(props.report_id, this.deps.access)
-    if (state instanceof ApplicationError) return state
-    if (!state) return new NotFoundError("whistleblowing_report_not_found")
+
+    if (state instanceof ApplicationError) {
+      return state
+    }
+
+    if (!state) {
+      return new NotFoundError("whistleblowing_report_not_found")
+    }
+
     // 記録の通報は、要求の通報（合成側が外されていないことを確かめた通報）と同じでなければならない。
-    if (current && current.snapshot.report_id !== props.report_id)
+    if (current && current.snapshot.report_id !== props.report_id) {
       return new ConflictError("whistleblowing_exclusion_content_fixed")
-    if ((current?.revision ?? 0) !== props.expected_revision)
+    }
+
+    if ((current?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("catalog_write_conflict")
+    }
+
     const fresh = current === null
+
     const exclusion = WhistleblowingExclusionEntity.change(
       current?.snapshot ?? null,
       omitKeys(props, ["key"]),
@@ -133,7 +152,11 @@ export class RecordWhistleblowingExclusion {
           : false,
       },
     )
-    if (exclusion instanceof ApplicationError) return exclusion
+
+    if (exclusion instanceof ApplicationError) {
+      return exclusion
+    }
+
     return this.deps.exclusionsRepository.save(
       exclusion,
       props.key,

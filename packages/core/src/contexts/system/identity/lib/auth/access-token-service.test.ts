@@ -22,7 +22,9 @@ describe("AccessTokenService", () => {
     }
     const service = new AccessTokenService({ profile })
     const token = await service.create(input, secret, now)
-    if (token instanceof Error) throw token
+    if (token instanceof Error) {
+      throw token
+    }
     expect(await service.verify(token, secret, now)).toMatchObject({
       machineCredentialId: "ad6a0f96-902f-4999-84f6-2b9eb703c2ed",
     })
@@ -47,11 +49,15 @@ describe("AccessTokenService", () => {
       now,
     )
     expect(token).not.toBeInstanceOf(Error)
-    if (token instanceof Error) return
+    if (token instanceof Error) {
+      return
+    }
 
     const claims = await service.verify(token, secret, now)
     expect(claims).not.toBeInstanceOf(Error)
-    if (claims instanceof Error) return
+    if (claims instanceof Error) {
+      return
+    }
 
     expect(String(claims.sub)).toBe("d5858208-e680-4db8-a05d-8bf4f900c24e")
     expect(claims.ver).toBe(7)
@@ -75,7 +81,9 @@ describe("AccessTokenService", () => {
       now,
     )
     expect(token).not.toBeInstanceOf(Error)
-    if (token instanceof Error) return
+    if (token instanceof Error) {
+      return
+    }
 
     const services = [
       new AccessTokenService({ profile }),

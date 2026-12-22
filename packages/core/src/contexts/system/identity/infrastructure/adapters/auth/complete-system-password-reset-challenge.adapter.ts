@@ -38,16 +38,22 @@ export class CompleteSystemPasswordResetChallengeAdapter {
       metadataJson: props.metadataJson,
       occurredAt: props.completedAt,
     })
-    if (audit instanceof Error) return audit
+
+    if (audit instanceof Error) {
+      return audit
+    }
+
     const completedAt = props.completedAt.getTime()
 
     try {
       const database = this.c.env.DB
+
       const challengeIsAvailable = sql`EXISTS (
       SELECT 1 FROM system_password_reset_challenges
       WHERE id = ${props.challengeId} AND token_hash = ${props.tokenHash} AND account_id = ${props.accountId} AND identity_id = ${props.identityId}
         AND used_at IS NULL AND created_at <= ${completedAt} AND expires_at >= ${completedAt}
     )`
+
       const statements = [
         toD1Statement(
           database,
@@ -122,6 +128,7 @@ export class CompleteSystemPasswordResetChallengeAdapter {
            THEN 1 ELSE json_extract('', '$') END AS ok`,
         ),
       ]
+
       const batchResults = await database.batch(statements)
 
       return batchResults.length === statements.length &&

@@ -17,7 +17,10 @@ export class ResolveEmployeeRelationAdapter {
     const snapshot = await new ReadCanonicalOrganizationStateAdapter(
       this.c,
     ).readCanonicalOrganizationState()
-    if (snapshot instanceof Error) return snapshot
+
+    if (snapshot instanceof Error) {
+      return snapshot
+    }
 
     return new ResolveWorkforceEmployeeRelationService().resolve({
       states: snapshot.employees,

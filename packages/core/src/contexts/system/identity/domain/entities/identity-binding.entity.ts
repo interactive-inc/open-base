@@ -71,9 +71,11 @@ export class IdentityBindingEntity {
     if (activatedAt !== null && activatedAt.getTime() < createdAt.getTime()) {
       return new InvalidIdentityBindingError("activation_before_creation")
     }
+
     if (revokedAt !== null && revokedAt.getTime() < createdAt.getTime()) {
       return new InvalidIdentityBindingError("revocation_before_creation")
     }
+
     if (activatedAt !== null && revokedAt !== null && revokedAt.getTime() < activatedAt.getTime()) {
       return new InvalidIdentityBindingError("revocation_before_activation")
     }
@@ -82,7 +84,10 @@ export class IdentityBindingEntity {
   }
 
   get state(): IdentityBindingState {
-    if (this.#revokedAtEpochMilliseconds !== null) return "revoked"
+    if (this.#revokedAtEpochMilliseconds !== null) {
+      return "revoked"
+    }
+
     return this.#activatedAtEpochMilliseconds === null ? "pending" : "active"
   }
 
@@ -106,13 +111,18 @@ export class IdentityBindingEntity {
     if (this.state === "revoked") {
       return new InvalidIdentityBindingError("revoked_identity_activation")
     }
-    if (this.state === "active") return this
+
+    if (this.state === "active") {
+      return this
+    }
 
     return IdentityBindingEntity.create({ ...this.toProps(), activatedAt: at })
   }
 
   revoke(at: Date): IdentityBindingEntity | InvalidIdentityBindingError {
-    if (this.state === "revoked") return this
+    if (this.state === "revoked") {
+      return this
+    }
 
     return IdentityBindingEntity.create({ ...this.toProps(), revokedAt: at })
   }

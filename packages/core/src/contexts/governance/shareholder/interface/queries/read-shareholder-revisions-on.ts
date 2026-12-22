@@ -23,8 +23,15 @@ export class ReadShareholderRevisionsOn {
   }
   async execute(props: Props) {
     const unique = [...new Set(props.ids)]
-    if (unique.length === 0) return new Map<string, number>()
-    if (unique.length > MAX_SHAREHOLDER_REFERENCES) throw new Error("too many shareholders")
+
+    if (unique.length === 0) {
+      return new Map<string, number>()
+    }
+
+    if (unique.length > MAX_SHAREHOLDER_REFERENCES) {
+      throw new Error("too many shareholders")
+    }
+
     const result = (
       await this.c.env.DB.batch<{ record_id: string; revision: number }>([
         toD1Statement(
@@ -46,6 +53,7 @@ export class ReadShareholderRevisionsOn {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     return new Map((result?.results ?? []).map((row) => [row.record_id, row.revision]))
   }
 }

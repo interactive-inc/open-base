@@ -74,9 +74,11 @@ describe("Company等級定義の権限", () => {
   test("削除した旧経路は認証済みでも404になる", async () => {
     const { binding, database } = await createTestDatabase()
     const app = createApp(database, ["company:read"])
-    for (const path of ["/employee-grades", "/grade-definitions", "/position-definitions"])
-      for (const method of ["GET", "POST", "PUT", "DELETE"])
+    for (const path of ["/employee-grades", "/grade-definitions", "/position-definitions"]) {
+      for (const method of ["GET", "POST", "PUT", "DELETE"]) {
         expect((await app.request(path, { method }, { DB: binding })).status).toBe(404)
+      }
+    }
   })
   test("公開定義はcompany:readがあればGETでき、なければ403になる", async () => {
     const { binding, database } = await createTestDatabase()

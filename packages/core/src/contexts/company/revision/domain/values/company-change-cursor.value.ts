@@ -42,9 +42,15 @@ export class CompanyChangeCursorValue {
           ? { organizationId, revision: 0, type: null, id: null, resourceRevision: null }
           : JSON.parse(encoded),
       )
-      if (!parsed.success) return parsed.error
-      if (parsed.data.organizationId !== organizationId)
+
+      if (!parsed.success) {
+        return parsed.error
+      }
+
+      if (parsed.data.organizationId !== organizationId) {
         return new Error("Company cursor organization mismatch")
+      }
+
       return new CompanyChangeCursorValue(Object.freeze(parsed.data))
     } catch (cause) {
       return new Error("Invalid Company change cursor", { cause })

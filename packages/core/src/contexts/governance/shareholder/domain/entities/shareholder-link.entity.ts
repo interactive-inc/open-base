@@ -44,11 +44,19 @@ export class ShareholderLinkEntity {
     context: Readonly<{ decidedByHuman: boolean }>,
   ): ShareholderLinkEntity | ApplicationError {
     const next = new ShareholderLinkValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("shareholder_link_revision_conflict")
-    if (!context.decidedByHuman) return new ForbiddenError("shareholder_human_decision_required")
-    if (JSON.stringify(previous?.subject ?? null) === JSON.stringify(next.subject))
+    }
+
+    if (!context.decidedByHuman) {
+      return new ForbiddenError("shareholder_human_decision_required")
+    }
+
+    if (JSON.stringify(previous?.subject ?? null) === JSON.stringify(next.subject)) {
       return new ConflictError("shareholder_link_unchanged")
+    }
+
     return new ShareholderLinkEntity({
       shareholderId: next.shareholder_id,
       baseRevision: next.expected_revision,

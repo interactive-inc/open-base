@@ -25,10 +25,16 @@ export class RecordRetirementVerificationReceiptRepository {
     options: OperationOptions,
     receipt: RecordRetirementVerificationReceiptEntity,
   ): Promise<"written" | "conflict" | Error> {
-    if (options.assertions.length === 0)
+    if (options.assertions.length === 0) {
       return new Error("retirement receipt authorization required")
+    }
+
     const audit = receipt.audit()
-    if (audit instanceof Error) return audit
+
+    if (audit instanceof Error) {
+      return audit
+    }
+
     try {
       const statements = [
         ...options.assertions,
@@ -40,13 +46,19 @@ export class RecordRetirementVerificationReceiptRepository {
         ),
         ...options.assertions,
       ]
+
       const results = await this.c.env.DB.batch(statements)
-      if (results.length !== statements.length || results.some((result) => !result.success))
+
+      if (results.length !== statements.length || results.some((result) => !result.success)) {
         return new Error("retirement receipt append failed")
+      }
+
       return "written"
     } catch (cause) {
-      if (cause instanceof Error && cause.message.includes("record_retirement_receipt_conflict"))
+      if (cause instanceof Error && cause.message.includes("record_retirement_receipt_conflict")) {
         return "conflict"
+      }
+
       return new Error("retirement receipt append failed", { cause })
     }
   }
@@ -75,17 +87,27 @@ export class RecordRetirementVerificationReceiptRepository {
     options: OperationOptions,
     query: D1PreparedStatement,
   ): Promise<RecordRetirementVerificationReceiptEntity | null | Error> {
-    if (options.assertions.length === 0)
+    if (options.assertions.length === 0) {
       return new Error("retirement receipt authorization required")
+    }
+
     try {
       const statements = [...options.assertions, query, ...options.assertions]
+
       const results = await this.c.env.DB.batch<{ snapshot_json: string; digest: string }>(
         statements,
       )
-      if (results.length !== statements.length || results.some((result) => !result.success))
+
+      if (results.length !== statements.length || results.some((result) => !result.success)) {
         return new Error("retirement receipt read failed")
+      }
+
       const row = results[options.assertions.length]?.results[0]
-      if (row === undefined) return null
+
+      if (row === undefined) {
+        return null
+      }
+
       return RecordRetirementVerificationReceiptEntity.restore(
         JSON.parse(row.snapshot_json),
         row.digest,

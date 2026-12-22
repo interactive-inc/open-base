@@ -23,7 +23,9 @@ export const GET = factory.createHandlers(verifyBearer, zValidator("param", para
   const { regulation: id } = c.req.valid("param")
   const regulationRepository = new RegulationRepository(context)
   const { head } = await regulationRepository.find(id, null)
-  if (!head) throw new HTTPException(404, { message: "regulation_not_found" })
+  if (!head) {
+    throw new HTTPException(404, { message: "regulation_not_found" })
+  }
   const regulationEventRepository = new RegulationEventRepository(context)
   const data = await regulationEventRepository.list(id)
   await actor.disclose("regulation_event", [{ id, revision: head.expected_revision + 1 }])
@@ -37,7 +39,9 @@ export const POST = factory.createHandlers(
   zValidator("json", regulationEventCommandSchema),
   async (c) => {
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
-    if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    if (!key.success) {
+      throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    }
     const actor = await c.var.requireEmployedActor("regulation:write", "regulation:read")
     const today = c.var.businessDateOf(actor.now.toISOString())
 
@@ -58,7 +62,9 @@ export const POST = factory.createHandlers(
       ...c.req.valid("json"),
       key: key.data,
     })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

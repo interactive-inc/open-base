@@ -55,7 +55,9 @@ describe("System Role HTTP", () => {
       sessionTtlMilliseconds: 604_800_000,
     })
     expect(applications).not.toBeInstanceOf(Error)
-    if (applications instanceof Error) return
+    if (applications instanceof Error) {
+      return
+    }
     const issuance = requireIssuedSystemSession(
       await applications.issue.execute({
         accountId: rootAccountId,
@@ -105,14 +107,18 @@ describe("System Role HTTP", () => {
     expect(created.status).toBe(201)
     const createdBody = await created.json()
     expect("id" in createdBody).toBe(true)
-    if (!("id" in createdBody)) return
+    if (!("id" in createdBody)) {
+      return
+    }
     expect(createdBody).toMatchObject({ key: "example:reader", kind: "custom" })
 
     const listed = await client.system.roles.$get()
     expect(listed.status).toBe(200)
     const listedBody = await listed.json()
     expect("total" in listedBody).toBe(true)
-    if (!("total" in listedBody)) return
+    if (!("total" in listedBody)) {
+      return
+    }
     expect(listedBody.total).toBe(2)
 
     const detailed = await client.system.roles[":roleId"].$get({

@@ -39,8 +39,10 @@ export class CompanyActorValue {
 
   private constructor(props: Props) {
     this.accountId = props.accountId
+
     this.employeeId =
       props.employeeId === null ? null : restoreOpaqueWorkforceId("employee", props.employeeId)
+
     this.organizationIds = Object.freeze([...props.organizationIds])
     this.capabilities = Object.freeze([...props.capabilities])
     this.permissions = Object.freeze([...(props.permissions ?? [])])
@@ -49,6 +51,7 @@ export class CompanyActorValue {
 
   static restore(props: CompanyActorProps): CompanyActorValue {
     let employeeIdIsValid = true
+
     if (props.employeeId !== null) {
       try {
         restoreOpaqueWorkforceId("employee", props.employeeId)

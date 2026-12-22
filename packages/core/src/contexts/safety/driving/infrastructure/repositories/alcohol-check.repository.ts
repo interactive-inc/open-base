@@ -27,6 +27,7 @@ export class AlcoholCheckRepository {
   ) {
     const filter = query.driverEmployeeId
     const page = omitKeys(query, ["driverEmployeeId"])
+
     return this.c.var.revisions.read<AlcoholCheckChangeValue>(
       {
         ...storage,
@@ -42,6 +43,7 @@ export class AlcoholCheckRepository {
 
   async load(id: string, key: string) {
     const replay = (await this.c.var.revisions.load(records, { id, key, compare: "latest" })).replay
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       state: await this.readState(id),
@@ -60,7 +62,9 @@ export class AlcoholCheckRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = rows?.results[0]
+
     return row ? { check: parse(row), revision: row.revision } : null
   }
 
@@ -89,6 +93,7 @@ export class AlcoholCheckRepository {
       status: record.status,
       reason: record.reason,
     }
+
     return this.c.var.revisions.save(storage, { command, key, references })
   }
 }

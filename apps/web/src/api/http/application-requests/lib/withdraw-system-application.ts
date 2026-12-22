@@ -20,7 +20,9 @@ export async function withdrawSystemApplication(
   if (current instanceof Error) {
     return new UnexpectedError("failed to find application", { cause: current })
   }
-  if (current === null) return new NotFoundError("application not found", "application_not_found")
+  if (current === null) {
+    return new NotFoundError("application not found", "application_not_found")
+  }
   const participant = await resolveActiveCompanyAccountParticipant(c, current.createdByAccountId)
   if (participant instanceof Error) {
     return new UnexpectedError("failed to resolve application owner", { cause: participant })
@@ -41,7 +43,9 @@ export async function withdrawSystemApplication(
     createdByAccountId: current.createdByAccountId,
     cancelledAt: input.withdrawnAt,
   })
-  if (result instanceof ApplicationError) return result
+  if (result instanceof ApplicationError) {
+    return result
+  }
   return result instanceof Error
     ? new UnexpectedError("failed to withdraw application", { cause: result })
     : true

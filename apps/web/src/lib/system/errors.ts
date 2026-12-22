@@ -46,6 +46,7 @@ export class SystemHTTPException extends HTTPException {
       message: props.detail,
       ...(props.cause === undefined ? {} : { cause: props.cause }),
     })
+
     this.name = new.target.name
     this.code = props.code
     this.detail = props.detail
@@ -92,6 +93,7 @@ export class SystemAlreadyInitializedError extends SystemHTTPException {
 export class SystemApplicationError extends SystemHTTPException {
   constructor(error: SystemApplicationFailure) {
     const { error: code, message: detail, ...metadata } = error.body
+
     super({
       status: error.status,
       code,

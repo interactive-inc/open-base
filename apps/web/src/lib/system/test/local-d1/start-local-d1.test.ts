@@ -61,7 +61,9 @@ function factory(runtimes: ReadonlyArray<FakeRuntime>) {
     create: () => {
       const runtime = runtimes[next]
       next += 1
-      if (runtime === undefined) throw new Error("no fake runtime left")
+      if (runtime === undefined) {
+        throw new Error("no fake runtime left")
+      }
       return runtime
     },
   }
@@ -69,7 +71,9 @@ function factory(runtimes: ReadonlyArray<FakeRuntime>) {
 
 /** 保留中のpromiseの続きを流す。 */
 async function flush(): Promise<void> {
-  for (let index = 0; index < 5; index++) await Promise.resolve()
+  for (let index = 0; index < 5; index++) {
+    await Promise.resolve()
+  }
 }
 
 let warn: Mock<typeof console.warn>
@@ -184,7 +188,9 @@ describe("強制終了で残った作業ディレクトリの片付け", () => {
   function scratch(name: string, owner?: number): string {
     const directory = join(root, name)
     mkdirSync(directory)
-    if (owner !== undefined) writeFileSync(join(directory, SCRATCH_OWNER_FILE), String(owner))
+    if (owner !== undefined) {
+      writeFileSync(join(directory, SCRATCH_OWNER_FILE), String(owner))
+    }
     return directory
   }
 
@@ -192,7 +198,9 @@ describe("強制終了で残った作業ディレクトリの片付け", () => {
   async function deadPid(): Promise<number> {
     const child = spawn(process.execPath, ["-e", ""])
     await once(child, "close")
-    if (!child.pid) throw new Error("Missing pid")
+    if (!child.pid) {
+      throw new Error("Missing pid")
+    }
     return child.pid
   }
 
@@ -257,7 +265,9 @@ describe("publishTemplate", () => {
       { length: RUNTIME_MIGRATED_SLOT_COUNT },
       (_, index) => `${name}-slot-${index}.sqlite`,
     )
-    for (const entry of [file, ...slotFiles]) writeFileSync(join(objects, entry), name)
+    for (const entry of [file, ...slotFiles]) {
+      writeFileSync(join(objects, entry), name)
+    }
     return { directory, file, objectCount: 3, slotFiles }
   }
 

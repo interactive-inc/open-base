@@ -9,7 +9,9 @@ import { type ResourceRevisionValue } from "@open-base/core/company/revision/dom
 export function projectOrganizationUnit(
   resource: ResourceRevisionValue,
 ): OrganizationUnitPeriod | null {
-  if (resource.type !== "organization-unit") return null
+  if (resource.type !== "organization-unit") {
+    return null
+  }
 
   const organizationUnitId = resource.readText("organizationUnitId")
   const code = resource.readText("code")

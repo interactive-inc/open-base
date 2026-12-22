@@ -39,6 +39,7 @@ export class InvoicePaymentRepository {
   /** 検索語は振込の照合に使う参照の文字列に一致させる。 */
   list(query: InvoicePaymentQuery) {
     const field = (path: string) => sql`json_extract(current.snapshot_json, ${path})`
+
     const conditions: SQL[] = [
       ...(query.from === undefined ? [] : [sql`${field("$.received_on")} >= ${query.from}`]),
       ...(query.to === undefined ? [] : [sql`${field("$.received_on")} <= ${query.to}`]),
@@ -51,6 +52,7 @@ export class InvoicePaymentRepository {
             sql`EXISTS (SELECT 1 FROM json_each(current.snapshot_json, '$.allocations') allocation WHERE json_extract(allocation.value, '$.invoice_id') = ${query.invoice_id})`,
           ]),
     ]
+
     return this.c.var.revisions.read<InvoicePaymentSnapshot>(
       {
         ...storage,
@@ -68,8 +70,10 @@ export class InvoicePaymentRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -87,6 +91,7 @@ export class InvoicePaymentRepository {
   ) {
     const snapshot = entity.toSnapshot()
     const revision = snapshot.expected_revision + 1
+
     const columns = [
       payments.recordId,
       payments.revision,
@@ -96,6 +101,7 @@ export class InvoicePaymentRepository {
       payments.recordedAt,
       payments.snapshotJson,
     ].map((column) => sql.identifier(column.name))
+
     const values = [
       snapshot.id,
       revision,
@@ -105,6 +111,7 @@ export class InvoicePaymentRepository {
       this.c.var.revisions.access.now.toISOString(),
       JSON.stringify(snapshot),
     ]
+
     const insert = toD1Statement(
       this.c.env.DB,
       sql`INSERT INTO ${payments} (${sql.join(columns, sql`, `)}) VALUES (${sql.join(
@@ -112,6 +119,7 @@ export class InvoicePaymentRepository {
         sql`, `,
       )})`,
     )
+
     return [
       ...this.c.var.revisions.access.guards,
       ...references,
@@ -129,8 +137,10 @@ export class InvoicePaymentRepository {
   ) {
     const snapshot = entity.toSnapshot()
     const revision = snapshot.expected_revision + 1
+
     try {
       await this.c.env.DB.batch([...this.statements(entity, key, references), ...effects])
+
       return { id: snapshot.id, revision }
     } catch (error) {
       const replay = toD1Statement(
@@ -149,6 +159,7 @@ export class InvoicePaymentRepository {
             ),
           ),
       )
+
       const result = (
         await this.c.env.DB.batch<{
           record_id: string
@@ -156,18 +167,33 @@ export class InvoicePaymentRepository {
           snapshot_json: string
         }>([replay, ...this.c.var.revisions.access.guards])
       )[0]
+
       const prior = result?.results[0]
-      if (prior)
+
+      if (prior) {
         return prior.snapshot_json === JSON.stringify(snapshot)
           ? { id: prior.record_id, revision: prior.revision }
           : new ConflictError("idempotency_key_reused")
+      }
+
       const message = error instanceof Error ? error.message : ""
       const failure = TRIGGER_FAILURES.find((code) => message.includes(code))
-      if (failure) return new ConflictError(failure, undefined, { cause: error })
-      if ((references.length || effects.length) && /malformed JSON|integer overflow/i.test(message))
+
+      if (failure) {
+        return new ConflictError(failure, undefined, { cause: error })
+      }
+
+      if (
+        (references.length || effects.length) &&
+        /malformed JSON|integer overflow/i.test(message)
+      ) {
         return new ConflictError("reference_unavailable", undefined, { cause: error })
-      if (/constraint|catalog_revision_conflict/i.test(message))
+      }
+
+      if (/constraint|catalog_revision_conflict/i.test(message)) {
         return new ConflictError("invoice_payment_write_conflict", undefined, { cause: error })
+      }
+
       throw error
     }
   }

@@ -59,26 +59,45 @@ export class RecordInquiryLink {
     const loaded = await this.deps.linksRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
     const state = await this.deps.inquiriesRepository.readState(props.inquiry_id)
-    if (!state || !isInquiryVisibleService.isInquiryVisible(state, this.deps.canReadEscalated))
+
+    if (!state || !isInquiryVisibleService.isInquiryVisible(state, this.deps.canReadEscalated)) {
       return new NotFoundError("inquiry_not_found")
-    if (state.erased) return new ConflictError("inquiry_erased")
+    }
+
+    if (state.erased) {
+      return new ConflictError("inquiry_erased")
+    }
+
     const target = await this.deps.checkTarget(props.target)
-    if (target instanceof ApplicationError) return target
+
+    if (target instanceof ApplicationError) {
+      return target
+    }
+
     const link = InquiryLinkEntity.change(latest, omitKeys(props, ["key"]), state.inquiry, {
       confirmedByHuman: this.deps.confirmedByHuman,
       organizationCorporateNumber: target.corporateNumber,
     })
-    if (link instanceof ApplicationError) return link
+
+    if (link instanceof ApplicationError) {
+      return link
+    }
+
     if (
       props.status === "confirmed" &&
       (await this.deps.linksRepository.hasOtherConfirmed(props.inquiry_id, props.id))
-    )
+    ) {
       return new ConflictError("inquiry_link_already_confirmed")
+    }
+
     return this.deps.linksRepository.save(link, props.key, target.statements)
   }
 }

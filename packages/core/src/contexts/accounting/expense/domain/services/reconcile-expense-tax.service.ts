@@ -24,10 +24,12 @@ export class ReconcileExpenseTaxService {
   reconcileExpenseTax(expense: ExpenseChangeValue, taxing: ExpenseTaxing) {
     const tax = taxing.tax
     const supplier = taxing.supplier
+
     const lined =
       tax.lines.length === expense.lines.length &&
       tax.lines.every((line, index) => {
         const source = expense.lines[index]
+
         return (
           line.index === index &&
           source?.category === line.category &&
@@ -36,8 +38,10 @@ export class ReconcileExpenseTaxService {
           line.date_basis === "delivery"
         )
       })
+
     const groups = (pick: (group: ExpenseTaxResult["groups"][number]) => number) =>
       expenseFieldRules.sumMinor(tax.groups.map(pick))
+
     const balanced =
       expenseFieldRules.sumMinor(expense.lines.map((line) => line.amount_minor)) ===
         BigInt(tax.total_minor) &&
@@ -45,13 +49,23 @@ export class ReconcileExpenseTaxService {
       groups((group) => group.tax_minor) === BigInt(tax.tax_minor) &&
       groups((group) => group.total_minor) === BigInt(tax.total_minor) &&
       BigInt(tax.consideration_minor) + BigInt(tax.tax_minor) === BigInt(tax.total_minor)
+
     const covered = tax.groups.flatMap((group) => group.lines).sort((a, b) => a - b)
+
     const stated = tax.groups.every((group) => {
       const values = group.lines.map((index) => expense.lines[index]?.stated_tax_minor ?? null)
-      if (values.every((value) => value === null)) return true
-      if (values.some((value) => value === null)) return false
+
+      if (values.every((value) => value === null)) {
+        return true
+      }
+
+      if (values.some((value) => value === null)) {
+        return false
+      }
+
       return expenseFieldRules.sumMinor(values as number[]) === BigInt(group.tax_minor)
     })
+
     if (
       !lined ||
       !balanced ||
@@ -60,11 +74,14 @@ export class ReconcileExpenseTaxService {
         covered,
         expense.lines.map((_, index) => index),
       )
-    )
+    ) {
       return new ConflictError("expense_tax_mismatch")
+    }
+
     const supplied =
       supplier.registration_number === expense.payee.registration_number &&
       (supplier.basis === "receipt" || expense.payee.counterparty !== null)
+
     return supplied
       ? ReconcileExpenseTaxService.reconcileDeductions(expense, taxing)
       : new ConflictError("expense_tax_mismatch")
@@ -81,9 +98,11 @@ export class ReconcileExpenseTaxService {
     const tax_period = taxing.tax_period
     const taxable = tax.groups.flatMap((group, index) => (group.kind === "taxable" ? [index] : []))
     const counted = supplier.status === "unregistered" && taxable.length > 0
+
     const period =
       counted === (tax_period !== null) &&
       (tax_period === null || tax_period.starts_on <= expense.spent_on)
+
     const matched =
       period &&
       sameJson(
@@ -92,6 +111,7 @@ export class ReconcileExpenseTaxService {
       ) &&
       deductions.every((deduction) => {
         const group = tax.groups[deduction.group]
+
         return (
           group !== undefined &&
           deduction.reason === supplier.status &&
@@ -100,6 +120,7 @@ export class ReconcileExpenseTaxService {
           ) === BigInt(group.total_minor)
         )
       })
+
     return matched ? null : new ConflictError("expense_tax_mismatch")
   }
 }

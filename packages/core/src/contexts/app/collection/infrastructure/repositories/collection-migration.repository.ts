@@ -46,10 +46,12 @@ export class CollectionMigrationRepository {
     const organizationId = props.scope[0]
     const appId = props.scope[1]
     const predicate = sql`organization_id=${organizationId} AND app_id=${appId}`
+
     const rows = await toD1Statement(
       db,
       sql`SELECT collection_id,record_id,revision,state,owner_id,values_json FROM ${collectionRecords} WHERE ${predicate}`,
     ).all<Stored>()
+
     const converted = migrateRecordsService.migrate(
       props.previous,
       props.definition,
@@ -63,36 +65,61 @@ export class CollectionMigrationRepository {
         values: collectionRules.recordValues.parse(JSON.parse(r.values_json)),
       })),
     )
-    if (!converted) return null
+
+    if (!converted) {
+      return null
+    }
+
     const statements = [
       toD1Statement(db, sql`DELETE FROM ${collectionRecordLinks} WHERE ${predicate}`),
       toD1Statement(db, sql`DELETE FROM ${collectionEmployeeLinks} WHERE ${predicate}`),
       toD1Statement(db, sql`DELETE FROM ${collectionValues} WHERE ${predicate}`),
     ]
+
     // 全件の競合検査と確定は一つの batch。束縛する JSON は小さく分割する。
     const chunks: string[] = []
+
     let chunk: string[] = [],
       size = 0
+
     const employees = new Set<string>()
+
     for (const row of converted) {
       const collection = props.definition.collections.find((c) => c.id === row.collectionId)
-      if (!collection) return null
-      if (row.state === "active")
-        for (const id of employeeReferencesService.collect(collection, row)) employees.add(id)
+
+      if (!collection) {
+        return null
+      }
+
+      if (row.state === "active") {
+        for (const id of employeeReferencesService.collect(collection, row)) {
+          employees.add(id)
+        }
+      }
+
       const item = JSON.stringify({
         snapshot: { version: props.version, row },
         ...projectFields(collection, row),
       })
+
       if (size + item.length > 250000 && chunk.length) {
         chunks.push("[" + chunk.join(",") + "]")
         chunk = []
         size = 0
       }
+
       chunk.push(item)
       size += item.length
     }
-    if (employees.size && !(await props.canReferenceEmployees([...employees]))) return null
-    if (chunk.length) chunks.push("[" + chunk.join(",") + "]")
+
+    if (employees.size && !(await props.canReferenceEmployees([...employees]))) {
+      return null
+    }
+
+    if (chunk.length) {
+      chunks.push("[" + chunk.join(",") + "]")
+    }
+
     for (const json of chunks) {
       statements.push(
         toD1Statement(
@@ -107,8 +134,10 @@ export class CollectionMigrationRepository {
         ),
       )
     }
+
     for (const json of chunks) {
       const base = sql`SELECT ${organizationId},${appId},x.value->>'$.snapshot.row.collectionId',x.value->>'$.snapshot.row.recordId',${props.version},v.value->>0,v.value->>1,v.value->>2`
+
       statements.push(
         toD1Statement(
           db,
@@ -124,6 +153,7 @@ export class CollectionMigrationRepository {
         ),
       )
     }
+
     statements.push(
       toD1Statement(
         db,
@@ -132,6 +162,7 @@ export class CollectionMigrationRepository {
  THEN 1 ELSE json_extract('{}','migration_count_mismatch') END`,
       ),
     )
+
     return statements
   }
 }

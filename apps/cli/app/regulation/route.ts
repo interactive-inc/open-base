@@ -45,13 +45,16 @@ export default factory.createHandlers(
     const names = Object.keys(flags)
     const only = (...allowed: string[]) => names.every((name) => allowed.includes(name))
     const print = (value: unknown) => c.text(JSON.stringify(value, null, 2))
-    if (showHelp || operation === undefined) return c.text(help)
+    if (showHelp || operation === undefined) {
+      return c.text(help)
+    }
     const { id, revision } = flags
     const path = (resource: string) =>
       `/governance/regulations/${encodeURIComponent(id ?? "")}/${resource}`
-    if (operation === "list" && !data && !key && only(...filters))
+    if (operation === "list" && !data && !key && only(...filters)) {
       return print(await api("/governance/regulations", { query: flags }))
-    if (operation === "save" && data && key && names.length === 0)
+    }
+    if (operation === "save" && data && key && names.length === 0) {
       return print(
         await api("/governance/regulations", {
           method: "POST",
@@ -59,15 +62,18 @@ export default factory.createHandlers(
           idempotencyKey: key,
         }),
       )
-    if (operation === "effective" && !data && !key && only("on", "kind"))
+    }
+    if (operation === "effective" && !data && !key && only("on", "kind")) {
       return print(
         await api("/governance/regulations/effective", {
           query: { on: flags.on, kind: flags.kind },
         }),
       )
-    if (operation === "events" && id && !data && !key && only("id"))
+    }
+    if (operation === "events" && id && !data && !key && only("id")) {
       return print(await api(path("events")))
-    if (operation === "event" && id && data && key && only("id"))
+    }
+    if (operation === "event" && id && data && key && only("id")) {
       return print(
         await api(path("events"), {
           method: "POST",
@@ -75,9 +81,11 @@ export default factory.createHandlers(
           idempotencyKey: key,
         }),
       )
-    if (operation === "acknowledgments" && id && !data && !key && only("id"))
+    }
+    if (operation === "acknowledgments" && id && !data && !key && only("id")) {
       return print(await api(path("acknowledgments")))
-    if (operation === "acknowledge" && id && revision && key && !data && only("id", "revision"))
+    }
+    if (operation === "acknowledge" && id && revision && key && !data && only("id", "revision")) {
       return print(
         await api(path("acknowledgments"), {
           method: "POST",
@@ -85,6 +93,7 @@ export default factory.createHandlers(
           idempotencyKey: key,
         }),
       )
+    }
     throw new UsageError(help)
   },
 )

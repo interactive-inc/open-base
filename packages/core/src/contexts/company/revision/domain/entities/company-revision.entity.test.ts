@@ -23,9 +23,13 @@ const input = {
 }
 test("一つの会社版でまとめて訂正し、資源版の欠落を検出する", () => {
   const change = CompanyChangeValue.createHistoryBatch(input)
-  if (change instanceof Error) throw change
+  if (change instanceof Error) {
+    throw change
+  }
   const entry = CompanyRevisionEntity.create(change)
-  if (entry instanceof Error) throw entry
+  if (entry instanceof Error) {
+    throw entry
+  }
   expect(entry.revision).toBe(6)
   expect(entry.conflict([{ ...person, revision: 2 }])).toBeNull()
   expect(entry.conflict([{ ...person, revision: 1 }])).toEqual({

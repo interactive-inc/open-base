@@ -26,8 +26,10 @@ export class CompanyRevisionEntity {
   }
 
   static create(input: CompanyChangeValue) {
-    if (!CompanyChangeValue.isValid(input) || !Number.isSafeInteger(input.expectedRevision + 1))
+    if (!CompanyChangeValue.isValid(input) || !Number.isSafeInteger(input.expectedRevision + 1)) {
       return new CompanyResourceValidationError("invalid_change")
+    }
+
     return new CompanyRevisionEntity({ change: input })
   }
 
@@ -40,13 +42,18 @@ export class CompanyRevisionEntity {
     const revisions = new Map(
       heads.map((head) => [JSON.stringify([head.type, head.id]), head.revision]),
     )
+
     for (const item of this.#change.resources) {
       const key = JSON.stringify([item.type, item.id])
       const actualRevision = revisions.get(key) ?? 0
-      if (item.revision !== actualRevision + 1)
+
+      if (item.revision !== actualRevision + 1) {
         return { kind: "resource_conflict" as const, type: item.type, id: item.id, actualRevision }
+      }
+
       revisions.set(key, item.revision)
     }
+
     return null
   }
 }

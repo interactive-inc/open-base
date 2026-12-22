@@ -92,10 +92,11 @@ async function createContext(legacy = false, reportingStartsOn = "2030-03-01") {
       managerEmployeeId: f.people[1]!.employeeId,
     },
   }
-  if (!legacy)
+  if (!legacy) {
     expect(
       Number((await f.write([relation], await f.companyRevision(), "reporting:start")).status),
     ).toBe(201)
+  }
   const app = new Hono<CompanyHttpEnvironment>()
     .use("*", async (c, next) => {
       c.set(
@@ -115,7 +116,9 @@ async function createContext(legacy = false, reportingStartsOn = "2030-03-01") {
       await next()
     })
     .onError((error, c) => {
-      if (error instanceof CompanyHTTPException) return c.json({ code: error.code }, error.status)
+      if (error instanceof CompanyHTTPException) {
+        return c.json({ code: error.code }, error.status)
+      }
       throw error
     })
     .get("/company/employee-lifecycle/:code/state", ...GET)
@@ -142,7 +145,9 @@ async function createContext(legacy = false, reportingStartsOn = "2030-03-01") {
       env: f.context.env,
       var: { ...f.context.var, now: () => new Date(`${date}T00:00:00Z`) },
     }).loadCurrentOrganization()
-    if (organization instanceof Error) throw organization
+    if (organization instanceof Error) {
+      throw organization
+    }
     const employee = organization.employeesByCode.get("EMPLOYEE-001")
     expect(employee).toBeDefined()
     for (const assignment of [state.primary_assignment, ...state.concurrent_assignments]) {
@@ -388,8 +393,9 @@ test("上長の登録・変更・終了と主務・兼務を同じ基準日で�
     ["2030-07-01", ["MANAGER-002"], ["MANAGER-001"]],
     ["2030-08-31", ["MANAGER-002"], ["MANAGER-001"]],
     ["2030-09-01", [], []],
-  ] satisfies Array<[string, string[], string[]]>)
+  ] satisfies Array<[string, string[], string[]]>) {
     await f.check(date, primary, concurrent)
+  }
 })
 
 test("複数上長は重複のない集合を返し、コード未設定の上長がいても一人を選ばない", async () => {
@@ -441,11 +447,14 @@ test("上長の従業員コードも関係と同じ基準日の公開値で返�
     types: ["employee"],
     ids: [f.people[1]!.employeeId],
   })
-  if (!snapshot.ok) throw snapshot.cause
+  if (!snapshot.ok) {
+    throw snapshot.cause
+  }
   const employee = snapshot.resources[0]
   const personId = employee?.readText("personId")
-  if (employee === undefined || personId === undefined || personId === null)
+  if (employee === undefined || personId === undefined || personId === null) {
     throw new Error("manager missing")
+  }
   expect(
     Number(
       (
@@ -570,10 +579,13 @@ test("公開上長の合成前に所属の投影と共通状態の不一致を�
     .spyOn(EmployeeLifecycleReadAdapter.prototype, "findStatesAt")
     .mockImplementationOnce(async function (this: EmployeeLifecycleReadAdapter, ...args) {
       const states = await read(this, ...args)
-      if (states instanceof Error) return states
+      if (states instanceof Error) {
+        return states
+      }
       const state = states.get(f.people[0]!.employeeId)
-      if (state === undefined || state.primaryAssignment === null)
+      if (state === undefined || state.primaryAssignment === null) {
         throw new Error("assignment missing")
+      }
       return new Map(states).set(state.employeeId, {
         ...state,
         primaryAssignment: {

@@ -28,13 +28,16 @@ export class AuditTrail {
   /** audit:read が無ければ denied を記録して 403。search/detail 共通のゲート本体。 */
   async requireReadPermission(kind: "search" | "detail", next: () => Promise<void>): Promise<void> {
     let session: CompanySessionValue
+
     try {
       session = this.sessionOf()
     } catch (error) {
       throwAuditRouteError(error)
     }
+
     if (session.hasPermission("audit:read")) {
       await next()
+
       return
     }
 
@@ -43,19 +46,23 @@ export class AuditTrail {
     } catch (error) {
       throwAuditRouteError(error)
     }
+
     throw toHttpException(new ForbiddenError("audit read is forbidden", "audit_read_forbidden"))
   }
 
   /** audit:export が無ければ denied を記録して 403。 */
   async requireExportPermission(next: () => Promise<void>): Promise<void> {
     let session: CompanySessionValue
+
     try {
       session = this.sessionOf()
     } catch (error) {
       throwAuditRouteError(error)
     }
+
     if (session.hasPermission("audit:export")) {
       await next()
+
       return
     }
 
@@ -64,6 +71,7 @@ export class AuditTrail {
     } catch (error) {
       throwAuditRouteError(error)
     }
+
     throw toHttpException(new ForbiddenError("audit export is forbidden", "audit_export_forbidden"))
   }
 
@@ -73,6 +81,7 @@ export class AuditTrail {
     resultCount: number,
   ): Promise<void> {
     const filterHash = await hashAuditFilters(filters)
+
     await this.append({
       action: "audit.event.searched",
       target: { type: "audit_event", id: null },
@@ -101,6 +110,7 @@ export class AuditTrail {
 
   async appendExportSucceeded(filters: AuditEventFilters, resultCount: number): Promise<void> {
     const filterHash = await hashAuditFilters(filters)
+
     await this.append({
       action: "audit.event.exported",
       target: { type: "audit_export", id: null },
@@ -113,6 +123,7 @@ export class AuditTrail {
 
   async appendExportTooLarge(filters: AuditEventFilters): Promise<void> {
     const filterHash = await hashAuditFilters(filters)
+
     await this.append({
       action: "audit.event.exported",
       target: { type: "audit_export", id: null },
@@ -125,13 +136,18 @@ export class AuditTrail {
 
   private sessionOf(): CompanySessionValue {
     const session = this.c.var.session
-    if (session === null) throw auditUnavailable(new Error("audit session is missing"))
+
+    if (session === null) {
+      throw auditUnavailable(new Error("audit session is missing"))
+    }
+
     return session
   }
 
   private async append(input: ManagedAuditInput): Promise<void> {
     try {
       const session = this.sessionOf()
+
       const record = CompanyAuditEventValue.create(
         this.c.var.uuid(),
         {
@@ -142,6 +158,7 @@ export class AuditTrail {
         },
         this.c.var.auditContext,
       )
+
       await openCompanyAuditEvents(this.c).append(record)
     } catch (error) {
       throw auditUnavailable(error)

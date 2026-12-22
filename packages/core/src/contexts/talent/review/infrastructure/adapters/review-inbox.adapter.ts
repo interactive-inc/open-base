@@ -16,7 +16,11 @@ export class ReviewInboxAdapter {
   constructor(private readonly c: Context) {}
   async list(session: ReviewSession, limit: number, offset: number, cycleId?: string) {
     const access = await new ReviewAccessAdapter(this.c).prepare(session, "review:read")
-    if (access instanceof ApplicationError) return access
+
+    if (access instanceof ApplicationError) {
+      return access
+    }
+
     const proposals = await new OpenSystemProposals(this.c)
       .withVisibility({ visibleCompletionOperationKeys: [...REVIEW_COMPLETION_KEYS] })
       .list({
@@ -32,41 +36,58 @@ export class ReviewInboxAdapter {
         offset,
         at: session.now(),
       })
-    if (proposals instanceof Error)
+
+    if (proposals instanceof Error) {
       return new UnavailableError("review_inbox_unavailable", undefined, { cause: proposals })
+    }
+
     const data = [],
       guards = [...access.guards],
       repository = new ReviewSheetRepository(this.c)
+
     for (const proposal of proposals.proposals) {
       const payload: unknown = JSON.parse(proposal.bodyJson)
+
       if (
         typeof payload !== "object" ||
         payload === null ||
         !("sheet_id" in payload) ||
         typeof payload.sheet_id !== "string"
-      )
+      ) {
         continue
+      }
+
       const sheet = await repository.find(payload.sheet_id)
-      if (sheet instanceof ApplicationError) return sheet
+
+      if (sheet instanceof ApplicationError) {
+        return sheet
+      }
+
       if (
         sheet === null ||
         sheet.approval?.proposal_id !== proposal.proposalId ||
         (cycleId !== undefined && sheet.cycleId !== cycleId)
-      )
+      ) {
         continue
+      }
+
       const target = {
         proposal_version: proposal.version,
         proposal_digest: proposal.digest,
         task_key: proposal.currentTaskKey!,
         task_round: proposal.currentTaskRound!,
       }
+
       const caseGuard = await new RequireSystemCaseAccess(this.c).prepare({
         caseId: proposal.caseId,
         accountId: session.actor.accountId,
         at: session.now(),
       })
-      if (caseGuard instanceof Error)
+
+      if (caseGuard instanceof Error) {
         return new UnavailableError("review_authority_unavailable", undefined, { cause: caseGuard })
+      }
+
       const prepared = await new AuthorizeCompanyProcedureDecision(this.c).execute({
         proposal,
         decisionTarget: {
@@ -83,12 +104,17 @@ export class ReviewInboxAdapter {
         action: "approve",
         decidedAt: session.now(),
       })
-      if (prepared instanceof CompanyOperationError) continue
+
+      if (prepared instanceof CompanyOperationError) {
+        continue
+      }
+
       guards.push(
         caseGuard(session.now()),
         ...prepared.guards,
         repository.guard(sheet.id, sheet.revision),
       )
+
       data.push({
         id: sheet.id,
         cycle_id: sheet.cycleId,
@@ -105,8 +131,13 @@ export class ReviewInboxAdapter {
         decision_target: target,
       })
     }
+
     const changed = await repository.verify(guards)
-    if (changed) return changed
+
+    if (changed) {
+      return changed
+    }
+
     return {
       data,
       limit,

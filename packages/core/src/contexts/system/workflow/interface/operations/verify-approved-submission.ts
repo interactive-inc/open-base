@@ -24,9 +24,17 @@ export class VerifyApprovedSubmission {
   }
   async execute(props: Props) {
     const procedure = props.procedure
-    if (!procedure) return new UnavailableError("approval_unavailable")
+
+    if (!procedure) {
+      return new UnavailableError("approval_unavailable")
+    }
+
     const evidence = await new ReadSystemApprovalEvidence(this.c).execute(props)
-    if (evidence instanceof ApplicationError) return evidence
+
+    if (evidence instanceof ApplicationError) {
+      return evidence
+    }
+
     const approval = ApprovedSubmission.verify({
       proposal: evidence.proposal,
       decisions: evidence.decisions,
@@ -34,7 +42,11 @@ export class VerifyApprovedSubmission {
       submittedAt: props.submittedAt,
       procedure,
     })
-    if (!approval) return new ConflictError("approval_invalid")
+
+    if (!approval) {
+      return new ConflictError("approval_invalid")
+    }
+
     return { approval, guard: evidence.guard }
   }
 }

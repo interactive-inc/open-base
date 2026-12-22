@@ -159,7 +159,9 @@ describe("OrganizationStructureValue", () => {
 
     const structure = OrganizationStructureValue.restore(value)
     expect(structure).toBeInstanceOf(OrganizationStructureValue)
-    if (!(structure instanceof OrganizationStructureValue)) return
+    if (!(structure instanceof OrganizationStructureValue)) {
+      return
+    }
     expect(structure.activePeriods.map((unit) => unit.organizationUnitId)).toEqual([rootId])
   })
 })

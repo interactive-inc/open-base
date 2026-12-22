@@ -65,7 +65,9 @@ async function fixture() {
   }
   const app = new Hono<CompanyHttpEnvironment>()
     .use("*", async (context, next) => {
-      if (actors.value !== null) context.set("companyActor", actors.value)
+      if (actors.value !== null) {
+        context.set("companyActor", actors.value)
+      }
       await next()
     })
     .onError((error, context) =>
@@ -158,14 +160,18 @@ test("原資料参照は正式revisionに残り、変更取得と再送判定に
     resources: f.resources,
   }
   const command = CompanyChangeValue.create(props)
-  if (command instanceof Error) throw command
+  if (command instanceof Error) {
+    throw command
+  }
   expect(await repository.write(command)).toMatchObject({ kind: "applied" })
   expect(await repository.write(command)).toMatchObject({ kind: "applied", replayed: true })
   const changedEvidence = CompanyChangeValue.create({
     ...props,
     evidenceReferences: [{ ...props.evidenceReferences[0]!, version: "2" }],
   })
-  if (changedEvidence instanceof Error) throw changedEvidence
+  if (changedEvidence instanceof Error) {
+    throw changedEvidence
+  }
   expect(await repository.write(changedEvidence)).toMatchObject({ kind: "command_conflict" })
   const correction = CompanyChangeValue.create({
     ...props,
@@ -174,7 +180,9 @@ test("原資料参照は正式revisionに残り、変更取得と再送判定に
     corrections: [{ type: "legal-entity", id: f.legalEntity.id, revision: 2, correctsRevision: 1 }],
     resources: [{ ...f.legalEntity, revision: 2 }],
   })
-  if (correction instanceof Error) throw correction
+  if (correction instanceof Error) {
+    throw correction
+  }
   expect(await repository.write(correction)).toMatchObject({ kind: "applied", replayed: false })
   expect(await repository.write(correction)).toMatchObject({ kind: "applied", replayed: true })
   const page = await new CompanyChangeFeedRepository(createContext(f.database)).list({
@@ -186,7 +194,9 @@ test("原資料参照は正式revisionに残り、変更取得と再送判定に
     throughRevision: null,
     limit: 25,
   })
-  if (page instanceof Error) throw page
+  if (page instanceof Error) {
+    throw page
+  }
   expect(page.changes).toHaveLength(f.resources.length + 1)
   expect(page.changes[0]?.evidence_references).toEqual(props.evidenceReferences)
   expect(page.changes.find((change) => change.revision === 2)).toMatchObject({
@@ -322,7 +332,9 @@ test("実際の人事発令と公開履歴の全改訂を再構築し、旧台�
     },
     "feed:retired",
   )
-  if (retired instanceof Error) throw retired
+  if (retired instanceof Error) {
+    throw retired
+  }
   const actor = CompanyActorValue.restore({
     ...f.creator,
     organizationIds: [COMPANY_DEFAULT_ORGANIZATION_ID],
@@ -375,8 +387,12 @@ test("実際の人事発令と公開履歴の全改訂を再構築し、旧台�
         ]),
       ),
     )
-    if (!page.has_more) break
-    if (iteration === 99) throw new Error("change feed failed to finish")
+    if (!page.has_more) {
+      break
+    }
+    if (iteration === 99) {
+      throw new Error("change feed failed to finish")
+    }
     query.set("cursor", page.next_cursor)
     query.set("through_revision", String(page.through_revision))
   }
@@ -464,7 +480,9 @@ test("独立consumerは変更feedで発見したIDだけから同じ会社版の
         },
         "feed:retired-during-reconstruction",
       )
-      if (retired instanceof Error) throw retired
+      if (retired instanceof Error) {
+        throw retired
+      }
       expect(await f.companyRevision()).toBeGreaterThan(pinnedRevision)
     }
     for (const change of page.data) {
@@ -479,7 +497,9 @@ test("独立consumerは変更feedで発見したIDだけから同じ会社版の
       completionCursor = page.next_cursor
       break
     }
-    if (pageNumber === 99) throw new Error("change feed did not finish")
+    if (pageNumber === 99) {
+      throw new Error("change feed did not finish")
+    }
     query.set("cursor", page.next_cursor)
   }
   expect(splitRevisionAcrossPages).toBe(true)
@@ -494,7 +514,9 @@ test("独立consumerは変更feedで発見したIDだけから同じ会社版の
       organization_revision: String(pinnedRevision),
       effective_on: "2030-02-01",
     })
-    for (const id of ids ?? []) query.append("id", id)
+    for (const id of ids ?? []) {
+      query.append("id", id)
+    }
     const response = await app.request(`${path}?${query.toString()}`, { headers }, env)
     expect(response.status).toBe(200)
     return z

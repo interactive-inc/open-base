@@ -54,7 +54,9 @@ describe("OrganizationWorkforceChangeEntity", () => {
     const restored = OrganizationWorkforceChangeEntity.restore(input)
 
     expect(restored).toBeInstanceOf(OrganizationWorkforceChangeEntity)
-    if (!(restored instanceof OrganizationWorkforceChangeEntity)) return
+    if (!(restored instanceof OrganizationWorkforceChangeEntity)) {
+      return
+    }
     expect(restored.periodCount).toBe(1)
     expect(Object.isFrozen(restored)).toBe(true)
     expect(Object.isFrozen(restored.unitPeriods)).toBe(true)

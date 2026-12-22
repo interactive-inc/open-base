@@ -33,8 +33,9 @@ export const GET = systemFactory.createHandlers(
       now: context.var.now(),
       stepUpToken: null,
     })
-    if (proof instanceof Error || proof === "forbidden")
+    if (proof instanceof Error || proof === "forbidden") {
       throw new SystemAuditDisclosureHttpError(toAuditDisclosureHttpFailure(proof))
+    }
     const systemAuditDisclosurePolicyRepository = new SystemAuditDisclosurePolicyRepository(context)
     const result = await systemAuditDisclosurePolicyRepository.findCurrent(
       {
@@ -42,8 +43,9 @@ export const GET = systemFactory.createHandlers(
       },
       context.req.valid("query").scope,
     )
-    if (result instanceof Error)
+    if (result instanceof Error) {
       throw new SystemAuditDisclosureHttpError(toAuditDisclosureHttpFailure(result))
+    }
     return context.json(
       auditDisclosureCurrentPolicyResponseSchema.parse({ policy: result ?? null }),
       200,
@@ -72,8 +74,9 @@ export const POST = systemFactory.createHandlers(
       now,
       stepUpToken: context.req.header("x-system-step-up") ?? "",
     })
-    if (proof instanceof Error || proof === "forbidden")
+    if (proof instanceof Error || proof === "forbidden") {
       throw new SystemAuditDisclosureHttpError(toAuditDisclosureHttpFailure(proof))
+    }
     const systemAuditDisclosurePolicyRepository = new SystemAuditDisclosurePolicyRepository(context)
     const publishSystemAuditDisclosurePolicy = new PublishSystemAuditDisclosurePolicy(context, {
       systemAuditDisclosurePolicyRepository,
@@ -86,8 +89,9 @@ export const POST = systemFactory.createHandlers(
       actorAccountId: context.var.userId,
       now,
     })
-    if (result instanceof Error)
+    if (result instanceof Error) {
       throw new SystemAuditDisclosureHttpError(toAuditDisclosureHttpFailure(result))
+    }
     return context.json(
       auditDisclosurePolicyResponseSchema.parse({
         policy: result.policy,

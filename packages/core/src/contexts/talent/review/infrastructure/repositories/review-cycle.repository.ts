@@ -16,6 +16,7 @@ export class ReviewCycleRepository {
         .where(eq(reviewCycles.id, id))
         .limit(1)
     )[0]
+
     return row === undefined ? null : ReviewCycleEntity.create(JSON.parse(row.snapshotJson))
   }
   async list(limit = 50, offset = 0) {
@@ -25,12 +26,19 @@ export class ReviewCycleRepository {
       .orderBy(desc(reviewCycles.createdAt), asc(reviewCycles.id))
       .limit(limit)
       .offset(offset)
+
     const records = []
+
     for (const row of rows) {
       const record = restoreRecord(row.snapshotJson)
-      if (record instanceof ApplicationError) return record
+
+      if (record instanceof ApplicationError) {
+        return record
+      }
+
       records.push(record)
     }
+
     return records
   }
   private async findByIdempotencyKey(accountId: string, key: string) {
@@ -46,6 +54,7 @@ export class ReviewCycleRepository {
         )
         .limit(1)
     )[0]
+
     return row ?? null
   }
   async save(
@@ -57,11 +66,17 @@ export class ReviewCycleRepository {
   ) {
     const db = this.c.env.DB
     const prior = await this.findByIdempotencyKey(accountId, command.idempotencyKey)
+
     if (prior !== null) {
-      if (prior.commandDigest !== command.digest) return new ConflictError("idempotency_key_reused")
+      if (prior.commandDigest !== command.digest) {
+        return new ConflictError("idempotency_key_reused")
+      }
+
       await db.batch([...guards])
+
       return restoreRecord(prior.snapshotJson)
     }
+
     try {
       await db.batch([
         ...guards,
@@ -81,12 +96,16 @@ export class ReviewCycleRepository {
       ])
     } catch (error) {
       const replay = await this.findByIdempotencyKey(accountId, command.idempotencyKey)
+
       if (replay?.commandDigest === command.digest) {
         await db.batch([...guards])
+
         return restoreRecord(replay.snapshotJson)
       }
+
       return new ConflictError("cycle_write_conflict", undefined, { cause: error })
     }
+
     return toReviewCycleRecord(cycle)
   }
 }

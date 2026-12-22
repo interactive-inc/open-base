@@ -54,23 +54,36 @@ export class DrivingManagerEntity {
     context: Readonly<{ today: string }>,
   ): DrivingManagerEntity | ApplicationError {
     const next = new DrivingManagerChangeValue(input)
-    if (!previous && (next.status !== "designated" || next.reason !== null))
+
+    if (!previous && (next.status !== "designated" || next.reason !== null)) {
       return new ConflictError("driving_manager_first_revision_invalid")
-    if (previous && next.reason === null)
+    }
+
+    if (previous && next.reason === null) {
       return new ConflictError("driving_manager_reason_required")
-    if (previous?.status === "voided") return new ConflictError("driving_manager_voided")
+    }
+
+    if (previous?.status === "voided") {
+      return new ConflictError("driving_manager_voided")
+    }
+
     if (
       previous &&
       (previous.role !== next.role ||
         previous.employee_id !== next.employee_id ||
         previous.home_base !== next.home_base)
-    )
+    ) {
       return new ConflictError("driving_manager_fixed")
+    }
+
     const notices = [next.appointment_notice, next.dismissal_notice].flatMap((notice) =>
       notice ? [notice.notified_on] : [],
     )
-    if (next.starts_on > context.today || notices.some((day) => day > context.today))
+
+    if (next.starts_on > context.today || notices.some((day) => day > context.today)) {
       return new ConflictError("driving_manager_in_future")
+    }
+
     return new DrivingManagerEntity({
       id: next.id,
       baseRevision: next.expected_revision,

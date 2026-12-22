@@ -17,11 +17,17 @@ export const GET = factory.createHandlers(zValidator("param", cycleParams), asyn
     { cycle: id } = c.req.valid("param")
   const reviewAccessAdapter = new ReviewAccessAdapter(c)
   const access = await reviewAccessAdapter.prepare(context, "review:read")
-  if (access instanceof ApplicationError) throw toHttpException(access)
+  if (access instanceof ApplicationError) {
+    throw toHttpException(access)
+  }
   const reviewCycleRepository = new ReviewCycleRepository(c)
   const cycle = await reviewCycleRepository.find(id)
-  if (cycle instanceof ApplicationError) throw toHttpException(cycle)
-  if (cycle === null) throw new HTTPException(404, { message: "cycle_not_found" })
+  if (cycle instanceof ApplicationError) {
+    throw toHttpException(cycle)
+  }
+  if (cycle === null) {
+    throw new HTTPException(404, { message: "cycle_not_found" })
+  }
   const repository = new OpenSystemProcedures(c).withGuards({})
   const definitions = await Promise.all(
     [cycle.goalsProcedureKey, cycle.evaluationProcedureKey].map((key) =>
@@ -29,11 +35,13 @@ export const GET = factory.createHandlers(zValidator("param", cycleParams), asyn
     ),
   )
   const workflows = definitions.map((definition) => {
-    if (definition === null || definition instanceof Error || definition.revision !== 1)
+    if (definition === null || definition instanceof Error || definition.revision !== 1) {
       throw new HTTPException(503, { message: "review_procedure_unavailable" })
+    }
     const policy = CompanyProcedureDecisionValue.parse(JSON.parse(definition.decisionPolicyJson))
-    if (policy instanceof Error)
+    if (policy instanceof Error) {
       throw new HTTPException(503, { message: "approval_policy_unavailable" })
+    }
     return { revision: definition.revision, workflow: policy.workflow }
   })
   await context.env.DB.batch(access.guards)

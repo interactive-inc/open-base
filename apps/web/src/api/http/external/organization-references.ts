@@ -28,6 +28,7 @@ export class OrganizationReferences {
     return {
       unreferenced: (id) => {
         const organization = { type: "organization", id } as const
+
         return [
           new RequirePartyUnreferencedByAffiliations(this.c).execute(organization),
           new RequireOwnerUnreferencedByContacts(this.c).execute(organization),
@@ -43,6 +44,7 @@ export class OrganizationReferences {
     return {
       unreferenced: (id) => {
         const department = { type: "department", id } as const
+
         return [
           new RequirePartyUnreferencedByAffiliations(this.c).execute(department),
           new RequireOwnerUnreferencedByContacts(this.c).execute(department),

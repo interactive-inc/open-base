@@ -93,8 +93,15 @@ export class RecordInvoice {
 
   async execute(props: Props) {
     const plan = await this.planInvoice(omitKeys(props, ["key"]), props.key)
-    if (plan instanceof ApplicationError) return plan
-    if ("replay" in plan) return plan.replay
+
+    if (plan instanceof ApplicationError) {
+      return plan
+    }
+
+    if ("replay" in plan) {
+      return plan.replay
+    }
+
     return this.deps.invoiceRepository.save(plan.invoice, props.key, plan.references, plan.effects)
   }
   /**
@@ -107,31 +114,45 @@ export class RecordInvoice {
     const replay = loaded.replay
     const latest = loaded.latest
     const recordedAt = loaded.recordedAt
-    if (replay)
+
+    if (replay) {
       return sameJson(InvoiceEntity.commandOf(replay.snapshot), command)
         ? { replay: { id: command.id, revision: replay.revision } }
         : new ConflictError("idempotency_key_reused")
-    if ((latest ? latest.expected_revision + 1 : 0) !== command.expected_revision)
+    }
+
+    if ((latest ? latest.expected_revision + 1 : 0) !== command.expected_revision) {
       return new ConflictError("invoice_revision_conflict")
+    }
+
     const change = command.change
     const drafting = change.type === "drafted" || change.type === "revised"
     const drafted = drafting ? await this.deps.draft(command) : null
-    if (drafted instanceof ApplicationError) return drafted
+
+    if (drafted instanceof ApplicationError) {
+      return drafted
+    }
+
     const approving = change.type === "issued" || change.type === "voided"
     const author = change.type === "issued" ? latest?.prepared_by : this.deps.accountId
+
     const authorization =
       approving && latest && recordedAt && author
         ? await this.deps.authorize(change.application_number, author, recordedAt)
         : null
+
     const checking = drafting || change.type === "issued"
+
     const original =
       command.original && checking
         ? await this.deps.invoiceRepository.findOriginal(command.original.invoice_id, command.id)
         : null
+
     const order =
       command.basis?.type === "order" && checking
         ? await this.deps.order(command.basis.order_id)
         : null
+
     const invoice = InvoiceEntity.change(latest, command, {
       accountId: this.deps.accountId,
       approval: authorization?.approval ?? null,
@@ -139,15 +160,24 @@ export class RecordInvoice {
       original,
       order: order?.agreement ?? null,
     })
-    if (invoice instanceof ApplicationError) return invoice
+
+    if (invoice instanceof ApplicationError) {
+      return invoice
+    }
+
     const effects = await this.deps.effects(invoice, key)
-    if (effects instanceof ApplicationError) return effects
+
+    if (effects instanceof ApplicationError) {
+      return effects
+    }
+
     const references = [
       ...(authorization ? [authorization.guard] : []),
       ...(drafted?.guards ?? []),
       ...(order ? [order.guard] : []),
       ...(await this.deps.references(invoice)),
     ]
+
     return { invoice, references, effects }
   }
 }

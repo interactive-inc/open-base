@@ -84,6 +84,7 @@ export class WorkExecutionRepository {
       ORDER BY slug LIMIT ${query.limit} OFFSET ${query.offset}
     `,
     )
+
     return this.read(access, statement)
   }
 
@@ -108,6 +109,7 @@ export class WorkExecutionRepository {
       ORDER BY run.received_at DESC, run.reporter_account_id, run.id LIMIT ${query.limit} OFFSET ${query.offset}
     `,
     )
+
     return this.read(access, statement)
   }
 
@@ -116,6 +118,7 @@ export class WorkExecutionRepository {
     const revision = input.expected_revision + 1
     const snapshot = JSON.stringify(input)
     const id = this.c.var.uuid()
+
     // 定義の識別子は最初の版で決まり、以後の版はそれを引き継ぐ。
     const write = toD1Statement(
       db,
@@ -125,6 +128,7 @@ export class WorkExecutionRepository {
         ${input.slug}, ${revision}, ${input.agent_id}, ${input.owner_employee_id}, ${input.status}, ${snapshot}, ${access.accountId}, ${access.now.toISOString()})
     `,
     )
+
     const replay = toD1Statement(
       db,
       sql`
@@ -132,6 +136,7 @@ export class WorkExecutionRepository {
       WHERE slug = ${input.slug} AND revision = ${revision} AND actor_account_id = ${access.accountId}
     `,
     )
+
     return this.write(access, {
       write,
       replay,
@@ -145,6 +150,7 @@ export class WorkExecutionRepository {
     const account = access.accountId
     const machine = Number(access.machine)
     const corrects = input.corrects_id ?? null
+
     // 定義が有効な最新版で、機械は自分の担当の定義だけに記録できる。条件に合わないと definition_id が NULL になり、追記は失敗する。
     const write = toD1Statement(
       db,
@@ -165,6 +171,7 @@ export class WorkExecutionRepository {
         ${input.definition_revision}, ${snapshot}, ${access.now.toISOString()})
     `,
     )
+
     // 再送には報告した版を返す。定義の置き換えで付け替えた実行も、報告した時の応答と同じになる。
     const replay = toD1Statement(
       db,
@@ -173,6 +180,7 @@ export class WorkExecutionRepository {
       WHERE run.reporter_account_id = ${account} AND run.id = ${input.id}
     `,
     )
+
     return this.write(access, {
       write,
       replay,
@@ -192,6 +200,7 @@ export class WorkExecutionRepository {
     withRuns = false,
   ) {
     const db = this.c.env.DB
+
     const state = (
       await db.batch<{ revision: number | null; runs: number }>([
         toD1Statement(
@@ -205,17 +214,28 @@ export class WorkExecutionRepository {
         ...access.guards,
       ])
     )[0]
+
     const current = state?.results[0]
-    if (current?.revision == null) return null
-    if (current.runs > 0 && !withRuns)
+
+    if (current?.revision == null) {
+      return null
+    }
+
+    if (current.runs > 0 && !withRuns) {
       return new ConflictError("work_execution_definition_has_runs")
-    if (current.revision !== expectedRevision) return new ConflictError("work_execution_conflict")
+    }
+
+    if (current.revision !== expectedRevision) {
+      return new ConflictError("work_execution_conflict")
+    }
+
     const unchanged = batchGuard(
       db,
       sql`(SELECT max(revision) FROM ${routineDefinitions} WHERE slug = ${slug}) = ${expectedRevision}
         AND (SELECT count(*) FROM ${routineRuns} run WHERE run.definition_id IN
           (SELECT id FROM ${routineDefinitions} WHERE slug = ${slug})) = ${current.runs}`,
     )
+
     const head = [
       ...access.guards,
       unchanged,
@@ -225,19 +245,23 @@ export class WorkExecutionRepository {
           (SELECT id FROM ${routineDefinitions} WHERE slug = ${slug})`,
       ),
     ]
+
     try {
       const results = await db.batch([
         ...head,
         toD1Statement(db, sql`DELETE FROM ${routineDefinitions} WHERE slug = ${slug}`),
       ])
+
       return {
         slug,
         deleted_revisions: results[head.length]?.meta.changes ?? 0,
         deleted_runs: results[head.length - 1]?.meta.changes ?? 0,
       }
     } catch (error) {
-      if (error instanceof Error && /malformed JSON|retained/i.test(error.message))
+      if (error instanceof Error && /malformed JSON|retained/i.test(error.message)) {
         return new ConflictError("work_execution_conflict", undefined, { cause: error })
+      }
+
       throw error
     }
   }
@@ -257,13 +281,18 @@ export class WorkExecutionRepository {
       target_expected_revision: number
     }>,
   ) {
-    if (props.slug === props.target_slug)
+    if (props.slug === props.target_slug) {
       return new ConflictError("work_execution_replace_same_definition")
+    }
+
     const db = this.c.env.DB
+
     const latest = (value: string) =>
       sql`(SELECT max(revision) FROM ${routineDefinitions} WHERE slug = ${value})`
+
     const runs = sql`(SELECT count(*) FROM ${routineRuns} run WHERE run.definition_id IN
       (SELECT id FROM ${routineDefinitions} WHERE slug = ${props.slug}))`
+
     const state = await db.batch<{
       revision: number | null
       runs: number
@@ -282,17 +311,28 @@ export class WorkExecutionRepository {
       ),
       ...props.access.guards,
     ])
+
     const current = state[0]?.results[0]
-    if (current?.revision == null) return null
-    if (current.target_id == null || current.target_revision == null)
+
+    if (current?.revision == null) {
+      return null
+    }
+
+    if (current.target_id == null || current.target_revision == null) {
       return new ConflictError("work_execution_replace_target_not_found")
-    if (current.target_status !== "active")
+    }
+
+    if (current.target_status !== "active") {
       return new ConflictError("work_execution_replace_target_retired")
+    }
+
     if (
       current.revision !== props.expected_revision ||
       current.target_revision !== props.target_expected_revision
-    )
+    ) {
       return new ConflictError("work_execution_conflict")
+    }
+
     const unchanged = batchGuard(
       db,
       sql`${latest(props.slug)} = ${props.expected_revision} AND ${runs} = ${current.runs}
@@ -301,6 +341,7 @@ export class WorkExecutionRepository {
             AND target.revision = ${props.target_expected_revision} AND target.status = 'active'
             AND ${latest(props.target_slug)} = ${props.target_expected_revision})`,
     )
+
     const head = [
       ...props.access.guards,
       unchanged,
@@ -311,11 +352,13 @@ export class WorkExecutionRepository {
           WHERE definition_id IN (SELECT id FROM ${routineDefinitions} WHERE slug = ${props.slug})`,
       ),
     ]
+
     try {
       const results = await db.batch([
         ...head,
         toD1Statement(db, sql`DELETE FROM ${routineDefinitions} WHERE slug = ${props.slug}`),
       ])
+
       return {
         slug: props.slug,
         replaced_by: props.target_slug,
@@ -324,8 +367,10 @@ export class WorkExecutionRepository {
         deleted_revisions: results[head.length]?.meta.changes ?? 0,
       }
     } catch (error) {
-      if (error instanceof Error && /malformed JSON|retained|immutable/i.test(error.message))
+      if (error instanceof Error && /malformed JSON|retained|immutable/i.test(error.message)) {
         return new ConflictError("work_execution_conflict", undefined, { cause: error })
+      }
+
       throw error
     }
   }
@@ -337,6 +382,7 @@ export class WorkExecutionRepository {
    */
   async deleteRun(access: RoutineAccess, reporterAccountId: string, id: string) {
     const db = this.c.env.DB
+
     const state = (
       await db.batch<{ definition_revision: number; corrections: number }>([
         toD1Statement(
@@ -352,9 +398,17 @@ export class WorkExecutionRepository {
         ...access.guards,
       ])
     )[0]
+
     const current = state?.results[0]
-    if (!current) return null
-    if (current.corrections > 0) return new ConflictError("work_execution_run_has_corrections")
+
+    if (!current) {
+      return null
+    }
+
+    if (current.corrections > 0) {
+      return new ConflictError("work_execution_run_has_corrections")
+    }
+
     const head = [
       ...access.guards,
       batchGuard(
@@ -366,6 +420,7 @@ export class WorkExecutionRepository {
               AND json_extract(later.snapshot_json, '$.corrects_id') = ${id})`,
       ),
     ]
+
     try {
       const results = await db.batch([
         ...head,
@@ -374,14 +429,17 @@ export class WorkExecutionRepository {
           sql`DELETE FROM ${routineRuns} WHERE reporter_account_id = ${reporterAccountId} AND id = ${id}`,
         ),
       ])
+
       return {
         id,
         reporter_account_id: reporterAccountId,
         deleted_runs: results[head.length]?.meta.changes ?? 0,
       }
     } catch (error) {
-      if (error instanceof Error && /malformed JSON/i.test(error.message))
+      if (error instanceof Error && /malformed JSON/i.test(error.message)) {
         return new ConflictError("work_execution_conflict", undefined, { cause: error })
+      }
+
       throw error
     }
   }
@@ -395,26 +453,37 @@ export class WorkExecutionRepository {
     },
   ) {
     const db = this.c.env.DB
+
     try {
       const result = (
         await db.batch<{ id: string; revision: number }>([...access.guards, input.write])
       )[0]
-      if (!result?.success) throw new Error("write failed")
+
+      if (!result?.success) {
+        throw new Error("write failed")
+      }
     } catch (error) {
       if (
         !(error instanceof Error) ||
         !/constraint|work_execution_definition_conflict/i.test(error.message)
-      )
+      ) {
         throw error
+      }
     }
+
     const result = (
       await db.batch<{ id: string; revision: number; snapshot_json: string }>([
         input.replay,
         ...access.guards,
       ])
     )[0]
+
     const prior = result?.results[0]
-    if (prior?.snapshot_json !== input.snapshot) return new ConflictError("work_execution_conflict")
+
+    if (prior?.snapshot_json !== input.snapshot) {
+      return new ConflictError("work_execution_conflict")
+    }
+
     return { id: prior.id, revision: prior.revision }
   }
 
@@ -425,7 +494,11 @@ export class WorkExecutionRepository {
         ...access.guards,
       ])
     )[0]
-    if (!result?.success) throw new Error("read failed")
+
+    if (!result?.success) {
+      throw new Error("read failed")
+    }
+
     return result.results.map((source) => ({
       ...JSON.parse(source.snapshot_json),
       ...omitKeys(source, ["snapshot_json"]),

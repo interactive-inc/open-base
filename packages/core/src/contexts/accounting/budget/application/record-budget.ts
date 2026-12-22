@@ -70,42 +70,63 @@ export class RecordBudget {
     const replay = loaded.replay
     const latest = loaded.latest
     const recordedAt = loaded.recordedAt
-    if (replay)
+
+    if (replay) {
       return sameJson(BudgetEntity.commandOf(replay.snapshot), omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
-    if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision)
+    }
+
+    if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision) {
       return new ConflictError("budget_revision_conflict")
+    }
+
     const scope = props.scope
     const change = props.change
+
     const unit =
       BudgetEntity.requiresOrganizationUnit(latest, props) && scope.kind === "organization"
         ? await this.deps.organizationUnit(scope.organization_id)
         : null
-    if (BudgetEntity.requiresOrganizationUnit(latest, props) && !unit)
+
+    if (BudgetEntity.requiresOrganizationUnit(latest, props) && !unit) {
       return new ConflictError("budget_organization_unavailable")
+    }
+
     const authorization =
       change.type === "confirmed" && latest?.status === "draft" && recordedAt
         ? await this.deps.authorize(change.application_number, latest.drafted_by, recordedAt)
         : null
+
     const others = latest
       ? []
       : await this.deps.budgetRepository.findOverlapping(scope, props.fiscal_year)
+
     const budget = BudgetEntity.change(latest, omitKeys(props, ["key"]), {
       accountId: this.deps.accountId,
       approval: authorization?.approval ?? null,
       organizationUnit: unit,
       others,
     })
-    if (budget instanceof ApplicationError) return budget
+
+    if (budget instanceof ApplicationError) {
+      return budget
+    }
+
     const references = authorization ? [authorization.guard] : []
+
     if (change.type !== "cancelled" && props.lines.length > 0) {
       const accounts = await this.deps.accounts([
         ...new Set(props.lines.map((line) => line.account_id)),
       ])
-      if (accounts.unavailable.length > 0) return new ConflictError("budget_account_unavailable")
+
+      if (accounts.unavailable.length > 0) {
+        return new ConflictError("budget_account_unavailable")
+      }
+
       references.push(accounts.guard)
     }
+
     return this.deps.budgetRepository.save(budget, props.key, references)
   }
 }

@@ -38,7 +38,10 @@ export class CompanyAccountProfileEntity {
       })
       .safeParse(props)
 
-    if (!parsed.success) return parsed.error
+    if (!parsed.success) {
+      return parsed.error
+    }
+
     if (
       parsed.data.displayName.trim() !== parsed.data.displayName ||
       parsed.data.displayName.includes("\0") ||
@@ -57,7 +60,10 @@ export class CompanyAccountProfileEntity {
   static displayNameFromAccount(name: string, email: string | null, accountId: string): string {
     for (const candidate of [name, email ?? "", accountId]) {
       const displayName = candidate.trim().slice(0, 200).trim()
-      if (displayName !== "") return displayName
+
+      if (displayName !== "") {
+        return displayName
+      }
     }
 
     return accountId.slice(0, 200)

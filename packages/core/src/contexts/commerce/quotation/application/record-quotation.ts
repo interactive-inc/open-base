@@ -45,10 +45,17 @@ export class RecordQuotation {
 
   async execute(props: Props) {
     const previous = await this.deps.quotationRepository.load(props.id, props.expected_revision)
-    if (!previous && props.expected_revision !== 0)
+
+    if (!previous && props.expected_revision !== 0) {
       return new ConflictError("quotation_revision_conflict")
+    }
+
     const entity = QuotationEntity.change(previous, omitKeys(props, ["key"]))
-    if (!entity) return new ConflictError("invalid_quotation_transition")
+
+    if (!entity) {
+      return new ConflictError("invalid_quotation_transition")
+    }
+
     return this.deps.quotationRepository.save(
       entity,
       props.key,

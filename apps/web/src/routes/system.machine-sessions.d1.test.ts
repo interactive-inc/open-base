@@ -23,7 +23,9 @@ async function createFixture(kind: "agent" | "service" | "connector" = "service"
   const createdAt = clock.at.getTime() - 1_000
   const expiresAt = clock.at.getTime() + 60_000
   const hash = await new SystemPrincipalSecretService().hashRawSecret(rawCredential)
-  if (hash instanceof Error) throw hash
+  if (hash instanceof Error) {
+    throw hash
+  }
   await fixture.database
     .prepare(`INSERT INTO system_accounts (id, status, token_version, created_at, updated_at)
        VALUES ('13943a8c-a101-4ba6-82d3-560dfa60c19b', 'active', 0, ?1, ?1)`)
@@ -107,7 +109,9 @@ describe("System machine access token", () => {
     const firstToken = await issuedToken(await context.issue())
     const secondSecret = "2".repeat(64)
     const secondHash = await new SystemPrincipalSecretService().hashRawSecret(secondSecret)
-    if (secondHash instanceof Error) throw secondHash
+    if (secondHash instanceof Error) {
+      throw secondHash
+    }
     await context.fixture.database
       .prepare(`INSERT INTO system_machine_credentials
       (id, principal_id, name, secret_hash, status, created_at, updated_at)
@@ -205,7 +209,9 @@ describe("System machine access token", () => {
         now: context.clock.at,
       })
       expect(token).not.toBeInstanceOf(Error)
-      if (token instanceof Error) throw token
+      if (token instanceof Error) {
+        throw token
+      }
       expect((await context.read(token)).status).toBe(401)
     }
   })
@@ -232,11 +238,12 @@ describe("System machine access token", () => {
       // 認証の読取後、確定のbatchを送る直前に別の書き込みを割り込ませる。
       const interleaved = new Proxy(database, {
         get(target, property) {
-          if (property === "batch")
+          if (property === "batch") {
             return async (statements: Array<D1PreparedStatement>) => {
               await execSql(database, changeSql)
               return database.batch(statements)
             }
+          }
           const value: unknown = Reflect.get(target, property, target)
           return typeof value === "function" ? value.bind(target) : value
         },
@@ -290,7 +297,7 @@ describe("System machine access token", () => {
     let interleaved = false
     return new Proxy(database, {
       get(target, property) {
-        if (property === "batch")
+        if (property === "batch") {
           return async (statements: D1PreparedStatement[]) => {
             if (!interleaved) {
               interleaved = true
@@ -298,6 +305,7 @@ describe("System machine access token", () => {
             }
             return target.batch(statements)
           }
+        }
         const value = Reflect.get(target, property)
         return typeof value === "function" ? value.bind(target) : value
       },
@@ -330,7 +338,9 @@ describe("System machine access token", () => {
           await issuedToken(await context.issue())
         }
       }
-      if (order === "before-read") await interleave()
+      if (order === "before-read") {
+        await interleave()
+      }
       const database =
         order === "before-read"
           ? context.fixture.context.env.DB

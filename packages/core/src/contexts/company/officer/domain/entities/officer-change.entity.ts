@@ -45,18 +45,33 @@ export class OfficerChangeEntity {
     change: Omit<CompanyChangeInput, "actorAccountId">,
   ): OfficerChangeEntity | CompanyResourceValidationError | CompanyForbiddenError {
     const organizationId = change.resources[0]?.organizationId ?? ""
-    if (!actor.canAccessOrganization(organizationId) || !actor.hasPermission("officer:write"))
+
+    if (!actor.canAccessOrganization(organizationId) || !actor.hasPermission("officer:write")) {
       return new CompanyForbiddenError()
+    }
+
     const command = CompanyChangeValue.create({ ...change, actorAccountId: actor.accountId })
-    if (command instanceof CompanyResourceValidationError) return command
-    if (!command.matches(changeAction[action], ["officer"]))
+
+    if (command instanceof CompanyResourceValidationError) {
+      return command
+    }
+
+    if (!command.matches(changeAction[action], ["officer"])) {
       return new CompanyResourceValidationError("invalid_change")
-    if (action === "register" && command.corrections.length > 0)
+    }
+
+    if (action === "register" && command.corrections.length > 0) {
       return new CompanyResourceValidationError("invalid_change")
+    }
+
     for (const resource of command.resources) {
       const invalid = OfficerTermValue.validate(resource)
-      if (invalid !== null) return invalid
+
+      if (invalid !== null) {
+        return invalid
+      }
     }
+
     return new OfficerChangeEntity({ entry: command })
   }
 }

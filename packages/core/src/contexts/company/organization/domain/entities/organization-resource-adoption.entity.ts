@@ -74,36 +74,45 @@ export class OrganizationResourceAdoptionEntity {
   }
   static create(props: Props): OrganizationResourceAdoptionEntity | CompanyValidationError {
     const parsed = schema.safeParse(props)
-    if (!parsed.success)
+
+    if (!parsed.success) {
       return new CompanyValidationError(
         "組織の接続内容が不正です",
         "invalid_organization_adoption",
         { cause: parsed.error },
       )
+    }
+
     return new OrganizationResourceAdoptionEntity(parsed.data)
   }
   toChanges(
     snapshot: OrganizationResourceAdoptionSnapshotValue,
   ): ReadonlyArray<CompanyChangeValue> | CompanyConflictError | CompanyValidationError {
     const source = snapshot.value
+
     if (
       source.organizationUnit.id !== this.organizationUnitId ||
       snapshot.digest !== this.snapshotDigest ||
       (source.organizationRevision ?? 0) !== this.expectedRevision ||
       source.bindingOrganizationId !== null ||
       source.pendingOperations !== 0
-    )
+    ) {
       return new CompanyConflictError(
         "移行対象が変更されています。再確認してください",
         "organization_resource_adoption_conflict",
       )
-    if (source.periods.length === 0 || source.periods.length > 100)
+    }
+
+    if (source.periods.length === 0 || source.periods.length > 100) {
       return new CompanyValidationError(
         "移行する期間履歴は1件から100件で指定してください",
         "invalid_organization_adoption",
       )
+    }
+
     const revisions = new Map<string, number>()
     const changes: CompanyChangeValue[] = []
+
     for (const period of source.periods) {
       if (
         (period.recordedByActionId ===
@@ -114,11 +123,14 @@ export class OrganizationResourceAdoptionEntity {
         period.recordedAt === 0
       ) {
         const confirmation = this.initializationConfirmation
-        if (confirmation === undefined)
+
+        if (confirmation === undefined) {
           return new CompanyValidationError(
             "初期データの仮期間は組織の確定履歴へ接続できません",
             "organization_history_confirmation_required",
           )
+        }
+
         if (
           source.periods.length !== 1 ||
           source.organizationUnit.id !== COMPANY_ROOT_ORGANIZATION_UNIT_ID ||
@@ -133,11 +145,13 @@ export class OrganizationResourceAdoptionEntity {
           period.isVoid !== 0 ||
           period.endsOn !== null ||
           confirmation.startsOn > this.observedOn
-        )
+        ) {
           return new CompanyValidationError(
             "確認対象の初期履歴が変更されています",
             "invalid_organization_adoption",
           )
+        }
+
         const resource: ResourceRevisionInput = {
           organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
           type: "organization-unit",
@@ -154,6 +168,7 @@ export class OrganizationResourceAdoptionEntity {
             parentOrganizationUnitId: period.parentOrganizationUnitId,
           },
         }
+
         const change = CompanyChangeValue.createHistoryBatch({
           commandId: `org-adoption:${this.commandId}:0`,
           expectedRevision: this.expectedRevision,
@@ -170,28 +185,37 @@ export class OrganizationResourceAdoptionEntity {
             },
           ],
         })
-        if (change instanceof Error)
+
+        if (change instanceof Error) {
           return new CompanyValidationError(
             "確認した組織期間が不正です",
             "invalid_organization_adoption",
             { cause: change },
           )
+        }
+
         return [change]
       }
-      if (this.initializationConfirmation !== undefined)
+
+      if (this.initializationConfirmation !== undefined) {
         return new CompanyValidationError(
           "初期データ以外の期間を置き換えることはできません",
           "invalid_organization_adoption",
         )
+      }
+
       if (
         period.organizationUnitId !== source.organizationUnit.id ||
         period.revision !== (revisions.get(period.periodId) ?? 0) + 1
-      )
+      ) {
         return new CompanyValidationError(
           "組織履歴に欠落または所有者の不一致があります",
           "invalid_organization_adoption",
         )
+      }
+
       revisions.set(period.periodId, period.revision)
+
       const change = CompanyChangeValue.create({
         commandId: `org-adoption:${this.commandId}:${changes.length}`,
         expectedRevision: this.expectedRevision + changes.length,
@@ -217,12 +241,16 @@ export class OrganizationResourceAdoptionEntity {
           },
         ],
       })
-      if (change instanceof Error)
+
+      if (change instanceof Error) {
         return new CompanyValidationError("組織履歴が不正です", "invalid_organization_adoption", {
           cause: change,
         })
+      }
+
       changes.push(change)
     }
+
     return changes
   }
 }

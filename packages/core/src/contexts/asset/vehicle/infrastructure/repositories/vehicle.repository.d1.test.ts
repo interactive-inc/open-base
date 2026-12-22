@@ -235,12 +235,13 @@ test("理由を省いて版を足し、運転の記録が指さない車両だ�
   }
   const logged = vehicleOf({ id: crypto.randomUUID(), registration_number: "SAMPLE 000 X 00-02" })
   const checked = vehicleOf({ id: crypto.randomUUID(), registration_number: "SAMPLE 000 X 00-03" })
-  for (const vehicle of [logged, checked])
+  for (const vehicle of [logged, checked]) {
     await new RecordVehicle(createContext(db), { vehicleRepository: vehicles }).execute({
       ...vehicle,
       key: crypto.randomUUID(),
       context: { today },
     })
+  }
   await new RecordDrivingLog(createContext(db), {
     ...driving,
     ...drivingPreparation,
@@ -255,7 +256,7 @@ test("理由を省いて版を足し、運転の記録が指さない車両だ�
     ...checkOf({ vehicle_id: checked.id, detector: null }),
     key: crypto.randomUUID(),
   })
-  for (const vehicle of [logged, checked])
+  for (const vehicle of [logged, checked]) {
     expect(
       await new DeleteVehicle(createContext(db), {
         vehicleRepository: vehicles,
@@ -265,5 +266,6 @@ test("理由を省いて版を足し、運転の記録が指さない車両だ�
         expected_revision: 1,
       }),
     ).toMatchObject({ constructor: ConflictError, code: "vehicle_referenced" })
+  }
   expect(await vehicles.readState(logged.id)).not.toBeNull()
 })

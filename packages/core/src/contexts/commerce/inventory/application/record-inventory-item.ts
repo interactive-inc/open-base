@@ -45,18 +45,27 @@ export class RecordInventoryItem {
       ...omitKeys(props, ["key"]),
       negative_on_hand: props.negative_on_hand ?? "reject",
     }
+
     const loaded = await this.deps.inventoryItemRepository.load(command.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, command)
         ? { id: command.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
     const entries = latest
       ? await this.deps.inventoryEntryAdapter.readEntries({ item_id: command.id })
       : []
+
     const item = InventoryItemEntity.change(latest, command, { entries })
-    if (item instanceof ApplicationError) return item
+
+    if (item instanceof ApplicationError) {
+      return item
+    }
+
     return this.deps.inventoryItemRepository.save(item, props.key, [
       ...(this.deps.references ?? []),
       ...(latest

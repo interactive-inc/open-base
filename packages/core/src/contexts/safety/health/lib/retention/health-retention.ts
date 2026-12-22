@@ -33,7 +33,9 @@ export class HealthRetention {
 
   private static addUtc(day: string, years: number, months: number) {
     const value = new Date(`${day}T00:00:00Z`)
+
     value.setUTCFullYear(value.getUTCFullYear() + years, value.getUTCMonth() + months)
+
     return value.toISOString().slice(0, 10)
   }
 
@@ -45,6 +47,7 @@ export class HealthRetention {
 
   static healthRetainUntil(type: RetentionTarget, lastRecordedOn: string) {
     const years = HealthRetentionRule.healthRetentionRuleOn(lastRecordedOn)?.years[type] ?? null
+
     return years === null ? null : HealthRetention.addUtc(lastRecordedOn, years, 0)
   }
 
@@ -52,6 +55,7 @@ export class HealthRetention {
 
   static isHealthRetentionOver(type: RetentionTarget, lastRecordedOn: string, today: string) {
     const until = HealthRetention.healthRetainUntil(type, lastRecordedOn)
+
     return until !== null && today > until
   }
 
@@ -68,9 +72,14 @@ export class HealthRetention {
       submitted_on: string | null
     }>,
   ) {
-    if (!HealthRetention.SUBMITTED_CHECKUP_KINDS.includes(checkup.kind))
+    if (!HealthRetention.SUBMITTED_CHECKUP_KINDS.includes(checkup.kind)) {
       return HealthRetention.addUtc(checkup.examined_on, 0, 3)
-    if (checkup.submitted_on === null) return null
+    }
+
+    if (checkup.submitted_on === null) {
+      return null
+    }
+
     return HealthRetention.addUtc(
       checkup.submitted_on,
       0,

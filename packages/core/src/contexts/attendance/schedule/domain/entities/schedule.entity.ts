@@ -71,17 +71,21 @@ export class ScheduleEntity {
     approval?: ApprovedSubmission,
   ) {
     const command = new ScheduleChangeValue(input)
+
     if (
       command.action === "apply" &&
       (!previous?.approval_payload ||
         !approval?.matches(command.application_number, previous.approval_payload))
-    )
+    ) {
       return null
+    }
+
     const id = command.id
     const expected_revision = command.expected_revision
     const action = command.action
     const starts_at = command.starts_at
     const ends_at = command.ends_at
+
     if (
       previous
         ? previous.id !== id ||
@@ -90,17 +94,31 @@ export class ScheduleEntity {
           previous.status === "cancelled" ||
           previous.status === "approved"
         : expected_revision !== 0
-    )
+    ) {
       return null
+    }
+
     const same = previous && starts_at === previous.starts_at && ends_at === previous.ends_at
-    if (action === "apply" && (!same || previous?.status !== "requested")) return null
-    if (action === "cancel" && !same) return null
+
+    if (action === "apply" && (!same || previous?.status !== "requested")) {
+      return null
+    }
+
+    if (action === "cancel" && !same) {
+      return null
+    }
+
     if (
       action === "plan" &&
       (starts_at <= now.toISOString() || (previous && previous.status !== "planned"))
-    )
+    ) {
       return null
-    if (action === "overtime" && previous && previous.status !== "requested") return null
+    }
+
+    if (action === "overtime" && previous && previous.status !== "requested") {
+      return null
+    }
+
     const status =
       action === "plan"
         ? "planned"
@@ -109,7 +127,9 @@ export class ScheduleEntity {
           : action === "apply"
             ? "approved"
             : "cancelled"
+
     const time_zone = previous?.time_zone ?? zone
+
     const approval_payload =
       action === "overtime"
         ? {
@@ -125,6 +145,7 @@ export class ScheduleEntity {
             }),
           }
         : null
+
     const fields: Readonly<ScheduleSnapshot> = {
       id,
       expected_revision,
@@ -137,6 +158,7 @@ export class ScheduleEntity {
       time_zone,
       approval_payload,
     }
+
     return new ScheduleEntity({
       id: fields.id,
       expectedRevision: fields.expected_revision,

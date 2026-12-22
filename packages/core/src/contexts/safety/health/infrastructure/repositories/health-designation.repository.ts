@@ -38,6 +38,7 @@ export class HealthDesignationRepository {
   async list(query: HealthDesignationQuery) {
     const status = query.status
     const page = omitKeys(query, ["status"])
+
     const rows = await this.c.var.revisions.read<HealthDesignation>(
       {
         ...storage,
@@ -49,6 +50,7 @@ export class HealthDesignationRepository {
       },
       page,
     )
+
     return rows.map((row) => ({
       ...row,
       approval_payload: healthApprovalRules.healthApprovalPayloadOf(row, row.revision),
@@ -63,6 +65,7 @@ export class HealthDesignationRepository {
         compare: "latest",
       })
     ).replay
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       state: await this.readState(id),
@@ -86,8 +89,13 @@ export class HealthDesignationRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = rows?.results[0]
-    if (!row) return null
+
+    if (!row) {
+      return null
+    }
+
     return {
       designation: parse(row),
       revision: row.revision,
@@ -104,6 +112,7 @@ export class HealthDesignationRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     return (rows?.results.length ?? 0) > 0
   }
 
@@ -132,6 +141,7 @@ export class HealthDesignationRepository {
       change: designation.change,
       reason: designation.reason,
     }
+
     return this.c.var.revisions.save(storage, { command, key, references })
   }
 }

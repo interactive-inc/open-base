@@ -26,23 +26,32 @@ export const GET = companyFactory.createHandlers(
     "query",
     z.object({ employee_id: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/) }).strict(),
     (validation) => {
-      if (!validation.success) throw new CompanyQueryInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyQueryInvalidError(validation.error)
+      }
     },
   ),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
+    if (actor === undefined) {
+      throw new CompanyAuthenticationRequiredError()
+    }
     if (
       !actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
       !actor.hasCapability("company:admin")
-    )
+    ) {
       throw new CompanyAccessDeniedError()
-    if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+    }
+    if (context.env.DB === undefined) {
+      throw new CompanyDatabaseUnavailableError()
+    }
     const observedOn = context.var.companyBusinessDate.resolve({
       now: (context.var.companyClock?.() ?? new Date()).toISOString(),
       timeZone: context.env.COMPANY_TIME_ZONE,
     })
-    if (observedOn instanceof Error) throw new CompanyReadUnavailableError(observedOn)
+    if (observedOn instanceof Error) {
+      throw new CompanyReadUnavailableError(observedOn)
+    }
     const assignmentResourceAdoptionSnapshotAdapter = new AssignmentResourceAdoptionSnapshotAdapter(
       {
         env: { ...context.env, DB: context.env.DB },
@@ -52,11 +61,14 @@ export const GET = companyFactory.createHandlers(
     const snapshot = await assignmentResourceAdoptionSnapshotAdapter.find(
       context.req.valid("query").employee_id,
     )
-    if (snapshot instanceof Error) throw new CompanyReadUnavailableError(snapshot)
-    if (snapshot === null)
+    if (snapshot instanceof Error) {
+      throw new CompanyReadUnavailableError(snapshot)
+    }
+    if (snapshot === null) {
       throw toHttpException(
         new CompanyNotFoundError("従業員が見つかりません", "employee_not_found"),
       )
+    }
     return context.json({
       snapshot: snapshot.value,
       snapshotDigest: snapshot.digest,
@@ -72,7 +84,9 @@ export const POST = companyFactory.createHandlers(
     "header",
     z.object({ "idempotency-key": z.string().regex(/^\S{1,200}$/) }),
     (validation) => {
-      if (!validation.success) throw new CompanyHeadersInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyHeadersInvalidError(validation.error)
+      }
     },
   ),
   zValidator(
@@ -105,13 +119,19 @@ export const POST = companyFactory.createHandlers(
       })
       .strict(),
     (validation) => {
-      if (!validation.success) throw new CompanyBodyInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyBodyInvalidError(validation.error)
+      }
     },
   ),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
-    if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+    if (actor === undefined) {
+      throw new CompanyAuthenticationRequiredError()
+    }
+    if (context.env.DB === undefined) {
+      throw new CompanyDatabaseUnavailableError()
+    }
     const c = { env: { ...context.env, DB: context.env.DB }, var: context.var }
     const assignmentResourceAdoptionRepository = new AssignmentResourceAdoptionRepository({
       env: { DB: context.env.DB, COMPANY_TIME_ZONE: context.env.COMPANY_TIME_ZONE },
@@ -126,7 +146,9 @@ export const POST = companyFactory.createHandlers(
       ...context.req.valid("json"),
       commandId: context.req.valid("header")["idempotency-key"],
     })
-    if (applied instanceof CompanyOperationError) throw toHttpException(applied)
+    if (applied instanceof CompanyOperationError) {
+      throw toHttpException(applied)
+    }
     return context.json(applied, applied.replayed ? 200 : 201)
   },
 )

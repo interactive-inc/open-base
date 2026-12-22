@@ -23,14 +23,20 @@ export const GET = systemFactory.createHandlers(
         stepUpToken: null,
       },
     )
-    if (authorization instanceof Error) throw new SystemWorkItemHttpError(authorization)
+    if (authorization instanceof Error) {
+      throw new SystemWorkItemHttpError(authorization)
+    }
     const systemWorkItemRepository = new SystemWorkItemRepository(context)
     const workItem = await systemWorkItemRepository.findCurrent(
       authorization,
       context.req.valid("param").task,
     )
-    if (workItem instanceof Error) throw new SystemWorkItemHttpError(workItem)
-    if (workItem === null) throw new SystemWorkItemHttpError(new SystemWorkItemError("not_found"))
+    if (workItem instanceof Error) {
+      throw new SystemWorkItemHttpError(workItem)
+    }
+    if (workItem === null) {
+      throw new SystemWorkItemHttpError(new SystemWorkItemError("not_found"))
+    }
     return context.json(systemWorkItemResponseSchema.parse({ workItem: workItem }), 200)
   },
 )
@@ -55,7 +61,9 @@ export const DELETE = systemFactory.createHandlers(
         stepUpToken: null,
       },
     )
-    if (authorization instanceof Error) throw new SystemWorkItemHttpError(authorization)
+    if (authorization instanceof Error) {
+      throw new SystemWorkItemHttpError(authorization)
+    }
     const systemWorkItemRepository = new SystemWorkItemRepository(context)
     const deleteSystemWorkItem = new DeleteSystemWorkItem(context, {
       authorization,
@@ -65,7 +73,9 @@ export const DELETE = systemFactory.createHandlers(
       id: context.req.valid("param").task,
       expectedRevision: context.req.valid("query").expected_revision,
     })
-    if (deleted instanceof Error) throw new SystemWorkItemHttpError(deleted)
+    if (deleted instanceof Error) {
+      throw new SystemWorkItemHttpError(deleted)
+    }
     return context.json(deleted, 200)
   },
 )

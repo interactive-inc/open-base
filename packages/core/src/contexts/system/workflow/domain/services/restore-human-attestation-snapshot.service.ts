@@ -20,7 +20,11 @@ export type HumanAttestationSnapshot = Readonly<
 export class RestoreHumanAttestationSnapshotService {
   restore(...input: Parameters<typeof HumanAttestationEntity.create>) {
     const record = HumanAttestationEntity.create(...input)
-    if (record instanceof Error) return record
+
+    if (record instanceof Error) {
+      return record
+    }
+
     return Object.freeze({
       action: record.action,
       actorAccountId: record.actorAccountId,

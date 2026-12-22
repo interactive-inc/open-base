@@ -21,26 +21,49 @@ export class VerifyRecordRetirementDisclosureAdapter {
     input: unknown,
     authentication: SystemReadAuthentication,
   ) {
-    if (options.assertions.length === 0) return new Error("retirement disclosure guards required")
+    if (options.assertions.length === 0) {
+      return new Error("retirement disclosure guards required")
+    }
+
     const recordAuthorization = new PreservedRecordAuthorizationAdapter(this.c)
+
     const proof = await recordAuthorization.authorize({
       action: "read",
       authentication: authentication,
       at: options.now(),
     })
-    if (proof instanceof Error) return proof
-    if (proof === null) return new Error("retirement disclosure authorization denied")
+
+    if (proof instanceof Error) {
+      return proof
+    }
+
+    if (proof === null) {
+      return new Error("retirement disclosure authorization denied")
+    }
+
     const authority = proof.assertions(options.now())
-    if (authority instanceof Error) return authority
+
+    if (authority instanceof Error) {
+      return authority
+    }
+
     const coverage = await new VerifyRecordRetirementCoverageAdapter(this.c).verify(
       {
         assertions: [...options.assertions, ...authority],
       },
       input,
     )
-    if (coverage instanceof Error) return coverage
+
+    if (coverage instanceof Error) {
+      return coverage
+    }
+
     const current = proof.assertions(options.now())
-    if (current instanceof Error) return current
+
+    if (current instanceof Error) {
+      return current
+    }
+
     const guard = toD1Statement(
       this.c.env.DB,
       sql`WITH evaluation AS (
@@ -66,11 +89,16 @@ export class VerifyRecordRetirementDisclosureAdapter {
       ))
     ) THEN 1 ELSE json_extract('{}','record_retirement_disclosure_changed') END`,
     )
+
     const assertions = Object.freeze([...coverage.assertions, ...current, guard])
+
     try {
       const checked = await this.c.env.DB.batch([...assertions])
-      if (checked.length !== assertions.length || checked.some((check) => !check.success))
+
+      if (checked.length !== assertions.length || checked.some((check) => !check.success)) {
         return new Error("retirement disclosure unavailable")
+      }
+
       return Object.freeze({ coverage, actorAccountId: authentication.accountId, assertions })
     } catch (cause) {
       return new Error("retirement disclosure unavailable", { cause })

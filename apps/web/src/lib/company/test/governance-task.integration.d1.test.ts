@@ -18,8 +18,9 @@ describe("公開Companyから業務Taskへの接続", () => {
       const assignment = c.resources.find(
         (resource) => resource.type === "responsibility-assignment",
       )
-      if (person === undefined || assignment === undefined)
+      if (person === undefined || assignment === undefined) {
         throw new Error("holder fixture is missing")
+      }
       await c.write([
         {
           ...assignment,
@@ -42,36 +43,39 @@ describe("公開Companyから業務Taskへの接続", () => {
         resolvedAt: c.at,
       }
       const resolved = await resolver.resolve(input)
-      if (resolved instanceof Error) throw resolved
+      if (resolved instanceof Error) {
+        throw resolved
+      }
       expect(resolved.task.candidates.map((candidate) => candidate.accountId)).toEqual([
         person.accountId,
       ])
-      if (kind === "missing")
+      if (kind === "missing") {
         await c.database
           .prepare("DELETE FROM system_principals WHERE account_id = ?1")
           .bind(person.accountId)
           .run()
-      else if (kind === "locked")
+      } else if (kind === "locked") {
         await c.database
           .prepare(
             "UPDATE system_accounts SET status = 'locked', token_version = token_version + 1 WHERE id = ?1",
           )
           .bind(person.accountId)
           .run()
-      else if (kind === "agent")
+      } else if (kind === "agent") {
         await c.database
           .prepare(
             "UPDATE system_principals SET kind = 'agent', revision = revision + 1 WHERE account_id = ?1",
           )
           .bind(person.accountId)
           .run()
-      else
+      } else {
         await c.database
           .prepare(
             "UPDATE system_principals SET created_at = ?2, updated_at = ?2, revision = revision + 1 WHERE account_id = ?1",
           )
           .bind(person.accountId, c.at.getTime() + 1)
           .run()
+      }
       expect(await resolver.resolve(input)).toBeInstanceOf(Error)
     },
   )
@@ -83,8 +87,9 @@ describe("公開Companyから業務Taskへの接続", () => {
       const assignment = c.resources.find(
         (resource) => resource.type === "responsibility-assignment",
       )
-      if (person === undefined || assignment === undefined)
+      if (person === undefined || assignment === undefined) {
         throw new Error("holder fixture is missing")
+      }
       const changes: ResourceRevisionInput[] = []
       if (holderType === "organizational-office") {
         const employmentId = await c.database
@@ -93,17 +98,23 @@ describe("公開Companyから業務Taskへの接続", () => {
           )
           .bind(person.employeeId)
           .first<string>("resource_id")
-        if (employmentId === null) throw new Error("employment fixture is missing")
+        if (employmentId === null) {
+          throw new Error("employment fixture is missing")
+        }
         const rootId = await c.database
           .prepare(
             "SELECT organization_unit_id FROM company_organization_unit_period_versions WHERE kind = 'COMPANY' LIMIT 1",
           )
           .first<string>("organization_unit_id")
-        if (rootId === null) throw new Error("company root fixture missing")
+        if (rootId === null) {
+          throw new Error("company root fixture missing")
+        }
         const snapshot = await new OrganizationResourceAdoptionSnapshotAdapter(
           createContext(c.database),
         ).find(rootId)
-        if (snapshot === null || snapshot instanceof Error) throw new Error("root snapshot missing")
+        if (snapshot === null || snapshot instanceof Error) {
+          throw new Error("root snapshot missing")
+        }
         const adoption = OrganizationResourceAdoptionEntity.create({
           commandId: "governance-root-adoption",
           organizationUnitId: rootId,
@@ -125,12 +136,16 @@ describe("公開Companyから業務Taskへの接続", () => {
           actorAccountId: person.accountId,
           recordedAt: c.at.getTime(),
         })
-        if (adoption instanceof Error) throw adoption
+        if (adoption instanceof Error) {
+          throw adoption
+        }
         const adopted = await new OrganizationResourceAdoptionRepository({
           ...createContext(c.database),
           env: c.context.env,
         }).adopt(adoption)
-        if (adopted instanceof Error) throw adopted
+        if (adopted instanceof Error) {
+          throw adopted
+        }
         changes.push(
           {
             ...assignment,
@@ -198,7 +213,9 @@ describe("公開Companyから業務Taskへの接続", () => {
         dueAt: null,
         resolvedAt: c.at,
       })
-      if (resolved instanceof Error) throw resolved
+      if (resolved instanceof Error) {
+        throw resolved
+      }
       expect(resolved.task).toMatchObject({
         requiredApprovals: 1,
         requiredParticipants: 1,
@@ -223,7 +240,9 @@ describe("公開Companyから業務Taskへの接続", () => {
         resource.type === "account-employee-link" &&
         resource.attributes.accountId === c.people[2]?.accountId,
     )
-    if (first === undefined || second === undefined) throw new Error("link fixtures are missing")
+    if (first === undefined || second === undefined) {
+      throw new Error("link fixtures are missing")
+    }
     await execSql(c.database, "DROP TRIGGER company_account_employee_resource_owner_guard")
     // 対応の投影は別の相手への付け替えを中断するので、対応表も同じ形に壊してから公開側を書く。
     // 対応表の保護 trigger は製品の migration ごとに名前が異なるので、表から引いて外す。
@@ -232,7 +251,9 @@ describe("公開Companyから業務Taskへの接続", () => {
         "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'company_account_employee_links'",
       )
       .all<{ name: string }>()
-    for (const guard of guards.results) await execSql(c.database, `DROP TRIGGER "${guard.name}"`)
+    for (const guard of guards.results) {
+      await execSql(c.database, `DROP TRIGGER "${guard.name}"`)
+    }
     const swapped = [
       [first.attributes.accountId, second.attributes.employeeId],
       [second.attributes.accountId, first.attributes.employeeId],
@@ -287,7 +308,9 @@ describe("公開Companyから業務Taskへの接続", () => {
       resolvedAt: c.at,
     }
     const resolved = await resolver.resolve(input)
-    if (resolved instanceof Error) throw resolved
+    if (resolved instanceof Error) {
+      throw resolved
+    }
     expect(resolved.task).toMatchObject({
       requiredApprovals: 2,
       requiredParticipants: 2,
@@ -303,7 +326,9 @@ describe("公開Companyから業務Taskへの接続", () => {
     expect(await resolver.resolve({ ...input, payload: { amount: 1001 } })).toBeInstanceOf(Error)
     expect(await resolver.resolve({ ...input, payload: { amount: "500" } })).toBeInstanceOf(Error)
     const assignment = c.resources.find((resource) => resource.type === "responsibility-assignment")
-    if (assignment === undefined) throw new Error("assignment is missing")
+    if (assignment === undefined) {
+      throw new Error("assignment is missing")
+    }
     await c.write([{ ...assignment, revision: 2, state: "void" }])
     const failure = await c.database.batch([...resolved.guards]).then(
       () => null,

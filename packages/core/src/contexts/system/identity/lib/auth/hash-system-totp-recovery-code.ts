@@ -3,7 +3,9 @@ import { normalizeSystemTotpRecoveryCode } from "@open-base/core/system/identity
 /** 復旧コードを保存用の hash へ変換する。正規化してから取るので、入力の揺れで一致しなくなることはない。 */
 export async function hashSystemTotpRecoveryCode(input: string): Promise<string | Error> {
   const normalized = normalizeSystemTotpRecoveryCode(input)
-  if (normalized === null) return new Error("recovery code is malformed")
+  if (normalized === null) {
+    return new Error("recovery code is malformed")
+  }
 
   try {
     const digest = await crypto.subtle.digest(

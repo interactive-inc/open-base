@@ -35,7 +35,7 @@ async function permissions(fixture: Fixture, index: number, keys: ReadonlyArray<
     )
     .bind(roleId, `custom:review-${roleId}`)
     .run()
-  if (keys.length > 0)
+  if (keys.length > 0) {
     await fixture.database.batch(
       keys.map((key) =>
         fixture.database
@@ -45,6 +45,7 @@ async function permissions(fixture: Fixture, index: number, keys: ReadonlyArray<
           .bind(roleId, key),
       ),
     )
+  }
   await fixture.database
     .prepare(
       "INSERT INTO system_role_bindings (id, account_id, role_id, created_at) VALUES (?, ?, ?, 0)",
@@ -106,7 +107,9 @@ async function delegatedFixture() {
     ...input,
     command: await fixture.command("create_cycle", input, input.id),
   })
-  if (cycle instanceof ApplicationError) throw cycle
+  if (cycle instanceof ApplicationError) {
+    throw cycle
+  }
   const context = fixture.context(0)
   const sheetInput = { id: crypto.randomUUID(), cycle_id: cycle.id, goals: [fixture.goal] }
   const sheet = await new CreateReviewSheet(context, {
@@ -118,7 +121,9 @@ async function delegatedFixture() {
     ...sheetInput,
     command: await fixture.command("create_sheet", sheetInput, sheetInput.id),
   })
-  if (sheet instanceof ApplicationError) throw sheet
+  if (sheet instanceof ApplicationError) {
+    throw sheet
+  }
   const submit = { operation: "submit_goals" as const, expected_revision: 1, reason: "提出" }
   const submitted = await new ChangeReviewSheet(context, {
     reviewSheetRepository: new ReviewSheetRepository(context),
@@ -130,7 +135,9 @@ async function delegatedFixture() {
     ...submit,
     command: await fixture.command(submit.operation, submit, sheet.id),
   })
-  if (submitted instanceof ApplicationError) throw submitted
+  if (submitted instanceof ApplicationError) {
+    throw submitted
+  }
   const delegations = new SystemD1ProcedureDelegationAdapter(context)
   const delegation = await delegations.create({
     delegatorAccountId: fixture.people[1]!.accountId,
@@ -140,8 +147,9 @@ async function delegatedFixture() {
     endsAt: new Date(fixture.at.getTime() + 600000),
     createdAt: new Date(fixture.at.getTime() - 2000),
   })
-  if (delegation instanceof Error || delegation === "overlap")
+  if (delegation instanceof Error || delegation === "overlap") {
     throw new Error("delegation setup failed")
+  }
   return { ...fixture, delegatedSheet: sheet, delegations, delegation }
 }
 
@@ -167,7 +175,9 @@ test("全社閲覧のない正当な委任先も一覧・詳細・履歴を読�
 test("本人・評価者・無関係な利用者・全社閲覧者・管理者の閲覧範囲を分ける", async () => {
   const fixture = await reviewHttpFixture()
   const localKeys = REVIEW_PERMISSION_KEYS.filter((key) => key !== "review:read:all")
-  for (const index of [0, 1, 2, 3]) await permissions(fixture, index, localKeys)
+  for (const index of [0, 1, 2, 3]) {
+    await permissions(fixture, index, localKeys)
+  }
   const path = `/talent/reviews/sheets/${fixture.sheet.id}`
   expect((await fixture.call(0, path)).status).toBe(200)
   expect((await fixture.call(1, path)).status).toBe(403)
@@ -190,7 +200,9 @@ async function employeeCode(fixture: Fixture, index: number, code: string) {
     types: ["employee"],
     ids: [fixture.people[index]!.employeeId],
   })
-  if (!employees.ok || employees.resources[0] === undefined) throw new Error("employee missing")
+  if (!employees.ok || employees.resources[0] === undefined) {
+    throw new Error("employee missing")
+  }
   const employee = employees.resources[0]
   await fixture.write([
     {
@@ -228,12 +240,13 @@ test.each(["detail", "history", "inbox"] as const)(
     const original = query.findDelegation.bind(query)
     const spy = vi.spyOn(prototype, "findDelegation").mockImplementation(async (input) => {
       const delegation = await original(input)
-      if (delegation !== null && !(delegation instanceof Error))
+      if (delegation !== null && !(delegation instanceof Error)) {
         await fixture.delegations.revoke({
           number: fixture.delegation.number,
           delegatorAccountId: fixture.people[1]!.accountId,
           revokedAt: fixture.at,
         })
+      }
       return delegation
     })
     try {
@@ -359,15 +372,21 @@ test("期間作成が確定して応答だけ失敗しても、資格喪失後�
     goals_procedure_key: `review_${id.replaceAll("-", "")}_goals`,
     evaluation_procedure_key: `review_${id.replaceAll("-", "")}_evaluation`,
   })
-  if (cycle instanceof ApplicationError) throw cycle
+  if (cycle instanceof ApplicationError) {
+    throw cycle
+  }
   const context = fixture.context(0)
   const access = await new ReviewAccessAdapter(context).prepare(context, "review:manage")
-  if (access instanceof ApplicationError) throw access
+  if (access instanceof ApplicationError) {
+    throw access
+  }
   const statements = new ReviewWorkflowAdapter(context).prepareCycle(context, cycle, {
     goals: input.goal_workflow,
     evaluation: input.evaluation_workflow,
   })
-  if (statements instanceof ApplicationError) throw statements
+  if (statements instanceof ApplicationError) {
+    throw statements
+  }
   const command = await fixture.command("create_cycle", input, id)
   const repository = new ReviewCycleRepository(context)
   const batch = fixture.database.batch.bind(fixture.database)

@@ -22,8 +22,14 @@ export class CreateOidcAuditService {
   ): SystemAuditEventProps<AccountId> | Error {
     const authorization = StableSystemAuditJsonValue.create(props.authorization)
     const metadata = StableSystemAuditJsonValue.create(props.metadata)
-    if (authorization instanceof Error) return authorization
-    if (metadata instanceof Error) return metadata
+
+    if (authorization instanceof Error) {
+      return authorization
+    }
+
+    if (metadata instanceof Error) {
+      return metadata
+    }
 
     return createAuditEvent(eventId, {
       actorAccountId: props.accountId,

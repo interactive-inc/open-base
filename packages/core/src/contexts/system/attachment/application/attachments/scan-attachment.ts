@@ -33,49 +33,85 @@ export class ScanAttachment {
   }
 
   async execute(props: Props): Promise<AttachmentScan | SystemAttachmentError> {
-    if (this.deps.storage.var?.attachmentScanner === undefined)
+    if (this.deps.storage.var?.attachmentScanner === undefined) {
       return new SystemAttachmentError(
         "unavailable",
         "attachment_scanner_unconfigured",
         "添付の検査器が構成されていません",
       )
-    if (!Number.isSafeInteger(props.now.getTime()))
+    }
+
+    if (!Number.isSafeInteger(props.now.getTime())) {
       return new SystemAttachmentError("validation", "attachment_scan_invalid", "時刻が不正です")
+    }
+
     const row = await this.deps.attachments.findById(props.attachmentId)
-    if (row instanceof SystemAttachmentError) return row
-    if (row instanceof Error)
+
+    if (row instanceof SystemAttachmentError) {
+      return row
+    }
+
+    if (row instanceof Error) {
       return new SystemAttachmentError(
         "unexpected",
         "attachment_read_failed",
         "添付の取得に失敗しました",
         { cause: row },
       )
+    }
+
     if (
       row === null ||
       row.status === "erased" ||
       row.status === "uploading" ||
       row.wrappedDek === null ||
       row.wrappedDekIv === null
-    )
+    ) {
       return new SystemAttachmentError("not_found", "attachment_not_found", "添付が見つかりません")
+    }
+
     const scans = this.deps.scans
     const current = await scans.find(row.id)
-    if (current instanceof Error) return current
-    if (current === null)
+
+    if (current instanceof Error) {
+      return current
+    }
+
+    if (current === null) {
       return new SystemAttachmentError("not_found", "attachment_not_found", "添付が見つかりません")
-    if (current.state === "clean" || current.state === "infected") return current
+    }
+
+    if (current.state === "clean" || current.state === "infected") {
+      return current
+    }
+
     const pending =
       current.state === "pending"
         ? current
         : await scans.transition(current, "pending", null, props.now)
-    if (pending instanceof Error) return pending
+
+    if (pending instanceof Error) {
+      return pending
+    }
 
     const registry = AttachmentKekRegistry.fromEnv(this.deps.storage.env.ATTACHMENT_KEKS)
-    if (registry instanceof Error) return ScanAttachment.unavailable(registry)
+
+    if (registry instanceof Error) {
+      return ScanAttachment.unavailable(registry)
+    }
+
     const kek = registry.resolve(row.kekVersion)
-    if (kek instanceof Error) return ScanAttachment.unavailable(kek)
+
+    if (kek instanceof Error) {
+      return ScanAttachment.unavailable(kek)
+    }
+
     const ciphertext = await this.deps.objects.get(this.deps.storage, row.objectKey)
-    if (ciphertext instanceof Error) return ScanAttachment.unavailable(ciphertext)
+
+    if (ciphertext instanceof Error) {
+      return ScanAttachment.unavailable(ciphertext)
+    }
+
     const content = await decryptAttachment(
       ciphertext,
       {
@@ -86,13 +122,21 @@ export class ScanAttachment {
       },
       kek,
     )
-    if (content instanceof Error) return ScanAttachment.unavailable(content)
-    if (content.byteLength !== row.byteSize || (await toSha256Hex(content)) !== row.plaintextSha256)
+
+    if (content instanceof Error) {
+      return ScanAttachment.unavailable(content)
+    }
+
+    if (
+      content.byteLength !== row.byteSize ||
+      (await toSha256Hex(content)) !== row.plaintextSha256
+    ) {
       return new SystemAttachmentError(
         "unprocessable",
         "attachment_integrity_mismatch",
         "添付の内容がメタデータと一致しません",
       )
+    }
 
     return scans.record({
       scan: this.deps.storage,
@@ -111,7 +155,10 @@ export class ScanAttachment {
 
   /** 本体を読めなければ検査は pending のまま残し、取り出しと紐付けを拒否し続ける。 */
   private static unavailable(cause: Error): SystemAttachmentError {
-    if (cause instanceof SystemAttachmentError) return cause
+    if (cause instanceof SystemAttachmentError) {
+      return cause
+    }
+
     return new SystemAttachmentError(
       "unavailable",
       "attachment_scan_content_unavailable",

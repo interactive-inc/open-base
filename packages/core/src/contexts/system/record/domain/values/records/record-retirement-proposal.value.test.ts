@@ -31,7 +31,9 @@ async function fixture() {
       },
       null,
     )
-    if (page instanceof Error) throw page
+    if (page instanceof Error) {
+      throw page
+    }
     pages.push(page)
   }
   const plan = await RecordRetirementVerificationPlanEntity.create({
@@ -48,7 +50,9 @@ async function fixture() {
       recordCount: 0,
     })),
   })
-  if (plan instanceof Error) throw plan
+  if (plan instanceof Error) {
+    throw plan
+  }
   const receipts: RecordRetirementVerificationReceiptEntity[] = []
   for (const page of pages) {
     const previous = receipts.at(-1) ?? null
@@ -68,13 +72,16 @@ async function fixture() {
       },
       { plan, page, previous },
     )
-    if (receipt instanceof Error) throw receipt
+    if (receipt instanceof Error) {
+      throw receipt
+    }
     receipts.push(receipt)
   }
   const first = receipts[0]
   const terminalReceipt = receipts[1]
-  if (first === undefined || terminalReceipt === undefined)
+  if (first === undefined || terminalReceipt === undefined) {
     throw new Error("terminal receipt missing")
+  }
   return {
     plan,
     first,
@@ -87,19 +94,25 @@ async function fixture() {
 test("retirement approval binds the complete plan and terminal verification independently of preservation", async () => {
   const input = await fixture()
   const proposal = await RecordRetirementProposalValue.create(input)
-  if (proposal instanceof Error) throw proposal
+  if (proposal instanceof Error) {
+    throw proposal
+  }
   expect(proposal.toReview()).toEqual(JSON.parse(proposal.canonical.toString()))
   const restored = await RecordRetirementProposalValue.restore(
     JSON.parse(proposal.canonical.toString()),
   )
-  if (restored instanceof Error) throw restored
+  if (restored instanceof Error) {
+    throw restored
+  }
   expect(restored.digest.toString()).toBe(proposal.digest.toString())
   for (const change of [
     { reason: "Different reason" },
     { actorAccountId: "f7dec41b-fe84-4dda-9212-0be0001c1dd1" },
   ]) {
     const changed = await RecordRetirementProposalValue.create({ ...input, ...change })
-    if (changed instanceof Error) throw changed
+    if (changed instanceof Error) {
+      throw changed
+    }
     expect(changed.digest.toString()).not.toBe(proposal.digest.toString())
   }
   const body = {
@@ -121,8 +134,9 @@ test("retirement approval binds the complete plan and terminal verification inde
     { ...body, terminalReceiptDigest: "0".repeat(64) },
     { ...body, reason: " " },
     { ...body, approved: true },
-  ])
+  ]) {
     expect(await RecordRetirementProposalValue.restore(changed)).toBeInstanceOf(Error)
+  }
   expect(
     await RecordRetirementProposalValue.create({ ...input, terminalReceipt: input.first }),
   ).toBeInstanceOf(Error)

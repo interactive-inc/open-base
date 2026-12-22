@@ -77,7 +77,9 @@ async function fixture() {
       secret,
       new Date(f.claims(account).issuedAtMs),
     )
-    if (token instanceof Error) throw token
+    if (token instanceof Error) {
+      throw token
+    }
     headers.set(account, {
       authorization: `Bearer ${token}`,
       "content-type": "application/json",
@@ -395,7 +397,9 @@ test("両当事者が失権した引き継ぎを管理者が復旧し、新し�
     after: 0,
     limit: 50,
   })
-  if (history instanceof Error) throw history
+  if (history instanceof Error) {
+    throw history
+  }
   expect(history.map((entry) => entry.handover?.to.accountId.toString() ?? null)).toEqual([
     null,
     "86bb9cb9-9f16-4b64-865d-2e7954cf484d",
@@ -452,8 +456,9 @@ async function evidenceFixture() {
     typeof uploaded.id !== "string" ||
     !("sha256" in uploaded) ||
     typeof uploaded.sha256 !== "string"
-  )
+  ) {
     throw new Error("upload response invalid")
+  }
   const submitted = await f.submit([{ attachmentId: uploaded.id, sha256: uploaded.sha256 }])
   const path = `/work/tasks/${f.command.id}/evidence/${uploaded.id}`
   return {
@@ -496,14 +501,16 @@ test("復号中に責任・権限・添付が変わった場合は証拠を返�
     const get = f.bucket.get.bind(f.bucket)
     f.bucket.get = async (key) => {
       const object = await get(key)
-      if (changed === "permission")
+      if (changed === "permission") {
         await execSql(
           f.db,
           "DELETE FROM system_iam_role_permissions WHERE role_id=(SELECT id FROM system_iam_roles WHERE key='role:owner')",
         )
-      if (changed === "attachment")
+      }
+      if (changed === "attachment") {
         await execSql(f.db, "UPDATE system_attachments SET file_name='changed.pdf'")
-      if (changed === "work")
+      }
+      if (changed === "work") {
         expect(
           (
             await f.post(
@@ -512,6 +519,7 @@ test("復号中に責任・権限・添付が変わった場合は証拠を返�
             )
           ).status,
         ).toBe(201)
+      }
       return object
     }
     const response = await f.request(f.path, {

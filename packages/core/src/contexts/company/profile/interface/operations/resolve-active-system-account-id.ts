@@ -17,9 +17,13 @@ export class ResolveActiveSystemAccountId {
 
   async execute(props: Props): Promise<AccountId | Error> {
     const accountId = zAccountId.safeParse(props.accountIdInput)
-    if (!accountId.success) return new Error("canonical System Account ID is invalid")
+
+    if (!accountId.success) {
+      return new Error("canonical System Account ID is invalid")
+    }
 
     const account = await new OpenAccountDirectory(this.c).find(accountId.data)
+
     if (account instanceof Error) {
       return new Error("failed to resolve canonical System Account", { cause: account })
     }

@@ -60,10 +60,14 @@ export default factory.createHandlers(
     const operation = c.req.param("operation")
     const names = Object.keys(query)
     const print = (value: unknown) => c.text(JSON.stringify(value, null, 2))
-    if (showHelp || resource === undefined) return c.text(help)
+    if (showHelp || resource === undefined) {
+      return c.text(help)
+    }
     if (resource === "schedule" && operation === undefined && !data && !key) {
       const { asset_id: assetId, starts_on, ends_on, years, ...rest } = query
-      if (!assetId || Object.keys(rest).length > 0) throw new UsageError(help)
+      if (!assetId || Object.keys(rest).length > 0) {
+        throw new UsageError(help)
+      }
       return print(
         await api(`/accounting/fixed-assets/${encodeURIComponent(assetId)}/schedule`, {
           query: { starts_on, ends_on, years },
@@ -72,14 +76,17 @@ export default factory.createHandlers(
     }
     if (resource === "property-tax" && operation === undefined && !data && !key) {
       const { year, ...rest } = query
-      if (year === undefined || Object.keys(rest).length > 0) throw new UsageError(help)
+      if (year === undefined || Object.keys(rest).length > 0) {
+        throw new UsageError(help)
+      }
       return print(await api("/accounting/fixed-assets/property-tax", { query: { year } }))
     }
     const path = resources[resource]
     const listed = names.every((name) => filters[resource]?.includes(name))
-    if (path && operation === "list" && !data && !key && listed)
+    if (path && operation === "list" && !data && !key && listed) {
       return print(await api(path, { query }))
-    if (path && operation === "save" && data && key && names.length === 0)
+    }
+    if (path && operation === "save" && data && key && names.length === 0) {
       return print(
         await api(path, {
           method: "POST",
@@ -87,6 +94,7 @@ export default factory.createHandlers(
           idempotencyKey: key,
         }),
       )
+    }
     throw new UsageError(help)
   },
 )

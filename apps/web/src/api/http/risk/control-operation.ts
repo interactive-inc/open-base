@@ -63,7 +63,9 @@ async function controlOperation(operation: string, c: Context<HonoEnv>, run: () 
       approval: "not_required",
       status: null,
     })
-    if (failure) console.error(JSON.stringify({ event: "operation_control_unrecorded", operation }))
+    if (failure) {
+      console.error(JSON.stringify({ event: "operation_control_unrecorded", operation }))
+    }
   }
 
   const entry = catalog[operation]
@@ -91,7 +93,9 @@ async function controlOperation(operation: string, c: Context<HonoEnv>, run: () 
       throw error
     }
   }
-  if (!plan.record) return await run()
+  if (!plan.record) {
+    return await run()
+  }
 
   const controls = {
     ...facts,
@@ -104,7 +108,9 @@ async function controlOperation(operation: string, c: Context<HonoEnv>, run: () 
     approval: plan.approval ? "required" : "not_required",
     status: null,
   })
-  if (authorized) throw new HTTPException(503, { message: "operation_control_unavailable" })
+  if (authorized) {
+    throw new HTTPException(503, { message: "operation_control_unavailable" })
+  }
 
   const finish = async (status: number) => {
     const failure = await append({
@@ -117,7 +123,9 @@ async function controlOperation(operation: string, c: Context<HonoEnv>, run: () 
           : "not_verified",
       status,
     })
-    if (failure) console.error(JSON.stringify({ event: "operation_outcome_unrecorded", operation }))
+    if (failure) {
+      console.error(JSON.stringify({ event: "operation_outcome_unrecorded", operation }))
+    }
   }
   let response: unknown
   try {
@@ -139,7 +147,9 @@ export function controlHandlers<const H extends readonly unknown[]>(
   handlers: H,
 ): H {
   const last = handlers.at(-1) as Handler | undefined
-  if (typeof last !== "function") return handlers
+  if (typeof last !== "function") {
+    return handlers
+  }
   const controlled: Handler = (c, next) => controlOperation(operation, c, () => last(c, next))
   return [...handlers.slice(0, -1), controlled] as unknown as H
 }

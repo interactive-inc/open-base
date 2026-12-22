@@ -24,9 +24,13 @@ async function fixture() {
       kekVersion: 1,
       createdAt: at,
     })
-    if (reserved instanceof Error) throw reserved
+    if (reserved instanceof Error) {
+      throw reserved
+    }
     const pending = await attachments.markPending(id)
-    if (pending instanceof Error) throw pending
+    if (pending instanceof Error) {
+      throw pending
+    }
     await database
       .prepare(
         "UPDATE system_attachment_scans SET state = 'clean', revision = 2 WHERE attachment_id = ?",
@@ -47,7 +51,9 @@ async function fixture() {
 test("添付二件を業務保存と一緒に巻き戻し、同じ準備から再試行できる", async () => {
   const c = await fixture()
   const prepared = await c.adapter.prepare(c.input)
-  if (prepared instanceof Error) throw prepared
+  if (prepared instanceof Error) {
+    throw prepared
+  }
   expect(prepared.evidence.map((item) => item.id)).toEqual(["first", "second"])
   expect(
     await c.database
@@ -58,17 +64,21 @@ test("添付二件を業務保存と一緒に巻き戻し、同じ準備から�
       ])
       .catch((cause: unknown) => cause),
   ).toBeInstanceOf(Error)
-  for (const id of c.input.attachmentIds)
+  for (const id of c.input.attachmentIds) {
     expect(await c.attachments.findById(id)).toMatchObject({ status: "pending", linkedAt: null })
+  }
   await c.database.batch([...prepared.guards, ...prepared.effects])
-  for (const id of c.input.attachmentIds)
+  for (const id of c.input.attachmentIds) {
     expect(await c.attachments.findById(id)).toMatchObject({ status: "linked" })
+  }
   const linked = await c.adapter.prepare({
     ...c.input,
     linkedAttachmentIds: new Set(c.input.attachmentIds),
     expected: prepared.evidence,
   })
-  if (linked instanceof Error) throw linked
+  if (linked instanceof Error) {
+    throw linked
+  }
   expect(linked.effects).toEqual([])
   await c.database.batch([...linked.guards])
 })
@@ -76,7 +86,9 @@ test("添付二件を業務保存と一緒に巻き戻し、同じ準備から�
 test("準備後の添付差し替えを保存時の検査で拒否する", async () => {
   const c = await fixture()
   const prepared = await c.adapter.prepare(c.input)
-  if (prepared instanceof Error) throw prepared
+  if (prepared instanceof Error) {
+    throw prepared
+  }
   await c.database
     .prepare("UPDATE system_attachments SET plaintext_sha256 = ?1 WHERE id = 'second'")
     .bind("b".repeat(64))

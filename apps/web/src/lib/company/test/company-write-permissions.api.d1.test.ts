@@ -63,7 +63,9 @@ async function fixture() {
     await next()
   })
   app.onError((error, context) => {
-    if (!(error instanceof CompanyHTTPException)) throw error
+    if (!(error instanceof CompanyHTTPException)) {
+      throw error
+    }
     return context.json({ code: error.code }, error.status)
   })
   app.post("/organization-changes", ...ORGANIZATION_POST)

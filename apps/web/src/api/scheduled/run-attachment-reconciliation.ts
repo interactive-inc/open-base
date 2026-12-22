@@ -17,12 +17,17 @@ export async function runScheduledAttachmentReconciliation(
   }>,
 ) {
   const enabled = input.env.ATTACHMENT_RECONCILE_SCHEDULE_ENABLED
-  if (enabled === undefined || enabled === "" || enabled === "false") return []
-  if (enabled !== "true")
+  if (enabled === undefined || enabled === "" || enabled === "false") {
+    return []
+  }
+  if (enabled !== "true") {
     return new Error("attachment reconciliation schedule configuration is invalid")
+  }
 
   const reconciliation = new AttachmentReconciliationAdapter(createContext(input))
   const outcome = await reconciliation.run(input, RECONCILIATION_LIMITS)
-  if (outcome instanceof Error) return outcome
+  if (outcome instanceof Error) {
+    return outcome
+  }
   return [outcome]
 }

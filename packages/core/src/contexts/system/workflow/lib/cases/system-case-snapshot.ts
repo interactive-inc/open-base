@@ -15,7 +15,9 @@ export type SystemCaseSnapshot = Readonly<
 
 export function restoreSystemCaseSnapshot(...input: Parameters<typeof SystemCaseEntity.create>) {
   const record = SystemCaseEntity.create(...input)
-  if (record instanceof Error) return record
+  if (record instanceof Error) {
+    return record
+  }
   return Object.freeze({
     get createdAt() {
       return record.createdAt

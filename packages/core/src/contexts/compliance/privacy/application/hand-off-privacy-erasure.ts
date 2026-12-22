@@ -59,17 +59,27 @@ export class HandOffPrivacyErasure {
     const loaded = await this.deps.actionsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const existing = loaded.existing
+
     if (replay) {
       const action = replay.snapshot.action
+
       return replay.snapshot.request_id === props.request_id &&
         action.kind === "erasure" &&
         sameJson(action.target, props.target)
         ? { id: props.id, revision: replay.revision, outcome: action.outcome }
         : new ConflictError("idempotency_key_reused")
     }
-    if (existing) return new ConflictError("privacy_action_exists")
+
+    if (existing) {
+      return new ConflictError("privacy_action_exists")
+    }
+
     const state = await this.deps.requestsRepository.readState(props.request_id)
-    if (!state) return new NotFoundError("privacy_request_not_found")
+
+    if (!state) {
+      return new NotFoundError("privacy_request_not_found")
+    }
+
     const context = {
       kind: state.request.kind,
       status: state.request.status,
@@ -78,26 +88,44 @@ export class HandOffPrivacyErasure {
         state.request.agent !== null,
       ),
     }
+
     const failure = privacyActionService.checkPrivacyAction(context, { kind: "erasure" })
-    if (failure) return failure
+
+    if (failure) {
+      return failure
+    }
+
     const target = props.target
     const blocked = props.blocked
     const requester = state.request.requester
+
     if (
       target.type === "employee" &&
       (requester.type !== "employee" || requester.employee_id !== target.employee_id)
-    )
+    ) {
       return new ConflictError("privacy_erasure_target_mismatch")
-    if (target.type === "shareholder" && requester.type !== "person")
+    }
+
+    if (target.type === "shareholder" && requester.type !== "person") {
       return new ConflictError("privacy_erasure_target_mismatch")
+    }
+
     let outcome: PrivacyErasureOutcome
-    if (blocked !== null) outcome = { type: "blocked", ...blocked }
-    else if (target.type === "other") return new ConflictError("privacy_erasure_owner_unknown")
-    else {
+
+    if (blocked !== null) {
+      outcome = { type: "blocked", ...blocked }
+    } else if (target.type === "other") {
+      return new ConflictError("privacy_erasure_owner_unknown")
+    } else {
       const result = await this.deps.handOff(target, props.id, requester)
-      if (result instanceof ApplicationError) return result
+
+      if (result instanceof ApplicationError) {
+        return result
+      }
+
       outcome = result
     }
+
     const action = PrivacyActionEntity.record(
       {
         id: props.id,
@@ -107,11 +135,19 @@ export class HandOffPrivacyErasure {
       },
       context,
     )
-    if (action instanceof ApplicationError) return action
+
+    if (action instanceof ApplicationError) {
+      return action
+    }
+
     const saved = await this.deps.actionsRepository.save(action, props.key, [
       this.deps.requestsRepository.requireRevision(props.request_id, state.revision),
     ])
-    if (saved instanceof ApplicationError) return saved
+
+    if (saved instanceof ApplicationError) {
+      return saved
+    }
+
     return { ...saved, outcome }
   }
 }

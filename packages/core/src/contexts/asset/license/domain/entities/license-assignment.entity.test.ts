@@ -61,7 +61,9 @@ test("割当は有効な契約に空いた席があり、同じ従業員に回�
 
 test("回収は割り当てた内容を変えず、回収した日と担当者を足す", () => {
   const assigned = LicenseAssignmentEntity.assign(assignment, free, context)
-  if (assigned instanceof ApplicationError) throw assigned
+  if (assigned instanceof ApplicationError) {
+    throw assigned
+  }
   const revoke = { ...assignment, expected_revision: 1 as const, revoked_on: "2027-01-09" }
   const other = { today: "2027-01-10", employeeId: crypto.randomUUID() }
   expect(

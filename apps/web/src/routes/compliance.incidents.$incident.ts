@@ -20,7 +20,9 @@ export const GET = factory.createHandlers(verifyBearer, zValidator("param", para
   const { incident: id } = c.req.valid("param")
   const incidents = new IncidentRepository(context)
   const state = await incidents.readState(id)
-  if (!state) throw new HTTPException(404, { message: "incident_not_found" })
+  if (!state) {
+    throw new HTTPException(404, { message: "incident_not_found" })
+  }
   const revisions = await incidents.history(id, { offset: 0, limit: 100 })
   const incidentJudgmentRepository = new IncidentJudgmentRepository(context)
   const judgments = await incidentJudgmentRepository.history(id)

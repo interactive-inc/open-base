@@ -19,11 +19,19 @@ export class PlanPhaseDeletionService {
     hasReports: boolean,
   ): ApplicationError | null {
     const others = phases.filter((phase) => phase.id !== phaseId)
-    if (others.some((phase) => phase.parent_id === phaseId))
+
+    if (others.some((phase) => phase.parent_id === phaseId)) {
       return new ConflictError("plan_phase_has_children")
-    if (others.some((phase) => phase.depends_on.includes(phaseId)))
+    }
+
+    if (others.some((phase) => phase.depends_on.includes(phaseId))) {
       return new ConflictError("plan_phase_has_dependents")
-    if (hasReports) return new ConflictError("plan_phase_has_reports")
+    }
+
+    if (hasReports) {
+      return new ConflictError("plan_phase_has_reports")
+    }
+
     return null
   }
 }

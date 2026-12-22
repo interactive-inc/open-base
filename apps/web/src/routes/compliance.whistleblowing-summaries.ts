@@ -36,7 +36,7 @@ export const GET = factory.createHandlers(
       handler,
     )
     const periods = []
-    for (let value = query.from_year; value <= query.to_year; value += 1)
+    for (let value = query.from_year; value <= query.to_year; value += 1) {
       periods.push({
         ...suppressWhistleblowingSummaryService.whistleblowingSummaryPeriod(value, startMonth),
         ...suppressWhistleblowingSummaryService.suppressWhistleblowingSummary(
@@ -44,6 +44,7 @@ export const GET = factory.createHandlers(
           minimum,
         ),
       })
+    }
     return c.json({
       fiscal_year_start_month: startMonth,
       minimum_count: minimum,

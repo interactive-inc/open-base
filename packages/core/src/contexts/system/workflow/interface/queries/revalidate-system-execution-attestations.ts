@@ -23,20 +23,35 @@ export class RevalidateSystemExecutionAttestations {
       }>
     | Error
   > {
-    if (!Number.isSafeInteger(input.executedAt.getTime()))
+    if (!Number.isSafeInteger(input.executedAt.getTime())) {
       return new Error("invalid execution time")
+    }
+
     try {
       const database = this.c.env.DB
+
       const snapshot = await toD1Statement(
         database,
         RevalidateSystemExecutionAttestations.snapshotSql(input.caseId),
       ).first<string>("snapshot")
-      if (snapshot === null) return new Error("execution evidence snapshot is missing")
+
+      if (snapshot === null) {
+        return new Error("execution evidence snapshot is missing")
+      }
+
       const query = new SystemD1ProposalAdapter(this.c)
       const tasks = await query.listTasks(input.caseId)
-      if (tasks instanceof Error) return tasks
+
+      if (tasks instanceof Error) {
+        return tasks
+      }
+
       const attestations = await query.listAttestations(input.caseId)
-      if (attestations instanceof Error) return attestations
+
+      if (attestations instanceof Error) {
+        return attestations
+      }
+
       const valid = await toD1Statement(
         database,
         sql`SELECT attestation.id
@@ -79,8 +94,13 @@ export class RevalidateSystemExecutionAttestations {
             )
           )`,
       ).all<{ id: string }>()
-      if (!valid.success) return new Error("failed to read execution witnesses")
+
+      if (!valid.success) {
+        return new Error("failed to read execution witnesses")
+      }
+
       const validIds = new Set(valid.results.map((row) => row.id))
+
       return {
         tasks,
         attestations: attestations.filter((attestation) => validIds.has(attestation.id)),

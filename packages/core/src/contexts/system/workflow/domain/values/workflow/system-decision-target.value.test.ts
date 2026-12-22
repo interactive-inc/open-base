@@ -11,9 +11,13 @@ const input = {
 describe("閲覧した判断対象", () => {
   test("提案と段階が全て同じ場合だけ一致する", () => {
     const target = SystemDecisionTargetValue.create(input)
-    if (target instanceof Error) throw target
+    if (target instanceof Error) {
+      throw target
+    }
     const same = SystemDecisionTargetValue.create({ ...input })
-    if (same instanceof Error) throw same
+    if (same instanceof Error) {
+      throw same
+    }
     expect(target.equals(same)).toBe(true)
     for (const change of [
       { proposalVersion: 2 },
@@ -22,7 +26,9 @@ describe("閲覧した判断対象", () => {
       { taskRound: 2 },
     ]) {
       const current = SystemDecisionTargetValue.create({ ...input, ...change })
-      if (current instanceof Error) throw current
+      if (current instanceof Error) {
+        throw current
+      }
       expect(target.equals(current)).toBe(false)
     }
   })

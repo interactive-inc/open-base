@@ -43,12 +43,15 @@ export class CompanyChangeValue {
     this.actorAccountId = props.actorAccountId
     this.reason = props.reason
     this.recordedAt = props.recordedAt
+
     this.evidenceReferences = Object.freeze(
       (props.evidenceReferences ?? []).map((reference) => Object.freeze({ ...reference })),
     )
+
     this.corrections = Object.freeze(
       (props.corrections ?? []).map((correction) => Object.freeze({ ...correction })),
     )
+
     this.resources = Object.freeze([...props.resources])
     Object.freeze(this)
   }
@@ -65,7 +68,10 @@ export class CompanyChangeValue {
     action: "create" | "update" | "delete",
     types: readonly ResourceRevisionInput["type"][],
   ): boolean {
-    if (action !== "create" && action !== "update" && action !== "delete") return false
+    if (action !== "create" && action !== "update" && action !== "delete") {
+      return false
+    }
+
     return this.resources.every(
       (resource) =>
         types.includes(resource.type) &&
@@ -118,29 +124,40 @@ export class CompanyChangeValue {
     }
 
     const resources: ResourceRevisionValue[] = []
+
     for (const resourceProps of props.resources) {
       const resource = ResourceRevisionValue.create(resourceProps)
-      if (resource instanceof CompanyResourceValidationError) return resource
+
+      if (resource instanceof CompanyResourceValidationError) {
+        return resource
+      }
+
       resources.push(resource)
     }
 
     const organizationId = resources[0]?.organizationId
     const identities = new Map<string, number>()
+
     for (const resource of resources) {
       if (resource.organizationId !== organizationId) {
         return new CompanyResourceValidationError("invalid_change")
       }
+
       const identity = `${resource.type}\u0000${resource.id}`
       const previousRevision = identities.get(identity)
+
       if (
         previousRevision !== undefined &&
         (!historyBatch || resource.revision !== previousRevision + 1)
-      )
+      ) {
         return new CompanyResourceValidationError("invalid_change")
+      }
+
       identities.set(identity, resource.revision)
     }
 
     const corrections = new Set<string>()
+
     for (const correction of props.corrections ?? []) {
       const target = resources.find(
         (resource) =>
@@ -148,7 +165,9 @@ export class CompanyChangeValue {
           resource.id === correction.id &&
           resource.revision === correction.revision,
       )
+
       const key = `${correction.type}\u0000${correction.id}\u0000${correction.revision}`
+
       if (
         target === undefined ||
         corrections.has(key) ||
@@ -158,6 +177,7 @@ export class CompanyChangeValue {
       ) {
         return new CompanyResourceValidationError("invalid_change")
       }
+
       corrections.add(key)
     }
 

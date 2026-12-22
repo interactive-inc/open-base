@@ -39,6 +39,7 @@ export class TargetProbabilityRepository {
         ? undefined
         : sql`json_extract(current.snapshot_json, '$.starts_on') <= ${query.active_on}
           AND json_extract(current.snapshot_json, '$.ends_on') >= ${query.active_on}`
+
     return this.c.var.revisions.read<TargetProbabilityRecord>(
       {
         ...storage,
@@ -56,8 +57,10 @@ export class TargetProbabilityRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { record: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -84,7 +87,9 @@ export class TargetProbabilityRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = result?.results[0]
+
     return row ? { revision: row.revision, record: parse(row) } : null
   }
 

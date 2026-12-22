@@ -52,14 +52,21 @@ export class RecordTaxProfile {
     const loaded = await this.deps.taxProfileRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
+
     if (replay) {
       const stored = omitKeys(replay.snapshot, ["subject_key"])
+
       return sameJson(stored, omitKeys(props, ["key"]))
         ? { id: stored.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
+
     const profile = TaxProfileEntity.change(latest, omitKeys(props, ["key"]))
-    if (profile instanceof ApplicationError) return profile
+
+    if (profile instanceof ApplicationError) {
+      return profile
+    }
+
     return this.deps.taxProfileRepository.save(
       profile,
       props.key,

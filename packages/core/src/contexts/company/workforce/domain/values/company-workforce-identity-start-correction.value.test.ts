@@ -22,7 +22,9 @@ describe("Person / Employee の開始期間の訂正", () => {
       CalendarDateValue.restore("2020-06-01"),
     )
     expect(result).not.toBeInstanceOf(Error)
-    if (result instanceof Error) return
+    if (result instanceof Error) {
+      return
+    }
     expect(result.resources).toMatchObject([
       { revision: 2, effectiveFrom: "2020-06-01", attributes: initial.attributes },
     ])
@@ -43,7 +45,9 @@ describe("Person / Employee の開始期間の訂正", () => {
       CalendarDateValue.restore("2020-06-01"),
     )
     expect(result).not.toBeInstanceOf(Error)
-    if (result instanceof Error) return
+    if (result instanceof Error) {
+      return
+    }
     expect(result.resources).toMatchObject([
       { revision: 3, effectiveFrom: "2020-06-01", attributes: initial.attributes },
       { revision: 4, effectiveFrom: "2024-01-01", attributes: later.attributes },

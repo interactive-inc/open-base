@@ -28,6 +28,7 @@ export class OrganizationRepository {
    */
   list(query: CatalogQuery & { link?: ExternalLink }) {
     const link = query.link
+
     return this.c.var.revisions.read<OrganizationChangeValue>(
       {
         ...storage,
@@ -52,8 +53,10 @@ export class OrganizationRepository {
       compare: "latest",
       head: heads,
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -62,7 +65,10 @@ export class OrganizationRepository {
 
   /** 渡した外部リンクのどれかを最新の版に持つ組織の最新の版。一つの外部リンクは一つの組織にだけ属する。 */
   async findByLinks(wanted: readonly ExternalLink[]) {
-    if (wanted.length === 0) return []
+    if (wanted.length === 0) {
+      return []
+    }
+
     const statement = toD1Statement(
       this.c.env.DB,
       new QueryBuilder()
@@ -80,12 +86,14 @@ export class OrganizationRepository {
         )
         .orderBy(asc(organizations.recordId)),
     )
+
     const result = (
       await this.c.env.DB.batch<{ snapshot_json: string }>([
         statement,
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     return (result?.results ?? []).map(parse)
   }
 
@@ -112,9 +120,11 @@ export class OrganizationRepository {
         .where(eq(organizations.recordId, id))
         .limit(1),
     )
+
     const result = (
       await this.c.env.DB.batch([statement, ...this.c.var.revisions.access.guards])
     )[0]
+
     return (result?.results.length ?? 0) > 0
   }
 
@@ -124,12 +134,14 @@ export class OrganizationRepository {
       this.c.env.DB,
       sql`SELECT EXISTS ${this.taken(id, corporateNumber)} AS taken`,
     )
+
     const result = (
       await this.c.env.DB.batch<{ taken: number }>([
         statement,
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     return result?.results[0]?.taken === 1
   }
 
@@ -168,6 +180,7 @@ export class OrganizationRepository {
       links: organization.links,
       reason: organization.reason,
     }
+
     return this.c.var.revisions.save(storage, {
       command,
       key,

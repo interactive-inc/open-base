@@ -19,7 +19,9 @@ export async function resolveCompanyAccountParticipants(
   accountIds: ReadonlyArray<AccountId>,
 ): Promise<ReadonlyArray<CompanyAccountParticipant> | Error> {
   const entries = await new OpenCompanyEmployeeDirectory(c).findForAccountIds(accountIds)
-  if (entries instanceof Error) return entries
+  if (entries instanceof Error) {
+    return entries
+  }
 
   return entries.map((entry) => ({
     accountId: entry.accountId,

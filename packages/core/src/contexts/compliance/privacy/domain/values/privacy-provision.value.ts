@@ -56,6 +56,7 @@ export class PrivacyProvisionValue {
 
   constructor(props: Props) {
     const value = PrivacyProvisionValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.direction = value.direction

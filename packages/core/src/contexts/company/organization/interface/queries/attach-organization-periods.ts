@@ -26,23 +26,31 @@ export class AttachOrganizationPeriods {
       OrgAssignmentPeriod["employeeId"],
       OrgAssignmentPeriod[]
     >()
+
     for (const period of OrganizationPeriodProjection.assignments(props.assignmentRows)) {
       const values = assignmentsByEmployee.get(period.employeeId) ?? []
+
       values.push(period)
       assignmentsByEmployee.set(period.employeeId, values)
     }
+
     const responsibilitiesByEmployee = new Map<
       OrgResponsibilityPeriod["employeeId"],
       OrgResponsibilityPeriod[]
     >()
+
     for (const period of OrganizationPeriodProjection.responsibilities(props.responsibilityRows)) {
       const values = responsibilitiesByEmployee.get(period.employeeId) ?? []
+
       values.push(period)
       responsibilitiesByEmployee.set(period.employeeId, values)
     }
+
     const scheduleEmployeeId = (schedule: TSchedule) =>
       "employee" in schedule ? schedule.employee.id : schedule.employeeId
+
     const knownEmployees = new Set(props.schedules.map(scheduleEmployeeId))
+
     if (
       [...assignmentsByEmployee.keys(), ...responsibilitiesByEmployee.keys()].some(
         (employeeId) => !knownEmployees.has(employeeId),
@@ -53,6 +61,7 @@ export class AttachOrganizationPeriods {
 
     return props.schedules.map((schedule) => {
       const employeeId = scheduleEmployeeId(schedule)
+
       return {
         ...schedule,
         assignments: assignmentsByEmployee.get(employeeId) ?? [],

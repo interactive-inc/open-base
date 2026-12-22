@@ -78,15 +78,17 @@ test("見積は提示条件と参照版を固定し、提出時の差替えと�
     { lines: [{ ...line, offering_name: "Other" }] },
     { valid_through: "2000-01-01" },
     { status: "submitted" },
-  ])
+  ]) {
     expect((await call(path, { ...draft, ...invalid })).status).toBe(409)
+  }
   for (const invalid of [
     { total_minor: 180 },
     { status: "approved" },
     { lines: [{ ...line, quantity: 3, unit_minor: Number.MAX_SAFE_INTEGER }] },
     { lines: [{ ...line, discount_minor: 300 }] },
-  ])
+  ]) {
     expect((await call(path, { ...draft, ...invalid })).status).toBe(400)
+  }
   expect((await call(path, draft)).status).toBe(200)
   const submitted = { ...draft, expected_revision: 1, status: "submitted" }
   expect((await call(path, { ...submitted, terms: "Other" })).status).toBe(409)

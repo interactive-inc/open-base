@@ -35,13 +35,23 @@ export class ReadOrderAgreement {
           .where(eq(orders.recordId, props.id)),
       ),
     ])
+
     const first = batch2[0]
     const latest = batch2[1]
     const row = first?.results[0]?.snapshot_json
-    if (!row || latest?.results[0]?.revision !== 1) return null
+
+    if (!row || latest?.results[0]?.revision !== 1) {
+      return null
+    }
+
     const order = orderRecordSchema.parse(JSON.parse(row))
-    if (order.status !== "confirmed") return null
+
+    if (order.status !== "confirmed") {
+      return null
+    }
+
     const agreement = order.agreement
+
     return {
       agreement: {
         customer_id: agreement.customer_id,

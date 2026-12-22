@@ -31,6 +31,7 @@ export class InitialCompanyResourceJournalAdapter {
   ) {
     const source = snapshot.value
     const root = source.periods[0]
+
     if (
       source.organizationRevision !== 0 ||
       source.lifecycleRevision !== 1 ||
@@ -43,11 +44,13 @@ export class InitialCompanyResourceJournalAdapter {
       root.parentOrganizationUnitId !== null ||
       root.isVoid !== 0 ||
       root.endsOn !== null
-    )
+    ) {
       return new CompanyConflictError(
         "既存の会社情報は初期化で上書きできません",
         "company_bootstrap_conflict",
       )
+    }
+
     const originalRoot: ResourceRevisionInput = {
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       type: "organization-unit",
@@ -64,6 +67,7 @@ export class InitialCompanyResourceJournalAdapter {
         parentOrganizationUnitId: root.parentOrganizationUnitId,
       },
     }
+
     const initial = CompanyChangeValue.create({
       commandId: `bootstrap-root:${command.commandId}`,
       expectedRevision: 0,
@@ -72,20 +76,28 @@ export class InitialCompanyResourceJournalAdapter {
       recordedAt: command.recordedAt,
       resources: [originalRoot],
     })
-    if (initial instanceof Error) return initial
-    if (command.effectiveOn < root.startsOn)
+
+    if (initial instanceof Error) {
+      return initial
+    }
+
+    if (command.effectiveOn < root.startsOn) {
       return new CompanyValidationError(
         "会社の組織履歴より前の在籍には履歴確認が必要です",
         "invalid_company_bootstrap_input",
       )
+    }
+
     const currentPeriodId = companyId.generateCompanyId("bootstrap-root", fingerprint)
     const closeOriginal = root.startsOn < command.observedOn
+
     const closedRoot: ResourceRevisionInput = {
       ...originalRoot,
       revision: 2,
       state: closeOriginal ? "active" : "void",
       effectiveTo: closeOriginal ? CalendarDateValue.restore(command.observedOn) : null,
     }
+
     const currentRoot: ResourceRevisionInput = {
       ...originalRoot,
       id: currentPeriodId,
@@ -93,6 +105,7 @@ export class InitialCompanyResourceJournalAdapter {
       effectiveFrom: CalendarDateValue.restore(command.observedOn),
       attributes: { ...originalRoot.attributes, officialName: command.organizationName },
     }
+
     const responsibilities = await new CompanyResponsibilityJournalAdapter(this.c).prepare({
       employeeId: restoreOpaqueWorkforceId("employee", workforce.employeeId),
       recordedAt: command.recordedAt,
@@ -129,7 +142,11 @@ export class InitialCompanyResourceJournalAdapter {
         },
       })),
     })
-    if (responsibilities instanceof Error) return responsibilities
+
+    if (responsibilities instanceof Error) {
+      return responsibilities
+    }
+
     const final = CompanyChangeValue.create({
       commandId: `bootstrap-company:${command.commandId}`,
       expectedRevision: 2,
@@ -184,12 +201,24 @@ export class InitialCompanyResourceJournalAdapter {
         },
       ],
     })
-    if (final instanceof Error) return final
+
+    if (final instanceof Error) {
+      return final
+    }
+
     const journal = new OpenCompanyResourceJournal(this.c)
     const beginning = await journal.prepare(initial)
-    if (beginning instanceof Error) return beginning
+
+    if (beginning instanceof Error) {
+      return beginning
+    }
+
     const completion = await journal.prepare(final)
-    if (completion instanceof Error) return completion
+
+    if (completion instanceof Error) {
+      return completion
+    }
+
     return {
       root,
       currentPeriodId,

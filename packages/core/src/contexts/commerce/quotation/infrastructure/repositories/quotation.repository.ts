@@ -39,8 +39,10 @@ export class QuotationRepository {
       },
       query,
     )
+
     return rows.map((row) => {
       const revision = row.revision
+
       const snapshot = omitKeys(row, [
         "record_id",
         "revision",
@@ -48,10 +50,12 @@ export class QuotationRepository {
         "recorded_at",
         "request_id",
       ])
+
       const command = QuotationChangeValue.schema.parse({
         ...snapshot,
         expected_revision: revision - 1,
       })
+
       return { ...row, approval_payload: QuotationEntity.approvalPayload(command) }
     })
   }

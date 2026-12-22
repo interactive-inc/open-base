@@ -21,6 +21,7 @@ export class EmailValue {
 
   static create(value: string): EmailValue | InvalidEmailError {
     const parsed = EmailValue.schema.safeParse(value)
+
     return parsed.success ? new EmailValue({ value: parsed.data }) : new InvalidEmailError()
   }
 

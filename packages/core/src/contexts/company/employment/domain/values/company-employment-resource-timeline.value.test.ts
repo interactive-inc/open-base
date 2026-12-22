@@ -27,7 +27,9 @@ function resource(
     },
     ...overrides,
   })
-  if (entity instanceof Error) throw entity
+  if (entity instanceof Error) {
+    throw entity
+  }
   return entity
 }
 
@@ -177,10 +179,11 @@ describe("版付き雇用と業務の期間履歴", () => {
           status: "ACTIVE",
         },
       }),
-    ])
+    ]) {
       expect(
         CompanyEmploymentResourceTimelineValue.create([resource(1, "2026-01-01"), changed]),
       ).toBeInstanceOf(Error)
+    }
   })
 
   test("欠けたrevisionと不明な雇用区分を補完しない", () => {

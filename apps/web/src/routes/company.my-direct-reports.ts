@@ -12,14 +12,21 @@ import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/
 // @authorization owner - 本人が現在管理する直属のCompany従業員だけを返す
 export const GET = companyFactory.createHandlers(async (context) => {
   const actor = context.var.companyActor
-  if (actor === undefined) throw new CompanyAuthenticationRequiredError()
+  if (actor === undefined) {
+    throw new CompanyAuthenticationRequiredError()
+  }
   if (
     !actor.hasCapability("company:read") ||
     !actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID)
-  )
+  ) {
     throw new CompanyReadForbiddenError()
-  if (actor.employeeId === null) return context.json({ data: [] }, 200)
-  if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+  }
+  if (actor.employeeId === null) {
+    return context.json({ data: [] }, 200)
+  }
+  if (context.env.DB === undefined) {
+    throw new CompanyDatabaseUnavailableError()
+  }
 
   const companyContext = {
     env: {
@@ -35,7 +42,9 @@ export const GET = companyFactory.createHandlers(async (context) => {
     companyContext,
   )
   const organization = await readCanonicalOrganizationStateAdapter.readCanonicalOrganizationState()
-  if (organization instanceof Error) throw new CompanyReadUnavailableError(organization)
+  if (organization instanceof Error) {
+    throw new CompanyReadUnavailableError(organization)
+  }
 
   const reportIds = new Set(
     organization.managementRelations
@@ -53,7 +62,9 @@ export const GET = companyFactory.createHandlers(async (context) => {
     organizationRevision: organization.organization.revision,
     companyRevision: organization.companyRevision,
   })
-  if (employees instanceof Error) throw new CompanyReadUnavailableError(employees)
+  if (employees instanceof Error) {
+    throw new CompanyReadUnavailableError(employees)
+  }
   const data = employees
     .toSorted((left, right) =>
       (left.employeeCode ?? left.id).localeCompare(right.employeeCode ?? right.id),

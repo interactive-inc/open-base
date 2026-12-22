@@ -57,14 +57,23 @@ export class SystemMachineCredentialRepository {
          WHERE principal_id = ${principalId}
          ORDER BY created_at, id`,
       ).all<CredentialRow>()
-      if (!result.success) return new Error("failed to list System machine credentials")
+
+      if (!result.success) {
+        return new Error("failed to list System machine credentials")
+      }
 
       const credentials: Array<SystemMachineCredentialEntity> = []
+
       for (const row of result.results) {
         const credential = this.restore(row)
-        if (credential instanceof Error) return credential
+
+        if (credential instanceof Error) {
+          return credential
+        }
+
         credentials.push(credential)
       }
+
       return Object.freeze(credentials)
     } catch (caught) {
       return caught instanceof Error
@@ -98,18 +107,23 @@ export class SystemMachineCredentialRepository {
         ),
         ...auditStatements,
       ]
+
       const results = await this.c.env.DB.batch(statements)
+
       if (results.length !== statements.length || results.some((result) => !result.success)) {
         return new Error("System machine credential creation batch did not succeed")
       }
+
       return "created"
     } catch (caught) {
       if (caught instanceof Error && caught.message.includes("integer overflow")) {
         return "forbidden"
       }
+
       if (caught instanceof Error && caught.message.toLowerCase().includes("unique")) {
         return "conflict"
       }
+
       return caught instanceof Error
         ? caught
         : new Error("failed to create System machine credential")
@@ -138,6 +152,7 @@ export class SystemMachineCredentialRepository {
          WHERE credential.id = ${credentialId} AND credential.secret_hash = ${secretHash}
          LIMIT 1`,
       ).first<AuthenticationRow>()
+
       if (
         row === null ||
         row.account_status !== "active" ||
@@ -148,14 +163,31 @@ export class SystemMachineCredentialRepository {
       ) {
         return Object.freeze({ kind: "rejected" as const })
       }
+
       const accountId = zAccountId.safeParse(row.account_id)
-      if (!accountId.success) return new Error("System machine Account ID is invalid")
+
+      if (!accountId.success) {
+        return new Error("System machine Account ID is invalid")
+      }
+
       const credential = this.restore(row)
-      if (credential instanceof Error) return credential
+
+      if (credential instanceof Error) {
+        return credential
+      }
+
       const used = credential.recordUse(now)
-      if (used instanceof Error) return Object.freeze({ kind: "rejected" as const })
+
+      if (used instanceof Error) {
+        return Object.freeze({ kind: "rejected" as const })
+      }
+
       const auditStatements = prepareAuditStatements(accountId.data)
-      if (auditStatements instanceof Error) return auditStatements
+
+      if (auditStatements instanceof Error) {
+        return auditStatements
+      }
+
       const usedAt = now.getTime()
 
       const statements = [
@@ -188,10 +220,13 @@ export class SystemMachineCredentialRepository {
         ),
         ...auditStatements,
       ]
+
       const results = await this.c.env.DB.batch(statements)
+
       if (results.length !== statements.length || results.some((result) => !result.success)) {
         return new Error("System machine authentication batch did not succeed")
       }
+
       return Object.freeze({
         kind: "authenticated" as const,
         accountId: accountId.data,
@@ -202,6 +237,7 @@ export class SystemMachineCredentialRepository {
       if (caught instanceof Error && caught.message.includes("integer overflow")) {
         return Object.freeze({ kind: "rejected" as const })
       }
+
       return caught instanceof Error ? caught : new Error("failed to authenticate System machine")
     }
   }
@@ -222,12 +258,27 @@ export class SystemMachineCredentialRepository {
          WHERE id = ${credentialId} AND principal_id = ${principalId}
          LIMIT 1`,
       ).first<CredentialRow>()
-      if (row === null) return "not_found"
+
+      if (row === null) {
+        return "not_found"
+      }
+
       const credential = this.restore(row)
-      if (credential instanceof Error) return credential
+
+      if (credential instanceof Error) {
+        return credential
+      }
+
       const revoked = credential.revoke(now)
-      if (revoked instanceof Error) return revoked
-      if (revoked === credential) return "unchanged"
+
+      if (revoked instanceof Error) {
+        return revoked
+      }
+
+      if (revoked === credential) {
+        return "unchanged"
+      }
+
       const revokedAt = now.getTime()
 
       const statements = [
@@ -244,15 +295,19 @@ export class SystemMachineCredentialRepository {
         ),
         ...auditStatements,
       ]
+
       const results = await this.c.env.DB.batch(statements)
+
       if (results.length !== statements.length || results.some((result) => !result.success)) {
         return new Error("System machine credential revocation batch did not succeed")
       }
+
       return "revoked"
     } catch (caught) {
       if (caught instanceof Error && caught.message.includes("integer overflow")) {
         return "forbidden"
       }
+
       if (this.isRevocationConflict(caught)) {
         const concurrent = await toD1Statement(
           this.c.env.DB,
@@ -260,8 +315,12 @@ export class SystemMachineCredentialRepository {
         )
           .first<{ id: string }>()
           .catch(() => null)
-        if (concurrent !== null) return "unchanged"
+
+        if (concurrent !== null) {
+          return "unchanged"
+        }
       }
+
       return caught instanceof Error
         ? caught
         : new Error("failed to revoke System machine credential")
@@ -270,15 +329,19 @@ export class SystemMachineCredentialRepository {
 
   private isRevocationConflict(cause: unknown): boolean {
     const visited = new Set<Error>()
+
     for (let error = cause; error instanceof Error && !visited.has(error); error = error.cause) {
       if (
         /(?:bad JSON path:|JSON path error near)\s*['"]machine_credential_revoke_changed['"]/i.test(
           error.message,
         )
-      )
+      ) {
         return true
+      }
+
       visited.add(error)
     }
+
     return false
   }
 

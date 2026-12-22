@@ -33,12 +33,18 @@ export async function readCompanyEmploymentResourceChain(
     types: ["employment"],
     ids: [input.employmentId],
   })
-  if (!employments.ok) return asError(employments.cause)
+  if (!employments.ok) {
+    return asError(employments.cause)
+  }
   const employment = employments.resources[0]
-  if (employment === undefined) return null
+  if (employment === undefined) {
+    return null
+  }
 
   const employeeId = employment.readText("employeeId")
-  if (employeeId === null) return new Error("Company employment has no employee")
+  if (employeeId === null) {
+    return new Error("Company employment has no employee")
+  }
 
   const employees = await repository.findMany({
     organizationId: input.organizationId,
@@ -46,12 +52,18 @@ export async function readCompanyEmploymentResourceChain(
     ids: [employeeId],
     organizationRevision: employments.organizationRevision,
   })
-  if (!employees.ok) return asError(employees.cause)
+  if (!employees.ok) {
+    return asError(employees.cause)
+  }
   const employee = employees.resources[0]
-  if (employee === undefined) return new Error("Company employee is unavailable")
+  if (employee === undefined) {
+    return new Error("Company employee is unavailable")
+  }
 
   const personId = employee.readText("personId")
-  if (personId === null) return new Error("Company employee has no person")
+  if (personId === null) {
+    return new Error("Company employee has no person")
+  }
 
   const people = await repository.findMany({
     organizationId: input.organizationId,
@@ -59,9 +71,13 @@ export async function readCompanyEmploymentResourceChain(
     ids: [personId],
     organizationRevision: employments.organizationRevision,
   })
-  if (!people.ok) return asError(people.cause)
+  if (!people.ok) {
+    return asError(people.cause)
+  }
   const person = people.resources[0]
-  if (person === undefined) return new Error("Company person is unavailable")
+  if (person === undefined) {
+    return new Error("Company person is unavailable")
+  }
 
   return {
     organizationRevision: employments.organizationRevision,

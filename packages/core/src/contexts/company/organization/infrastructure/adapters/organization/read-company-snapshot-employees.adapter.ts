@@ -26,27 +26,38 @@ export class ReadCompanySnapshotEmployeesAdapter {
       input.employeeIds,
       input.asOf,
     )
-    if (employees instanceof Error) return employees
+
+    if (employees instanceof Error) {
+      return employees
+    }
+
     const organization = await new ReadOrganizationUnits(this.c).readRevision()
     const company = await new CompanyReportingRelationsReadAdapter(this.c).readRevision()
-    if (!organization.ok || !company.ok)
+
+    if (!organization.ok || !company.ok) {
       return new CompanyUnavailableError(
         "Company revisionを読み出せません",
         "organization_snapshot_unavailable",
       )
+    }
+
     if (
       organization.revision !== input.organizationRevision ||
       company.revision !== input.companyRevision
-    )
+    ) {
       return new CompanyConflictError(
         "組織revisionが変化したため従業員情報を固定できません",
         "organization_revision_conflict",
       )
-    if (employees.length !== new Set(input.employeeIds).size)
+    }
+
+    if (employees.length !== new Set(input.employeeIds).size) {
       return new CompanyConflictError(
         "組織snapshotの従業員情報が不足しています",
         "organization_snapshot_invalid",
       )
+    }
+
     return employees
   }
 }

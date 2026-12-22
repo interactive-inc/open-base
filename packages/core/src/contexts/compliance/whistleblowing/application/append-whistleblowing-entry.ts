@@ -92,30 +92,57 @@ export class AppendWhistleblowingEntry {
   }
 
   async execute(props: Props) {
-    if (!props.context.decidedByHuman)
+    if (!props.context.decidedByHuman) {
       return new ForbiddenError("whistleblowing_human_handler_required")
+    }
+
     const loaded = await this.deps.entriesRepository.load(props.id, props.key, this.deps.access)
-    if (loaded instanceof ApplicationError) return loaded
+
+    if (loaded instanceof ApplicationError) {
+      return loaded
+    }
+
     const replay = loaded.replay
     const existing = loaded.existing
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key", "context"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
-    if (existing) return new ConflictError("whistleblowing_entry_exists")
+    }
+
+    if (existing) {
+      return new ConflictError("whistleblowing_entry_exists")
+    }
+
     const state = await this.deps.reportsRepository.readState(props.report_id, this.deps.access)
-    if (state instanceof ApplicationError) return state
-    if (!state) return new NotFoundError("whistleblowing_report_not_found")
+
+    if (state instanceof ApplicationError) {
+      return state
+    }
+
+    if (!state) {
+      return new NotFoundError("whistleblowing_report_not_found")
+    }
+
     const correction =
       props.corrects_id === null
         ? { corrected: null, alreadyCorrected: false }
         : await this.deps.entriesRepository.readCorrected(props.corrects_id, this.deps.access)
-    if (correction instanceof ApplicationError) return correction
+
+    if (correction instanceof ApplicationError) {
+      return correction
+    }
+
     const entry = WhistleblowingEntryEntity.append(omitKeys(props, ["key", "context"]), {
       today: props.context.today,
       ...correction,
     })
-    if (entry instanceof ApplicationError) return entry
+
+    if (entry instanceof ApplicationError) {
+      return entry
+    }
+
     return this.deps.entriesRepository.save(entry, props.key, [], this.deps.access)
   }
 }

@@ -88,8 +88,12 @@ function containsDirectLibraryTest(directory: string): boolean {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const path = resolve(directory, entry.name)
 
-    if (entry.isDirectory() && containsDirectLibraryTest(path)) return true
-    if (entry.isFile() && isTestFile(entry.name)) return true
+    if (entry.isDirectory() && containsDirectLibraryTest(path)) {
+      return true
+    }
+    if (entry.isFile() && isTestFile(entry.name)) {
+      return true
+    }
   }
 
   return false
@@ -100,10 +104,14 @@ function collectContextLibraryContractViolations(): ContextBoundaryViolation[] {
 
   for (const name of owners) {
     const libraryRoot = resolve(contextsRoot, name, "lib")
-    if (!existsSync(libraryRoot)) continue
+    if (!existsSync(libraryRoot)) {
+      continue
+    }
 
     for (const resourceEntry of readdirSync(libraryRoot, { withFileTypes: true })) {
-      if (!resourceEntry.isDirectory()) continue
+      if (!resourceEntry.isDirectory()) {
+        continue
+      }
 
       const resourceDirectory = resolve(libraryRoot, resourceEntry.name)
       const resourcePath = relative(PROJECT_ROOT, resourceDirectory)
@@ -142,7 +150,9 @@ export function inspectSourceOrganization(
     violations.push({ file, reason: "re-exportは禁止です。定義元を直接importしてください" })
   }
 
-  if (isTestFile(normalized) || normalized.endsWith(".d.ts")) return violations
+  if (isTestFile(normalized) || normalized.endsWith(".d.ts")) {
+    return violations
+  }
 
   if (/\/errors\//.test(normalized) || /(?:^|\/)[^/]+\.errors?\.tsx?$/.test(normalized)) {
     violations.push({
@@ -179,10 +189,14 @@ export function inspectApiRootPath(file: string): ContextBoundaryViolation[] {
   const normalized = file.replaceAll("\\", "/")
   const match = normalized.match(/(?:^|\/)src\/api\/(.+)$/)
 
-  if (match === null) return []
+  if (match === null) {
+    return []
+  }
 
   const relativePath = match[1]
-  if (relativePath === undefined) return []
+  if (relativePath === undefined) {
+    return []
+  }
 
   const segments = relativePath.split("/")
   const rootEntry = segments[0]
@@ -215,10 +229,14 @@ export function inspectLibPath(file: string): ContextBoundaryViolation[] {
   const normalized = file.replaceAll("\\", "/")
   const match = normalized.match(/(?:^|\/)src\/lib\/(.+)$/)
 
-  if (match === null) return []
+  if (match === null) {
+    return []
+  }
 
   const relativePath = match[1]
-  if (relativePath === undefined) return []
+  if (relativePath === undefined) {
+    return []
+  }
 
   const segments = relativePath.split("/")
   const rootEntry = segments[0]
@@ -245,9 +263,15 @@ export function inspectLibPath(file: string): ContextBoundaryViolation[] {
 }
 
 function canUse(source: string, target: string) {
-  if (source === target || target.startsWith("system/") || target === "system") return true
-  if (source.startsWith("system/") || source === "system") return false
-  if (target.startsWith("company/") || target === "company") return true
+  if (source === target || target.startsWith("system/") || target === "system") {
+    return true
+  }
+  if (source.startsWith("system/") || source === "system") {
+    return false
+  }
+  if (target.startsWith("company/") || target === "company") {
+    return true
+  }
   return false
 }
 
@@ -267,9 +291,12 @@ export function inspectImports(file: string, text: string, owner: string | null)
       module === "company/revision/interface/operations/open-company-resource-journal" ||
       module === "company/revision/infrastructure/adapters/core/company-resource-journal.adapter" ||
       module === "company/revision/infrastructure/repositories/company-revision.repository"
-    )
+    ) {
       deny("台帳への書き込みは業務の検証を通してください: " + ref)
-    if (owner !== "api" && path.startsWith(".")) deny("所有境界を迂回する相対import: " + ref)
+    }
+    if (owner !== "api" && path.startsWith(".")) {
+      deny("所有境界を迂回する相対import: " + ref)
+    }
     if (
       category === "database" &&
       !(owner === "api" && isCorePackageSpecifier(ref) && module === "database/schema") &&
@@ -278,22 +305,30 @@ export function inspectImports(file: string, text: string, owner: string | null)
         module.startsWith("database/schema/") &&
         (owner === "api" || canUse(owner, [layer, part].join("/")))
       )
-    )
+    ) {
       deny("所有元の公開操作を使ってください: " + ref)
-    if (owner === null && /^@\/(?:api|routes|bindings)(?:\/|$)/.test(path))
+    }
+    if (owner === null && /^@\/(?:api|routes|bindings)(?:\/|$)/.test(path)) {
       deny("共通処理からHTTPへの依存: " + ref)
-    if (owner?.startsWith("system") && path === "@/bindings")
+    }
+    if (owner?.startsWith("system") && path === "@/bindings") {
       deny("Systemから製品全体の実行環境への依存: " + ref)
-    if (owner !== null && owner !== "api" && category === "api" && name !== "http")
+    }
+    if (owner !== null && owner !== "api" && category === "api" && name !== "http") {
       deny("HTTP合成への逆依存: " + ref)
+    }
     const target =
       category === "lib"
         ? httpOwners[name]
         : category === "routes"
           ? routeOwner(name)
           : owners.find((o) => o === category + "/" + name)
-    if (!target) continue
-    if (!owner || (owner !== "api" && !canUse(owner, target))) deny("別の業務への依存: " + ref)
+    if (!target) {
+      continue
+    }
+    if (!owner || (owner !== "api" && !canUse(owner, target))) {
+      deny("別の業務への依存: " + ref)
+    }
     if (
       category === "company" &&
       !owner?.startsWith("company") &&
@@ -301,8 +336,9 @@ export function inspectImports(file: string, text: string, owner: string | null)
         layer === "application" ||
         (layer === "lib" && !sharedCompanyLibraries.has(module)) ||
         (layer === "domain" && part === "entities"))
-    )
+    ) {
       deny("会社の内部実装への依存: " + ref)
+    }
   }
   return errors
 }
@@ -319,7 +355,9 @@ export function inspectWebSourceAlias(
   const specifiers = readModuleReferences(file, text).references.map(({ specifier }) => specifier)
   function visit(node: ts.Node) {
     const mocked = getMockedModuleSpecifier(node)
-    if (mocked !== null) specifiers.push(mocked)
+    if (mocked !== null) {
+      specifiers.push(mocked)
+    }
     ts.forEachChild(node, visit)
   }
   visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true))
@@ -345,8 +383,9 @@ function getMockedModuleSpecifier(node: ts.Node): string | null {
     !ts.isIdentifier(node.expression.expression) ||
     node.expression.expression.text !== "vi" ||
     !VITEST_MODULE_METHODS.has(node.expression.name.text)
-  )
+  ) {
     return null
+  }
   const argument = node.arguments[0]
   return argument !== undefined && ts.isStringLiteralLike(argument) ? argument.text : null
 }
@@ -402,26 +441,43 @@ export function checkContextBoundaries() {
           logicalPath.split("/").includes("configuration") ||
           name === "request" ||
           name.endsWith("-compatibility")
-        )
+        ) {
           issues.push({ file, reason: "未定義の所有者または層" })
+        }
         continue
       }
-      if (!core && !WEB_ROOT_ENTRIES.has(category))
+      if (!core && !WEB_ROOT_ENTRIES.has(category)) {
         issues.push({ file, reason: "所有者の下に配置してください" })
-      if (!core) issues.push(...inspectApiRootPath(file))
-      if (isTestFile(path)) continue
-      if (category === "api") issues.push(...inspectImports(file, text, "api"))
+      }
+      if (!core) {
+        issues.push(...inspectApiRootPath(file))
+      }
+      if (isTestFile(path)) {
+        continue
+      }
+      if (category === "api") {
+        issues.push(...inspectImports(file, text, "api"))
+      }
       if (category === "lib") {
         const owner = core ? null : (httpOwners[name] ?? null)
-        if (!owner) issues.push(...inspectLibPath(file))
-        if (!core) issues.push(...inspectImports(file, text, owner))
+        if (!owner) {
+          issues.push(...inspectLibPath(file))
+        }
+        if (!core) {
+          issues.push(...inspectImports(file, text, owner))
+        }
       }
       if (category === "routes") {
         const route = path.slice("routes/".length)
-        if (composed.has(route.replace(/\.ts$/, ""))) continue
+        if (composed.has(route.replace(/\.ts$/, ""))) {
+          continue
+        }
         const owner = routeOwner(route)
-        if (!owner) issues.push({ file, reason: "routeの所有者が未定義です" })
-        else issues.push(...inspectImports(file, text, owner))
+        if (!owner) {
+          issues.push({ file, reason: "routeの所有者が未定義です" })
+        } else {
+          issues.push(...inspectImports(file, text, owner))
+        }
       }
     }
   }
@@ -431,7 +487,9 @@ if (import.meta.main) {
   const violations = checkContextBoundaries()
 
   if (violations.length > 0) {
-    for (const violation of violations) console.error(`${violation.file}: ${violation.reason}`)
+    for (const violation of violations) {
+      console.error(`${violation.file}: ${violation.reason}`)
+    }
     process.exit(1)
   }
 

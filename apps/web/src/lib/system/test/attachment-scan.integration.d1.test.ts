@@ -63,7 +63,9 @@ async function store(
     content: new TextEncoder().encode("%PDF-1.7 receipt"),
     now,
   })
-  if (stored instanceof Error) throw stored
+  if (stored instanceof Error) {
+    throw stored
+  }
   return stored
 }
 
@@ -87,7 +89,9 @@ describe("添付の内容の検査", () => {
     expect(scanner.calls[0]?.plaintextSha256).toBe(stored.plaintextSha256)
 
     const prepared = await prepareEvidence(context, stored.id)
-    if (prepared instanceof Error) throw prepared
+    if (prepared instanceof Error) {
+      throw prepared
+    }
     expect(prepared.scans).toEqual([{ id: stored.id, state: "clean" }])
     await context.env.DB.batch([...prepared.guards, ...prepared.effects])
 
@@ -122,7 +126,9 @@ describe("添付の内容の検査", () => {
       ).rejects.toThrow(/attachment_scan_not_accepted/)
 
       const row = await new AttachmentAdapter(context).findById(stored.id)
-      if (row instanceof Error || row === null) throw new Error("行が無い")
+      if (row instanceof Error || row === null) {
+        throw new Error("行が無い")
+      }
       await expect(
         new RequireAttachmentContent(context).prepare(row, later, "pending").first(),
       ).rejects.toThrow(/attachment_read_content_changed/)
@@ -154,7 +160,9 @@ describe("添付の内容の検査", () => {
         },
       },
     }).execute({ attachmentId: stored.id, now: later })
-    if (rescanned instanceof Error) throw rescanned
+    if (rescanned instanceof Error) {
+      throw rescanned
+    }
     expect(rescanned.state).toBe("clean")
     expect(rescanned.revision).toBe(4)
 
@@ -171,7 +179,9 @@ describe("添付の内容の検査", () => {
         },
       },
     }).execute({ attachmentId: stored.id, now: later })
-    if (again instanceof Error) throw again
+    if (again instanceof Error) {
+      throw again
+    }
     expect(again).toEqual(rescanned)
   })
 
@@ -205,7 +215,9 @@ describe("添付の内容の検査", () => {
     expect(stored.scan).toBe("unscanned")
 
     const prepared = await prepareEvidence(context, stored.id)
-    if (prepared instanceof Error) throw prepared
+    if (prepared instanceof Error) {
+      throw prepared
+    }
     expect(prepared.scans).toEqual([{ id: stored.id, state: "unscanned" }])
 
     // 後で検査器を構成した配備は、unscanned を検査し直せる。
@@ -221,7 +233,9 @@ describe("添付の内容の検査", () => {
         },
       },
     }).execute({ attachmentId: stored.id, now: later })
-    if (rescanned instanceof Error) throw rescanned
+    if (rescanned instanceof Error) {
+      throw rescanned
+    }
     expect(rescanned.state).toBe("infected")
     expect(await prepareEvidence(context, stored.id)).toBeInstanceOf(SystemAttachmentError)
   })

@@ -26,9 +26,13 @@ export function consumeExecutionAuthorizationSnapshot(
     expiresAt,
     usedAt,
   })
-  if (authorization instanceof Error) return authorization
+  if (authorization instanceof Error) {
+    return authorization
+  }
   const used = authorization.use(digest, at)
-  if (used instanceof Error) return used
+  if (used instanceof Error) {
+    return used
+  }
   return Object.freeze({
     id: used.id,
     caseId: used.caseId,

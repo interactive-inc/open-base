@@ -31,8 +31,9 @@ test("CLI deletes low-risk catalog records with the revision read, and no other 
       "survey-response": "talent/responses",
       document: "knowledge/documents",
     }
-    for (const catalog of Object.keys(catalogs))
+    for (const catalog of Object.keys(catalogs)) {
       expect((await run([catalog, "delete", "--id", id, "--expected-revision", "2"])).code).toBe(0)
+    }
     expect((await run(["recognition", "delete", "--id", id])).code).not.toBe(0)
     expect((await run(["recognition", "list", "--expected-revision", "2"])).code).not.toBe(0)
     expect((await run(["order", "delete", "--id", id, "--expected-revision", "2"])).code).not.toBe(
@@ -90,8 +91,9 @@ test("CLI deletes bookings, equipment, offerings, licenses and license assignmen
       ["offering", "delete"],
       ["license", "delete"],
       ["license", "assignment", "delete"],
-    ])
+    ]) {
       expect((await run([...command, ...flags])).code).toBe(0)
+    }
     expect((await run(["license", "delete", "--id", id])).code).not.toBe(0)
     expect((await run(["license", "list", "--expected-revision", "3"])).code).not.toBe(0)
     const query = "?expected_revision=3"

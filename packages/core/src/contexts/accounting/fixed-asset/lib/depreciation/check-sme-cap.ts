@@ -11,7 +11,11 @@ export class SmallAssetCap {
   /** 特例の事業年度ごとの上限。事業年度が1年未満なら月割りにし、1円未満を切り捨てる。 */
   static smeCapOf(annualCapYen: number, year: FiscalYear) {
     const range = fixedAssetMonthRules.fiscalYearRange(year)
-    if (!range) return 0
+
+    if (!range) {
+      return 0
+    }
+
     return Math.floor((annualCapYen * range.months) / 12)
   }
 
@@ -25,7 +29,10 @@ export class SmallAssetCap {
     used: number,
     adding: number,
   ) {
-    if (rule.sme_annual_cap_yen === null) return new ConflictError("fixed_asset_rule_unavailable")
+    if (rule.sme_annual_cap_yen === null) {
+      return new ConflictError("fixed_asset_rule_unavailable")
+    }
+
     return used + adding > SmallAssetCap.smeCapOf(rule.sme_annual_cap_yen, year)
       ? new ConflictError("fixed_asset_sme_cap_exceeded")
       : null

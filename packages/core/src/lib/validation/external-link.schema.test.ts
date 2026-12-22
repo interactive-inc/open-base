@@ -13,8 +13,9 @@ test("種類は小文字と数字とハイフンに限り、メールの ID だ�
     kind: "crm-account",
     id: "AbC-01",
   })
-  for (const kind of ["CRM", "crm_account", "-crm", "crm-", "crm--account", "", "a".repeat(65)])
+  for (const kind of ["CRM", "crm_account", "-crm", "crm-", "crm--account", "", "a".repeat(65)]) {
     expect(externalLinkSchema.safeParse({ kind, id: "1" }).success).toBe(false)
+  }
   expect(externalLinkSchema.safeParse({ kind: "crm", id: " " }).success).toBe(false)
   expect(externalLinkSchema.safeParse({ kind: "crm", id: "1", url: "x" }).success).toBe(false)
 })

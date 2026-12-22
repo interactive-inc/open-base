@@ -13,18 +13,30 @@ export class BuildPreservedRecordRetentionGuardAdapter {
   }
 
   async build(options: OperationOptions, record: PreservedRecordEntity, at: Date) {
-    if (options.assertions.length === 0)
+    if (options.assertions.length === 0) {
       return new Error("retention verification authorization required")
+    }
+
     const preservation = await new OpenAttachmentPreservation(this.c)
       .withAuthorization(options)
       .find(record.preservationId)
-    if (preservation instanceof Error) return preservation
-    if (preservation === null || !record.matchesPreservation(preservation))
+
+    if (preservation instanceof Error) {
+      return preservation
+    }
+
+    if (preservation === null || !record.matchesPreservation(preservation)) {
       return new Error("approved record preservation is not active")
+    }
+
     const value = preservation
-    if (value.retainUntil !== null && Date.parse(value.retainUntil) <= at.getTime())
+
+    if (value.retainUntil !== null && Date.parse(value.retainUntil) <= at.getTime()) {
       return new Error("approved record retention expired")
+    }
+
     const retainUntil = value.retainUntil === null ? null : Date.parse(value.retainUntil)
+
     const guard = toD1Statement(
       this.c.env.DB,
       sql`WITH evaluation AS (
@@ -37,11 +49,15 @@ export class BuildPreservedRecordRetentionGuardAdapter {
         AND (kind='hold' OR retain_until > (SELECT at FROM evaluation))
     ) THEN 1 ELSE json_extract('{}','record_retention_changed') END`,
     )
+
     try {
       const statements = [...options.assertions, guard]
       const checked = await this.c.env.DB.batch(statements)
-      if (checked.length !== statements.length || checked.some((result) => !result.success))
+
+      if (checked.length !== statements.length || checked.some((result) => !result.success)) {
         return new Error("approved record retention unavailable")
+      }
+
       return Object.freeze({ preservation: value, assertions: Object.freeze(statements) })
     } catch (cause) {
       return new Error("approved record retention unavailable", { cause })

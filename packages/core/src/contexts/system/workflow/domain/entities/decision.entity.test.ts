@@ -21,7 +21,9 @@ function createTask(): DecisionTaskEntity {
     openedAt: decidedAt,
     dueAt: null,
   })
-  if (task instanceof Error) throw task
+  if (task instanceof Error) {
+    throw task
+  }
 
   return task
 }
@@ -40,7 +42,9 @@ function createAttestation(id: string, accountId: string): HumanAttestationEntit
     comment: null,
     decidedAt,
   })
-  if (attestation instanceof Error) throw attestation
+  if (attestation instanceof Error) {
+    throw attestation
+  }
 
   return attestation
 }
@@ -56,7 +60,9 @@ describe("DecisionEntity", () => {
     )
     const decision = DecisionEntity.create(task, [first, second], decidedAt)
     expect(decision).toBeInstanceOf(DecisionEntity)
-    if (decision instanceof Error) throw decision
+    if (decision instanceof Error) {
+      throw decision
+    }
 
     expect(decision.outcome).toBe("approved")
     expect(decision.attestationIds).toEqual([first.id, second.id])

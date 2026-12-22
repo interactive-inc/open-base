@@ -62,13 +62,23 @@ export class CreateSystemBrowserLoginCode {
 
   async execute(props: Props): Promise<SystemBrowserLoginCode | null | Error> {
     const now = this.c.var.now()
-    if (!Number.isSafeInteger(now.getTime())) return new Error("browser login code is unavailable")
+
+    if (!Number.isSafeInteger(now.getTime())) {
+      return new Error("browser login code is unavailable")
+    }
+
     const origin = authenticationOrigin(props.authentication, props.sessionFamilyId)
-    if (origin === null || origin instanceof Error) return origin
+
+    if (origin === null || origin instanceof Error) {
+      return origin
+    }
 
     const rawCode = this.c.var.uuid()
     const codeHash = await systemLoginCodeHash(rawCode)
-    if (codeHash instanceof Error) return codeHash
+
+    if (codeHash instanceof Error) {
+      return codeHash
+    }
 
     const creation = await this.deps.loginCodes.createSystemBrowserLoginCode({
       codeHash,
@@ -76,9 +86,14 @@ export class CreateSystemBrowserLoginCode {
       createdAt: now,
       expiresAt: new Date(now.getTime() + this.codeTtlMilliseconds),
     })
-    if (creation instanceof Error) return creation
 
-    if (creation === "rejected") return null
+    if (creation instanceof Error) {
+      return creation
+    }
+
+    if (creation === "rejected") {
+      return null
+    }
 
     return {
       code: rawCode,

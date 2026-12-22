@@ -61,6 +61,7 @@ export class ResetPassword {
   async execute(props: Props) {
     const now = this.c.var.now()
     const password = SystemPasswordValue.create(props.newPassword)
+
     if (!(password instanceof SystemPasswordValue)) {
       return new PasswordResetTokenInvalidApplicationError()
     }
@@ -70,21 +71,36 @@ export class ResetPassword {
     }
 
     const tokenHash = await hashPasswordResetToken(props.rawToken)
-    if (tokenHash instanceof Error) return new PasswordResetTokenInvalidApplicationError()
+
+    if (tokenHash instanceof Error) {
+      return new PasswordResetTokenInvalidApplicationError()
+    }
+
     const challenge = await this.deps.challengeReader.findSystemPasswordResetChallenge(
       tokenHash,
       now,
     )
-    if (challenge instanceof Error) return new SystemAuthPersistenceApplicationError(challenge)
-    if (challenge === null) return new PasswordResetTokenInvalidApplicationError()
+
+    if (challenge instanceof Error) {
+      return new SystemAuthPersistenceApplicationError(challenge)
+    }
+
+    if (challenge === null) {
+      return new PasswordResetTokenInvalidApplicationError()
+    }
+
     const passwordHash = await hashPassword(password.toString(), this.deps.pepperSecret)
+
     const metadataJson = StableSystemAuditJsonValue.create({
       client_ip: this.deps.auditContext.clientIp,
       client_name: this.deps.auditContext.clientName,
       request_id: this.deps.auditContext.requestId,
     })
-    if (metadataJson instanceof Error)
+
+    if (metadataJson instanceof Error) {
       return new SystemAuthPersistenceApplicationError(metadataJson)
+    }
+
     const completed = await this.deps.challengeWriter.completeSystemPasswordResetChallenge({
       challengeId: challenge.id,
       tokenHash,
@@ -96,8 +112,13 @@ export class ResetPassword {
       metadataJson: metadataJson?.toString() ?? null,
     })
 
-    if (completed instanceof Error) return new SystemAuthPersistenceApplicationError(completed)
-    if (completed === false) return new PasswordResetTokenInvalidApplicationError()
+    if (completed instanceof Error) {
+      return new SystemAuthPersistenceApplicationError(completed)
+    }
+
+    if (completed === false) {
+      return new PasswordResetTokenInvalidApplicationError()
+    }
 
     return {
       ok: true as const,

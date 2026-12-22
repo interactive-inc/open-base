@@ -18,9 +18,12 @@ export default factory.createHandlers(
   ),
   async (c) => {
     const query = c.req.valid("json")
-    if (query.help) return c.text(help)
-    if (!query.employee || !query.start || !query.end)
+    if (query.help) {
+      return c.text(help)
+    }
+    if (!query.employee || !query.start || !query.end) {
       throw new UsageError("--employee --start --end が必要です")
+    }
     const response = await (
       await createClient()
     ).company["approval-delegations"].$post({

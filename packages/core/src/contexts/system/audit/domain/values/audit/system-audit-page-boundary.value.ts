@@ -21,8 +21,9 @@ export class SystemAuditPageBoundaryValue {
     if (
       !Number.isSafeInteger(props.occurredAtEpochMilliseconds) ||
       !eventIdPattern.test(props.eventId)
-    )
+    ) {
       return new Error("invalid audit page boundary")
+    }
 
     return new SystemAuditPageBoundaryValue(props)
   }
@@ -31,7 +32,9 @@ export class SystemAuditPageBoundaryValue {
   static parse(text: string): SystemAuditPageBoundaryValue | Error {
     const matched = encodedPattern.exec(text)
 
-    if (matched === null) return new Error("invalid audit page boundary")
+    if (matched === null) {
+      return new Error("invalid audit page boundary")
+    }
 
     return SystemAuditPageBoundaryValue.from({
       occurredAtEpochMilliseconds: Number(matched[1]),

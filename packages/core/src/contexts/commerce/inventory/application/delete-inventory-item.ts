@@ -24,12 +24,19 @@ export class DeleteInventoryItem {
 
   async execute(props: Props) {
     const result = await this.deps.inventoryItemRepository.delete(new RevisionToDelete(props))
-    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable")
+
+    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
       return new NotFoundError("inventory_item_unavailable", undefined, { cause: result })
-    if (result instanceof ApplicationError && result.code === "catalog_record_referenced")
+    }
+
+    if (result instanceof ApplicationError && result.code === "catalog_record_referenced") {
       return new ConflictError("inventory_item_referenced", undefined, { cause: result })
-    if (result instanceof ApplicationError)
+    }
+
+    if (result instanceof ApplicationError) {
       return new ConflictError("inventory_item_revision_conflict", undefined, { cause: result })
+    }
+
     return result
   }
 }

@@ -57,7 +57,11 @@ export class ChangeApp {
   ) {}
   async execute(props: Props) {
     const command = AppChangeEntity.prepare(props, this.deps.access.actor)
-    if (command instanceof ApplicationError) return command
+
+    if (command instanceof ApplicationError) {
+      return command
+    }
+
     const identity = [
       this.deps.access.actor.organizationId,
       this.deps.access.actor.channel,
@@ -68,6 +72,7 @@ export class ChangeApp {
       this.deps.access.actor.employeeId,
       this.deps.access.actor.canManage,
     ]
+
     // 既存の冪等キーと照合できるよう、変更前と同じ順序で入力を組み立てる。
     const input = {
       appId: command.appId,
@@ -76,6 +81,7 @@ export class ChangeApp {
       effectiveAt: command.effectiveAt,
       ...command.operation,
     }
+
     const payload =
       "values" in input
         ? {
@@ -85,27 +91,41 @@ export class ChangeApp {
             ),
           }
         : input
+
     const digest = await crypto.subtle.digest(
       "SHA-256",
       new TextEncoder().encode(JSON.stringify([identity, payload])),
     )
+
     const fingerprint = Array.from(new Uint8Array(digest), (byte) =>
       byte.toString(16).padStart(2, "0"),
     ).join("")
+
     const change = AppChangeEntity.plan(
       command,
       this.deps.access.actor,
       await this.deps.appRepository.load(this.deps.access, command),
       this.deps.now,
     )
-    if (change instanceof ForbiddenError) return change
+
+    if (change instanceof ForbiddenError) {
+      return change
+    }
+
     const replay = await this.deps.appRepository.receipt(
       this.deps.access,
       { appId: command.appId, commandId: command.commandId, action: command.operation.action },
       fingerprint,
     )
-    if (replay) return replay
-    if (change instanceof ApplicationError) return change
+
+    if (replay) {
+      return replay
+    }
+
+    if (change instanceof ApplicationError) {
+      return change
+    }
+
     return this.deps.appRepository.save(this.deps.access, change, fingerprint)
   }
 }

@@ -11,16 +11,22 @@ export default factory.createHandlers(
   async (c) => {
     const query = c.req.valid("json")
 
-    if (query.help) return c.text(help)
+    if (query.help) {
+      return c.text(help)
+    }
 
-    if (!query.id) throw new UsageError("--id が必要です")
+    if (!query.id) {
+      throw new UsageError("--id が必要です")
+    }
 
     const client = await createClient()
 
     const response = await client.system.notifications[":notification"].$get({
       param: { notification: query.id },
     })
-    if (response.status !== 200) throw new UsageError("通知の取得に失敗しました")
+    if (response.status !== 200) {
+      throw new UsageError("通知の取得に失敗しました")
+    }
 
     const notification = await response.json()
 

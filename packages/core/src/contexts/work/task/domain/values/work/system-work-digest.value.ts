@@ -17,12 +17,17 @@ export class SystemWorkDigestValue {
 
   static async create(value: unknown): Promise<SystemWorkDigestValue | SystemWorkItemError> {
     const canonical = CanonicalSystemJsonValue.create(value)
-    if (canonical instanceof Error) return new SystemWorkItemError("invalid", canonical)
+
+    if (canonical instanceof Error) {
+      return new SystemWorkItemError("invalid", canonical)
+    }
+
     try {
       const bytes = await crypto.subtle.digest(
         "SHA-256",
         new TextEncoder().encode(canonical.toString()),
       )
+
       return new SystemWorkDigestValue({
         digest: [...new Uint8Array(bytes)]
           .map((value) => value.toString(16).padStart(2, "0"))

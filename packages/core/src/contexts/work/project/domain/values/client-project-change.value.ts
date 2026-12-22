@@ -52,7 +52,10 @@ export class ClientProjectChangeValue {
   follows(
     previous: Readonly<{ id: string; kind: "project" | "effort"; baseRevision: number }> | null,
   ) {
-    if (!previous) return this.expected_revision === 0
+    if (!previous) {
+      return this.expected_revision === 0
+    }
+
     return (
       previous.id === this.id &&
       previous.kind === this.action.kind &&

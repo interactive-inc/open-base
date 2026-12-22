@@ -49,10 +49,15 @@ export class CreateIntegrationExchange {
 
   async execute(props: Props): Promise<SystemIntegrationExchangeWriteResult | Error> {
     const exchange = IntegrationExchangeEntity.create(props)
-    if (exchange instanceof Error) return exchange
+
+    if (exchange instanceof Error) {
+      return exchange
+    }
+
     if (exchange.status !== "pending" || exchange.attempt !== 1) {
       return new Error("new integration exchange must be pending")
     }
+
     return this.deps.write(exchange, null)
   }
 }

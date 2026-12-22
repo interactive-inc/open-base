@@ -40,15 +40,22 @@ const querySchema = z
 
 /** 一覧の持ち主の指定。部署は組織と一緒に指定する。 */
 function ownerOf(query: z.infer<typeof querySchema>): ContactOwner | undefined {
-  if (query.person_id) return { type: "person", person_id: query.person_id }
-  if (query.affiliation_id) return { type: "affiliation", affiliation_id: query.affiliation_id }
-  if (query.organization_id && query.department_id)
+  if (query.person_id) {
+    return { type: "person", person_id: query.person_id }
+  }
+  if (query.affiliation_id) {
+    return { type: "affiliation", affiliation_id: query.affiliation_id }
+  }
+  if (query.organization_id && query.department_id) {
     return {
       type: "department",
       organization_id: query.organization_id,
       department_id: query.department_id,
     }
-  if (query.organization_id) return { type: "organization", organization_id: query.organization_id }
+  }
+  if (query.organization_id) {
+    return { type: "organization", organization_id: query.organization_id }
+  }
   return undefined
 }
 
@@ -88,7 +95,9 @@ export const POST = factory.createHandlers(
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
-    if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    if (!key.success) {
+      throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    }
     const actor = await c.var.requireEmployedActor(
       "contact:write",
       "contact:read",
@@ -104,7 +113,9 @@ export const POST = factory.createHandlers(
       ...references.owners,
     })
     const result = await recordContact.execute({ ...command, key: key.data })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

@@ -11,7 +11,9 @@ test("千人を超える会社のAccountを問い合わせ上限内で読み、�
   let queries = 0
   const database = await createLocalD1Database({
     onQuery: () => {
-      if (reading && ++queries > 50) throw new Error("D1 request query limit exceeded")
+      if (reading && ++queries > 50) {
+        throw new Error("D1 request query limit exceeded")
+      }
     },
   })
   const people = Array.from({ length: 1001 }, (_, index) => ({
@@ -111,7 +113,9 @@ test("千人を超える会社のAccountを問い合わせ上限内で読み、�
     },
   }).readAllSnapshot(CalendarDateValue.restore("2030-01-01"))
   // 失敗した読取の原因をそのまま出し、CIでだけ起きる失敗も原因から追えるようにする。
-  if (!result.ok) throw result.cause
+  if (!result.ok) {
+    throw result.cause
+  }
   expect(result.schedules).toHaveLength(1001)
   expect(result.schedules.filter((schedule) => schedule.accountLink !== null)).toHaveLength(999)
   expect(

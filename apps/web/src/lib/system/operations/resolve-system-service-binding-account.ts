@@ -31,7 +31,9 @@ export async function resolveSystemServiceBindingAccount(
   }>,
   input: Readonly<{ accessToken: unknown; now: Date }>,
 ): Promise<SystemServiceBindingAccountResolution> {
-  if (!Number.isSafeInteger(input.now.getTime())) return { kind: "unavailable" }
+  if (!Number.isSafeInteger(input.now.getTime())) {
+    return { kind: "unavailable" }
+  }
   if (
     typeof input.accessToken !== "string" ||
     input.accessToken.length === 0 ||
@@ -49,14 +51,22 @@ export async function resolveSystemServiceBindingAccount(
     },
     { token: input.accessToken, now: input.now },
   )
-  if (external.kind === "unavailable") return { kind: "unavailable" }
-  if (external.kind !== "accepted") return { kind: "rejected" }
+  if (external.kind === "unavailable") {
+    return { kind: "unavailable" }
+  }
+  if (external.kind !== "accepted") {
+    return { kind: "rejected" }
+  }
 
   const authentication = await new ResolveBearerAccountAdapter(
     createContext(context),
   ).resolveVerifiedExternal({ external, now: input.now })
-  if (authentication.kind === "unavailable") return { kind: "unavailable" }
-  if (authentication.kind === "rejected") return { kind: "rejected" }
+  if (authentication.kind === "unavailable") {
+    return { kind: "unavailable" }
+  }
+  if (authentication.kind === "rejected") {
+    return { kind: "rejected" }
+  }
 
   return { kind: "accepted", accountId: authentication.accountId, account: external }
 }

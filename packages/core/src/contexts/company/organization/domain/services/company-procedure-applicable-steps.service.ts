@@ -25,7 +25,9 @@ export class CompanyProcedureApplicableStepsService {
     applicant: WorkflowApplicant
   }): ReadonlyArray<ApplicationWorkflowStep> {
     return props.workflow.steps.filter((step) => {
-      if (step.conditions.length === 0) return true
+      if (step.conditions.length === 0) {
+        return true
+      }
 
       const results = step.conditions.map((condition) => {
         const source = condition.source === "payload" ? props.payload : props.applicant
@@ -42,10 +44,16 @@ export class CompanyProcedureApplicableStepsService {
     let current = value
 
     for (const segment of path.split(".")) {
-      if (typeof current !== "object" || current === null || Array.isArray(current))
+      if (typeof current !== "object" || current === null || Array.isArray(current)) {
         return undefined
+      }
+
       const descriptor = Object.getOwnPropertyDescriptor(current, segment)
-      if (descriptor === undefined || !("value" in descriptor)) return undefined
+
+      if (descriptor === undefined || !("value" in descriptor)) {
+        return undefined
+      }
+
       current = descriptor.value
     }
 
@@ -57,16 +65,37 @@ export class CompanyProcedureApplicableStepsService {
     operator: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "in" | "exists",
     expected: unknown,
   ): boolean {
-    if (operator === "exists") return actual !== undefined && actual !== null
-    if (operator === "eq") return actual === expected
-    if (operator === "neq") return actual !== expected
-    if (operator === "in") return Array.isArray(expected) && expected.includes(actual)
+    if (operator === "exists") {
+      return actual !== undefined && actual !== null
+    }
 
-    if (typeof actual !== "number" || typeof expected !== "number") return false
+    if (operator === "eq") {
+      return actual === expected
+    }
 
-    if (operator === "gt") return actual > expected
-    if (operator === "gte") return actual >= expected
-    if (operator === "lt") return actual < expected
+    if (operator === "neq") {
+      return actual !== expected
+    }
+
+    if (operator === "in") {
+      return Array.isArray(expected) && expected.includes(actual)
+    }
+
+    if (typeof actual !== "number" || typeof expected !== "number") {
+      return false
+    }
+
+    if (operator === "gt") {
+      return actual > expected
+    }
+
+    if (operator === "gte") {
+      return actual >= expected
+    }
+
+    if (operator === "lt") {
+      return actual < expected
+    }
 
     return actual <= expected
   }

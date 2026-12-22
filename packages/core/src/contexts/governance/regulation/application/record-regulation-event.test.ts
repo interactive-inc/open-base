@@ -53,7 +53,9 @@ function fake(
         _key: string,
         effects: readonly object[],
       ) => {
-        if (state.changed) return new ConflictError("regulation_changed")
+        if (state.changed) {
+          return new ConflictError("regulation_changed")
+        }
         saved.push({ event, head, effects })
         return { ...event, recorded_at: "2028-03-10T00:00:00.000Z" }
       },

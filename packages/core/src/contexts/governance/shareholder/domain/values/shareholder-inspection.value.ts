@@ -38,6 +38,7 @@ export class ShareholderInspectionValue {
 
   constructor(props: Props) {
     const value = ShareholderInspectionValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.requester = value.requester

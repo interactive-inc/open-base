@@ -34,7 +34,9 @@ describe("Companyの在籍期間に基づくアクセス判定", () => {
       env: { DB: database, COMPANY_TIME_ZONE: "UTC" },
     })
     const result = await adapter.resolveMany([employeeId, second, employeeId, missing])
-    if (result instanceof Error) throw result
+    if (result instanceof Error) {
+      throw result
+    }
     expect(result.size).toBe(3)
     expect(result.get(employeeId)).toMatchObject({ status: "ACTIVE" })
     expect(result.get(second)).toMatchObject({ status: "ON_LEAVE" })

@@ -13,7 +13,10 @@ export class ResolveCompanyBusinessDateService {
     }
 
     const instant = new Date(props.now)
-    if (!Number.isFinite(instant.getTime())) return new CompanyTimeZoneError()
+
+    if (!Number.isFinite(instant.getTime())) {
+      return new CompanyTimeZoneError()
+    }
 
     try {
       const parts = new Intl.DateTimeFormat("en", {
@@ -22,6 +25,7 @@ export class ResolveCompanyBusinessDateService {
         month: "2-digit",
         day: "2-digit",
       }).formatToParts(instant)
+
       const year = parts.find((part) => part.type === "year")?.value
       const month = parts.find((part) => part.type === "month")?.value
       const day = parts.find((part) => part.type === "day")?.value

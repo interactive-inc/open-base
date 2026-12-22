@@ -50,6 +50,7 @@ export class CompanyPersonnelHistoryRepository {
 
   async list(input: Query) {
     let cursor: z.infer<typeof cursorSchema> | null = null
+
     if (input.cursor !== null) {
       try {
         cursor = cursorSchema.parse(
@@ -60,6 +61,7 @@ export class CompanyPersonnelHistoryRepository {
           cause,
         })
       }
+
       if (
         cursor.employeeId !== input.employeeId ||
         cursor.id !== input.id ||
@@ -73,6 +75,7 @@ export class CompanyPersonnelHistoryRepository {
         )
       }
     }
+
     try {
       const anchor =
         cursor?.anchor ??
@@ -87,6 +90,7 @@ export class CompanyPersonnelHistoryRepository {
               sql`SELECT COALESCE(MAX(rowid), 0) AS anchor FROM company_personnel_actions`,
             ).first<number>("anchor"),
           )
+
       const rows = await toD1Statement(
         this.c.env.DB,
         sql`
@@ -102,8 +106,13 @@ export class CompanyPersonnelHistoryRepository {
         ORDER BY action.rowid DESC LIMIT ${input.limit + 1}
       `,
       ).all()
-      if (!rows.success) throw new Error("Personnel history query failed")
+
+      if (!rows.success) {
+        throw new Error("Personnel history query failed")
+      }
+
       const data = []
+
       for (const row of rows.results.slice(0, input.limit)) {
         const event = CompanyPersonnelEventEntity.create({
           sequence: row.sequence,
@@ -117,8 +126,13 @@ export class CompanyPersonnelHistoryRepository {
           correctedByActionId: row.corrected_by_action_id,
           summary: JSON.parse(z.string().parse(row.summary_json)),
         })
-        if (event instanceof Error) throw event
+
+        if (event instanceof Error) {
+          throw event
+        }
+
         const source = sourceSchema.parse(row)
+
         data.push({
           sequence: event.sequence,
           id: event.id,
@@ -133,7 +147,9 @@ export class CompanyPersonnelHistoryRepository {
           ...source,
         })
       }
+
       const last = data.at(-1)
+
       const nextCursor =
         rows.results.length <= input.limit || last === undefined
           ? null
@@ -152,6 +168,7 @@ export class CompanyPersonnelHistoryRepository {
               .replaceAll("+", "-")
               .replaceAll("/", "_")
               .replace(/=+$/u, "")
+
       return { data, nextCursor }
     } catch (cause) {
       return new CompanyUnavailableError(

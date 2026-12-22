@@ -18,6 +18,7 @@ export class RecordSystemIdentityLoginTokenAdapter {
        VALUES (${input.jti}, ${input.expiresAt.getTime()}, ${input.usedAt.getTime()})
        ON CONFLICT(jti) DO NOTHING`,
       ).run()
+
       return result.meta.changes > 0 ? "recorded" : "replayed"
     } catch (caught) {
       return caught instanceof Error

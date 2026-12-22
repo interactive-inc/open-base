@@ -51,11 +51,21 @@ export class IncidentEntryEntity {
     context: IncidentEntryContext,
   ): IncidentEntryEntity | ApplicationError {
     const next = new IncidentEntryChange(input)
-    if (context.status === "closed") return new ConflictError("incident_closed")
-    if (Date.parse(next.occurred_at) > context.now.getTime())
+
+    if (context.status === "closed") {
+      return new ConflictError("incident_closed")
+    }
+
+    if (Date.parse(next.occurred_at) > context.now.getTime()) {
       return new ConflictError("incident_entry_in_future")
+    }
+
     const correction = checkIncidentCorrectionService.checkIncidentCorrection(next, context)
-    if (correction) return correction
+
+    if (correction) {
+      return correction
+    }
+
     return new IncidentEntryEntity({
       id: next.id,
       incidentId: next.incident_id,

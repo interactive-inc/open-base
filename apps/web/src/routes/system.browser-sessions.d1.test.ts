@@ -55,13 +55,17 @@ async function createFixture() {
       },
       sessionFamilyId,
     })
-    if (creation instanceof Error) throw creation
+    if (creation instanceof Error) {
+      throw creation
+    }
     return creation === null ? null : creation.code
   }
 
   async function issueCode(sessionFamilyId: string | null): Promise<string> {
     const code = await tryIssueCode(sessionFamilyId)
-    if (code === null) throw new Error("browser login code was rejected")
+    if (code === null) {
+      throw new Error("browser login code was rejected")
+    }
     return code
   }
 
@@ -131,7 +135,9 @@ describe("POST /system/browser-sessions", () => {
     // 発行の照合を経ずに保存されたcodeも、交換の時点でfamilyを照合して拒否する。
     const code = crypto.randomUUID()
     const codeHash = await systemLoginCodeHash(code)
-    if (codeHash instanceof Error) throw codeHash
+    if (codeHash instanceof Error) {
+      throw codeHash
+    }
     await database
       .prepare(
         `INSERT INTO system_browser_login_codes

@@ -23,7 +23,9 @@ function bindingProps(overrides: Readonly<Record<string, unknown>> = {}) {
 function requireBinding(input: unknown): IdentityBindingEntity {
   const binding = IdentityBindingEntity.create(input)
   expect(binding).toBeInstanceOf(IdentityBindingEntity)
-  if (binding instanceof Error) throw binding
+  if (binding instanceof Error) {
+    throw binding
+  }
   return binding
 }
 
@@ -47,7 +49,9 @@ describe("IdentityBindingEntity", () => {
     const pending = requireBinding(bindingProps())
     const active = pending.activate(ACTIVATED_AT)
     expect(active).toBeInstanceOf(IdentityBindingEntity)
-    if (active instanceof Error) throw active
+    if (active instanceof Error) {
+      throw active
+    }
 
     expect(active.state).toBe("active")
     expect(active.wasActiveAt(new Date(ACTIVATED_AT.getTime() - 1))).toBe(false)
@@ -55,7 +59,9 @@ describe("IdentityBindingEntity", () => {
 
     const revoked = active.revoke(REVOKED_AT)
     expect(revoked).toBeInstanceOf(IdentityBindingEntity)
-    if (revoked instanceof Error) throw revoked
+    if (revoked instanceof Error) {
+      throw revoked
+    }
 
     expect(revoked.state).toBe("revoked")
     expect(revoked.wasActiveAt(new Date(REVOKED_AT.getTime() - 1))).toBe(true)
@@ -68,7 +74,9 @@ describe("IdentityBindingEntity", () => {
   test("同じtransitionの再実行は最初のlifecycle factを変えない", () => {
     const active = requireBinding(bindingProps({ activatedAt: ACTIVATED_AT }))
     const revoked = active.revoke(REVOKED_AT)
-    if (revoked instanceof Error) throw revoked
+    if (revoked instanceof Error) {
+      throw revoked
+    }
 
     expect(active.activate(new Date(ACTIVATED_AT.getTime() + 60_000))).toBe(active)
     expect(revoked.revoke(new Date(REVOKED_AT.getTime() + 60_000))).toBe(revoked)

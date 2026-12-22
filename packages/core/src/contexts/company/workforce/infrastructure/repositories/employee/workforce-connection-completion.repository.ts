@@ -54,7 +54,11 @@ export class WorkforceConnectionCompletionRepository {
 
   async status(): Promise<WorkforceConnectionStatus | CompanyUnavailableError> {
     const row = await this.read()
-    if (row instanceof Error) return row
+
+    if (row instanceof Error) {
+      return row
+    }
+
     return {
       completion: toCompletion(row),
       unconnectedEmployeeCount: row.unconnected_employees,
@@ -66,10 +70,21 @@ export class WorkforceConnectionCompletionRepository {
     command: WorkforceConnectionCompletionEntity,
   ): Promise<(WorkforceConnectionCompletion & { replayed: boolean }) | CompanyOperationError> {
     const row = await this.read()
-    if (row instanceof Error) return row
+
+    if (row instanceof Error) {
+      return row
+    }
+
     const existing = toCompletion(row)
-    if (existing !== null) return this.replay(existing, command)
-    if (row.unconnected_employees > 0 || row.unconnected_employments > 0) return this.incomplete()
+
+    if (existing !== null) {
+      return this.replay(existing, command)
+    }
+
+    if (row.unconnected_employees > 0 || row.unconnected_employments > 0) {
+      return this.incomplete()
+    }
+
     try {
       // 件数と未接続の不在は、保存時にDBのtriggerが同じ条件で再検査する。
       await toD1Statement(
@@ -80,25 +95,39 @@ export class WorkforceConnectionCompletionRepository {
             (SELECT count(*) FROM company_employments), ${command.recordedAt})`,
       ).run()
     } catch (cause) {
-      if (String(cause).includes("company_workforce_connection_incomplete"))
+      if (String(cause).includes("company_workforce_connection_incomplete")) {
         return this.incomplete()
+      }
+
       const raced = await this.read()
       const completion = raced instanceof Error ? null : toCompletion(raced)
-      if (completion !== null) return this.replay(completion, command)
+
+      if (completion !== null) {
+        return this.replay(completion, command)
+      }
+
       return new CompanyUnavailableError(
         "接続の完了を記録できません",
         "workforce_connection_unavailable",
         { cause },
       )
     }
+
     const saved = await this.read()
-    if (saved instanceof Error) return saved
+
+    if (saved instanceof Error) {
+      return saved
+    }
+
     const completion = toCompletion(saved)
-    if (completion === null)
+
+    if (completion === null) {
       return new CompanyUnavailableError(
         "接続の完了を記録できません",
         "workforce_connection_unavailable",
       )
+    }
+
     return { ...completion, replayed: false }
   }
 
@@ -114,6 +143,7 @@ export class WorkforceConnectionCompletionRepository {
           LEFT JOIN ${companyWorkforceConnectionCompletions} AS completion
             ON completion.organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID}`,
       ).first()
+
       return rowSchema.parse(row)
     } catch (cause) {
       return new CompanyUnavailableError(
@@ -128,11 +158,13 @@ export class WorkforceConnectionCompletionRepository {
     existing: WorkforceConnectionCompletion,
     command: WorkforceConnectionCompletionEntity,
   ) {
-    if (existing.commandId !== command.commandId || existing.reason !== command.reason)
+    if (existing.commandId !== command.commandId || existing.reason !== command.reason) {
       return new CompanyConflictError(
         "接続の完了は既に記録されています",
         "workforce_connection_already_completed",
       )
+    }
+
     return { ...existing, replayed: true }
   }
 
@@ -152,8 +184,9 @@ function toCompletion(row: z.infer<typeof rowSchema>): WorkforceConnectionComple
     row.employee_count === null ||
     row.employment_count === null ||
     row.completed_at === null
-  )
+  ) {
     return null
+  }
   return {
     commandId: row.command_id,
     actorAccountId: row.actor_account_id,

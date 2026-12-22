@@ -15,7 +15,9 @@ describe("System domain structure", () => {
     const buckets = new Set<string>()
     for (const file of files) {
       const path = file.split("/domain/")[1]
-      if (path === "errors.ts") continue
+      if (path === "errors.ts") {
+        continue
+      }
       buckets.add(path.split("/")[0])
     }
     expect([...buckets].sort()).toEqual([...bucketNames].sort())

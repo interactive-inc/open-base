@@ -55,22 +55,36 @@ export class RecordObjectiveMeasurement {
     const loaded = await this.deps.measurementsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
+
     if (replay) {
       const stored = omitKeys(replay.snapshot, ["objective_id", "recorded_by", "status"])
+
       return sameJson(stored, omitKeys(props, ["key"]))
         ? { id: stored.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
     }
+
     const viewer = this.deps.viewer
+
     const definition = await this.deps.indicatorsRepository.definition(
       props.indicator_id,
       props.indicator_revision,
     )
-    if (!definition.indicator) return new ConflictError("objective_indicator_unavailable")
+
+    if (!definition.indicator) {
+      return new ConflictError("objective_indicator_unavailable")
+    }
+
     const objective = await this.deps.objectivesRepository.latest(definition.indicator.objective_id)
-    if (!objective || !objectiveVisibilityService.canViewObjective(objective.snapshot, viewer))
+
+    if (!objective || !objectiveVisibilityService.canViewObjective(objective.snapshot, viewer)) {
       return new ConflictError("objective_unavailable")
-    if (objective.snapshot.status !== "active") return new ConflictError("objective_finalized")
+    }
+
+    if (objective.snapshot.status !== "active") {
+      return new ConflictError("objective_finalized")
+    }
+
     const measurement = ObjectiveMeasurementEntity.change(
       latest,
       omitKeys(props, ["key"]),
@@ -80,7 +94,11 @@ export class RecordObjectiveMeasurement {
         employeeId: viewer.employeeId,
       },
     )
-    if (measurement instanceof ApplicationError) return measurement
+
+    if (measurement instanceof ApplicationError) {
+      return measurement
+    }
+
     return this.deps.measurementsRepository.save(measurement, props.key, [
       this.deps.objectivesRepository.requireVisible(
         { id: objective.snapshot.id, revision: objective.revision },

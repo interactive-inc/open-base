@@ -24,23 +24,32 @@ import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/
 // @authorization owner - 本人の人物表示と編集対象の版だけを読む
 export const GET = companyFactory.createHandlers(async (context) => {
   const actor = context.var.companyActor
-  if (actor === undefined) throw new CompanyAuthenticationRequiredError()
-  if (actor.employeeId === null || !actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID))
+  if (actor === undefined) {
+    throw new CompanyAuthenticationRequiredError()
+  }
+  if (actor.employeeId === null || !actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID)) {
     throw new CompanyReadForbiddenError()
-  if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+  }
+  if (context.env.DB === undefined) {
+    throw new CompanyDatabaseUnavailableError()
+  }
   const c = { env: { ...context.env, DB: context.env.DB }, var: context.var }
   const effectiveOn = context.var.companyBusinessDate.resolve({
     now: (context.var.companyClock?.() ?? new Date()).toISOString(),
     timeZone: context.env.COMPANY_TIME_ZONE,
   })
-  if (effectiveOn instanceof Error) throw new CompanyReadUnavailableError(effectiveOn)
+  if (effectiveOn instanceof Error) {
+    throw new CompanyReadUnavailableError(effectiveOn)
+  }
   const employeeProfileSnapshotAdapter = new EmployeeProfileSnapshotAdapter(c)
   const profile = await employeeProfileSnapshotAdapter.find({
     employeeId: actor.employeeId,
     effectiveOn,
   })
-  if (profile instanceof Error) throw new CompanyReadUnavailableError(profile)
-  if (profile !== null)
+  if (profile instanceof Error) {
+    throw new CompanyReadUnavailableError(profile)
+  }
+  if (profile !== null) {
     return context.json(
       {
         name: profile.person.readText("officialName"),
@@ -49,13 +58,18 @@ export const GET = companyFactory.createHandlers(async (context) => {
       },
       200,
     )
+  }
   const employeeRepository = new EmployeeRepository({
     env: { DB: context.env.DB },
     var: context.var,
   })
   const employee = await employeeRepository.find({ id: actor.employeeId, asOf: effectiveOn })
-  if (employee instanceof Error) throw new CompanyReadUnavailableError(employee)
-  if (employee === null) throw new CompanyEmployeeNotFoundError()
+  if (employee instanceof Error) {
+    throw new CompanyReadUnavailableError(employee)
+  }
+  if (employee === null) {
+    throw new CompanyEmployeeNotFoundError()
+  }
   return context.json({ name: employee.officialName, phone: employee.phone, profile: null }, 200)
 })
 
@@ -65,7 +79,9 @@ export const PUT = companyFactory.createHandlers(
     "header",
     z.object({ "idempotency-key": z.string().regex(/^\S{1,200}$/) }),
     (validation) => {
-      if (!validation.success) throw new CompanyHeadersInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyHeadersInvalidError(validation.error)
+      }
     },
   ),
 
@@ -100,13 +116,19 @@ export const PUT = companyFactory.createHandlers(
       })
       .strict(),
     (validation) => {
-      if (!validation.success) throw new CompanyBodyInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyBodyInvalidError(validation.error)
+      }
     },
   ),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
-    if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+    if (actor === undefined) {
+      throw new CompanyAuthenticationRequiredError()
+    }
+    if (context.env.DB === undefined) {
+      throw new CompanyDatabaseUnavailableError()
+    }
     const c = { env: { ...context.env, DB: context.env.DB }, var: context.var }
     const employeeProfileRepository = new EmployeeProfileRepository(c)
     const companyRevisionRepository = new OpenCompanyRevisions(c)
@@ -120,7 +142,9 @@ export const PUT = companyFactory.createHandlers(
       ...context.req.valid("json"),
       commandId: context.req.valid("header")["idempotency-key"],
     })
-    if (result instanceof CompanyOperationError) throw toHttpException(result)
+    if (result instanceof CompanyOperationError) {
+      throw toHttpException(result)
+    }
     return context.json(
       { phone: result.phone, profile: result.profile, replayed: result.replayed },
       200,

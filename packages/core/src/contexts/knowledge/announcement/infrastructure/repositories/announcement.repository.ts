@@ -33,6 +33,7 @@ export class AnnouncementRepository {
     const current = alias(announcementRevisions, "current")
     const head = alias(announcementRevisions, "head")
     const ack = announcementAcknowledgments
+
     const addressed = sql`(
       ${current.revision} = (SELECT max(${head.revision}) FROM ${announcementRevisions} ${head} WHERE ${head.recordId} = ${current.recordId})
       AND json_extract(${current.snapshotJson}, '$.status') = 'published'
@@ -40,10 +41,12 @@ export class AnnouncementRepository {
       AND json_extract(${current.snapshotJson}, '$.ends_on') >= ${viewer.today}
       AND EXISTS (SELECT 1 FROM json_each(${current.snapshotJson}, '$.recipients') recipient
         WHERE json_extract(recipient.value, '$.employee_id') = ${viewer.employeeId}))`
+
     const pending = sql`(json_extract(${current.snapshotJson}, '$.requires_acknowledgment') = 1
       AND NOT EXISTS (SELECT 1 FROM ${ack} WHERE ${ack.announcementId} = ${current.recordId}
         AND ${ack.contentRevision} = json_extract(${current.snapshotJson}, '$.content_revision')
         AND ${ack.employeeId} = ${viewer.employeeId}))`
+
     const rows = await this.c.var.revisions.read<AnnouncementSnapshot>(
       {
         ...storage,
@@ -58,7 +61,9 @@ export class AnnouncementRepository {
       },
       query,
     )
+
     const mine = await this.acknowledgedAt(rows, viewer.employeeId)
+
     return rows.map((row) => {
       const recipients = row.recipients
       const audience = row.audience
@@ -66,6 +71,7 @@ export class AnnouncementRepository {
       const change = row.change
       const actor_account_id = row.actor_account_id
       const request_id = row.request_id
+
       const content = omitKeys(row, [
         "recipients",
         "audience",
@@ -74,10 +80,13 @@ export class AnnouncementRepository {
         "actor_account_id",
         "request_id",
       ])
+
       const recipient = recipients?.some((item) => item.employee_id === viewer.employeeId) ?? false
+
       const acknowledged_at = recipient
         ? (mine.get(`${row.id}:${row.content_revision}`) ?? null)
         : null
+
       return viewer.manages
         ? {
             ...content,
@@ -96,8 +105,13 @@ export class AnnouncementRepository {
   /** 一覧に出した告知のうち、自分が確認した本文の版と日時。 */
   private async acknowledgedAt(rows: ReadonlyArray<{ id: string }>, employeeId: string) {
     const ids = [...new Set(rows.map((row) => row.id))]
-    if (!ids.length) return new Map<string, string>()
+
+    if (!ids.length) {
+      return new Map<string, string>()
+    }
+
     const ack = announcementAcknowledgments
+
     const result = (
       await this.c.env.DB.batch<{
         announcement_id: string
@@ -123,6 +137,7 @@ export class AnnouncementRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     return new Map(
       (result?.results ?? []).map((row) => [
         `${row.announcement_id}:${row.content_revision}`,
@@ -137,8 +152,10 @@ export class AnnouncementRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -148,6 +165,7 @@ export class AnnouncementRepository {
   /** 最新の版。確認と未確認の人への通知の前に読む。 */
   async latest(id: string) {
     const table = announcementRevisions
+
     const result = (
       await this.c.env.DB.batch<{ snapshot_json: string; revision: number }>([
         toD1Statement(
@@ -162,7 +180,9 @@ export class AnnouncementRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = result?.results[0]
+
     return row ? { snapshot: parse(row), revision: row.revision } : null
   }
 
@@ -182,6 +202,7 @@ export class AnnouncementRepository {
       recipients: announcement.recipients,
       ...(announcement.reason === undefined ? {} : { reason: announcement.reason }),
     }
+
     return this.c.var.revisions.save(storage, { command, key, references })
   }
 

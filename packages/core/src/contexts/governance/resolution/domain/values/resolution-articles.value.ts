@@ -22,6 +22,7 @@ export class ResolutionArticlesValue {
 
   constructor(props: Props) {
     const value = ResolutionArticlesValue.schema.parse(props)
+
     this.expected_revision = value.expected_revision
     this.board_written_resolution = value.board_written_resolution
     this.effective_on = value.effective_on

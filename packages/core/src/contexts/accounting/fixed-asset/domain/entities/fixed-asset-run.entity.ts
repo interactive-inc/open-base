@@ -125,6 +125,7 @@ export class FixedAssetRunEntity {
 
   static commandOf(snapshot: FixedAssetRunSnapshot): Readonly<FixedAssetRunChangeValue> {
     const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
+
     return FixedAssetRunChangeValue.schema.parse(Object.fromEntries(entries))
   }
 
@@ -139,7 +140,11 @@ export class FixedAssetRunEntity {
   /** 償却の記録から起こす仕訳の下書き。下書きを結んでいなければ null。 */
   static journalDraftOf(snapshot: FixedAssetRunSnapshot): FixedAssetJournalDraft | null {
     const entry = snapshot.journal_entry
-    if (!entry) return null
+
+    if (!entry) {
+      return null
+    }
+
     return {
       entry_id: entry.id,
       entry_date: snapshot.entry_date,
@@ -164,10 +169,15 @@ export class FixedAssetRunEntity {
     const lines: FixedAssetRunLine[] = []
     let sme = 0
     let smeRule: ReturnType<typeof FixedAssetRuleResolver.resolveFixedAssetRule> | null = null
+
     for (const candidate of candidates.slice(0, FixedAssetRunChangeValue.MAX_RUN_LINES)) {
       const snapshot = candidate.snapshot
       const rule = FixedAssetRuleResolver.resolveFixedAssetRule(snapshot)
-      if (rule instanceof ApplicationError) return FixedAssetRunEntity.failureFor(snapshot.id, rule)
+
+      if (rule instanceof ApplicationError) {
+        return FixedAssetRunEntity.failureFor(snapshot.id, rule)
+      }
+
       const line = DepreciationCalculator.computeDepreciation({
         content: snapshot,
         rule,
@@ -175,17 +185,27 @@ export class FixedAssetRunEntity {
         fiscalYear: command.fiscal_year,
         through: command.through_month,
       })
-      if (line instanceof ApplicationError) return FixedAssetRunEntity.failureFor(snapshot.id, line)
-      if (!line) continue
+
+      if (line instanceof ApplicationError) {
+        return FixedAssetRunEntity.failureFor(snapshot.id, line)
+      }
+
+      if (!line) {
+        continue
+      }
+
       if (snapshot.method === "immediate_sme") {
         sme += line.amount_yen
+
         if (
           smeRule === null ||
           (!(smeRule instanceof ApplicationError) &&
             (rule.sme_annual_cap_yen ?? 0) < (smeRule.sme_annual_cap_yen ?? 0))
-        )
+        ) {
           smeRule = rule
+        }
       }
+
       lines.push({
         fixed_asset_id: snapshot.id,
         fixed_asset_revision: candidate.revision,
@@ -193,8 +213,13 @@ export class FixedAssetRunEntity {
         ...line,
       })
     }
-    if (lines.length === 0) return new ConflictError("fixed_asset_run_empty")
+
+    if (lines.length === 0) {
+      return new ConflictError("fixed_asset_run_empty")
+    }
+
     let smeCap: number | null = null
+
     if (
       sme > 0 &&
       smeRule &&
@@ -202,12 +227,20 @@ export class FixedAssetRunEntity {
       smeRule.sme_annual_cap_yen !== null
     ) {
       const cap = SmallAssetCap.checkSmeCap(smeRule, command.fiscal_year, context.smeUsedYen, sme)
-      if (cap) return cap
+
+      if (cap) {
+        return cap
+      }
+
       smeCap = SmallAssetCap.smeCapOf(smeRule.sme_annual_cap_yen, command.fiscal_year)
     }
+
     const total = lines.reduce((sum, line) => sum + BigInt(line.amount_yen), 0n)
-    if (total > BigInt(Number.MAX_SAFE_INTEGER))
+
+    if (total > BigInt(Number.MAX_SAFE_INTEGER)) {
       return new ConflictError("fixed_asset_amount_out_of_range")
+    }
+
     const fields: Readonly<FixedAssetRunSnapshot> = fixedAssetRunSnapshotSchema.parse({
       id: command.id,
       expected_revision: command.expected_revision,
@@ -221,6 +254,7 @@ export class FixedAssetRunEntity {
         context.journalEntryId && total > 0n ? { id: context.journalEntryId, revision: 1 } : null,
       remaining: context.remaining || candidates.length > FixedAssetRunChangeValue.MAX_RUN_LINES,
     })
+
     return new FixedAssetRunEntity({
       id: fields.id,
       expectedRevision: fields.expected_revision,

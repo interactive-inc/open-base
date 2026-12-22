@@ -62,16 +62,24 @@ export class TargetSnapshotEntity {
     const command = TargetChangeValue.snapshotCommandSchema.parse(input)
     const target = context.target
     const outlook = context.outlook
-    if (target.record.status !== "active") return new ConflictError("target_cancelled")
-    if (!new TargetVisibilityService().canManageTarget(target.record, context.employeeId))
+
+    if (target.record.status !== "active") {
+      return new ConflictError("target_cancelled")
+    }
+
+    if (!new TargetVisibilityService().canManageTarget(target.record, context.employeeId)) {
       return new ConflictError("target_manager_required")
+    }
+
     if (
       command.target_id !== target.record.id ||
       command.target_revision !== target.revision ||
       outlook.target.id !== target.record.id ||
       outlook.target.revision !== target.revision
-    )
+    ) {
       return new ConflictError("target_revision_conflict")
+    }
+
     const fields: Readonly<TargetSnapshotRecord> = Object.freeze(
       targetSnapshotRecordSchema.parse({
         ...command,
@@ -80,6 +88,7 @@ export class TargetSnapshotEntity {
         outlook,
       }),
     )
+
     return new TargetSnapshotEntity({
       id: fields.id,
       targetId: fields.target_id,

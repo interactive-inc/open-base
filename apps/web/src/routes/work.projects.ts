@@ -56,7 +56,9 @@ export const POST = factory.createHandlers(
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
-    if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    if (!key.success) {
+      throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    }
     const permission = command.kind === "effort" ? "project:record" : "project:write"
     const actor = await c.var.requireEmployedActor(permission)
     const context = withRevisionAccess(c, actor)
@@ -88,7 +90,9 @@ export const POST = factory.createHandlers(
       ...command,
       key: key.data,
     })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

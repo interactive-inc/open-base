@@ -35,10 +35,12 @@ export class ReadPostedAccountTotals {
     const months = [...new Set(props.months.map((month) => monthSchema.parse(month)))].sort()
     const from = `${months[0] ?? "1900-01"}-01`
     const to = `${months[months.length - 1] ?? "1900-01"}-31`
+
     const active = sql`SELECT a.record_id, json_extract(a.snapshot_json, '$.code') AS code FROM ${accounts} a
     WHERE a.record_id IN (SELECT value FROM json_each(${JSON.stringify(ids)}))
       AND a.revision = (SELECT max(head.revision) FROM ${accounts} head WHERE head.record_id = a.record_id)
       AND json_extract(a.snapshot_json, '$.status') = 'active'`
+
     const batch2 = await this.c.env.DB.batch<Record<string, unknown>>([
       new ReadJournalAccounts(this.c).statement(ids),
       toD1Statement(
@@ -64,16 +66,21 @@ export class ReadPostedAccountTotals {
       ),
       toD1Statement(this.c.env.DB, sql`SELECT max(${postings.number}) AS number FROM ${postings}`),
     ])
+
     const heads = batch2[0]
     const sums = batch2[1]
     const closed = batch2[2]
     const last = batch2[3]
     const totals = []
+
     for (const row of sums?.results ?? []) {
       const debit = toYen(row.debit)
       const credit = toYen(row.credit)
-      if (debit === null || credit === null)
+
+      if (debit === null || credit === null) {
         return new UnprocessableError("journal_amount_out_of_range")
+      }
+
       totals.push({
         account_id: z.string().parse(row.account_id),
         month: monthSchema.parse(row.month),
@@ -81,6 +88,7 @@ export class ReadPostedAccountTotals {
         credit_yen: credit,
       })
     }
+
     return {
       accounts: (heads?.results ?? []).map((row) =>
         toJournalAccountHead(

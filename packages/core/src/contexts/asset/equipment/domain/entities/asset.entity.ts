@@ -64,8 +64,11 @@ export class AssetEntity {
   ) {
     const next = new AssetChangeValue(input)
     let status: AssetSnapshot["status"] = previous?.status ?? "available"
+
     if (!previous) {
-      if (next.action !== "register" || next.expected_revision !== 0) return null
+      if (next.action !== "register" || next.expected_revision !== 0) {
+        return null
+      }
     } else {
       if (
         previous.id !== next.id ||
@@ -73,13 +76,17 @@ export class AssetEntity {
         previous.kind !== next.kind ||
         previous.expected_revision + 1 !== next.expected_revision ||
         previous.status === "retired"
-      )
+      ) {
         return null
+      }
+
       if (
         next.action !== "amend" &&
         (previous.name !== next.name || previous.location !== next.location)
-      )
+      ) {
         return null
+      }
+
       switch (next.action) {
         case "register":
           return null
@@ -90,33 +97,59 @@ export class AssetEntity {
             !next.holder_id ||
             !next.due_on ||
             next.due_on < now.toISOString().slice(0, 10)
-          )
+          ) {
             return null
+          }
+
           status = "lent"
+
           break
         case "return":
-          if (status !== "lent") return null
+          if (status !== "lent") {
+            return null
+          }
+
           status = "available"
+
           break
         case "repair":
-          if (status !== "available") return null
+          if (status !== "available") {
+            return null
+          }
+
           status = "repair"
+
           break
         case "restore":
-          if (status !== "repair") return null
+          if (status !== "repair") {
+            return null
+          }
+
           status = "available"
+
           break
         case "retire":
-          if (status === "lent") return null
+          if (status === "lent") {
+            return null
+          }
+
           status = "retired"
+
           break
         case "inspect":
         case "amend":
-          if (next.holder_id !== previous.holder_id || next.due_on !== previous.due_on) return null
+          if (next.holder_id !== previous.holder_id || next.due_on !== previous.due_on) {
+            return null
+          }
+
           break
       }
     }
-    if (status !== "lent" && (next.holder_id !== null || next.due_on !== null)) return null
+
+    if (status !== "lent" && (next.holder_id !== null || next.due_on !== null)) {
+      return null
+    }
+
     const fields: Readonly<AssetSnapshot> = Object.freeze({
       id: next.id,
       expected_revision: next.expected_revision,
@@ -133,6 +166,7 @@ export class AssetEntity {
       inspected_at:
         next.action === "inspect" ? now.toISOString() : (previous?.inspected_at ?? null),
     })
+
     return new AssetEntity({
       id: fields.id,
       expectedRevision: fields.expected_revision,

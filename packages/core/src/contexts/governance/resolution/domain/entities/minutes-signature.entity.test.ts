@@ -21,7 +21,9 @@ function minutesVersion(form: "paper" | "electronic", status: "draft" | "confirm
     signatures: [],
     decidedByHuman: true,
   })
-  if (draft instanceof ApplicationError) throw draft
+  if (draft instanceof ApplicationError) {
+    throw draft
+  }
   return { revision: 1, snapshot: { ...toMinutesRecord(draft), status } }
 }
 
@@ -107,7 +109,9 @@ test("監査役会の議事録には出席した監査役だけが署名し、�
     signatures: [],
     decidedByHuman: true,
   })
-  if (draft instanceof ApplicationError) throw draft
+  if (draft instanceof ApplicationError) {
+    throw draft
+  }
   const context = {
     minutes: { revision: 1, snapshot: toMinutesRecord(draft) },
     meeting: auditVersion,

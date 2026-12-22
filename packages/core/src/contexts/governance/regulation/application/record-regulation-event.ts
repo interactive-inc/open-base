@@ -51,21 +51,33 @@ export class RecordRegulationEvent {
   async execute(props: Props) {
     const replayed = async () => {
       const replay = await this.deps.eventsRepository.replay(props.key)
-      if (!replay) return null
+
+      if (!replay) {
+        return null
+      }
+
       return sameEvent(replay, omitKeys(props, ["regulationId", "key"]), props.regulationId)
         ? replay
         : new ConflictError("idempotency_key_reused")
     }
+
     const prior = await replayed()
-    if (prior) return prior
+
+    if (prior) {
+      return prior
+    }
+
     const events = await this.deps.eventsRepository.list(props.regulationId)
+
     const revision =
       props.kind === "retracted"
         ? (events.find((event) => event.id === props.event_id)?.revision ?? null)
         : props.revision
+
     const loaded = await this.deps.regulationsRepository.find(props.regulationId, revision)
     const head = loaded.head
     const target = loaded.target
+
     const planned = regulationEventRules.planRegulationEvent(
       this.c.var.uuid(),
       omitKeys(props, ["regulationId", "key"]),
@@ -76,18 +88,29 @@ export class RecordRegulationEvent {
         today: this.deps.today,
       },
     )
-    if (planned instanceof ApplicationError) return planned
+
+    if (planned instanceof ApplicationError) {
+      return planned
+    }
+
     const effects: WriteEffect[] = []
+
     if (planned.kind === "reminded" && planned.employee_id !== null && target !== null) {
       const accountId = await this.deps.renewalAdapter.recipient(
         planned.employee_id,
         this.deps.today,
       )
-      if (accountId instanceof Error)
+
+      if (accountId instanceof Error) {
         return new UnavailableError("employee_directory_unavailable", undefined, {
           cause: accountId,
         })
-      if (accountId === null) return new ConflictError("regulation_renewal_owner_unavailable")
+      }
+
+      if (accountId === null) {
+        return new ConflictError("regulation_renewal_owner_unavailable")
+      }
+
       const statements = this.deps.renewalAdapter.notify({
         now: this.deps.now,
         regulationId: props.regulationId,
@@ -95,20 +118,27 @@ export class RecordRegulationEvent {
         title: target.title,
         accountId,
       })
-      if (statements instanceof Error)
+
+      if (statements instanceof Error) {
         return new UnavailableError("regulation_notification_unavailable", undefined, {
           cause: statements,
         })
+      }
+
       effects.push(...statements)
     }
+
     const saved = await this.deps.eventsRepository.save(
       planned,
       (head?.expected_revision ?? 0) + 1,
       props.key,
       effects,
     )
-    if (saved instanceof ApplicationError && saved.code === "regulation_changed")
+
+    if (saved instanceof ApplicationError && saved.code === "regulation_changed") {
       return (await replayed()) ?? saved
+    }
+
     return saved
   }
 }

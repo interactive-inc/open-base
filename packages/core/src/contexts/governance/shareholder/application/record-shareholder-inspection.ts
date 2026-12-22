@@ -45,15 +45,22 @@ export class RecordShareholderInspection {
     const loaded = await this.deps.inspectionsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
     const inspection = ShareholderInspectionEntity.change(latest, omitKeys(props, ["key"]), {
       today: this.deps.today,
       decidedByHuman: this.deps.decidedByHuman,
     })
-    if (inspection instanceof ApplicationError) return inspection
+
+    if (inspection instanceof ApplicationError) {
+      return inspection
+    }
+
     return this.deps.inspectionsRepository.save(inspection, props.key)
   }
 }

@@ -230,7 +230,9 @@ describe("DB 障害時は fail-open", () => {
         "login rate limit reset failed",
       ])
       // DB例外にはSQLや入力値が含まれ得るため、固定の分類だけを記録する。
-      for (const call of errors.mock.calls) expect(call).toHaveLength(1)
+      for (const call of errors.mock.calls) {
+        expect(call).toHaveLength(1)
+      }
     } finally {
       errors.mockRestore()
     }

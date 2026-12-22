@@ -28,7 +28,9 @@ function confirmedOf(command: Readonly<BudgetChangeValue> = draftOf()): BudgetSn
     organizationUnit: null,
     others: [],
   })
-  if (draft instanceof ApplicationError) throw draft
+  if (draft instanceof ApplicationError) {
+    throw draft
+  }
   const payload = BudgetEntity.approvalPayloadOf(draft.toSnapshot())!
   const confirmed = BudgetEntity.change(
     draft.toSnapshot(),
@@ -44,7 +46,9 @@ function confirmedOf(command: Readonly<BudgetChangeValue> = draftOf()): BudgetSn
       others: [],
     },
   )
-  if (confirmed instanceof ApplicationError) throw confirmed
+  if (confirmed instanceof ApplicationError) {
+    throw confirmed
+  }
   return confirmed.toSnapshot()
 }
 
@@ -76,7 +80,9 @@ test("締めた月だけ、科目が残高を持つ側の増減を実績にし�
     journal: facts(),
     asOf: "2027-05-10T00:00:00.000Z",
   })
-  if (result instanceof ApplicationError) throw result
+  if (result instanceof ApplicationError) {
+    throw result
+  }
   expect(result.budget).toEqual({
     id: snapshot.id,
     revision: 2,
@@ -137,7 +143,9 @@ test("予算の無い締めた月の実績も差に数え、取り消した科�
     }),
     asOf: "2027-07-10T00:00:00.000Z",
   })
-  if (result instanceof ApplicationError) throw result
+  if (result instanceof ApplicationError) {
+    throw result
+  }
   expect(result.journal.closed_months).toEqual(["2027-06"])
   expect(result.accounts[0]).toMatchObject({
     closed_budget_yen: 0,

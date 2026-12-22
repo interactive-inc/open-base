@@ -16,43 +16,63 @@ export class ReviewReadAuthorityAdapter {
   }
 
   async prepare(session: ReviewSession, sheet: ReviewSheetEntity) {
-    if (sheet.approval === null) return new ForbiddenError("review_not_visible")
+    if (sheet.approval === null) {
+      return new ForbiddenError("review_not_visible")
+    }
+
     const query = new OpenSystemProposals(this.c).withVisibility({
       visibleSubjectContexts: ["performance-review"],
     })
+
     const proposal = await query.findByNumber(sheet.approval.number)
+
     if (
       proposal instanceof Error ||
       proposal === null ||
       proposal.proposalId !== sheet.approval.proposal_id ||
       proposal.caseId !== sheet.approval.case_id
-    )
+    ) {
       return new ForbiddenError("review_not_visible")
+    }
+
     const tasks = await query.listTasks(proposal.caseId)
     const policy = CompanyProcedureDecisionValue.parse(JSON.parse(proposal.decisionPolicyJson))
-    if (tasks instanceof Error || policy instanceof Error)
+
+    if (tasks instanceof Error || policy instanceof Error) {
       return new UnavailableError("review_authority_unavailable")
+    }
+
     const key = proposal.currentTaskKey ?? proposal.lastTaskKey
     const round = proposal.currentTaskRound ?? proposal.lastTaskRound
     const task = tasks.find((value) => value.key === key && value.round === round)
     const step = policy.workflow?.steps.find((value) => value.key === key)
-    if (task === undefined || step === undefined) return new ForbiddenError("review_not_visible")
+
+    if (task === undefined || step === undefined) {
+      return new ForbiddenError("review_not_visible")
+    }
+
     const candidates = await query.listTaskCandidateAccountIds({
       caseId: proposal.caseId,
       taskKey: key,
       round,
       at: session.now(),
     })
-    if (candidates instanceof Error)
+
+    if (candidates instanceof Error) {
       return new UnavailableError("review_authority_unavailable", undefined, { cause: candidates })
+    }
+
     const guard = await new CompanyAuthoritySnapshotGuard(this.c).execute({
       accountIds: [...candidates, session.actor.accountId, proposal.createdByAccountId],
       employeeCodes: [...step.approvers, ...step.escalation_approvers].flatMap((selector) =>
         selector.type === "employee" ? [selector.employee_code] : [],
       ),
     })
-    if (guard instanceof Error)
+
+    if (guard instanceof Error) {
       return new UnavailableError("review_authority_unavailable", undefined, { cause: guard })
+    }
+
     const delegation = candidates.includes(session.actor.accountId)
       ? null
       : await query.findDelegation({
@@ -63,23 +83,36 @@ export class ReviewReadAuthorityAdapter {
           candidateAccountIds: candidates,
           at: session.now(),
         })
-    if (delegation instanceof Error)
+
+    if (delegation instanceof Error) {
       return new UnavailableError("review_authority_unavailable", undefined, { cause: delegation })
+    }
+
     if (
       !candidates.includes(session.actor.accountId) &&
       (delegation === null || !step.allow_delegation || task.delegationPolicy === "forbidden")
-    )
+    ) {
       return new ForbiddenError("review_not_visible")
+    }
+
     const representedAccountId = delegation?.representedAccountId ?? session.actor.accountId
+
     const people = await new OpenCompanyEmployeeDirectory(this.c).findForAccountIds([
       representedAccountId,
     ])
-    if (people instanceof Error)
+
+    if (people instanceof Error) {
       return new UnavailableError("review_authority_unavailable", undefined, { cause: people })
+    }
+
     const represented = people.find((person) => person.accountId === representedAccountId)?.employee
-    if (represented?.employment?.status !== "ACTIVE" || represented.id === sheet.employeeId)
+
+    if (represented?.employment?.status !== "ACTIVE" || represented.id === sheet.employeeId) {
       return new ForbiddenError("review_not_visible")
+    }
+
     const subjectEmployeeId = restoreOpaqueWorkforceId("employee", sheet.employeeId)
+
     const valid = await new RevalidateCompanyProcedureAuthority(this.c).revalidate({
       step,
       task,
@@ -91,7 +124,11 @@ export class ReviewReadAuthorityAdapter {
       dueAt: task.dueAt,
       decidedAt: session.now(),
     })
-    if (valid !== true) return new ForbiddenError("review_not_visible")
+
+    if (valid !== true) {
+      return new ForbiddenError("review_not_visible")
+    }
+
     return [guard]
   }
 }

@@ -61,7 +61,10 @@ export class FindPreservedRecordExecutionProofAdapter {
     options: OperationOptions,
     recordId: string,
   ): Promise<PreservedRecordExecutionProofValue | null | Error> {
-    if (options.assertions.length === 0) return new Error("record proof authorization is required")
+    if (options.assertions.length === 0) {
+      return new Error("record proof authorization is required")
+    }
+
     try {
       const statements = [
         ...options.assertions,
@@ -95,15 +98,33 @@ export class FindPreservedRecordExecutionProofAdapter {
           WHERE r.id = ${recordId} LIMIT 2`,
         ),
       ]
+
       const batches = await this.c.env.DB.batch<Row>(statements)
-      if (batches.length !== statements.length || batches.some((batch) => !batch.success))
+
+      if (batches.length !== statements.length || batches.some((batch) => !batch.success)) {
         return new Error("record execution proof lookup failed")
+      }
+
       const rows = batches.at(-1)?.results
-      if (!rows) return new Error("record execution proof lookup failed")
-      if (rows.length === 0) return null
-      if (rows.length !== 1) return new Error("record execution proof is ambiguous")
+
+      if (!rows) {
+        return new Error("record execution proof lookup failed")
+      }
+
+      if (rows.length === 0) {
+        return null
+      }
+
+      if (rows.length !== 1) {
+        return new Error("record execution proof is ambiguous")
+      }
+
       const row = rows[0]
-      if (!row) return new Error("record execution proof lookup failed")
+
+      if (!row) {
+        return new Error("record execution proof lookup failed")
+      }
+
       return await this.restore(row)
     } catch (cause) {
       return new Error("record execution proof lookup failed", { cause })
@@ -112,19 +133,25 @@ export class FindPreservedRecordExecutionProofAdapter {
 
   private async restore(row: Row): Promise<PreservedRecordExecutionProofValue | Error> {
     const record = PreservedRecordEntity.create(JSON.parse(row.record_json))
+
     const initialDisclosure = PreservedRecordDisclosurePolicyEntity.create(
       JSON.parse(row.disclosure_json ?? "null"),
     )
+
     const initialPreservation = restoreAttachmentPreservationSnapshot(
       JSON.parse(row.preservation_json ?? "null"),
     )
+
     const proposal = await restoreProposalSnapshot(
       proposalSchema.parse(JSON.parse(row.proposal_json)),
     )
+
     const workflowCase = restoreSystemCaseSnapshot(caseSchema.parse(JSON.parse(row.case_json)))
+
     const authorization = restoreExecutionAuthorizationSnapshot(
       authorizationSchema.parse(JSON.parse(row.authorization_json)),
     )
+
     if (
       record instanceof Error ||
       initialDisclosure instanceof Error ||
@@ -132,8 +159,10 @@ export class FindPreservedRecordExecutionProofAdapter {
       proposal instanceof Error ||
       workflowCase instanceof Error ||
       authorization instanceof Error
-    )
+    ) {
       return new Error("record execution proof contains invalid references")
+    }
+
     return PreservedRecordExecutionProofValue.create({
       record,
       initialDisclosure,

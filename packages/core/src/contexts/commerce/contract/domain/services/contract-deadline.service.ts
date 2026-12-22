@@ -7,7 +7,10 @@ export class ContractDeadlineService {
    * 無ければ終了日。終了日の無い契約と、解約・取消した契約は null。
    */
   contractDeadline(contract: ContractCommand) {
-    if (contract.status !== "active" || contract.ends_on === null) return null
+    if (contract.status !== "active" || contract.ends_on === null) {
+      return null
+    }
+
     return contract.renewal.type === "none"
       ? contract.ends_on
       : contractDateRules.shiftDate(contract.ends_on, -contract.renewal.notice_days)

@@ -36,6 +36,7 @@ export class PublishSystemProcedure {
     if (!Number.isSafeInteger(props.expectedRevision) || props.expectedRevision < 0) {
       return new InvalidSystemProposalError("invalid_shape")
     }
+
     const definition = ProcedureDefinitionEntity.create({
       key: props.key,
       revision: props.expectedRevision + 1,
@@ -49,7 +50,10 @@ export class PublishSystemProcedure {
       createdAt: props.createdAt,
     })
 
-    if (definition instanceof InvalidSystemProposalError) return definition
+    if (definition instanceof InvalidSystemProposalError) {
+      return definition
+    }
+
     const persisted = await this.deps.systemProcedureRepository.publish(
       {},
       definition,

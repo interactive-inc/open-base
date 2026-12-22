@@ -32,7 +32,11 @@ export class EmployeeRepository {
           email: string | null
           phone: string | null
         }>()
-        if (row === null) return null
+
+        if (row === null) {
+          return null
+        }
+
         return EmployeeEntity.restore({
           id: props.id,
           officialName: row.officialName ?? "",
@@ -49,7 +53,11 @@ export class EmployeeRepository {
       props.code,
       props.asOf,
     )
-    if (employee === null || employee instanceof Error) return employee
+
+    if (employee === null || employee instanceof Error) {
+      return employee
+    }
+
     return EmployeeEntity.restore(employee)
   }
 }

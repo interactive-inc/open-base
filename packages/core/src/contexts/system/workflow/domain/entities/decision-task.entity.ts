@@ -72,13 +72,18 @@ export class DecisionTaskEntity {
   static create(input: unknown): DecisionTaskEntity | InvalidSystemWorkflowError {
     const parsed = propsSchema.safeParse(input)
 
-    if (!parsed.success) return new InvalidSystemWorkflowError("invalid_shape", parsed.error)
+    if (!parsed.success) {
+      return new InvalidSystemWorkflowError("invalid_shape", parsed.error)
+    }
+
     if (new Set(parsed.data.candidateAccountIds).size !== parsed.data.candidateAccountIds.length) {
       return new InvalidSystemWorkflowError("duplicate_candidate")
     }
+
     if (new Set(parsed.data.excludedAccountIds).size !== parsed.data.excludedAccountIds.length) {
       return new InvalidSystemWorkflowError("duplicate_candidate")
     }
+
     if (
       parsed.data.candidateAccountIds.some((candidateAccountId) =>
         parsed.data.excludedAccountIds.includes(candidateAccountId),
@@ -86,12 +91,14 @@ export class DecisionTaskEntity {
     ) {
       return new InvalidSystemWorkflowError("candidate_excluded")
     }
+
     if (
       parsed.data.requiredApprovals > parsed.data.candidateAccountIds.length ||
       parsed.data.requiredParticipants > parsed.data.candidateAccountIds.length
     ) {
       return new InvalidSystemWorkflowError("invalid_shape")
     }
+
     if (
       parsed.data.dueAt !== null &&
       parsed.data.dueAt.getTime() < parsed.data.openedAt.getTime()
@@ -135,6 +142,7 @@ export class DecisionTaskEntity {
       ) {
         return new InvalidSystemWorkflowError("attestation_mismatch")
       }
+
       if (
         attestation.caseId !== this.caseId ||
         attestation.taskKey !== this.key ||
@@ -143,12 +151,14 @@ export class DecisionTaskEntity {
       ) {
         return new InvalidSystemWorkflowError("attestation_mismatch")
       }
+
       if (
         actorAccountIds.has(attestation.actorAccountId) ||
         representedAccountIds.has(attestation.representedAccountId)
       ) {
         return new InvalidSystemWorkflowError("duplicate_attestation")
       }
+
       if (!this.candidateAccountIds.includes(attestation.representedAccountId)) {
         return new InvalidSystemWorkflowError("ineligible_decider")
       }
@@ -157,13 +167,18 @@ export class DecisionTaskEntity {
       representedAccountIds.add(attestation.representedAccountId)
     }
 
-    if (attestations.some((attestation) => attestation.action === "return")) return "returned"
+    if (attestations.some((attestation) => attestation.action === "return")) {
+      return "returned"
+    }
+
     const approvalCount = attestations.filter(
       (attestation) => attestation.action === "approve",
     ).length
+
     const rejectionCount = attestations.filter(
       (attestation) => attestation.action === "reject",
     ).length
+
     if (
       rejectionCount > 0 &&
       (this.negativeDecisionRule === "any-reject" ||

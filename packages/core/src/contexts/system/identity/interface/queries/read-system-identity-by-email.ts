@@ -40,9 +40,14 @@ export class ReadSystemIdentityByEmail {
                   identity.created_at, identity.id
          LIMIT 1`,
       ).first<{ account_id: unknown; identity_id: unknown }>()
-      if (row === null) return null
+
+      if (row === null) {
+        return null
+      }
+
       const accountId = zAccountId.safeParse(row.account_id)
       const identityId = zIdentityId.safeParse(row.identity_id)
+
       if (!accountId.success || !identityId.success) {
         return new Error("System Identity email index is invalid")
       }

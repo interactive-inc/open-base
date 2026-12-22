@@ -103,7 +103,9 @@ describe("GET /system/cli-authorization-callback", () => {
 
     expect(response.status).toBe(302)
     const location = response.headers.get("Location")
-    if (location === null) throw new Error("missing Location header")
+    if (location === null) {
+      throw new Error("missing Location header")
+    }
     const url = new URL(location)
     expect(`${url.origin}${url.pathname}`).toBe("http://127.0.0.1:51820/callback")
     expect(url.searchParams.get("state")).toBe("cli-opaque-state")
@@ -151,7 +153,9 @@ describe("GET /system/cli-authorization-callback", () => {
 
     expect(response.status).toBe(302)
     const location = response.headers.get("Location")
-    if (location === null) throw new Error("missing Location header")
+    if (location === null) {
+      throw new Error("missing Location header")
+    }
     expect(new URL(location).searchParams.get("error")).toBe("identity_login_denied")
     expect(
       (
@@ -194,7 +198,9 @@ describe("GET /system/cli-authorization-callback", () => {
 
     expect(response.status).toBe(302)
     const location = response.headers.get("Location")
-    if (location === null) throw new Error("missing Location header")
+    if (location === null) {
+      throw new Error("missing Location header")
+    }
     expect(new URL(location).searchParams.get("error")).toBe("identity_login_denied")
     expect(
       (
@@ -263,7 +269,9 @@ describe("GET /system/cli-authorization-callback", () => {
 
     expect(response.status).toBe(302)
     const location = response.headers.get("Location")
-    if (location === null) throw new Error("missing Location header")
+    if (location === null) {
+      throw new Error("missing Location header")
+    }
     expect(new URL(location).searchParams.get("error")).toBe("audit_unavailable")
     expect(
       (
@@ -291,7 +299,9 @@ describe("GET /system/cli-authorization-callback", () => {
 
     expect(response.status).toBe(302)
     const location = response.headers.get("Location")
-    if (location === null) throw new Error("missing Location header")
+    if (location === null) {
+      throw new Error("missing Location header")
+    }
     expect(new URL(location).searchParams.get("error")).toBe("cli_login_unavailable")
   })
 })

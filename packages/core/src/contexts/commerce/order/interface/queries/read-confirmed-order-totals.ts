@@ -56,11 +56,13 @@ export class ReadConfirmedOrderTotals {
       ),
       toD1Statement(this.c.env.DB, sql`SELECT count(*) AS revisions FROM ${orders}`),
     ])
+
     const rows = batch2[0]
     const ordered = batch2[1]
     const count = batch2[2]
     const revisions = z.number().int().nonnegative().parse(count?.results[0]?.revisions)
     const found = (rows?.results ?? []).map((row) => rowSchema.parse(row))
+
     return {
       orders: found.slice(0, props.limit),
       truncated: found.length > props.limit,

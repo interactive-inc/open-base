@@ -71,13 +71,23 @@ export class RecordPrivacyAction {
     const loaded = await this.deps.actionsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const existing = loaded.existing
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
-    if (existing) return new ConflictError("privacy_action_exists")
+    }
+
+    if (existing) {
+      return new ConflictError("privacy_action_exists")
+    }
+
     const state = await this.deps.requestsRepository.readState(props.request_id)
-    if (!state) return new NotFoundError("privacy_request_not_found")
+
+    if (!state) {
+      return new NotFoundError("privacy_request_not_found")
+    }
+
     const action = PrivacyActionEntity.record(omitKeys(props, ["key"]), {
       kind: state.request.kind,
       status: state.request.status,
@@ -86,15 +96,25 @@ export class RecordPrivacyAction {
         state.request.agent !== null,
       ),
     })
-    if (action instanceof ApplicationError) return action
+
+    if (action instanceof ApplicationError) {
+      return action
+    }
+
     const references = [
       this.deps.requestsRepository.requireRevision(props.request_id, state.revision),
     ]
+
     if (props.action.kind === "correction") {
       const checked = await this.deps.checkCorrection(props.action.target)
-      if (checked instanceof ApplicationError) return checked
+
+      if (checked instanceof ApplicationError) {
+        return checked
+      }
+
       references.push(...checked)
     }
+
     return this.deps.actionsRepository.save(action, props.key, references)
   }
 }

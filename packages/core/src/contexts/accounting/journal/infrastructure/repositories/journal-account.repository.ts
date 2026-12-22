@@ -34,8 +34,10 @@ export class JournalAccountRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -47,8 +49,12 @@ export class JournalAccountRepository {
    * 番号の一覧は一つのJSONの値で渡すので、行の数によらず束縛は一つで済む。
    */
   async findActiveByCodes(codes: readonly string[]): Promise<JournalAccountSnapshot[]> {
-    if (codes.length === 0) return []
+    if (codes.length === 0) {
+      return []
+    }
+
     const latest = alias(accounts, "latest")
+
     const statement = toD1Statement(
       this.c.env.DB,
       new QueryBuilder()
@@ -68,13 +74,18 @@ export class JournalAccountRepository {
           ),
         ),
     )
+
     const result = (
       await this.c.env.DB.batch<{ snapshot_json: string }>([
         statement,
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
-    if (!result) throw new Error("journal_account_read_unavailable")
+
+    if (!result) {
+      throw new Error("journal_account_read_unavailable")
+    }
+
     return result.results.map(parse)
   }
 

@@ -35,24 +35,39 @@ export class ReadPreservedRecordApprovalHistoryAdapter {
   }
 
   async read(input: Input) {
-    if (!input.permissionKeys.has(SystemFeaturePermission.PROCEDURE_READ.key))
+    if (!input.permissionKeys.has(SystemFeaturePermission.PROCEDURE_READ.key)) {
       return new PreservedRecordDisclosureDeniedError()
+    }
+
     const proof = input.proof
     const creator = zAccountId.safeParse(proof.executedByAccountId)
-    if (!creator.success) return new Error("record approval creator is invalid")
+
+    if (!creator.success) {
+      return new Error("record approval creator is invalid")
+    }
+
     const guard = await new RequireSystemCaseAccess(this.c).prepare({
       caseId: proof.caseId,
       accountId: input.accountId,
       at: input.at,
     })
-    if (guard instanceof Error) return guard
+
+    if (guard instanceof Error) {
+      return guard
+    }
+
     const reader = new OpenSystemProposals(this.c).withVisibility({})
+
     const proposal = await reader.findBySeriesVersion({
       seriesId: proof.proposalSeriesId,
       version: proof.proposalVersion,
       creatorAccountId: creator.data,
     })
-    if (proposal instanceof Error) return proposal
+
+    if (proposal instanceof Error) {
+      return proposal
+    }
+
     if (
       proposal === null ||
       proposal.proposalId !== proof.proposalId ||
@@ -61,19 +76,34 @@ export class ReadPreservedRecordApprovalHistoryAdapter {
       proposal.status !== "executed" ||
       proposal.updatedAt.toISOString() !== proof.executedAt ||
       proposal.completionOperationKey !== "system.record.preserve"
-    )
+    ) {
       return new Error("record approval history does not match execution proof")
+    }
+
     const decisions = await new ReadPreservedRecordAttestationsAdapter(this.c).read({
       caseId: proof.caseId,
       proposalDigest: proof.proposalDigest,
     })
-    if (decisions instanceof Error) return decisions
+
+    if (decisions instanceof Error) {
+      return decisions
+    }
+
     const attestations = decisions.attestations
     const evidence = await new ReadPreservedRecordCandidatesAdapter(this.c).read(proof.caseId)
-    if (evidence instanceof Error) return evidence
+
+    if (evidence instanceof Error) {
+      return evidence
+    }
+
     const taskHistory = await new ReadPreservedRecordTasksAdapter(this.c).read(proof)
-    if (taskHistory instanceof Error) return taskHistory
+
+    if (taskHistory instanceof Error) {
+      return taskHistory
+    }
+
     const tasks = taskHistory.tasks
+
     if (
       !canReadSystemProposalHistoryService.allows({
         permissionKeys: input.permissionKeys,
@@ -81,12 +111,16 @@ export class ReadPreservedRecordApprovalHistoryAdapter {
         createdByAccountId: proposal.createdByAccountId,
         attestations,
       })
-    )
+    ) {
       return new PreservedRecordDisclosureDeniedError()
-    for (const row of [...evidence.candidates, ...evidence.exclusions]) {
-      if (!tasks.some((task) => task.key === row.taskKey && task.round === row.round))
-        return new Error("record candidate task is missing")
     }
+
+    for (const row of [...evidence.candidates, ...evidence.exclusions]) {
+      if (!tasks.some((task) => task.key === row.taskKey && task.round === row.round)) {
+        return new Error("record candidate task is missing")
+      }
+    }
+
     for (const attestation of attestations) {
       if (
         !evidence.candidates.some(
@@ -95,16 +129,20 @@ export class ReadPreservedRecordApprovalHistoryAdapter {
             candidate.round === attestation.round &&
             candidate.accountId === attestation.representedAccountId,
         )
-      )
+      ) {
         return new Error("record attestation qualification is missing")
+      }
     }
+
     for (const task of tasks) {
       const candidates = evidence.candidates.filter(
         (candidate) => candidate.taskKey === task.key && candidate.round === task.round,
       )
+
       const exclusions = evidence.exclusions.filter(
         (exclusion) => exclusion.taskKey === task.key && exclusion.round === task.round,
       )
+
       const decisionTask = restoreDecisionTaskSnapshotService.restore({
         caseId: proof.caseId,
         key: task.key,
@@ -120,16 +158,26 @@ export class ReadPreservedRecordApprovalHistoryAdapter {
         openedAt: task.openedAt,
         dueAt: task.dueAt,
       })
-      if (decisionTask instanceof Error) return decisionTask
+
+      if (decisionTask instanceof Error) {
+        return decisionTask
+      }
+
       const decisions: HumanAttestationSnapshot[] = []
+
       for (const attestation of attestations.filter(
         (decision) => decision.taskKey === task.key && decision.round === task.round,
       )) {
         const decision = restoreHumanAttestationSnapshotService.restore(attestation)
-        if (decision instanceof Error) return decision
+
+        if (decision instanceof Error) {
+          return decision
+        }
+
         const candidate = candidates.find(
           (candidate) => candidate.accountId === decision.representedAccountId,
         )
+
         if (
           candidate === undefined ||
           candidate.resolvedAt > decision.decidedAt ||
@@ -137,22 +185,35 @@ export class ReadPreservedRecordApprovalHistoryAdapter {
           decision.decidedAt < task.openedAt ||
           decision.decidedAt > task.closedAt ||
           exclusions.some((exclusion) => exclusion.accountId === decision.actorAccountId)
-        )
+        ) {
           return new Error("record attestation does not match task eligibility")
+        }
+
         decisions.push(decision)
       }
+
       const outcome = decisionTask.evaluate(decisions)
-      if (outcome instanceof Error) return outcome
-      if (task.outcome !== "cancelled" && outcome !== task.outcome)
+
+      if (outcome instanceof Error) {
+        return outcome
+      }
+
+      if (task.outcome !== "cancelled" && outcome !== task.outcome) {
         return new Error("record task outcome does not match attestations")
+      }
     }
+
     const delegationHistory = await new ReadPreservedRecordDelegationsAdapter(this.c).read({
       caseId: proof.caseId,
       subject: { context: "system", kind: "record-preservation", id: proof.recordId, version: "1" },
       procedureKey: proposal.procedureKey,
       attestations,
     })
-    if (delegationHistory instanceof Error) return delegationHistory
+
+    if (delegationHistory instanceof Error) {
+      return delegationHistory
+    }
+
     return Object.freeze({
       proposal,
       tasks,

@@ -33,6 +33,7 @@ export class CommitteeRepository {
   async load(id: string, key: string) {
     const replay = (await this.c.var.revisions.load(committees, { id, key, compare: "latest" }))
       .replay
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       state: await this.readState(id),
@@ -51,7 +52,9 @@ export class CommitteeRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = rows?.results[0]
+
     return row ? { committee: parse(row), revision: row.revision } : null
   }
 
@@ -75,6 +78,7 @@ export class CommitteeRepository {
       status: committee.status,
       reason: committee.reason,
     }
+
     return this.c.var.revisions.save(storage, { command, key, references })
   }
 }

@@ -32,7 +32,9 @@ function expectPayloadTooLarge(value: SystemAuditJsonValue): void {
 
 function requireSerializedJson(value: string | null | SystemAuditJsonError): string {
   expect(typeof value).toBe("string")
-  if (typeof value !== "string") throw new Error("expected serialized audit JSON")
+  if (typeof value !== "string") {
+    throw new Error("expected serialized audit JSON")
+  }
 
   return value
 }
@@ -279,7 +281,9 @@ describe("StableSystemAuditJsonValue", () => {
         {
           ownKeys(target) {
             ownKeysCalls += 1
-            if (ownKeysCalls > 32) throw new Error("descriptor snapshot repeated")
+            if (ownKeysCalls > 32) {
+              throw new Error("descriptor snapshot repeated")
+            }
             return Reflect.ownKeys(target)
           },
         },
@@ -297,7 +301,9 @@ describe("StableSystemAuditJsonValue", () => {
       {
         ownKeys(target) {
           ownKeysCalls += 1
-          if (ownKeysCalls > 32) throw new Error("descriptor snapshot repeated")
+          if (ownKeysCalls > 32) {
+            throw new Error("descriptor snapshot repeated")
+          }
           return Reflect.ownKeys(target)
         },
       },

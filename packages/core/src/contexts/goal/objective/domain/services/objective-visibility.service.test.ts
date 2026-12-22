@@ -15,13 +15,14 @@ const objective = {
 }
 
 test("既定では登録した人、責任者、明示した閲覧者だけが閲覧できる", () => {
-  for (const employeeId of [creator, owner, viewer])
+  for (const employeeId of [creator, owner, viewer]) {
     expect(
       objectiveVisibilityService.canViewObjective(objective, {
         employeeId,
         organizationUnitId: null,
       }),
     ).toBe(true)
+  }
   const member = { employeeId: crypto.randomUUID(), organizationUnitId: unit }
   expect(objectiveVisibilityService.canViewObjective(objective, member)).toBe(false)
   expect(

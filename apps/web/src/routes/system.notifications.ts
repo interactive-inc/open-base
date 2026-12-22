@@ -44,7 +44,9 @@ export const GET = systemFactory.createHandlers(
       visibility: context.var.systemNotificationVisibility,
       ...(query.read === undefined ? {} : { read: query.read === "true" }),
     })
-    if (visibleDeliveryIds instanceof Error) throw new SystemNotificationUnavailableError()
+    if (visibleDeliveryIds instanceof Error) {
+      throw new SystemNotificationUnavailableError()
+    }
     const systemNotificationRepository = new SystemNotificationRepository(context)
     const page = await systemNotificationRepository.findMany({
       recipientAccountId: accountId.data,

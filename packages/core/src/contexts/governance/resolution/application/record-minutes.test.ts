@@ -42,7 +42,9 @@ test("確定のときだけ署名を読み、取締役会では全員の署名�
     signatures: [],
     decidedByHuman: true,
   })
-  if (draft instanceof ApplicationError) throw draft
+  if (draft instanceof ApplicationError) {
+    throw draft
+  }
   let reads = 0
   const signed = meeting.attendees.map((attendee) => ({
     ...signatureOf(meeting, attendee.id, 1),

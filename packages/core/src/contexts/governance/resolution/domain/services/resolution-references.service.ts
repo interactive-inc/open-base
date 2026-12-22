@@ -52,10 +52,18 @@ export class ResolutionReferencesService {
   validateOfficerTerms(references: readonly OfficerReference[], terms: ReadonlyMap<string, Term>) {
     for (const officer of references) {
       const term = terms.get(officer.officer_id)
-      if (!term) return new NotFoundError("resolution_officer_not_found")
+
+      if (!term) {
+        return new NotFoundError("resolution_officer_not_found")
+      }
+
       const kind = officer.kind === "accounting_advisor" ? "accounting-advisor" : officer.kind
-      if (term.kind !== kind) return new ConflictError("resolution_officer_kind_mismatch")
+
+      if (term.kind !== kind) {
+        return new ConflictError("resolution_officer_kind_mismatch")
+      }
     }
+
     return null
   }
 
@@ -65,12 +73,15 @@ export class ResolutionReferencesService {
     representatives: ReadonlyMap<string, Term>,
   ) {
     const officers: FrozenOfficer[] = []
+
     for (const officer of references) {
       const term = terms.get(officer.officer_id)!
+
       const representative =
         officer.kind !== "director" || term.person_id === null
           ? undefined
           : [...representatives.values()].find((item) => item.person_id === term.person_id)
+
       officers.push({
         attendee_id: officer.attendee_id,
         officer_id: term.officer_id,
@@ -91,6 +102,7 @@ export class ResolutionReferencesService {
         organization_revision: term.organization_revision,
       })
     }
+
     return officers
   }
 
@@ -159,6 +171,7 @@ export class ResolutionReferencesService {
   frozenMatchesReferences(references: ResolutionReferences, frozen: FrozenReferences) {
     const same = (left: string[], right: string[]) =>
       JSON.stringify([...left].sort()) === JSON.stringify([...right].sort())
+
     return (
       same(
         references.officers.map((item) => `${item.attendee_id}:${item.officer_id}:${item.kind}`),

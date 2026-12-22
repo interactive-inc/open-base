@@ -36,14 +36,20 @@ export class IdentityAttachmentAdapter {
   }): IdentityAttachmentBatch | Error {
     const identityId = zIdentityId.safeParse(this.c.var.uuid())
     const subject = identitySubjectSchema.safeParse(input.subject)
+
     if (!identityId.success || !subject.success || !Number.isSafeInteger(input.now.getTime())) {
       return new Error("invalid System Identity attachment")
     }
+
     const afterJson = StableSystemAuditJsonValue.create({
       account_id: input.accountId,
       provider: input.provider,
     })
-    if (afterJson instanceof Error) return afterJson
+
+    if (afterJson instanceof Error) {
+      return afterJson
+    }
+
     const auditEvent = createAuditEvent(this.c.var.uuid(), {
       actorAccountId: input.actorAccountId,
       action: SYSTEM_AUDIT_ACTIONS.systemIdentityAttached,
@@ -57,12 +63,18 @@ export class IdentityAttachmentAdapter {
       metadataJson: null,
       occurredAt: input.now,
     })
-    if (auditEvent instanceof Error) return auditEvent
+
+    if (auditEvent instanceof Error) {
+      return auditEvent
+    }
+
     const database = this.c.env.DB
+
     const authorityGuard = new AuthorizeCredentialIssuance(this.c).prepare({
       ...input,
       allowSelf: false,
     })
+
     const statements = [
       // 事前判定の後に権限が変わっても、同じ変更単位の中で再検査して昇格を拒否する。
       toD1Statement(database, authorityGuard),

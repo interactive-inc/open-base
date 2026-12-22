@@ -21,45 +21,69 @@ export class ReadPreservedRecordRetentionHistoryAdapter {
   }
 
   async read(options: OperationOptions, record: PreservedRecordEntity) {
-    if (options.assertions.length === 0)
+    if (options.assertions.length === 0) {
       return new Error("retention history authorization is required")
+    }
+
     try {
       const attachmentId = record.attachmentId
+
       const batches = await this.c.env.DB.batch<{ snapshot: string }>([
         ...options.assertions,
         toD1Statement(this.c.env.DB, snapshotSql(attachmentId)),
       ])
+
       if (
         batches.length !== options.assertions.length + 1 ||
         batches.some((batch) => !batch.success)
-      )
+      ) {
         return new Error("retention history snapshot unavailable")
+      }
+
       const snapshot = batches.at(-1)?.results.at(0)?.snapshot
-      if (typeof snapshot !== "string") return new Error("retention history snapshot unavailable")
+
+      if (typeof snapshot !== "string") {
+        return new Error("retention history snapshot unavailable")
+      }
+
       const preservations: AttachmentPreservationSnapshot[] = []
       const reader = new OpenAttachmentPreservation(this.c).withAuthorization(options)
+
       while (true) {
         const page = await reader.findMany(attachmentId, preservations.at(-1)?.id ?? "", 100)
-        if (page instanceof Error) return page
+
+        if (page instanceof Error) {
+          return page
+        }
+
         for (const preservation of page) {
           if (
             preservation.attachmentId !== attachmentId ||
             preservation.sha256 !== record.attachmentDigest
-          )
+          ) {
             return new Error("retention history belongs to different content")
+          }
+
           preservations.push(preservation)
         }
-        if (page.length < 100) break
+
+        if (page.length < 100) {
+          break
+        }
       }
+
       const original = preservations.find(
         (preservation) => preservation.id === record.preservationId,
       )
+
       if (
         original === undefined ||
         original.createdAt !== record.finalizedAt ||
         original.actorAccountId !== record.actorAccountId
-      )
+      ) {
         return new Error("original retention history is missing")
+      }
+
       // 人の現在の保全参照資格を再検査し、開示監査と同じtransactionでguardを実行してから返す。
       return Object.freeze({
         preservations: Object.freeze(

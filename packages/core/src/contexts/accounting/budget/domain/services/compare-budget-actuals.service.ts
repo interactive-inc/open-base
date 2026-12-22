@@ -54,37 +54,57 @@ export class CompareBudgetActualsService {
   compareBudgetActuals(input: BudgetVarianceInput) {
     const snapshot = input.budget.snapshot
     const revision = input.budget.revision
-    if (snapshot.status !== "confirmed" || snapshot.confirmation?.revision !== revision)
+
+    if (snapshot.status !== "confirmed" || snapshot.confirmation?.revision !== revision) {
       return new ConflictError("budget_not_confirmed")
-    if (snapshot.scope.kind !== "company") return new ConflictError("budget_actuals_unattributed")
+    }
+
+    if (snapshot.scope.kind !== "company") {
+      return new ConflictError("budget_actuals_unattributed")
+    }
+
     const months = budgetMonthRules.list(snapshot.fiscal_year)
     const closed = new Set(input.journal.closed_months.filter((month) => months.includes(month)))
     const accounts = new Map(input.journal.accounts.map((account) => [account.id, account]))
+
     const planned = new Map(
       snapshot.lines.map((line) => [`${line.account_id}:${line.month}`, line.amount_yen]),
     )
+
     const totals = new Map(
       input.journal.totals.map((total) => [`${total.account_id}:${total.month}`, total]),
     )
+
     const ids = [...new Set(snapshot.lines.map((line) => line.account_id))]
-    if (ids.some((id) => !accounts.has(id))) return new ConflictError("budget_account_unavailable")
+
+    if (ids.some((id) => !accounts.has(id))) {
+      return new ConflictError("budget_account_unavailable")
+    }
 
     const rows = []
+
     for (const id of ids) {
       const account = accounts.get(id)!
       let budget = 0n
       let closedBudget = 0n
       let actual = 0n
+
       const monthly = months.map((month) => {
         const amount = BigInt(planned.get(`${id}:${month}`) ?? 0)
+
         budget += amount
-        if (!closed.has(month))
+
+        if (!closed.has(month)) {
           return { month, closed: false, budget_yen: amount, actual_yen: null, variance_yen: null }
+        }
+
         const total = totals.get(`${id}:${month}`)
         const net = BigInt(total?.debit_yen ?? 0) - BigInt(total?.credit_yen ?? 0)
         const value = account.normal_side === "debit" ? net : -net
+
         closedBudget += amount
         actual += value
+
         return {
           month,
           closed: true,
@@ -93,21 +113,26 @@ export class CompareBudgetActualsService {
           variance_yen: value - amount,
         }
       })
+
       const values = monthly.flatMap((item) => [
         item.budget_yen,
         item.actual_yen,
         item.variance_yen,
       ])
+
       const sums = [budget, closedBudget, actual, actual - closedBudget].map(
         CompareBudgetActualsService.safe,
       )
+
       if (
         [
           ...values.map((value) => (value === null ? 0 : CompareBudgetActualsService.safe(value))),
           ...sums,
         ].includes(null)
-      )
+      ) {
         return new ConflictError("budget_amount_out_of_range")
+      }
+
       rows.push({
         account_id: id,
         account_revision: account.revision,
@@ -128,9 +153,12 @@ export class CompareBudgetActualsService {
         })),
       })
     }
+
     rows.sort((left, right) => (left.code < right.code ? -1 : left.code > right.code ? 1 : 0))
+
     const first = months[0]!
     const last = months[months.length - 1]!
+
     return {
       budget: {
         id: snapshot.id,

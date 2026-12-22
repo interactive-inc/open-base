@@ -32,7 +32,9 @@ function apply(
   overrides: Partial<ApplicationContext> = {},
 ) {
   const result = ApplicationEntity.change(previous, command, { ...context, ...overrides })
-  if (result instanceof ApplicationError) throw result
+  if (result instanceof ApplicationError) {
+    throw result
+  }
   return {
     id: result.id,
     expected_revision: result.baseRevision,
@@ -89,8 +91,9 @@ function approvalFor(body: Record<string, string | number>, decider = crypto.ran
 
 function finalStage() {
   let snapshot = apply(null, applied)
-  for (const stage of ["Interview", "Final interview"])
+  for (const stage of ["Interview", "Final interview"]) {
     snapshot = apply(snapshot, next(snapshot, { type: "advanced" }, { stage }))
+  }
   return snapshot
 }
 
@@ -132,8 +135,9 @@ test("法令が収集を禁じる項目の欄を持たず、自由記述の個�
     { candidate: { ...applied.candidate, note: "123456789012" } },
     { gender: "Example" },
     { status: "offered" },
-  ])
+  ]) {
     expect(ApplicationChangeValue.schema.safeParse({ ...applied, ...invalid }).success).toBe(false)
+  }
   expect(
     ApplicationChangeValue.schema.safeParse({
       ...applied,
@@ -161,7 +165,7 @@ test("評価は今の段階に評価した本人の名前で一件ずつ足し�
     [[evaluation], selector],
     [[{ ...evaluation, stage: "Interview" }], interviewer],
     [[evaluation, evaluation], interviewer],
-  ] as const)
+  ] as const) {
     expect(
       ApplicationEntity.change(
         first,
@@ -175,6 +179,7 @@ test("評価は今の段階に評価した本人の名前で一件ずつ足し�
       constructor: ConflictError,
       code: "invalid_recruitment_application_transition",
     })
+  }
   expect(
     ApplicationEntity.change(
       evaluated,

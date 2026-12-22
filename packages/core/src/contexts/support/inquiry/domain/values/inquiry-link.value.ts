@@ -30,6 +30,7 @@ export class InquiryLinkValue {
 
   constructor(props: Props) {
     const value = InquiryLinkValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.inquiry_id = value.inquiry_id

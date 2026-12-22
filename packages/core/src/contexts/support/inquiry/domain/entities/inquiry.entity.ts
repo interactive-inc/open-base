@@ -13,8 +13,9 @@ const inquiryTransitionService = new InquiryTransitionService()
 /** 版の自由記述。台帳にいない相手の名前と住所を含む。 */
 function freeTexts(command: InquiryChangeValue) {
   const texts = [command.subject, command.body, command.reason]
-  if (command.requester.type === "unknown")
+  if (command.requester.type === "unknown") {
     texts.push(command.requester.name, command.requester.address ?? "")
+  }
   return texts
 }
 
@@ -74,14 +75,24 @@ export class InquiryEntity {
     now: Date,
   ): InquiryEntity | ConflictError | UnprocessableError {
     const next = new InquiryChangeValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("inquiry_revision_conflict")
-    if (freeTexts(next).some(individualNumberRules.containsIndividualNumber))
+    }
+
+    if (freeTexts(next).some(individualNumberRules.containsIndividualNumber)) {
       return new UnprocessableError("inquiry_individual_number_detected")
+    }
+
     if (!previous) {
-      if (next.status !== "new") return new ConflictError("inquiry_status_invalid")
-      if (Date.parse(next.received_at) > now.getTime())
+      if (next.status !== "new") {
+        return new ConflictError("inquiry_status_invalid")
+      }
+
+      if (Date.parse(next.received_at) > now.getTime()) {
         return new ConflictError("inquiry_received_in_future")
+      }
+
       return new InquiryEntity({
         id: next.id,
         baseRevision: next.expected_revision,
@@ -97,6 +108,7 @@ export class InquiryEntity {
         assigneeChanged: next.assignee_id !== null,
       })
     }
+
     if (
       previous.id !== next.id ||
       previous.subject !== next.subject ||
@@ -104,10 +116,14 @@ export class InquiryEntity {
       previous.channel !== next.channel ||
       previous.received_at !== next.received_at ||
       JSON.stringify(previous.requester) !== JSON.stringify(next.requester)
-    )
+    ) {
       return new ConflictError("inquiry_content_fixed")
-    if (!inquiryTransitionService.canTransitionInquiry(previous.status, next.status))
+    }
+
+    if (!inquiryTransitionService.canTransitionInquiry(previous.status, next.status)) {
       return new ConflictError("inquiry_transition_invalid")
+    }
+
     return new InquiryEntity({
       id: next.id,
       baseRevision: next.expected_revision,

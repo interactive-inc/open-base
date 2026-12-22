@@ -28,6 +28,7 @@ export class ReadEffectiveRegulations {
   }
   async execute(props: Props) {
     const kind = props.kind ?? null
+
     const statement = toD1Statement(
       this.c.env.DB,
       sql`SELECT version.revision AS revision, version.snapshot_json AS snapshot_json,
@@ -48,6 +49,7 @@ export class ReadEffectiveRegulations {
       ORDER BY version.record_id, version.revision
       LIMIT ${MAX_VERSIONS + 1}`,
     )
+
     const result = (
       await this.c.env.DB.batch<{
         revision: number
@@ -55,8 +57,13 @@ export class ReadEffectiveRegulations {
         notified_on: string | null
       }>([statement])
     )[0]
+
     const rows = result?.results ?? []
-    if (rows.length > MAX_VERSIONS) return new UnprocessableError("regulation_versions_too_many")
+
+    if (rows.length > MAX_VERSIONS) {
+      return new UnprocessableError("regulation_versions_too_many")
+    }
+
     return selectEffectiveRegulationsService.selectEffectiveRegulations(
       rows.map((row) => ({
         revision: row.revision,

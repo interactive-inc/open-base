@@ -15,13 +15,31 @@ export class FindPasswordSignInAccount {
   async execute(props: Props) {
     const now = this.c.var.now()
     const email = EmailValue.create(props.email)
-    if (email instanceof Error) return null
-    if (!Number.isSafeInteger(now.getTime())) return new Error("invalid authentication time")
+
+    if (email instanceof Error) {
+      return null
+    }
+
+    if (!Number.isSafeInteger(now.getTime())) {
+      return new Error("invalid authentication time")
+    }
+
     const subject = identitySubjectSchema.safeParse(email.toString())
-    if (!subject.success) return null
+
+    if (!subject.success) {
+      return null
+    }
+
     const credential = await this.credentials.findBySubject(subject.data)
-    if (credential instanceof Error || credential === null) return credential
-    if (credential.account.status !== "active" || !credential.identity.wasActiveAt(now)) return null
+
+    if (credential instanceof Error || credential === null) {
+      return credential
+    }
+
+    if (credential.account.status !== "active" || !credential.identity.wasActiveAt(now)) {
+      return null
+    }
+
     return Object.freeze({
       accountId: credential.account.id,
       email: email.toString(),

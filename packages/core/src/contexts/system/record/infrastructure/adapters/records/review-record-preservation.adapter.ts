@@ -45,31 +45,58 @@ export class ReviewRecordPreservationAdapter {
   }
   private async review(options: OperationOptions, input: Command) {
     const authentication = input.authentication
-    if (authentication.machineCredentialId !== null)
+
+    if (authentication.machineCredentialId !== null) {
       return new RecordPreservationReviewError("forbidden")
+    }
+
     const at = options.var.now()
+
     const proof = await new AuthorizeSystemRead(this.c).execute({
       authentication: authentication,
       at: at,
     })
-    if (proof instanceof Error) throw new RecordPreservationReviewError("unavailable")
-    if (proof === null || !proof.permissionKeys.has("system:procedure:read"))
+
+    if (proof instanceof Error) {
+      throw new RecordPreservationReviewError("unavailable")
+    }
+
+    if (proof === null || !proof.permissionKeys.has("system:procedure:read")) {
       throw new RecordPreservationReviewError("forbidden")
+    }
+
     const technical = proof.assertions(at)
-    if (technical instanceof Error) throw new RecordPreservationReviewError("forbidden")
+
+    if (technical instanceof Error) {
+      throw new RecordPreservationReviewError("forbidden")
+    }
+
     const query = new OpenSystemProposals(this.c).withVisibility({
       visibleCompletionOperationKeys: ["system.record.preserve"],
     })
+
     const proposal = await query.findByNumber(input.number)
-    if (proposal instanceof Error) throw new RecordPreservationReviewError("unavailable")
-    if (proposal === null) throw new RecordPreservationReviewError("not_found")
+
+    if (proposal instanceof Error) {
+      throw new RecordPreservationReviewError("unavailable")
+    }
+
+    if (proposal === null) {
+      throw new RecordPreservationReviewError("not_found")
+    }
+
     const caseGuard = await new RequireSystemCaseAccess(this.c).prepare({
       caseId: proposal.caseId,
       accountId: authentication.accountId,
       at,
     })
-    if (caseGuard instanceof Error) throw new RecordPreservationReviewError("unavailable")
+
+    if (caseGuard instanceof Error) {
+      throw new RecordPreservationReviewError("unavailable")
+    }
+
     const current = await query.findByNumber(proposal.number)
+
     if (
       current === null ||
       current instanceof Error ||
@@ -78,31 +105,46 @@ export class ReviewRecordPreservationAdapter {
       current.digest !== proposal.digest ||
       current.currentTaskKey !== proposal.currentTaskKey ||
       current.currentTaskRound !== proposal.currentTaskRound
-    )
+    ) {
       throw new RecordPreservationReviewError("conflict")
+    }
+
     const intent = recordPreservationIntentSchema.safeParse(JSON.parse(proposal.bodyJson))
-    if (!intent.success) throw new RecordPreservationReviewError("unavailable")
+
+    if (!intent.success) {
+      throw new RecordPreservationReviewError("unavailable")
+    }
+
     const source = PreservedRecordSourceValue.create(intent.data.source)
-    if (source instanceof Error) throw new RecordPreservationReviewError("unavailable")
+
+    if (source instanceof Error) {
+      throw new RecordPreservationReviewError("unavailable")
+    }
+
     if (
       source.ownerContext !== options.source.ownerContext ||
       source.recordKind !== options.source.recordKind ||
       source.recordId !== options.source.recordId ||
       source.sourceNamespace !== options.source.sourceNamespace
-    )
+    ) {
       throw new RecordPreservationReviewError("not_found")
+    }
+
     if (
       proposal.status !== "pending" ||
       proposal.currentTaskKey === null ||
       proposal.currentTaskRound === null
-    )
+    ) {
       throw new RecordPreservationReviewError("conflict")
+    }
+
     const target = {
       proposal_version: proposal.version,
       proposal_digest: proposal.digest,
       task_key: proposal.currentTaskKey,
       task_round: proposal.currentTaskRound,
     }
+
     const decision = await options.prepareDecision({
       proposal,
       decisionTarget: {
@@ -115,9 +157,15 @@ export class ReviewRecordPreservationAdapter {
       action: "approve",
       decidedAt: at,
     })
-    if (decision instanceof RecordPreservationReviewError) return decision
-    if (decision instanceof Error || decision.guards.length === 0)
+
+    if (decision instanceof RecordPreservationReviewError) {
+      return decision
+    }
+
+    if (decision instanceof Error || decision.guards.length === 0) {
       return new RecordPreservationReviewError("forbidden")
+    }
+
     if (
       decision.actorAccountId !== authentication.accountId ||
       decision.caseId !== proposal.caseId ||
@@ -125,25 +173,41 @@ export class ReviewRecordPreservationAdapter {
       decision.taskKey !== target.task_key ||
       decision.round !== target.task_round ||
       decision.action !== "approve"
-    )
+    ) {
       return new RecordPreservationReviewError("conflict")
+    }
+
     const prepareOriginal = async () => {
-      if (!input.includeOriginal) return null
+      if (!input.includeOriginal) {
+        return null
+      }
+
       const value = await RecordPreservationProposalValue.restore(JSON.parse(proposal.bodyJson))
-      if (value instanceof Error || value.digest.toString() !== proposal.digest)
+
+      if (value instanceof Error || value.digest.toString() !== proposal.digest) {
         throw new RecordPreservationReviewError("unavailable")
+      }
+
       const pending = value.toFinalization({
         uuid: this.c.var.uuid,
         actorAccountId: proposal.createdByAccountId,
         at: proposal.createdAt,
       })
-      if (pending instanceof Error) throw new RecordPreservationReviewError("unavailable")
+
+      if (pending instanceof Error) {
+        throw new RecordPreservationReviewError("unavailable")
+      }
+
       const verified = await new VerifyPreservedRecordContentAdapter(this.c).execute({
         options,
         record: pending.record,
         expectedStatus: "pending",
       })
-      if (verified instanceof Error) throw new RecordPreservationReviewError("unavailable")
+
+      if (verified instanceof Error) {
+        throw new RecordPreservationReviewError("unavailable")
+      }
+
       return {
         source: verified.payload.source.fields(),
         contentBase64: toBase64(new Uint8Array(verified.payload.content.toBytes())),
@@ -154,10 +218,15 @@ export class ReviewRecordPreservationAdapter {
         ),
       }
     }
+
     const original = await prepareOriginal()
     const now = options.var.now()
     const assertions = proof.assertions(now)
-    if (assertions instanceof Error) throw new RecordPreservationReviewError("forbidden")
+
+    if (assertions instanceof Error) {
+      throw new RecordPreservationReviewError("forbidden")
+    }
+
     const audit = createAuditEvent(this.c.var.uuid(), {
       actorAccountId: authentication.accountId,
       action: SYSTEM_AUDIT_ACTIONS.systemProposalReviewRead,
@@ -175,15 +244,24 @@ export class ReviewRecordPreservationAdapter {
       }),
       occurredAt: now,
     })
-    if (audit instanceof Error) throw new RecordPreservationReviewError("unavailable")
+
+    if (audit instanceof Error) {
+      throw new RecordPreservationReviewError("unavailable")
+    }
+
     const guards = [
       ...assertions,
       ...decision.guards,
       caseGuard(now),
       ...(original === null ? [] : [original.guard]),
     ]
+
     const recorded = await new OpenAuditWriter(this.c).append(audit, guards, guards)
-    if (recorded instanceof Error) throw new RecordPreservationReviewError("conflict")
+
+    if (recorded instanceof Error) {
+      throw new RecordPreservationReviewError("conflict")
+    }
+
     return {
       number: proposal.number,
       status: proposal.status,

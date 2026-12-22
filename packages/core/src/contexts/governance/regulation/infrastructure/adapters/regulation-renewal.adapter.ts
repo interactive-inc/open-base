@@ -10,10 +10,18 @@ export class RegulationRenewalAdapter {
     const today = CalendarDateValue.restore(day)
     const employees = new EmployeeDirectory(this.c)
     const active = await employees.activeOn([employeeId], today)
-    if (!active.has(employeeId)) return null
+
+    if (!active.has(employeeId)) {
+      return null
+    }
+
     const directory = new ReadCompanyAccountEmployeeLinks(this.c)
     const links = await directory.findMany({ employeeIds: [employeeId], asOf: today })
-    if (links instanceof Error) return links
+
+    if (links instanceof Error) {
+      return links
+    }
+
     return links.find((link) => link.employeeId === employeeId)?.accountId ?? null
   }
 
@@ -27,6 +35,7 @@ export class RegulationRenewalAdapter {
     }>,
   ) {
     const batch = new SystemNotificationPublicationBatch(this.c)
+
     const statements = batch.execute({
       inputs: [
         {
@@ -52,6 +61,7 @@ export class RegulationRenewalAdapter {
         },
       ],
     })
+
     return statements
   }
 }

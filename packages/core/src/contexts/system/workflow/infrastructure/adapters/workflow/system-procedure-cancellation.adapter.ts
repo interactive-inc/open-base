@@ -35,6 +35,7 @@ export class SystemProcedureCancellationAdapter {
       )
       AND workflow_case.status = 'pending'
     LIMIT 1`
+
     const cancelledAt = input.cancelledAt.getTime()
 
     return [

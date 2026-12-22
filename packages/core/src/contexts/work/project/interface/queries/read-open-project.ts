@@ -22,6 +22,7 @@ export class ReadOpenProject {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     return result?.results[0]?.open === 1
   }
 }

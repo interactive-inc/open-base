@@ -13,11 +13,13 @@ export class SystemAccountRepository {
   async find(accountId: AccountId): Promise<AccountEntity | null | Error> {
     try {
       const database = this.c.var.database
+
       const rows = await database
         .select()
         .from(systemAccounts)
         .where(eq(systemAccounts.id, accountId))
         .limit(1)
+
       const row = rows.at(0)
 
       return row === undefined ? null : AccountEntity.create(row)
@@ -30,9 +32,13 @@ export class SystemAccountRepository {
   async findMany(
     accountIds: ReadonlyArray<AccountId>,
   ): Promise<ReadonlyArray<AccountEntity> | Error> {
-    if (accountIds.length === 0) return []
+    if (accountIds.length === 0) {
+      return []
+    }
+
     try {
       const database = this.c.var.database
+
       const rows = await database
         .select()
         .from(systemAccounts)
@@ -40,12 +46,19 @@ export class SystemAccountRepository {
           sql`${systemAccounts.id} IN (SELECT value FROM json_each(${JSON.stringify([...new Set(accountIds)])}))`,
         )
         .orderBy(systemAccounts.id)
+
       const accounts: AccountEntity[] = []
+
       for (const row of rows) {
         const account = AccountEntity.create(row)
-        if (account instanceof Error) return account
+
+        if (account instanceof Error) {
+          return account
+        }
+
         accounts.push(account)
       }
+
       return Object.freeze(accounts)
     } catch (cause) {
       return cause instanceof Error ? cause : new Error("failed to read System Accounts")

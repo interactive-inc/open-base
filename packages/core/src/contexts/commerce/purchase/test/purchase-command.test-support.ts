@@ -103,6 +103,8 @@ export function approvalFor(
     author,
     submittedAt: "2026-05-01T00:00:00Z",
   })
-  if (!approval) throw new Error("approval rejected")
+  if (!approval) {
+    throw new Error("approval rejected")
+  }
   return approval
 }

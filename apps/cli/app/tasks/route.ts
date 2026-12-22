@@ -70,15 +70,21 @@ export default factory.createHandlers(
   ),
   async (c) => {
     const input = c.req.valid("json")
-    if (input.help || c.req.param("operation") === undefined) return c.text(help)
+    if (input.help || c.req.param("operation") === undefined) {
+      return c.text(help)
+    }
     const operation = operations.safeParse(c.req.param("operation"))
-    if (!operation.success) throw new UsageError(help)
+    if (!operation.success) {
+      throw new UsageError(help)
+    }
     const name = operation.data
     const id = c.req.param("id")
-    if (name !== "list" && name !== "create" && !z.string().uuid().safeParse(id).success)
+    if (name !== "list" && name !== "create" && !z.string().uuid().safeParse(id).success) {
       throw new UsageError("作業のUUIDを指定してください")
-    if ((name === "list" || name === "create") && id !== undefined)
+    }
+    if ((name === "list" || name === "create") && id !== undefined) {
       throw new UsageError("この操作にpathのidは指定できません")
+    }
     const base = "/work/tasks"
     if (name === "list" || name === "show" || name === "history") {
       if (
@@ -86,17 +92,20 @@ export default factory.createHandlers(
         input["step-up"] !== undefined ||
         input.output !== undefined ||
         input["attachment-id"] !== undefined
-      )
+      ) {
         throw new UsageError("参照に保存用の引数は指定できません")
+      }
       if (
         input.after !== undefined &&
         !(name === "list" ? z.string().uuid() : z.string().regex(/^(0|[1-9][0-9]*)$/)).safeParse(
           input.after,
         ).success
-      )
+      ) {
         throw new UsageError("afterの形式が不正です")
-      if (name === "show" && (input.after !== undefined || input.limit !== undefined))
+      }
+      if (name === "show" && (input.after !== undefined || input.limit !== undefined)) {
         throw new UsageError("詳細参照にはページ指定できません")
+      }
       const path =
         name === "list" ? base : name === "show" ? `${base}/${id}` : `${base}/${id}/history`
       return c.text(
@@ -110,9 +119,12 @@ export default factory.createHandlers(
     if (name === "delete") {
       // 見ていた版を渡し、その間に変わっていればAPIが断る。
       const { "expected-revision": expected, ...rest } = input
-      if (expected === undefined)
+      if (expected === undefined) {
         throw new UsageError("削除は --expected-revision を指定してください")
-      if (Object.values(rest).some((value) => value !== undefined)) throw new UsageError(help)
+      }
+      if (Object.values(rest).some((value) => value !== undefined)) {
+        throw new UsageError(help)
+      }
       return c.text(
         JSON.stringify(
           await api(`${base}/${id}`, {
@@ -124,7 +136,9 @@ export default factory.createHandlers(
         ),
       )
     }
-    if (input["expected-revision"] !== undefined) throw new UsageError(help)
+    if (input["expected-revision"] !== undefined) {
+      throw new UsageError(help)
+    }
     if (name === "evidence") {
       if (
         input["attachment-id"] === undefined ||
@@ -133,13 +147,16 @@ export default factory.createHandlers(
         input["step-up"] !== undefined ||
         input.after !== undefined ||
         input.limit !== undefined
-      )
+      ) {
         throw new UsageError("証拠は --attachment-id と --output を指定してください")
+      }
       const client = await createClient()
       const response = await client.work.tasks[":task"].evidence[":attachmentId"].$get({
         param: { task: id ?? "", attachmentId: input["attachment-id"] },
       })
-      if (!response.ok) throw new ApiError(response.status, "証拠の取得に失敗しました")
+      if (!response.ok) {
+        throw new ApiError(response.status, "証拠の取得に失敗しました")
+      }
       const bytes = new Uint8Array(await response.arrayBuffer())
       await writeNewFile(input.output, bytes)
       return c.json({ path: input.output, bytes: bytes.byteLength })
@@ -150,15 +167,17 @@ export default factory.createHandlers(
       input.limit !== undefined ||
       input.output !== undefined ||
       input["attachment-id"] !== undefined
-    )
+    ) {
       throw new UsageError("保存は --data に確認済みJSONファイルを指定してください")
+    }
     if (
       name !== "create" &&
       name !== "accept" &&
       name !== "submit" &&
       input["step-up"] === undefined
-    )
+    ) {
       throw new UsageError("人の判断には --step-up を指定してください")
+    }
     const command = z
       .object({
         commandId: z.string().uuid(),
@@ -167,8 +186,9 @@ export default factory.createHandlers(
       })
       .passthrough()
       .safeParse(await readJsonObjectFile(input.data))
-    if (!command.success)
+    if (!command.success) {
       throw new InputError("commandId・expectedRevision・reasonを持つJSONが必要です")
+    }
     const path = name === "create" ? base : `${base}/${id}/${paths[name]}`
     return c.text(
       JSON.stringify(

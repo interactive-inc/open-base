@@ -106,6 +106,7 @@ export class ApplicationChangeValue {
 
   constructor(props: Props) {
     const value = ApplicationChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.posting_id = value.posting_id
@@ -270,6 +271,7 @@ export class ApplicationChangeValue {
     const offer = application.offer
     const handover = application.handover
     const responded = status === "accepted" || status === "handed_over" || status === "declined"
+
     return (
       (ApplicationChangeValue.STATUS_BY_CHANGE[application.change.type] ?? []).includes(status) &&
       ApplicationChangeValue.CLOSED_STATUSES.includes(status) === (closed_on !== null) &&

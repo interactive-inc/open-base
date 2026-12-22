@@ -28,7 +28,9 @@ const recordedAt = "2027-03-20T00:00:00.000Z"
 
 function draftSnapshot(command: Readonly<RegulationChangeValue> = draftOf()) {
   const entity = RegulationEntity.change(null, command, { accountId: drafter, approval: null })
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   return toRegulationRecord(entity)
 }
 
@@ -60,7 +62,9 @@ function fake(
     authorize: async (number: number, author: string, submittedAt: string) => {
       calls.push(`authorize:${number}:${author}:${submittedAt}`)
       const payload = state.latest && RegulationEntity.approvalPayloadOf(state.latest)
-      if (!payload) throw new Error("no payload")
+      if (!payload) {
+        throw new Error("no payload")
+      }
       return { approval: approvalFor(payload, { number }), guard: approvalGuard }
     },
     isActiveEmployee: async (employeeId: string) => {

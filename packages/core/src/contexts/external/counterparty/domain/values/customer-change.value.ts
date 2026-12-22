@@ -33,15 +33,26 @@ export class CustomerChangeValue {
 
   constructor(props: Props) {
     const value = CustomerChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.name = value.name
     this.aliases = value.aliases
     this.subject = value.subject
     this.status = value.status
-    if (value.party_type !== undefined) this.party_type = value.party_type
-    if (value.relationships !== undefined) this.relationships = value.relationships
-    if (value.reason !== undefined) this.reason = value.reason
+
+    if (value.party_type !== undefined) {
+      this.party_type = value.party_type
+    }
+
+    if (value.relationships !== undefined) {
+      this.relationships = value.relationships
+    }
+
+    if (value.reason !== undefined) {
+      this.reason = value.reason
+    }
+
     Object.freeze(this)
   }
 

@@ -99,12 +99,16 @@ export class RecordPrivacyRequest {
     const loaded = await this.deps.requestsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const state = loaded.state
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
     const latest = state?.request ?? null
     const applicationNumber = props.response?.application_number ?? null
+
     const authorization =
       state &&
       latest?.proposal &&
@@ -112,6 +116,7 @@ export class RecordPrivacyRequest {
       applicationNumber !== null
         ? await this.deps.authorize(applicationNumber, state.actorAccountId, state.recordedAt)
         : null
+
     const request = PrivacyRequestEntity.change(latest, omitKeys(props, ["key"]), {
       now: this.deps.now,
       decidedByHuman: this.deps.decidedByHuman,
@@ -123,13 +128,23 @@ export class RecordPrivacyRequest {
         : false,
       approval: authorization?.approval ?? null,
     })
-    if (request instanceof ApplicationError) return request
+
+    if (request instanceof ApplicationError) {
+      return request
+    }
+
     const references: WriteEffect[] = authorization ? [authorization.guard] : []
+
     if (!latest) {
       const requester = await this.deps.checkRequester(props.requester)
-      if (requester instanceof ApplicationError) return requester
+
+      if (requester instanceof ApplicationError) {
+        return requester
+      }
+
       references.push(...requester)
     }
+
     return this.deps.requestsRepository.save(request, props.key, references)
   }
 }

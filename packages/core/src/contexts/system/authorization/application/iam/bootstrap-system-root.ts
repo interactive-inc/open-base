@@ -95,17 +95,21 @@ export class BootstrapSystemRoot {
     }
 
     const email = restoreIdentitySubject(props.email, "email")
+
     if (email instanceof Error) {
       return Object.freeze({ kind: "invalid_input" as const, reason: "invalid_email" as const })
     }
 
     const method = props.method ?? "password"
     const password = "password" in props ? SystemPasswordValue.create(props.password) : null
+
     if (password !== null && !(password instanceof SystemPasswordValue)) {
       return Object.freeze({ kind: "invalid_input" as const, reason: password.reason })
     }
+
     const subject =
       props.method === "oidc" ? restoreIdentitySubject(props.oidcSubject, "issuer") : null
+
     if (subject instanceof Error) {
       return Object.freeze({ kind: "invalid_input" as const, reason: "invalid_subject" as const })
     }
@@ -113,6 +117,7 @@ export class BootstrapSystemRoot {
     const accountId = zAccountId.safeParse(this.c.var.uuid())
     const identityId = zIdentityId.safeParse(this.c.var.uuid())
     const rootBindingId = roleBindingIdSchema.safeParse(this.c.var.uuid())
+
     if (!accountId.success || !identityId.success || !rootBindingId.success) {
       return new Error("failed to generate System bootstrap identifiers")
     }
@@ -125,7 +130,11 @@ export class BootstrapSystemRoot {
             .catch((caught: unknown) =>
               caught instanceof Error ? caught : new Error("failed to hash System password"),
             )
-    if (passwordHash instanceof Error) return passwordHash
+
+    if (passwordHash instanceof Error) {
+      return passwordHash
+    }
+
     const auditEvent = createAuditEvent<AccountId>(this.c.var.uuid(), {
       actorAccountId: null,
       action: SYSTEM_AUDIT_ACTIONS.systemBootstrapCompleted,
@@ -139,7 +148,10 @@ export class BootstrapSystemRoot {
       metadataJson: null,
       occurredAt: props.now,
     })
-    if (auditEvent instanceof Error) return auditEvent
+
+    if (auditEvent instanceof Error) {
+      return auditEvent
+    }
 
     const result = await this.deps.rootBootstrapAdapter.bootstrap({
       accountId: accountId.data,
@@ -153,6 +165,7 @@ export class BootstrapSystemRoot {
       occurredAt: props.now,
       auditEvent,
     })
+
     return result
   }
 }

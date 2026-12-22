@@ -10,11 +10,15 @@ export default factory.createHandlers(
   zValidator("json", z.object({ help: z.string().optional() })),
   zValidator("param", z.object({ notification_id: z.string().optional() })),
   async (c) => {
-    if (c.req.valid("json").help) return c.text(help)
+    if (c.req.valid("json").help) {
+      return c.text(help)
+    }
 
     const notificationId = c.req.valid("param").notification_id
 
-    if (!notificationId) throw new UsageError("引数 <id> が必要です")
+    if (!notificationId) {
+      throw new UsageError("引数 <id> が必要です")
+    }
 
     const client = await createClient()
 
@@ -22,7 +26,9 @@ export default factory.createHandlers(
       param: { notification: notificationId },
       json: { read: true },
     })
-    if (response.status !== 200) throw new UsageError("通知の既読化に失敗しました")
+    if (response.status !== 200) {
+      throw new UsageError("通知の既読化に失敗しました")
+    }
 
     const data = await response.json()
 

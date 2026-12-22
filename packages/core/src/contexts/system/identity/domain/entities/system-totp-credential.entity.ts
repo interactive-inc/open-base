@@ -53,15 +53,21 @@ export class SystemTotpCredentialEntity {
 
   static create(input: unknown): SystemTotpCredentialEntity | InvalidSystemTotpCredentialError {
     const parsed = propsSchema.safeParse(input)
-    if (!parsed.success) return new InvalidSystemTotpCredentialError("invalid_shape", parsed.error)
+
+    if (!parsed.success) {
+      return new InvalidSystemTotpCredentialError("invalid_shape", parsed.error)
+    }
 
     const props = parsed.data
+
     if (props.updatedAt.getTime() < props.createdAt.getTime()) {
       return new InvalidSystemTotpCredentialError("update_before_creation")
     }
+
     if ((props.status === "active") !== (props.enabledAt !== null)) {
       return new InvalidSystemTotpCredentialError("invalid_shape")
     }
+
     if (props.status === "pending" && props.recoveryCodeHashes.length > 0) {
       return new InvalidSystemTotpCredentialError("invalid_shape")
     }
@@ -105,7 +111,9 @@ export class SystemTotpCredentialEntity {
   enable(
     input: Readonly<{ step: number; recoveryCodeHashes: ReadonlyArray<string>; now: Date }>,
   ): SystemTotpCredentialEntity | InvalidSystemTotpCredentialError {
-    if (this.status !== "pending") return new InvalidSystemTotpCredentialError("invalid_transition")
+    if (this.status !== "pending") {
+      return new InvalidSystemTotpCredentialError("invalid_transition")
+    }
 
     const updatedAt = this.nextUpdatedAt(input.now)
 
@@ -120,7 +128,10 @@ export class SystemTotpCredentialEntity {
 
   /** 使ったコードの区間を記録し、それ以前の区間のコードを使えなくする。 */
   useStep(step: number, now: Date): SystemTotpCredentialEntity | InvalidSystemTotpCredentialError {
-    if (!this.isActive) return new InvalidSystemTotpCredentialError("invalid_transition")
+    if (!this.isActive) {
+      return new InvalidSystemTotpCredentialError("invalid_transition")
+    }
+
     if (this.lastUsedStep !== null && step <= this.lastUsedStep) {
       return new InvalidSystemTotpCredentialError("invalid_transition")
     }
@@ -148,7 +159,9 @@ export class SystemTotpCredentialEntity {
     hashes: ReadonlyArray<string>,
     now: Date,
   ): SystemTotpCredentialEntity | InvalidSystemTotpCredentialError {
-    if (!this.isActive) return new InvalidSystemTotpCredentialError("invalid_transition")
+    if (!this.isActive) {
+      return new InvalidSystemTotpCredentialError("invalid_transition")
+    }
 
     return this.with({ recoveryCodeHashes: [...hashes], updatedAt: this.nextUpdatedAt(now) })
   }

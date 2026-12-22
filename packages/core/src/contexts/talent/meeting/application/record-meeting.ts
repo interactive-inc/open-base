@@ -38,21 +38,30 @@ export class RecordMeeting {
     const loaded = await this.deps.meetingRepository.load(props.id, props.key)
     const previous = loaded.previous
     const replay = loaded.replay
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot.command, omitKeys(props, ["key", "employeeId", "now"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
-    if ((previous ? previous.expected_revision + 1 : 0) !== props.expected_revision)
+    }
+
+    if ((previous ? previous.expected_revision + 1 : 0) !== props.expected_revision) {
       return new ConflictError("stale_meeting_revision")
+    }
+
     const references: WriteEffect[] = []
+
     const entity = MeetingEntity.change(
       previous,
       omitKeys(props, ["key", "employeeId", "now"]),
       props.employeeId,
       props.now,
     )
-    if (entity && props.action !== "cancel" && !(await this.deps.active([props.partner_id])))
+
+    if (entity && props.action !== "cancel" && !(await this.deps.active([props.partner_id]))) {
       return new ConflictError("participant_unavailable")
+    }
+
     return entity
       ? this.deps.meetingRepository.save(entity, props.key, references)
       : new ConflictError("invalid_meeting_transition")

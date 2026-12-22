@@ -44,7 +44,9 @@ function fake(
     }),
     incidentsRepository: repositoryFake(IncidentRepository, {
       remind: async () => {
-        if (!pending) throw new Error("missing notification")
+        if (!pending) {
+          throw new Error("missing notification")
+        }
         reminded.push(pending)
         return null
       },

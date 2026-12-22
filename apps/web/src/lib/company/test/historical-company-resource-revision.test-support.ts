@@ -28,9 +28,13 @@ export async function prepareHistoricalCompanyResourceRevisionFixture(
     [auditMigrationSuffixes[0], "evidence_references_json"],
     [auditMigrationSuffixes[1], "corrects_revision"],
   ] as const) {
-    if (columns.has(column)) continue
+    if (columns.has(column)) {
+      continue
+    }
     const matches = migrationFiles.filter((file) => file.endsWith(suffix))
-    if (matches.length !== 1) throw new Error(`Expected one Company audit migration: ${suffix}`)
+    if (matches.length !== 1) {
+      throw new Error(`Expected one Company audit migration: ${suffix}`)
+    }
     const file = matches[0]!
     await database.batch(
       splitSqlStatements(readFileSync(join(COMPANY_TEST_MIGRATIONS_DIR, file), "utf8")).map(

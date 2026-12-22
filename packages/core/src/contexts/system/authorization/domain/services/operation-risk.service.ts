@@ -32,24 +32,37 @@ export class OperationRiskService {
     principal: OperationPrincipalKind,
     entry: OperationEntry,
   ): OperationControlPlan {
-    if (declaration.humanOnly === true && principal !== "human")
+    if (declaration.humanOnly === true && principal !== "human") {
       return { kind: "denied", reason: "human_only" }
-    if (!declaration.write)
+    }
+
+    if (!declaration.write) {
       return { kind: "allowed", stepUp: declaration.stepUp, approval: false, record: false }
-    if (principal === "anonymous" && entry !== "public")
+    }
+
+    if (principal === "anonymous" && entry !== "public") {
       return { kind: "denied", reason: "authentication_required" }
-    if (declaration.selfAuthenticating && principal !== "anonymous" && principal !== "human")
+    }
+
+    if (declaration.selfAuthenticating && principal !== "anonymous" && principal !== "human") {
       return { kind: "denied", reason: "self_authentication_forbidden" }
+    }
+
     if (
       principal === "autonomous_agent" &&
       this.atLeast(declaration.level, "high") &&
       !declaration.decision
-    )
+    ) {
       return { kind: "denied", reason: "agent_forbidden" }
+    }
+
     const stepUp =
       declaration.stepUp || (declaration.level === "critical" && !declaration.selfAuthenticating)
-    if (stepUp && !this.STEP_UP_CAPABLE.has(principal))
+
+    if (stepUp && !this.STEP_UP_CAPABLE.has(principal)) {
       return { kind: "denied", reason: "step_up_unavailable" }
+    }
+
     return {
       kind: "allowed",
       stepUp,

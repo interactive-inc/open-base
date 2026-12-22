@@ -71,7 +71,9 @@ export function snapshotOf(
   context: FixedAssetContext = contextOf(),
 ) {
   const entity = FixedAssetEntity.change(previous, command, context)
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   return entity.toSnapshot()
 }
 
@@ -109,6 +111,8 @@ export function approvalFor(
     author,
     submittedAt: "2027-04-20T00:00:00Z",
   })
-  if (!approval) throw new Error("approval rejected")
+  if (!approval) {
+    throw new Error("approval rejected")
+  }
   return approval
 }

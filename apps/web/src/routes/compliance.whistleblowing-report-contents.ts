@@ -19,8 +19,12 @@ export const GET = factory.createHandlers(
     const handler = await requireWhistleblowingHandler(c, "read", report)
     const whistleblowingReportRevisionRepository = new WhistleblowingReportRevisionRepository(c)
     const data = await whistleblowingReportRevisionRepository.read(report, handler)
-    if (!data) throw new HTTPException(404, { message: "whistleblowing_report_not_found" })
-    if (data instanceof ApplicationError) throw toHttpException(data)
+    if (!data) {
+      throw new HTTPException(404, { message: "whistleblowing_report_not_found" })
+    }
+    if (data instanceof ApplicationError) {
+      throw toHttpException(data)
+    }
     return c.json(data)
   },
 )

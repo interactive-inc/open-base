@@ -65,7 +65,9 @@ export async function readCompanyEmploymentDirectory(
     includeEnded: input.includeEndedEmployments,
     organizationRevision: input.organizationRevision,
   })
-  if (!employments.ok) return asError(employments.cause)
+  if (!employments.ok) {
+    return asError(employments.cause)
+  }
   const organizationRevision = employments.organizationRevision
   const items: CompanyEmploymentDirectoryItem[] = []
   const omittedEmployments: Array<{ employmentId: string }> = []
@@ -75,7 +77,9 @@ export async function readCompanyEmploymentDirectory(
     const employeeIds = new Set<string>()
     for (const employment of group) {
       const employeeId = employment.readText("employeeId")
-      if (employeeId === null) return new Error("Company employment has no employee")
+      if (employeeId === null) {
+        return new Error("Company employment has no employee")
+      }
       employeeIds.add(employeeId)
     }
     const [names, links, startsOnByEmployment] = await Promise.all([
@@ -102,9 +106,15 @@ export async function readCompanyEmploymentDirectory(
         omitEmptyEmployments: input.omitEmptyEmployments,
       }),
     ])
-    if (names instanceof Error) return names
-    if (!links.ok) return asError(links.cause)
-    if (startsOnByEmployment instanceof Error) return startsOnByEmployment
+    if (names instanceof Error) {
+      return names
+    }
+    if (!links.ok) {
+      return asError(links.cause)
+    }
+    if (startsOnByEmployment instanceof Error) {
+      return startsOnByEmployment
+    }
 
     const accountByEmployee = new Map<string, string>()
     for (const link of links.resources) {
@@ -153,7 +163,9 @@ export async function readCompanyEmploymentDirectory(
 
   const employeeByAccount = new Map<string, string>()
   for (const item of items) {
-    if (item.accountId === null) continue
+    if (item.accountId === null) {
+      continue
+    }
     const existingEmployee = employeeByAccount.get(item.accountId)
     if (existingEmployee !== undefined && existingEmployee !== item.employeeId) {
       return new Error("Company Account employee link is ambiguous")

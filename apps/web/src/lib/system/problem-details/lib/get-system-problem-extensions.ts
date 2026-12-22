@@ -19,10 +19,14 @@ export function getSystemProblemExtensions(body: object): Readonly<Record<string
   const extensions: Record<string, unknown> = {}
 
   for (const key of Object.keys(body)) {
-    if (reservedMembers.has(key)) continue
+    if (reservedMembers.has(key)) {
+      continue
+    }
 
     const property = Object.getOwnPropertyDescriptor(body, key)
-    if (property === undefined || !("value" in property)) continue
+    if (property === undefined || !("value" in property)) {
+      continue
+    }
 
     extensions[key] = property.value
   }

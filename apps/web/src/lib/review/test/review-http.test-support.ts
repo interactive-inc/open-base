@@ -38,7 +38,9 @@ export async function reviewHttpFixture() {
             accountTokenVersion: 0,
           })
     const headers = new Request("http://localhost", init).headers
-    if (!headers.has("sec-fetch-site")) headers.set("sec-fetch-site", "same-origin")
+    if (!headers.has("sec-fetch-site")) {
+      headers.set("sec-fetch-site", "same-origin")
+    }
     return app.request(path, { ...init, headers }, bindings)
   }
   return { ...fixture, env, call }

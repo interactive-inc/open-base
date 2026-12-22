@@ -24,9 +24,11 @@ export class ReadPropertyTaxAssets {
     const held = await this.fixedAssetRepository.heldOn(asOf, MAX_PROPERTY_TAX_ASSETS + 1)
     const listed = held.assets.slice(0, MAX_PROPERTY_TAX_ASSETS)
     const groups = new Map<string, { assets: unknown[]; total: number }>()
+
     for (const record of listed) {
       const municipality = record.snapshot.location.municipality
       const group = groups.get(municipality) ?? { assets: [], total: 0 }
+
       group.assets.push({
         id: record.snapshot.id,
         revision: record.revision,
@@ -42,9 +44,11 @@ export class ReadPropertyTaxAssets {
         disposed_on:
           record.snapshot.status === "in_service" ? null : (record.snapshot.disposal?.on ?? null),
       })
+
       group.total += record.snapshot.acquisition_cost_yen
       groups.set(municipality, group)
     }
+
     return {
       as_of: asOf,
       deadline: `${String(props.year).padStart(4, "0")}-01-31`,

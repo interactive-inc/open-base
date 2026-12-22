@@ -66,11 +66,20 @@ export class RecordRetirementVerificationReceiptEntity {
 
   static async create(input: unknown, position: VerifiedPosition) {
     const receipt = await this.parse(input)
-    if (receipt instanceof Error) return receipt
+
+    if (receipt instanceof Error) {
+      return receipt
+    }
+
     const value = verificationReceiptFields(receipt)
     const target = position.plan.target(value.ordinal)
-    if (target instanceof Error) return target
+
+    if (target instanceof Error) {
+      return target
+    }
+
     const page = coveragePageFields(position.page)
+
     if (
       value.planId !== target.planId ||
       value.planDigest !== target.planDigest ||
@@ -84,12 +93,16 @@ export class RecordRetirementVerificationReceiptEntity {
       target.sequence !== page.sequence ||
       Date.parse(value.checkedAt) < Date.parse(position.plan.createdAt) ||
       Date.parse(value.checkedAt) < Date.parse(page.checkedAt)
-    )
+    ) {
       return new Error("retirement verification differs from plan position")
+    }
+
     const previous = position.previous
+
     if (previous === null) {
-      if (value.ordinal !== 1 || value.previousReceiptDigest !== null)
+      if (value.ordinal !== 1 || value.previousReceiptDigest !== null) {
         return new Error("retirement verification must start at first position")
+      }
     } else if (
       value.id === previous.id ||
       value.planId !== previous.planId ||
@@ -97,14 +110,20 @@ export class RecordRetirementVerificationReceiptEntity {
       value.ordinal !== previous.ordinal + 1 ||
       value.previousReceiptDigest !== previous.digest ||
       Date.parse(value.checkedAt) < Date.parse(previous.checkedAt)
-    )
+    ) {
       return new Error("retirement verification does not continue previous receipt")
+    }
+
     return receipt
   }
 
   static async restore(input: unknown, expectedDigest: string) {
     const receipt = await this.parse(input)
-    if (receipt instanceof Error) return receipt
+
+    if (receipt instanceof Error) {
+      return receipt
+    }
+
     return receipt.digest === expectedDigest
       ? receipt
       : new Error("retirement receipt digest differs")
@@ -135,14 +154,29 @@ export class RecordRetirementVerificationReceiptEntity {
     input: unknown,
   ): Promise<RecordRetirementVerificationReceiptEntity | Error> {
     const parsed = receiptSchema.safeParse(input)
-    if (!parsed.success) return parsed.error
+
+    if (!parsed.success) {
+      return parsed.error
+    }
+
     const value = parsed.data
-    if ((value.ordinal === 1) !== (value.previousReceiptDigest === null))
+
+    if ((value.ordinal === 1) !== (value.previousReceiptDigest === null)) {
       return new Error("retirement receipt predecessor invalid")
+    }
+
     const canonical = CanonicalSystemJsonValue.create(value)
-    if (canonical instanceof Error) return canonical
+
+    if (canonical instanceof Error) {
+      return canonical
+    }
+
     const digest = await ProposalDigestValue.create(canonical)
-    if (digest instanceof Error) return digest
+
+    if (digest instanceof Error) {
+      return digest
+    }
+
     return new RecordRetirementVerificationReceiptEntity({ ...value, digest: digest.toString() })
   }
 }

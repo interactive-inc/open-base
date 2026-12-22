@@ -61,7 +61,9 @@ test("既存の終了済み上長関係が組織の期間外なら移行を止�
     .batch(splitSqlStatements(migration).map((sql) => f.database.prepare(sql)))
     .catch((cause: unknown) => cause)
   expect(applied).toBeInstanceOf(Error)
-  if (!(applied instanceof Error)) throw new Error("Invalid reporting history was migrated")
+  if (!(applied instanceof Error)) {
+    throw new Error("Invalid reporting history was migrated")
+  }
   expect(applied.message).toContain("company_reporting_reference_period_not_covered")
   expect(await f.saved()).toEqual(before)
   expect(
@@ -127,16 +129,22 @@ test("Applicationを迂回したDB保存でも、会社版・上長参照・履�
     expectedRevision: 2,
     resources: [{ ...f.unit, revision: 2, effectiveTo: CalendarDateValue.restore("2030-06-01") }],
   })
-  if (change instanceof Error) throw change
+  if (change instanceof Error) {
+    throw change
+  }
   const prepared = await new CompanyResourceJournalAdapter(createContext(f.database)).prepare(
     change,
   )
-  if (prepared instanceof Error) throw prepared
+  if (prepared instanceof Error) {
+    throw prepared
+  }
   const attempted = await f.database
     .batch([...prepared.statements, prepared.commit])
     .catch((cause: unknown) => cause)
   expect(attempted).toBeInstanceOf(Error)
-  if (!(attempted instanceof Error)) throw new Error("Invalid reporting reference was committed")
+  if (!(attempted instanceof Error)) {
+    throw new Error("Invalid reporting reference was committed")
+  }
   expect(attempted.message).toContain("company_reporting_reference_period_not_covered")
   expect(await f.saved()).toEqual(before)
 })

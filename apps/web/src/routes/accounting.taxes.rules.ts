@@ -16,12 +16,13 @@ export const GET = factory.createHandlers(
   async (c) => {
     await c.var.requireEmployedActor("tax:read")
     const { on, period_starts_on } = c.req.valid("query")
-    if (on === undefined)
+    if (on === undefined) {
       return c.json({
         rates: TaxRateRules.TAX_RATE_VERSIONS,
         deductions: TaxDeductionRules.TAX_DEDUCTION_VERSIONS,
         caps: TaxDeductionRules.TAX_UNREGISTERED_CAP_VERSIONS,
       })
+    }
     const taxCalculator = new TaxCalculator()
     const rules = taxCalculator.rules(on, period_starts_on)
     return c.json({ on, ...rules })

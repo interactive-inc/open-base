@@ -65,62 +65,92 @@ export class CompanyResponsibilityJournalAdapter {
       WHERE source.employee_id = ${props.employeeId} AND period.revision = (SELECT max(latest.revision) FROM ${organizationResponsibilityPeriodVersions} latest WHERE latest.period_id = period.period_id)
       ORDER BY period.period_id`,
     ).all()
-    if (!selected.success) return new Error("responsibility bindings unavailable")
+
+    if (!selected.success) {
+      return new Error("responsibility bindings unavailable")
+    }
+
     const parsed = z.array(rowSchema).safeParse(selected.results)
-    if (!parsed.success) return parsed.error
+
+    if (!parsed.success) {
+      return parsed.error
+    }
+
     if (
       parsed.data.some(
         (row) => row.revision !== row.period_revision || row.employee_id !== props.employeeId,
       )
-    )
+    ) {
       return new CompanyConflictError(
         "責務の対応する版が更新されています",
         "personnel_action_stale",
       )
+    }
+
     const byPeriod = new Map(parsed.data.map((row) => [row.period_id, row]))
     const resourceIds = new Set(parsed.data.map((row) => row.resource_id))
     const pendingPeriods = new Map<string, string>()
+
     const groups = new Map<
       string,
       { source: CompanyResponsibilitySource; periods: Map<string, OrgResponsibilityPeriod> }
     >()
+
     const resources: ResourceRevisionValue[] = []
     const definitions = new Map<string, ResourceRevisionValue>()
+
     for (const change of props.changes.toSorted((left, right) =>
       left.after.startsOn.localeCompare(right.after.startsOn),
     )) {
       const prior = byPeriod.get(change.after.periodId)
+
       if (
         prior === undefined &&
         !pendingPeriods.has(change.after.periodId) &&
         (change.before !== null || !props.connectNew)
-      )
+      ) {
         continue
+      }
+
       const period = change.after
+
       const resourceId =
         prior?.resource_id ?? pendingPeriods.get(period.periodId) ?? this.c.var.uuid()
+
       pendingPeriods.set(period.periodId, resourceId)
+
       const responsibility =
         prior === undefined
           ? await this.definition(period, "responsibility", definitions)
           : prior.responsibility_id
-      if (responsibility instanceof Error) return responsibility
+
+      if (responsibility instanceof Error) {
+        return responsibility
+      }
+
       const scope =
         prior === undefined
           ? await this.definition(period, "authority-scope", definitions)
           : prior.authority_scope_id
-      if (scope instanceof Error) return scope
+
+      if (scope instanceof Error) {
+        return scope
+      }
+
       if (prior === undefined && !props.newOrganizationUnitIds.has(period.organizationUnitId)) {
         const unit = await toD1Statement(
           this.c.env.DB,
           sql`SELECT organization_id FROM ${companyOrganizationResourceBindings} WHERE organization_unit_id = ${period.organizationUnitId}`,
         ).first<string>("organization_id")
-        if (unit !== COMPANY_DEFAULT_ORGANIZATION_ID)
+
+        if (unit !== COMPANY_DEFAULT_ORGANIZATION_ID) {
           return new CompanyValidationError(
             "責務を割り当てる組織履歴が未接続です",
             "lifecycle_projection_mismatch",
           )
+        }
       }
+
       const source: CompanyResponsibilitySource = {
         employeeId: period.employeeId,
         employmentId: period.employmentId,
@@ -129,6 +159,7 @@ export class CompanyResponsibilityJournalAdapter {
         responsibilityId: responsibility,
         authorityScopeId: scope,
       }
+
       const group = groups.get(resourceId) ?? {
         source,
         periods: new Map(
@@ -137,44 +168,65 @@ export class CompanyResponsibilityJournalAdapter {
             .map((row) => [row.period_id, this.period(row)]),
         ),
       }
+
       group.periods.set(period.periodId, period)
       groups.set(resourceId, group)
       resourceIds.add(resourceId)
     }
+
     resources.push(...definitions.values())
+
     const bindings: D1PreparedStatement[] = []
+
     for (const entry of groups) {
       const history = await new CompanyResponsibilityResourceHistoryAdapter(this.c).read({
         organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
         id: entry[0],
       })
-      if (history instanceof Error) return history
+
+      if (history instanceof Error) {
+        return history
+      }
+
       const prior = parsed.data.find((row) => row.resource_id === entry[0])
-      if ((prior?.resource_revision ?? 0) !== history.length)
+
+      if ((prior?.resource_revision ?? 0) !== history.length) {
         return new CompanyConflictError("公開責務の版が更新されています", "personnel_action_stale")
+      }
+
       if (props.correctsActionId !== null) {
         const prefix = `lifecycle:${props.correctsActionId}:`
+
         const lastRevision = await toD1Statement(
           this.c.env.DB,
           sql`SELECT max(revision) AS revision FROM company_resource_revisions
           WHERE organization_id = ${COMPANY_DEFAULT_ORGANIZATION_ID} AND resource_type = 'responsibility-assignment' AND resource_id = ${entry[0]}
             AND substr(command_id, 1, length(${prefix})) = ${prefix}`,
         ).first<number | null>("revision")
-        if (lastRevision !== null && history.some((resource) => resource.revision > lastRevision))
+
+        if (lastRevision !== null && history.some((resource) => resource.revision > lastRevision)) {
           return new CompanyConflictError(
             "訂正対象の責務は後続の変更を受けています",
             "personnel_action_stale",
           )
+        }
       }
+
       const changed = CompanyResponsibilityJournalChangeValue.create({
         resourceId: entry[0],
         source: entry[1].source,
         history,
         periods: [...entry[1].periods.values()],
       })
-      if (changed instanceof Error) return changed
+
+      if (changed instanceof Error) {
+        return changed
+      }
+
       resources.push(...changed.resources)
+
       const revision = changed.resources.at(-1)?.revision ?? history.length
+
       bindings.push(
         toD1Statement(
           this.c.env.DB,
@@ -184,6 +236,7 @@ export class CompanyResponsibilityJournalAdapter {
         ON CONFLICT (resource_id) DO UPDATE SET resource_revision = excluded.resource_revision, recorded_at = excluded.recorded_at`,
         ),
       )
+
       for (const period of entry[1].periods.values()) {
         const source = [...history, ...changed.resources]
           .filter((resource) => resource.effectiveFrom <= period.startsOn)
@@ -192,7 +245,11 @@ export class CompanyResponsibilityJournalAdapter {
               right.effectiveFrom.localeCompare(left.effectiveFrom) ||
               right.revision - left.revision,
           )[0]
-        if (source === undefined) return new Error("responsibility source history missing")
+
+        if (source === undefined) {
+          return new Error("responsibility source history missing")
+        }
+
         bindings.push(
           toD1Statement(
             this.c.env.DB,
@@ -202,6 +259,7 @@ export class CompanyResponsibilityJournalAdapter {
         )
       }
     }
+
     return { resources, bindings, resourceIds }
   }
 
@@ -212,7 +270,11 @@ export class CompanyResponsibilityJournalAdapter {
   ): Promise<string | Error> {
     const key = `${type}:${type === "responsibility" ? period.responsibilityType : period.organizationUnitId}`
     const cached = pending.get(key)
-    if (cached !== undefined) return cached.id
+
+    if (cached !== undefined) {
+      return cached.id
+    }
+
     const row = await toD1Statement(
       this.c.env.DB,
       sql`SELECT resource_id, revision, state, effective_from, effective_to, attributes_json FROM company_resource_heads
@@ -226,18 +288,22 @@ export class CompanyResponsibilityJournalAdapter {
       effective_from: string
       effective_to: string | null
     }>()
+
     if (row !== null) {
       if (
         row.state !== "active" ||
         row.effective_from > period.startsOn ||
         (row.effective_to !== null && (period.endsOn === null || period.endsOn > row.effective_to))
-      )
+      ) {
         return new CompanyValidationError(
           "責務定義の有効期間を確認してください",
           "lifecycle_projection_mismatch",
         )
+      }
+
       return row.resource_id
     }
+
     const resource = ResourceRevisionValue.create({
       organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
       type,
@@ -251,8 +317,13 @@ export class CompanyResponsibilityJournalAdapter {
           ? { code: period.responsibilityType, officialName: period.responsibilityType }
           : { scopeType: "organization-unit", scopeId: period.organizationUnitId },
     })
-    if (resource instanceof Error) return resource
+
+    if (resource instanceof Error) {
+      return resource
+    }
+
     pending.set(key, resource)
+
     return resource.id
   }
 

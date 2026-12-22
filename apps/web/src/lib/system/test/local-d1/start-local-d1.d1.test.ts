@@ -10,7 +10,9 @@ test("共有のworkerdが止められた後のファイルは、新しいworkerd
   const before = await first.database("before-kill")
   expect(await before.prepare("SELECT 1 AS one").first<number>("one")).toBe(1)
   const pid = runningWorkerdPids().at(-1)
-  if (pid === undefined) throw new Error("workerd is not running")
+  if (pid === undefined) {
+    throw new Error("workerd is not running")
+  }
 
   // 実行中のworkerdの停止を再現する。
   process.kill(pid, "SIGKILL")

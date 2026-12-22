@@ -74,7 +74,9 @@ if (import.meta.main) {
   const violations = await collectSqlBindCastViolations()
 
   if (violations.length > 0) {
-    for (const violation of violations) console.error(`${violation.file}: ${violation.reason}`)
+    for (const violation of violations) {
+      console.error(`${violation.file}: ${violation.reason}`)
+    }
     process.exit(1)
   }
 

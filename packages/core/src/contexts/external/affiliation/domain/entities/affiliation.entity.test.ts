@@ -14,7 +14,9 @@ import {
 test("所属は版を一つずつ足し、人物、組織、部署を変えず、取り消した所属に版を足さない", () => {
   const affiliation = affiliationOf()
   const first = AffiliationEntity.change(null, affiliation)
-  if (first instanceof ApplicationError) throw new Error(first.code)
+  if (first instanceof ApplicationError) {
+    throw new Error(first.code)
+  }
   const affiliationRevisionConflict = AffiliationEntity.change(
     toAffiliationRecord(first),
     affiliation,
@@ -62,7 +64,9 @@ test("決裁の役割は所属と役割を変えず、確かめた日を未来�
     code: "affiliation_role_checked_in_future",
   })
   const first = AffiliationRoleEntity.change(null, role, today)
-  if (first instanceof ApplicationError) throw new Error(first.code)
+  if (first instanceof ApplicationError) {
+    throw new Error(first.code)
+  }
   const next = { ...role, expected_revision: 1 }
   const affiliationRoleSubjectFixed = AffiliationRoleEntity.change(
     role,
@@ -94,7 +98,9 @@ test("決裁の役割は所属と役割を変えず、確かめた日を未来�
 test("所属のメモは所属を変えず、取り下げたメモに版を足さない", () => {
   const note = noteOf(nextId())
   const first = AffiliationNoteEntity.change(null, note)
-  if (first instanceof ApplicationError) throw new Error(first.code)
+  if (first instanceof ApplicationError) {
+    throw new Error(first.code)
+  }
   const affiliationNoteSubjectFixed = AffiliationNoteEntity.change(note, {
     ...note,
     expected_revision: 1,

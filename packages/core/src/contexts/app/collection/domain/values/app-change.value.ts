@@ -61,6 +61,7 @@ export class AppChangeValue {
     this.commandId = props.commandId
     this.reason = props.reason
     this.effectiveAt = props.effectiveAt
+
     if (props.action === "draft") {
       this.operation = Object.freeze({
         action: props.action,
@@ -80,22 +81,25 @@ export class AppChangeValue {
         collectionId: props.collectionId,
         recordId: props.recordId,
       }
-      if (props.action === "create")
+
+      if (props.action === "create") {
         this.operation = Object.freeze({ ...target, action: props.action, values: props.values })
-      else if (props.action === "correct")
+      } else if (props.action === "correct") {
         this.operation = Object.freeze({
           ...target,
           action: props.action,
           revision: props.revision,
           values: props.values,
         })
-      else
+      } else {
         this.operation = Object.freeze({
           ...target,
           action: props.action,
           revision: props.revision,
         })
+      }
     }
+
     Object.freeze(this)
   }
 }

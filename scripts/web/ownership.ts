@@ -213,16 +213,22 @@ const routes: Readonly<Record<string, readonly string[]>> = {
 }
 const byPrefix = new Map<string, string>()
 for (const [owner, names] of Object.entries(routes)) {
-  if (!owners.includes(owner)) throw new Error("Unknown owner " + owner)
+  if (!owners.includes(owner)) {
+    throw new Error("Unknown owner " + owner)
+  }
   for (const name of names) {
     const prefix = owner.split("/")[0] + "." + name
-    if (byPrefix.has(prefix)) throw new Error("Duplicate route owner " + prefix)
+    if (byPrefix.has(prefix)) {
+      throw new Error("Duplicate route owner " + prefix)
+    }
     byPrefix.set(prefix, owner)
   }
 }
 
 export function routeOwner(file: string) {
   const name = file.replace(/(?:\.d1)?(?:\.test)?\.tsx?$/, "")
-  if (name === "company" || name === "system") return name
+  if (name === "company" || name === "system") {
+    return name
+  }
   return byPrefix.get(name.split(".").slice(0, 2).join(".")) ?? null
 }

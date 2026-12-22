@@ -45,7 +45,11 @@ export class CreateSystemConnector {
 
   async execute(props: Props): Promise<SystemConnectorWriteResult | Error> {
     const connector = SystemConnectorEntity.create(props)
-    if (connector instanceof Error) return connector
+
+    if (connector instanceof Error) {
+      return connector
+    }
+
     return this.deps.write(connector)
   }
 }

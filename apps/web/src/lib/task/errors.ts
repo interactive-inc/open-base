@@ -12,6 +12,7 @@ export class SystemWorkItemHttpError extends SystemHTTPException {
       approved: 409,
       referenced: 409,
     } as const
+
     super({
       status: statuses[error.kind],
       code: error.message,

@@ -20,12 +20,18 @@ import { z } from "zod"
 export const GET = companyFactory.createHandlers(
   zValidator("param", z.object({ code: z.string().trim().min(1).max(64) })),
   zValidator("query", z.object({ as_of: z.string().date().optional() }), (validation) => {
-    if (!validation.success) throw new CompanyQueryInvalidError(validation.error)
+    if (!validation.success) {
+      throw new CompanyQueryInvalidError(validation.error)
+    }
   }),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
-    if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+    if (actor === undefined) {
+      throw new CompanyAuthenticationRequiredError()
+    }
+    if (context.env.DB === undefined) {
+      throw new CompanyDatabaseUnavailableError()
+    }
     const companyContext = {
       env: {
         DB: context.env.DB,
@@ -40,9 +46,13 @@ export const GET = companyFactory.createHandlers(
       code: context.req.valid("param").code,
       asOf: asOf === undefined ? undefined : CalendarDateValue.restore(asOf),
     })
-    if (employee instanceof Error) throw new CompanyReadUnavailableError(employee)
+    if (employee instanceof Error) {
+      throw new CompanyReadUnavailableError(employee)
+    }
     if (employee === null) {
-      if (!actor.hasPermission("employee:read")) throw new CompanyReadForbiddenError()
+      if (!actor.hasPermission("employee:read")) {
+        throw new CompanyReadForbiddenError()
+      }
       throw new CompanyEmployeeNotFoundError()
     }
     if (actor.employeeId !== employee.id && !actor.hasPermission("employee:read")) {
@@ -53,7 +63,9 @@ export const GET = companyFactory.createHandlers(
       employeeId: employee.id,
       asOf: context.req.valid("query").as_of,
     })
-    if (state instanceof CompanyOperationError) throw toHttpException(state)
+    if (state instanceof CompanyOperationError) {
+      throw toHttpException(state)
+    }
     return context.json(
       {
         employee_code: state.employeeCode,

@@ -15,6 +15,7 @@ type Props = Readonly<{
 export class EmployeeHoldsEmailSql {
   execute(props: Props): SQL {
     const wanted = sql`(SELECT value FROM json_each(${JSON.stringify(props.emails)}))`
+
     return sql`EXISTS (${new CompanyEmploymentStateSql().execute({ businessDate: props.businessDate })}
     SELECT 1 FROM current_employment_states AS state
     JOIN ${employees} ON ${employees.id} = state.employee_id

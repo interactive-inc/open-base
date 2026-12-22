@@ -13,7 +13,9 @@ describe("会社プロフィールの正本と表示の接続", () => {
     const f = await createOrganizationProfileFixture()
     expect(Number((await f.write(await f.input())).status)).toBe(200)
     const first = (await f.publicRead()).resources[0]
-    if (first === undefined) throw new Error("profile missing")
+    if (first === undefined) {
+      throw new Error("profile missing")
+    }
     const correction = {
       reason: "Correct original company profile",
       evidenceReferences: [
@@ -102,7 +104,9 @@ describe("会社プロフィールの正本と表示の接続", () => {
     expect(await atRevision(0)).toBeNull()
     expect(Number((await f.write(await f.input())).status)).toBe(200)
     const first = (await f.publicRead()).resources[0]
-    if (first === undefined) throw new Error("profile missing")
+    if (first === undefined) {
+      throw new Error("profile missing")
+    }
     expect(await atRevision(1)).toMatchObject({
       name: f.defaults.name,
       version: { organizationRevision: 1, resourceRevision: 1 },
@@ -143,7 +147,9 @@ describe("会社プロフィールの正本と表示の接続", () => {
     expect(Number((await f.write({ ...input, name: "Renamed Company" })).status)).toBe(200)
     const publicProfile = await f.publicRead()
     const resource = publicProfile.resources[0]
-    if (resource === undefined) throw new Error("public profile missing")
+    if (resource === undefined) {
+      throw new Error("public profile missing")
+    }
     expect(resource.attributes).toMatchObject({
       displayName: "Renamed Company",
       representativeName: f.defaults.representativeName,
@@ -213,7 +219,9 @@ describe("会社プロフィールの正本と表示の接続", () => {
     expect(await f.read()).toMatchObject({ name: "Public Company", representativeName: null })
     const current = await f.publicRead()
     const profile = current.resources[0]
-    if (profile === undefined) throw new Error("profile missing")
+    if (profile === undefined) {
+      throw new Error("profile missing")
+    }
     expect(
       Number(
         (
@@ -237,7 +245,9 @@ describe("会社プロフィールの正本と表示の接続", () => {
     expect(Number((await f.write(await f.input())).status)).toBe(200)
     const initial = await f.publicRead()
     const first = initial.resources[0]
-    if (first === undefined) throw new Error("profile missing")
+    if (first === undefined) {
+      throw new Error("profile missing")
+    }
     expect(
       Number(
         (
@@ -417,7 +427,9 @@ describe("会社プロフィールの正本と表示の接続", () => {
     const f = await createOrganizationProfileFixture()
     expect(Number((await f.write(await f.input())).status)).toBe(200)
     const first = (await f.publicRead()).resources[0]
-    if (first === undefined) throw new Error("profile missing")
+    if (first === undefined) {
+      throw new Error("profile missing")
+    }
     expect(
       Number(
         (
@@ -450,7 +462,9 @@ describe("会社プロフィールの正本と表示の接続", () => {
     const f = await createOrganizationProfileFixture()
     expect(Number((await f.write(await f.input())).status)).toBe(200)
     const first = (await f.publicRead()).resources[0]
-    if (first === undefined) throw new Error("profile missing")
+    if (first === undefined) {
+      throw new Error("profile missing")
+    }
     expect(
       Number((await f.publicWrite({ ...first, revision: 2 }, 1, "profile:public-key")).status),
     ).toBe(201)
@@ -478,7 +492,9 @@ describe("会社プロフィールの正本と表示の接続", () => {
     expect(Number((await f.write(await f.input())).status)).toBe(200)
     const input = await f.input()
     const first = (await f.publicRead()).resources[0]
-    if (first === undefined) throw new Error("profile missing")
+    if (first === undefined) {
+      throw new Error("profile missing")
+    }
     const batch = f.database.batch.bind(f.database)
     const interception = vi
       .spyOn(f.database, "batch")

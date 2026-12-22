@@ -25,9 +25,14 @@ export class SurveyRepository {
       },
       query,
     )
+
     return rows.map((row) => {
-      if (row.employee_id === this.c.var.revisions.employeeId) return row
+      if (row.employee_id === this.c.var.revisions.employeeId) {
+        return row
+      }
+
       const command = omitKeys(row.command, ["participants"])
+
       return { ...row, command }
     })
   }
@@ -41,7 +46,10 @@ export class SurveyRepository {
     )
   }
   save(entity: SurveyEntity, key: string, references: readonly D1PreparedStatement[]) {
-    if (entity.employeeId !== this.c.var.revisions.employeeId) throw new Error("invalid_employee")
+    if (entity.employeeId !== this.c.var.revisions.employeeId) {
+      throw new Error("invalid_employee")
+    }
+
     const command = {
       id: entity.id,
       expected_revision: entity.baseRevision,
@@ -59,6 +67,7 @@ export class SurveyRepository {
       name: entity.name,
       status: entity.status,
     }
+
     return this.c.var.revisions.save(storage, {
       command,
       key,
@@ -71,6 +80,7 @@ export class SurveyRepository {
    */
   delete(command: RevisionToDelete) {
     const responses = surveyResponseCatalogRevisions
+
     return this.c.var.revisions.delete(storage, {
       id: command.id,
       expected_revision: command.expected_revision,

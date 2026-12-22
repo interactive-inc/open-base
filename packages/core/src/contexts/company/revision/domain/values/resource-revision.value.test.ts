@@ -22,7 +22,9 @@ describe("ResourceRevisionValue", () => {
   test("opaque IDと半開期間を持つイミュータブルEntityを生成する", () => {
     const resource = ResourceRevisionValue.create(employee)
     expect(resource).toBeInstanceOf(ResourceRevisionValue)
-    if (!(resource instanceof ResourceRevisionValue)) return
+    if (!(resource instanceof ResourceRevisionValue)) {
+      return
+    }
 
     expect(resource.contains(CalendarDateValue.restore("2026-06-01"))).toBe(true)
     expect(resource.readText("personId")).toBe("person:1")
@@ -56,7 +58,9 @@ describe("ResourceRevisionValue", () => {
       },
     })
     expect(resource).toBeInstanceOf(ResourceRevisionValue)
-    if (!(resource instanceof ResourceRevisionValue)) return
+    if (!(resource instanceof ResourceRevisionValue)) {
+      return
+    }
 
     expect(projectOrganizationUnit(resource)).toEqual(
       expect.objectContaining({

@@ -25,7 +25,9 @@ const observedSchema = z.object({
 async function fixture() {
   const base = await createEmployeeAdoptionFixture()
   const adoption = await base.post(await base.input(), "observed-edit-employee-adoption")
-  if (adoption.status !== 200) throw new Error(`employee adoption failed: ${adoption.status}`)
+  if (adoption.status !== 200) {
+    throw new Error(`employee adoption failed: ${adoption.status}`)
+  }
   const company: Context = {
     env: base.environment,
     var: {
@@ -147,10 +149,11 @@ describe("organization edits preserve the version the caller observed", () => {
       const observed = await f.observe()
       const expectedStatus = method === "PUT" ? 200 : 204
       expect((await f.mutate(method, observed, "completed")).status).toBe(expectedStatus)
-      if (method === "PUT")
+      if (method === "PUT") {
         expect(
           (await f.mutate("PUT", await f.observe(), "later", "Later confirmed name")).status,
         ).toBe(200)
+      }
       const before = await f.state()
       f.clock.now = new Date("2026-09-09T00:00:00Z")
       expect((await f.mutate(method, observed, "completed")).status).toBe(expectedStatus)

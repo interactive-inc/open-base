@@ -8,14 +8,18 @@ export function omitKeys<T extends object, K extends keyof T>(
   keys: readonly K[],
 ): Omit<T, K> {
   const copy = { ...value }
-  for (const key of keys) Reflect.deleteProperty(copy, key)
+  for (const key of keys) {
+    Reflect.deleteProperty(copy, key)
+  }
   return copy
 }
 
 /** 再送時に JSON オブジェクトのキー順だけが異なる場合も同一とみなす。配列の順序は保持する。 */
 export function sameJson(left: unknown, right: unknown): boolean {
   function ordered(_key: string, value: unknown): unknown {
-    if (value === null || typeof value !== "object" || Array.isArray(value)) return value
+    if (value === null || typeof value !== "object" || Array.isArray(value)) {
+      return value
+    }
     return Object.fromEntries(
       Object.keys(value)
         .sort()
@@ -32,11 +36,15 @@ export function parentMapHasCycle<TNode>(parents: ReadonlyMap<TNode, TNode>): bo
     const path = new Set<TNode>()
     let current: TNode | undefined = start
     while (current !== undefined && !acyclic.has(current)) {
-      if (path.has(current)) return true
+      if (path.has(current)) {
+        return true
+      }
       path.add(current)
       current = parents.get(current)
     }
-    for (const node of path) acyclic.add(node)
+    for (const node of path) {
+      acyclic.add(node)
+    }
   }
   return false
 }

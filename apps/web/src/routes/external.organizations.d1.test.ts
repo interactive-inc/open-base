@@ -90,11 +90,12 @@ test("組織の版、冪等な再送、版の競合、法人番号の検査と�
   const { call, status, read } = await setup()
   const organization = organizationOf({ corporate_number: "9999999999990" })
   const key = crypto.randomUUID()
-  for (let i = 0; i < 2; i++)
+  for (let i = 0; i < 2; i++) {
     expect(await (await call(root, organization, key)).json()).toMatchObject({
       id: organization.id,
       revision: 1,
     })
+  }
   expect(await status(root, { ...organization, name: "Other" }, key)).toBe(409)
   expect(await status(root, organization)).toBe(409)
   const renamed = { ...organization, expected_revision: 1, name: "Example Group" }
@@ -257,11 +258,15 @@ test("読んだ部署の木が保存までに変われば、保存のバッチ�
     }),
   )
   const stale = await repository.readTree(id)
-  if (stale instanceof ApplicationError) throw stale
+  if (stale instanceof ApplicationError) {
+    throw stale
+  }
   expect(await status(departments(id), departmentOf(id, [period("2027-04-01", null)]))).toBe(200)
   await expect(db.batch([repository.requireTreeUnchanged(id, stale.revisions)])).rejects.toThrow()
   const fresh = await repository.readTree(id)
-  if (fresh instanceof ApplicationError) throw fresh
+  if (fresh instanceof ApplicationError) {
+    throw fresh
+  }
   await expect(
     db.batch([repository.requireTreeUnchanged(id, fresh.revisions)]),
   ).resolves.toBeDefined()
@@ -304,7 +309,9 @@ test("メモは本文を監査に入れず、読んだ識別子と版を残し�
   expect(audits.results.map((row) => row.action)).toEqual(
     expect.arrayContaining(["organization_note.record.saved", "organization_note.records.read"]),
   )
-  for (const row of audits.results) expect(row.detail).not.toContain("purchasing manager")
+  for (const row of audits.results) {
+    expect(row.detail).not.toContain("purchasing manager")
+  }
   const disclosure = audits.results.find((row) => row.action === "organization_note.records.read")
   expect(JSON.parse(disclosure!.detail)).toMatchObject({ records: [{ id: note.id, revision: 2 }] })
   await db

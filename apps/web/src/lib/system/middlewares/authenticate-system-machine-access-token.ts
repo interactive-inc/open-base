@@ -6,8 +6,9 @@ import { systemFactory } from "@/lib/system/request-environment/system-factory"
 export const authenticateSystemMachineAccessToken = systemFactory.createMiddleware(
   async (c, next) => {
     await authenticateSystemAccessToken(c, async () => {
-      if (c.var.systemAccessToken?.machineCredentialId === undefined)
+      if (c.var.systemAccessToken?.machineCredentialId === undefined) {
         throw new SystemForbiddenError()
+      }
       await next()
     })
   },

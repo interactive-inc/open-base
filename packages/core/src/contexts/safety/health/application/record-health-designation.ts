@@ -63,15 +63,23 @@ export class RecordHealthDesignation {
     const loaded = await this.deps.designationsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const state = loaded.state
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
-    if ((state?.revision ?? 0) !== props.expected_revision)
+    }
+
+    if ((state?.revision ?? 0) !== props.expected_revision) {
       return new ConflictError("catalog_write_conflict")
-    if (!state && (await this.deps.designationsRepository.hasOpenFor(props.employee_id)))
+    }
+
+    if (!state && (await this.deps.designationsRepository.hasOpenFor(props.employee_id))) {
       return new ConflictError("health_designation_open")
+    }
+
     const change = props.change
+
     const authorization =
       state && change.type === "designated"
         ? await this.deps.authorize(
@@ -80,22 +88,38 @@ export class RecordHealthDesignation {
             state.recordedAt,
           )
         : null
+
     const designation = HealthDesignationEntity.change(state, omitKeys(props, ["key"]), {
       today: this.deps.today,
       actorEmployeeId: this.deps.actorEmployeeId,
       decidedByHuman: this.deps.decidedByHuman,
       approval: authorization?.approval ?? null,
     })
-    if (designation instanceof ApplicationError) return designation
+
+    if (designation instanceof ApplicationError) {
+      return designation
+    }
+
     const references: WriteEffect[] = []
-    if (state)
+
+    if (state) {
       references.push(this.deps.designationsRepository.requireRevision(props.id, state.revision))
-    if (authorization) references.push(authorization.guard)
+    }
+
+    if (authorization) {
+      references.push(authorization.guard)
+    }
+
     if (["proposed", "designated", "acknowledged"].includes(change.type)) {
       const employee = await this.deps.checkEmployee(props.employee_id)
-      if (employee instanceof ApplicationError) return employee
+
+      if (employee instanceof ApplicationError) {
+        return employee
+      }
+
       references.push(...employee)
     }
+
     return this.deps.designationsRepository.save(designation, props.key, references)
   }
 }

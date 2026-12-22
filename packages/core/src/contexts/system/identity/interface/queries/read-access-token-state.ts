@@ -61,6 +61,7 @@ export class ReadAccessTokenState {
     try {
       const database = this.c.var.database
       const systemConnectors = new ConnectorStatuses(this.c).execute()
+
       const rows = await database
         .select({
           account: systemAccounts,
@@ -89,34 +90,58 @@ export class ReadAccessTokenState {
         .leftJoin(systemConnectors, eq(systemConnectors.id, systemPrincipals.connectorId))
         .where(eq(systemAccounts.id, input.accountId))
         .limit(1)
+
       const row = rows.at(0)
-      if (row === undefined) return { kind: "rejected", reason: "account_not_found" }
+
+      if (row === undefined) {
+        return { kind: "rejected", reason: "account_not_found" }
+      }
+
       const account = AccountEntity.create(row.account)
-      if (account instanceof Error) return account
+
+      if (account instanceof Error) {
+        return account
+      }
+
       const rejection = accountSessionService.rejection({
         accountStatus: account.status,
         accountTokenVersion: account.tokenVersion,
         sessionTokenVersion: input.tokenVersion,
       })
-      if (rejection !== null) return { kind: "rejected", reason: rejection }
+
+      if (rejection !== null) {
+        return { kind: "rejected", reason: rejection }
+      }
+
       if (input.sessionFamilyId !== null && Number(row.sessionActive) !== 1) {
         return { kind: "rejected", reason: "session_revoked" }
       }
 
       const principal = row.principal === null ? null : SystemPrincipalEntity.create(row.principal)
-      if (principal instanceof Error) return principal
+
+      if (principal instanceof Error) {
+        return principal
+      }
+
       if (input.machineCredentialId === undefined) {
         // Principal導入前の人のAccountは既存sessionを継続できる。明示された機械主体は除く。
         if (principal === null || principal.kind === "human") {
           return { kind: "accepted", account, machine: null }
         }
+
         return { kind: "rejected", reason: "invalid_machine_credential" }
       }
+
       if (principal === null || principal.kind === "human" || row.credential === null) {
         return { kind: "rejected", reason: "invalid_machine_credential" }
       }
+
       const credential = SystemMachineCredentialEntity.create(row.credential)
-      if (credential instanceof Error) return credential
+
+      if (credential instanceof Error) {
+        return credential
+      }
+
       if (
         !credential.isUsableAt(input.at) ||
         !credential.isUsableAt(new Date(input.issuedAtMs)) ||

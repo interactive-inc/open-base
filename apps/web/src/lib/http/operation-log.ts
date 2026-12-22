@@ -14,7 +14,9 @@ export function logOperation(input: {
   started: number
 }) {
   const operation = appOperation(input.path)
-  if (!operation && !input.all) return
+  if (!operation && !input.all) {
+    return
+  }
   const { status, requestId, ray } = input
   const channel = requestChannel.getStore() ?? "api"
   const outcome =

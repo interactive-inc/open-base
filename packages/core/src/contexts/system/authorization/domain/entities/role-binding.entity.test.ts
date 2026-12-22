@@ -20,7 +20,9 @@ function bindingProps(overrides: Readonly<Record<string, unknown>> = {}) {
 function requireBinding(input: unknown): RoleBindingEntity {
   const binding = RoleBindingEntity.create(input)
   expect(binding).toBeInstanceOf(RoleBindingEntity)
-  if (binding instanceof Error) throw binding
+  if (binding instanceof Error) {
+    throw binding
+  }
   return binding
 }
 
@@ -42,7 +44,9 @@ describe("RoleBindingEntity", () => {
     const binding = requireBinding(bindingProps())
     const revoked = binding.revoke(REVOKED_AT)
     expect(revoked).toBeInstanceOf(RoleBindingEntity)
-    if (revoked instanceof Error) throw revoked
+    if (revoked instanceof Error) {
+      throw revoked
+    }
 
     expect(binding.isActiveAt(CREATED_AT)).toBe(true)
     expect(revoked.isActiveAt(new Date(REVOKED_AT.getTime() - 1))).toBe(true)

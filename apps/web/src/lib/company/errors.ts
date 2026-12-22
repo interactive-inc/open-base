@@ -36,6 +36,7 @@ export class CompanyHTTPException extends HTTPException {
       message: props.detail,
       ...(props.cause === undefined ? {} : { cause: props.cause }),
     })
+
     this.name = new.target.name
     this.status = props.status
   }

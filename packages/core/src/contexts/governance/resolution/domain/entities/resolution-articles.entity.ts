@@ -51,10 +51,15 @@ export class ResolutionArticlesEntity {
     input: ResolutionArticlesCommand,
   ): ResolutionArticlesEntity | ApplicationError {
     const command = new ResolutionArticlesValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== command.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== command.expected_revision) {
       return new ConflictError("resolution_articles_revision_conflict")
-    if (previous && command.effective_on < previous.effective_on)
+    }
+
+    if (previous && command.effective_on < previous.effective_on) {
       return new ConflictError("resolution_articles_effective_backward")
+    }
+
     return new ResolutionArticlesEntity({
       baseRevision: command.expected_revision,
       boardWrittenResolution: command.board_written_resolution,

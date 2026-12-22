@@ -68,6 +68,7 @@ export class RevokeSystemScopedRoleBindingAdapter {
                ))
            )) AS allowed`,
       ).first<{ allowed: number }>()
+
       return row?.allowed === 1
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("System scoped role authorization failed")
@@ -79,6 +80,7 @@ export class RevokeSystemScopedRoleBindingAdapter {
   ): Promise<"revoked" | "already_revoked" | "forbidden" | "not_found" | "last_manager" | Error> {
     const c = props
     const now = c.now.getTime()
+
     try {
       const statements = [
         toD1Statement(
@@ -150,7 +152,9 @@ export class RevokeSystemScopedRoleBindingAdapter {
         ),
         ...c.auditStatements,
       ]
+
       const results = await this.c.env.DB.batch(statements)
+
       return results.length === statements.length && results.every((result) => result.success)
         ? "revoked"
         : new Error("System scoped role revocation batch did not succeed")
@@ -158,17 +162,20 @@ export class RevokeSystemScopedRoleBindingAdapter {
       if (caught instanceof Error && caught.message.includes("integer overflow")) {
         return "last_manager"
       }
+
       if (caught instanceof Error && caught.message.includes("malformed JSON")) {
         const current = await toD1Statement(
           this.c.env.DB,
           sql`SELECT revoked_at FROM system_role_bindings WHERE id = ${c.binding.id}`,
         ).first<{ revoked_at: number | null }>()
+
         return current === null
           ? "not_found"
           : current.revoked_at !== null
             ? "already_revoked"
             : "forbidden"
       }
+
       return caught instanceof Error ? caught : new Error("System scoped role revocation failed")
     }
   }

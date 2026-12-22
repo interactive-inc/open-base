@@ -45,10 +45,11 @@ test("最初の版は受付で、受け付けた日時を今より後にせず�
         authority_evidence: "family_register" as const,
       },
     },
-  ])
+  ]) {
     expect(
       failureOf(PrivacyRequestEntity.change(request, nextOf(request, change), context)),
     ).toEqual([ConflictError, "privacy_content_fixed"])
+  }
 })
 
 test("対応済みは対応中から、人が本人確認を済ませてから記録する", () => {

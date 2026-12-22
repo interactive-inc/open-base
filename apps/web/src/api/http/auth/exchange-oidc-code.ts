@@ -36,7 +36,9 @@ export async function exchangeOidcCode(
       body,
       signal: AbortSignal.timeout(10_000),
     })
-    if (!response.ok) return new Error("OIDC code exchange failed")
+    if (!response.ok) {
+      return new Error("OIDC code exchange failed")
+    }
     const parsed = z
       .object({ id_token: z.string().min(1).max(16_384) })
       .safeParse(await response.json())

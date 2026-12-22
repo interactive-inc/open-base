@@ -28,7 +28,9 @@ describe("Company Taskの判断時点の資格", () => {
     const link = await database
       .prepare("SELECT account_id, employee_id FROM company_account_employee_resource_bindings")
       .first<{ account_id: string; employee_id: string }>()
-    if (link === null) throw new Error("public Account correspondence missing")
+    if (link === null) {
+      throw new Error("public Account correspondence missing")
+    }
     await execSql(database, "DROP TRIGGER IF EXISTS company_account_employee_links_delete_guard")
     await database
       .prepare("DELETE FROM company_account_employee_links WHERE account_id = ?1")
@@ -38,7 +40,9 @@ describe("Company Taskの判断時点の資格", () => {
       employeeCodes: [],
       accountIds: [zAccountId.parse(link.account_id)],
     })
-    if (guard instanceof Error) throw guard
+    if (guard instanceof Error) {
+      throw guard
+    }
     await database
       .prepare(`UPDATE company_workforce_resource_bindings
         SET lifecycle_revision = lifecycle_revision + 1
@@ -68,16 +72,22 @@ describe("Company Taskの判断時点の資格", () => {
         now: fixture.clock.at.toISOString(),
         timeZone: "Asia/Tokyo",
       })
-      if (asOf instanceof Error) throw asOf
+      if (asOf instanceof Error) {
+        throw asOf
+      }
       const repository = new RevisionFixture({ database })
       const snapshot = await repository.findMany({
         organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
         types: ["employee"],
         effectiveOn: asOf,
       })
-      if (!snapshot.ok) throw new Error("employee snapshot unavailable")
+      if (!snapshot.ok) {
+        throw new Error("employee snapshot unavailable")
+      }
       const employee = snapshot.resources[0]
-      if (employee === undefined) throw new Error("employee missing")
+      if (employee === undefined) {
+        throw new Error("employee missing")
+      }
       const change = CompanyChangeValue.create({
         commandId: crypto.randomUUID(),
         expectedRevision: snapshot.organizationRevision,
@@ -97,7 +107,9 @@ describe("Company Taskの判断時点の資格", () => {
           },
         ],
       })
-      if (change instanceof Error) throw change
+      if (change instanceof Error) {
+        throw change
+      }
       expect((await repository.write(change)).kind).toBe("applied")
     }
     const step: ApplicationWorkflowStep = {
@@ -141,7 +153,9 @@ describe("Company Taskの判断時点の資格", () => {
       employeeCodes: ["REVIEWER"],
       accountIds: [accountId],
     })
-    if (guard instanceof Error) throw guard
+    if (guard instanceof Error) {
+      throw guard
+    }
     expect(await database.batch([guard])).toBeInstanceOf(Array)
     await changeCode("REPLACED")
     expect(await resolver.revalidate(input)).toBeInstanceOf(Error)
@@ -170,7 +184,9 @@ async function startNormalProcedure(step: ApplicationWorkflowStep) {
     approverRoles: [],
     workflow: { version: 1, steps: [step] },
   })
-  if (policy instanceof Error) throw policy
+  if (policy instanceof Error) {
+    throw policy
+  }
   const definition = ProcedureDefinitionEntity.create({
     key: "authority_review",
     revision: 1,
@@ -183,9 +199,13 @@ async function startNormalProcedure(step: ApplicationWorkflowStep) {
     createdByAccountId: c.creator.accountId,
     createdAt: c.at,
   })
-  if (definition instanceof Error) throw definition
+  if (definition instanceof Error) {
+    throw definition
+  }
   const published = await new SystemProcedureRepository(c.context).publish({}, definition, 0)
-  if (published !== true) throw published
+  if (published !== true) {
+    throw published
+  }
   const resolved = await new ResolveCompanyProcedureTask(c.context).resolveCompanyProcedureTask({
     policy,
     payload: {},
@@ -201,9 +221,13 @@ async function startNormalProcedure(step: ApplicationWorkflowStep) {
     activatedAt: c.at,
     afterTaskKey: null,
   })
-  if (resolved instanceof Error || resolved === null) throw resolved ?? new Error("task missing")
+  if (resolved instanceof Error || resolved === null) {
+    throw resolved ?? new Error("task missing")
+  }
   const other = c.people[2]
-  if (other === undefined) throw new Error("second reviewer missing")
+  if (other === undefined) {
+    throw new Error("second reviewer missing")
+  }
   const writer = new SystemD1WorkflowAdapter(createContext(c.database)).withGuards({
     ...c.context,
     startGuards: resolved.guards,
@@ -220,7 +244,9 @@ async function startNormalProcedure(step: ApplicationWorkflowStep) {
     firstTask: resolved.task,
     subject: { context: "company", kind: "review", id: crypto.randomUUID(), version: "1" },
   })
-  if (started instanceof Error) throw started
+  if (started instanceof Error) {
+    throw started
+  }
   const approve = (accountId: typeof other.accountId) =>
     new ApproveSystemTask(createContext(c.database), { writer }).execute({
       caseId: started.workflowCase.id,
@@ -267,8 +293,9 @@ test.each([
     (typeof task.candidates)[number],
     "accountId" | "source" | "eligibleFrom"
   >[] = [{ accountId: c.reviewer.accountId, source: "primary", eligibleFrom: null }]
-  if (scenario.selector === "distinct")
+  if (scenario.selector === "distinct") {
     expected.push({ accountId: other.accountId, source: "escalation", eligibleFrom: task.dueAt })
+  }
   expect(
     task.candidates.map((candidate) => ({
       accountId: candidate.accountId,
@@ -277,7 +304,9 @@ test.each([
     })),
   ).toEqual(expected)
   const approved = await approve(c.reviewer.accountId)
-  if (approved instanceof Error) throw approved
+  if (approved instanceof Error) {
+    throw approved
+  }
   expect(approved.caseStatus).toBe("approved")
 })
 
@@ -306,16 +335,22 @@ test("a candidate consolidated from normal and escalation selectors holds a sing
     other.accountId,
   ])
   const first = await approve(c.reviewer.accountId)
-  if (first instanceof Error) throw first
+  if (first instanceof Error) {
+    throw first
+  }
   expect(first.caseStatus).toBe("pending")
   // 段階が開いたままでも、統合した候補の二票目は保存されない。
   expect(await approve(c.reviewer.accountId)).toBeInstanceOf(Error)
   const votes = await new SystemD1ProposalAdapter(c.context).listAttestations(
     started.workflowCase.id,
   )
-  if (votes instanceof Error) throw votes
+  if (votes instanceof Error) {
+    throw votes
+  }
   expect(votes.map((vote) => vote.representedAccountId)).toEqual([c.reviewer.accountId])
   const second = await approve(other.accountId)
-  if (second instanceof Error) throw second
+  if (second instanceof Error) {
+    throw second
+  }
   expect(second.caseStatus).toBe("approved")
 })

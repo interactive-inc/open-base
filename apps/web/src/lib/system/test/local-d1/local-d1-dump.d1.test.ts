@@ -49,10 +49,11 @@ test("書き出したschemaと行を別のDBへ読み込み、triggerと外部�
     "dump_probe_reservations",
     "system_iam_roles",
     "system_iam_role_permissions",
-  ])
+  ]) {
     expect((await copy.prepare(`SELECT * FROM ${table} ORDER BY 1, 2`).all()).results).toEqual(
       (await source.prepare(`SELECT * FROM ${table} ORDER BY 1, 2`).all()).results,
     )
+  }
   // 読み込んだ後も外部キーと検査は元のschemaのとおりに働く。
   const rejected = await copy
     .prepare(

@@ -15,6 +15,7 @@ export class MaySendMarketingEmailService {
   ) {
     const consent = contact.marketing_email?.consent ?? null
     const refusal = contact.marketing_email?.refusal ?? null
+
     return (
       contact.status === "active" &&
       contact.channel.type === "email" &&

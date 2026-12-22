@@ -77,19 +77,26 @@ export class RecordSourceRetirementEntity {
   ): RecordSourceRetirementEntity | Error {
     const proposal = input.proposal
     const authorization = input.authorization
+
     if (
       authorization.operationKey !== "system.record.retire" ||
       authorization.grantedToAccountId !== proposal.actorAccountId ||
       authorization.proposalDigest !== proposal.digest.toString() ||
       input.at.getTime() < Date.parse(proposal.terminalReceipt.checkedAt)
-    )
+    ) {
       return new Error("record retirement authorization differs")
+    }
+
     const used = consumeExecutionAuthorizationSnapshot(
       authorization,
       proposal.digest.toString(),
       input.at,
     )
-    if (used instanceof Error) return used
+
+    if (used instanceof Error) {
+      return used
+    }
+
     return this.restore({
       id: input.id,
       freezeId: proposal.plan.freezeId,
@@ -110,9 +117,15 @@ export class RecordSourceRetirementEntity {
 
   static restore(input: unknown): RecordSourceRetirementEntity | Error {
     const parsed = snapshotSchema.safeParse(input)
-    if (!parsed.success) return parsed.error
-    if (Date.parse(parsed.data.finalizedAt) < 0)
+
+    if (!parsed.success) {
+      return parsed.error
+    }
+
+    if (Date.parse(parsed.data.finalizedAt) < 0) {
       return new Error("record retirement time is invalid")
+    }
+
     return new RecordSourceRetirementEntity(parsed.data)
   }
 

@@ -41,7 +41,7 @@ export const POST = factory.createHandlers(
           rowsRead,
           rowsWritten,
         )
-        if (c.env.APP_OPERATION_LOGS === "1" || c.env.OPERATION_LOGS === "1")
+        if (c.env.APP_OPERATION_LOGS === "1" || c.env.OPERATION_LOGS === "1") {
           console.log(
             JSON.stringify({
               event: "app_search_query",
@@ -51,6 +51,7 @@ export const POST = factory.createHandlers(
               duration_ms: durationMs,
             }),
           )
+        }
       },
       auditSearch: (disclosure) =>
         access.auditRead(query.appId, "search", {
@@ -61,7 +62,9 @@ export const POST = factory.createHandlers(
           occupancy: query.occupancy,
         }),
     })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

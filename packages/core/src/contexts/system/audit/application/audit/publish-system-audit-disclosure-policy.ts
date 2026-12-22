@@ -38,52 +38,87 @@ export class PublishSystemAuditDisclosurePolicy {
       omitKeys(props, ["now"]),
       props.now,
     )
-    if (command instanceof Error) return command
+
+    if (command instanceof Error) {
+      return command
+    }
+
     const existing = await this.deps.systemAuditDisclosurePolicyRepository.findCommand(
       this.deps.authorization,
       command.commandId,
     )
-    if (existing instanceof Error) return existing
-    if (existing !== null)
+
+    if (existing instanceof Error) {
+      return existing
+    }
+
+    if (existing !== null) {
       return existing.matches(command)
         ? { policy: existing, replayed: true }
         : new SystemAuditDisclosureError("conflict")
+    }
+
     const before = await this.deps.systemAuditDisclosurePolicyRepository.findCurrent(
       this.deps.authorization,
       command.scope,
     )
-    if (before instanceof Error) return before
+
+    if (before instanceof Error) {
+      return before
+    }
+
     if ((before?.revision ?? 0) !== command.expectedRevision) {
       const raced = await this.deps.systemAuditDisclosurePolicyRepository.findCommand(
         this.deps.authorization,
         command.commandId,
       )
-      if (raced instanceof Error) return raced
+
+      if (raced instanceof Error) {
+        return raced
+      }
+
       return raced !== null && raced.matches(command)
         ? { policy: raced, replayed: true }
         : new SystemAuditDisclosureError("conflict")
     }
+
     const expectedRevision = command.expectedRevision
     const policyFields = omitKeys(command, ["expectedRevision"])
+
     const policy = SystemAuditDisclosurePolicyEntity.create({
       ...policyFields,
       revision: expectedRevision + 1,
       recordedAt: props.now.toISOString(),
       auditEventId: this.c.var.uuid(),
     })
-    if (policy instanceof Error) return policy
+
+    if (policy instanceof Error) {
+      return policy
+    }
+
     const result = await this.deps.systemAuditDisclosurePolicyRepository.append(
       this.deps.authorization,
       policy,
       before,
     )
-    if (result === undefined) return { policy, replayed: false }
-    if (result.kind !== "conflict") return result
+
+    if (result === undefined) {
+      return { policy, replayed: false }
+    }
+
+    if (result.kind !== "conflict") {
+      return result
+    }
+
     const raced = await this.deps.systemAuditDisclosurePolicyRepository.findCommand(
       this.deps.authorization,
       command.commandId,
     )
-    if (raced instanceof Error) return raced
+
+    if (raced instanceof Error) {
+      return raced
+    }
+
     return raced !== null && raced.matches(command) ? { policy: raced, replayed: true } : result
   }
 }

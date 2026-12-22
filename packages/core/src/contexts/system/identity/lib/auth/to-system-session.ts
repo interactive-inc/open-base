@@ -20,8 +20,9 @@ const storageRowSchema = z
 export function toSystemSession(storageRow: unknown): SessionEntity | Error {
   const parsed = storageRowSchema.safeParse(storageRow)
 
-  if (!parsed.success)
+  if (!parsed.success) {
     return new Error("stored System SessionEntity is invalid", { cause: parsed.error })
+  }
 
   return SessionEntity.create({
     id: parsed.data.id,

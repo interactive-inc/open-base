@@ -126,7 +126,9 @@ async function setup(
     return application.id
   }
   const register = async () => {
-    for (const item of accounts) expect((await ledger("accounts", item)).status).toBe(200)
+    for (const item of accounts) {
+      expect((await ledger("accounts", item)).status).toBe(200)
+    }
   }
   const close = async (month: string) => {
     const request = {
@@ -209,8 +211,9 @@ test("基準以上の登録は本人以外の承認を受けた下書きの版�
   const { send, listed, approved, db } = await setup()
   const small = asset()
   const key = crypto.randomUUID()
-  for (let i = 0; i < 2; i++)
+  for (let i = 0; i < 2; i++) {
     expect(await (await send(assets, small, { key })).json()).toEqual({ id: small.id, revision: 1 })
+  }
   const reused = await send(assets, { ...small, name: "Other" }, { key })
   expect(reused.status).toBe(409)
   expect(await reused.text()).toContain("idempotency_key_reused")
@@ -301,7 +304,9 @@ test("期間の償却は資産ごとに前の記録の次の月から記録し�
     acquired_on: "2027-06-01",
     service_started_on: "2027-06-01",
   })
-  for (const item of [rack, tool]) expect((await send(assets, item)).status).toBe(200)
+  for (const item of [rack, tool]) {
+    expect((await send(assets, item)).status).toBe(200)
+  }
   const september = run("2027-09")
   const key = crypto.randomUUID()
   const first = await send(runs, september, { key })
@@ -493,8 +498,9 @@ test("償却資産の申告の材料は1月1日に持っていた資産を市町
     acquisition_cost_yen: 150000,
   })
   const building = asset({ name: "Office", property_tax_class: null })
-  for (const item of [rack, press, sold, tool, building])
+  for (const item of [rack, press, sold, tool, building]) {
     expect((await send(assets, item)).status).toBe(200)
+  }
   expect(
     (
       await dispose(sold, {

@@ -27,9 +27,12 @@ export function createCompanyDefinitionCommandHandlers(props: {
     ),
     async (context) => {
       const input = context.req.valid("json")
-      if (input.help) return context.text(props.help)
-      if (input.data === undefined || input["idempotency-key"] === undefined)
+      if (input.help) {
+        return context.text(props.help)
+      }
+      if (input.data === undefined || input["idempotency-key"] === undefined) {
         throw new UsageError("確認済みの --data と --idempotency-key が必要です")
+      }
       const identity = z.string().regex(/^\S{1,255}$/)
       const resource = {
         organizationId: identity,
@@ -78,7 +81,9 @@ export function createCompanyDefinitionCommandHandlers(props: {
         })
         .strict()
         .safeParse(await readJsonObjectFile(input.data))
-      if (!parsed.success) throw new InputError("公開定義JSONの形式が不正です")
+      if (!parsed.success) {
+        throw new InputError("公開定義JSONの形式が不正です")
+      }
       const command = parsed.data
       if (
         command.resources.some(
@@ -88,8 +93,9 @@ export function createCompanyDefinitionCommandHandlers(props: {
             entry.state !== (props.action === "delete" ? "void" : "active") ||
             (props.action === "create" ? entry.revision !== 1 : entry.revision < 2),
         )
-      )
+      ) {
         throw new InputError("資源の種類・会社・版・取消状態がコマンドと一致しません")
+      }
       const client = await createClient()
       const request = {
         header: {

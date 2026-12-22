@@ -26,15 +26,21 @@ export const GET = companyFactory.createHandlers(
       cursor: z.string().max(1024).optional(),
     }),
     (validation) => {
-      if (!validation.success) throw new CompanyQueryInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyQueryInvalidError(validation.error)
+      }
     },
   ),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
+    if (actor === undefined) {
+      throw new CompanyAuthenticationRequiredError()
+    }
     const canReadOthers =
       actor.hasPermission("employee:attributes:read") || actor.hasPermission("employee:write")
-    if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+    if (context.env.DB === undefined) {
+      throw new CompanyDatabaseUnavailableError()
+    }
     const companyContext = {
       env: {
         DB: context.env.DB,
@@ -47,9 +53,13 @@ export const GET = companyFactory.createHandlers(
     const employee = await employeeRepository.find({
       code: context.req.valid("param").code,
     })
-    if (employee instanceof Error) throw new CompanyReadUnavailableError(employee)
+    if (employee instanceof Error) {
+      throw new CompanyReadUnavailableError(employee)
+    }
     if (employee === null) {
-      if (!canReadOthers) throw new CompanyReadForbiddenError()
+      if (!canReadOthers) {
+        throw new CompanyReadForbiddenError()
+      }
       throw new CompanyEmployeeNotFoundError()
     }
     if (actor.employeeId !== employee.id && !canReadOthers) {
@@ -64,7 +74,9 @@ export const GET = companyFactory.createHandlers(
       limit: query.limit,
       cursor: query.cursor ?? null,
     })
-    if (result instanceof CompanyOperationError) throw toHttpException(result)
+    if (result instanceof CompanyOperationError) {
+      throw toHttpException(result)
+    }
     return context.json(
       {
         data: result.data.map((event) => ({

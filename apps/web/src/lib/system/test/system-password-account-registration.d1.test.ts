@@ -106,7 +106,9 @@ test("既存 Account を再利用する登録は、既にある Principal を上
     resourceId: null,
     now: new Date(100),
   })
-  if (registration instanceof Error) throw registration
+  if (registration instanceof Error) {
+    throw registration
+  }
 
   await drizzle(database).batch([registration.principalCreation, registration.identityCreation])
 

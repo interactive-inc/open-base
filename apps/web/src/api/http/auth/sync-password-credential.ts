@@ -13,13 +13,15 @@ export async function syncPasswordCredential(
   const email = props.email
   const adapter = props.adapter
   const identity = await props.accounts.execute({ email })
-  if (identity instanceof Error) throw identity
+  if (identity instanceof Error) {
+    throw identity
+  }
   if (identity === null) {
     const user = await adapter.findOne<{ id: string }>({
       model: "user",
       where: [{ field: "email", value: email }],
     })
-    if (user !== null)
+    if (user !== null) {
       await adapter.deleteMany({
         model: "account",
         where: [
@@ -27,6 +29,7 @@ export async function syncPasswordCredential(
           { field: "providerId", value: "credential" },
         ],
       })
+    }
     return
   }
   await ensureAuthUser(
@@ -73,7 +76,9 @@ export async function syncPasswordCredential(
     })
   } catch (error) {
     const raced = await adapter.findOne<{ id: string }>({ model: "account", where })
-    if (raced === null) throw error
+    if (raced === null) {
+      throw error
+    }
     await adapter.update({
       model: "account",
       where: [{ field: "id", value: raced.id }],

@@ -34,7 +34,9 @@ function isPrivacyRequestFinal(status: PrivacyRequestStatus) {
 
 /** 前の状態から次の状態へ進めるか。終えていなければ同じ状態のまま範囲や期限を変える版も足せる。 */
 function canTransitionPrivacyRequest(from: PrivacyRequestStatus, to: PrivacyRequestStatus) {
-  if (from === to) return !isPrivacyRequestFinal(from)
+  if (from === to) {
+    return !isPrivacyRequestFinal(from)
+  }
   return NEXT[from].includes(to)
 }
 export const privacyTransitionRules = Object.freeze({

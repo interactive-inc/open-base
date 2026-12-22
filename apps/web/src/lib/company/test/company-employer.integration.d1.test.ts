@@ -76,7 +76,9 @@ test("退職後に法人を終了でき、退職の確定履歴から雇用主�
     },
     "employer:retire",
   )
-  if (retired instanceof Error) throw retired
+  if (retired instanceof Error) {
+    throw retired
+  }
   expect(
     Number(
       (
@@ -150,7 +152,9 @@ test("退職訂正の期間が閉鎖済み法人を越える場合は全体を�
     },
     "employer:retire",
   )
-  if (retired instanceof Error) throw retired
+  if (retired instanceof Error) {
+    throw retired
+  }
   expect(
     Number(
       (
@@ -190,7 +194,9 @@ test("退職訂正の期間が閉鎖済み法人を越える場合は全体を�
     ),
   ).toBe(201)
   const applied = await f.personnel(correction, "employer:correct")
-  if (applied instanceof Error) throw applied
+  if (applied instanceof Error) {
+    throw applied
+  }
   expect((await f.readEmployer("2030-07-31"))[0]?.attributes).toMatchObject({
     status: "ACTIVE",
     employerLegalEntityId: f.legalEntity.id,
@@ -204,7 +210,9 @@ test("退職訂正の期間が閉鎖済み法人を越える場合は全体を�
     },
     "employer:rehire",
   )
-  if (rehired instanceof Error) throw rehired
+  if (rehired instanceof Error) {
+    throw rehired
+  }
   const employment = await f.database
     .prepare(
       "SELECT attributes_json FROM company_resource_heads WHERE resource_type = 'employment' AND resource_id <> ? AND json_extract(attributes_json, '$.employeeId') = ?",
@@ -260,7 +268,9 @@ test("休職と復職で雇用主と後続の将来変更を失わない", async
     },
   ]) {
     const applied = await f.personnel(input, `employer:${input.kind}`)
-    if (applied instanceof Error) throw applied
+    if (applied instanceof Error) {
+      throw applied
+    }
   }
   expect((await f.readEmployer("2030-07-01"))[0]?.attributes).toMatchObject({
     status: "ON_LEAVE",
@@ -295,7 +305,9 @@ test("別会社の法人、閲覧だけの権限、古い会社版を雇用主�
       },
     ],
   })
-  if (foreign instanceof Error) throw foreign
+  if (foreign instanceof Error) {
+    throw foreign
+  }
   expect(await new RevisionFixture({ database: f.database }).write(foreign)).toMatchObject({
     kind: "applied",
   })

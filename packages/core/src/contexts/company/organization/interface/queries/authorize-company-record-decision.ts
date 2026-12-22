@@ -18,18 +18,31 @@ export class AuthorizeCompanyRecordDecision {
   }
   async execute(props: Props): ReturnType<RecordProcedureDecisionContext["prepareDecision"]> {
     const at = props.decidedAt
+
     const accountGuard = await new CompanyAuthoritySnapshotGuard(this.c).execute({
       accountIds: [props.actorAccountId],
       employeeCodes: [],
     })
-    if (accountGuard instanceof Error) return new CompanyUnexpectedError("判断資格を取得できません")
+
+    if (accountGuard instanceof Error) {
+      return new CompanyUnexpectedError("判断資格を取得できません")
+    }
+
     const employees = await new OpenCompanyEmployeeDirectory({
       env: this.c.env,
       var: { ...this.c.var, now: () => at },
     }).findForAccountIds([props.actorAccountId])
-    if (employees instanceof Error) return new CompanyUnexpectedError("判断資格を取得できません")
+
+    if (employees instanceof Error) {
+      return new CompanyUnexpectedError("判断資格を取得できません")
+    }
+
     const employee = employees[0]?.employee
-    if (employee === undefined) return new CompanyForbiddenError("判断資格がありません")
+
+    if (employee === undefined) {
+      return new CompanyForbiddenError("判断資格がありません")
+    }
+
     const decision = await new AuthorizeCompanyProcedureDecision(this.c).execute({
       proposal: props.proposal,
       decisionTarget: {
@@ -46,11 +59,21 @@ export class AuthorizeCompanyRecordDecision {
       action: props.action,
       decidedAt: at,
     })
-    if (decision instanceof CompanyConflictError) return decision
-    if (decision instanceof Error) return new CompanyForbiddenError("判断資格がありません")
+
+    if (decision instanceof CompanyConflictError) {
+      return decision
+    }
+
+    if (decision instanceof Error) {
+      return new CompanyForbiddenError("判断資格がありません")
+    }
+
     const action = decision.action
-    if (action !== "approve" && action !== "reject" && action !== "return")
+
+    if (action !== "approve" && action !== "reject" && action !== "return") {
       return new CompanyUnexpectedError("判断操作を確認できません")
+    }
+
     return { ...decision, action, guards: [accountGuard, ...decision.guards] }
   }
 }

@@ -22,9 +22,12 @@ export const POST = factory.createHandlers(
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
-    if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    if (command.incident_id !== c.req.valid("param").incident)
+    if (!key.success) {
+      throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    }
+    if (command.incident_id !== c.req.valid("param").incident) {
       throw new HTTPException(400, { message: "incident_mismatch" })
+    }
     const actor = await c.var.requireEmployedActor("incident:judge", "incident:read")
     incidentCalendar(c, actor.now)
     const context = withRevisionAccess(c, actor)
@@ -40,7 +43,9 @@ export const POST = factory.createHandlers(
       now: actor.now,
       decidedByHuman: c.var.resolveOperationPrincipal() === "human",
     })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

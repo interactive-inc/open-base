@@ -14,7 +14,9 @@ describe("SystemCapabilityActivationValue", () => {
     })
 
     expect(activation).not.toBeInstanceOf(Error)
-    if (activation instanceof Error) return
+    if (activation instanceof Error) {
+      return
+    }
 
     expect(activation.implementedCapabilities).toEqual(SYSTEM_CAPABILITY_NAMES)
     expect(activation.enabledCapabilities).toEqual(SYSTEM_CAPABILITY_NAMES)
@@ -58,7 +60,9 @@ describe("SystemCapabilityActivationValue", () => {
     })
 
     expect(activation).toBeInstanceOf(InvalidSystemCapabilityActivationError)
-    if (!(activation instanceof InvalidSystemCapabilityActivationError)) return
+    if (!(activation instanceof InvalidSystemCapabilityActivationError)) {
+      return
+    }
 
     expect(activation.problems).toContainEqual({
       code: "missing_required_implementation",

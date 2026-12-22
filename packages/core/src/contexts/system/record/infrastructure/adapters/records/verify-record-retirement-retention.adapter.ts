@@ -16,10 +16,16 @@ export class VerifyRecordRetirementRetentionAdapter {
   }
 
   async verify(options: OperationOptions, input: unknown, at: Date) {
-    if (!Number.isSafeInteger(at.getTime()) || at.getTime() < 0)
+    if (!Number.isSafeInteger(at.getTime()) || at.getTime() < 0) {
       return new Error("retirement retention time invalid")
+    }
+
     const coverage = await new VerifyRecordRetirementCoverageAdapter(this.c).verify(options, input)
-    if (coverage instanceof Error) return coverage
+
+    if (coverage instanceof Error) {
+      return coverage
+    }
+
     const guard = new OpenTaskApprovalGuard(this.c).withAuthorization(options).prepare(
       sql`WITH evaluation AS (
       SELECT max(${at.getTime()},CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)) AS at
@@ -45,11 +51,16 @@ export class VerifyRecordRetirementRetentionAdapter {
       )
     ) THEN 1 ELSE json_extract('{}','record_retirement_retention_changed') END`,
     )
+
     const assertions = Object.freeze([...coverage.assertions, guard])
+
     try {
       const checked = await this.c.env.DB.batch([...assertions])
-      if (checked.length !== assertions.length || checked.some((check) => !check.success))
+
+      if (checked.length !== assertions.length || checked.some((check) => !check.success)) {
         return new Error("retirement retention unavailable")
+      }
+
       return Object.freeze({ coverage, assertions })
     } catch (cause) {
       return new Error("retirement retention unavailable", { cause })

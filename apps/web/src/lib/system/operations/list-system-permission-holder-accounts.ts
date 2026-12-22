@@ -15,16 +15,18 @@ export async function listSystemPermissionHolderAccounts(
     resource: Readonly<{ type: string; id: string }> | null
   }>,
 ): Promise<ReadonlyArray<AccountId> | Error> {
-  if (input.permissionKey.length < 3 || input.permissionKey.length > 100)
+  if (input.permissionKey.length < 3 || input.permissionKey.length > 100) {
     return new Error("invalid System permission key")
+  }
   if (
     input.resource !== null &&
     (input.resource.type.length > 100 ||
       !RESOURCE_TYPE_PATTERN.test(input.resource.type) ||
       input.resource.id.length === 0 ||
       input.resource.id.length > 255)
-  )
+  ) {
     return new Error("invalid System resource")
+  }
 
   return new ListSystemPermissionHolderAccounts(createContext(input.database)).list({
     permissionKey: input.permissionKey,

@@ -52,15 +52,25 @@ export class RecordJournalPeriod {
     const replay = loaded.replay
     const latest = loaded.latest
     const recordedAt = loaded.recordedAt
-    if (replay)
+
+    if (replay) {
       return sameJson(JournalPeriodEntity.commandOf(replay.snapshot), omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
-    if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision)
+    }
+
+    if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision) {
       return new ConflictError("journal_period_revision_conflict")
+    }
+
     const range = journalPeriodRules.range(props.period)
-    if (!range) return new ConflictError("invalid_journal_period_transition")
+
+    if (!range) {
+      return new ConflictError("invalid_journal_period_transition")
+    }
+
     const confirming = props.change.type === "closed" || props.change.type === "reopened"
+
     const authorization =
       confirming && "application_number" in props.change && latest && recordedAt
         ? await this.deps.authorize(
@@ -69,16 +79,22 @@ export class RecordJournalPeriod {
             recordedAt,
           )
         : null
+
     const others = await this.deps.journalPeriodRepository.findOverlapping(
       range.starts_on,
       range.ends_on,
     )
+
     const period = JournalPeriodEntity.change(latest, omitKeys(props, ["key"]), {
       accountId: this.deps.accountId,
       approval: authorization?.approval ?? null,
       others,
     })
-    if (period instanceof ApplicationError) return period
+
+    if (period instanceof ApplicationError) {
+      return period
+    }
+
     return this.deps.journalPeriodRepository.save(
       period,
       props.key,

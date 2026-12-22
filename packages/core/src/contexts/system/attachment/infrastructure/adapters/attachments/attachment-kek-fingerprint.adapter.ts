@@ -14,20 +14,37 @@ export class AttachmentKekFingerprintAdapter {
   }
 
   async prepare(options: OperationOptions, versions: ReadonlyArray<number>) {
-    if (versions.some((version) => !Number.isSafeInteger(version) || version <= 0))
+    if (versions.some((version) => !Number.isSafeInteger(version) || version <= 0)) {
       return new Error("invalid storage key version")
-    if (versions.length === 0) return Object.freeze([])
+    }
+
+    if (versions.length === 0) {
+      return Object.freeze([])
+    }
+
     const registry = AttachmentKekRegistry.fromEnv(options.env.ATTACHMENT_KEKS)
-    if (registry instanceof Error) return registry
+
+    if (registry instanceof Error) {
+      return registry
+    }
+
     const fingerprints = []
+
     for (const version of [...new Set(versions)].toSorted((left, right) => left - right)) {
       const resolved = registry.resolve(version)
-      if (resolved instanceof Error) return resolved
+
+      if (resolved instanceof Error) {
+        return resolved
+      }
+
       const prefix = new TextEncoder().encode(`system-record-retirement-kek-v1:${version}:`)
       const material = new Uint8Array(prefix.length + resolved.key.length)
+
       material.set(prefix)
       material.set(resolved.key, prefix.length)
+
       const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", material))
+
       fingerprints.push(
         Object.freeze({
           version,
@@ -35,6 +52,7 @@ export class AttachmentKekFingerprintAdapter {
         }),
       )
     }
+
     return Object.freeze(fingerprints)
   }
 }

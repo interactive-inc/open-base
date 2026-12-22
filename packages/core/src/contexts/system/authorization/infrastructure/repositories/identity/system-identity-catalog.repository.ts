@@ -83,12 +83,19 @@ export class SystemIdentityCatalogRepository {
          WHERE identity.account_id = ${accountId}
          ORDER BY identity.created_at, identity.id`,
       ).all<IdentityRow>()
-      if (!rows.success) return new Error("failed to list System Identities")
+
+      if (!rows.success) {
+        return new Error("failed to list System Identities")
+      }
 
       const identities: Array<SystemIdentityCatalogView> = []
+
       for (const row of rows.results) {
         const identity = this.toView(row)
-        if (identity instanceof Error) return identity
+
+        if (identity instanceof Error) {
+          return identity
+        }
 
         identities.push(identity)
       }
@@ -108,6 +115,7 @@ export class SystemIdentityCatalogRepository {
     try {
       for (let index = 0; index < accountIds.length; index += ACCOUNT_EMAIL_QUERY_CHUNK_SIZE) {
         const chunk = accountIds.slice(index, index + ACCOUNT_EMAIL_QUERY_CHUNK_SIZE)
+
         const rows = await toD1Statement(
           this.c.env.DB,
           sql`SELECT binding.account_id, profile.email
@@ -123,10 +131,15 @@ export class SystemIdentityCatalogRepository {
                      binding.created_at,
                      binding.id`,
         ).all<AccountEmailRow>()
-        if (!rows.success) return new Error("failed to list System Identity emails")
+
+        if (!rows.success) {
+          return new Error("failed to list System Identity emails")
+        }
 
         for (const row of rows.results) {
-          if (!emails.has(row.account_id)) emails.set(row.account_id, row.email)
+          if (!emails.has(row.account_id)) {
+            emails.set(row.account_id, row.email)
+          }
         }
       }
 
@@ -148,7 +161,10 @@ export class SystemIdentityCatalogRepository {
          WHERE identity.id = ${identityId}
          LIMIT 1`,
       ).first<IdentityRow>()
-      if (row === null) return null
+
+      if (row === null) {
+        return null
+      }
 
       return this.toView(row)
     } catch (caught) {
@@ -157,8 +173,13 @@ export class SystemIdentityCatalogRepository {
   }
 
   async create(props: CreateProps): Promise<SystemIdentityMutation | Error> {
-    if (props.binding.provider === "password" && props.passwordHash === null) return "conflict"
-    if (props.binding.provider !== "password" && props.passwordHash !== null) return "conflict"
+    if (props.binding.provider === "password" && props.passwordHash === null) {
+      return "conflict"
+    }
+
+    if (props.binding.provider !== "password" && props.passwordHash !== null) {
+      return "conflict"
+    }
 
     try {
       const statements = [
@@ -212,7 +233,9 @@ export class SystemIdentityCatalogRepository {
         ),
         ...props.auditStatements,
       ]
+
       const executions = await this.c.env.DB.batch(statements)
+
       if (executions.length !== statements.length || executions.some((entry) => !entry.success)) {
         return new Error("System Identity creation batch did not succeed")
       }
@@ -222,6 +245,7 @@ export class SystemIdentityCatalogRepository {
       if (caught instanceof Error && caught.message.includes("integer overflow")) {
         return "forbidden"
       }
+
       if (
         caught instanceof Error &&
         (caught.message.includes("malformed JSON") ||
@@ -235,7 +259,9 @@ export class SystemIdentityCatalogRepository {
   }
 
   async revoke(props: RevokeProps): Promise<SystemIdentityMutation | Error> {
-    if (props.identity.binding.state === "revoked") return "not_found"
+    if (props.identity.binding.state === "revoked") {
+      return "not_found"
+    }
 
     try {
       const statements = [
@@ -272,7 +298,9 @@ export class SystemIdentityCatalogRepository {
         this.prepareLastRootGuard(props.identity.binding.accountId),
         ...props.auditStatements,
       ]
+
       const executions = await this.c.env.DB.batch(statements)
+
       if (executions.length !== statements.length || executions.some((entry) => !entry.success)) {
         return new Error("System Identity revocation batch did not succeed")
       }
@@ -282,11 +310,19 @@ export class SystemIdentityCatalogRepository {
       if (caught instanceof Error && caught.message.includes("integer overflow")) {
         return "forbidden"
       }
+
       if (caught instanceof Error && caught.message.includes("malformed JSON")) {
         const identities = await this.findMany(props.identity.binding.accountId)
-        if (identities instanceof Error) return identities
+
+        if (identities instanceof Error) {
+          return identities
+        }
+
         const activeCount = identities.filter((entry) => entry.binding.state === "active").length
-        if (activeCount <= 1) return "last_active_identity"
+
+        if (activeCount <= 1) {
+          return "last_active_identity"
+        }
 
         return "last_root"
       }
@@ -343,13 +379,19 @@ export class SystemIdentityCatalogRepository {
             ? new Date(row.revoked_at)
             : row.revoked_at,
     })
-    if (binding instanceof Error) return binding
+
+    if (binding instanceof Error) {
+      return binding
+    }
+
     if (row.email !== null && typeof row.email !== "string") {
       return new Error("System Identity email is invalid")
     }
+
     if (row.email_verified !== 0 && row.email_verified !== 1) {
       return new Error("System Identity email verification state is invalid")
     }
+
     if (row.last_used_at !== null && typeof row.last_used_at !== "number") {
       return new Error("System Identity last-use time is invalid")
     }

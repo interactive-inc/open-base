@@ -23,6 +23,7 @@ export class SurveyChangeValue {
 
   constructor(props: Props) {
     const value = SurveyChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.name = value.name
@@ -30,7 +31,11 @@ export class SurveyChangeValue {
     this.questions = value.questions
     this.participants = value.participants
     this.deadline = value.deadline
-    if (value.reason !== undefined) this.reason = value.reason
+
+    if (value.reason !== undefined) {
+      this.reason = value.reason
+    }
+
     Object.freeze(this)
   }
 

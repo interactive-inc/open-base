@@ -44,7 +44,11 @@ export class FindRegisteredEmployeeByOperationAdapter {
         official_name: string
         account_id: string
       }>()
-      if (row === null) return null
+
+      if (row === null) {
+        return null
+      }
+
       return {
         kind: row.kind,
         payloadFingerprint: row.payload_fingerprint,

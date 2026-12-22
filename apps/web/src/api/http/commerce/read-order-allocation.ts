@@ -16,8 +16,9 @@ export function readOrderAllocation(
     if (
       disabled.includes("order") ||
       !["order:read", "opportunity:read", "quotation:read"].every((key) => permissions.has(key))
-    )
+    ) {
       throw new HTTPException(403, { message: "order_reference_forbidden" })
+    }
     const orders = new ReadConfirmedOrder(c)
     return orders.execute({ id: orderId, lineNumber })
   }

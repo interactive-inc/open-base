@@ -27,7 +27,9 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
   }
   const systemConnectorRepository = new SystemConnectorRepository(context)
   const connectors = await systemConnectorRepository.findMany()
-  if (connectors instanceof Error) throw new SystemIntegrationUnavailableError(connectors)
+  if (connectors instanceof Error) {
+    throw new SystemIntegrationUnavailableError(connectors)
+  }
   return context.json({ connectors: connectors.map(systemConnectorResponse) }, 200)
 })
 
@@ -65,7 +67,9 @@ export const POST = systemFactory.createHandlers(
       updatedAt: now,
     } as const
     const connector = SystemConnectorEntity.create(input)
-    if (connector instanceof Error) throw new SystemIntegrationInvalidError(connector)
+    if (connector instanceof Error) {
+      throw new SystemIntegrationInvalidError(connector)
+    }
     const after = StableSystemAuditJsonValue.create(systemConnectorResponse(connector))
     if (after === null || after instanceof Error) {
       throw new SystemIntegrationUnavailableError(after)
@@ -83,7 +87,9 @@ export const POST = systemFactory.createHandlers(
       metadataJson: null,
       occurredAt: now,
     })
-    if (event instanceof Error) throw new SystemIntegrationUnavailableError(event)
+    if (event instanceof Error) {
+      throw new SystemIntegrationUnavailableError(event)
+    }
     const repository = new SystemConnectorRepository(context)
     const auditRepository = new SystemAuditEventRepository(context)
     const auditStatements = auditRepository.prepareAppend(event)
@@ -91,9 +97,15 @@ export const POST = systemFactory.createHandlers(
       write: (connector) => repository.write(connector, auditStatements),
     })
     const result = await createSystemConnector.execute(input)
-    if (result instanceof Error) throw new SystemIntegrationInvalidError(result)
-    if (result.kind === "conflict") throw new SystemIntegrationConflictError()
-    if (result.kind === "unavailable") throw new SystemIntegrationUnavailableError(result.cause)
+    if (result instanceof Error) {
+      throw new SystemIntegrationInvalidError(result)
+    }
+    if (result.kind === "conflict") {
+      throw new SystemIntegrationConflictError()
+    }
+    if (result.kind === "unavailable") {
+      throw new SystemIntegrationUnavailableError(result.cause)
+    }
     return context.json(
       {
         connector: systemConnectorResponse(result.connector),

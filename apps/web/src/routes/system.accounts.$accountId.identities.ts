@@ -214,7 +214,9 @@ export const POST = systemFactory.createHandlers(
         now,
       })
     }
-    if (enrollment instanceof Error) throw new SystemIdentityUnavailableError()
+    if (enrollment instanceof Error) {
+      throw new SystemIdentityUnavailableError()
+    }
     const auditRepository = new SystemAuditEventRepository(context)
     const auditStatements = auditRepository.prepareAppend(auditEvent)
     const systemIdentityCatalogRepository = new SystemIdentityCatalogRepository(context)

@@ -27,7 +27,9 @@ async function fixture() {
   const recipient = await f
     .adapter("45712a13-6a79-4dff-b2b0-d518052d6101")
     .recipient("caf47224-b967-45fd-85b2-8d67e7bdd8c9")
-  if (recipient instanceof Error) throw recipient
+  if (recipient instanceof Error) {
+    throw recipient
+  }
   const entity = await SystemWorkItemEntity.create({
     auditEventId: crypto.randomUUID(),
     command,
@@ -36,7 +38,9 @@ async function fixture() {
     now: f.clock.now,
     recipient,
   })
-  if (entity instanceof Error) throw entity
+  if (entity instanceof Error) {
+    throw entity
+  }
   expect(await owner.repository.append(entity, null)).toBeUndefined()
   async function transition(
     previous: SystemWorkItemEntity,
@@ -53,7 +57,9 @@ async function fixture() {
       kind === "request_handover"
         ? await f.adapter(account).recipient(String(props.toAccountId))
         : undefined
-    if (to instanceof Error) throw to
+    if (to instanceof Error) {
+      throw to
+    }
     const next = await previous.transition({
       auditEventId: crypto.randomUUID(),
       command: {
@@ -70,7 +76,9 @@ async function fixture() {
       recipient: to,
       recovery: current.authorization.isAdmin,
     })
-    if (next instanceof Error) throw next
+    if (next instanceof Error) {
+      throw next
+    }
     return { next, repository: current.repository }
   }
   return { ...f, owner, worker, command, entity, transition }
@@ -100,7 +108,9 @@ test("依頼、受領、成果、人の承認を監査付きで保存し、参�
   )
   expect(await approved.repository.append(approved.next, submitted.next)).toBeUndefined()
   const current = await f.owner.repository.findCurrent(f.command.id)
-  if (current instanceof Error) throw current
+  if (current instanceof Error) {
+    throw current
+  }
   expect(current?.state).toBe("completed")
   expect(
     await (
@@ -113,7 +123,9 @@ test("依頼、受領、成果、人の承認を監査付きで保存し、参�
     ).repository.findCommand(f.command.commandId),
   ).toBeNull()
   const history = await f.owner.repository.history({ id: f.command.id, after: 0, limit: 100 })
-  if (history instanceof Error) throw history
+  if (history instanceof Error) {
+    throw history
+  }
   expect(history.length).toBe(4)
   expect(
     await f.db
@@ -201,7 +213,9 @@ test("受領で責任者と閲覧資格が切り替わり、管理者も人の�
   const current = await (
     await f.authorized("86bb9cb9-9f16-4b64-865d-2e7954cf484d")
   ).repository.findCurrent(f.command.id)
-  if (current instanceof Error) throw current
+  if (current instanceof Error) {
+    throw current
+  }
   expect(String(current?.accountable.accountId)).toBe("86bb9cb9-9f16-4b64-865d-2e7954cf484d")
 })
 
@@ -382,9 +396,13 @@ test("外部Identityで準備した作業認可は保存直前のIdentity失効�
     permission: "system:work:create",
     stepUpToken: null,
   })
-  if (authorization instanceof Error) throw authorization
+  if (authorization instanceof Error) {
+    throw authorization
+  }
   const assertions = authorization.assertions()
-  if (assertions instanceof Error) throw assertions
+  if (assertions instanceof Error) {
+    throw assertions
+  }
   await f.db.batch([...assertions])
   await expect(
     f.db
@@ -423,9 +441,13 @@ test("Sessionから発行したtokenの作業認可は保存直前のfamily失�
     permission: "system:work:create",
     stepUpToken: null,
   })
-  if (authorization instanceof Error) throw authorization
+  if (authorization instanceof Error) {
+    throw authorization
+  }
   const assertions = authorization.assertions()
-  if (assertions instanceof Error) throw assertions
+  if (assertions instanceof Error) {
+    throw assertions
+  }
   await f.db.batch([...assertions])
   await f.db
     .prepare("UPDATE system_sessions SET revoked_at=?1 WHERE family_id='owner-family'")

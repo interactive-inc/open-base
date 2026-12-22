@@ -24,6 +24,7 @@ export class WhistleblowingExclusionValue {
 
   constructor(props: Props) {
     const value = WhistleblowingExclusionValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.report_id = value.report_id

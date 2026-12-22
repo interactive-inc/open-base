@@ -25,7 +25,9 @@ function version(
       organizationUnitId: "0190005f-0000-7000-8000-c9ae95875c9c",
     },
   })
-  if (resource instanceof Error) throw resource
+  if (resource instanceof Error) {
+    throw resource
+  }
   return resource
 }
 
@@ -42,13 +44,17 @@ function change(
       { startsOn: CalendarDateValue.restore("2030-01-01"), endsOn: CalendarDateValue.restore(end) },
     ],
   })
-  if (value instanceof Error) throw value
+  if (value instanceof Error) {
+    throw value
+  }
   return value
 }
 
 function periods(history: ReadonlyArray<ResourceRevisionValue>) {
   const value = CompanyReportingRelationTimelineValue.create(history)
-  if (value instanceof Error) throw value
+  if (value instanceof Error) {
+    throw value
+  }
   return value.readPeriods()
 }
 
@@ -92,7 +98,9 @@ describe("CompanyReportingEmploymentChangeValue", () => {
         { startsOn: CalendarDateValue.restore("2030-09-01"), endsOn: null },
       ],
     })
-    if (value instanceof Error) throw value
+    if (value instanceof Error) {
+      throw value
+    }
     expect(value.resources).toEqual([])
     expect(periods(history)).toHaveLength(1)
   })
@@ -124,7 +132,9 @@ describe("CompanyReportingEmploymentChangeValue", () => {
       revision: 2,
       effectiveTo: CalendarDateValue.restore("2030-07-01"),
     })
-    if (shortened instanceof Error) throw shortened
+    if (shortened instanceof Error) {
+      throw shortened
+    }
     const history = [original, shortened]
     const corrected = change(history, [original], "2030-08-01")
     expect(

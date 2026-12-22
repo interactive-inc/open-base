@@ -50,7 +50,9 @@ export const GET = factory.createHandlers(
         years: query.years,
       },
     })
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     await actor.disclose("fixed_asset", [{ id, revision: result.revision }])
     return c.json(result)
   },

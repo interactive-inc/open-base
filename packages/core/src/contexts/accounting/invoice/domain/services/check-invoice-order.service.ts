@@ -21,12 +21,21 @@ export class CheckInvoiceOrderService {
    * そのまま写す。受注の明細を分けて請求しない。指していない行（送料など）は足せる。
    */
   checkInvoiceOrder(invoice: InvoiceChangeValue, order: InvoiceOrderAgreement | null) {
-    if (invoice.basis?.type !== "order") return null
-    if (!order || order.customer_id !== invoice.counterparty.id || order.currency !== "JPY")
+    if (invoice.basis?.type !== "order") {
+      return null
+    }
+
+    if (!order || order.customer_id !== invoice.counterparty.id || order.currency !== "JPY") {
       return new ConflictError("invoice_order_mismatch")
+    }
+
     const copied = invoice.lines.every((line) => {
-      if (line.order_line === null) return true
+      if (line.order_line === null) {
+        return true
+      }
+
       const agreed = order.lines[line.order_line - 1]
+
       return (
         agreed !== undefined &&
         agreed.offering_name === line.description &&
@@ -35,6 +44,7 @@ export class CheckInvoiceOrderService {
         agreed.discount_minor === line.discount_minor
       )
     })
+
     return copied ? null : new ConflictError("invoice_order_mismatch")
   }
 }

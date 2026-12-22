@@ -13,6 +13,7 @@ export class SystemInvitedAccountRepository {
   constructor(private readonly c: Context) {}
   activeAccountCondition(input: Readonly<{ id: string; updatedAt: Date; tokenVersion: number }>) {
     const accountId = zAccountId.parse(input.id)
+
     return sql`EXISTS (SELECT 1 FROM ${systemAccounts} WHERE ${and(
       eq(systemAccounts.id, accountId),
       eq(systemAccounts.status, "active"),
@@ -33,6 +34,7 @@ export class SystemInvitedAccountRepository {
   ) {
     const accountId = zAccountId.parse(input.accountId)
     const db = this.c.var.database
+
     return {
       accountCreation: input.reuseExistingAccount
         ? null
@@ -80,6 +82,7 @@ export class SystemInvitedAccountRepository {
    */
   private createHumanPrincipal(input: Readonly<{ accountId: string; now: Date }>) {
     const accountId = zAccountId.parse(input.accountId)
+
     return this.c.var.database
       .insert(systemPrincipals)
       .values({

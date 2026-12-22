@@ -15,25 +15,31 @@ export async function resealEnvelope(
   binding: SealedBinding,
 ): Promise<SealedEnvelope | UnavailableError> {
   const from = envelopeKeyId(envelope)
-  if (from === null)
+  if (from === null) {
     return new UnavailableError("暗号化した値の形が不正です", "sealed_json_envelope_invalid")
+  }
   const value = await sealer.open(envelope, binding)
-  if (value instanceof Error)
+  if (value instanceof Error) {
     return value instanceof UnavailableError
       ? value
       : new UnavailableError("暗号化した値を開けません", "sealed_json_open_failed")
+  }
   const next = await sealer.seal(value, binding)
-  if (next instanceof Error) return next
-  if (next.kid <= from)
+  if (next instanceof Error) {
+    return next
+  }
+  if (next.kid <= from) {
     return new UnavailableError(
       "暗号化し直す鍵の識別子が元の鍵より大きくありません",
       "sealed_json_key_not_newer",
     )
+  }
   const reopened = await sealer.open(next, binding)
-  if (reopened instanceof Error || JSON.stringify(reopened) !== JSON.stringify(value))
+  if (reopened instanceof Error || JSON.stringify(reopened) !== JSON.stringify(value)) {
     return new UnavailableError(
       "暗号化し直した値が元の値と一致しません",
       "sealed_json_reseal_mismatch",
     )
+  }
   return next
 }

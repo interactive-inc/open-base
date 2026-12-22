@@ -30,7 +30,9 @@ async function setup(permissions = everything, features = "resolution,shareholde
     writeRevision = company.writeRevision
     return { ...company, write: company.writeRevision }
   })
-  if (writeRevision === undefined) throw new Error("company fixture missing")
+  if (writeRevision === undefined) {
+    throw new Error("company fixture missing")
+  }
   const company = { writeRevision }
   const { call, db, fixture } = api
   type Options = { key?: string; enabled?: string }
@@ -43,8 +45,9 @@ async function setup(permissions = everything, features = "resolution,shareholde
   }
   const ok = async <T = Json>(path: string, body?: unknown, options: Options = {}) => {
     const response = await send(path, body, options)
-    if (response.status !== 200)
+    if (response.status !== 200) {
       throw new Error(`${path} ${response.status} ${await response.text()}`)
+    }
     return (await response.json()) as T
   }
 
@@ -58,7 +61,9 @@ async function setup(permissions = everything, features = "resolution,shareholde
     )
     .bind(employee)
     .first<{ id: string | null }>()
-  if (!employeePerson?.id) throw new Error("employee person missing")
+  if (!employeePerson?.id) {
+    throw new Error("employee person missing")
+  }
   const common = {
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     revision: 1,
@@ -252,8 +257,9 @@ async function setup(permissions = everything, features = "resolution,shareholde
   const heldWithResults = async (extra: Json = {}) => {
     const meeting = meetingOf(extra)
     await ok(meetings, meeting)
-    for (const index of meeting.agenda.keys())
+    for (const index of meeting.agenda.keys()) {
       await ok(`${meetings}/${meeting.id}/resolutions`, resultOf(meeting, index))
+    }
     return meeting
   }
   /** 株主名簿の記載を登録する。 */
@@ -534,8 +540,9 @@ test("取締役会の議事録は、出席した取締役と監査役の全員�
     message: "resolution_minutes_results_missing",
   })
   // 結果を記録したら、結果の版を読んだ下書きを足してから確定する。
-  for (const index of meeting.agenda.keys())
+  for (const index of meeting.agenda.keys()) {
     await ok(`${meetings}/${meeting.id}/resolutions`, resultOf(meeting, index))
+  }
   expect(await failure(minutes, confirm)).toEqual({
     status: 409,
     message: "resolution_minutes_results_changed",
@@ -598,8 +605,9 @@ test("確定した議事録は変えず、結果も記録せず、訂正は理�
   const minutes = `${meetings}/${meeting.id}/minutes`
   const draft = minutesOf(meeting)
   await ok(minutes, draft)
-  for (const attendee of meeting.attendees)
+  for (const attendee of meeting.attendees) {
     await ok(`${meetings}/${meeting.id}/signatures`, signatureOf(meeting, attendee.id as string, 1))
+  }
   await ok(minutes, { ...draft, expected_revision: 1, status: "confirmed" })
   expect(
     await failure(`${meetings}/${meeting.id}/resolutions`, {
@@ -636,8 +644,9 @@ test("確定した議事録は変えず、結果も記録せず、訂正は理�
     status: 409,
     message: "resolution_minutes_signatures_missing",
   })
-  for (const attendee of meeting.attendees)
+  for (const attendee of meeting.attendees) {
     await ok(`${meetings}/${meeting.id}/signatures`, signatureOf(meeting, attendee.id as string, 4))
+  }
   expect(await ok(minutes, confirm)).toEqual({ id: meeting.id, revision: 5 })
   const detail = await ok<{ minutes: Json[] }>(`${meetings}/${meeting.id}`)
   expect(detail.minutes[0]).toMatchObject({
@@ -1107,7 +1116,7 @@ test("取締役は取締役の任期、監査役は監査役の任期を指し�
     person_id: null,
     outside: false,
   })
-  for (const index of meeting.agenda.keys())
+  for (const index of meeting.agenda.keys()) {
     await ok(`${meetings}/${meeting.id}/resolutions`, {
       agenda_item_id: meeting.agenda[index]!.id,
       meeting_id: meeting.id,
@@ -1118,6 +1127,7 @@ test("取締役は取締役の任期、監査役は監査役の任期を指し�
       summary: null,
       reason: "Recorded",
     })
+  }
   const minutes = `${meetings}/${meeting.id}/minutes`
   await ok(minutes, minutesOf(meeting))
   expect(

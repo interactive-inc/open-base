@@ -14,7 +14,9 @@ export function toRequest(args: string[]) {
   let i = 0
   while (i < args.length) {
     const arg = args[i]
-    if (arg === undefined) break
+    if (arg === undefined) {
+      break
+    }
     if (arg.startsWith("--")) {
       const key = arg.slice(2)
       const next = args[i + 1]

@@ -26,21 +26,34 @@ export class PermissionValue {
     permissions: ReadonlySet<string>,
     ...requiredPermissions: ReadonlyArray<PermissionValue>
   ): boolean {
-    if (requiredPermissions.length === 0) return false
-    if (permissions.has("system:admin")) return true
+    if (requiredPermissions.length === 0) {
+      return false
+    }
+
+    if (permissions.has("system:admin")) {
+      return true
+    }
 
     return requiredPermissions.some((permission) => permissions.has(permission.key))
   }
 
   static from(key: string): PermissionValue | null {
     const parsed = permissionKeySchema.safeParse(key)
-    if (!parsed.success) return null
+
+    if (!parsed.success) {
+      return null
+    }
 
     const cached = PermissionValue.CACHE.get(parsed.data)
-    if (cached !== undefined) return cached
+
+    if (cached !== undefined) {
+      return cached
+    }
 
     const value = new PermissionValue({ key: parsed.data })
+
     PermissionValue.CACHE.set(parsed.data, value)
+
     return value
   }
 

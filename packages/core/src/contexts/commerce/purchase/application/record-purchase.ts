@@ -138,16 +138,22 @@ export class RecordPurchase {
     const replay = loaded.replay
     const latest = loaded.latest
     const recordedAt = loaded.recordedAt
-    if (replay)
+
+    if (replay) {
       return sameJson(
         PurchaseEntity.commandOf(replay.snapshot),
         omitKeys(props, ["key", "accountId", "at", "procedure"]),
       )
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
-    if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision)
+    }
+
+    if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision) {
       return new ConflictError("purchase_revision_conflict")
+    }
+
     let authorization = null
+
     if (props.change.type === "ordered" && latest && recordedAt) {
       authorization = await this.deps.approval.execute({
         number: props.change.application_number,
@@ -157,14 +163,20 @@ export class RecordPurchase {
         procedure: props.procedure,
         at: props.at,
       })
-      if (authorization instanceof UnavailableError)
+
+      if (authorization instanceof UnavailableError) {
         return new UnavailableError("purchase_approval_unavailable", undefined, {
           cause: authorization,
         })
-      if (authorization instanceof ApplicationError)
+      }
+
+      if (authorization instanceof ApplicationError) {
         return new ConflictError("purchase_approval_invalid", undefined, { cause: authorization })
+      }
     }
+
     const document = PurchaseEntity.noticeDocument(props)
+
     const purchase = PurchaseEntity.change(
       latest,
       omitKeys(props, ["key", "accountId", "at", "procedure"]),
@@ -174,7 +186,11 @@ export class RecordPurchase {
         noticeDigest: document === null ? null : await toSha256Hex(document),
       },
     )
-    if (purchase instanceof ApplicationError) return purchase
+
+    if (purchase instanceof ApplicationError) {
+      return purchase
+    }
+
     return this.deps.purchaseRepository.save(purchase, props.key, [
       ...(authorization ? [authorization.guard] : []),
       ...(purchase.checksReferences ? this.deps.references(purchase) : []),

@@ -20,7 +20,9 @@ export async function ensureAuthUser(
   input: Readonly<{ accountId: string; email: string | null }>,
 ): Promise<void> {
   const existing = await ctx.context.internalAdapter.findUserById(input.accountId)
-  if (existing !== null) return
+  if (existing !== null) {
+    return
+  }
   // メールアドレスが無いIdentityでも一意になるよう、送信できない予約済みのdomainで補う。
   const email = input.email ?? `${input.accountId}@users.invalid`
   const now = new Date()
@@ -39,6 +41,8 @@ export async function ensureAuthUser(
     })
   } catch (cause) {
     // 同時の初回サインインで先に作成された場合だけ、その同一Accountを使う。
-    if ((await ctx.context.internalAdapter.findUserById(input.accountId)) === null) throw cause
+    if ((await ctx.context.internalAdapter.findUserById(input.accountId)) === null) {
+      throw cause
+    }
   }
 }

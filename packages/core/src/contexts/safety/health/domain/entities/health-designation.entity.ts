@@ -87,39 +87,62 @@ export class HealthDesignationEntity {
     }>,
   ): HealthDesignationEntity | ApplicationError {
     const next = Object.freeze(healthDesignationRules.healthDesignationSchema.parse(input))
-    if (!context.decidedByHuman) return new ForbiddenError("health_designation_human_required")
+
+    if (!context.decidedByHuman) {
+      return new ForbiddenError("health_designation_human_required")
+    }
+
     const previous = current?.designation ?? null
     const transition = TRANSITIONS[next.change.type]
-    if (!transition.from.includes(previous?.status ?? null))
+
+    if (!transition.from.includes(previous?.status ?? null)) {
       return new ConflictError("health_designation_transition_invalid")
+    }
+
     const expected = transition.to === "unchanged" ? previous?.status : transition.to
-    if (next.status !== expected) return new ConflictError("health_designation_transition_invalid")
+
+    if (next.status !== expected) {
+      return new ConflictError("health_designation_transition_invalid")
+    }
+
     if (
       previous &&
       (previous.employee_id !== next.employee_id ||
         previous.role !== next.role ||
         JSON.stringify(previous.scopes) !== JSON.stringify(next.scopes))
-    )
+    ) {
       return new ConflictError("health_designation_content_fixed")
+    }
+
     const acknowledging = next.change.type === "acknowledged"
     const acknowledgedOn = acknowledging ? context.today : (previous?.acknowledged_on ?? null)
+
     if (
       next.acknowledged_on !== acknowledgedOn ||
       (acknowledging && previous?.acknowledged_on !== null)
-    )
+    ) {
       return new ConflictError("health_designation_acknowledgment_invalid")
-    if (acknowledging && context.actorEmployeeId !== next.employee_id)
+    }
+
+    if (acknowledging && context.actorEmployeeId !== next.employee_id) {
       return new ForbiddenError("health_designation_acknowledger_mismatch")
+    }
+
     if (next.change.type === "designated") {
       const payload =
         previous && current
           ? healthApprovalRules.healthApprovalPayloadOf(previous, current.revision)
           : null
-      if (!context.approval || !payload)
+
+      if (!context.approval || !payload) {
         return new ConflictError("health_designation_approval_required")
-      if (!context.approval.matches(next.change.application_number, payload))
+      }
+
+      if (!context.approval.matches(next.change.application_number, payload)) {
         return new ConflictError("health_designation_approval_mismatch")
+      }
     }
+
     return new HealthDesignationEntity({
       id: next.id,
       baseRevision: next.expected_revision,

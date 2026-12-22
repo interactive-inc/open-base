@@ -25,10 +25,13 @@ export class RevalidateRecordPreservationExecutionAdapter {
       actorAccountId: input.executorAccountId,
       at: input.executedAt,
     })
-    if (finalization instanceof Error)
+
+    if (finalization instanceof Error) {
       return new CompanyForbiddenError("記録保全の実行内容を確認できません", "forbidden", {
         cause: finalization,
       })
+    }
+
     return new RevalidateCompanyProcedureExecutionAdapter(this.c).prepareApprovedEvidence({
       applicationId: input.applicationId,
       expectedCaseId: input.caseId,

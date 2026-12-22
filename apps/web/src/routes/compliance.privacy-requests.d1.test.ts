@@ -61,8 +61,9 @@ async function setup(permissions = everything) {
   }
   const ok = async <T = Json>(path: string, body?: unknown, options: Options = {}) => {
     const response = await send(path, body, options)
-    if (response.status !== 200)
+    if (response.status !== 200) {
       throw new Error(`${path} ${response.status} ${await response.text()}`)
+    }
     return (await response.json()) as T
   }
   const listed = async (id: string) => (await ok<{ data: Listed[] }>(`${root}?id=${id}`)).data[0]!
@@ -110,8 +111,9 @@ async function setup(permissions = everything) {
     const advance = async (change: Json, options: Options = {}) => {
       const { next, send: post } = move(change, options)
       const response = await post()
-      if (response.status !== 200)
+      if (response.status !== 200) {
         throw new Error(`advance ${response.status} ${await response.text()}`)
+      }
       record = next
       return record
     }

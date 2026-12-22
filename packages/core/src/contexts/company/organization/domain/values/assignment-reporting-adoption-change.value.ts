@@ -39,6 +39,7 @@ export class AssignmentReportingAdoptionChangeValue {
   static async create(props: CreateProps): Promise<AssignmentReportingAdoptionChangeValue | Error> {
     const latest = new Map(props.snapshot.value.periods.map((period) => [period.periodId, period]))
     const periods = [...latest.values()].filter((period) => period.isVoid === 0)
+
     const unbound = periods
       .filter((period) => period.resourceId === null && period.managerEmployeeId !== null)
       .toSorted(
@@ -46,8 +47,13 @@ export class AssignmentReportingAdoptionChangeValue {
           left.startsOn.localeCompare(right.startsOn) ||
           left.periodId.localeCompare(right.periodId),
       )
+
     const timeline = CompanyReportingRelationTimelineValue.create(props.history)
-    if (timeline instanceof Error) return timeline
+
+    if (timeline instanceof Error) {
+      return timeline
+    }
+
     if (
       unbound.some((period) =>
         timeline
@@ -60,25 +66,40 @@ export class AssignmentReportingAdoptionChangeValue {
               (relation.endsOn === null || period.startsOn < relation.endsOn),
           ),
       )
-    )
+    ) {
       return new CompanyValidationError(
         "公開上長関係と未接続の上長履歴が重複しています",
         "invalid_assignment_adoption",
       )
+    }
+
     const resources: ResourceRevisionValue[] = []
     const scopes = [...props.scopes]
+
     for (const period of unbound) {
-      if (period.managerEmployeeId === null) continue
+      if (period.managerEmployeeId === null) {
+        continue
+      }
+
       const canonical = CanonicalSystemJsonValue.create([
         period.employeeId,
         period.employmentId,
         period.organizationUnitId,
         period.assignmentType,
       ])
-      if (canonical instanceof Error) return canonical
+
+      if (canonical instanceof Error) {
+        return canonical
+      }
+
       const digest = await ProposalDigestValue.create(canonical)
-      if (digest instanceof Error) return digest
+
+      if (digest instanceof Error) {
+        return digest
+      }
+
       const existing = scopes.find((scope) => this.matches(scope, period))
+
       const scope = existing ?? {
         resourceId: companyId.generateCompanyId("reporting-adoption", digest.toString()),
         employeeId: period.employeeId,
@@ -86,23 +107,32 @@ export class AssignmentReportingAdoptionChangeValue {
         organizationUnitId: period.organizationUnitId,
         assignmentType: period.assignmentType,
       }
+
       if (
         existing === undefined &&
         props.history.some((resource) => resource.id === scope.resourceId)
-      )
+      ) {
         return new CompanyValidationError(
           "移行先の上長IDが既に使われています",
           "invalid_assignment_adoption",
         )
-      if (existing === undefined) scopes.push(scope)
+      }
+
+      if (existing === undefined) {
+        scopes.push(scope)
+      }
+
       const history = [...props.history, ...resources].filter(
         (resource) => resource.id === scope.resourceId,
       )
-      if (existing !== undefined && history.length === 0)
+
+      if (existing !== undefined && history.length === 0) {
         return new CompanyValidationError(
           "接続済み上長の公開履歴が欠落しています",
           "invalid_assignment_adoption",
         )
+      }
+
       const change = CompanyPersonnelReportingChangeValue.create({
         resourceId: scope.resourceId,
         employeeId: scope.employeeId,
@@ -114,9 +144,14 @@ export class AssignmentReportingAdoptionChangeValue {
           .map((candidate) => this.period(candidate)),
         replacement: { ...this.period(period), managerEmployeeId: period.managerEmployeeId },
       })
-      if (change instanceof Error) return change
+
+      if (change instanceof Error) {
+        return change
+      }
+
       resources.push(...change.resources)
     }
+
     return new AssignmentReportingAdoptionChangeValue({
       resources,
       scopes: scopes.filter((scope) => !props.scopes.includes(scope)),

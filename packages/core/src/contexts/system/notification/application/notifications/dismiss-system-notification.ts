@@ -41,25 +41,40 @@ export class DismissSystemNotification {
       props.deliveryId,
       props.recipientAccountId,
     )
-    if (delivery instanceof Error) return delivery
+
+    if (delivery instanceof Error) {
+      return delivery
+    }
+
     if (delivery === null || delivery.isDismissed) {
       return Object.freeze({ kind: "not_found" as const })
     }
 
     const dismissed = delivery.dismiss(props.dismissedAt)
+
     if (dismissed instanceof InvalidNotificationDeliveryError) {
       return Object.freeze({ kind: "rejected" as const, reason: dismissed.reason })
     }
+
     const dismissedAt = dismissed.dismissedAt
-    if (dismissedAt === null) return new Error("System Notification dismissal time is missing")
+
+    if (dismissedAt === null) {
+      return new Error("System Notification dismissal time is missing")
+    }
 
     const persisted = await this.deps.notificationRepository.dismissDelivery(
       dismissed.id,
       dismissed.recipientAccountId,
       dismissedAt,
     )
-    if (persisted instanceof Error) return persisted
-    if (!persisted) return Object.freeze({ kind: "not_found" as const })
+
+    if (persisted instanceof Error) {
+      return persisted
+    }
+
+    if (!persisted) {
+      return Object.freeze({ kind: "not_found" as const })
+    }
 
     return Object.freeze({ kind: "dismissed" as const, delivery: dismissed })
   }

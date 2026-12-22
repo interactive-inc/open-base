@@ -28,17 +28,31 @@ export class StorePreservedRecordContent {
 
   async execute(props: Props) {
     const source = PreservedRecordSourceValue.create(props.source)
-    if (source instanceof Error) return source
+
+    if (source instanceof Error) {
+      return source
+    }
+
     if (
       !Number.isSafeInteger(props.now.getTime()) ||
       Date.parse(source.capturedAt) > props.now.getTime() ||
       props.content.byteLength > RECORD_CONTENT_MAX_SIZE
-    )
+    ) {
       return new Error("invalid record capture time or payload size")
+    }
+
     const record = await PreservedRecordPayloadValue.create(source, props.content)
-    if (record instanceof Error) return record
+
+    if (record instanceof Error) {
+      return record
+    }
+
     const payload = record.toBinary()
-    if (payload instanceof Error) return payload
+
+    if (payload instanceof Error) {
+      return payload
+    }
+
     const attachment = await this.deps.attachments.run({
       ownerAccountId: props.ownerAccountId,
       fileName: "preserved-record.bin",
@@ -46,7 +60,11 @@ export class StorePreservedRecordContent {
       content: payload,
       now: props.now,
     })
-    if (attachment instanceof Error) return attachment
+
+    if (attachment instanceof Error) {
+      return attachment
+    }
+
     return { source, attachment }
   }
 }

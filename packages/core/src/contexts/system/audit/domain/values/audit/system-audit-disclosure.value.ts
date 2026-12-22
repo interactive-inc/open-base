@@ -25,31 +25,47 @@ export class SystemAuditDisclosureValue {
       at: Date
     }>,
   ): SystemAuditDisclosureValue | SystemAuditDisclosureError {
-    if (!Number.isSafeInteger(input.at.getTime()) || input.at.getTime() < 0)
+    if (!Number.isSafeInteger(input.at.getTime()) || input.at.getTime() < 0) {
       return new SystemAuditDisclosureError("invalid")
+    }
+
     let fields: ReadonlyArray<Field> = auditDisclosureFieldSchema.options
     let targetTypes: ReadonlyArray<string> | null = null
     const scopes = new Set<string>()
+
     for (const policy of input.policies) {
-      if ((policy.scope !== "*" && policy.scope !== input.accountId) || scopes.has(policy.scope))
+      if ((policy.scope !== "*" && policy.scope !== input.accountId) || scopes.has(policy.scope)) {
         return new SystemAuditDisclosureError("unavailable")
+      }
+
       scopes.add(policy.scope)
-      if (Date.parse(policy.recordedAt) > input.at.getTime())
+
+      if (Date.parse(policy.recordedAt) > input.at.getTime()) {
         return new SystemAuditDisclosureError("forbidden")
-      if (!policy.enabled) continue
+      }
+
+      if (!policy.enabled) {
+        continue
+      }
+
       if (
         (policy.expiresAt !== null && input.at.getTime() >= Date.parse(policy.expiresAt)) ||
         (policy.allowedPurposes !== null &&
           (input.purpose === null || !policy.allowedPurposes.includes(input.purpose)))
-      )
+      ) {
         return new SystemAuditDisclosureError("forbidden")
+      }
+
       fields = fields.filter((field) => policy.allowedFields.includes(field))
-      if (policy.allowedTargetTypes !== null)
+
+      if (policy.allowedTargetTypes !== null) {
         targetTypes =
           targetTypes === null
             ? policy.allowedTargetTypes
             : targetTypes.filter((target) => policy.allowedTargetTypes?.includes(target))
+      }
     }
+
     return new SystemAuditDisclosureValue({ fields, targetTypes })
   }
 }

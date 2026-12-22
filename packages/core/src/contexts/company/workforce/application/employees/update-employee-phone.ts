@@ -48,8 +48,10 @@ export class UpdateEmployeePhone {
     if (
       !this.deps.actor.canAccessOrganization(COMPANY_DEFAULT_ORGANIZATION_ID) ||
       this.deps.actor.employeeId !== props.profile.employeeId
-    )
+    ) {
       return new CompanyForbiddenError()
+    }
+
     const command = EmployeeProfileChangeEntity.create({
       commandId: props.commandId,
       profile: props.profile,
@@ -60,7 +62,11 @@ export class UpdateEmployeePhone {
       value: props.phone,
       employeeCode: null,
     })
-    if (command instanceof Error) return command
+
+    if (command instanceof Error) {
+      return command
+    }
+
     return this.deps.employeeProfileRepository.update(
       this.deps.companyRevisionRepository.append,
       command,

@@ -20,9 +20,15 @@ export function readAuthSessionMethod(path: string | undefined): AuthSessionMeth
   if (path === "/passkey/verify-authentication" || path === "/passkey/verify-registration") {
     return "passkey"
   }
-  if (path === "/sign-in/email") return "password"
-  if (path === OIDC_CALLBACK_PATH) return "oidc"
+  if (path === "/sign-in/email") {
+    return "password"
+  }
+  if (path === OIDC_CALLBACK_PATH) {
+    return "oidc"
+  }
   // CLIから引き継いだセッションは、デバイス認証と同じく委任として扱い、直前の本人確認に使わせない。
-  if (path === "/device/token" || path === CLI_BROWSER_CALLBACK_PATH) return "device"
+  if (path === "/device/token" || path === CLI_BROWSER_CALLBACK_PATH) {
+    return "device"
+  }
   return null
 }

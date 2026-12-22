@@ -80,13 +80,18 @@ export class CompanyEmployeeDirectoryReadAdapter {
       "asOf" in c
         ? c.asOf
         : new ResolveCompanyBusinessDateService().resolve({ now: c.now, timeZone: c.timeZone })
-    if (asOf instanceof Error) throw asOf
+
+    if (asOf instanceof Error) {
+      throw asOf
+    }
+
     const alias = sql.identifier(c.alias)
     const column = (name: string) => sql`${alias}.${sql.identifier(name)}`
     const resolvedCount = column("resolved_count")
     const bindingCount = column("binding_count")
     const candidateType = column("employment_type")
     const body = new CompanyEmploymentStateTableSql().execute({ businessDate: asOf })
+
     const typeOrUnbound = (predicate: SQL) =>
       sql<boolean>`(${resolvedCount} = 1 AND (${bindingCount} = 0
         OR (${bindingCount} = 1 AND ${predicate})))`
@@ -122,17 +127,30 @@ export class CompanyEmployeeDirectoryReadAdapter {
     }>,
   ): Promise<ReadonlyMap<EmployeeId, string> | Error> {
     const employeeIds = c.employeeIds
-    if (employeeIds.length === 0) return new Map()
+
+    if (employeeIds.length === 0) {
+      return new Map()
+    }
+
     const asOf = new ResolveCompanyBusinessDateService().resolve({
       now: c.now,
       timeZone: c.timeZone,
     })
-    if (asOf instanceof Error) return asOf
+
+    if (asOf instanceof Error) {
+      return asOf
+    }
+
     const bindingError = await assertPublicEmployeeBindings(c.database)
-    if (bindingError !== null) return bindingError
+
+    if (bindingError !== null) {
+      return bindingError
+    }
+
     try {
       const database = c.database
       const history = new CompanyEmploymentStateSql().execute({ businessDate: asOf })
+
       const rows = await database.select({
         id: sql<string>`id`,
         official_name: sql<string>`official_name`,
@@ -140,15 +158,23 @@ export class CompanyEmployeeDirectoryReadAdapter {
         SELECT id, official_name FROM current_employees
         WHERE id IN (SELECT value FROM json_each(${JSON.stringify([...new Set(employeeIds)])}))
         ORDER BY id) employee_names`)
+
       const names = z
         .array(z.object({ id: z.string(), official_name: z.string().min(1) }))
         .parse(rows)
+
       const nameById = new Map<EmployeeId, string>()
+
       for (const row of names) {
         const employeeId = restoreOpaqueWorkforceId("employee", row.id)
-        if (nameById.has(employeeId)) return new Error("Company employee identity is ambiguous")
+
+        if (nameById.has(employeeId)) {
+          return new Error("Company employee identity is ambiguous")
+        }
+
         nameById.set(employeeId, row.official_name)
       }
+
       return nameById
     } catch (cause) {
       return cause instanceof Error ? cause : new Error("failed to read Company employee names")
@@ -174,15 +200,24 @@ export class CompanyEmployeeDirectoryReadAdapter {
     asOf?: CalendarDate,
   ): Promise<ReadonlyArray<CompanyEmployeeDirectoryEntry> | Error> {
     const unique = [...new Set(employeeIds)]
-    if (unique.length === 0) return []
+
+    if (unique.length === 0) {
+      return []
+    }
+
     const businessDate = this.businessDate(asOf)
-    if (businessDate instanceof Error) return businessDate
+
+    if (businessDate instanceof Error) {
+      return businessDate
+    }
 
     try {
       const statements: D1PreparedStatement[] = []
+
       // 営業日は断片の中で何度も束縛されるので、D1 の束縛数の上限に掛からないよう ID は JSON で渡す。
       for (let offset = 0; offset < unique.length; offset += 99) {
         const chunk = unique.slice(offset, offset + 99)
+
         statements.push(
           toD1Statement(
             this.c.env.DB,
@@ -191,27 +226,47 @@ export class CompanyEmployeeDirectoryReadAdapter {
           ),
         )
       }
+
       const batch2 = await this.c.env.DB.batch([
         publicEmployeeBindingStatement(this.c.env.DB),
         ...statements,
       ])
+
       const binding = batch2[0]
       const snapshots = batch2.slice(1)
       const bindingError = checkPublicEmployeeBindings(binding)
-      if (bindingError !== null) return bindingError
-      if (snapshots.length !== statements.length || snapshots.some((snapshot) => !snapshot.success))
+
+      if (bindingError !== null) {
+        return bindingError
+      }
+
+      if (
+        snapshots.length !== statements.length ||
+        snapshots.some((snapshot) => !snapshot.success)
+      ) {
         return new Error("failed to read Company employee snapshot")
+      }
+
       const entries: CompanyEmployeeDirectoryEntry[] = []
       const seen = new Set<EmployeeId>()
+
       for (const snapshot of snapshots) {
         for (const row of snapshot.results) {
           const employee = this.restore(row)
-          if (employee instanceof Error) return employee
-          if (seen.has(employee.id)) return new Error("Company employee identity is ambiguous")
+
+          if (employee instanceof Error) {
+            return employee
+          }
+
+          if (seen.has(employee.id)) {
+            return new Error("Company employee identity is ambiguous")
+          }
+
           seen.add(employee.id)
           entries.push(employee)
         }
       }
+
       return entries
     } catch (cause) {
       return cause instanceof Error ? cause : new Error("failed to read Company employees")
@@ -223,14 +278,23 @@ export class CompanyEmployeeDirectoryReadAdapter {
     asOf?: CalendarDate,
   ): Promise<ReadonlyArray<CompanyAccountEmployeeDirectoryEntry> | Error> {
     const unique = [...new Set(accountIds)]
-    if (unique.length === 0) return []
+
+    if (unique.length === 0) {
+      return []
+    }
+
     const businessDate = this.businessDate(asOf)
-    if (businessDate instanceof Error) return businessDate
+
+    if (businessDate instanceof Error) {
+      return businessDate
+    }
 
     const statements: D1PreparedStatement[] = []
+
     // 営業日は断片の中で何度も束縛されるので、D1 の束縛数の上限に掛からないよう ID は JSON で渡す。
     for (let offset = 0; offset < unique.length; offset += 99) {
       const chunk = unique.slice(offset, offset + 99)
+
       statements.push(
         toD1Statement(
           this.c.env.DB,
@@ -262,30 +326,48 @@ export class CompanyEmployeeDirectoryReadAdapter {
         publicEmployeeBindingStatement(this.c.env.DB),
         ...statements,
       ])
+
       const binding = batch2[0]
       const snapshots = batch2.slice(1)
       const bindingError = checkPublicEmployeeBindings(binding)
-      if (bindingError !== null) return bindingError
+
+      if (bindingError !== null) {
+        return bindingError
+      }
+
       if (
         snapshots.length !== statements.length ||
         snapshots.some((snapshot) => !snapshot.success)
       ) {
         return new Error("failed to read Company Account employee snapshot")
       }
+
       const entries: CompanyAccountEmployeeDirectoryEntry[] = []
       const seen = new Set<AccountId>()
+
       for (const snapshot of snapshots) {
         for (const row of snapshot.results) {
           const link = z.object({ account_id: zAccountId }).safeParse(row)
-          if (!link.success) return link.error
-          if (seen.has(link.data.account_id))
+
+          if (!link.success) {
+            return link.error
+          }
+
+          if (seen.has(link.data.account_id)) {
             return new Error("Company Account employee is ambiguous")
+          }
+
           const employee = this.restore(row)
-          if (employee instanceof Error) return employee
+
+          if (employee instanceof Error) {
+            return employee
+          }
+
           seen.add(link.data.account_id)
           entries.push({ accountId: link.data.account_id, employee })
         }
       }
+
       return entries
     } catch (cause) {
       return cause instanceof Error ? cause : new Error("failed to read Company Account employees")
@@ -309,22 +391,31 @@ export class CompanyEmployeeDirectoryReadAdapter {
       !Number.isSafeInteger(input.offset) ||
       input.offset < 0 ||
       input.offset > 10_000
-    )
+    ) {
       return new Error("invalid Company employee directory page")
+    }
 
     const businessDate = this.businessDate(asOf)
-    if (businessDate instanceof Error) return businessDate
+
+    if (businessDate instanceof Error) {
+      return businessDate
+    }
 
     const conditions: SQL[] = []
-    if (input.organizationUnit !== null)
+
+    if (input.organizationUnit !== null) {
       conditions.push(
         sql`(unit.code = ${input.organizationUnit} OR unit.official_name = ${input.organizationUnit})`,
       )
+    }
+
     if (input.status !== null) {
       const status =
         input.status === "active" ? "ACTIVE" : input.status === "leave" ? "ON_LEAVE" : "TERMINATED"
+
       conditions.push(sql`(employment.status = ${status} OR employment.is_valid = 0)`)
     }
+
     const where = conditions.length === 0 ? sql`` : sql`WHERE ${sql.join(conditions, sql` AND `)}`
     const source = sql`${this.fromSql()} ${where}`
 
@@ -341,25 +432,41 @@ export class CompanyEmployeeDirectoryReadAdapter {
           sql`${companyEmployeeDirectorySql(businessDate)} SELECT count(*) AS total ${source}`,
         ),
       ])
+
       const binding = batch2[0]
       const snapshot = batch2.slice(1)
       const bindingError = checkPublicEmployeeBindings(binding)
-      if (bindingError !== null) return bindingError
+
+      if (bindingError !== null) {
+        return bindingError
+      }
+
       const rows = snapshot[0]
       const count = snapshot[1]
+
       if (snapshot.length !== 2 || !rows?.success || !count?.success) {
         return new Error("failed to read Company employee directory snapshot")
       }
+
       const total = z.object({ total: z.number().int().nonnegative() }).safeParse(count.results[0])
-      if (!total.success) return total.error
+
+      if (!total.success) {
+        return total.error
+      }
 
       if (input.query === null) {
         const employees: CompanyEmployeeDirectoryEntry[] = []
+
         for (const row of rows.results) {
           const employee = this.restore(row)
-          if (employee instanceof Error) return employee
+
+          if (employee instanceof Error) {
+            return employee
+          }
+
           employees.push(employee)
         }
+
         return { employees, total: total.data.total }
       }
 
@@ -368,25 +475,38 @@ export class CompanyEmployeeDirectoryReadAdapter {
       const query = input.query
       const nameSearch = toEmployeeSearchKey(query)
       const codeSearch = query.toLowerCase()
+
       const matched = rows.results.filter((row) => {
         const names = z
           .object({ official_name: z.unknown(), employee_code: z.unknown() })
           .safeParse(row)
-        if (!names.success) return false
+
+        if (!names.success) {
+          return false
+        }
+
         const name = names.data.official_name
         const code = names.data.employee_code
+
         // 読み取れない氏名は一致扱いにしない。番号で当たった行は、ページに入れば後で検査する。
         return (
           (typeof name === "string" && toEmployeeSearchKey(name).includes(nameSearch)) ||
           (typeof code === "string" && code.toLowerCase().includes(codeSearch))
         )
       })
+
       const page: CompanyEmployeeDirectoryEntry[] = []
+
       for (const row of matched.slice(input.offset, input.offset + input.limit)) {
         const employee = this.restore(row)
-        if (employee instanceof Error) return employee
+
+        if (employee instanceof Error) {
+          return employee
+        }
+
         page.push(employee)
       }
+
       return { employees: page, total: matched.length }
     } catch (cause) {
       return cause instanceof Error ? cause : new Error("failed to list Company employee directory")
@@ -398,7 +518,10 @@ export class CompanyEmployeeDirectoryReadAdapter {
     asOf?: CalendarDate,
   ): Promise<CompanyEmployeeDirectoryEntry | null | Error> {
     const businessDate = this.businessDate(asOf)
-    if (businessDate instanceof Error) return businessDate
+
+    if (businessDate instanceof Error) {
+      return businessDate
+    }
 
     try {
       const batch2 = await this.c.env.DB.batch([
@@ -409,14 +532,26 @@ export class CompanyEmployeeDirectoryReadAdapter {
            WHERE ${predicate} LIMIT 2`,
         ),
       ])
+
       const binding = batch2[0]
       const rows = batch2[1]
       const bindingError = checkPublicEmployeeBindings(binding)
-      if (bindingError !== null) return bindingError
-      if (rows === undefined || !rows.success)
+
+      if (bindingError !== null) {
+        return bindingError
+      }
+
+      if (rows === undefined || !rows.success) {
         return new Error("failed to read Company employee directory")
-      if (rows.results.length === 0) return null
-      if (rows.results.length !== 1) return new Error("Company employee identity is ambiguous")
+      }
+
+      if (rows.results.length === 0) {
+        return null
+      }
+
+      if (rows.results.length !== 1) {
+        return new Error("Company employee identity is ambiguous")
+      }
 
       return this.restore(rows.results[0])
     } catch (cause) {
@@ -425,7 +560,10 @@ export class CompanyEmployeeDirectoryReadAdapter {
   }
 
   private businessDate(asOf?: CalendarDate) {
-    if (asOf !== undefined) return asOf
+    if (asOf !== undefined) {
+      return asOf
+    }
+
     return new ResolveCompanyBusinessDateService().resolve({
       now: this.c.var.now().toISOString(),
       timeZone: this.c.env.COMPANY_TIME_ZONE,
@@ -453,8 +591,13 @@ export class CompanyEmployeeDirectoryReadAdapter {
 
   private restore(value: unknown): CompanyEmployeeDirectoryEntry | Error {
     const parsed = employeeDirectoryRow.safeParse(value)
-    if (!parsed.success) return parsed.error
+
+    if (!parsed.success) {
+      return parsed.error
+    }
+
     const row = parsed.data
+
     if (!this.isConsistent(row)) {
       return new Error(
         "Company employee directory contains an incomplete or ambiguous period snapshot",
@@ -489,12 +632,29 @@ export class CompanyEmployeeDirectoryReadAdapter {
   }
 
   private isConsistent(row: EmployeeDirectoryRow): boolean {
-    if ((row.employment_id === null) !== (row.employment_status === null)) return false
-    if (row.employment_id !== null && row.employment_valid !== 1) return false
-    if ((row.organization_unit_id === null) !== (row.organization_unit_code === null)) return false
-    if ((row.organization_unit_id === null) !== (row.organization_unit_name === null)) return false
-    if (row.assignment_count === null) return row.organization_unit_id === null
-    if (row.assignment_count !== 1 || row.unit_count !== 1) return false
+    if ((row.employment_id === null) !== (row.employment_status === null)) {
+      return false
+    }
+
+    if (row.employment_id !== null && row.employment_valid !== 1) {
+      return false
+    }
+
+    if ((row.organization_unit_id === null) !== (row.organization_unit_code === null)) {
+      return false
+    }
+
+    if ((row.organization_unit_id === null) !== (row.organization_unit_name === null)) {
+      return false
+    }
+
+    if (row.assignment_count === null) {
+      return row.organization_unit_id === null
+    }
+
+    if (row.assignment_count !== 1 || row.unit_count !== 1) {
+      return false
+    }
 
     return (
       row.assignment_employment_id === row.employment_id &&

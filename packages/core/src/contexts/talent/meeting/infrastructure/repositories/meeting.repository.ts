@@ -33,7 +33,10 @@ export class MeetingRepository {
     )
   }
   save(entity: MeetingEntity, key: string, references: readonly D1PreparedStatement[]) {
-    if (entity.employeeId !== this.c.var.revisions.employeeId) throw new Error("invalid_employee")
+    if (entity.employeeId !== this.c.var.revisions.employeeId) {
+      throw new Error("invalid_employee")
+    }
+
     const command = {
       id: entity.id,
       expected_revision: entity.baseRevision,
@@ -54,6 +57,7 @@ export class MeetingRepository {
       partner_id: entity.partnerId,
       status: entity.status,
     }
+
     return this.c.var.revisions.save(storage, {
       command,
       key,

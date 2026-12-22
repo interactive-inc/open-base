@@ -12,13 +12,19 @@ export default factory.createHandlers(
   zValidator("json", z.object({ help: z.string().optional() }).strict()),
   zValidator("param", z.object({ app_id: z.string().optional() })),
   (c) => {
-    if (c.req.valid("json").help) return c.text(help)
+    if (c.req.valid("json").help) {
+      return c.text(help)
+    }
 
     const appId = c.req.valid("param").app_id
 
-    if (!appId) throw new UsageError("引数 <id> が必要です")
+    if (!appId) {
+      throw new UsageError("引数 <id> が必要です")
+    }
     // 画面と同じく、申請番号は正の整数だけを受け付ける。
-    if (!/^[1-9]\d{0,15}$/.test(appId)) throw new UsageError("申請番号を指定してください")
+    if (!/^[1-9]\d{0,15}$/.test(appId)) {
+      throw new UsageError("申請番号を指定してください")
+    }
 
     return c.text(decisionPageGuide("application", appId))
   },

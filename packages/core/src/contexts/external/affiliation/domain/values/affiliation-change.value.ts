@@ -37,6 +37,7 @@ export class AffiliationChangeValue {
 
   constructor(props: Props) {
     const value = AffiliationChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.person_id = value.person_id
@@ -47,7 +48,11 @@ export class AffiliationChangeValue {
     this.ends_on = value.ends_on
     this.ending = value.ending
     this.status = value.status
-    if (value.reason !== undefined) this.reason = value.reason
+
+    if (value.reason !== undefined) {
+      this.reason = value.reason
+    }
+
     Object.freeze(this)
   }
 

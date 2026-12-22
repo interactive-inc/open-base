@@ -19,18 +19,28 @@ export const POST = systemFactory.createHandlers(
       throw new SystemForbiddenError()
     }
     const actorAccountId = zAccountId.safeParse(context.var.userId)
-    if (!actorAccountId.success) throw new SystemInvalidSessionError()
+    if (!actorAccountId.success) {
+      throw new SystemInvalidSessionError()
+    }
     const accountId = zAccountId.safeParse(context.req.param("accountId"))
-    if (!accountId.success) throw new SystemAccountNotFoundError()
+    if (!accountId.success) {
+      throw new SystemAccountNotFoundError()
+    }
     const now = context.var.now()
-    if (!Number.isSafeInteger(now.getTime())) throw new SystemIdentityUnavailableError()
+    if (!Number.isSafeInteger(now.getTime())) {
+      throw new SystemIdentityUnavailableError()
+    }
 
     const enrollment = await issueSystemPasskeyEnrollment(
       { env: { DB: context.env.DB } },
       { accountId: accountId.data, reason: "reissue", issuedByAccountId: actorAccountId.data, now },
     )
-    if (enrollment instanceof Error) throw new SystemIdentityUnavailableError()
-    if (enrollment === "no_identity") throw new SystemAccountNotFoundError()
+    if (enrollment instanceof Error) {
+      throw new SystemIdentityUnavailableError()
+    }
+    if (enrollment === "no_identity") {
+      throw new SystemAccountNotFoundError()
+    }
 
     return context.json(
       {

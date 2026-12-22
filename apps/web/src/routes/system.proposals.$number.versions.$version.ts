@@ -32,39 +32,52 @@ export const GET = systemFactory.createHandlers(
   async (context) => {
     context.header("Cache-Control", "no-store")
     const authentication = context.var.bearerReadAuthentication
-    if (authentication === undefined) throw new SystemForbiddenError()
+    if (authentication === undefined) {
+      throw new SystemForbiddenError()
+    }
     const at = context.var.now()
     const authorizeSystemRead = new AuthorizeSystemRead(context)
     const authorization = await authorizeSystemRead.execute({ authentication, at })
-    if (authorization instanceof Error) throw new SystemProposalHistoryUnavailableError()
+    if (authorization instanceof Error) {
+      throw new SystemProposalHistoryUnavailableError()
+    }
     if (
       authorization === null ||
       !authorization.permissionKeys.has(SystemFeaturePermission.PROCEDURE_READ.key)
-    )
+    ) {
       throw new SystemForbiddenError()
+    }
     const parameters = context.req.valid("param")
     const systemD1ProposalAdapter = new SystemD1ProposalAdapter(context)
     const reader = systemD1ProposalAdapter.withVisibility({
       visibleSubjectContexts: ["system"],
     })
     const located = await reader.findByNumber(parameters.number, parameters.version)
-    if (located instanceof Error) throw new SystemProposalHistoryUnavailableError()
-    if (located === null) throw new SystemNotFoundError()
+    if (located instanceof Error) {
+      throw new SystemProposalHistoryUnavailableError()
+    }
+    if (located === null) {
+      throw new SystemNotFoundError()
+    }
     const requireSystemCaseAccess = new RequireSystemCaseAccess(context)
     const guard = await requireSystemCaseAccess.prepare({
       caseId: located.caseId,
       accountId: authentication.accountId,
       at,
     })
-    if (guard instanceof Error) throw new SystemProposalHistoryUnavailableError()
+    if (guard instanceof Error) {
+      throw new SystemProposalHistoryUnavailableError()
+    }
     // 最初の照会は案件の識別だけに使い、状態の固定後に開示内容を読み直す。
     const proposal = await reader.findByNumber(parameters.number, parameters.version)
-    if (proposal instanceof Error || proposal === null || proposal.caseId !== located.caseId)
+    if (proposal instanceof Error || proposal === null || proposal.caseId !== located.caseId) {
       throw new SystemProposalHistoryUnavailableError()
+    }
     const attestations = await reader.listAttestations(proposal.caseId)
     const tasks = await reader.listTasks(proposal.caseId)
-    if (attestations instanceof Error || tasks instanceof Error)
+    if (attestations instanceof Error || tasks instanceof Error) {
       throw new SystemProposalHistoryUnavailableError()
+    }
     const allowed = canReadSystemProposalHistoryService.allows({
       permissionKeys: authorization.permissionKeys,
       accountId: authentication.accountId,
@@ -73,7 +86,9 @@ export const GET = systemFactory.createHandlers(
     })
     const now = context.var.now()
     const assertions = authorization.assertions(now)
-    if (assertions instanceof Error) throw new SystemProposalHistoryUnavailableError()
+    if (assertions instanceof Error) {
+      throw new SystemProposalHistoryUnavailableError()
+    }
     const record = createAuditEvent(context.var.uuid(), {
       actorAccountId: authentication.accountId,
       action: SYSTEM_AUDIT_ACTIONS.systemProposalHistoryRead,
@@ -98,7 +113,9 @@ export const GET = systemFactory.createHandlers(
       }),
       occurredAt: now,
     })
-    if (record instanceof Error) throw new SystemProposalHistoryUnavailableError()
+    if (record instanceof Error) {
+      throw new SystemProposalHistoryUnavailableError()
+    }
     const verified = await ProposalEntity.restore({
       id: proposal.proposalId,
       seriesId: proposal.seriesId,
@@ -111,15 +128,21 @@ export const GET = systemFactory.createHandlers(
       supersedesProposalId: proposal.supersedesProposalId,
       createdAt: proposal.createdAt,
     })
-    if (verified instanceof Error) throw new SystemProposalHistoryUnavailableError()
+    if (verified instanceof Error) {
+      throw new SystemProposalHistoryUnavailableError()
+    }
     const systemAuditEventRepository = new SystemAuditEventRepository(context)
     const audit = await systemAuditEventRepository.append(
       record,
       [...assertions, guard(now)],
       [...assertions, guard(now)],
     )
-    if (audit instanceof Error) throw new SystemProposalHistoryUnavailableError()
-    if (!allowed) throw new SystemForbiddenError()
+    if (audit instanceof Error) {
+      throw new SystemProposalHistoryUnavailableError()
+    }
+    if (!allowed) {
+      throw new SystemForbiddenError()
+    }
     return context.json(
       {
         number: proposal.number,

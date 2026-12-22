@@ -32,11 +32,17 @@ function taxRatioPercent(ratio: TaxRatio) {
 
 /** 0以上の整数の割り算を、指定の端数処理で整数にする。 */
 function divideRounded(numerator: bigint, denominator: bigint, rounding: TaxRounding) {
-  if (numerator < 0n || denominator <= 0n) throw new RangeError("tax_division_out_of_range")
+  if (numerator < 0n || denominator <= 0n) {
+    throw new RangeError("tax_division_out_of_range")
+  }
   const quotient = numerator / denominator
   const remainder = numerator % denominator
-  if (remainder === 0n || rounding === "floor") return quotient
-  if (rounding === "ceil") return quotient + 1n
+  if (remainder === 0n || rounding === "floor") {
+    return quotient
+  }
+  if (rounding === "ceil") {
+    return quotient + 1n
+  }
   return remainder * 2n >= denominator ? quotient + 1n : quotient
 }
 export const taxRatioRules = Object.freeze({

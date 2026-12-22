@@ -52,12 +52,16 @@ const payload = {
 }
 function approvedWith(number: number, body: unknown) {
   const approval = ApprovedSubmission.verify(submissionEvidence({ number, body }))
-  if (!approval) throw new Error("approval rejected")
+  if (!approval) {
+    throw new Error("approval rejected")
+  }
   return new ApprovedQuotationValue({ approval, payload })
 }
 function confirmedOrder() {
   const order = OrderEntity.confirm(new OrderChangeValue(confirmation), approvedWith(7, payload))
-  if (!order) throw new Error("missing order")
+  if (!order) {
+    throw new Error("missing order")
+  }
   return order
 }
 

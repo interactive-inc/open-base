@@ -44,28 +44,37 @@ export class SelectEffectiveRegulationsService {
    */
   selectEffectiveRegulations(versions: readonly EstablishedRegulationVersion[], day: string) {
     const chosen = new Map<string, EstablishedRegulationVersion>()
+
     for (const version of versions) {
       const snapshot = version.snapshot
+
       if (
         snapshot.status !== "established" ||
         !SelectEffectiveRegulationsService.isEffectiveOn(snapshot, day)
-      )
+      ) {
         continue
+      }
+
       const current = chosen.get(snapshot.id)
+
       if (
         !current ||
         snapshot.effective_from > current.snapshot.effective_from ||
         (snapshot.effective_from === current.snapshot.effective_from &&
           version.revision > current.revision)
-      )
+      ) {
         chosen.set(snapshot.id, version)
+      }
     }
+
     const effective: EffectiveRegulation[] = []
     const withheld: WithheldRegulation[] = []
+
     for (const item of [...chosen.values()].sort((left, right) =>
       left.snapshot.id.localeCompare(right.snapshot.id),
     )) {
       const version = item.snapshot.version ?? 0
+
       if (item.notified_on === null || item.notified_on > day) {
         withheld.push({
           regulation_id: item.snapshot.id,
@@ -74,8 +83,10 @@ export class SelectEffectiveRegulationsService {
           kind: item.snapshot.kind,
           title: item.snapshot.title,
         })
+
         continue
       }
+
       effective.push({
         regulation_id: item.snapshot.id,
         revision: item.revision,
@@ -91,6 +102,7 @@ export class SelectEffectiveRegulationsService {
         notified_on: item.notified_on,
       })
     }
+
     return { effective, withheld }
   }
 }

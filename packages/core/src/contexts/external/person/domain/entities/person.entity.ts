@@ -69,9 +69,15 @@ export class PersonEntity {
     input: PersonChangeValue,
   ): PersonEntity | ConflictError {
     const next = Object.freeze(carry(new PersonChangeValue(input), previous))
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("person_revision_conflict")
-    if (previous && previous.id !== next.id) return new ConflictError("invalid_person_transition")
+    }
+
+    if (previous && previous.id !== next.id) {
+      return new ConflictError("invalid_person_transition")
+    }
+
     return new PersonEntity({
       id: next.id,
       baseRevision: next.expected_revision,
@@ -87,6 +93,7 @@ export class PersonEntity {
   /** 保存した版と同じ依頼の再送か。別名と外部リンクを省いた依頼は、保存した版が引き継いだ値と比べる。 */
   static isSameRequest(saved: PersonChangeValue, input: PersonChangeValue) {
     const command = new PersonChangeValue(input)
+
     return JSON.stringify(carry(command, saved)) === JSON.stringify(carry(saved, null))
   }
 
@@ -102,6 +109,7 @@ export class PersonEntity {
       status: "active",
       reason: registration.reason,
     })
+
     return new PersonEntity({
       id: fields.id,
       baseRevision: fields.expected_revision,
@@ -124,18 +132,30 @@ export class PersonEntity {
   ): PersonEntity | ConflictError | null {
     const heldAliases = current.aliases ?? []
     const known = new Set([current.name, ...heldAliases])
+
     const aliases = [
       ...heldAliases,
       ...new Set([registration.name, ...registration.aliases].filter((alias) => !known.has(alias))),
     ]
+
     const heldLinks = current.links ?? []
+
     const links = [
       ...heldLinks,
       ...registration.links.filter((link) => !includesLink(heldLinks, link)),
     ]
-    if (aliases.length === heldAliases.length && links.length === heldLinks.length) return null
-    if (aliases.length > PersonChangeValue.MAX_PERSON_ALIASES || links.length > MAX_EXTERNAL_LINKS)
+
+    if (aliases.length === heldAliases.length && links.length === heldLinks.length) {
+      return null
+    }
+
+    if (
+      aliases.length > PersonChangeValue.MAX_PERSON_ALIASES ||
+      links.length > MAX_EXTERNAL_LINKS
+    ) {
       return new ConflictError("person_registration_limit_exceeded")
+    }
+
     const fields = PersonChangeValue.schema.parse({
       id: current.id,
       name: current.name,
@@ -146,6 +166,7 @@ export class PersonEntity {
       links,
       reason: registration.reason,
     })
+
     return new PersonEntity({
       id: fields.id,
       baseRevision: fields.expected_revision,

@@ -29,6 +29,7 @@ export class RequireShareholderRevisionsOn {
       )
       .orderBy(desc(shareholders.revision))
       .limit(1)
+
     return batchGuard(
       this.c.env.DB,
       sql`NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify(props.entries)}) entry

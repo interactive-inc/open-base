@@ -43,17 +43,29 @@ export const POST = systemFactory.createHandlers(
       throw new SystemForbiddenError()
     }
     const accountId = zAccountId.safeParse(context.var.userId)
-    if (!accountId.success) throw new SystemDeliveryUnavailableError(accountId.error)
+    if (!accountId.success) {
+      throw new SystemDeliveryUnavailableError(accountId.error)
+    }
     const repository = new SystemDeliveryRepository(context)
     const deadLetterId = context.req.valid("param").deadLetterId
     const deadLetter = await repository.findDeadLetter(deadLetterId)
-    if (deadLetter instanceof Error) throw new SystemDeliveryUnavailableError(deadLetter)
-    if (deadLetter === null) throw new SystemDeliveryNotFoundError()
+    if (deadLetter instanceof Error) {
+      throw new SystemDeliveryUnavailableError(deadLetter)
+    }
+    if (deadLetter === null) {
+      throw new SystemDeliveryNotFoundError()
+    }
     if (deadLetter.sourceType !== "inbox") {
       const source = await repository.find(deadLetter.sourceType, deadLetter.sourceId)
-      if (source instanceof Error) throw new SystemDeliveryUnavailableError(source)
-      if (source === null) throw new SystemDeliveryNotFoundError()
-      if (source.handlerKey !== null) throw new SystemForbiddenError()
+      if (source instanceof Error) {
+        throw new SystemDeliveryUnavailableError(source)
+      }
+      if (source === null) {
+        throw new SystemDeliveryNotFoundError()
+      }
+      if (source.handlerKey !== null) {
+        throw new SystemForbiddenError()
+      }
     }
     if (deadLetter.requeuedJobId !== null) {
       return context.json({ job_id: deadLetter.requeuedJobId, replayed: true }, 200)
@@ -77,7 +89,9 @@ export const POST = systemFactory.createHandlers(
       updatedAt: now,
       completedAt: null,
     })
-    if (job instanceof Error) throw new SystemDeliveryInvalidError(job)
+    if (job instanceof Error) {
+      throw new SystemDeliveryInvalidError(job)
+    }
     const before = StableSystemAuditJsonValue.create(systemDeadLetterResponse(deadLetter))
     const after = StableSystemAuditJsonValue.create({
       ...systemDeadLetterResponse(deadLetter),
@@ -102,7 +116,9 @@ export const POST = systemFactory.createHandlers(
       metadataJson: null,
       occurredAt: now,
     })
-    if (event instanceof Error) throw new SystemDeliveryUnavailableError(event)
+    if (event instanceof Error) {
+      throw new SystemDeliveryUnavailableError(event)
+    }
     const auditRepository = new SystemAuditEventRepository(context)
     const auditStatements = auditRepository.prepareAppend(event)
     const result = await repository.requeueDeadLetter(
@@ -111,9 +127,15 @@ export const POST = systemFactory.createHandlers(
       accountId.data,
       auditStatements,
     )
-    if (result instanceof Error) throw new SystemDeliveryUnavailableError(result)
-    if (result === "not_found") throw new SystemDeliveryNotFoundError()
-    if (result === "conflict") throw new SystemDeliveryConflictError()
+    if (result instanceof Error) {
+      throw new SystemDeliveryUnavailableError(result)
+    }
+    if (result === "not_found") {
+      throw new SystemDeliveryNotFoundError()
+    }
+    if (result === "conflict") {
+      throw new SystemDeliveryConflictError()
+    }
     return context.json(
       { job_id: result.jobId, replayed: result.status === "replayed" },
       result.status === "replayed" ? 200 : 201,

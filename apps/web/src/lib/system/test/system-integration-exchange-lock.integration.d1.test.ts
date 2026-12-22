@@ -107,7 +107,9 @@ describe("外部交換のsnapshotによる楽観ロック", () => {
       externalReference: null,
       errorCode: null,
     })
-    if (succeeded instanceof Error) throw succeeded
+    if (succeeded instanceof Error) {
+      throw succeeded
+    }
 
     expect(await repository.write(succeeded, pending, auditStatements)).toMatchObject({
       kind: "unavailable",
@@ -139,7 +141,9 @@ async function createFixture(): Promise<SystemSessionTestContext> {
     updatedAt,
     completedAt: null,
   })
-  if (pending instanceof Error) throw pending
+  if (pending instanceof Error) {
+    throw pending
+  }
   expect(
     await new SystemIntegrationExchangeRepository(createContext(fixture.context.env.DB)).write(
       pending,
@@ -155,8 +159,12 @@ async function findExchange(
   repository: SystemIntegrationExchangeRepository,
 ): Promise<IntegrationExchangeEntity> {
   const exchange = await repository.find(exchangeId)
-  if (exchange === null) throw new Error("exchange not found")
-  if (exchange instanceof Error) throw exchange
+  if (exchange === null) {
+    throw new Error("exchange not found")
+  }
+  if (exchange instanceof Error) {
+    throw exchange
+  }
   return exchange
 }
 
@@ -206,7 +214,9 @@ function createAuditEvent(transition: Transition): SystemAuditEventEntity {
     metadataJson: null,
     occurredAt: transition.at,
   })
-  if (event instanceof Error) throw event
+  if (event instanceof Error) {
+    throw event
+  }
   return event
 }
 

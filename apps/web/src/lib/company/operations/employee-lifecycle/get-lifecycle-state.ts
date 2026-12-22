@@ -48,11 +48,13 @@ export class GetLifecycleState {
     asOf?: string
   }): Promise<LifecycleStateWithManagers | CompanyOperationError> {
     let asOf: CalendarDate
+
     if (props.asOf === undefined) {
       const resolved = new ResolveCompanyBusinessDateService().resolve({
         now: this.c.env.NOW ?? new Date().toISOString(),
         timeZone: this.c.env.COMPANY_TIME_ZONE,
       })
+
       if (typeof resolved !== "string") {
         return new CompanyUnavailableError(
           "会社営業日を解決できません",
@@ -62,6 +64,7 @@ export class GetLifecycleState {
           },
         )
       }
+
       asOf = resolved
     } else if (!CalendarDateValue.isValid(props.asOf)) {
       return new CompanyValidationError("as_of が不正です", "personnel_action_invalid_transition")
@@ -70,6 +73,7 @@ export class GetLifecycleState {
     }
 
     const reporting = await new CompanyReportingRelationsReadAdapter(this.c).readSnapshot(asOf)
+
     if (!reporting.ok) {
       return new CompanyUnavailableError(
         "上長関係を読み直してください。",
@@ -86,11 +90,13 @@ export class GetLifecycleState {
     if (workforce.kind === "not_found") {
       return new CompanyNotFoundError("従業員が見つかりません", "employee_not_found")
     }
+
     if (workforce.kind === "unavailable") {
       return new CompanyUnexpectedError("基準日現在の人事状態を取得できません", {
         cause: workforce.cause,
       })
     }
+
     if (workforce.kind === "invalid_schedule") {
       return new CompanyUnavailableError(
         "人事ライフサイクルの保存状態が不正です",
@@ -98,6 +104,7 @@ export class GetLifecycleState {
         { cause: workforce.error },
       )
     }
+
     if (workforce.kind === "invalid_organization") {
       return new CompanyUnavailableError(
         "会社組織の保存状態が不正です",
@@ -112,8 +119,13 @@ export class GetLifecycleState {
       [props.employeeId],
       asOf,
     )
-    if (states instanceof CompanyOperationError) return states
+
+    if (states instanceof CompanyOperationError) {
+      return states
+    }
+
     const projection = states.get(props.employeeId)
+
     if (projection === undefined) {
       return new CompanyUnavailableError(
         "人事ライフサイクルの表示状態を解決できません",
@@ -132,6 +144,7 @@ export class GetLifecycleState {
     }
 
     const organization = await new ReadOrganizationUnits(this.c).readSnapshot(asOf)
+
     if (!organization.ok) {
       return new CompanyUnavailableError(
         "組織情報を読み直してください。",
@@ -139,12 +152,14 @@ export class GetLifecycleState {
         { cause: organization.cause },
       )
     }
+
     if (organization.snapshot.revision !== workforce.organizationRevision) {
       return new CompanyConflictError(
         "組織情報が変わりました。読み直してください。",
         "organization_revision_conflict",
       )
     }
+
     const unitById = new Map(
       organization.snapshot.units
         .filter((unit) => !unit.isVoid && new HalfOpenPeriod(unit).containsDate(asOf))
@@ -157,6 +172,7 @@ export class GetLifecycleState {
         (relation) => relation.employeeId === props.employeeId,
       ),
     })
+
     if (relations instanceof Error) {
       return new CompanyUnavailableError(
         "上長関係を確認してください。",
@@ -164,27 +180,36 @@ export class GetLifecycleState {
         { cause: relations },
       )
     }
+
     const managers = await new ReadCompanySnapshotEmployeesAdapter(this.c).read({
       employeeIds: [...new Set(relations.map((relation) => relation.managerEmployeeId))],
       asOf,
       organizationRevision: workforce.organizationRevision,
       companyRevision: reporting.companyRevision,
     })
-    if (managers instanceof CompanyOperationError) return managers
+
+    if (managers instanceof CompanyOperationError) {
+      return managers
+    }
+
     if (managers instanceof Error) {
       return new CompanyUnexpectedError("上長情報を読み直してください。", { cause: managers })
     }
+
     const codeById = new Map(managers.map((manager) => [manager.id, manager.employeeCode]))
+
     const withManagers = (
       assignment: LifecycleAssignmentState,
     ): LifecycleAssignmentWithManagers | CompanyUnavailableError => {
       const unit = unitById.get(assignment.organizationUnitId)
+
       if (unit === undefined) {
         return new CompanyUnavailableError(
           "所属先の組織情報を読み直してください。",
           "lifecycle_projection_mismatch",
         )
       }
+
       const managerEmployeeIds = [
         ...new Set(
           relations
@@ -192,12 +217,15 @@ export class GetLifecycleState {
             .map((relation) => relation.managerEmployeeId),
         ),
       ].toSorted()
+
       const managerEmployeeCodes = managerEmployeeIds
         .flatMap((id) => {
           const code = codeById.get(id)
+
           return code === undefined || code === null ? [] : [code]
         })
         .toSorted()
+
       return {
         ...assignment,
         departmentCode: unit.code,
@@ -209,15 +237,26 @@ export class GetLifecycleState {
         managerEmployeeCodes,
       }
     }
+
     const primaryAssignment =
       state.primaryAssignment === null ? null : withManagers(state.primaryAssignment)
-    if (primaryAssignment instanceof CompanyUnavailableError) return primaryAssignment
+
+    if (primaryAssignment instanceof CompanyUnavailableError) {
+      return primaryAssignment
+    }
+
     const concurrentAssignments: LifecycleAssignmentWithManagers[] = []
+
     for (const assignment of state.concurrentAssignments) {
       const resolved = withManagers(assignment)
-      if (resolved instanceof CompanyUnavailableError) return resolved
+
+      if (resolved instanceof CompanyUnavailableError) {
+        return resolved
+      }
+
       concurrentAssignments.push(resolved)
     }
+
     return {
       ...state,
       primaryAssignment,

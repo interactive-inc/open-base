@@ -79,7 +79,9 @@ export async function createCompanyPlaceTestContext(schemaSql?: string) {
       reason: "Confirm place history",
       recordedAt: Date.parse("2030-06-01T00:00:00Z"),
     })
-    if (command instanceof Error) throw command
+    if (command instanceof Error) {
+      throw command
+    }
     return repository.write(command)
   }
   const saved = async () => ({

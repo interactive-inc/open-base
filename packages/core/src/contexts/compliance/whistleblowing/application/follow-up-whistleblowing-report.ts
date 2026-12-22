@@ -47,33 +47,53 @@ export class FollowUpWhistleblowingReport {
   }
 
   async execute(props: Props) {
-    if (await this.deps.whistleblowingFollowUpLimitAdapter.isLimited(this.deps.nowMs))
+    if (await this.deps.whistleblowingFollowUpLimitAdapter.isLimited(this.deps.nowMs)) {
       return new TooManyRequestsError("follow_up_limited")
+    }
+
     const code = FollowUpCodeValue.parse(props.code)
     const report = code ? await this.deps.reportsRepository.findByCode(await code.digest()) : null
+
     if (!report) {
       await this.deps.whistleblowingFollowUpLimitAdapter.recordFailure(this.deps.nowMs)
+
       return new NotFoundError("follow_up_code_invalid")
     }
+
     // 足す前に通報の中身と通知を今の鍵で開けることを確かめ、開けなければ足さない。
     const view = await this.deps.reportsRepository.reporterView(report.id, this.deps.sealer)
-    if (view instanceof ApplicationError) return view
+
+    if (view instanceof ApplicationError) {
+      return view
+    }
+
     const adds = props.message !== null || props.personnel_action_ids.length > 0
     let added: { sequence: number } | null = null
+
     if (adds) {
-      if (props.key === null) return new ValidationError("idempotency_key_required")
+      if (props.key === null) {
+        return new ValidationError("idempotency_key_required")
+      }
+
       const keySha256 = await FollowUpCodeValue.sha256Hex(`message:${props.key}`)
+
       const content = {
         message: props.message,
         personnel_action_ids: props.personnel_action_ids,
       }
+
       // 中身のハッシュに冪等キーを混ぜ、表を読めても中身を推し当てて確かめられないようにする。
       const digest = await FollowUpCodeValue.sha256Hex(
         JSON.stringify({ key: props.key, report_id: report.id, ...content }),
       )
+
       const replayed = async () => {
         const replay = await this.deps.reportsRepository.findReplay(keySha256, this.deps.today)
-        if (!replay) return null
+
+        if (!replay) {
+          return null
+        }
+
         return replay.target === "message" &&
           replay.reportId === report.id &&
           replay.digest === digest &&
@@ -81,11 +101,18 @@ export class FollowUpWhistleblowingReport {
           ? { sequence: replay.sequence }
           : new ConflictError("idempotency_key_reused")
       }
+
       const prior = await replayed()
-      if (prior instanceof ApplicationError) return prior
-      if (prior) added = prior
-      else {
+
+      if (prior instanceof ApplicationError) {
+        return prior
+      }
+
+      if (prior) {
+        added = prior
+      } else {
         const sequence = await this.deps.messagesRepository.nextSequence(report.id)
+
         const result = await this.deps.messagesRepository.append(
           {
             reportId: report.id,
@@ -108,13 +135,24 @@ export class FollowUpWhistleblowingReport {
           },
           this.deps.sealer,
         )
+
         if (result instanceof ApplicationError && result.code === "idempotency_conflict") {
           const again = await replayed()
-          if (again === null) return new ConflictError("idempotency_key_reused")
-          if (again instanceof ApplicationError) return again
+
+          if (again === null) {
+            return new ConflictError("idempotency_key_reused")
+          }
+
+          if (again instanceof ApplicationError) {
+            return again
+          }
+
           added = again
-        } else if (result instanceof ApplicationError) return result
-        else added = { sequence }
+        } else if (result instanceof ApplicationError) {
+          return result
+        } else {
+          added = { sequence }
+        }
       }
     } else {
       await this.deps.reportsRepository.recordFollowUp([
@@ -127,6 +165,7 @@ export class FollowUpWhistleblowingReport {
         }),
       ])
     }
+
     return {
       kind: report.kind,
       received_on: report.receivedOn,

@@ -63,7 +63,11 @@ export class HealthErasureRepository {
         ...access.guards,
       ])
     )[0]
-    if (!result) throw new Error("health_erasure_unavailable")
+
+    if (!result) {
+      throw new Error("health_erasure_unavailable")
+    }
+
     return result.results.map((row) => ({
       id: row.id,
       type: row.type,
@@ -97,6 +101,7 @@ export class HealthErasureRepository {
       ),
       toD1Statement(this.c.env.DB, sql`DELETE FROM ${records} WHERE record_id = ${target.id}`),
     ])
+
     const event = new HealthAccessEventRepository(this.c).prepare({
       accountId: access.accountId,
       requestId: access.requestId,
@@ -111,12 +116,19 @@ export class HealthErasureRepository {
         revision: target.revision,
       })),
     })
+
     try {
       await this.c.env.DB.batch([...access.guards, ...statements, event])
+
       return { erased: targets.length }
     } catch (error) {
-      if (error instanceof Error && /malformed JSON|catalog_revision_conflict/i.test(error.message))
+      if (
+        error instanceof Error &&
+        /malformed JSON|catalog_revision_conflict/i.test(error.message)
+      ) {
         return new ConflictError("catalog_write_conflict", undefined, { cause: error })
+      }
+
       throw error
     }
   }

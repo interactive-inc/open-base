@@ -17,7 +17,9 @@ export async function hashAuditFilters(filters: AuditEventFilters): Promise<stri
       to_epoch: filters.toEpoch ?? null,
     }
     const canonical = CanonicalSystemJsonValue.create(normalized)
-    if (canonical instanceof Error) throw canonical
+    if (canonical instanceof Error) {
+      throw canonical
+    }
     const bytes = new TextEncoder().encode(`${FILTER_HASH_PREFIX}${canonical.toString()}`)
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))
     return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("")

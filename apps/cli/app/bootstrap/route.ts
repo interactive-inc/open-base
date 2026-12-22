@@ -37,11 +37,16 @@ export default factory.createHandlers(
   ),
   async (c) => {
     const input = c.req.valid("json")
-    if (input.help) return c.text(help)
-    if (!input.email || !input["company-data"] || !input["idempotency-key"])
+    if (input.help) {
+      return c.text(help)
+    }
+    if (!input.email || !input["company-data"] || !input["idempotency-key"]) {
       throw new UsageError("--email・--company-data・--idempotency-key が必要です")
+    }
     const token = input.token ?? process.env.BOOTSTRAP_TOKEN
-    if (!token) throw new UsageError("--token または環境変数 BOOTSTRAP_TOKEN が必要です")
+    if (!token) {
+      throw new UsageError("--token または環境変数 BOOTSTRAP_TOKEN が必要です")
+    }
     const declaration = z
       .object({
         name: z.string().trim().min(1).max(200),
@@ -61,17 +66,21 @@ export default factory.createHandlers(
       })
       .strict()
       .safeParse(await readJsonObjectFile(input["company-data"]))
-    if (!declaration.success) throw new InputError("確認済み会社JSONの形式が不正です")
+    if (!declaration.success) {
+      throw new InputError("確認済み会社JSONの形式が不正です")
+    }
     const baseUrl = resolveBaseUrl(input["base-url"])
     const client = await createClient(baseUrl)
     // パスキーの配備は招待のURLを、OIDCの配備（--oidc-subject）はIdPでのサインインを案内する。
     const method =
       input["sign-in-method"] ?? (input["oidc-subject"] === undefined ? "passkey" : "oidc")
     const password = process.env.BASE_BOOTSTRAP_PASSWORD
-    if (method === "password" && !password)
+    if (method === "password" && !password) {
       throw new UsageError("BASE_BOOTSTRAP_PASSWORD を設定してください")
-    if (method === "oidc" && !input["oidc-subject"])
+    }
+    if (method === "oidc" && !input["oidc-subject"]) {
       throw new UsageError("--oidc-subject が必要です")
+    }
     let created: "password" | "passkey" | "oidc" | null = null
     let enrollmentUrl: string | null = null
     try {
@@ -98,7 +107,9 @@ export default factory.createHandlers(
         created = "passkey"
       }
     } catch (error) {
-      if (!(error instanceof ApiError) || error.status !== 409) throw error
+      if (!(error instanceof ApiError) || error.status !== 409) {
+        throw error
+      }
     }
     const session = await new SettingsFile().tokensFor(baseUrl)
     if (created !== null || session.token === null) {

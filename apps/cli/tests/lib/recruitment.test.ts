@@ -37,11 +37,12 @@ test("CLI lists and saves recruitment records and erases a candidate with an ide
       (await run(["recruitment", "application", "list", "--id", id, "--history", "true"])).code,
     ).toBe(0)
     expect((await run(["recruitment", "erasure", "list", "--due_by", "2026-12-31"])).code).toBe(0)
-    for (const resource of ["posting", "application"])
+    for (const resource of ["posting", "application"]) {
       expect(
         (await run(["recruitment", resource, "save", "--data", file, "--idempotency-key", key]))
           .code,
       ).toBe(0)
+    }
     const erasure = { candidate_id: crypto.randomUUID(), basis: "candidate_request" }
     await writeFile(file, JSON.stringify(erasure))
     expect(

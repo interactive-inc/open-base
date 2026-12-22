@@ -19,20 +19,26 @@ export function readOidcConfiguration(
 ): OidcConfiguration | null {
   const issuer = text(env.IDENTITY_ISSUER)
   const clientId = text(env.OIDC_CLIENT_ID)
-  if (issuer === null || clientId === null) return null
+  if (issuer === null || clientId === null) {
+    return null
+  }
   let url: URL
   try {
     url = new URL(issuer)
   } catch {
     return null
   }
-  if (!isSecureOidcUrl(url) || url.search !== "" || url.hash !== "") return null
+  if (!isSecureOidcUrl(url) || url.search !== "" || url.hash !== "") {
+    return null
+  }
   const excludedAudiences = [
     text(env.IDENTITY_ACCESS_TOKEN_AUDIENCE),
     text(env.SERVICE_BINDING_ACCESS_TOKEN_AUDIENCE),
   ].filter((audience): audience is string => audience !== null)
   // client IDがAPI用のaudと同じなら、ID tokenとaccess tokenを取り違えるので使わない。
-  if (excludedAudiences.includes(clientId)) return null
+  if (excludedAudiences.includes(clientId)) {
+    return null
+  }
   return Object.freeze({
     issuer,
     clientId,

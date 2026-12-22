@@ -31,47 +31,79 @@ export class ReleaseRecordSourceFreeze {
 
   async execute(props: Props): Promise<Result> {
     const command = RecordSourceFreezeEntity.prepareChange(omitKeys(props, ["now"]), props.now)
-    if (command instanceof Error) return new Error("invalid source freeze release")
+
+    if (command instanceof Error) {
+      return new Error("invalid source freeze release")
+    }
+
     const existing = await this.deps.recordSourceFreezeRepository.find(
       this.deps.authorization,
       command.id,
     )
-    if (existing instanceof Error) return existing
+
+    if (existing instanceof Error) {
+      return existing
+    }
+
     if (
       existing === null ||
       existing.sourceNamespace !== command.sourceNamespace ||
       existing.ownerContext !== command.ownerContext
-    )
+    ) {
       return new NotFoundError("not_found")
+    }
+
     const matches = (freeze: RecordSourceFreezeEntity) =>
       freeze.release?.actorAccountId === command.actorAccountId &&
       freeze.release.reason === command.reason
-    if (existing.release !== null)
+
+    if (existing.release !== null) {
       return matches(existing)
         ? { kind: "replayed", freeze: existing }
         : new ConflictError("conflict")
+    }
+
     const freeze = existing.lift({
       actorAccountId: command.actorAccountId,
       reason: command.reason,
       at: props.now.toISOString(),
       auditEventId: this.c.var.uuid(),
     })
-    if (freeze instanceof Error) return freeze
+
+    if (freeze instanceof Error) {
+      return freeze
+    }
+
     const audit = freeze.audit(existing)
-    if (audit instanceof Error) return audit
+
+    if (audit instanceof Error) {
+      return audit
+    }
+
     const result = await this.deps.recordSourceFreezeRepository.write(
       this.deps.authorization,
       freeze,
       audit,
       existing,
     )
-    if (result === "written") return { kind: "released", freeze }
-    if (!(result instanceof ConflictError)) return result
+
+    if (result === "written") {
+      return { kind: "released", freeze }
+    }
+
+    if (!(result instanceof ConflictError)) {
+      return result
+    }
+
     const raced = await this.deps.recordSourceFreezeRepository.find(
       this.deps.authorization,
       command.id,
     )
-    if (raced instanceof Error) return raced
+
+    if (raced instanceof Error) {
+      return raced
+    }
+
     return raced !== null && matches(raced)
       ? { kind: "replayed", freeze: raced }
       : new ConflictError("conflict")

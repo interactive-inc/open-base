@@ -45,12 +45,19 @@ export class SystemRoleBindingRepository {
          WHERE account_id = ${accountId}
          ORDER BY created_at, id`,
       ).all<BindingRow>()
-      if (!rows.success) return new Error("failed to list System role bindings")
+
+      if (!rows.success) {
+        return new Error("failed to list System role bindings")
+      }
 
       const bindings: Array<RoleBindingEntity> = []
+
       for (const row of rows.results) {
         const binding = this.toBinding(row)
-        if (binding instanceof Error) return binding
+
+        if (binding instanceof Error) {
+          return binding
+        }
 
         bindings.push(binding)
       }
@@ -70,7 +77,10 @@ export class SystemRoleBindingRepository {
          WHERE id = ${bindingId}
          LIMIT 1`,
       ).first<BindingRow>()
-      if (row === null) return null
+
+      if (row === null) {
+        return null
+      }
 
       return this.toBinding(row)
     } catch (caught) {
@@ -84,9 +94,13 @@ export class SystemRoleBindingRepository {
     binding: RoleBindingEntity,
     auditStatements: ReadonlyArray<D1PreparedStatement>,
   ): Promise<SystemRoleBindingMutation | Error> {
-    if (roleBindingAssignmentService.isSelfAssignment(actorAccountId, binding.accountId))
+    if (roleBindingAssignmentService.isSelfAssignment(actorAccountId, binding.accountId)) {
       return "forbidden"
-    if (!role.acceptsBindingResource(binding.resource?.type ?? null)) return "conflict"
+    }
+
+    if (!role.acceptsBindingResource(binding.resource?.type ?? null)) {
+      return "conflict"
+    }
 
     try {
       const statements = [
@@ -118,7 +132,9 @@ export class SystemRoleBindingRepository {
         ),
         ...auditStatements,
       ]
+
       const executions = await this.c.env.DB.batch(statements)
+
       if (executions.length !== statements.length || executions.some((entry) => !entry.success)) {
         return new Error("System role binding creation batch did not succeed")
       }
@@ -128,6 +144,7 @@ export class SystemRoleBindingRepository {
       if (caught instanceof Error && caught.message.includes("integer overflow")) {
         return "forbidden"
       }
+
       if (
         caught instanceof Error &&
         (caught.message.includes("malformed JSON") ||
@@ -147,10 +164,15 @@ export class SystemRoleBindingRepository {
     now: Date,
     auditStatements: ReadonlyArray<D1PreparedStatement>,
   ): Promise<SystemRoleBindingMutation | Error> {
-    if (binding.revokedAt !== null) return "not_found"
+    if (binding.revokedAt !== null) {
+      return "not_found"
+    }
+
     // 自分のbindingのrevokeは常に特権を失う方向なので、root残存数によらず拒否する。
     // createの自己付与拒否およびsetStatusの自己無効化拒否と判定順を揃える。
-    if (actorAccountId === binding.accountId) return "forbidden"
+    if (actorAccountId === binding.accountId) {
+      return "forbidden"
+    }
 
     try {
       const statements = [
@@ -179,7 +201,9 @@ export class SystemRoleBindingRepository {
         this.prepareLastRootGuard(),
         ...auditStatements,
       ]
+
       const executions = await this.c.env.DB.batch(statements)
+
       if (executions.length !== statements.length || executions.some((entry) => !entry.success)) {
         return new Error("System role binding revocation batch did not succeed")
       }
@@ -189,8 +213,10 @@ export class SystemRoleBindingRepository {
       if (caught instanceof Error && caught.message.includes("integer overflow")) {
         return "forbidden"
       }
+
       if (caught instanceof Error && caught.message.includes("malformed JSON")) {
         const current = await this.find(binding.id)
+
         if (
           current === null ||
           (current instanceof RoleBindingEntity && current.revokedAt !== null)

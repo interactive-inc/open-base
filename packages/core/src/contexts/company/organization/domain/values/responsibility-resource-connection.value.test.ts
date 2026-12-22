@@ -39,7 +39,9 @@ function resource(overrides: Partial<ResourceRevisionInput> = {}) {
     },
     ...overrides,
   })
-  if (created instanceof Error) throw created
+  if (created instanceof Error) {
+    throw created
+  }
   return created
 }
 
@@ -68,7 +70,9 @@ test("明示した既存IDと全revisionを保持し、連続した期間の分�
     periods: [period()],
   })
   expect(connection).not.toBeInstanceOf(Error)
-  if (connection instanceof Error) throw connection
+  if (connection instanceof Error) {
+    throw connection
+  }
   expect(connection.head).toBe(history[1]!)
   expect(history.map((entry) => entry.revision)).toEqual([1, 2])
 })

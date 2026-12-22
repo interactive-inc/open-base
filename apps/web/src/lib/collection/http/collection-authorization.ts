@@ -15,10 +15,13 @@ export function collectionAuthorization(
 ) {
   c.header("Cache-Control", "no-store")
   const authentication = c.var.bearerReadAuthentication
-  if (!authentication) throw new HTTPException(401)
+  if (!authentication) {
+    throw new HTTPException(401)
+  }
   const archived = c.env.APP_AUDIT_ARCHIVE !== undefined || c.env.APP_AUDIT_PUBLIC_KEY !== undefined
-  if (archived && (!c.env.APP_AUDIT_ARCHIVE || !c.env.APP_AUDIT_PUBLIC_KEY))
+  if (archived && (!c.env.APP_AUDIT_ARCHIVE || !c.env.APP_AUDIT_PUBLIC_KEY)) {
     throw new HTTPException(503)
+  }
 
   const authorization = new AuthorizeCollectionAccess(c)
   return authorization.execute({

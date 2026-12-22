@@ -33,26 +33,39 @@ export class RemindAnnouncement {
 
   async execute(props: Props) {
     const prior = await this.deps.remindersRepository.replay(props.key)
-    if (prior)
+
+    if (prior) {
       return prior.announcement_id === props.id &&
         prior.revision === props.revision &&
         prior.reason === (props.reason ?? null)
         ? prior
         : new ConflictError("idempotency_key_reused")
+    }
+
     const latest = await this.deps.announcementsRepository.latest(props.id)
-    if (!latest) return new NotFoundError("announcement_not_found")
+
+    if (!latest) {
+      return new NotFoundError("announcement_not_found")
+    }
+
     const acknowledged = new Set(
       (await this.deps.acknowledgmentsRepository.list(props.id))
         .filter((item) => item.revision === props.revision)
         .map((item) => item.employee_id),
     )
+
     const recipients = announcementAcknowledgmentService.pendingRecipients(latest.snapshot, {
       revision: props.revision,
       today: this.deps.today,
       acknowledged,
     })
-    if (recipients instanceof ApplicationError) return recipients
+
+    if (recipients instanceof ApplicationError) {
+      return recipients
+    }
+
     const reminderId = this.c.var.uuid()
+
     const notifications = this.deps.notificationAdapter.notify(this.deps.at, {
       kind: "reminded",
       announcementId: latest.snapshot.id,
@@ -60,7 +73,11 @@ export class RemindAnnouncement {
       publicationKey: `${latest.snapshot.id}:reminder:${reminderId}`,
       accountIds: recipients.flatMap((recipient) => recipient.account_id ?? []),
     })
-    if (notifications instanceof ApplicationError) return notifications
+
+    if (notifications instanceof ApplicationError) {
+      return notifications
+    }
+
     return this.deps.remindersRepository.save(
       {
         id: reminderId,

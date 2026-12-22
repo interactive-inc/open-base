@@ -17,15 +17,24 @@ export type SealedEnvelope = Readonly<{ v: 1; kid: number; iv: string; ct: strin
 
 /** 封筒の形を確かめ、nonceと暗号文をバイト列に戻す。形が崩れていれば null。 */
 export function parseEnvelope(value: unknown) {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return null
-  const record = value as Record<string, unknown>
-  if (Object.keys(record).some((key) => !["v", "kid", "iv", "ct"].includes(key))) return null
-  if (record.v !== ENVELOPE_VERSION) return null
-  const kid = record.kid
-  if (typeof kid !== "number" || !Number.isSafeInteger(kid) || kid < 1 || kid > MAX_KEY_ID)
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return null
+  }
+  const record = value as Record<string, unknown>
+  if (Object.keys(record).some((key) => !["v", "kid", "iv", "ct"].includes(key))) {
+    return null
+  }
+  if (record.v !== ENVELOPE_VERSION) {
+    return null
+  }
+  const kid = record.kid
+  if (typeof kid !== "number" || !Number.isSafeInteger(kid) || kid < 1 || kid > MAX_KEY_ID) {
+    return null
+  }
   const iv = typeof record.iv === "string" ? decodeBase64(record.iv) : null
   const ct = typeof record.ct === "string" ? decodeBase64(record.ct) : null
-  if (iv === null || iv.length !== NONCE_BYTE_LENGTH || ct === null || ct.length < 16) return null
+  if (iv === null || iv.length !== NONCE_BYTE_LENGTH || ct === null || ct.length < 16) {
+    return null
+  }
   return { kid, iv, ct }
 }

@@ -48,6 +48,7 @@ export class ResolutionArticlesRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     return (result?.results ?? []).map((row) => ({ revision: row.revision, ...parse(row) }))
   }
 
@@ -57,8 +58,10 @@ export class ResolutionArticlesRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -75,6 +78,7 @@ export class ResolutionArticlesRepository {
       reason: record.reason,
       id: record.id,
     }
+
     return this.c.var.revisions.save(storage, { command, key })
   }
 }

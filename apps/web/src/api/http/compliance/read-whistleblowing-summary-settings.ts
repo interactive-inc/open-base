@@ -16,14 +16,16 @@ export async function readWhistleblowingSummarySettings(c: Context<HonoEnv>, tod
   const minimum = suppressWhistleblowingSummaryService.parseWhistleblowingSummaryMinimum(
     c.env.WHISTLEBLOWING_SUMMARY_MINIMUM_COUNT,
   )
-  if (minimum instanceof Error)
+  if (minimum instanceof Error) {
     throw new HTTPException(503, { message: "whistleblowing_summary_configuration_invalid" })
+  }
   const profile = await readCompanyOrganizationProfile({
     database: c.env.DB,
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     effectiveOn: CalendarDateValue.restore(today),
   })
-  if (profile instanceof Error)
+  if (profile instanceof Error) {
     throw new HTTPException(503, { message: "company_profile_unavailable" })
+  }
   return { minimum, startMonth: profile?.fiscalYearStartMonth ?? 1 }
 }

@@ -47,10 +47,16 @@ export class EmployeeLifecycleWorkforceAdapter implements WorkforceLifecycleRead
         this.c.env.DB,
         sql`SELECT id FROM company_employees WHERE id = ${employeeId}`,
       ).first<string>("id")
-      if (exists === null) return { ok: true, schedule: null }
+
+      if (exists === null) {
+        return { ok: true, schedule: null }
+      }
 
       const source = await new ReadEmployeeLifecycle(this.c).loadSchedule(employeeId)
-      if (source instanceof CompanyOperationError) return { ok: false, cause: source }
+
+      if (source instanceof CompanyOperationError) {
+        return { ok: false, cause: source }
+      }
 
       const results2 = await Promise.all([
         toD1Statement(
@@ -78,11 +84,14 @@ export class EmployeeLifecycleWorkforceAdapter implements WorkforceLifecycleRead
         ).all<ResponsibilityRow>(),
         new ReadWorkforceBaselineStates(this.c).execute(),
       ])
+
       const assignments = results2[0]
       const responsibilities = results2[1]
       const baselineStates = results2[2]
+
       const baseSchedule =
         workforceSchedule.workforceScheduleFromLifecycle([source])[0] ?? emptySchedule(employeeId)
+
       const schedule = new AttachOrganizationPeriods().execute({
         schedules: [
           {

@@ -34,6 +34,7 @@ export class PersonnelActionPersistenceAdapter {
     props: PersonnelActionPersistenceProps,
   ): Promise<D1PreparedStatement[] | CompanyOperationError> {
     const prepared = await this.prepareResult(props)
+
     return prepared instanceof CompanyOperationError ? prepared : prepared.statements
   }
 
@@ -48,13 +49,24 @@ export class PersonnelActionPersistenceAdapter {
       props.projection.mutations.some(
         (mutation) => mutation.periodType === "employment" && mutation.before === null,
       )
-    )
+    ) {
       return new CompanyUnexpectedError("新しい雇用の区分が指定されていません")
+    }
+
     const referenceError = await this.validatePositionReference(props)
-    if (referenceError !== null) return referenceError
+
+    if (referenceError !== null) {
+      return referenceError
+    }
+
     const journal = await new CompanyPersonnelResourceJournalAdapter(this.c).prepare(props)
-    if (journal instanceof CompanyOperationError) return journal
+
+    if (journal instanceof CompanyOperationError) {
+      return journal
+    }
+
     const action = { ...props.action, summary: journal.summary }
+
     const statements = personnelActionStatements.buildPersonnelActionStatements(
       this.c,
       { ...props, action },
@@ -64,7 +76,11 @@ export class PersonnelActionPersistenceAdapter {
       journal.openingEmploymentStatements,
       journal.identityStatements,
     )
-    if (statements instanceof CompanyOperationError) return statements
+
+    if (statements instanceof CompanyOperationError) {
+      return statements
+    }
+
     if (props.command.expectedCompanyRevision !== undefined) {
       statements.unshift(
         toD1Statement(
@@ -75,6 +91,7 @@ export class PersonnelActionPersistenceAdapter {
         ),
       )
     }
+
     return { statements, action }
   }
 
@@ -82,13 +99,22 @@ export class PersonnelActionPersistenceAdapter {
     props: PersonnelActionPersistenceProps,
   ): Promise<CompanyOperationError | null> {
     const invalid = new ValidatePersonnelPositionReferenceService().validate(props.command)
-    if (invalid !== null) return invalid
+
+    if (invalid !== null) {
+      return invalid
+    }
+
     const action =
       props.command.input.kind === "corrected"
         ? props.command.input.replacementAction
         : props.command.input
-    if (!("positionReference" in action) || action.positionReference === undefined) return null
+
+    if (!("positionReference" in action) || action.positionReference === undefined) {
+      return null
+    }
+
     const reference = action.positionReference
+
     const snapshot = await new ReadCompanyResources(this.c).findMany({
       organizationId: reference.organizationId,
       organizationRevision: reference.organizationRevision,
@@ -96,16 +122,22 @@ export class PersonnelActionPersistenceAdapter {
       types: ["position"],
       ids: [reference.resourceId],
     })
-    if (!snapshot.ok)
+
+    if (!snapshot.ok) {
       return new CompanyUnexpectedError("役職の参照根拠を検証できません", { cause: snapshot.cause })
+    }
+
     const position = snapshot.resources[0]
+
     if (
       snapshot.resources.length !== 1 ||
       position?.revision !== reference.resourceRevision ||
       position.readText("code") !== reference.code ||
       position.readText("officialName") !== action.positionTitle
-    )
+    ) {
       return new CompanyValidationError("役職の参照根拠が公開履歴と一致しません", "invalid_change")
+    }
+
     return null
   }
 
@@ -114,9 +146,14 @@ export class PersonnelActionPersistenceAdapter {
     authorizationAssertions: ReadonlyArray<D1PreparedStatement>,
   ): Promise<PersonnelActionRecord | CompanyOperationError> {
     const prepared = await this.prepareResult(props)
-    if (prepared instanceof CompanyOperationError) return prepared
+
+    if (prepared instanceof CompanyOperationError) {
+      return prepared
+    }
+
     const statements = prepared.statements
     const action = prepared.action
+
     statements.unshift(...authorizationAssertions)
 
     try {
@@ -128,13 +165,17 @@ export class PersonnelActionPersistenceAdapter {
 
       return action
     } catch (cause) {
-      if (isAuthorizationRejected("human", cause) || isAuthorizationRejected("machine", cause))
+      if (isAuthorizationRejected("human", cause) || isAuthorizationRejected("machine", cause)) {
         return new CompanyForbiddenError("人事発令の権限を確認してください。", "forbidden")
-      if (isEmploymentEmployerReferenceInvalid(cause))
+      }
+
+      if (isEmploymentEmployerReferenceInvalid(cause)) {
         return new CompanyValidationError(
           "雇用期間を覆う雇用主法人を確認できません",
           "invalid_employment_employer",
         )
+      }
+
       if (isAbortedByGuard(cause)) {
         return new CompanyConflictError("人事情報が同時に更新されました", "personnel_action_stale")
       }
@@ -154,7 +195,10 @@ export class PersonnelActionPersistenceAdapter {
     }>,
   ): Promise<true | CompanyOperationError | Error> {
     const statements = await this.prepare(props.persistence)
-    if (statements instanceof CompanyOperationError) return statements
+
+    if (statements instanceof CompanyOperationError) {
+      return statements
+    }
 
     const executed = await new OpenAuthorizedExecution(this.c).execute({
       authorization: props.authorization,
@@ -173,17 +217,21 @@ export class PersonnelActionPersistenceAdapter {
         abortWhenPreviousStatementChangedNoRows(this.c.env.DB),
       ],
     })
-    if (isEmploymentEmployerReferenceInvalid(executed))
+
+    if (isEmploymentEmployerReferenceInvalid(executed)) {
       return new CompanyValidationError(
         "雇用期間を覆う雇用主法人を確認できません",
         "invalid_employment_employer",
       )
+    }
+
     if (executed instanceof Error && isAbortedByGuard(executed)) {
       return new CompanyConflictError(
         "発令内容または承認資格が同時に更新されました",
         "personnel_action_stale",
       )
     }
+
     return executed
   }
 }

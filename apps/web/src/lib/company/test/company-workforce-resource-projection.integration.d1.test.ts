@@ -108,7 +108,9 @@ async function fixture(companyActor = actor) {
     await next()
   })
   app.onError((error, c) => {
-    if (!(error instanceof CompanyHTTPException)) throw error
+    if (!(error instanceof CompanyHTTPException)) {
+      throw error
+    }
     return c.json({ code: error.code }, error.status)
   })
   app
@@ -288,8 +290,9 @@ async function fixture(companyActor = actor) {
       const organizationRevision = await database
         .prepare("SELECT revision FROM company_organization_lifecycle_states WHERE id = 1")
         .first<number>("revision")
-      if (employeeRevision === null || organizationRevision === null)
+      if (employeeRevision === null || organizationRevision === null) {
         throw new Error("missing lifecycle revision")
+      }
       await interleave.afterObserved?.()
       return createDirectPersonnelAction(
         {
@@ -347,7 +350,9 @@ async function expectOtherEmployeeReadable(f: Awaited<ReturnType<typeof fixture>
   const lines = await f.readOrganization("/company/reporting-lines/OTHER-001")
   expect([tree.status, reports.status, lines.status]).toEqual([200, 200, 200])
   const snapshot = await f.workforce()
-  if (!snapshot.ok) throw snapshot.cause
+  if (!snapshot.ok) {
+    throw snapshot.cause
+  }
   expect(snapshot.schedules.map((schedule) => schedule.employee.id)).toEqual([otherEmployeeId])
   expect(await f.organization()).toMatchObject({
     kind: "found",
@@ -670,7 +675,9 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
       .prepare("SELECT revision FROM company_organizations WHERE id = ?1")
       .bind(organizationId)
       .first<number>("revision")
-    if (revision === null) throw new Error("missing company revision")
+    if (revision === null) {
+      throw new Error("missing company revision")
+    }
     const unlinked = await f.writeBatch(
       [
         { ...employment, revision: 2, state: "void", effectiveTo: "2026-02-01" },
@@ -760,7 +767,9 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
       "correct:earlier-employment-start",
       [{ type: "employment", id: employment.id, revision: 2, correctsRevision: 1 }],
     )
-    if (correction.status !== 201) throw new Error(await correction.text())
+    if (correction.status !== 201) {
+      throw new Error(await correction.text())
+    }
     expect(
       await f.applyPersonnelAction(
         {
@@ -795,7 +804,9 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
       .prepare("SELECT revision FROM company_organizations WHERE id = ?1")
       .bind(organizationId)
       .first<number>("revision")
-    if (organizationRevision === null) throw new Error("missing company revision")
+    if (organizationRevision === null) {
+      throw new Error("missing company revision")
+    }
     const startsOn = await readCompanyEmploymentStartDates({
       database: f.database,
       organizationId,
@@ -803,7 +814,9 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
       organizationRevision,
     })
     expect(startsOn).toBeInstanceOf(Map)
-    if (startsOn instanceof Error) throw startsOn
+    if (startsOn instanceof Error) {
+      throw startsOn
+    }
     expect(startsOn.get(employment.id)).toBe(CalendarDateValue.restore("2025-12-01"))
   })
 
@@ -824,7 +837,9 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
       .prepare("SELECT revision FROM company_organizations WHERE id = ?1")
       .bind(organizationId)
       .first<number>("revision")
-    if (revision === null) throw new Error("missing company revision")
+    if (revision === null) {
+      throw new Error("missing company revision")
+    }
     const correction = [
       { ...employment, revision: 4, state: "void" as const, effectiveTo: "2026-02-01" },
       { ...employment, revision: 5, effectiveFrom: "2026-02-01", effectiveTo: "2026-07-01" },
@@ -862,7 +877,9 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
       .prepare("SELECT revision FROM company_organizations WHERE id = ?1")
       .bind(organizationId)
       .first<number>("revision")
-    if (revision === null) throw new Error("missing company revision")
+    if (revision === null) {
+      throw new Error("missing company revision")
+    }
     expect(
       Number(
         (
@@ -935,8 +952,9 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
       .prepare("SELECT revision FROM company_organizations WHERE id = ?1")
       .bind(organizationId)
       .first<number>("revision")
-    if (resourceRevision === null || organizationRevision === null)
+    if (resourceRevision === null || organizationRevision === null) {
       throw new Error("missing public revision")
+    }
     expect(
       (
         await f.write(
@@ -949,7 +967,9 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
     expect(await f.access("2027-02-15T00:00:00Z")).toMatchObject({ status: "ACTIVE" })
     const actions = await f.listPersonnelActions()
     expect(actions).not.toBeInstanceOf(Error)
-    if (actions instanceof Error) throw actions
+    if (actions instanceof Error) {
+      throw actions
+    }
     expect(actions.map((action) => action.kind).sort()).toEqual([
       "employment_revised",
       "employment_revised",
@@ -976,7 +996,9 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
         "SELECT id FROM company_personnel_actions WHERE operation_id = 'journal:corrected-leave'",
       )
       .first<string>("id")
-    if (actionId === null) throw new Error("missing leave action")
+    if (actionId === null) {
+      throw new Error("missing leave action")
+    }
     expect(
       await f.applyPersonnelAction(
         {
@@ -1018,10 +1040,11 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
       { date: "2027-01-15", status: "ON_LEAVE" },
       { date: "2027-02-01", status: "ACTIVE" },
       { date: "2027-04-01", status: "TERMINATED" },
-    ])
+    ]) {
       expect(await (await f.readEmployment(scenario.date)).json()).toMatchObject({
         resources: [{ attributes: { status: scenario.status } }],
       })
+    }
     expect(
       await f.applyPersonnelAction(
         {
@@ -1061,7 +1084,9 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
         .prepare("SELECT revision FROM company_organizations WHERE id = ?1")
         .bind(organizationId)
         .first<number>("revision")
-      if (revision === null) throw new Error("missing company revision")
+      if (revision === null) {
+        throw new Error("missing company revision")
+      }
       return revision
     }
     /** 正本・一覧・在籍判定が、同じ会社営業日に同じ状態を返すことを確かめる。 */
@@ -1255,7 +1280,9 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
     const actionId = await f.database
       .prepare("SELECT id FROM company_personnel_actions WHERE operation_id = 'type:rehire'")
       .first<string>("id")
-    if (actionId === null || oldContract === null) throw new Error("missing rehire record")
+    if (actionId === null || oldContract === null) {
+      throw new Error("missing rehire record")
+    }
     expect(
       await f.applyPersonnelAction(
         {
@@ -1370,21 +1397,24 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
     let armed = false
     let written: number | null = null
     const interleave = async () => {
-      if (!armed || written !== null) return
+      if (!armed || written !== null) {
+        return
+      }
       armed = false
       written = (await shortenEmployment(f)).status
     }
     const statement = (inner: D1PreparedStatement, sql: string): D1PreparedStatement =>
       new Proxy(inner, {
         get(target, property, receiver) {
-          if (property === "bind")
+          if (property === "bind") {
             return (...values: unknown[]) => statement(target.bind(...values), sql)
+          }
           if (
             property === "first" ||
             property === "all" ||
             property === "run" ||
             property === "raw"
-          )
+          ) {
             return async (...args: unknown[]) => {
               await interleave()
               const result = await Reflect.apply(
@@ -1392,22 +1422,26 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
                 target,
                 args,
               )
-              if (sql.startsWith("SELECT revision, state, effective_from, effective_to"))
+              if (sql.startsWith("SELECT revision, state, effective_from, effective_to")) {
                 armed = written === null
+              }
               return result
             }
+          }
           return Reflect.get(target, property, receiver)
         },
       })
     const database = new Proxy(f.database, {
       get(target, property, receiver) {
-        if (property === "prepare")
+        if (property === "prepare") {
           return (sql: string) => statement(target.prepare(sql), sql.trim())
-        if (property === "batch")
+        }
+        if (property === "batch") {
           return async (statements: D1PreparedStatement[]) => {
             await interleave()
             return target.batch(statements)
           }
+        }
         return Reflect.get(target, property, receiver)
       },
     })
@@ -1633,7 +1667,9 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
         .bind(type, type === "person" ? person.id : employee.id)
         .run()
       const snapshot = await f.workforce()
-      if (!snapshot.ok) throw snapshot.cause
+      if (!snapshot.ok) {
+        throw snapshot.cause
+      }
       expect(
         snapshot.schedules.find((schedule) => schedule.employee.id === employeeId)?.employee
           .officialName,
@@ -1706,8 +1742,9 @@ describe("公開Company APIから実際の従業員台帳と在籍判定まで",
       "SELECT id FROM company_personnel_actions",
       "SELECT employee_id FROM company_employee_lifecycle_revisions",
       "SELECT command_id FROM company_command_receipts WHERE command_id = 'command:2'",
-    ])
+    ]) {
       expect(await f.database.prepare(query).first()).toBeNull()
+    }
     expect(
       await f.database
         .prepare("SELECT revision FROM company_organizations WHERE id = ?1")

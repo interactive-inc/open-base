@@ -48,24 +48,36 @@ export class RecordMinutesSignature {
     const loaded = await this.deps.signaturesRepository.load(props.id, props.key)
     const replay = loaded.replay
     const existing = loaded.existing
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key", "now"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
-    if (existing) return new ConflictError("resolution_signature_exists")
+    }
+
+    if (existing) {
+      return new ConflictError("resolution_signature_exists")
+    }
+
     const minutes = await this.deps.minutesRepository.readLatest(props.meeting_id)
+
     const meeting = minutes
       ? await this.deps.meetingsRepository.readRevision(
           props.meeting_id,
           minutes.snapshot.meeting_revision,
         )
       : null
+
     const signature = MinutesSignatureEntity.record(omitKeys(props, ["key", "now"]), {
       minutes,
       meeting,
       now: props.now,
     })
-    if (signature instanceof ApplicationError) return signature
+
+    if (signature instanceof ApplicationError) {
+      return signature
+    }
+
     return this.deps.signaturesRepository.save(signature, props.key)
   }
 }

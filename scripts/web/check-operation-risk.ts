@@ -76,62 +76,90 @@ export function inspectOperationRisk(input: OperationRiskInput): OperationRiskVi
   const violations: OperationRiskViolation[] = []
   const report = (operation: string, reason: string) => violations.push({ operation, reason })
 
-  for (const operation of Object.keys(input.operations))
-    if (!(operation in input.catalog)) report(operation, "危険度の宣言がありません")
-  for (const operation of Object.keys(input.catalog))
-    if (!(operation in input.operations)) report(operation, "公開していない操作を宣言しています")
+  for (const operation of Object.keys(input.operations)) {
+    if (!(operation in input.catalog)) {
+      report(operation, "危険度の宣言がありません")
+    }
+  }
+  for (const operation of Object.keys(input.catalog)) {
+    if (!(operation in input.operations)) {
+      report(operation, "公開していない操作を宣言しています")
+    }
+  }
 
   const documented = [...input.features.keys()].sort()
   const declared = [...input.featureSlugs].sort()
-  if (JSON.stringify(documented) !== JSON.stringify(declared))
+  if (JSON.stringify(documented) !== JSON.stringify(declared)) {
     report("FEATURE_SLUGS", "機能の一覧が .docs/features の slug と一致しません")
+  }
 
   const highest = new Map<string, RiskLevel>()
   for (const [operation, entry] of Object.entries(input.catalog)) {
     const authorization = input.operations[operation]
     const method = operation.slice(0, operation.indexOf(" "))
     const write = method !== "GET" && entry.read !== true
-    if (authorization === "undeclared") report(operation, "@authorization の宣言がありません")
-    if (method === "GET" && entry.read === true)
-      report(operation, "GET は常に読み取りで、read を書きません")
-    if (write && entry.feature === null) report(operation, "書き込みは機能に属します")
-    if (entry.selfAuthenticating === true && entry.feature !== "identity")
-      report(operation, "資格を検証する操作は認証とアカウントの機能に限ります")
-    if (write && authorization === "public" && requiresStepUp(entry))
-      report(operation, "認証の前に到達する重大の書き込みは資格を検証する操作に限ります")
-    for (const variant of entry.variants ?? []) {
-      if (rank(variant.level) < rank(entry.level))
-        report(operation, "variants は宣言した段階より低くできません")
-      if (Object.keys(variant.match).length === 0) report(operation, "variants の条件が空です")
+    if (authorization === "undeclared") {
+      report(operation, "@authorization の宣言がありません")
     }
-    if (entry.feature !== null)
+    if (method === "GET" && entry.read === true) {
+      report(operation, "GET は常に読み取りで、read を書きません")
+    }
+    if (write && entry.feature === null) {
+      report(operation, "書き込みは機能に属します")
+    }
+    if (entry.selfAuthenticating === true && entry.feature !== "identity") {
+      report(operation, "資格を検証する操作は認証とアカウントの機能に限ります")
+    }
+    if (write && authorization === "public" && requiresStepUp(entry)) {
+      report(operation, "認証の前に到達する重大の書き込みは資格を検証する操作に限ります")
+    }
+    for (const variant of entry.variants ?? []) {
+      if (rank(variant.level) < rank(entry.level)) {
+        report(operation, "variants は宣言した段階より低くできません")
+      }
+      if (Object.keys(variant.match).length === 0) {
+        report(operation, "variants の条件が空です")
+      }
+    }
+    if (entry.feature !== null) {
       for (const level of levelsOf(entry)) {
         const current = highest.get(entry.feature)
-        if (current === undefined || rank(level) > rank(current)) highest.set(entry.feature, level)
+        if (current === undefined || rank(level) > rank(current)) {
+          highest.set(entry.feature, level)
+        }
       }
+    }
 
     const body = input.handlers.get(operation)
-    if (body === undefined) continue
-    if (/\bverifySystemStepUp\b/.test(body))
+    if (body === undefined) {
+      continue
+    }
+    if (/\bverifySystemStepUp\b/.test(body)) {
       report(operation, "route の中で再認証を確かめず、宣言の variants で共通の入口に任せます")
-    if (/\brequireSystemStepUp\b/.test(body) && !requiresStepUp(entry))
+    }
+    if (/\brequireSystemStepUp\b/.test(body) && !requiresStepUp(entry)) {
       report(operation, "route は再認証を求めますが、宣言が再認証を求めていません")
+    }
     const approves = callsApprovalApplication(body, input.approvalApplications)
-    if (write && approves && !declaresApproval(entry))
+    if (write && approves && !declaresApproval(entry)) {
       report(operation, "Systemの承認を確かめる処理を呼びますが、宣言が承認を求めていません")
-    if (declaresApproval(entry) && !approves)
+    }
+    if (declaresApproval(entry) && !approves) {
       report(operation, "承認を宣言していますが、route は承認を確かめる処理を呼びません")
-    if (/\brequireBrowserDecision\b/.test(body) !== declaresDecision(entry))
+    }
+    if (/\brequireBrowserDecision\b/.test(body) !== declaresDecision(entry)) {
       report(operation, "人の判断の宣言と route の requireBrowserDecision が一致しません")
+    }
   }
 
   for (const [feature, level] of highest) {
     const documentedLevel = input.features.get(feature)
-    if (documentedLevel !== undefined && documentedLevel !== level)
+    if (documentedLevel !== undefined && documentedLevel !== level) {
       report(
         feature,
         `宣言した操作の最も高い段階（${RISK_LEVEL_LABELS[level]}）が機能文書の危険度（${RISK_LEVEL_LABELS[documentedLevel]}）と一致しません`,
       )
+    }
   }
   return violations
 }
@@ -145,12 +173,15 @@ function readFeatures(): Map<string, RiskLevel> {
   )
   const features = new Map<string, RiskLevel>()
   for (const file of globSync("*/*.md", { cwd: FEATURES })) {
-    if (basename(file) === "index.md") continue
+    if (basename(file) === "index.md") {
+      continue
+    }
     const source = readFileSync(resolve(FEATURES, file), "utf8")
     const slug = source.match(/^slug:\s*(\S+)$/m)?.[1]
     const risk = byLabel.get(source.match(/^risk:\s*(\S+)$/m)?.[1] ?? "")
-    if (slug === undefined || risk === undefined)
+    if (slug === undefined || risk === undefined) {
       throw new Error(`${file} の Front Matter に slug と risk がありません`)
+    }
     features.set(slug, risk)
   }
   return features
@@ -177,9 +208,12 @@ function readLowRiskContexts(): Set<string> {
   const contexts = new Set<string>()
   for (const file of globSync("*/*.md", { cwd: FEATURES })) {
     const source = readFileSync(resolve(FEATURES, file), "utf8")
-    if (source.match(/^risk:\s*(\S+)$/m)?.[1] !== RISK_LEVEL_LABELS.low) continue
-    for (const context of (source.match(/^context:\s*(.+)$/m)?.[1] ?? "").split(","))
+    if (source.match(/^risk:\s*(\S+)$/m)?.[1] !== RISK_LEVEL_LABELS.low) {
+      continue
+    }
+    for (const context of (source.match(/^context:\s*(.+)$/m)?.[1] ?? "").split(",")) {
       contexts.add(context.trim())
+    }
   }
   return contexts
 }
@@ -196,15 +230,19 @@ function readHandlers(): Map<string, string> {
   const handlers = new Map<string, string>()
   for (const file of routeFiles(ROUTES)) {
     const source = readFileSync(resolve(ROUTES, file), "utf8")
-    for (const declaration of parseMethodDeclarations(source))
-      for (const url of routeUrls(file))
+    for (const declaration of parseMethodDeclarations(source)) {
+      for (const url of routeUrls(file)) {
         handlers.set(`${declaration.method} ${url}`, declaration.body)
+      }
+    }
   }
   return handlers
 }
 
 function callsApprovalApplication(body: string, applications: readonly string[]) {
-  if (!applications.some((name) => body.includes(name))) return false
+  if (!applications.some((name) => body.includes(name))) {
+    return false
+  }
   const source = ts.createSourceFile("handler.ts", body, ts.ScriptTarget.Latest, true)
   // 同名の変数を別のブロックや引数で隠す場合も、実際の参照先だけを調べる。
   const options = { noLib: true, noResolve: true }
@@ -212,13 +250,19 @@ function callsApprovalApplication(body: string, applications: readonly string[])
   host.getSourceFile = (name) => (name === source.fileName ? source : undefined)
   const checker = ts.createProgram([source.fileName], options, host).getTypeChecker()
   function isApprovalInstance(target: ts.Expression): boolean {
-    if (ts.isParenthesizedExpression(target)) return isApprovalInstance(target.expression)
-    if (ts.isNewExpression(target))
+    if (ts.isParenthesizedExpression(target)) {
+      return isApprovalInstance(target.expression)
+    }
+    if (ts.isNewExpression(target)) {
       return ts.isIdentifier(target.expression) && applications.includes(target.expression.text)
-    if (!ts.isIdentifier(target)) return false
-    const declaration = checker.getSymbolAtLocation(target)?.valueDeclaration
-    if (!declaration || !ts.isVariableDeclaration(declaration) || !declaration.initializer)
+    }
+    if (!ts.isIdentifier(target)) {
       return false
+    }
+    const declaration = checker.getSymbolAtLocation(target)?.valueDeclaration
+    if (!declaration || !ts.isVariableDeclaration(declaration) || !declaration.initializer) {
+      return false
+    }
     const initializer = declaration.initializer
     return ts.isNewExpression(initializer) && isApprovalInstance(initializer)
   }
@@ -228,7 +272,9 @@ function callsApprovalApplication(body: string, applications: readonly string[])
       ts.isPropertyAccessExpression(node.expression) &&
       node.expression.name.text === "execute"
     ) {
-      if (isApprovalInstance(node.expression.expression)) return true
+      if (isApprovalInstance(node.expression.expression)) {
+        return true
+      }
     }
     return ts.forEachChild(node, calls) === true
   }
@@ -238,11 +284,12 @@ function callsApprovalApplication(body: string, applications: readonly string[])
 function readApprovalApplications(): string[] {
   const sources = new Map<string, string>()
   for (const file of globSync("*/*/{application,lib}/**/*.ts", { cwd: CONTEXTS })) {
-    if (!file.endsWith(".test.ts"))
+    if (!file.endsWith(".test.ts")) {
       sources.set(
         "@open-base/core/" + file.slice(0, -3),
         readFileSync(resolve(CONTEXTS, file), "utf8"),
       )
+    }
   }
   const checksApproval = (source: string) =>
     /\bapplication_number\b/.test(source) &&
@@ -251,9 +298,13 @@ function readApprovalApplications(): string[] {
         /\bthis\.deps\.approval\.execute\(/.test(source)))
   const applications: string[] = []
   for (const [file, source] of sources) {
-    if (!file.includes("/application/")) continue
+    if (!file.includes("/application/")) {
+      continue
+    }
     const name = source.match(/^export class (\w+)/m)?.[1]
-    if (!name) continue
+    if (!name) {
+      continue
+    }
     // 仕訳など、保存と一括処理が同じ承認検査を使う場合は、呼び出した共通処理も調べる。
     const usesApproval = [
       ...source.matchAll(/import \{([^{}]+)\} from "([^"]+\/lib\/[^"]+)"/g),
@@ -265,7 +316,9 @@ function readApprovalApplications(): string[] {
           return /^\w+$/.test(fn) && source.includes(fn + "(")
         }),
     )
-    if (checksApproval(source) || usesApproval) applications.push(name)
+    if (checksApproval(source) || usesApproval) {
+      applications.push(name)
+    }
   }
   return applications
 }
@@ -286,8 +339,9 @@ if (import.meta.main) {
   const violations = collectOperationRiskViolations()
   if (violations.length > 0) {
     console.error(`危険度の宣言に問題があります（${violations.length} 件）\n`)
-    for (const violation of violations)
+    for (const violation of violations) {
       console.error(`  ${violation.operation}: ${violation.reason}`)
+    }
     process.exit(1)
   }
   console.log(`危険度の宣言を確認しました（${Object.keys(operationRiskCatalog).length} 操作）`)

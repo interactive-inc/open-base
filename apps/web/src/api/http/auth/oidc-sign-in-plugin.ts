@@ -52,9 +52,13 @@ export function oidcSignIn(options: Options) {
         },
         async (ctx) => {
           const configuration = readOidcConfiguration(options.env)
-          if (configuration === null) throw ctx.redirect(signInErrorUrl("unavailable"))
+          if (configuration === null) {
+            throw ctx.redirect(signInErrorUrl("unavailable"))
+          }
           const provider = await discoverOidcProvider(configuration)
-          if (provider instanceof Error) throw ctx.redirect(signInErrorUrl("unavailable"))
+          if (provider instanceof Error) {
+            throw ctx.redirect(signInErrorUrl("unavailable"))
+          }
 
           const state = randomToken()
           const nonce = randomToken()
@@ -87,7 +91,9 @@ export function oidcSignIn(options: Options) {
           // 対応していない発行者へ送ると認可が失敗するので、宣言があるときだけ送る。
           if (ctx.query.prompt === "login") {
             // 再認証では、IdPに残ったログインを使わず本人に認証し直してもらう。
-            if (provider.supportsLoginPrompt) url.searchParams.set("prompt", "login")
+            if (provider.supportsLoginPrompt) {
+              url.searchParams.set("prompt", "login")
+            }
             url.searchParams.set("max_age", "0")
           }
           throw ctx.redirect(url.toString())
@@ -109,7 +115,9 @@ export function oidcSignIn(options: Options) {
           const cookieState = await ctx.getSignedCookie(cookie.name, ctx.context.secret)
           expireCookie(ctx, cookie)
           const { code, state, iss, error } = ctx.query
-          if (error !== undefined) throw ctx.redirect(signInErrorUrl("denied"))
+          if (error !== undefined) {
+            throw ctx.redirect(signInErrorUrl("denied"))
+          }
           if (code === undefined || state === undefined || cookieState !== state) {
             throw ctx.redirect(signInErrorUrl("invalid_state"))
           }
@@ -117,16 +125,22 @@ export function oidcSignIn(options: Options) {
             `${VERIFICATION_PREFIX}${state}`,
           )
           const pending = verification === null ? null : readPending(verification.value)
-          if (pending === null) throw ctx.redirect(signInErrorUrl("invalid_state"))
+          if (pending === null) {
+            throw ctx.redirect(signInErrorUrl("invalid_state"))
+          }
 
           const configuration = readOidcConfiguration(options.env)
-          if (configuration === null) throw ctx.redirect(signInErrorUrl("unavailable"))
+          if (configuration === null) {
+            throw ctx.redirect(signInErrorUrl("unavailable"))
+          }
           // 発行者を示す応答なら、別の発行者からの応答を混ぜさせない。
           if (iss !== undefined && iss !== configuration.issuer) {
             throw ctx.redirect(signInErrorUrl("invalid_state"))
           }
           const provider = await discoverOidcProvider(configuration)
-          if (provider instanceof Error) throw ctx.redirect(signInErrorUrl("unavailable"))
+          if (provider instanceof Error) {
+            throw ctx.redirect(signInErrorUrl("unavailable"))
+          }
           const idToken = await exchangeOidcCode({
             configuration,
             provider,
@@ -134,7 +148,9 @@ export function oidcSignIn(options: Options) {
             codeVerifier: pending.codeVerifier,
             redirectUri: callbackUrl(ctx.context.baseURL),
           })
-          if (idToken instanceof Error) throw ctx.redirect(signInErrorUrl("failed"))
+          if (idToken instanceof Error) {
+            throw ctx.redirect(signInErrorUrl("failed"))
+          }
           const now = new Date()
           const claims = await verifyOidcIdToken({
             token: idToken,
@@ -143,7 +159,9 @@ export function oidcSignIn(options: Options) {
             nonce: pending.nonce,
             now,
           })
-          if (claims === null) throw ctx.redirect(signInErrorUrl("failed"))
+          if (claims === null) {
+            throw ctx.redirect(signInErrorUrl("failed"))
+          }
           if (
             pending.requireFreshSignIn &&
             (claims.authenticatedAt === null ||
@@ -159,8 +177,12 @@ export function oidcSignIn(options: Options) {
             { env: { DB: options.database() } },
             claims.subject,
           )
-          if (account instanceof Error) throw ctx.redirect(signInErrorUrl("unavailable"))
-          if (account === null) throw ctx.redirect(signInErrorUrl("no_account"))
+          if (account instanceof Error) {
+            throw ctx.redirect(signInErrorUrl("unavailable"))
+          }
+          if (account === null) {
+            throw ctx.redirect(signInErrorUrl("no_account"))
+          }
 
           await ensureAuthUser(ctx, account)
           const user = await ctx.context.internalAdapter.findUserById(account.accountId)
@@ -174,7 +196,9 @@ export function oidcSignIn(options: Options) {
                   : Math.min(authenticatedAt.getTime(), now.getTime()),
             })
             .catch(() => null)
-          if (user === null || session === null) throw ctx.redirect(signInErrorUrl("no_account"))
+          if (user === null || session === null) {
+            throw ctx.redirect(signInErrorUrl("no_account"))
+          }
           await setSessionCookie(ctx, { session, user })
           throw ctx.redirect(pending.callbackURL)
         },
@@ -212,6 +236,8 @@ async function codeChallenge(verifier: string): Promise<string> {
 
 function base64Url(bytes: Uint8Array): string {
   let binary = ""
-  for (const byte of bytes) binary += String.fromCharCode(byte)
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte)
+  }
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
 }

@@ -36,8 +36,9 @@ export const GET = systemFactory.createHandlers(
       now: context.var.now(),
       stepUpToken: null,
     })
-    if (proof instanceof Error || proof === "forbidden")
+    if (proof instanceof Error || proof === "forbidden") {
       throw new SystemAttachmentPreservationHttpError(toAttachmentPreservationHttpFailure(proof))
+    }
     const query = context.req.valid("query")
     const attachmentPreservationRepository = new AttachmentPreservationRepository(context)
     const records = await attachmentPreservationRepository.findMany(
@@ -48,8 +49,9 @@ export const GET = systemFactory.createHandlers(
       query.cursor ?? "",
       query.limit + 1,
     )
-    if (records instanceof Error)
+    if (records instanceof Error) {
       throw new SystemAttachmentPreservationHttpError(toAttachmentPreservationHttpFailure(records))
+    }
     const page = records.slice(0, query.limit)
     return context.json(
       attachmentPreservationListResponseSchema.parse({
@@ -83,8 +85,9 @@ export const POST = systemFactory.createHandlers(
       now,
       stepUpToken: context.req.header("x-system-step-up") ?? "",
     })
-    if (proof instanceof Error || proof === "forbidden")
+    if (proof instanceof Error || proof === "forbidden") {
       throw new SystemAttachmentPreservationHttpError(toAttachmentPreservationHttpFailure(proof))
+    }
     const attachmentPreservationRepository = new AttachmentPreservationRepository(context)
     const service = new CreateAttachmentPreservation(context, {
       attachmentPreservationRepository,
@@ -98,8 +101,9 @@ export const POST = systemFactory.createHandlers(
       actorAccountId: context.var.userId,
       now,
     })
-    if (result instanceof Error)
+    if (result instanceof Error) {
       throw new SystemAttachmentPreservationHttpError(toAttachmentPreservationHttpFailure(result))
+    }
     return context.json(
       attachmentPreservationResponseSchema.parse({
         preservation: result.preservation,

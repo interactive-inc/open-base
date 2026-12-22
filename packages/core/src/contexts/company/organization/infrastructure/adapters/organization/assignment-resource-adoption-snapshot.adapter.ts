@@ -20,6 +20,7 @@ export class AssignmentResourceAdoptionSnapshotAdapter {
       const row = await toD1Statement(this.c.env.DB, this.query(employeeId)).first<{
         snapshot_json: string
       }>()
+
       return row === null ? null : AssignmentResourceAdoptionSnapshotValue.create(row.snapshot_json)
     } catch (cause) {
       return new Error("failed to read assignment adoption snapshot", { cause })

@@ -21,7 +21,9 @@ import { zAccountId } from "@open-base/core/system/identity/lib/authentication/a
 
 const restores: Array<() => void> = []
 afterEach(() => {
-  for (const restore of restores.splice(0).reverse()) restore()
+  for (const restore of restores.splice(0).reverse()) {
+    restore()
+  }
 })
 
 async function fixture() {
@@ -39,7 +41,9 @@ async function fixture() {
   const db = await createLocalD1Database({ schema })
   const input = await createRetirementDecisionProposal()
   const value = await RecordRetirementProposalValue.create(input)
-  if (value instanceof Error) throw value
+  if (value instanceof Error) {
+    throw value
+  }
   const at = new Date()
   const voters = Array.from({ length: 3 }, () => zAccountId.parse(crypto.randomUUID()))
   const applicant = zAccountId.parse(input.actorAccountId)
@@ -100,7 +104,9 @@ async function fixture() {
       excludedAccountIds: [],
     },
   })
-  if (started instanceof Error) throw started
+  if (started instanceof Error) {
+    throw started
+  }
   const query = new SystemD1ProposalAdapter(createContext(context.env.DB)).withVisibility({})
   const command = (accountId: typeof applicant) => ({
     caseId: started.workflowCase.id,
@@ -116,7 +122,9 @@ async function fixture() {
   })
   const approve = async (index: number) => {
     const voter = voters[index]
-    if (voter === undefined) throw new Error("voter missing")
+    if (voter === undefined) {
+      throw new Error("voter missing")
+    }
     return new ApproveSystemTask(createContext(db), {
       writer: new SystemD1WorkflowAdapter(createContext(context.env.DB)).withGuards({}),
     }).execute(command(voter))
@@ -135,7 +143,9 @@ async function fixture() {
   )
   const reject = async (beforeSave?: () => Promise<void>) => {
     const voter = voters[2]
-    if (voter === undefined) throw new Error("voter missing")
+    if (voter === undefined) {
+      throw new Error("voter missing")
+    }
     if (beforeSave !== undefined) {
       const original = captureMethod(SystemD1WorkflowAdapter.prototype, "decide")
       const saving = vi
@@ -220,7 +230,9 @@ test.each(["retention", "originals", "keys"] as const)(
     expect(await c.reject()).toBeInstanceOf(Error)
     expect(await c.query.listAttestations(c.started.workflowCase.id)).toHaveLength(2)
     const proposal = await c.query.findByNumber(c.started.number)
-    if (proposal instanceof Error || proposal === null) throw proposal
+    if (proposal instanceof Error || proposal === null) {
+      throw proposal
+    }
     expect(proposal.status).toBe("pending")
   },
 )
@@ -250,7 +262,9 @@ test("反対票の準備中に賛成が増えても一括書き込みの安全�
   ).toBeInstanceOf(Error)
   expect(await c.query.listAttestations(c.started.workflowCase.id)).toHaveLength(2)
   const proposal = await c.query.findByNumber(c.started.number)
-  if (proposal instanceof Error || proposal === null) throw proposal
+  if (proposal instanceof Error || proposal === null) {
+    throw proposal
+  }
   expect(proposal.status).toBe("pending")
 })
 
@@ -284,7 +298,9 @@ test.each(["retention", "originals", "keys"] as const)(
     ).toBeInstanceOf(Error)
     expect(await c.query.listAttestations(c.started.workflowCase.id)).toHaveLength(2)
     const tasks = await c.query.listTasks(c.started.workflowCase.id)
-    if (tasks instanceof Error) throw tasks
+    if (tasks instanceof Error) {
+      throw tasks
+    }
     expect(tasks[0]?.outcome).toBe("pending")
   },
 )

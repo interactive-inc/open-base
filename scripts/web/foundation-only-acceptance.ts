@@ -21,9 +21,12 @@ for (const route of productApp.routes) {
     route.path === "/*" ||
     (/^\/(system|company)(?:\/|$)/u.test(route.path) &&
       !/^\/talent\/reviews(?:\/|$)/u.test(route.path))
-  if (foundation) app.on(route.method, route.path, route.handler)
-  if (foundation || /^\/work\/tasks(?:\/|$)/u.test(route.path))
+  if (foundation) {
+    app.on(route.method, route.path, route.handler)
+  }
+  if (foundation || /^\/work\/tasks(?:\/|$)/u.test(route.path)) {
     withTasks.on(route.method, route.path, route.handler)
+  }
 }
 
 /**
@@ -57,8 +60,12 @@ async function signIn(
     accountId,
     "passkey",
   )
-  if (tokenVersion instanceof Error) throw tokenVersion
-  if (tokenVersion === null) return null
+  if (tokenVersion instanceof Error) {
+    throw tokenVersion
+  }
+  if (tokenVersion === null) {
+    return null
+  }
   const authenticatedAt = options.authenticatedAt ?? new Date()
   const token = randomUUID()
   signedInSessions.set(token, {
@@ -79,7 +86,9 @@ async function enrollPasskey(env: Env, enrollmentToken: string): Promise<string 
     { env: { DB: env.DB as D1Database } },
     { token: enrollmentToken, now: new Date() },
   )
-  if (enrolled instanceof Error) throw enrolled
+  if (enrolled instanceof Error) {
+    throw enrolled
+  }
   return enrolled?.accountId ?? null
 }
 
@@ -677,12 +686,13 @@ try {
       )
     assert.ok(events.total > 0, `監査に ${action} がありません`)
     const first = events.events[0]
-    if (first !== undefined)
+    if (first !== undefined) {
       expectStatus(
         await call(env, "GET", `/system/audit-events/${first.event_id}`, { token: root }),
         200,
         `監査の詳細 ${action}`,
       )
+    }
   }
 
   // 機械主体の停止後は、発行済みの機械sessionを拒否する

@@ -22,6 +22,7 @@ export class ResponsibilityResourceAdoptionSnapshotAdapter {
       const row = await toD1Statement(this.c.env.DB, this.query(employeeId)).first<{
         snapshot_json: string
       }>()
+
       return row === null
         ? null
         : ResponsibilityResourceAdoptionSnapshotValue.create(row.snapshot_json)

@@ -10,18 +10,23 @@ export async function openRecord(
   stored: unknown,
   binding: SealedBinding,
 ): Promise<Record<string, unknown> | UnavailableError> {
-  if (typeof stored !== "object" || stored === null || Array.isArray(stored))
+  if (typeof stored !== "object" || stored === null || Array.isArray(stored)) {
     return new UnavailableError("暗号化した記録の形が不正です", "sealed_json_envelope_invalid")
+  }
   const { sealed, ...kept } = stored as Record<string, unknown>
   const secret = await sealer.open(sealed, binding)
-  if (secret instanceof Error)
+  if (secret instanceof Error) {
     return secret instanceof UnavailableError
       ? secret
       : new UnavailableError("暗号化した値を開けません", "sealed_json_open_failed")
-  if (typeof secret !== "object" || secret === null || Array.isArray(secret))
+  }
+  if (typeof secret !== "object" || secret === null || Array.isArray(secret)) {
     return new UnavailableError("暗号化した記録の形が不正です", "sealed_json_envelope_invalid")
-  for (const key of Object.keys(secret))
-    if (key in kept)
+  }
+  for (const key of Object.keys(secret)) {
+    if (key in kept) {
       return new UnavailableError("暗号化した記録の形が不正です", "sealed_json_envelope_invalid")
+    }
+  }
   return { ...kept, ...(secret as Record<string, unknown>) }
 }

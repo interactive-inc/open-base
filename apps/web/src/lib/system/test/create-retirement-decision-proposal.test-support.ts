@@ -27,7 +27,9 @@ export async function createRetirementDecisionProposal() {
       },
       null,
     )
-    if (page instanceof Error) throw page
+    if (page instanceof Error) {
+      throw page
+    }
     pages.push(page)
   }
   const plan = await RecordRetirementVerificationPlanEntity.create({
@@ -44,7 +46,9 @@ export async function createRetirementDecisionProposal() {
       recordCount: 0,
     })),
   })
-  if (plan instanceof Error) throw plan
+  if (plan instanceof Error) {
+    throw plan
+  }
   const receipts: RecordRetirementVerificationReceiptEntity[] = []
   for (const page of pages) {
     const previous = receipts.at(-1) ?? null
@@ -64,13 +68,16 @@ export async function createRetirementDecisionProposal() {
       },
       { plan, page, previous },
     )
-    if (receipt instanceof Error) throw receipt
+    if (receipt instanceof Error) {
+      throw receipt
+    }
     receipts.push(receipt)
   }
   const first = receipts[0]
   const terminalReceipt = receipts[1]
-  if (first === undefined || terminalReceipt === undefined)
+  if (first === undefined || terminalReceipt === undefined) {
     throw new Error("terminal receipt missing")
+  }
   return {
     plan,
     first,

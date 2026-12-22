@@ -32,7 +32,9 @@ function createRootRole(): IamRoleEntity {
     createdAt: now,
     updatedAt: now,
   })
-  if (role instanceof Error) throw role
+  if (role instanceof Error) {
+    throw role
+  }
 
   return role
 }
@@ -63,7 +65,9 @@ const bindingIds: Record<string, string> = {
 
 function bindingIdOf(suffix: string): string {
   const id = bindingIds[suffix]
-  if (id === undefined) throw new Error(`unknown root fixture: ${suffix}`)
+  if (id === undefined) {
+    throw new Error(`unknown root fixture: ${suffix}`)
+  }
   return id
 }
 
@@ -128,7 +132,9 @@ describe("System role binding last-root guard", () => {
 
     const binding = await readBinding(fixture, "8d9a49af-964f-426a-88d1-d3de8279d573")
     expect(binding).not.toBeInstanceOf(Error)
-    if (binding instanceof Error) return
+    if (binding instanceof Error) {
+      return
+    }
 
     const repository = new SystemRoleBindingRepository(createContext(fixture.context.env.DB))
     const revocation = await repository.revoke(actorAccountId, createRootRole(), binding, now, [])
@@ -158,7 +164,9 @@ describe("System role binding last-root guard", () => {
 
     const binding = await readBinding(fixture, "8d9a49af-964f-426a-88d1-d3de8279d573")
     expect(binding).not.toBeInstanceOf(Error)
-    if (binding instanceof Error) return
+    if (binding instanceof Error) {
+      return
+    }
 
     const repository = new SystemRoleBindingRepository(createContext(fixture.context.env.DB))
     const revocation = await repository.revoke(
@@ -214,7 +222,9 @@ describe("System role binding last-root guard", () => {
       revokedAt: null,
     })
     expect(binding).not.toBeInstanceOf(Error)
-    if (binding instanceof Error) return
+    if (binding instanceof Error) {
+      return
+    }
 
     const readerRole = IamRoleEntity.create({
       id: "04635707-bd54-47ea-81d4-38426e3ce8a2",
@@ -227,7 +237,9 @@ describe("System role binding last-root guard", () => {
       updatedAt: now,
     })
     expect(readerRole).not.toBeInstanceOf(Error)
-    if (readerRole instanceof Error) return
+    if (readerRole instanceof Error) {
+      return
+    }
 
     const repository = new SystemRoleBindingRepository(createContext(fixture.context.env.DB))
     const revocation = await repository.revoke(rootAccountId, readerRole, binding, now, [])
@@ -242,7 +254,9 @@ describe("System role binding last-root guard", () => {
 
     const binding = await readBinding(fixture, "8d9a49af-964f-426a-88d1-d3de8279d573")
     expect(binding).not.toBeInstanceOf(Error)
-    if (binding instanceof Error) return
+    if (binding instanceof Error) {
+      return
+    }
 
     const repository = new SystemRoleBindingRepository(createContext(fixture.context.env.DB))
     // rootが2人いるのでlast-root guardは発火しない。自己チェックだけが理由で止まる。
@@ -269,7 +283,9 @@ describe("System account last-root guard", () => {
     const expected = await repository.find(rootAccountId)
     expect(expected).not.toBeNull()
     expect(expected).not.toBeInstanceOf(Error)
-    if (expected === null || expected instanceof Error) return
+    if (expected === null || expected instanceof Error) {
+      return
+    }
 
     const update = await repository.setStatus({
       actorAccountId,
@@ -297,7 +313,9 @@ describe("System account last-root guard", () => {
     const expected = await repository.find(rootAccountId)
     expect(expected).not.toBeNull()
     expect(expected).not.toBeInstanceOf(Error)
-    if (expected === null || expected instanceof Error) return
+    if (expected === null || expected instanceof Error) {
+      return
+    }
 
     const update = await repository.setStatus({
       actorAccountId: secondRootAccountId,
@@ -325,7 +343,9 @@ describe("System account last-root guard", () => {
     const expected = await repository.find(rootAccountId)
     expect(expected).not.toBeNull()
     expect(expected).not.toBeInstanceOf(Error)
-    if (expected === null || expected instanceof Error) return
+    if (expected === null || expected instanceof Error) {
+      return
+    }
 
     const update = await repository.setStatus({
       actorAccountId: rootAccountId,

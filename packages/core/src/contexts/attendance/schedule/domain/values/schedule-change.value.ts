@@ -21,6 +21,7 @@ export class ScheduleChangeValue {
 
   constructor(props: Props) {
     const change = scheduleChange.parse(props)
+
     this.id = change.id
     this.expected_revision = change.expected_revision
     this.reason = change.reason

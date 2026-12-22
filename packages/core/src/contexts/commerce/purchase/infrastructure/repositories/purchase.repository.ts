@@ -66,8 +66,10 @@ export class PurchaseRepository {
       },
       query,
     )
+
     return rows.map((row) => {
       const revision = row.revision
+
       const snapshot = omitKeys(row, [
         "record_id",
         "revision",
@@ -75,9 +77,11 @@ export class PurchaseRepository {
         "recorded_at",
         "request_id",
       ])
+
       const command = PurchaseEntity.commandOf(
         purchaseSnapshotSchema.parse({ ...snapshot, expected_revision: revision - 1 }),
       )
+
       return { ...row, approval_payload: PurchaseEntity.approvalPayload(command) }
     })
   }
@@ -88,8 +92,10 @@ export class PurchaseRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,

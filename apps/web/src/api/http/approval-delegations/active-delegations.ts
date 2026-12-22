@@ -7,6 +7,8 @@ import { InternalError } from "@/lib/http/errors"
 /** 委任の一覧・作成・取消では、セッションのアカウントが現在も有効なことを確認する。 */
 export async function activeDelegations(c: Context, actorId: AccountId) {
   const accountId = await resolveActiveSystemAccountId(c, actorId)
-  if (accountId instanceof Error) throw new InternalError("failed to resolve canonical actor")
+  if (accountId instanceof Error) {
+    throw new InternalError("failed to resolve canonical actor")
+  }
   return { accountId, repository: new SystemD1ProcedureDelegationAdapter(c) }
 }

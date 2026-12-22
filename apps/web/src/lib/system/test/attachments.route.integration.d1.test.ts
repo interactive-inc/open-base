@@ -93,7 +93,9 @@ async function createFixture(
   const getObject = bucket.get.bind(bucket)
   bucket.get = async (key) => {
     const object = await getObject(key)
-    for (const effect of readEffects) await effect()
+    for (const effect of readEffects) {
+      await effect()
+    }
     return object
   }
 
@@ -113,7 +115,9 @@ async function createFixture(
     sessionTtlMilliseconds: 604_800_000,
   })
 
-  if (applications instanceof Error) throw applications
+  if (applications instanceof Error) {
+    throw applications
+  }
 
   const sessionOf = async (accountId: string) => {
     // access token の検証は実時計で行われるため、発行も実時刻にそろえる
@@ -188,7 +192,9 @@ async function createFixture(
           jwtSecret,
           clock.current,
         )
-        if (token instanceof Error) throw token
+        if (token instanceof Error) {
+          throw token
+        }
         return token
       }
       return (await sessionOf(accountId)).accessToken
@@ -202,7 +208,9 @@ async function createFixture(
         auditContext: { authorizationJson: null, metadataJson: null },
       })
 
-      if (revocation instanceof Error) throw revocation
+      if (revocation instanceof Error) {
+        throw revocation
+      }
     },
   }
 }
@@ -216,11 +224,15 @@ type CreatedAttachment = Readonly<{
 async function createdBody(response: Response): Promise<CreatedAttachment> {
   const body = await response.json()
 
-  if (typeof body !== "object" || body === null) throw new Error("応答が object ではありません")
+  if (typeof body !== "object" || body === null) {
+    throw new Error("応答が object ではありません")
+  }
 
   const record: Record<string, unknown> = { ...body }
 
-  if (typeof record.id !== "string") throw new Error("id がありません")
+  if (typeof record.id !== "string") {
+    throw new Error("id がありません")
+  }
 
   return {
     id: record.id,
@@ -259,7 +271,9 @@ describe("POST /attachments", () => {
 
     const stored = fixture.bucket.storedBytes(`att/${body.id}`)
 
-    if (stored === null) throw new Error("本体が無い")
+    if (stored === null) {
+      throw new Error("本体が無い")
+    }
 
     expect(new TextDecoder().decode(stored)).not.toContain("領収書")
   })
@@ -443,7 +457,9 @@ describe("GET /attachments/:attachmentId", () => {
           WHERE id = 'f8b52809-c05c-4f1e-9219-7113b325d70c'`,
           )
         }
-        if (change === "expired") fixture.advanceClock(1000)
+        if (change === "expired") {
+          fixture.advanceClock(1000)
+        }
         if (change === "connector-disabled") {
           await execSql(
             fixture.db,
@@ -802,20 +818,25 @@ for (const change of ["none", "revoked", "expired"] as const) {
     expect(created.status).toBe(201)
     const body = await createdBody(created)
     fixture.afterObjectRead(async () => {
-      if (change === "revoked")
+      if (change === "revoked") {
         await fixture.db
           .prepare(
             "UPDATE system_identity_bindings SET revoked_at=?1 WHERE id='91ad8cd2-a9b3-40ad-a5fa-a3546a76df4e'",
           )
           .bind(Date.now())
           .run()
-      if (change === "expired") fixture.advanceClock(301_000)
+      }
+      if (change === "expired") {
+        fixture.advanceClock(301_000)
+      }
     })
     const response = await fixture.request(`/attachments/${body.id}`, { headers })
     expect(response.status).toBe(change === "none" ? 200 : 401)
     expect(await fixture.auditActions(body.id)).toEqual(
       change === "none" ? ["attachment.read"] : [],
     )
-    if (change !== "none") expect(await response.text()).not.toContain("領収書")
+    if (change !== "none") {
+      expect(await response.text()).not.toContain("領収書")
+    }
   })
 }

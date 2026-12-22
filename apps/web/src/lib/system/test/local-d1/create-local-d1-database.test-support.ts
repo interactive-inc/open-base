@@ -30,7 +30,9 @@ export async function createLocalD1Database(options: Options = {}): Promise<D1Da
   const templated = schema === undefined || schema.length >= SCHEMA_TEMPLATE_MIN_LENGTH
   const local = await startLocalD1(templated ? { migrated: [name], schema } : { empty: [name] })
   const database = await local.database(name)
-  if (!templated && schema !== undefined) await execSql(database, schema)
+  if (!templated && schema !== undefined) {
+    await execSql(database, schema)
+  }
   return options.onQuery === undefined
     ? database
     : countLocalD1Queries(database, options.onQuery).database

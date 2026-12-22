@@ -53,14 +53,21 @@ export class ResolveAccountEmployeeLink {
 
   async execute(props: Props): Promise<ResolveAccountEmployeeLinkResult> {
     let loaded: AccountEmployeeLinkReadPortResult
+
     try {
       loaded = await this.linkPort.find(props.query)
     } catch (cause) {
       return { kind: "unavailable", cause }
     }
 
-    if (!loaded.ok) return { kind: "unavailable", cause: loaded.cause }
-    if (loaded.records.length === 0) return { kind: "not_found" }
+    if (!loaded.ok) {
+      return { kind: "unavailable", cause: loaded.cause }
+    }
+
+    if (loaded.records.length === 0) {
+      return { kind: "not_found" }
+    }
+
     if (loaded.records.length !== 1) {
       return {
         kind: "invalid_link",
@@ -69,26 +76,36 @@ export class ResolveAccountEmployeeLink {
     }
 
     const record = loaded.records[0]!
+
     if (props.query.kind === "by_account" && record.link.accountId !== props.query.accountId) {
       return {
         kind: "invalid_link",
         error: new AccountEmployeeLinkResolutionError("account_link_account_mismatch"),
       }
     }
+
     if (props.query.kind === "by_employee" && record.link.employeeId !== props.query.employeeId) {
       return {
         kind: "invalid_link",
         error: new AccountEmployeeLinkResolutionError("account_link_employee_mismatch"),
       }
     }
+
     let eligibility: AccountEligibilityPortResult
+
     try {
       eligibility = await this.accountEligibilityPort.evaluate(record.link.accountId)
     } catch (cause) {
       return { kind: "unavailable", cause }
     }
-    if (!eligibility.ok) return { kind: "unavailable", cause: eligibility.cause }
-    if (!eligibility.eligible) return { kind: "ineligible" }
+
+    if (!eligibility.ok) {
+      return { kind: "unavailable", cause: eligibility.cause }
+    }
+
+    if (!eligibility.eligible) {
+      return { kind: "ineligible" }
+    }
 
     return { kind: "found", link: record.link }
   }

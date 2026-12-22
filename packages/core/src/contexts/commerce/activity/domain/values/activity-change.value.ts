@@ -38,6 +38,7 @@ export class ActivityChangeValue {
 
   constructor(props: Props) {
     const change = schema.parse(props)
+
     this.id = change.id
     this.expectedRevision = change.expectedRevision
     this.opportunityId = change.opportunityId

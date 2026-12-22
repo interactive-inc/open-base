@@ -15,14 +15,18 @@ export async function readSystemRoleRevision(
   roleId: string,
 ): Promise<SystemRoleRevision | null | Error> {
   const parsed = iamRoleIdSchema.safeParse(roleId)
-  if (!parsed.success) return null
+  if (!parsed.success) {
+    return null
+  }
   try {
     const row = await toD1Statement(
       database,
       sql`SELECT id, name, resource_type, updated_at
          FROM system_iam_roles WHERE id = ${parsed.data}`,
     ).first<{ id: string; name: string; resource_type: string | null; updated_at: number }>()
-    if (row === null) return null
+    if (row === null) {
+      return null
+    }
     if (
       row.name.length < 1 ||
       row.name.length > 100 ||

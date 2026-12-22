@@ -21,9 +21,14 @@ export class ReadPlanImpact {
 
   async execute(props: Props) {
     const phase = await this.phasesRepository.latest(props.phaseId)
-    if (!phase) return new NotFoundError("plan_phase_unavailable")
+
+    if (!phase) {
+      return new NotFoundError("plan_phase_unavailable")
+    }
+
     const graph = await this.phasesRepository.graph(phase.snapshot.project_id)
     const versions = new Map(graph.phases.map((item) => [item.snapshot.id, item]))
+
     const affected = planImpactService
       .listAffectedPlanPhases(
         graph.phases.map((item) => item.snapshot),
@@ -33,6 +38,7 @@ export class ReadPlanImpact {
         const version = versions.get(impact.id)!
         const snapshot = version.snapshot
         const revision = version.revision
+
         return {
           ...impact,
           revision,
@@ -44,6 +50,7 @@ export class ReadPlanImpact {
           progress: snapshot.progress,
         }
       })
+
     return {
       phase: { id: props.phaseId, revision: phase.revision, status: phase.snapshot.status },
       affected,

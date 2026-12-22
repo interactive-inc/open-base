@@ -53,8 +53,10 @@ export class RegulationAcknowledgmentRepository {
       ),
       ...this.c.var.revisions.access.guards,
     ])
+
     const replay = batch2[0]
     const existing = batch2[1]
+
     return { replay: replay?.results[0] ?? null, existing: existing?.results[0] ?? null }
   }
 
@@ -73,13 +75,19 @@ export class RegulationAcknowledgmentRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
-    if (!result) throw new Error("regulation_acknowledgments_unavailable")
+
+    if (!result) {
+      throw new Error("regulation_acknowledgments_unavailable")
+    }
+
     return result.results
   }
 
   /** 一人の従業員が、指定した規程のどれかの版を確認した記録。 */
   async listOwn(employeeId: string, regulationIds: readonly string[]) {
-    if (!regulationIds.length) return []
+    if (!regulationIds.length) {
+      return []
+    }
 
     const result = (
       await this.c.env.DB.batch<RegulationAcknowledgment>([
@@ -98,7 +106,11 @@ export class RegulationAcknowledgmentRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
-    if (!result) throw new Error("regulation_acknowledgments_unavailable")
+
+    if (!result) {
+      throw new Error("regulation_acknowledgments_unavailable")
+    }
+
     return result.results
   }
 
@@ -108,6 +120,7 @@ export class RegulationAcknowledgmentRepository {
     key: string,
   ): Promise<RegulationAcknowledgment | ConflictError> {
     const acknowledgedAt = this.c.var.revisions.access.now.toISOString()
+
     const names = [
       acknowledgments.regulationId,
       acknowledgments.revision,
@@ -117,6 +130,7 @@ export class RegulationAcknowledgmentRepository {
       acknowledgments.idempotencyKey,
       acknowledgments.acknowledgedAt,
     ].map((column) => sql.identifier(column.name))
+
     const values = [
       input.id,
       input.revision,
@@ -126,6 +140,7 @@ export class RegulationAcknowledgmentRepository {
       key,
       acknowledgedAt,
     ]
+
     const insert = toD1Statement(
       this.c.env.DB,
       sql`INSERT INTO ${acknowledgments} (${sql.join(names, sql`, `)}) VALUES (${sql.join(
@@ -133,12 +148,14 @@ export class RegulationAcknowledgmentRepository {
         sql`, `,
       )})`,
     )
+
     try {
       await this.c.env.DB.batch([
         ...this.c.var.revisions.access.guards,
         insert,
         ...this.c.var.revisions.access.audit("regulation_acknowledgment", input.id, input.revision),
       ])
+
       return {
         regulation_id: input.id,
         revision: input.revision,
@@ -149,8 +166,10 @@ export class RegulationAcknowledgmentRepository {
       if (
         error instanceof Error &&
         /malformed JSON|regulation_acknowledgment_rejected|constraint/i.test(error.message)
-      )
+      ) {
         return new ConflictError("regulation_changed")
+      }
+
       throw error
     }
   }

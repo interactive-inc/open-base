@@ -35,8 +35,9 @@ async function setup(
   }
   const ok = async <T = Json>(path: string, body?: unknown, options: Options = {}) => {
     const response = await send(path, body, options)
-    if (response.status !== 200)
+    if (response.status !== 200) {
       throw new Error(`${path} ${response.status} ${await response.text()}`)
+    }
     return (await response.json()) as T
   }
   const employeeId = String(api.person.employeeId)

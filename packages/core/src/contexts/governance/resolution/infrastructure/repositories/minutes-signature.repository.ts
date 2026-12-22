@@ -47,15 +47,20 @@ export class MinutesSignatureRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const rows = result?.results ?? []
-    if (disclose)
+
+    if (disclose) {
       await this.c.var.revisions.access.disclose(
         storage.target,
         rows.map((row) => ({ id: row.record_id, revision: 1 })),
       )
+    }
+
     return rows.map(
       (row): StoredMinutesSignature & { actor_account_id: string; recorded_at: string } => {
         const signature = omitKeys(parse(row), ["expected_revision"])
+
         return {
           ...signature,
           actor_account_id: row.actor_account_id,
@@ -71,8 +76,10 @@ export class MinutesSignatureRepository {
       key,
       compare: "first",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       existing: current ? parse(current) : null,
@@ -90,6 +97,7 @@ export class MinutesSignatureRepository {
       verification: signature.verification,
       note: signature.note,
     }
+
     return this.c.var.revisions.save(storage, { command, key })
   }
 }

@@ -21,7 +21,9 @@ describe("ProcedureDefinitionEntity", () => {
     })
 
     expect(definition).toBeInstanceOf(ProcedureDefinitionEntity)
-    if (!(definition instanceof ProcedureDefinitionEntity)) return
+    if (!(definition instanceof ProcedureDefinitionEntity)) {
+      return
+    }
     expect(definition.inputSchemaJson).toBe('{"required":["reason"],"type":"object"}')
     expect(definition.decisionPolicyJson).toBe('{"steps":[{"key":"review","owner":"authority"}]}')
   })

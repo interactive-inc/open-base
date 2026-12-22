@@ -33,13 +33,20 @@ export class RecordOpportunity {
 
   async execute(props: Props) {
     const previous = await this.deps.opportunityRepository.load(props.id, props.expected_revision)
-    if (!previous && props.expected_revision !== 0)
+
+    if (!previous && props.expected_revision !== 0) {
       return new ConflictError("opportunity_revision_conflict")
+    }
+
     const entity = OpportunityEntity.change(previous, {
       ...omitKeys(props, ["key"]),
       amount_yen: props.amount_yen ?? null,
     })
-    if (!entity) return new ConflictError("invalid_opportunity_transition")
+
+    if (!entity) {
+      return new ConflictError("invalid_opportunity_transition")
+    }
+
     return this.deps.opportunityRepository.save(
       entity,
       props.key,

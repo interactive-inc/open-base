@@ -55,26 +55,46 @@ export class RecordIncident {
     const loaded = await this.deps.incidentsRepository.load(props.id, props.key)
     const replay = loaded.replay
     const state = loaded.state
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
     const previous = state?.incident ?? null
     const incident = IncidentEntity.change(previous, omitKeys(props, ["key"]), this.deps.now)
-    if (incident instanceof ApplicationError) return incident
+
+    if (incident instanceof ApplicationError) {
+      return incident
+    }
+
     if (!previous && props.discoverer.type === "principal") {
       const exists = await this.deps.directoryAdapter.principalExists(props.discoverer.principal_id)
-      if (exists instanceof Error)
+
+      if (exists instanceof Error) {
         return new UnavailableError("principal_directory_unavailable", undefined, { cause: exists })
-      if (!exists) return new NotFoundError("incident_discoverer_not_found")
+      }
+
+      if (!exists) {
+        return new NotFoundError("incident_discoverer_not_found")
+      }
     }
+
     const assignee = props.assignee_employee_id
+
     if (assignee !== null && assignee !== previous?.assignee_employee_id) {
       const account = await this.deps.directoryAdapter.recipientOf(assignee, this.deps.today)
-      if (account instanceof Error)
+
+      if (account instanceof Error) {
         return new UnavailableError("employee_directory_unavailable", undefined, { cause: account })
-      if (account === null) return new NotFoundError("incident_assignee_not_found")
+      }
+
+      if (account === null) {
+        return new NotFoundError("incident_assignee_not_found")
+      }
     }
+
     return this.deps.incidentsRepository.save(incident, props.key)
   }
 }

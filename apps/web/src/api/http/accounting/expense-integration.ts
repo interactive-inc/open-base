@@ -26,7 +26,9 @@ export class ExpenseIntegration {
       enabledOptInApps: c.env.ENABLED_OPT_IN_APPS,
       disabledDefaultApps: c.env.DISABLED_DEFAULT_APPS,
     })
+
     const today = c.var.businessDateOf(actor.now.toISOString())
+
     this.today = today
   }
   get accountId() {
@@ -62,8 +64,9 @@ export class ExpenseIntegration {
   readonly today: string
 
   private readonly requires = (feature: string, key: string) => {
-    if (this.disabled.includes(feature) || !this.actor.permissionKeys.has(key))
+    if (this.disabled.includes(feature) || !this.actor.permissionKeys.has(key)) {
       throw new HTTPException(403, { message: `${feature}_reference_forbidden` })
+    }
   }
 
   /** 申請番号の承認を、申請した人と、承認する版の前の版を記録した時刻で確かめる。 */
@@ -84,7 +87,9 @@ export class ExpenseIntegration {
    * 新しく足した証憑を立て替えた本人の添付として、内容のハッシュと名前を固定して同じバッチで紐付ける。
    */
   readonly references = async (expense: ExpenseEntity) => {
-    if (!expense.checksPayee) return []
+    if (!expense.checksPayee) {
+      return []
+    }
     const { payee, spentOn: spent_on } = expense
     const statements: D1PreparedStatement[] = []
     if (payee.counterparty) {
@@ -95,7 +100,9 @@ export class ExpenseIntegration {
         new RequireCustomerVersion(this.c).execute({ id, revision, name }),
       )
     }
-    if (!expense.addedEvidence.length) return statements
+    if (!expense.addedEvidence.length) {
+      return statements
+    }
     const evidenceReader = new SystemAttachmentEvidence(this.c)
     const prepared = await evidenceReader.prepare({
       attachmentIds: expense.addedEvidence.map((item) => item.attachment_id),
@@ -111,8 +118,9 @@ export class ExpenseIntegration {
       at: this.actor.now,
     })
     if (prepared instanceof Error) {
-      if (prepared.kind === "unexpected" || prepared.kind === "unavailable")
+      if (prepared.kind === "unexpected" || prepared.kind === "unavailable") {
         throw new HTTPException(503, { message: "expense_evidence_unavailable" })
+      }
       throw new HTTPException(409, { message: "expense_evidence_invalid" })
     }
     return [...statements, ...prepared.guards, ...prepared.effects]

@@ -10,26 +10,42 @@ export class IncidentDirectoryAdapter {
   async principalExists(principalId: string) {
     const directory = new OpenPrincipalDirectory(this.c)
     const principal = await directory.find({ principalId })
-    if (principal instanceof Error) return principal
+
+    if (principal instanceof Error) {
+      return principal
+    }
+
     return principal !== null
   }
   async recipientOf(employeeId: string, today: string): Promise<string | null | Error> {
     const directory = new OpenCompanyEmployeeDirectory(this.c)
+
     const employees = await directory.findForEmployeeIds(
       [restoreWorkforceId("employee", employeeId)],
       CalendarDateValue.restore(today),
     )
-    if (employees instanceof Error) return employees
+
+    if (employees instanceof Error) {
+      return employees
+    }
+
     if (
       !employees.some((entry) => entry.id === employeeId && entry.employment?.status === "ACTIVE")
-    )
+    ) {
       return null
+    }
+
     const accounts = new ReadCompanyAccountEmployeeLinks(this.c)
+
     const links = await accounts.findMany({
       employeeIds: [employeeId],
       asOf: CalendarDateValue.restore(today),
     })
-    if (links instanceof Error) return links
+
+    if (links instanceof Error) {
+      return links
+    }
+
     return links.find((link) => link.employeeId === employeeId)?.accountId ?? null
   }
 }

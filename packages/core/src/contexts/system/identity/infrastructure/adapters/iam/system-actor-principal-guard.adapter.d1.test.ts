@@ -95,7 +95,9 @@ function credentialFor(principalId: string, seed: string): SystemMachineCredenti
     lastUsedAt: null,
     revokedAt: null,
   })
-  if (credential instanceof Error) throw credential
+  if (credential instanceof Error) {
+    throw credential
+  }
 
   return credential
 }
@@ -163,9 +165,13 @@ describe("System actor principal guard", () => {
     const repository = new SystemPrincipalRepository(createContext(fixture.context.env.DB))
     const rename = async (actor: AccountId, principalId: string) => {
       const current = await repository.find({ principalId })
-      if (current === null || current instanceof Error) throw new Error("principal missing")
+      if (current === null || current instanceof Error) {
+        throw new Error("principal missing")
+      }
       const changed = current.withName("Renamed", new Date(now.getTime() + 1_000))
-      if (changed instanceof Error) throw changed
+      if (changed instanceof Error) {
+        throw changed
+      }
       return repository.update(actor, changed, current.revision, [])
     }
 

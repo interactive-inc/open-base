@@ -16,7 +16,9 @@ describe("hashSystemTotpRecoveryCode", () => {
 
   test("区切り・空白・大文字小文字の違いは同じ hash になる", async () => {
     const [code] = generateSystemTotpRecoveryCodes()
-    if (code === undefined) throw new Error("setup failed")
+    if (code === undefined) {
+      throw new Error("setup failed")
+    }
 
     const hash = await hashSystemTotpRecoveryCode(code)
 

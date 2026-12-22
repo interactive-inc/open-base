@@ -36,12 +36,20 @@ export class ListSystemPermissionHolderAccounts {
              )
            ORDER BY binding.account_id`,
       ).all<Row>()
-      if (!result.success) return new Error("failed to list System permission holders")
+
+      if (!result.success) {
+        return new Error("failed to list System permission holders")
+      }
 
       const accountIds: AccountId[] = []
+
       for (const row of result.results) {
         const accountId = zAccountId.safeParse(row.account_id)
-        if (!accountId.success) return new Error("invalid System Account ID")
+
+        if (!accountId.success) {
+          return new Error("invalid System Account ID")
+        }
+
         accountIds.push(accountId.data)
       }
 

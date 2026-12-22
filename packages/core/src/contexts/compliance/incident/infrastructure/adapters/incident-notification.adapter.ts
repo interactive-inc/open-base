@@ -21,6 +21,7 @@ export class IncidentNotificationAdapter {
   constructor(private readonly c: Context) {}
   publication(input: IncidentReminder, now: Date) {
     const publicationBatch = new SystemNotificationPublicationBatch(this.c)
+
     return publicationBatch.execute({
       inputs: [
         {

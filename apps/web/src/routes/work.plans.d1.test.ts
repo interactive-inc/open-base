@@ -195,8 +195,9 @@ test("工程と節目の当初の予定と現在の予定を比べ、遅れの�
     depends_on: [build.id],
   })
   const dropped = phase(project.id, { name: "Dropped", depends_on: [design.id] })
-  for (const record of [design, screens, build, launch, dropped])
+  for (const record of [design, screens, build, launch, dropped]) {
     expect((await as(owner, phases, record)).status).toBe(200)
+  }
   // 節目は一日で、子を持たない。木は3段まで。
   expect(
     (await as(owner, phases, phase(project.id, { kind: "milestone", ends_on: "2020-04-02" })))
@@ -247,8 +248,9 @@ test("依存の循環はドメインとデータベースの両方で拒否し�
   const first = phase(project.id)
   const second = phase(project.id, { depends_on: [first.id] })
   const third = phase(project.id, { depends_on: [second.id] })
-  for (const record of [first, second, third])
+  for (const record of [first, second, third]) {
     expect((await as(owner, phases, record)).status).toBe(200)
+  }
   const cycle = await as(owner, phases, revise(first, 1, { depends_on: [third.id] }))
   expect(cycle.status).toBe(409)
   expect(await cycle.text()).toContain("plan_dependency_cycle")
@@ -296,7 +298,9 @@ test("同時に逆向きの依存を足すと、一方だけが保存される",
   const { as, read, owner, project } = await setup()
   const left = phase(project.id, { name: "Left" })
   const right = phase(project.id, { name: "Right" })
-  for (const record of [left, right]) expect((await as(owner, phases, record)).status).toBe(200)
+  for (const record of [left, right]) {
+    expect((await as(owner, phases, record)).status).toBe(200)
+  }
   const racing = [
     revise(left, 1, { depends_on: [right.id] }),
     revise(right, 1, { depends_on: [left.id] }),
@@ -314,7 +318,9 @@ test("両方が循環の無い依存の図を読んだ後に保存しても、�
   const { as, db, owner, project } = await setup()
   const left = phase(project.id, { name: "Left" })
   const right = phase(project.id, { name: "Right" })
-  for (const record of [left, right]) expect((await as(owner, phases, record)).status).toBe(200)
+  for (const record of [left, right]) {
+    expect((await as(owner, phases, record)).status).toBe(200)
+  }
   const { repository, preparation } = direct(db, owner)
   // 二つの保存は、どちらも相手の依存を読み終えるまで保存を待つ。
   let release: () => void = () => {}
@@ -322,7 +328,9 @@ test("両方が循環の無い依存の図を読んだ後に保存しても、�
     let waiting = 2
     release = () => {
       waiting -= 1
-      if (waiting === 0) resolve()
+      if (waiting === 0) {
+        resolve()
+      }
     }
   })
   const phasesPort = Object.assign(new PlanPhaseRepository(createContext(db)), {
@@ -504,8 +512,9 @@ test("工程は子、後の工程、作業報告が残らなければ全ての�
   const child = phase(project.id, { parent_id: parent.id, name: "Child" })
   const after = phase(project.id, { name: "After", depends_on: [parent.id] })
   const reported = phase(project.id, { name: "Reported", assignee_id: owner.employeeId })
-  for (const record of [parent, child, after, reported])
+  for (const record of [parent, child, after, reported]) {
     expect((await as(owner, phases, record)).status).toBe(200)
+  }
   expect((await as(owner, reports, report(reported.id))).status).toBe(200)
 
   // 管理の権限が無い人は消せず、無い工程は 404 にする。
@@ -545,8 +554,9 @@ test("作業報告は誰でも消せ、訂正で同じ案件の自分が担当�
   const wrong = phase(project.id, { name: "Wrong", assignee_id: member.employeeId })
   const right = phase(project.id, { name: "Right", assignee_id: member.employeeId })
   const others = phase(project.id, { name: "Others", assignee_id: other.employeeId })
-  for (const record of [wrong, right, others])
+  for (const record of [wrong, right, others]) {
     expect((await as(owner, phases, record)).status).toBe(200)
+  }
   const daily = report(wrong.id)
   expect((await as(member, reports, daily)).status).toBe(200)
 

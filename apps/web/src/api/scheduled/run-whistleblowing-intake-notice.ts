@@ -46,17 +46,23 @@ export async function runScheduledWhistleblowingIntakeNotice(
     enabledOptInApps: input.env.ENABLED_OPT_IN_APPS,
     disabledDefaultApps: input.env.DISABLED_DEFAULT_APPS,
   })
-  if (disabled.includes("whistleblowing")) return []
+  if (disabled.includes("whistleblowing")) {
+    return []
+  }
   const now = input.clock()
   const today = new ResolveCompanyBusinessDateService().resolve({
     timeZone: input.env.COMPANY_TIME_ZONE,
     now: now.toISOString(),
   })
-  if (today instanceof Error) return today
+  if (today instanceof Error) {
+    return today
+  }
   const db = input.env.DB
   const context = createContext(db)
   const designations = await new WhistleblowingDesignationReadAdapter(context).effective()
-  if (designations.length === 0) return []
+  if (designations.length === 0) {
+    return []
+  }
   const env = { DB: db, COMPANY_TIME_ZONE: input.env.COMPANY_TIME_ZONE }
   const employees = await new OpenCompanyEmployeeDirectory({
     env,
@@ -65,7 +71,9 @@ export async function runScheduledWhistleblowingIntakeNotice(
     designations.map((designation) => restoreWorkforceId("employee", designation.employee_id)),
     today,
   )
-  if (employees instanceof Error) return employees
+  if (employees instanceof Error) {
+    return employees
+  }
   const active = new Set(
     employees
       .filter((entry) => entry.employment?.status === "ACTIVE")
@@ -75,21 +83,27 @@ export async function runScheduledWhistleblowingIntakeNotice(
     employeeIds: [...active],
     asOf: today,
   })
-  if (links instanceof Error) return links
+  if (links instanceof Error) {
+    return links
+  }
   const accounts = new Map(links.map((link) => [String(link.employeeId), String(link.accountId)]))
   const intake = new WhistleblowingIntakeNoticeAdapter(context)
   const published: string[] = []
   let failure: Error | null = null
   for (const designation of designations) {
     const accountId = accounts.get(designation.employee_id)
-    if (!active.has(designation.employee_id) || accountId === undefined) continue
+    if (!active.has(designation.employee_id) || accountId === undefined) {
+      continue
+    }
     const dates = await intake.datesFor({
       employeeId: designation.employee_id,
       kinds: designation.kinds,
       from: addDays(today, -LOOKBACK_DAYS),
       before: today,
     })
-    if (dates.length === 0) continue
+    if (dates.length === 0) {
+      continue
+    }
     const publicationBatch = new SystemNotificationPublicationBatch(context)
     const statements = publicationBatch.execute({
       inputs: dates.map((date) => ({
@@ -106,7 +120,9 @@ export async function runScheduledWhistleblowingIntakeNotice(
         deliveries: [{ id: crypto.randomUUID(), recipientAccountId: accountId, deliveredAt: now }],
       })),
     })
-    if (statements instanceof Error) return statements
+    if (statements instanceof Error) {
+      return statements
+    }
     try {
       await db.batch([...statements])
       published.push(accountId)

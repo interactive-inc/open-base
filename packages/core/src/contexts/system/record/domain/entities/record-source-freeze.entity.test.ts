@@ -22,9 +22,13 @@ const release = {
 
 test("停止の解除は元の世代を復活させず、開始と解除の主体・理由を保つ", () => {
   const frozen = RecordSourceFreezeEntity.create(initial)
-  if (frozen instanceof Error) throw frozen
+  if (frozen instanceof Error) {
+    throw frozen
+  }
   const released = frozen.lift(release)
-  if (released instanceof Error) throw released
+  if (released instanceof Error) {
+    throw released
+  }
   expect(frozen.matchesActiveGeneration(initial)).toBe(true)
   expect(released.matchesActiveGeneration(initial)).toBe(false)
   expect(released).toEqual({ ...initial, revision: 2, release })
@@ -34,13 +38,16 @@ test("停止の解除は元の世代を復活させず、開始と解除の主�
 
 test("別の世代・保存元・所有業務では停止中の同じ記録集合と扱わない", () => {
   const frozen = RecordSourceFreezeEntity.create(initial)
-  if (frozen instanceof Error) throw frozen
+  if (frozen instanceof Error) {
+    throw frozen
+  }
   for (const input of [
     { ...initial, id: "00000000-0000-4000-8000-000000000004" },
     { ...initial, sourceNamespace: "other-source" },
     { ...initial, ownerContext: "other-business" },
-  ])
+  ]) {
     expect(frozen.matchesActiveGeneration(input)).toBe(false)
+  }
 })
 
 test("解除前後の版・時刻・監査の不整合と理由の欠落を復元しない", () => {
@@ -52,6 +59,7 @@ test("解除前後の版・時刻・監査の不整合と理由の欠落を復�
     { ...initial, reason: " " },
     { ...initial, actorAccountId: " " },
     { ...initial, revision: 2, release: { ...release, reason: " " } },
-  ])
+  ]) {
     expect(RecordSourceFreezeEntity.create(input)).toBeInstanceOf(Error)
+  }
 })

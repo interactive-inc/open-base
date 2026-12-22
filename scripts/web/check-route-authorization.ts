@@ -120,7 +120,9 @@ export function inspectRouteFile(
   globallyAuthenticated = false,
 ): RouteViolation[] {
   const declarations = parseMethodDeclarations(source)
-  if (declarations.length === 0) return []
+  if (declarations.length === 0) {
+    return []
+  }
 
   const violations: RouteViolation[] = []
 
@@ -220,7 +222,9 @@ export async function checkRouteAuthorization(): Promise<{
   for (const routeFile of await collectRouteFiles()) {
     const source = readFileSync(routeFile.absolutePath, "utf8")
     const declarations = parseMethodDeclarations(source)
-    if (declarations.length === 0) continue
+    if (declarations.length === 0) {
+      continue
+    }
 
     const globallyAuthenticated = routeUrls(routeFile.file).every((url) =>
       authenticatedPrefixes.some((prefix) => url.startsWith(prefix)),
@@ -230,8 +234,12 @@ export async function checkRouteAuthorization(): Promise<{
     // 集計は handler 単位。ファイル単位だと GET と POST で方針が違う場合に数が合わない。
     for (const entry of declarations) {
       checked++
-      if (entry.declared === null) continue
-      if (!AUTHORIZATION_KINDS.includes(entry.declared as AuthorizationKind)) continue
+      if (entry.declared === null) {
+        continue
+      }
+      if (!AUTHORIZATION_KINDS.includes(entry.declared as AuthorizationKind)) {
+        continue
+      }
       const kind = entry.declared as AuthorizationKind
       summary.set(kind, (summary.get(kind) ?? 0) + 1)
     }
@@ -255,6 +263,8 @@ if (import.meta.main) {
   console.log(`認可の宣言を確認しました（${checked} handler）`)
   for (const kind of AUTHORIZATION_KINDS) {
     const count = summary.get(kind) ?? 0
-    if (count > 0) console.log(`  ${kind}: ${count}`)
+    if (count > 0) {
+      console.log(`  ${kind}: ${count}`)
+    }
   }
 }

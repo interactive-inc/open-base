@@ -19,7 +19,9 @@ export async function readSystemIdentityEmailEligibility(
          LEFT JOIN system_identity_profiles AS profile ON profile.identity_id = identity.id
          WHERE identity.provider = ${input.provider} AND identity.subject = ${subject.data} LIMIT 1`,
     ).first<{ can_receive_email: number | null }>()
-    if (row === null || row.can_receive_email === null) return null
+    if (row === null || row.can_receive_email === null) {
+      return null
+    }
     if (row.can_receive_email !== 0 && row.can_receive_email !== 1) {
       return new Error("Invalid System Identity email eligibility")
     }

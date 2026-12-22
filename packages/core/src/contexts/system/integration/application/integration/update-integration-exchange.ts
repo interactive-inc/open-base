@@ -42,12 +42,20 @@ export class UpdateIntegrationExchange {
 
   async execute(props: Props): Promise<SystemIntegrationExchangeWriteResult | Error | null> {
     const current = await this.deps.find(props.id)
-    if (current === null || current instanceof Error) return current
+
+    if (current === null || current instanceof Error) {
+      return current
+    }
+
     const updated = current.transition(props.status, props.at, {
       externalReference: props.externalReference,
       errorCode: props.errorCode,
     })
-    if (updated instanceof Error) return updated
+
+    if (updated instanceof Error) {
+      return updated
+    }
+
     return this.deps.write(updated, current)
   }
 }

@@ -27,7 +27,9 @@ function saved(
   extra: Partial<JournalPeriodContext> = {},
 ) {
   const result = JournalPeriodEntity.change(previous, command, context(extra))
-  if (result instanceof ApplicationError) throw result
+  if (result instanceof ApplicationError) {
+    throw result
+  }
   return result.toSnapshot()
 }
 
@@ -74,7 +76,7 @@ describe("期間", () => {
       ["2027-04-01", "2028-03-30"],
       ["2027-04-01", "2028-04-30"],
       ["2027-04-01", "2027-03-31"],
-    ])
+    ]) {
       expect(
         journalPeriodRules.range({
           type: "year",
@@ -82,6 +84,7 @@ describe("期間", () => {
           ends_on: ends_on!,
         }),
       ).toBeNull()
+    }
     expect(PeriodChangeValue.schema.safeParse(periodOf({ status: "closed" })).success).toBe(false)
   })
 })

@@ -41,13 +41,14 @@ test("preservation request accepts disclosure and retention choices without gran
     { finalizedAt: "2026-09-13T00:00:00Z" },
     { auditEventId: crypto.randomUUID() },
     { recordId: crypto.randomUUID() },
-  ])
+  ]) {
     expect(
       recordPreservationRequestSchema.safeParse({
         ...request,
         ...injected,
       }).success,
     ).toBe(false)
+  }
 })
 
 test("request rejects assigned policy identities, inconsistent deadlines and ambiguous disclosure grants", () => {
@@ -75,6 +76,7 @@ test("request rejects assigned policy identities, inconsistent deadlines and amb
         })),
       },
     },
-  ])
+  ]) {
     expect(recordPreservationRequestSchema.safeParse(invalid).success).toBe(false)
+  }
 })

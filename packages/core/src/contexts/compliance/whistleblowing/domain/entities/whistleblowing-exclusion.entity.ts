@@ -60,16 +60,30 @@ export class WhistleblowingExclusionEntity {
     context: WhistleblowingExclusionContext,
   ): WhistleblowingExclusionEntity | ApplicationError {
     const next = new WhistleblowingExclusionValue(input)
-    if (!context.decidedByHuman) return new ForbiddenError("whistleblowing_human_handler_required")
+
+    if (!context.decidedByHuman) {
+      return new ForbiddenError("whistleblowing_human_handler_required")
+    }
+
     const self = next.employee_id === context.actorEmployeeId
+
     if (current === null) {
-      if (next.expected_revision !== 0 || next.status !== "excluded")
+      if (next.expected_revision !== 0 || next.status !== "excluded") {
         return new ConflictError("whistleblowing_exclusion_transition_invalid")
-      if ((next.basis === "self_declared") !== self)
+      }
+
+      if ((next.basis === "self_declared") !== self) {
         return new ConflictError("whistleblowing_exclusion_basis_mismatch")
-      if (!self && !context.targetDesignated)
+      }
+
+      if (!self && !context.targetDesignated) {
         return new ConflictError("whistleblowing_exclusion_target_not_handler")
-      if (context.openExists) return new ConflictError("whistleblowing_exclusion_exists")
+      }
+
+      if (context.openExists) {
+        return new ConflictError("whistleblowing_exclusion_exists")
+      }
+
       return new WhistleblowingExclusionEntity({
         id: next.id,
         baseRevision: next.expected_revision,
@@ -80,17 +94,27 @@ export class WhistleblowingExclusionEntity {
         reason: next.reason,
       })
     }
+
     if (
       next.report_id !== current.report_id ||
       next.employee_id !== current.employee_id ||
       next.basis !== current.basis
-    )
+    ) {
       return new ConflictError("whistleblowing_exclusion_content_fixed")
-    if (current.status !== "excluded" || next.status !== "lifted")
+    }
+
+    if (current.status !== "excluded" || next.status !== "lifted") {
       return new ConflictError("whistleblowing_exclusion_transition_invalid")
-    if (current.basis === "self_declared")
+    }
+
+    if (current.basis === "self_declared") {
       return new ConflictError("whistleblowing_exclusion_self_declared_permanent")
-    if (self) return new ForbiddenError("whistleblowing_exclusion_self_lift")
+    }
+
+    if (self) {
+      return new ForbiddenError("whistleblowing_exclusion_self_lift")
+    }
+
     return new WhistleblowingExclusionEntity({
       id: next.id,
       baseRevision: next.expected_revision,

@@ -42,7 +42,9 @@ async function fixture(corruptDigest = false) {
       ],
     }),
   )
-  if (snapshot instanceof Error) throw snapshot
+  if (snapshot instanceof Error) {
+    throw snapshot
+  }
   await database
     .prepare(`INSERT INTO company_grade_award_archives
     (organization_id, command_id, employee_id, fingerprint, actor_account_id, reason, observed_on,

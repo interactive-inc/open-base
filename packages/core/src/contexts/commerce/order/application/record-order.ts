@@ -48,31 +48,52 @@ export class RecordOrder {
       status: props.status,
       reason: props.reason,
     })
+
     const loaded = await this.deps.orderRepository.load(change.id, props.key)
-    if (loaded.replay)
+
+    if (loaded.replay) {
       return loaded.replay.isResultOf(change)
         ? { id: loaded.replay.id, revision: loaded.replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
 
     if (change.status === "cancelled") {
       const cancelled = loaded.confirmed?.cancel(change)
-      if (!cancelled) return new ConflictError("invalid_order_transition")
+
+      if (!cancelled) {
+        return new ConflictError("invalid_order_transition")
+      }
+
       return this.deps.orderRepository.save(cancelled, props.key, [
         this.deps.references.requireUnallocated(change.id),
       ])
     }
 
-    if (loaded.confirmed) return new ConflictError("invalid_order_transition")
-    if (!props.procedure) return new UnavailableError("order_approval_unavailable")
+    if (loaded.confirmed) {
+      return new ConflictError("invalid_order_transition")
+    }
+
+    if (!props.procedure) {
+      return new UnavailableError("order_approval_unavailable")
+    }
+
     const quotation = await this.deps.references.readQuotation(
       change.quotationId,
       change.quotationRevision,
     )
-    if (!quotation) return new ConflictError("order_approval_invalid")
+
+    if (!quotation) {
+      return new ConflictError("order_approval_invalid")
+    }
+
     const procedure = new ApprovalProcedureValue({ configured: props.procedure }).forCurrency(
       quotation.payload.currency,
     )
-    if (!procedure) return new ConflictError("order_approval_invalid")
+
+    if (!procedure) {
+      return new ConflictError("order_approval_invalid")
+    }
+
     const authorization = await this.deps.approval.execute({
       number: change.applicationNumber,
       author: quotation.submittedBy,
@@ -81,15 +102,24 @@ export class RecordOrder {
       procedure,
       at: props.at,
     })
-    if (authorization instanceof UnavailableError)
+
+    if (authorization instanceof UnavailableError) {
       return new UnavailableError("order_approval_unavailable", undefined, { cause: authorization })
-    if (authorization instanceof ApplicationError)
+    }
+
+    if (authorization instanceof ApplicationError) {
       return new ConflictError("order_approval_invalid", undefined, { cause: authorization })
+    }
+
     const order = OrderEntity.confirm(
       change,
       new ApprovedQuotationValue({ approval: authorization.approval, payload: quotation.payload }),
     )
-    if (!order) return new ConflictError("invalid_order_transition")
+
+    if (!order) {
+      return new ConflictError("invalid_order_transition")
+    }
+
     return this.deps.orderRepository.save(order, props.key, [
       authorization.guard,
       ...quotation.guards(),

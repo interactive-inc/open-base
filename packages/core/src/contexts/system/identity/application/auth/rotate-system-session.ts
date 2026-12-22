@@ -75,41 +75,73 @@ export class RotateSystemSession {
     }
 
     const tokenHash = await this.deps.materialService.hashRawToken(props.rawToken)
-    if (tokenHash instanceof Error) return tokenHash
+
+    if (tokenHash instanceof Error) {
+      return tokenHash
+    }
+
     const current = await this.deps.sessionRepository.find(tokenHash)
-    if (current instanceof Error) return current
-    if (current === null) return this.rejectUnknown(props)
+
+    if (current instanceof Error) {
+      return current
+    }
+
+    if (current === null) {
+      return this.rejectUnknown(props)
+    }
 
     const useRejection = current.getUseRejection(props.now)
+
     if (useRejection === "rotated" || useRejection === "revoked") {
       return this.rejectKnown(current, "reused", props)
     }
+
     const lifetimeEnd = current.getLifetimeEnd(this.deps.sessionMaxLifetimeMilliseconds)
+
     if (
       lifetimeEnd === null ||
       current.exceedsLifetime(props.now, this.deps.sessionMaxLifetimeMilliseconds)
     ) {
       return this.rejectKnown(current, "invalid", props, "session_lifetime_exceeded")
     }
-    if (useRejection !== null) return this.rejectKnown(current, "invalid", props)
+
+    if (useRejection !== null) {
+      return this.rejectKnown(current, "invalid", props)
+    }
 
     const accountSession = accountSessionService.resolve(
       await this.deps.accountRepository.find(current.accountId),
       current.tokenVersion,
     )
-    if (accountSession instanceof Error) return accountSession
+
+    if (accountSession instanceof Error) {
+      return accountSession
+    }
+
     if (accountSession.kind === "rejected") {
       return this.rejectKnown(current, "invalid", props)
     }
 
     const sessionId = this.deps.materialService.generateSessionId()
-    if (sessionId instanceof Error) return sessionId
+
+    if (sessionId instanceof Error) {
+      return sessionId
+    }
+
     const rawToken = this.deps.materialService.generateRawToken()
-    if (rawToken instanceof Error) return rawToken
+
+    if (rawToken instanceof Error) {
+      return rawToken
+    }
+
     const successorTokenHash = await this.deps.materialService.hashRawToken(rawToken)
-    if (successorTokenHash instanceof Error) return successorTokenHash
+
+    if (successorTokenHash instanceof Error) {
+      return successorTokenHash
+    }
 
     const expiresAt = new Date(Math.min(expiresAtEpochMilliseconds, lifetimeEnd.getTime()))
+
     const successor = SessionEntity.create({
       id: sessionId,
       accountId: current.accountId,
@@ -122,12 +154,22 @@ export class RotateSystemSession {
       rotatedAt: null,
       revokedAt: null,
     })
-    if (successor instanceof Error) return successor
+
+    if (successor instanceof Error) {
+      return successor
+    }
 
     const rotation = SessionRotationValue.create(current, successor, props.now)
-    if (rotation instanceof Error) return rotation
+
+    if (rotation instanceof Error) {
+      return rotation
+    }
+
     const audits = createSessionAuditService.rotation(this.c.var.uuid, rotation, props.auditContext)
-    if (audits instanceof Error) return audits
+
+    if (audits instanceof Error) {
+      return audits
+    }
 
     const accessToken = await this.deps.accessTokenIssuer.issue({
       accountId: successor.accountId,
@@ -135,10 +177,17 @@ export class RotateSystemSession {
       sessionFamilyId: successor.familyId,
       now: props.now,
     })
-    if (accessToken instanceof Error) return accessToken
+
+    if (accessToken instanceof Error) {
+      return accessToken
+    }
 
     const decision = await this.deps.sessionRepository.rotateWithAudit(rotation, audits)
-    if (decision instanceof Error) return decision
+
+    if (decision instanceof Error) {
+      return decision
+    }
+
     if (decision !== "rotated") {
       return Object.freeze({ kind: "rejected" as const, reason: decision })
     }
@@ -164,7 +213,11 @@ export class RotateSystemSession {
       occurredAt: command.now,
       context: command.auditContext,
     })
-    if (audit instanceof Error) return audit
+
+    if (audit instanceof Error) {
+      return audit
+    }
+
     const appendError = await this.deps.systemAuditEventRepository.append(audit)
 
     return appendError instanceof Error
@@ -192,7 +245,11 @@ export class RotateSystemSession {
       occurredAt: command.now,
       context: command.auditContext,
     })
-    if (audit instanceof Error) return audit
+
+    if (audit instanceof Error) {
+      return audit
+    }
+
     const revocationError = await this.deps.sessionRepository.revokeFamilyWithAudit({
       familyId: current.familyId,
       revokedAt: command.now,

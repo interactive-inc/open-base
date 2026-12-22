@@ -26,9 +26,15 @@ export class DeletePersonNote {
       new RevisionToDelete({ id: props.id, expected_revision: props.expected_revision }),
       props.personId,
     )
-    if (!(result instanceof ApplicationError)) return result
-    if (result.code === "catalog_record_unavailable")
+
+    if (!(result instanceof ApplicationError)) {
+      return result
+    }
+
+    if (result.code === "catalog_record_unavailable") {
       return new NotFoundError("person_note_not_found", undefined, { cause: result })
+    }
+
     return new ConflictError("person_note_revision_conflict", undefined, { cause: result })
   }
 }

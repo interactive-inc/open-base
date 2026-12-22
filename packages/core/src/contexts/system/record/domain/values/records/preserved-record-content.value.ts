@@ -18,12 +18,15 @@ export class PreservedRecordContentValue {
     try {
       const snapshot = new Uint8Array(content)
       const digest = await crypto.subtle.digest("SHA-256", snapshot)
+
       const hexadecimal = [...new Uint8Array(digest)]
         .map((byte) => byte.toString(16).padStart(2, "0"))
         .join("")
+
       if (hexadecimal !== source.contentDigest) {
         return new Error("preserved record content does not match source digest")
       }
+
       return new PreservedRecordContentValue({ bytes: snapshot })
     } catch (cause) {
       return new Error("preserved record content verification failed", { cause })

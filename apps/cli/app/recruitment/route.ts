@@ -37,9 +37,12 @@ export default factory.createHandlers(
     const { data, "idempotency-key": key, help: showHelp, ...query } = c.req.valid("json")
     const resource = c.req.param("resource")
     const operation = c.req.param("operation")
-    if (showHelp || resource === undefined) return c.text(help)
-    if (resource !== "posting" && resource !== "application" && resource !== "erasure")
+    if (showHelp || resource === undefined) {
+      return c.text(help)
+    }
+    if (resource !== "posting" && resource !== "application" && resource !== "erasure") {
       throw new UsageError(help)
+    }
     const path = paths[resource]
     const listing =
       resource === "erasure"
@@ -50,8 +53,9 @@ export default factory.createHandlers(
       data === undefined &&
       key === undefined &&
       Object.keys(query).every((name) => listing.includes(name))
-    )
+    ) {
       return c.text(JSON.stringify(await api(path, { query }), null, 2))
+    }
     const write = resource === "erasure" ? "execute" : "save"
     if (operation === write && data && key && Object.keys(query).length === 0) {
       const json = await readJsonObjectFile(data)

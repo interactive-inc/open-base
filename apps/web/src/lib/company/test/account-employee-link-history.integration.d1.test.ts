@@ -26,7 +26,9 @@ async function fixture() {
     (entry) =>
       entry.type === "account-employee-link" && entry.attributes.accountId === person.accountId,
   )
-  if (source === undefined) throw new Error("account link fixture missing")
+  if (source === undefined) {
+    throw new Error("account link fixture missing")
+  }
   const resource = {
     ...source,
     type: "account-employee-link",
@@ -39,7 +41,9 @@ async function fixture() {
   })
   const app = new Hono<CompanyHttpEnvironment>()
   app.use("*", async (c, next) => {
-    if (actor !== undefined) c.set("companyActor", actor)
+    if (actor !== undefined) {
+      c.set("companyActor", actor)
+    }
     c.set("now", () => f.at)
     c.set("wallTime", () => Date.now())
     c.set("uuid", () => crypto.randomUUID())
@@ -50,7 +54,9 @@ async function fixture() {
     await next()
   })
   app.onError((error, c) => {
-    if (!(error instanceof CompanyHTTPException)) throw error
+    if (!(error instanceof CompanyHTTPException)) {
+      throw error
+    }
     return c.json({ code: error.code }, error.status)
   })
   const routes = app.get("/links", ...links.GET).post("/links", ...links.POST)
@@ -64,7 +70,9 @@ async function fixture() {
         `SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
       )
       .first<number>("revision")
-    if (value === null) throw new Error("Company revision missing")
+    if (value === null) {
+      throw new Error("Company revision missing")
+    }
     return value
   }
   type Resource = Parameters<typeof client.links.$post>[0]["json"]["resources"][number]
@@ -100,10 +108,14 @@ async function fixture() {
     const directory = await new CompanyEmployeeDirectoryReadAdapter(
       createContext(f.database),
     ).findForAccountIds([person.accountId], asOf)
-    if (directory instanceof Error) throw directory
+    if (directory instanceof Error) {
+      throw directory
+    }
     expect(directory.map((entry) => entry.employee.id)).toEqual(present ? [person.employeeId] : [])
     const snapshot = await new ReadOrganizationWorkforceSnapshot(f.context).readAllSnapshot(asOf)
-    if (!snapshot.ok) throw snapshot.cause
+    if (!snapshot.ok) {
+      throw snapshot.cause
+    }
     expect(
       snapshot.schedules.find((entry) => entry.employee.id === person.employeeId)?.accountLink,
     ).toEqual(
@@ -120,7 +132,9 @@ async function fixture() {
       ids: [resource.id],
       effectiveOn: asOf,
     })
-    if (!published.ok) throw published.cause
+    if (!published.ok) {
+      throw published.cause
+    }
     expect(published.resources.length).toBe(present ? 1 : 0)
   }
   return {

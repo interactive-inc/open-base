@@ -35,12 +35,15 @@ const requestSchema = z.object({
 // @authorization permission - employee:writeへ写像済みの発令権限を各Applicationで検証する
 export const POST = companyFactory.createHandlers(
   zValidator("json", requestSchema, (validation) => {
-    if (!validation.success) throw new CompanyBodyInvalidError(validation.error)
+    if (!validation.success) {
+      throw new CompanyBodyInvalidError(validation.error)
+    }
   }),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined || context.var.accountTokenVersion === undefined)
+    if (actor === undefined || context.var.accountTokenVersion === undefined) {
       throw new CompanyAuthenticationRequiredError()
+    }
     if (
       !actor.hasPermission("employee:write") ||
       (!actor.organizationIds.includes(COMPANY_DEFAULT_ORGANIZATION_ID) &&
@@ -48,7 +51,9 @@ export const POST = companyFactory.createHandlers(
     ) {
       throw new CompanyAccessDeniedError()
     }
-    if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+    if (context.env.DB === undefined) {
+      throw new CompanyDatabaseUnavailableError()
+    }
     const session = toCompanyPersonnelSession(actor)
     if (session === null) {
       throw new CompanyEmployeeIdentityRequiredError()
@@ -86,22 +91,30 @@ export const POST = companyFactory.createHandlers(
         now,
       })
     }
-    if (authorization === "forbidden") throw new CompanyAccessDeniedError()
-    if (authorization instanceof Error) throw new CompanyReadUnavailableError(authorization)
+    if (authorization === "forbidden") {
+      throw new CompanyAccessDeniedError()
+    }
+    if (authorization instanceof Error) {
+      throw new CompanyReadUnavailableError(authorization)
+    }
     const body = context.req.valid("json")
     const action = await resolvePersonnelActionInput(
       companyContext,
       body.action,
       body.expected_company_revision,
     )
-    if (action instanceof CompanyOperationError) throw toHttpException(action)
+    if (action instanceof CompanyOperationError) {
+      throw toHttpException(action)
+    }
     const employeeCode =
       action.kind === "corrected" ? action.replacementAction.employeeCode : action.employeeCode
     const employeeRepository = new EmployeeRepository(companyContext)
     const employee = await employeeRepository.find({
       code: employeeCode,
     })
-    if (employee instanceof Error) throw new CompanyReadUnavailableError(employee)
+    if (employee instanceof Error) {
+      throw new CompanyReadUnavailableError(employee)
+    }
     if (employee === null) {
       throw new CompanyEmployeeNotFoundError()
     }
@@ -118,7 +131,9 @@ export const POST = companyFactory.createHandlers(
       expectedEmployeeRevision: body.expected_employee_revision,
       expectedOrganizationRevision: body.expected_organization_revision,
     })
-    if (result instanceof CompanyOperationError) throw toHttpException(result)
+    if (result instanceof CompanyOperationError) {
+      throw toHttpException(result)
+    }
     return context.json(
       {
         id: result.action.id,

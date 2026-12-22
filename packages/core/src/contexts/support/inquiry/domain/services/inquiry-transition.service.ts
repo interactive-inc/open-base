@@ -16,7 +16,10 @@ export class InquiryTransitionService {
 
   /** 前の状態から次の状態へ進めるか。終了の間は同じ状態の版も足せない。 */
   canTransitionInquiry(from: InquiryStatus, to: InquiryStatus) {
-    if (from === to) return from !== "closed"
+    if (from === to) {
+      return from !== "closed"
+    }
+
     return InquiryTransitionService.NEXT[from].includes(to)
   }
 }

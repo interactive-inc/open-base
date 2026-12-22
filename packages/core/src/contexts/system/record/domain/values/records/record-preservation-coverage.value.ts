@@ -16,18 +16,29 @@ export class RecordPreservationCoverageValue {
     preserved: ReadonlyArray<PreservedRecordSourceValue>,
   ): RecordPreservationCoverageValue | Error {
     const originals = RecordPreservationCoverageValue.index(expected)
-    if (originals instanceof Error) return originals
+
+    if (originals instanceof Error) {
+      return originals
+    }
+
     const copies = RecordPreservationCoverageValue.index(preserved)
-    if (copies instanceof Error) return copies
+
+    if (copies instanceof Error) {
+      return copies
+    }
+
     if (originals.size !== copies.size) {
       return new Error("preserved record coverage differs from source snapshot")
     }
+
     for (const entry of originals) {
       const copy = copies.get(entry[0])
+
       if (copy === undefined || !entry[1].matchesSource(copy)) {
         return new Error("preserved record is missing or differs from source snapshot")
       }
     }
+
     return new RecordPreservationCoverageValue({ recordCount: originals.size })
   }
 
@@ -35,6 +46,7 @@ export class RecordPreservationCoverageValue {
     records: ReadonlyArray<PreservedRecordSourceValue>,
   ): Map<string, PreservedRecordSourceValue> | Error {
     const indexed = new Map<string, PreservedRecordSourceValue>()
+
     for (const record of records) {
       const identity = JSON.stringify([
         record.sourceNamespace,
@@ -43,9 +55,14 @@ export class RecordPreservationCoverageValue {
         record.recordId,
         record.sourceRevision,
       ])
-      if (indexed.has(identity)) return new Error("duplicate source record identity")
+
+      if (indexed.has(identity)) {
+        return new Error("duplicate source record identity")
+      }
+
       indexed.set(identity, record)
     }
+
     return indexed
   }
 }

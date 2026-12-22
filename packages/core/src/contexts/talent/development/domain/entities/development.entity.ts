@@ -65,34 +65,43 @@ export class DevelopmentEntity {
     const command = new DevelopmentChangeValue(input)
     const id = command.id
     const expected_revision = command.expected_revision
+
     if (
       previous
         ? previous.employee_id !== employeeId ||
           previous.id !== id ||
           previous.expected_revision + 1 !== expected_revision
         : expected_revision !== 0
-    )
+    ) {
       return null
+    }
 
     const action = command.action
     const kind = command.kind
     const name = command.name
     const on = command.on
     const evidence = command.evidence
+
     if (!previous) {
-      if (action !== (kind === "training" ? "enroll" : "record")) return null
+      if (action !== (kind === "training" ? "enroll" : "record")) {
+        return null
+      }
     } else {
       if (
         previous.kind !== kind ||
         previous.status === "withdrawn" ||
         !["amend", "complete", "withdraw"].includes(action)
-      )
+      ) {
         return null
+      }
+
       if (
         action === "complete" &&
         (previous.status !== "enrolled" || name !== previous.name || on < previous.command.on)
-      )
+      ) {
         return null
+      }
+
       if (
         action === "withdraw" &&
         (name !== previous.name ||
@@ -100,17 +109,26 @@ export class DevelopmentEntity {
           command.level !== previous.command.level ||
           evidence !== previous.command.evidence ||
           command.expires_on !== previous.command.expires_on)
-      )
+      ) {
         return null
+      }
     }
+
     const status =
       action === "withdraw"
         ? "withdrawn"
         : action === "complete"
           ? "completed"
           : (previous?.status ?? (kind === "training" ? "enrolled" : "recorded"))
-    if (status === "completed" && !evidence) return null
-    if ((status === "completed" || status === "recorded") && on > today) return null
+
+    if (status === "completed" && !evidence) {
+      return null
+    }
+
+    if ((status === "completed" || status === "recorded") && on > today) {
+      return null
+    }
+
     return new DevelopmentEntity({
       id,
       baseRevision: expected_revision,

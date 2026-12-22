@@ -17,6 +17,7 @@ export class AttachmentPreservationAuthorizationAdapter {
     }>,
   ): Promise<ReadonlyArray<D1PreparedStatement> | "forbidden" | Error> {
     const authorization = new AuthorizeHumanOperation(this.c)
+
     const proof = await authorization.execute({
       accountId: input.accountId,
       tokenVersion: input.tokenVersion,
@@ -24,11 +25,22 @@ export class AttachmentPreservationAuthorizationAdapter {
       permissions: ["system:admin"],
       now: input.now,
     })
-    if (proof instanceof Error || proof === "forbidden") return proof
-    if (input.stepUpToken === null) return proof.assertions
+
+    if (proof instanceof Error || proof === "forbidden") {
+      return proof
+    }
+
+    if (input.stepUpToken === null) {
+      return proof.assertions
+    }
+
     const secrets = new OpenPrincipalSecrets()
     const hash = await secrets.hashRawSecret(input.stepUpToken)
-    if (hash instanceof Error) return hash
+
+    if (hash instanceof Error) {
+      return hash
+    }
+
     return [
       ...proof.assertions,
       toD1Statement(

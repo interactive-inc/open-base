@@ -21,7 +21,9 @@ export function restoreAttachmentPreservationSnapshot(
   input: unknown,
 ): AttachmentPreservationSnapshot | Error {
   const preservation = AttachmentPreservationEntity.create(input)
-  if (preservation instanceof Error) return preservation
+  if (preservation instanceof Error) {
+    return preservation
+  }
   return Object.freeze({
     ...attachmentPreservationFields(preservation),
     audit: preservation.audit.bind(preservation),

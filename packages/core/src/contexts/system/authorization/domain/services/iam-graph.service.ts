@@ -55,17 +55,21 @@ export class IamGraphPolicy {
     if (!roles.every((role) => role instanceof IamRoleEntity)) {
       return new InvalidIamGraphError("invalid_shape")
     }
+
     if (!bindings.every((binding) => binding instanceof RoleBindingEntity)) {
       return new InvalidIamGraphError("invalid_shape")
     }
+
     if (new Set(roles.map((role) => role.id)).size !== roles.length) {
       return new InvalidIamGraphError("duplicate_role_id")
     }
+
     if (new Set(bindings.map((binding) => binding.id)).size !== bindings.length) {
       return new InvalidIamGraphError("duplicate_binding_id")
     }
 
     const roleIds = new Set(roles.map((role) => role.id))
+
     if (bindings.some((binding) => !roleIds.has(binding.roleId))) {
       return new InvalidIamGraphError("unknown_binding_role")
     }
@@ -79,18 +83,31 @@ export class IamGraphPolicy {
     const resource = IamGraphPolicy.parseResource(props.resource)
     const at = props.at
 
-    if (!(at instanceof Date) || !Number.isFinite(at.getTime())) return "invalid"
-    if (!accountId.success || !permissionKey.success || resource instanceof Error) return "invalid"
+    if (!(at instanceof Date) || !Number.isFinite(at.getTime())) {
+      return "invalid"
+    }
+
+    if (!accountId.success || !permissionKey.success || resource instanceof Error) {
+      return "invalid"
+    }
 
     const hasPermission = this.#bindings.some((binding) => {
-      if (binding.accountId !== accountId.data || !binding.isActiveAt(at)) return false
-      if (!binding.appliesTo(resource)) return false
+      if (binding.accountId !== accountId.data || !binding.isActiveAt(at)) {
+        return false
+      }
+
+      if (!binding.appliesTo(resource)) {
+        return false
+      }
 
       const role = this.#rolesById.get(binding.roleId)
+
       const hasGlobalSystemAdmin =
         binding.resource === null && role?.hasPermission(SystemPermission.SYSTEM_ADMIN.key) === true
 
-      if (permissionKey.data === SystemPermission.SYSTEM_ADMIN.key) return hasGlobalSystemAdmin
+      if (permissionKey.data === SystemPermission.SYSTEM_ADMIN.key) {
+        return hasGlobalSystemAdmin
+      }
 
       return role?.hasPermission(permissionKey.data) === true || hasGlobalSystemAdmin
     })
@@ -106,11 +123,20 @@ export class IamGraphPolicy {
     if (!(at instanceof Date) || !Number.isFinite(at.getTime())) {
       return "invalid_evaluation_input"
     }
-    if (!bindingId.success || activeAccountIds instanceof Error) return "invalid_evaluation_input"
+
+    if (!bindingId.success || activeAccountIds instanceof Error) {
+      return "invalid_evaluation_input"
+    }
 
     const target = this.#bindings.find((binding) => binding.id === bindingId.data)
-    if (target === undefined || !target.isActiveAt(at)) return "binding_not_active"
-    if (!this.isEffectiveRootBinding(target, activeAccountIds, at)) return null
+
+    if (target === undefined || !target.isActiveAt(at)) {
+      return "binding_not_active"
+    }
+
+    if (!this.isEffectiveRootBinding(target, activeAccountIds, at)) {
+      return null
+    }
 
     const remainingRootAccounts = new Set(
       this.#bindings
@@ -123,7 +149,9 @@ export class IamGraphPolicy {
   }
 
   private static parseResource(resource: unknown): RoleBindingResource | null | Error {
-    if (resource === null) return null
+    if (resource === null) {
+      return null
+    }
 
     const parsed = roleBindingResourceSchema.safeParse(resource)
 
@@ -131,7 +159,9 @@ export class IamGraphPolicy {
   }
 
   private parseActiveAccountIds(accountIds: ReadonlySet<unknown>): ReadonlySet<string> | Error {
-    if (!(accountIds instanceof Set)) return new Error("invalid_active_accounts")
+    if (!(accountIds instanceof Set)) {
+      return new Error("invalid_active_accounts")
+    }
 
     const parsedAccountIds = [...accountIds].map((accountId) => zAccountId.safeParse(accountId))
 

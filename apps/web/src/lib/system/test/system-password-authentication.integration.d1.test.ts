@@ -101,14 +101,18 @@ describe("System password authentication", () => {
     ["pending", "active", null],
   ] as const)("%sは同じ拒否へ畳む", async (_, status, activatedAt) => {
     const database = await createLocalD1Database({ schema })
-    if (status !== null) await insertCredential(database, status, activatedAt)
+    if (status !== null) {
+      await insertCredential(database, status, activatedAt)
+    }
     const verifiedHashes: string[] = []
 
     expect(
       await createService(database, verifiedHashes).execute({ subject, password: "secret", now }),
     ).toEqual({ kind: "rejected", reason: "invalid_credentials" })
     expect(verifiedHashes).toHaveLength(1)
-    if (status === null) expect(verifiedHashes).toEqual(["dummy-password-hash-for-constant-work"])
+    if (status === null) {
+      expect(verifiedHashes).toEqual(["dummy-password-hash-for-constant-work"])
+    }
   })
 
   test("D1障害をcredential拒否に偽装しない", async () => {

@@ -27,6 +27,7 @@ export class AlcoholDetectorRepository {
   ) {
     const filter = query.homeBase
     const page = omitKeys(query, ["homeBase"])
+
     return this.c.var.revisions.read<AlcoholDetectorChangeValue>(
       {
         ...storage,
@@ -42,6 +43,7 @@ export class AlcoholDetectorRepository {
 
   async load(id: string, key: string) {
     const replay = (await this.c.var.revisions.load(records, { id, key, compare: "latest" })).replay
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       state: await this.readState(id),
@@ -60,7 +62,9 @@ export class AlcoholDetectorRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = rows?.results[0]
+
     return row ? { detector: parse(row), revision: row.revision } : null
   }
 
@@ -82,6 +86,7 @@ export class AlcoholDetectorRepository {
       status: record.status,
       reason: record.reason,
     }
+
     return this.c.var.revisions.save(storage, { command, key, references })
   }
 }

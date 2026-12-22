@@ -66,7 +66,9 @@ async function fixture() {
     await next()
   })
   app.onError((error, context) => {
-    if (!(error instanceof CompanyHTTPException)) throw error
+    if (!(error instanceof CompanyHTTPException)) {
+      throw error
+    }
     return context.json({ code: error.code }, error.status)
   })
   const routes = app
@@ -85,7 +87,9 @@ async function fixture() {
       "SELECT organization_unit_id AS id FROM company_organization_unit_period_versions WHERE kind = 'COMPANY' LIMIT 1",
     )
     .first<{ id: string }>()
-  if (root === null) throw new Error("organization root missing")
+  if (root === null) {
+    throw new Error("organization root missing")
+  }
   const previewResponse = await client["organization-resource-adoptions"].$get({
     query: { organization_unit_id: root.id },
   })
@@ -113,7 +117,9 @@ async function fixture() {
       `SELECT revision FROM company_organizations WHERE id = '${COMPANY_DEFAULT_ORGANIZATION_ID}'`,
     )
     .first<number>("revision")
-  if (revision === null) throw new Error("organization revision missing")
+  if (revision === null) {
+    throw new Error("organization revision missing")
+  }
   const write = (resources: Relation[], key: string, expectedRevision = revision) =>
     client["organization-changes"].$post({
       header: {
@@ -125,7 +131,9 @@ async function fixture() {
     })
   const employee = (index: number) => {
     const person = base.people[index]
-    if (person === undefined) throw new Error("employee fixture missing")
+    if (person === undefined) {
+      throw new Error("employee fixture missing")
+    }
     return person.employeeId
   }
   const relation = (id: string, employeeIndex: number, managerIndex: number): Relation => ({
@@ -215,8 +223,9 @@ describe("Company reporting graph through organization changes", () => {
       subjectEmployeeId: subject.employeeId,
     }
     const prepared = await adapter.execute(command)
-    if (prepared instanceof Error || prepared === null)
+    if (prepared instanceof Error || prepared === null) {
       throw new Error("manager authority missing", { cause: prepared })
+    }
     expect(prepared.snapshot).toMatchObject({ asOf: "2030-06-01" })
     expect((await prepared.guard.run()).success).toBe(true)
     expect(await adapter.execute({ ...command, accountId: outsider.accountId })).toBeNull()
@@ -265,8 +274,9 @@ describe("Company reporting graph through organization changes", () => {
       env: f.context.env,
       var: { ...f.context.var, now: () => new Date("2030-06-02T00:00:00Z") },
     }).execute(command)
-    if (prepared instanceof Error || prepared === null)
+    if (prepared instanceof Error || prepared === null) {
       throw new Error("effective manager authority missing", { cause: prepared })
+    }
     expect(prepared.snapshot).toMatchObject({ asOf: "2030-06-02" })
     expect((await prepared.guard.run()).success).toBe(true)
   })
@@ -374,9 +384,13 @@ describe("Company reporting graph through organization changes", () => {
       types: ["employee"],
       effectiveOn: CalendarDateValue.restore("2030-06-01"),
     })
-    if (!snapshot.ok) throw new Error("employee snapshot unavailable")
+    if (!snapshot.ok) {
+      throw new Error("employee snapshot unavailable")
+    }
     const manager = snapshot.resources.find((employee) => employee.id === f.people[1]!.employeeId)
-    if (manager === undefined) throw new Error("employee missing")
+    if (manager === undefined) {
+      throw new Error("employee missing")
+    }
     await f.writeResources([
       {
         organizationId: manager.organizationId,
@@ -420,7 +434,9 @@ describe("Company reporting graph through organization changes", () => {
           code: "organizational_authority_employee_reference_missing",
         })
       } else {
-        if (resolved instanceof Error) throw resolved
+        if (resolved instanceof Error) {
+          throw resolved
+        }
         expect(resolved.candidates.map((candidate) => candidate.employeeId)).toEqual([
           f.people[1]!.employeeId,
         ])
@@ -503,7 +519,9 @@ describe("Company reporting graph through organization changes", () => {
       targetDepartmentCode: null,
       asOf: "2030-06-01",
     })
-    if (resolution instanceof Error) throw resolution
+    if (resolution instanceof Error) {
+      throw resolution
+    }
     expect(resolution.candidates.map((candidate) => candidate.employeeId).toSorted()).toEqual(
       [f.people[1]!.employeeId, f.people[2]!.employeeId].toSorted(),
     )
@@ -543,7 +561,9 @@ describe("Company reporting graph through organization changes", () => {
     ]
     for (const [date, employeeIndex] of expected) {
       const result = await f.candidates(date)
-      if (result instanceof Error) throw result
+      if (result instanceof Error) {
+        throw result
+      }
       expect(result.snapshot.companyRevision).toBe(f.revision + 3)
       expect(result.candidates.map((candidate) => candidate.employeeId)).toEqual(
         employeeIndex === null ? [] : [f.people[employeeIndex]!.employeeId],
@@ -566,7 +586,9 @@ describe("Company reporting graph through organization changes", () => {
       ),
     ).toBe(201)
     const voided = await f.candidates("2030-08-01")
-    if (voided instanceof Error) throw voided
+    if (voided instanceof Error) {
+      throw voided
+    }
     expect(voided.candidates).toEqual([])
     expect(voided.snapshot.companyRevision).toBe(f.revision + 4)
   })
@@ -593,7 +615,9 @@ describe("Company reporting graph through organization changes", () => {
       raced.mockRestore()
     }
     const retried = await f.candidates("2030-06-01")
-    if (retried instanceof Error) throw retried
+    if (retried instanceof Error) {
+      throw retried
+    }
     expect(retried.snapshot.companyRevision).toBe(f.revision + 2)
     expect(retried.candidates.map((candidate) => candidate.employeeId)).toEqual([
       f.people[2]!.employeeId,
@@ -617,7 +641,9 @@ describe("Company reporting graph through organization changes", () => {
       unavailable.mockRestore()
     }
     const retried = await f.candidates("2030-06-01")
-    if (retried instanceof Error) throw retried
+    if (retried instanceof Error) {
+      throw retried
+    }
     expect(retried.candidates.map((candidate) => candidate.employeeId)).toEqual([
       f.people[1]!.employeeId,
     ])
@@ -651,7 +677,9 @@ describe("Company reporting graph through organization changes", () => {
           "resolveCanonicalOrganizationAuthority",
         )
         .mockImplementation(async () => {
-          if (timing === "before") await change()
+          if (timing === "before") {
+            await change()
+          }
           const result = await resolve({
             subjectEmployeeId: f.people[0]!.employeeId,
             criteria: [{ kind: "direct_manager" }],
@@ -659,7 +687,9 @@ describe("Company reporting graph through organization changes", () => {
             targetDepartmentCode: null,
             asOf: "2030-06-01",
           })
-          if (timing === "after") await change()
+          if (timing === "after") {
+            await change()
+          }
           return result
         })
       try {
@@ -680,7 +710,9 @@ describe("Company reporting graph through organization changes", () => {
         criteria: [{ kind: "direct_manager" }],
         resolvedAt: "2030-06-01T00:00:00Z",
       })
-      if (retried instanceof Error) throw retried
+      if (retried instanceof Error) {
+        throw retried
+      }
       expect(retried.candidates.map((candidate) => candidate.employeeId)).toEqual([
         f.people[2]!.employeeId,
       ])
@@ -703,7 +735,9 @@ describe("Company reporting graph through organization changes", () => {
       selectors: step.approvers,
       resolvedAt: "2030-06-01T00:00:00Z",
     })
-    if (matches instanceof Error) throw matches
+    if (matches instanceof Error) {
+      throw matches
+    }
     expect(matches).toHaveLength(1)
     expect(matches[0]?.provenance.evidence).toMatchObject({
       reporting_relation_id: relation.id,
@@ -714,7 +748,9 @@ describe("Company reporting graph through organization changes", () => {
       approverRoles: [],
       workflow: { version: 1, steps: [step] },
     })
-    if (policy instanceof Error) throw policy
+    if (policy instanceof Error) {
+      throw policy
+    }
     const task = await new ResolveCompanyProcedureTask(f.context).resolveCompanyProcedureTask({
       policy,
       payload: {},
@@ -730,7 +766,9 @@ describe("Company reporting graph through organization changes", () => {
         positionTitle: null,
       },
     })
-    if (task === null || task instanceof Error) throw task ?? new Error("task missing")
+    if (task === null || task instanceof Error) {
+      throw task ?? new Error("task missing")
+    }
     expect(task.task.candidates.map((candidate) => candidate.accountId)).toEqual([
       f.people[1]!.accountId,
     ])
@@ -890,7 +928,9 @@ describe("Company reporting graph through organization changes", () => {
       responses.map((response) => Number(response.status)).toSorted((left, right) => left - right),
     ).toEqual([201, 409])
     const loser = resources[responses.findIndex((response) => Number(response.status) === 409)]
-    if (loser === undefined) throw new Error("concurrent loser missing")
+    if (loser === undefined) {
+      throw new Error("concurrent loser missing")
+    }
     const before = await f.persisted()
     expect(Number((await f.write([loser], "retry-cycle", f.revision + 1)).status)).toBe(422)
     expect(await f.persisted()).toEqual(before)
@@ -919,8 +959,9 @@ describe("Company reporting graph through organization changes", () => {
       if (
         /FROM "?company_resource_revisions"?/.test(sql) &&
         sql.includes("organization_revision <= ?")
-      )
+      ) {
         throw new Error("Reporting history unavailable")
+      }
       return prepare(sql)
     })
     const resource = f.relation("report:ab", 0, 1)

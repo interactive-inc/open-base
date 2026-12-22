@@ -10,7 +10,11 @@ export class BuildProcedurePublication {
   }
   execute(props: Props) {
     const definition = ProcedureDefinitionEntity.create(props)
-    if (definition instanceof Error) return definition
+
+    if (definition instanceof Error) {
+      return definition
+    }
+
     return new OpenSystemProcedures(this.c).withGuards({}).preparePublishStatements(definition, 0)
   }
 }

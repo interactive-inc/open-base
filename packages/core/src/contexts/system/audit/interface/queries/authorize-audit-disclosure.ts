@@ -32,7 +32,11 @@ export class AuthorizeAuditDisclosure {
       purpose: props.purpose,
       now: props.now,
     })
-    if (!(proof instanceof Error)) return proof
+
+    if (!(proof instanceof Error)) {
+      return proof
+    }
+
     if (proof.kind === "forbidden") {
       const audit = createAuditEvent(this.c.var.uuid(), {
         actorAccountId: props.accountId,
@@ -50,13 +54,17 @@ export class AuthorizeAuditDisclosure {
         metadataJson: null,
         occurredAt: props.now,
       })
+
       if (
         audit instanceof Error ||
         (await this.auditRepository.writeDenied(audit)) instanceof Error
-      )
+      ) {
         return "audit_unavailable" as const
+      }
+
       return "forbidden" as const
     }
+
     return proof
   }
 }

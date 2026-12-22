@@ -19,7 +19,9 @@ export const POST = companyFactory.createHandlers(
     "header",
     z.object({ "idempotency-key": z.string().regex(/^\S{1,200}$/) }),
     (validation) => {
-      if (!validation.success) throw new CompanyHeadersInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyHeadersInvalidError(validation.error)
+      }
     },
   ),
   zValidator(
@@ -40,18 +42,25 @@ export const POST = companyFactory.createHandlers(
       })
       .strict(),
     (validation) => {
-      if (!validation.success) throw new CompanyBootstrapInputInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyBootstrapInputInvalidError(validation.error)
+      }
     },
   ),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
+    if (actor === undefined) {
+      throw new CompanyAuthenticationRequiredError()
+    }
     const database = context.env.DB
-    if (database === undefined) throw new CompanyDatabaseUnavailableError()
+    if (database === undefined) {
+      throw new CompanyDatabaseUnavailableError()
+    }
     const c = { env: { ...context.env, DB: database }, var: context.var }
     const clock = context.var.companyClock
-    if (clock === undefined)
+    if (clock === undefined) {
       throw new CompanyBootstrapUnavailableError(new Error("Company clock is unavailable"))
+    }
     const body = context.req.valid("json")
     const companyBootstrapRepository = new CompanyBootstrapRepository(c)
     const initializeCompany = new InitializeCompany(c, {
@@ -74,7 +83,9 @@ export const POST = companyFactory.createHandlers(
       fiscalYearStartMonth: body.fiscal_year_start_month,
       reason: body.reason,
     })
-    if (result instanceof CompanyOperationError) throw toHttpException(result)
+    if (result instanceof CompanyOperationError) {
+      throw toHttpException(result)
+    }
     return context.json(
       {
         account_id: actor.accountId,

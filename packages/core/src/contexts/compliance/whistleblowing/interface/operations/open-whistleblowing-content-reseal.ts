@@ -18,11 +18,13 @@ export class WhistleblowingContentReseal {
   private readonly operation: ResealWhistleblowingContent
   constructor(c: Context, sealer: WhistleblowingContentSealer) {
     this.contents = new WhistleblowingContentResealAdapter(c)
+
     this.operation = new ResealWhistleblowingContent(c, {
       sealer,
       whistleblowingContentResealAdapter: this.contents,
       eventsRepository: new WhistleblowingAccessEventRepository(c),
     })
+
     Object.freeze(this)
   }
 

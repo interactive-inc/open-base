@@ -71,18 +71,26 @@ export class ExternalIdentityImportEntity {
 
   static create(input: unknown): ExternalIdentityImportEntity | Error {
     const parsed = schema.safeParse(input)
-    if (!parsed.success)
+
+    if (!parsed.success) {
       return new Error("invalid external identity import", { cause: parsed.error })
+    }
+
     if (
       new Set(parsed.data.identities.map((identity) => identity.subject)).size !==
       parsed.data.identities.length
     ) {
       return new Error("duplicate external identity subject")
     }
+
     const accountIds = parsed.data.identities.flatMap((identity) =>
       identity.accountId === null ? [] : [identity.accountId],
     )
-    if (new Set(accountIds).size !== accountIds.length) return new Error("duplicate target Account")
+
+    if (new Set(accountIds).size !== accountIds.length) {
+      return new Error("duplicate target Account")
+    }
+
     return new ExternalIdentityImportEntity(parsed.data)
   }
 
@@ -92,6 +100,7 @@ export class ExternalIdentityImportEntity {
     const normalized = emails.map((email) =>
       email.replace(/[A-Z]/g, (character) => character.toLowerCase()),
     )
+
     return new Set(normalized).size === normalized.length
       ? null
       : new Error("duplicate new Account email")
@@ -106,8 +115,13 @@ export class ExternalIdentityImportEntity {
       reason: this.reason,
       identities: this.identities,
     })
-    if (canonical instanceof Error) return canonical
+
+    if (canonical instanceof Error) {
+      return canonical
+    }
+
     const digest = await ProposalDigestValue.create(canonical)
+
     return digest instanceof Error ? digest : digest.toString()
   }
 }

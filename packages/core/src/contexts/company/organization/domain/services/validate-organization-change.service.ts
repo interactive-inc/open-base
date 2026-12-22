@@ -6,11 +6,19 @@ import type { OrganizationUnitId } from "@open-base/core/company/kernel/lib/work
 export class ValidateOrganizationChangeService {
   validateRequest(change: OrganizationChangeSet): number | OrganizationChangeValidationError {
     const count = this.count(change)
-    if (count === 0) return new OrganizationChangeValidationError("empty_change")
-    if (!this.hasCanonicalOperation(change))
+
+    if (count === 0) {
+      return new OrganizationChangeValidationError("empty_change")
+    }
+
+    if (!this.hasCanonicalOperation(change)) {
       return new OrganizationChangeValidationError("invalid_operation")
-    if (!this.hasValidAuditMetadata(change))
+    }
+
+    if (!this.hasValidAuditMetadata(change)) {
       return new OrganizationChangeValidationError("invalid_audit")
+    }
+
     return count
   }
 
@@ -20,6 +28,7 @@ export class ValidateOrganizationChangeService {
   ): OrganizationChangeValidationError | null {
     const currentUnitIds = new Set(currentPeriods.map((period) => period.organizationUnitId))
     const newUnitIds = new Set<OrganizationUnitId>()
+
     for (const identity of change.organizationUnits) {
       if (
         currentUnitIds.has(identity.id) ||
@@ -29,8 +38,10 @@ export class ValidateOrganizationChangeService {
       ) {
         return new OrganizationChangeValidationError("invalid_identity")
       }
+
       newUnitIds.add(identity.id)
     }
+
     if (
       change.unitPeriods.some(
         (period) =>
@@ -43,6 +54,7 @@ export class ValidateOrganizationChangeService {
     ) {
       return new OrganizationChangeValidationError("invalid_identity")
     }
+
     return null
   }
 
@@ -67,10 +79,12 @@ export class ValidateOrganizationChangeService {
       change.actorAccountId.length >= 1 &&
       change.actorAccountId.length <= 255 &&
       change.actorAccountId.trim() === change.actorAccountId
+
     const reasonIsValid =
       change.reason.length >= 1 &&
       change.reason.length <= 1_000 &&
       change.reason.trim() === change.reason
+
     const evidenceIsValid = change.evidenceReferences.every(
       (reference) =>
         reference.context.length >= 1 &&
@@ -86,6 +100,7 @@ export class ValidateOrganizationChangeService {
         reference.version.length <= 255 &&
         reference.version.trim() === reference.version,
     )
+
     return (
       actorIsValid && reasonIsValid && change.evidenceReferences.length <= 100 && evidenceIsValid
     )

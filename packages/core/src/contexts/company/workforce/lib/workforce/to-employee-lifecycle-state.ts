@@ -31,12 +31,16 @@ export function toEmployeeLifecycleState(props: Props): EmployeeLifecycleState |
           projections: projectionAssignments,
         })
 
-  if (primaryAssignment instanceof Error) return primaryAssignment
+  if (primaryAssignment instanceof Error) {
+    return primaryAssignment
+  }
 
   for (const assignment of props.workforce.concurrentAssignments) {
     const resolved = resolveLifecycleAssignment({ assignment, projections: projectionAssignments })
 
-    if (resolved instanceof Error) return resolved
+    if (resolved instanceof Error) {
+      return resolved
+    }
     concurrentAssignments.push(resolved)
   }
 
@@ -49,7 +53,9 @@ export function toEmployeeLifecycleState(props: Props): EmployeeLifecycleState |
 
   for (const responsibility of props.workforce.responsibilities) {
     // 旧wireのdepartment codesは部門管理責務だけを表す。
-    if (responsibility.responsibilityType !== "MANAGER") continue
+    if (responsibility.responsibilityType !== "MANAGER") {
+      continue
+    }
     const projection = props.projection.responsibilities.find(
       (candidate) => candidate.periodId === responsibility.periodId,
     )

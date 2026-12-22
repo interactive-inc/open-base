@@ -43,18 +43,29 @@ export class SystemManagedJobRunnerAdapter {
 
   async run(options: OperationOptions, limit: number): Promise<ReadonlyArray<Outcome> | Error> {
     const repository = new SystemDeliveryRepository(this.c)
+
     const jobs = await repository.findReady({
       handlerKey: options.handlerKey,
       at: options.clock(),
       limit,
     })
-    if (jobs instanceof Error) return jobs
+
+    if (jobs instanceof Error) {
+      return jobs
+    }
+
     const outcomes: Outcome[] = []
+
     for (const job of jobs) {
       const outcome = await this.execute({ options, original: job })
-      if (outcome instanceof Error) return outcome
+
+      if (outcome instanceof Error) {
+        return outcome
+      }
+
       outcomes.push(outcome)
     }
+
     return outcomes
   }
 
@@ -64,7 +75,11 @@ export class SystemManagedJobRunnerAdapter {
         this.c.env.DB,
         sql`SELECT token_version FROM system_accounts WHERE id = ${options.workerAccountId}`,
       ).first<number>("token_version")
-      if (tokenVersion === null) return new Error("managed job Service is unavailable")
+
+      if (tokenVersion === null) {
+        return new Error("managed job Service is unavailable")
+      }
+
       const authorization = await new OpenSystemServiceOperationAuthorization(this.c).prepare({
         accountId: options.workerAccountId,
         tokenVersion,
@@ -72,7 +87,11 @@ export class SystemManagedJobRunnerAdapter {
         permissions: ["batch:execute"],
         now: at,
       })
-      if (authorization === "forbidden") return new Error("managed job Service is not authorized")
+
+      if (authorization === "forbidden") {
+        return new Error("managed job Service is not authorized")
+      }
+
       return authorization
     } catch (cause) {
       return new Error("managed job authorization failed", { cause })
@@ -83,40 +102,94 @@ export class SystemManagedJobRunnerAdapter {
     const repository = new SystemDeliveryRepository(this.c)
     const now = props.options.clock()
     const authorization = await this.authorization(props.options, now)
-    if (authorization instanceof Error) return authorization
+
+    if (authorization instanceof Error) {
+      return authorization
+    }
+
     const recover = await this.recover(props.options, props.original, now, authorization.assertions)
-    if (recover instanceof Error) return recover
-    if (recover.status === "dead_letter" || recover.status === "conflict")
+
+    if (recover instanceof Error) {
+      return recover
+    }
+
+    if (recover.status === "dead_letter" || recover.status === "conflict") {
       return { id: props.original.id, status: recover.status }
+    }
+
     const current = recover.job
     const material = new OpenPrincipalSecrets()
     const rawToken = material.generateRawSecret()
-    if (rawToken instanceof Error) return rawToken
+
+    if (rawToken instanceof Error) {
+      return rawToken
+    }
+
     const hash = await material.hashRawSecret(rawToken)
-    if (hash instanceof Error) return hash
+
+    if (hash instanceof Error) {
+      return hash
+    }
+
     const leased = current.claim(props.options.workerAccountId, hash, now, 60_000)
-    if (leased instanceof Error) return leased
+
+    if (leased instanceof Error) {
+      return leased
+    }
+
     const claimAudit = this.audit(props.options, current.id, "claimed", now)
-    if (claimAudit instanceof Error) return claimAudit
+
+    if (claimAudit instanceof Error) {
+      return claimAudit
+    }
+
     const claimed = await repository.update(current, leased, [
       ...authorization.assertions,
       ...claimAudit,
     ])
-    if (claimed instanceof Error) return claimed
-    if (claimed === "conflict") return { id: current.id, status: "conflict" }
+
+    if (claimed instanceof Error) {
+      return claimed
+    }
+
+    if (claimed === "conflict") {
+      return { id: current.id, status: "conflict" }
+    }
+
     const prepared = await props.options
       .prepare(leased, now)
       .catch((cause: unknown) => new Error("managed job preparation failed", { cause }))
+
     const finishedAt = props.options.clock()
-    if (prepared instanceof Error) return this.fail(props.options, leased, hash, finishedAt)
+
+    if (prepared instanceof Error) {
+      return this.fail(props.options, leased, hash, finishedAt)
+    }
+
     const completed = leased.succeed(props.options.workerAccountId, hash, finishedAt)
-    if (completed instanceof Error) return completed
+
+    if (completed instanceof Error) {
+      return completed
+    }
+
     const completion = repository.prepareUpdate(leased, completed)
-    if (completion instanceof Error) return completion
+
+    if (completion instanceof Error) {
+      return completion
+    }
+
     const audit = this.audit(props.options, current.id, "succeeded", finishedAt)
-    if (audit instanceof Error) return audit
+
+    if (audit instanceof Error) {
+      return audit
+    }
+
     const currentAuthorization = await this.authorization(props.options, finishedAt)
-    if (currentAuthorization instanceof Error) return currentAuthorization
+
+    if (currentAuthorization instanceof Error) {
+      return currentAuthorization
+    }
+
     try {
       const statements = [
         ...completion,
@@ -125,10 +198,13 @@ export class SystemManagedJobRunnerAdapter {
         ...prepared,
         ...audit,
       ]
+
       const results = await this.c.env.DB.batch(statements)
+
       if (results.length !== statements.length || results.some((result) => !result.success)) {
         return new Error("managed job completion batch did not succeed")
       }
+
       return { id: current.id, status: "succeeded" }
     } catch {
       return this.fail(props.options, leased, hash, props.options.clock())
@@ -142,20 +218,40 @@ export class SystemManagedJobRunnerAdapter {
     at: Date,
   ): Promise<Outcome | Error> {
     const authorization = await this.authorization(options, at)
-    if (authorization instanceof Error) return authorization
+
+    if (authorization instanceof Error) {
+      return authorization
+    }
+
     const retryAt = new Date(
       at.getTime() + Math.min(3_600_000, 5_000 * 2 ** Math.min(leased.attempt, 10)),
     )
+
     const failed = leased.fail(options.workerAccountId, hash, "handler.failed", at, retryAt)
-    if (failed instanceof Error) return failed
+
+    if (failed instanceof Error) {
+      return failed
+    }
+
     const audit = this.audit(options, leased.id, "failed", at)
-    if (audit instanceof Error) return audit
+
+    if (audit instanceof Error) {
+      return audit
+    }
+
     const saved = await new SystemDeliveryRepository(this.c).update(leased, failed, [
       ...authorization.assertions,
       ...audit,
     ])
-    if (saved instanceof Error) return saved
-    if (saved === "conflict") return { id: leased.id, status: "conflict" }
+
+    if (saved instanceof Error) {
+      return saved
+    }
+
+    if (saved === "conflict") {
+      return { id: leased.id, status: "conflict" }
+    }
+
     return { id: leased.id, status: failed.status === "dead_letter" ? "dead_letter" : "queued" }
   }
 
@@ -165,18 +261,39 @@ export class SystemManagedJobRunnerAdapter {
     at: Date,
     assertions: ReadonlyArray<D1PreparedStatement>,
   ) {
-    if (job.status === "queued") return { status: "queued" as const, job }
+    if (job.status === "queued") {
+      return { status: "queued" as const, job }
+    }
+
     const recovered = job.recover(at)
-    if (recovered instanceof Error) return recovered
+
+    if (recovered instanceof Error) {
+      return recovered
+    }
+
     const audit = this.audit(options, job.id, "recovered", at)
-    if (audit instanceof Error) return audit
+
+    if (audit instanceof Error) {
+      return audit
+    }
+
     const saved = await new SystemDeliveryRepository(this.c).update(job, recovered, [
       ...assertions,
       ...audit,
     ])
-    if (saved instanceof Error) return saved
-    if (saved === "conflict") return { status: "conflict" as const }
-    if (recovered.status === "dead_letter") return { status: "dead_letter" as const }
+
+    if (saved instanceof Error) {
+      return saved
+    }
+
+    if (saved === "conflict") {
+      return { status: "conflict" as const }
+    }
+
+    if (recovered.status === "dead_letter") {
+      return { status: "dead_letter" as const }
+    }
+
     return { status: "queued" as const, job: recovered }
   }
 
@@ -202,7 +319,11 @@ export class SystemManagedJobRunnerAdapter {
       metadataJson: null,
       occurredAt: at,
     })
-    if (event instanceof Error) return event
+
+    if (event instanceof Error) {
+      return event
+    }
+
     return new OpenAuditWriter(this.c).prepareAppend(event)
   }
 }

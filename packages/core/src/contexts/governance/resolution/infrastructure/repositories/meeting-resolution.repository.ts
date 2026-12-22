@@ -44,6 +44,7 @@ export class MeetingResolutionRepository {
   /** 一つの会議の議題ごとの最新の決議の版。書込みの前に確かめるための読み取りで、監査には残さない。 */
   async readLatestFor(meetingId: string): Promise<MeetingResolutionVersion[]> {
     const latest = alias(items, "latest")
+
     const result = (
       await this.c.env.DB.batch<{ revision: number; snapshot_json: string }>([
         toD1Statement(
@@ -69,6 +70,7 @@ export class MeetingResolutionRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     return (result?.results ?? []).map((row) => ({ revision: row.revision, snapshot: parse(row) }))
   }
 
@@ -78,8 +80,10 @@ export class MeetingResolutionRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? { revision: current.revision, snapshot: parse(current) } : null,
@@ -99,6 +103,7 @@ export class MeetingResolutionRepository {
       summary: resolution.summary,
       reason: resolution.reason,
     }
+
     return this.c.var.revisions.save(storage, { command, key })
   }
 }

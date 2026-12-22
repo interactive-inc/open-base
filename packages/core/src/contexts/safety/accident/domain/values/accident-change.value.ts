@@ -34,6 +34,7 @@ export class AccidentChangeValue {
 
   constructor(props: Props) {
     const value = AccidentChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.employee_id = value.employee_id

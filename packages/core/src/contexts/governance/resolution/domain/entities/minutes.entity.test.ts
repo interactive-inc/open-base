@@ -35,7 +35,9 @@ function save(
   context = base,
 ) {
   const next = MinutesEntity.change(previous, command, context)
-  if (next instanceof ApplicationError) throw next
+  if (next instanceof ApplicationError) {
+    throw next
+  }
   return {
     revision: (previous?.revision ?? 0) + 1,
     snapshot: {
@@ -113,7 +115,9 @@ test("取締役会の議事録は、確定する下書きの版に出席した�
   })
   const confirmed = MinutesEntity.change(draft, confirm, { ...base, signatures: signed(1) })
   expect(confirmed).toBeInstanceOf(MinutesEntity)
-  if (confirmed instanceof ApplicationError) return
+  if (confirmed instanceof ApplicationError) {
+    return
+  }
   expect(confirmed.resolutionRevisions).toHaveLength(2)
 })
 
@@ -232,7 +236,9 @@ test("確定した版の後は理由を付けた訂正の下書きだけを足�
     { ...correction, expected_revision: 3, status: "confirmed" },
     context,
   )
-  if (again instanceof ApplicationError) throw again
+  if (again instanceof ApplicationError) {
+    throw again
+  }
   expect(again.correctsRevision).toBe(2)
 })
 

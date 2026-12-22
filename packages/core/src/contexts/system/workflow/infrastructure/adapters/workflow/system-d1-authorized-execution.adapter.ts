@@ -24,7 +24,11 @@ export class SystemD1AuthorizedExecutionAdapter {
       props.proposalDigest,
       props.executedAt,
     )
-    if (used instanceof Error) return used
+
+    if (used instanceof Error) {
+      return used
+    }
+
     const database = this.c.env.DB
 
     try {
@@ -59,6 +63,7 @@ export class SystemD1AuthorizedExecutionAdapter {
         abortWhenPreviousStatementChangedNoRows(database),
         ...(props.completionStatements ?? []),
       ])
+
       return true
     } catch (cause) {
       return cause instanceof Error

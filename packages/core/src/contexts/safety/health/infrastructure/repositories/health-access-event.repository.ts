@@ -89,6 +89,7 @@ export class HealthAccessEventRepository {
   prepare(event: HealthAccessEvent): D1PreparedStatement {
     const reseal = event.action === "resealed" ? event.reseal : null
     const accessed = event.action === "resealed" ? null : event
+
     const records = JSON.stringify(
       (accessed?.records ?? []).map((record) => ({
         type: record.type,
@@ -96,6 +97,7 @@ export class HealthAccessEventRepository {
         revision: record.revision,
       })),
     )
+
     return toD1Statement(
       this.c.env.DB,
       sql`INSERT INTO ${events} (id, actor_account_id, request_id, occurred_at, action, outcome, scope,
@@ -118,8 +120,11 @@ export class HealthAccessEventRepository {
         sql`${events.scope} IN (SELECT value FROM json_each(${JSON.stringify(handler.scopes)}))`,
       )!,
     ]
-    if (query.subjectEmployeeId !== undefined)
+
+    if (query.subjectEmployeeId !== undefined) {
       conditions.push(eq(events.subjectEmployeeId, query.subjectEmployeeId))
+    }
+
     const result = (
       await this.c.env.DB.batch<{
         id: string
@@ -161,8 +166,13 @@ export class HealthAccessEventRepository {
         ...handler.guards,
       ])
     )[0]
-    if (!result) throw new Error("health_audit_unavailable")
+
+    if (!result) {
+      throw new Error("health_audit_unavailable")
+    }
+
     const rows = result.results
+
     await this.c.env.DB.batch([
       ...handler.guards,
       handler.record(
@@ -172,6 +182,7 @@ export class HealthAccessEventRepository {
         rows.map((row) => ({ type: "access_event" as const, id: row.id, revision: 1 })),
       ),
     ])
+
     return rows.map((source) => ({
       ...omitKeys(source, ["records_json"]),
       records: JSON.parse(source.records_json) as HealthRecordReference[],

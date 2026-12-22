@@ -52,6 +52,7 @@ export class AgentGrantRepository {
   }) {
     const live = liveGrant(input)
     const row = await toD1Statement(this.c.env.DB, live).first<Stored>()
+
     if (
       !row ||
       row.app_id !== input.appId ||
@@ -59,8 +60,10 @@ export class AgentGrantRepository {
       !grantFields.grantOperations
         .parse(JSON.parse(row.operations))
         .some((op) => op === input.action)
-    )
+    ) {
       return null
+    }
+
     return {
       id: row.id,
       mode: row.mode,
@@ -80,17 +83,23 @@ export class AgentGrantRepository {
     guards: readonly D1PreparedStatement[],
     audit: readonly D1PreparedStatement[],
   ) {
-    if (!(grant instanceof AgentGrantEntity) || !audit.length) return false
+    if (!(grant instanceof AgentGrantEntity) || !audit.length) {
+      return false
+    }
+
     if (
       grant.action === "grant" &&
       (grant.credentialId === null || grant.principalId === null || grant.channel === null)
-    )
+    ) {
       throw new Error("grant target missing")
+    }
+
     const actor = grant.actor
     const now = grant.now
     const tokenVersion = grant.tokenVersion
     const db = this.c.env.DB
     const canManage = Number(actor.canManage)
+
     // 付与先は有効な別人の agent と機械資格に限り、最新の公開版と存在する collection だけを対象にする。
     const statement =
       grant.action === "grant"
@@ -110,6 +119,7 @@ export class AgentGrantRepository {
             db,
             sql`INSERT INTO ${collectionAgentRevocations} SELECT id,${actor.accountId},${grant.reason},${now} FROM ${collectionAgentGrants} WHERE id=${grant.grantId} AND organization_id=${actor.organizationId} AND app_id=${grant.appId} AND (sponsor_id=${actor.accountId} OR ${canManage}=1) ON CONFLICT(grant_id) DO NOTHING`,
           )
+
     try {
       await db.batch([
         ...guards,
@@ -141,13 +151,16 @@ export class AgentGrantRepository {
             ),
         ...audit,
       ])
+
       return true
     } catch (error) {
       if (
         error instanceof Error &&
         /app_grant_denied|UNIQUE constraint failed: collection_agent/.test(error.message)
-      )
+      ) {
         return false
+      }
+
       throw error
     }
   }

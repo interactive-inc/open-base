@@ -54,10 +54,13 @@ export default factory.createHandlers(
     const operation = c.req.param("operation")
     const names = Object.keys(query)
     const print = (value: unknown) => c.text(JSON.stringify(value, null, 2))
-    if (showHelp || operation === undefined) return c.text(help)
-    if (operation === "list" && !data && !key && names.every((name) => filters.includes(name)))
+    if (showHelp || operation === undefined) {
+      return c.text(help)
+    }
+    if (operation === "list" && !data && !key && names.every((name) => filters.includes(name))) {
       return print(await api("/accounting/expenses", { query }))
-    if (operation === "save" && data && key && names.length === 0)
+    }
+    if (operation === "save" && data && key && names.length === 0) {
       return print(
         await api("/accounting/expenses", {
           method: "POST",
@@ -65,6 +68,7 @@ export default factory.createHandlers(
           idempotencyKey: key,
         }),
       )
+    }
     throw new UsageError(help)
   },
 )

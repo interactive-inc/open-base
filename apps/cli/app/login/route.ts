@@ -27,7 +27,9 @@ export default factory.createHandlers(
   async (c) => {
     const query = c.req.valid("json")
 
-    if (query.help) return c.text(help)
+    if (query.help) {
+      return c.text(help)
+    }
 
     const baseUrl = resolveBaseUrl(query["base-url"])
 
@@ -37,7 +39,9 @@ export default factory.createHandlers(
       `ブラウザで次のURLを開き、コード ${authorization.userCode} を確認して承認してください:\n${authorization.verificationUrl}\n`,
     )
 
-    if (query["no-browser"] === undefined) openBrowser(authorization.verificationUrl)
+    if (query["no-browser"] === undefined) {
+      openBrowser(authorization.verificationUrl)
+    }
 
     const token = await waitForDeviceLogin(baseUrl, authorization)
 

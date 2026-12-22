@@ -25,11 +25,15 @@ async function fixture() {
   const app = new Hono<CompanyHttpEnvironment>()
     .use("*", async (c, next) => {
       setCompanyExecution(c, f.database, f.context.var.now)
-      if (actor !== undefined) c.set("companyActor", actor)
+      if (actor !== undefined) {
+        c.set("companyActor", actor)
+      }
       await next()
     })
     .onError((error, c) => {
-      if (!(error instanceof CompanyHTTPException)) throw error
+      if (!(error instanceof CompanyHTTPException)) {
+        throw error
+      }
       return c.json({ code: error.code, ...error.metadata }, error.status)
     })
     .get("/actions", ...GET)
@@ -65,7 +69,9 @@ test("実際の退職・訂正を対象と来歴付きで読み、追記中も�
     },
     "history:retire",
   )
-  if (retired instanceof Error) throw retired
+  if (retired instanceof Error) {
+    throw retired
+  }
   const request = (query = "") => f.app.request(`/actions${query}`, {}, f.context.env)
   const response = await request("?limit=1")
   expect(response.status).toBe(200)
@@ -103,7 +109,9 @@ test("実際の退職・訂正を対象と来歴付きで読み、追記中も�
     },
     "history:correction",
   )
-  if (corrected instanceof Error) throw corrected
+  if (corrected instanceof Error) {
+    throw corrected
+  }
   const ids = first.data.map((row) => row.id)
   let cursor = first.next_cursor
   for (let page = 0; cursor !== null && page < 30; page++) {
@@ -195,7 +203,9 @@ test("旧記録は保全して別の読取口へ残し、APIとDBの新規書込
       "SELECT sql FROM sqlite_master WHERE type = 'trigger' AND name = 'company_legacy_personnel_action_write_guard'",
     )
     .first<string>("sql")
-  if (guard === null) throw new Error("legacy write guard missing")
+  if (guard === null) {
+    throw new Error("legacy write guard missing")
+  }
   await execSql(f.database, "DROP TRIGGER company_legacy_personnel_action_write_guard")
   const change = CompanyChangeValue.create({
     actorAccountId: f.creator.accountId,
@@ -216,7 +226,9 @@ test("旧記録は保全して別の読取口へ残し、APIとDBの新規書込
       },
     ],
   })
-  if (change instanceof Error) throw change
+  if (change instanceof Error) {
+    throw change
+  }
   expect(await new RevisionFixture({ database: f.database }).write(change)).toMatchObject({
     kind: "applied",
   })
@@ -261,7 +273,9 @@ test("旧記録は保全して別の読取口へ残し、APIとDBの新規書込
     expectedRevision: await f.companyRevision(),
     resources: change.resources.map((row) => ({ ...row.toProps(), id: "legacy:2" })),
   })
-  if (attempted instanceof Error) throw attempted
+  if (attempted instanceof Error) {
+    throw attempted
+  }
   expect(await new RevisionFixture({ database: f.database }).write(attempted)).toMatchObject({
     kind: "unavailable",
   })

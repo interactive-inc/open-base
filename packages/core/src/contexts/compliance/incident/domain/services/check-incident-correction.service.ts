@@ -16,12 +16,24 @@ export class CheckIncidentCorrectionService {
     next: T & { corrects_id: string | null },
     correction: IncidentCorrection<T>,
   ): ApplicationError | null {
-    if (next.corrects_id === null) return null
+    if (next.corrects_id === null) {
+      return null
+    }
+
     const corrected = correction.corrected
-    if (!corrected || corrected.incident_id !== next.incident_id)
+
+    if (!corrected || corrected.incident_id !== next.incident_id) {
       return new NotFoundError("incident_correction_not_found")
-    if (corrected.kind !== next.kind) return new ConflictError("incident_correction_kind_mismatch")
-    if (correction.alreadyCorrected) return new ConflictError("incident_already_corrected")
+    }
+
+    if (corrected.kind !== next.kind) {
+      return new ConflictError("incident_correction_kind_mismatch")
+    }
+
+    if (correction.alreadyCorrected) {
+      return new ConflictError("incident_already_corrected")
+    }
+
     return null
   }
 }

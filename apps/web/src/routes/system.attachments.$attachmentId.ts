@@ -54,16 +54,22 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
 
     const registry = AttachmentKekRegistry.fromEnv(context.env.ATTACHMENT_KEKS)
 
-    if (registry instanceof Error) return registry
+    if (registry instanceof Error) {
+      return registry
+    }
 
     const kek = registry.resolve(row.kekVersion)
 
-    if (kek instanceof Error) return kek
+    if (kek instanceof Error) {
+      return kek
+    }
 
     const attachmentObjectAdapter = new AttachmentObjectAdapter(context)
     const ciphertext = await attachmentObjectAdapter.get(context, row.objectKey)
 
-    if (ciphertext instanceof Error) return ciphertext
+    if (ciphertext instanceof Error) {
+      return ciphertext
+    }
 
     const plaintext = await decryptAttachment(
       ciphertext,
@@ -76,7 +82,9 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
       kek,
     )
 
-    if (plaintext instanceof Error) return plaintext
+    if (plaintext instanceof Error) {
+      return plaintext
+    }
 
     const digest = await toSha256Hex(plaintext)
 
@@ -160,8 +168,12 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
   if (savedAudit instanceof Error) {
     const rejection = AttachmentReadGuardAdapter.rejection(savedAudit)
 
-    if (rejection === "actor") throw new SystemInvalidSessionError()
-    if (rejection === "target") throw new SystemAttachmentNotFoundError()
+    if (rejection === "actor") {
+      throw new SystemInvalidSessionError()
+    }
+    if (rejection === "target") {
+      throw new SystemAttachmentNotFoundError()
+    }
     throw new SystemAttachmentUnavailableError({ cause: savedAudit })
   }
 

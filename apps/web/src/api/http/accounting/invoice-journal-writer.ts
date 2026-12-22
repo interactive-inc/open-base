@@ -18,13 +18,16 @@ const accountsSchema = z.strictObject({ receivable: code, revenue: code, tax: co
  * 売掛金、売上、仮受消費税、入金を受ける科目を指定する。未設定ならnull、形が違えば例外。
  */
 function parseInvoiceJournalAccounts(value: string | undefined) {
-  if (value === undefined || value.trim() === "") return null
+  if (value === undefined || value.trim() === "") {
+    return null
+  }
   const pairs = value.split(",").map((pair) => pair.trim().split("="))
   const parsed = accountsSchema.safeParse(
     Object.fromEntries(pairs.map(([key, account]) => [key?.trim(), account?.trim()])),
   )
-  if (!parsed.success || pairs.some((pair) => pair.length !== 2))
+  if (!parsed.success || pairs.some((pair) => pair.length !== 2)) {
     throw new HTTPException(503, { message: "invoice_journal_unavailable" })
+  }
   return parsed.data
 }
 

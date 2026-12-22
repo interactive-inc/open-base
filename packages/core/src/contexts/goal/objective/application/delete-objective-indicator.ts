@@ -38,26 +38,40 @@ export class DeleteObjectiveIndicator {
       id: props.id,
       expected_revision: props.expected_revision,
     })
+
     const indicator = await this.deps.indicatorsRepository.latest(command.id)
+
     const objective =
       indicator && (await this.deps.objectivesRepository.latest(indicator.snapshot.objective_id))
+
     if (
       !indicator ||
       !objective ||
       !objectiveVisibilityService.canViewObjective(objective.snapshot, props.viewer)
-    )
+    ) {
       return new NotFoundError("objective_indicator_unavailable")
-    if (indicator.revision !== command.expected_revision)
+    }
+
+    if (indicator.revision !== command.expected_revision) {
       return new ConflictError("objective_indicator_revision_conflict")
+    }
+
     const result = await this.deps.indicatorsRepository.delete(command, props.viewer)
-    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable")
+
+    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
       return new NotFoundError("objective_indicator_unavailable", undefined, { cause: result })
-    if (result instanceof ApplicationError && result.code === "catalog_record_referenced")
+    }
+
+    if (result instanceof ApplicationError && result.code === "catalog_record_referenced") {
       return new ConflictError("objective_indicator_referenced", undefined, { cause: result })
-    if (result instanceof ApplicationError)
+    }
+
+    if (result instanceof ApplicationError) {
       return new ConflictError("objective_indicator_revision_conflict", undefined, {
         cause: result,
       })
+    }
+
     return result
   }
 }

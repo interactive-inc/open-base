@@ -10,15 +10,21 @@ export async function resolveSystemAccountIdsForEmployees(
   c: Context,
   employeeIds: ReadonlyArray<EmployeeId>,
 ): Promise<ReadonlyArray<AccountId> | Error> {
-  if (employeeIds.length === 0) return []
+  if (employeeIds.length === 0) {
+    return []
+  }
   try {
     const accountLinks = new ReadCompanyAccountEmployeeLinks(c)
     const links = await accountLinks.findMany({ employeeIds })
-    if (links instanceof Error) return links
+    if (links instanceof Error) {
+      return links
+    }
     const accountIds: AccountId[] = []
     for (const row of links) {
       const accountId = zAccountId.safeParse(row.accountId)
-      if (!accountId.success) return new Error("Company link contains an invalid Account ID")
+      if (!accountId.success) {
+        return new Error("Company link contains an invalid Account ID")
+      }
       accountIds.push(accountId.data)
     }
     return accountIds

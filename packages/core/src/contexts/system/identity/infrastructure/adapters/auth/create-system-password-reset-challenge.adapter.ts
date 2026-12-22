@@ -37,12 +37,16 @@ export class CreateSystemPasswordResetChallengeAdapter {
       metadataJson: props.metadataJson,
       occurredAt: props.createdAt,
     })
-    if (audit instanceof Error) return audit
+
+    if (audit instanceof Error) {
+      return audit
+    }
 
     try {
       const database = this.c.env.DB
       const createdAt = props.createdAt.getTime()
       const expiresAt = props.expiresAt.getTime()
+
       const statements = [
         toD1Statement(
           database,
@@ -61,6 +65,7 @@ export class CreateSystemPasswordResetChallengeAdapter {
            THEN 1 ELSE json_extract('', '$') END AS ok`,
         ),
       ]
+
       const batchResults = await database.batch(statements)
 
       return batchResults.length === statements.length &&

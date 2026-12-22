@@ -9,11 +9,23 @@ export function sameEvent(
   command: RegulationEventCommand,
   regulationId: string,
 ) {
-  if (event.regulation_id !== regulationId || event.kind !== command.kind) return false
-  if (event.note !== command.note) return false
-  if (command.kind === "retracted") return event.retracts_id === command.event_id
-  if (event.revision !== command.revision) return false
-  if (command.kind === "reminded") return true
-  if (event.occurred_on !== command.occurred_on) return false
+  if (event.regulation_id !== regulationId || event.kind !== command.kind) {
+    return false
+  }
+  if (event.note !== command.note) {
+    return false
+  }
+  if (command.kind === "retracted") {
+    return event.retracts_id === command.event_id
+  }
+  if (event.revision !== command.revision) {
+    return false
+  }
+  if (command.kind === "reminded") {
+    return true
+  }
+  if (event.occurred_on !== command.occurred_on) {
+    return false
+  }
   return command.kind !== "notified" || event.method === command.method
 }

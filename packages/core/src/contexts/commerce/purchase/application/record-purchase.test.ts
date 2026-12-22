@@ -73,7 +73,9 @@ function requestSnapshot() {
     approval: null,
     noticeDigest: null,
   })
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   return PurchaseRepository.revisionOf(entity)
 }
 

@@ -50,20 +50,27 @@ export class BookingEntity {
     now: Date,
   ) {
     const command = new BookingChangeValue(input)
-    if (command.ends_at <= command.starts_at) return null
+
+    if (command.ends_at <= command.starts_at) {
+      return null
+    }
+
     if (!previous) {
       if (
         command.expected_revision !== 0 ||
         command.status !== "reserved" ||
         command.starts_at <= now.toISOString()
-      )
+      ) {
         return null
+      }
     } else if (
       previous.id !== command.id ||
       previous.reserved_by !== employeeId ||
       previous.expected_revision + 1 !== command.expected_revision
-    )
+    ) {
       return null
+    }
+
     const fields: Readonly<BookingSnapshot> = Object.freeze({
       id: command.id,
       expected_revision: command.expected_revision,
@@ -74,6 +81,7 @@ export class BookingEntity {
       ...(command.reason === undefined ? {} : { reason: command.reason }),
       reserved_by: employeeId,
     })
+
     return new BookingEntity({
       id: fields.id,
       expectedRevision: fields.expected_revision,

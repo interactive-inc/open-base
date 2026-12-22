@@ -45,7 +45,9 @@ function validateWorkforceLifecycleSchedules(
       schedule,
       organizationUnitPeriods: props.organizationUnitPeriods,
     })
-    if (result !== null) return result
+    if (result !== null) {
+      return result
+    }
   }
   return validateWorkforceManagers(props.schedules)
 }

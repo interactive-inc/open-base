@@ -41,20 +41,30 @@ export class RecordHistoryExceptionAction {
       this.deps.access.actor,
       this.deps.access.now,
     )
-    if (!exception) return new ForbiddenError("", "forbidden")
+
+    if (!exception) {
+      return new ForbiddenError("", "forbidden")
+    }
+
     if (
       props.action === "read" &&
       !(await this.deps.historyExceptionRepository.eligible(exception))
-    )
+    ) {
       return new ForbiddenError("", "forbidden")
-    if (props.action === "read" || props.action === "issue")
+    }
+
+    if (props.action === "read" || props.action === "issue") {
       await this.deps.access.requireIntent(exception.metadata)
-    if (props.action === "issue")
+    }
+
+    if (props.action === "issue") {
       await this.deps.notify({
         ...exception.metadata,
         issuer: this.deps.access.actor.accountId,
         organizationId: this.deps.access.actor.organizationId,
       })
+    }
+
     return this.deps.historyExceptionRepository.save(this.deps.access, exception)
   }
 }

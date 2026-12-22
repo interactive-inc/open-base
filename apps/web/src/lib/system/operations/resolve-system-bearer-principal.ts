@@ -33,8 +33,9 @@ export async function resolveSystemBearerPrincipal(
     | Readonly<{ token: string; now: Date }>
     | Readonly<{ serviceBindingAccount: VerifiedExternalAccessTokenAccount; now: Date }>,
 ): Promise<SystemBearerPrincipalResolution> {
-  if (!Number.isSafeInteger(input.now.getTime()))
+  if (!Number.isSafeInteger(input.now.getTime())) {
     return { kind: "unavailable", stage: "authorization" }
+  }
   const adapter = new ResolveBearerAccountAdapter(createContext(context)).forIdentity(context)
   const account =
     "token" in input
@@ -45,13 +46,21 @@ export async function resolveSystemBearerPrincipal(
             external: input.serviceBindingAccount,
             now: input.now,
           })
-  if (account.kind === "unavailable") return { kind: "unavailable", stage: "authentication" }
-  if (account.kind === "rejected") return { kind: "rejected" }
+  if (account.kind === "unavailable") {
+    return { kind: "unavailable", stage: "authentication" }
+  }
+  if (account.kind === "rejected") {
+    return { kind: "rejected" }
+  }
   const authorization = await new SystemD1AuthorizationAdapter(
     createContext(context),
   ).resolveForAccount({ accountId: account.accountId, resource: null, at: input.now })
-  if (authorization instanceof Error) return { kind: "unavailable", stage: "authorization" }
-  if (authorization === null) return { kind: "rejected" }
+  if (authorization instanceof Error) {
+    return { kind: "unavailable", stage: "authorization" }
+  }
+  if (authorization === null) {
+    return { kind: "rejected" }
+  }
   return {
     kind: "authorized",
     accountId: account.accountId,

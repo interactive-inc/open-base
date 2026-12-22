@@ -18,25 +18,43 @@ export class ReadSystemApprovalEvidence {
     const query = new OpenSystemProposals(this.c).withVisibility({
       visibleCompletionOperationKeys: [null],
     })
+
     const initial = await query.findByNumber(props.number)
-    if (initial instanceof Error)
+
+    if (initial instanceof Error) {
       return new UnavailableError("approval_unavailable", undefined, { cause: initial })
-    if (!initial) return new ConflictError("approval_invalid")
+    }
+
+    if (!initial) {
+      return new ConflictError("approval_invalid")
+    }
+
     const guard = await new RequireSystemCaseAccess(this.c).prepare({
       caseId: initial.caseId,
       accountId: props.accountId,
       at: props.at,
     })
-    if (guard instanceof Error)
+
+    if (guard instanceof Error) {
       return new UnavailableError("approval_unavailable", undefined, { cause: guard })
+    }
+
     const proposal = await query.findByNumber(props.number)
-    if (proposal instanceof Error)
+
+    if (proposal instanceof Error) {
       return new UnavailableError("approval_unavailable", undefined, { cause: proposal })
-    if (!proposal || proposal.caseId !== initial.caseId || proposal.number !== props.number)
+    }
+
+    if (!proposal || proposal.caseId !== initial.caseId || proposal.number !== props.number) {
       return new ConflictError("approval_invalid")
+    }
+
     const decisions = await query.listAttestations(proposal.caseId)
-    if (decisions instanceof Error)
+
+    if (decisions instanceof Error) {
       return new UnavailableError("approval_unavailable", undefined, { cause: decisions })
+    }
+
     return { proposal, decisions, guard: guard(props.at) }
   }
 }

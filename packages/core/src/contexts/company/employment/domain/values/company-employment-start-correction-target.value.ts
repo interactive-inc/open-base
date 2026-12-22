@@ -27,14 +27,25 @@ export class CompanyEmploymentStartCorrectionTargetValue {
     history: ReadonlyArray<HistoricalEmployment>,
   ): CompanyEmploymentStartCorrectionTargetValue | CompanyResourceValidationError {
     const timeline = CompanyEmploymentResourceTimelineValue.create(history)
-    if (timeline instanceof Error) return timeline
+
+    if (timeline instanceof Error) {
+      return timeline
+    }
+
     const effective = CompanyResourceEffectiveHistoryValue.create(history)
-    if (effective instanceof Error) return effective
+
+    if (effective instanceof Error) {
+      return effective
+    }
+
     const firstActive = effective.resources
       .filter((resource) => resource.state === "active")
       .toSorted((left, right) => left.effectiveFrom.localeCompare(right.effectiveFrom))[0]
-    if (firstActive === undefined || firstActive.effectiveFrom !== timeline.startsOn)
+
+    if (firstActive === undefined || firstActive.effectiveFrom !== timeline.startsOn) {
       return new CompanyResourceValidationError("invalid_resource")
+    }
+
     return new CompanyEmploymentStartCorrectionTargetValue({
       startsOn: timeline.startsOn,
       correctsRevision: firstActive.revision,

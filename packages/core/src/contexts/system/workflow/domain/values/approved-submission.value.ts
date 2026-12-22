@@ -31,6 +31,7 @@ export class ApprovedSubmission {
     const author = input.author
     const submittedAt = input.submittedAt
     const procedure = input.procedure
+
     if (
       !procedure ||
       proposal.status !== "approved" ||
@@ -46,13 +47,19 @@ export class ApprovedSubmission {
           d.actorAccountId !== author &&
           d.representedAccountId !== author,
       )
-    )
+    ) {
       return null
+    }
+
     return new ApprovedSubmission({ number: proposal.number, body: proposal.bodyJson })
   }
   matches(number: number | undefined, payload: Readonly<Record<string, string | number>>) {
-    if (this.number !== number) return false
+    if (this.number !== number) {
+      return false
+    }
+
     const body: unknown = JSON.parse(this.body)
+
     return (
       body !== null &&
       typeof body === "object" &&

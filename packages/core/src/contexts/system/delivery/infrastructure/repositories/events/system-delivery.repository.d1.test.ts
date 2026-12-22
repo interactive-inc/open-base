@@ -30,7 +30,9 @@ describe("SystemDeliveryRepository", () => {
 
     const leased = queued.claim(accountId, "c".repeat(64), now, 10_000)
     expect(leased).toBeInstanceOf(SystemDeliveryEntity)
-    if (!(leased instanceof SystemDeliveryEntity)) return
+    if (!(leased instanceof SystemDeliveryEntity)) {
+      return
+    }
     expect(await repository.update(queued, leased, [])).toBe("updated")
     const failed = leased.fail(
       accountId,
@@ -40,7 +42,9 @@ describe("SystemDeliveryRepository", () => {
       new Date(now.getTime() + 2_000),
     )
     expect(failed).toBeInstanceOf(SystemDeliveryEntity)
-    if (!(failed instanceof SystemDeliveryEntity)) return
+    if (!(failed instanceof SystemDeliveryEntity)) {
+      return
+    }
     expect(await repository.update(leased, failed, [])).toBe("updated")
     const deadLetters = await repository.findDeadLetters()
     expect(deadLetters).toMatchObject([
@@ -51,7 +55,9 @@ describe("SystemDeliveryRepository", () => {
         attempt: 1,
       },
     ])
-    if (deadLetters instanceof Error || deadLetters[0] === undefined) return
+    if (deadLetters instanceof Error || deadLetters[0] === undefined) {
+      return
+    }
     const requeued = createRequeuedDelivery(deadLetters[0].id, deadLetters[0].payloadDigest)
     expect(await repository.requeueDeadLetter(deadLetters[0].id, requeued, accountId, [])).toEqual({
       status: "created",
@@ -107,7 +113,9 @@ describe("SystemDeliveryRepository", () => {
       status: "created",
     })
     const leased = queued.claim(accountId, "c".repeat(64), now, 10_000)
-    if (leased instanceof Error) throw leased
+    if (leased instanceof Error) {
+      throw leased
+    }
     expect(await repository.update(queued, leased, [])).toBe("updated")
     const replay = await repository.replay({
       kind: "job",
@@ -147,7 +155,9 @@ describe("SystemDeliveryRepository", () => {
       updatedAt: now,
       completedAt: null,
     })
-    if (resend instanceof Error) throw resend
+    if (resend instanceof Error) {
+      throw resend
+    }
     expect(await repository.create(resend, accountId, null, [])).toMatchObject({
       status: "replayed",
       delivery: { id: queued.id, status: "leased", attempt: 1 },
@@ -207,7 +217,9 @@ function createDelivery(payloadDigest: string): SystemDeliveryEntity {
     updatedAt: now,
     completedAt: null,
   })
-  if (delivery instanceof Error) throw delivery
+  if (delivery instanceof Error) {
+    throw delivery
+  }
   return delivery
 }
 
@@ -230,6 +242,8 @@ function createRequeuedDelivery(deadLetterId: string, payloadDigest: string): Sy
     updatedAt: new Date(now.getTime() + 2_000),
     completedAt: null,
   })
-  if (delivery instanceof Error) throw delivery
+  if (delivery instanceof Error) {
+    throw delivery
+  }
   return delivery
 }

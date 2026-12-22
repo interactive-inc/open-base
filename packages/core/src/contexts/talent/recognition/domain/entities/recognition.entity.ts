@@ -49,9 +49,15 @@ export class RecognitionEntity {
     now: Date,
   ) {
     const command = new RecognitionChangeValue(input)
-    if (command.recipient_id === sender) return null
+
+    if (command.recipient_id === sender) {
+      return null
+    }
+
     if (!previous) {
-      if (command.expected_revision !== 0 || command.status !== "given") return null
+      if (command.expected_revision !== 0 || command.status !== "given") {
+        return null
+      }
     } else if (
       command.expected_revision !== 1 ||
       command.status !== "cancelled" ||
@@ -61,8 +67,10 @@ export class RecognitionEntity {
       previous.recipient_id !== command.recipient_id ||
       previous.points !== command.points ||
       previous.message !== command.message
-    )
+    ) {
       return null
+    }
+
     return new RecognitionEntity({
       id: command.id,
       baseRevision: command.expected_revision,

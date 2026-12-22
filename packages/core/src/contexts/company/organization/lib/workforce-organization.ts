@@ -34,7 +34,9 @@ export function validateWorkforceOrganization(props: {
     }
 
     const organizationError = validateWorkforceOrganizationUnit(schedule, props.organization)
-    if (organizationError !== null) return organizationError
+    if (organizationError !== null) {
+      return organizationError
+    }
   }
 
   const schedulesByEmployee = new Map(

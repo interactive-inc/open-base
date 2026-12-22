@@ -61,6 +61,7 @@ export class ExpenseRepository {
    */
   async list(query: ExpenseQuery, owner: string | null) {
     const field = (path: string) => sql`json_extract(current.snapshot_json, ${path})`
+
     const conditions: SQL[] = [
       ...(owner === null ? [] : [sql`${field("$.claimant.account_id")} = ${owner}`]),
       ...(query.from === undefined ? [] : [sql`${field("$.spent_on")} >= ${query.from}`]),
@@ -84,6 +85,7 @@ export class ExpenseRepository {
             sql`EXISTS (SELECT 1 FROM json_each(current.snapshot_json, '$.evidence') item JOIN json_each(current.snapshot_json, '$.inputs') input ON input.key = item.key WHERE json_extract(item.value, '$.form') = 'scan' AND json_extract(input.value, '$.input_days') > ${query.scan_input_over})`,
           ]),
     ]
+
     const rows = await this.c.var.revisions.read<ExpenseSnapshot>(
       {
         ...storage,
@@ -93,8 +95,10 @@ export class ExpenseRepository {
       },
       query,
     )
+
     return rows.map((row) => {
       const revision = row.revision
+
       const snapshot = omitKeys(row, [
         "record_id",
         "revision",
@@ -102,7 +106,9 @@ export class ExpenseRepository {
         "recorded_at",
         "request_id",
       ])
+
       const parsed = expenseSnapshotSchema.parse({ ...snapshot, expected_revision: revision - 1 })
+
       return { ...row, approval_payload: ExpenseEntity.approvalPayloadOf(parsed) }
     })
   }
@@ -113,8 +119,10 @@ export class ExpenseRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -131,15 +139,22 @@ export class ExpenseRepository {
         .from(expenses)
         .where(and(eq(expenses.recordId, id), eq(expenses.revision, latestRevision(sql`${id}`)))),
     )
+
     const found = (
       await this.c.env.DB.batch<{ snapshot_json: string }>([
         statement,
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = found?.results[0]
-    if (!row) return null
+
+    if (!row) {
+      return null
+    }
+
     const snapshot = parse(row)
+
     return {
       status: snapshot.status,
       claimant_account_id: snapshot.claimant.account_id,
@@ -163,12 +178,14 @@ export class ExpenseRepository {
           AND current.record_id != ${excluding}
           AND current.revision = (SELECT max(other.revision) FROM ${expenses} other WHERE other.record_id = current.record_id)`,
     )
+
     const result = (
       await this.c.env.DB.batch<{ total: number }>([
         statement,
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     return result?.results[0]?.total ?? 0
   }
 
@@ -179,6 +196,7 @@ export class ExpenseRepository {
   statements(entity: ExpenseEntity, key: string, references: readonly D1PreparedStatement[]) {
     const snapshot = entity.toSnapshot()
     const revision = snapshot.expected_revision + 1
+
     const columns = [
       expenses.recordId,
       expenses.revision,
@@ -188,6 +206,7 @@ export class ExpenseRepository {
       expenses.recordedAt,
       expenses.snapshotJson,
     ].map((column) => sql.identifier(column.name))
+
     const values = [
       snapshot.id,
       revision,
@@ -197,6 +216,7 @@ export class ExpenseRepository {
       this.c.var.revisions.access.now.toISOString(),
       JSON.stringify(snapshot),
     ]
+
     const insert = toD1Statement(
       this.c.env.DB,
       sql`INSERT INTO ${expenses} (${sql.join(columns, sql`, `)}) VALUES (${sql.join(
@@ -204,6 +224,7 @@ export class ExpenseRepository {
         sql`, `,
       )})`,
     )
+
     return [
       ...this.c.var.revisions.access.guards,
       ...references,
@@ -224,8 +245,10 @@ export class ExpenseRepository {
   ) {
     const snapshot = entity.toSnapshot()
     const revision = snapshot.expected_revision + 1
+
     try {
       await this.c.env.DB.batch([...this.statements(entity, key, references), ...effects])
+
       return { id: snapshot.id, revision }
     } catch (error) {
       const replay = toD1Statement(
@@ -244,6 +267,7 @@ export class ExpenseRepository {
             ),
           ),
       )
+
       const result = (
         await this.c.env.DB.batch<{
           record_id: string
@@ -251,18 +275,33 @@ export class ExpenseRepository {
           snapshot_json: string
         }>([replay, ...this.c.var.revisions.access.guards])
       )[0]
+
       const prior = result?.results[0]
-      if (prior)
+
+      if (prior) {
         return prior.snapshot_json === JSON.stringify(snapshot)
           ? { id: prior.record_id, revision: prior.revision }
           : new ConflictError("idempotency_key_reused")
+      }
+
       const message = error instanceof Error ? error.message : ""
       const failure = TRIGGER_FAILURES.find((code) => message.includes(code))
-      if (failure) return new ConflictError(failure, undefined, { cause: error })
-      if ((references.length || effects.length) && /malformed JSON|integer overflow/i.test(message))
+
+      if (failure) {
+        return new ConflictError(failure, undefined, { cause: error })
+      }
+
+      if (
+        (references.length || effects.length) &&
+        /malformed JSON|integer overflow/i.test(message)
+      ) {
         return new ConflictError("reference_unavailable", undefined, { cause: error })
-      if (/constraint|catalog_revision_conflict/i.test(message))
+      }
+
+      if (/constraint|catalog_revision_conflict/i.test(message)) {
         return new ConflictError("expense_write_conflict", undefined, { cause: error })
+      }
+
       throw error
     }
   }

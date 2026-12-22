@@ -26,9 +26,15 @@ export class DeleteAffiliationNote {
       new RevisionToDelete({ id: props.id, expected_revision: props.expected_revision }),
       props.affiliationId,
     )
-    if (!(result instanceof ApplicationError)) return result
-    if (result.code === "catalog_record_unavailable")
+
+    if (!(result instanceof ApplicationError)) {
+      return result
+    }
+
+    if (result.code === "catalog_record_unavailable") {
       return new NotFoundError("affiliation_note_not_found", undefined, { cause: result })
+    }
+
     return new ConflictError("affiliation_note_revision_conflict", undefined, { cause: result })
   }
 }

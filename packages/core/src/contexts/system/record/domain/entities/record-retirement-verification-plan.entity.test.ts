@@ -33,7 +33,9 @@ const input = () => ({
 test("全種別の順序と空種別を固定し、保存した計画から同じ検査位置を解決する", async () => {
   const original = input()
   const plan = await RecordRetirementVerificationPlanEntity.create(original)
-  if (plan instanceof Error) throw plan
+  if (plan instanceof Error) {
+    throw plan
+  }
   expect(plan.totalPages).toBe(3)
   expect(plan.target(1)).toMatchObject({
     recordKind: "record",
@@ -42,18 +44,23 @@ test("全種別の順序と空種別を固定し、保存した計画から同�
   })
   expect(plan.target(2)).toMatchObject({ recordKind: "record", sequence: 2 })
   expect(plan.target(3)).toMatchObject({ recordKind: "attachment", sequence: 1 })
-  for (const ordinal of [0, 4, -1, 1.5, Number.MAX_SAFE_INTEGER + 1])
+  for (const ordinal of [0, 4, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
     expect(plan.target(ordinal)).toBeInstanceOf(Error)
+  }
   original.capability.recordKinds.reverse()
   const originalFirst = original.coverage[0]
-  if (originalFirst === undefined) throw new Error("missing coverage")
+  if (originalFirst === undefined) {
+    throw new Error("missing coverage")
+  }
   originalFirst.pageCount = 9
   expect(plan.target(2)).toMatchObject({ recordKind: "record", sequence: 2 })
   const restored = await RecordRetirementVerificationPlanEntity.restore(
     JSON.parse(JSON.stringify(verificationPlanFields(plan))),
     plan.digest,
   )
-  if (restored instanceof Error) throw restored
+  if (restored instanceof Error) {
+    throw restored
+  }
   expect(restored.target(3)).toEqual(plan.target(3))
   expect(Object.isFrozen(plan.coverage[0])).toBe(true)
   expect(
@@ -70,7 +77,9 @@ test("全種別の順序と空種別を固定し、保存した計画から同�
 test("不足・余分・重複・順序違いの種別や集計値の桁溢れを拒否する", async () => {
   const original = input()
   const first = original.coverage[0]
-  if (first === undefined) throw new Error("missing coverage")
+  if (first === undefined) {
+    throw new Error("missing coverage")
+  }
   for (const changed of [
     { ...original, coverage: original.coverage.slice(1) },
     { ...original, coverage: [...original.coverage, first] },
@@ -101,6 +110,7 @@ test("不足・余分・重複・順序違いの種別や集計値の桁溢れ�
         recordCount: Number.MAX_SAFE_INTEGER,
       })),
     },
-  ])
+  ]) {
     expect(await RecordRetirementVerificationPlanEntity.create(changed)).toBeInstanceOf(Error)
+  }
 })

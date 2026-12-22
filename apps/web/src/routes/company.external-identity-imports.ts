@@ -64,8 +64,9 @@ export const POST = externalIdentityFactory.createHandlers(
   ),
   async (c) => {
     const claims = c.var.systemAccessToken
-    if (claims?.machineCredentialId === undefined)
+    if (claims?.machineCredentialId === undefined) {
       throw new CompanyExternalIdentityImportError("forbidden")
+    }
     const body = c.req.valid("json")
     const externalIdentityImportRepository = new ExternalIdentityImportRepository(c)
     const applyExternalIdentities = new ApplyExternalIdentities(c, {
@@ -98,12 +99,18 @@ export const POST = externalIdentityFactory.createHandlers(
               },
       })),
     })
-    if (result.kind === "forbidden") throw new CompanyExternalIdentityImportError("forbidden")
-    if (result.kind === "invalid")
+    if (result.kind === "forbidden") {
+      throw new CompanyExternalIdentityImportError("forbidden")
+    }
+    if (result.kind === "invalid") {
       throw new CompanyExternalIdentityImportError("invalid", result.reason)
-    if (result.kind === "conflict")
+    }
+    if (result.kind === "conflict") {
       throw new CompanyExternalIdentityImportError("conflict", result.reason)
-    if (result.kind === "unavailable") throw new CompanyExternalIdentityImportError("unavailable")
+    }
+    if (result.kind === "unavailable") {
+      throw new CompanyExternalIdentityImportError("unavailable")
+    }
     return c.json(
       responseSchema.parse({
         ...result.summary,

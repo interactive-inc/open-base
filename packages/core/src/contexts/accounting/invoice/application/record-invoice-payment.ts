@@ -50,20 +50,34 @@ export class RecordInvoicePayment {
     const loaded = await this.deps.invoicePaymentRepository.load(props.id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
-    if (replay)
+
+    if (replay) {
       return sameJson(InvoicePaymentEntity.commandOf(replay.snapshot), omitKeys(props, ["key"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
-    if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision)
+    }
+
+    if ((latest ? latest.expected_revision + 1 : 0) !== props.expected_revision) {
       return new ConflictError("invoice_payment_revision_conflict")
+    }
+
     const targets = await this.deps.invoiceReceivableAdapter.findTargets(
       props.allocations.map((allocation) => allocation.invoice_id),
       props.id,
     )
+
     const payment = InvoicePaymentEntity.change(latest, omitKeys(props, ["key"]), targets)
-    if (payment instanceof ApplicationError) return payment
+
+    if (payment instanceof ApplicationError) {
+      return payment
+    }
+
     const effects = await this.deps.effects(payment, props.key)
-    if (effects instanceof ApplicationError) return effects
+
+    if (effects instanceof ApplicationError) {
+      return effects
+    }
+
     return this.deps.invoicePaymentRepository.save(
       payment,
       props.key,

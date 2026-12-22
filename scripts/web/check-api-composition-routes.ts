@@ -38,7 +38,9 @@ export async function checkApiCompositionRoutes(
       await readLocalFile(resolve(projectRoot, "api-route-composition.manifest.json"), "utf8"),
     ),
   )
-  if (!parsed.success) return ["api-route-composition.manifest.json を解析できません"]
+  if (!parsed.success) {
+    return ["api-route-composition.manifest.json を解析できません"]
+  }
 
   const groups = parsed.data.groups
   const violations: string[] = []
@@ -80,7 +82,9 @@ export async function checkApiCompositionRoutes(
   const productionPaths: string[] = []
   const testPaths: string[] = []
   for (const path of globSync("src/routes/**/*.ts", { cwd: projectRoot })) {
-    if (!routeOwners.has(routeBase(path.replace(/(?:\.d1)?\.test\.ts$/, ".ts")))) continue
+    if (!routeOwners.has(routeBase(path.replace(/(?:\.d1)?\.test\.ts$/, ".ts")))) {
+      continue
+    }
     if (dirname(path) !== "src/routes") {
       violations.push(`API composition routeはflatに配置してください: ${path}`)
     } else if (path.endsWith(".test.ts")) {
@@ -105,9 +109,13 @@ export async function checkApiCompositionRoutes(
     const importedContexts = new Set<string>()
     for (const specifier of imports) {
       const match = specifier.match(IMPORTED_CONTEXT)
-      if (match === null) continue
+      if (match === null) {
+        continue
+      }
       const context = match[1] === "lib" ? httpOwners[match[2] ?? ""] : match[1]
-      if (context) importedContexts.add(context.split("/")[0])
+      if (context) {
+        importedContexts.add(context.split("/")[0])
+      }
     }
     const participants = new Set(owner.participants)
     for (const context of importedContexts) {

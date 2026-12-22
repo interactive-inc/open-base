@@ -42,24 +42,41 @@ export class AppendInquiryEntry {
     const loaded = await this.deps.entriesRepository.load(props.id, props.key)
     const replay = loaded.replay
     const existing = loaded.existing
-    if (replay)
+
+    if (replay) {
       return sameJson(replay.snapshot, omitKeys(props, ["key", "canReadEscalated"]))
         ? { id: props.id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
-    if (existing) return new ConflictError("inquiry_entry_exists")
+    }
+
+    if (existing) {
+      return new ConflictError("inquiry_entry_exists")
+    }
+
     const state = await this.deps.inquiriesRepository.readState(props.inquiry_id)
-    if (!state || !isInquiryVisibleService.isInquiryVisible(state, props.canReadEscalated))
+
+    if (!state || !isInquiryVisibleService.isInquiryVisible(state, props.canReadEscalated)) {
       return new NotFoundError("inquiry_not_found")
-    if (state.erased) return new ConflictError("inquiry_erased")
+    }
+
+    if (state.erased) {
+      return new ConflictError("inquiry_erased")
+    }
+
     const correction =
       props.corrects_id === null
         ? { corrected: null, alreadyCorrected: false }
         : await this.deps.entriesRepository.readCorrected(props.corrects_id)
+
     const entry = InquiryEntryEntity.append(omitKeys(props, ["key", "canReadEscalated"]), {
       status: state.inquiry.status,
       ...correction,
     })
-    if (entry instanceof ApplicationError) return entry
+
+    if (entry instanceof ApplicationError) {
+      return entry
+    }
+
     return this.deps.entriesRepository.save(entry, props.key, [
       this.deps.inquiriesRepository.requireRevision(props.inquiry_id, state.revision),
     ])

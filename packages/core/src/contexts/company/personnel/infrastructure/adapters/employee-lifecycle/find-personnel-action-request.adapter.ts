@@ -28,13 +28,17 @@ export class FindPersonnelActionRequestAdapter {
   ): Promise<PersonnelActionRequestRecord | null | CompanyOperationError> {
     try {
       const byId = "id" in selector
+
       // 対象者と申請者の従業員 code と氏名は、会社営業日の正本から読む。
       const effectiveOn = new ResolveCompanyBusinessDateService().resolve({
         now: this.c.var.now().toISOString(),
         timeZone: this.c.env.COMPANY_TIME_ZONE,
       })
-      if (effectiveOn instanceof Error)
+
+      if (effectiveOn instanceof Error) {
         return new CompanyUnexpectedError("人事変更申請を取得できません", { cause: effectiveOn })
+      }
+
       const row = await toD1Statement(
         this.c.env.DB,
         sql`${new CompanyEmployeeProfileSql().execute({ businessDate: effectiveOn })}
@@ -75,9 +79,14 @@ export class FindPersonnelActionRequestAdapter {
         applied_action_id: string | null
         withdrawn_at: number | null
       }>()
-      if (row === null) return null
-      if (row.requested_by_employee_name === null)
+
+      if (row === null) {
+        return null
+      }
+
+      if (row.requested_by_employee_name === null) {
         return new CompanyUnexpectedError("人事変更申請の申請者を解決できません")
+      }
 
       const workflows = await new ReadSystemWorkflowReferences(this.c).readSystemWorkflowReferences(
         {
@@ -87,17 +96,24 @@ export class FindPersonnelActionRequestAdapter {
           at: this.c.var.now(),
         },
       )
+
       if (workflows instanceof Error) {
         return new CompanyUnexpectedError("人事変更申請を取得できません", { cause: workflows })
       }
+
       const workflow = workflows.at(0)
-      if (workflow === undefined) return null
+
+      if (workflow === undefined) {
+        return null
+      }
 
       const payload: unknown = JSON.parse(row.payload_json)
+
       const missingContract = z.object({
         kind: z.enum(["hire", "rehire"]),
         employmentType: z.undefined().optional(),
       })
+
       if (
         z
           .union([
@@ -111,7 +127,9 @@ export class FindPersonnelActionRequestAdapter {
           "personnel_action_contract_required",
         )
       }
+
       const action = personnelActionInputSchema.safeParse(payload)
+
       if (
         !action.success ||
         row.system_proposal_series_id === null ||

@@ -207,10 +207,14 @@ async function main() {
   const unitIds = new Map<string, string>([
     ["COMPANY", String(companyUnit.attributes.organizationUnitId)],
   ])
-  for (const unit of units) unitIds.set(unit.code, randomUUID())
+  for (const unit of units) {
+    unitIds.set(unit.code, randomUUID())
+  }
   const unitId = (code: string) => {
     const id = unitIds.get(code)
-    if (id === undefined) throw new SeedError(`組織 ${code} がありません`)
+    if (id === undefined) {
+      throw new SeedError(`組織 ${code} がありません`)
+    }
     return id
   }
   await write(
@@ -427,7 +431,9 @@ async function main() {
   }
   const staffOf = (code: string) => {
     const found = staff.get(code)
-    if (found === undefined) throw new SeedError(`従業員 ${code} がありません`)
+    if (found === undefined) {
+      throw new SeedError(`従業員 ${code} がありません`)
+    }
     return found
   }
   const personIds = new Map(members.map((member) => [member.code, randomUUID()]))

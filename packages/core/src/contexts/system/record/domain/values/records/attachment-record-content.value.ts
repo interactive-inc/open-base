@@ -41,20 +41,32 @@ export class AttachmentRecordContentValue {
     bytes: Uint8Array,
   ): Promise<AttachmentRecordContentValue | Error> {
     const parsed = metadataSchema.safeParse(input)
-    if (!parsed.success) return parsed.error
+
+    if (!parsed.success) {
+      return parsed.error
+    }
+
     const metadata = parsed.data
+
     if (
       bytes.byteLength === 0 ||
       bytes.byteLength > ATTACHMENT_MAX_BYTE_SIZE ||
       bytes.byteLength !== metadata.byteSize ||
       Date.parse(metadata.createdAt) > Date.parse(metadata.linkedAt)
-    )
+    ) {
       return new Error("attachment record size or chronology differs")
+    }
+
     const content = new Uint8Array(bytes)
+
     const digest = [...new Uint8Array(await crypto.subtle.digest("SHA-256", content))]
       .map((byte) => byte.toString(16).padStart(2, "0"))
       .join("")
-    if (digest !== metadata.sha256) return new Error("attachment record content differs")
+
+    if (digest !== metadata.sha256) {
+      return new Error("attachment record content differs")
+    }
+
     return new AttachmentRecordContentValue({ metadata: Object.freeze(metadata), content })
   }
 
@@ -62,15 +74,20 @@ export class AttachmentRecordContentValue {
     const header = new TextEncoder().encode(
       JSON.stringify({ version: 1, attachment: this.metadata }),
     )
-    if (header.byteLength > ATTACHMENT_RECORD_HEADER_MAX_SIZE)
+
+    if (header.byteLength > ATTACHMENT_RECORD_HEADER_MAX_SIZE) {
       return new Error("attachment metadata too large")
+    }
+
     const bytes = new Uint8Array(
       ATTACHMENT_RECORD_PREFIX_SIZE + header.byteLength + this.#content.byteLength,
     )
+
     bytes.set(new TextEncoder().encode(ATTACHMENT_RECORD_MAGIC))
     new DataView(bytes.buffer).setUint32(4, header.byteLength, false)
     bytes.set(header, ATTACHMENT_RECORD_PREFIX_SIZE)
     bytes.set(this.#content, ATTACHMENT_RECORD_PREFIX_SIZE + header.byteLength)
+
     return bytes
   }
 
@@ -82,21 +99,28 @@ export class AttachmentRecordContentValue {
     if (
       bytes.byteLength < ATTACHMENT_RECORD_PREFIX_SIZE ||
       bytes.byteLength > ATTACHMENT_RECORD_MAX_SIZE
-    )
+    ) {
       return new Error("invalid attachment record size")
+    }
+
     try {
-      if (new TextDecoder().decode(bytes.subarray(0, 4)) !== ATTACHMENT_RECORD_MAGIC)
+      if (new TextDecoder().decode(bytes.subarray(0, 4)) !== ATTACHMENT_RECORD_MAGIC) {
         return new Error("invalid attachment record signature")
+      }
+
       const size = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(
         4,
         false,
       )
+
       if (
         size === 0 ||
         size > ATTACHMENT_RECORD_HEADER_MAX_SIZE ||
         ATTACHMENT_RECORD_PREFIX_SIZE + size > bytes.byteLength
-      )
+      ) {
         return new Error("invalid attachment metadata size")
+      }
+
       const header = headerSchema.safeParse(
         JSON.parse(
           new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(
@@ -104,7 +128,11 @@ export class AttachmentRecordContentValue {
           ),
         ),
       )
-      if (!header.success) return header.error
+
+      if (!header.success) {
+        return header.error
+      }
+
       return this.create(
         header.data.attachment,
         bytes.subarray(ATTACHMENT_RECORD_PREFIX_SIZE + size),

@@ -101,18 +101,31 @@ export class ObjectiveEntity {
     context: ObjectiveChangeContext,
   ): ObjectiveEntity | ApplicationError {
     const next = new ObjectiveChangeValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("objective_revision_conflict")
-    if (previous && previous.status !== "active") return new ConflictError("objective_finalized")
+    }
+
+    if (previous && previous.status !== "active") {
+      return new ConflictError("objective_finalized")
+    }
+
     if (!previous) {
-      if (next.action !== "register") return new ConflictError("invalid_objective_transition")
-    } else {
-      if (previous.id !== next.id || next.action === "register" || previous.level !== next.level)
+      if (next.action !== "register") {
         return new ConflictError("invalid_objective_transition")
-      if (!objectiveVisibilityService.canManageObjective(previous, context.employeeId))
+      }
+    } else {
+      if (previous.id !== next.id || next.action === "register" || previous.level !== next.level) {
+        return new ConflictError("invalid_objective_transition")
+      }
+
+      if (!objectiveVisibilityService.canManageObjective(previous, context.employeeId)) {
         return new ConflictError("objective_manager_required")
+      }
+
       if (next.action === "close" || next.action === "cancel") {
         const kept = omitKeys(next, ["action", "reason", "expected_revision"])
+
         const before = omitKeys(previous, [
           "action",
           "reason",
@@ -120,12 +133,16 @@ export class ObjectiveEntity {
           "status",
           "created_by",
         ])
-        if (JSON.stringify(kept) !== JSON.stringify(before))
+
+        if (JSON.stringify(kept) !== JSON.stringify(before)) {
           return new ConflictError("invalid_objective_transition")
+        }
       }
     }
+
     const changing = next.action === "register" || next.action === "amend"
     const before = new Set(previous?.visibility.viewer_ids ?? [])
+
     return new ObjectiveEntity({
       id: next.id,
       baseRevision: next.expected_revision,

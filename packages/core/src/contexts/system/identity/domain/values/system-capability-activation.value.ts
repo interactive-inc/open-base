@@ -26,7 +26,9 @@ export class SystemCapabilityActivationValue {
   readonly #enabledCapabilities: ReadonlySet<SystemCapabilityName>
 
   private static isProps(input: unknown): input is Input {
-    if (typeof input !== "object" || input === null || Array.isArray(input)) return false
+    if (typeof input !== "object" || input === null || Array.isArray(input)) {
+      return false
+    }
 
     const value = input as Readonly<Record<string, unknown>>
     const fields = Object.keys(value).toSorted()
@@ -52,6 +54,7 @@ export class SystemCapabilityActivationValue {
     for (const capability of values) {
       if (!knownCapabilities.has(capability)) {
         problems.push({ code: `unknown_${kind}_capability`, capability })
+
         continue
       }
 
@@ -59,6 +62,7 @@ export class SystemCapabilityActivationValue {
 
       if (capabilities.has(typedCapability)) {
         problems.push({ code: `duplicate_${kind}_capability`, capability })
+
         continue
       }
 
@@ -72,9 +76,11 @@ export class SystemCapabilityActivationValue {
     this.implementedCapabilities = Object.freeze(
       SYSTEM_CAPABILITY_NAMES.filter((capability) => props.implementedCapabilities.has(capability)),
     )
+
     this.enabledCapabilities = Object.freeze(
       SYSTEM_CAPABILITY_NAMES.filter((capability) => props.enabledCapabilities.has(capability)),
     )
+
     this.#enabledCapabilities = new Set(this.enabledCapabilities)
     Object.freeze(this)
   }
@@ -89,11 +95,13 @@ export class SystemCapabilityActivationValue {
     }
 
     const problems: SystemCapabilityActivationProblem[] = []
+
     const implementedCapabilities = SystemCapabilityActivationValue.collectCapabilities(
       input.implementedCapabilities,
       "implemented",
       problems,
     )
+
     const enabledCapabilities = SystemCapabilityActivationValue.collectCapabilities(
       input.enabledCapabilities,
       "enabled",
@@ -104,6 +112,7 @@ export class SystemCapabilityActivationValue {
       if (!implementedCapabilities.has(capability)) {
         problems.push({ code: "missing_required_implementation", capability })
       }
+
       if (!enabledCapabilities.has(capability)) {
         problems.push({ code: "missing_required_activation", capability })
       }

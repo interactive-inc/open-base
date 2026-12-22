@@ -67,7 +67,10 @@ export class QuotationEntity {
     Object.freeze(this)
   }
   static approvalPayload(quote: QuotationCommand) {
-    if (quote.status !== "submitted") return null
+    if (quote.status !== "submitted") {
+      return null
+    }
+
     return {
       quotation_id: quote.id,
       quotation_revision: quote.expected_revision + 1,
@@ -78,8 +81,11 @@ export class QuotationEntity {
   }
   static change(previous: QuotationCommand | null, input: QuotationCommand) {
     const next = new QuotationChangeValue(input)
+
     if (!previous) {
-      if (next.expected_revision !== 0 || next.status !== "draft") return null
+      if (next.expected_revision !== 0 || next.status !== "draft") {
+        return null
+      }
     } else {
       if (
         previous.id !== next.id ||
@@ -87,13 +93,25 @@ export class QuotationEntity {
         previous.opportunity_id !== next.opportunity_id ||
         previous.customer_id !== next.customer_id ||
         previous.status === "withdrawn"
-      )
+      ) {
         return null
-      if (next.status === "submitted" && previous.status !== "draft") return null
-      if (next.status !== "draft" && terms(previous) !== terms(next)) return null
+      }
+
+      if (next.status === "submitted" && previous.status !== "draft") {
+        return null
+      }
+
+      if (next.status !== "draft" && terms(previous) !== terms(next)) {
+        return null
+      }
     }
+
     const payload = QuotationEntity.approvalPayload(next)
-    if (payload && JSON.stringify(payload).length > 10000) return null
+
+    if (payload && JSON.stringify(payload).length > 10000) {
+      return null
+    }
+
     return new QuotationEntity({
       id: next.id,
       expectedRevision: next.expected_revision,

@@ -34,12 +34,17 @@ export class SystemInboxRepository {
   > {
     try {
       const existing = await this.findInboxByExternalMessage(input)
-      if (existing instanceof Error) return existing
+
+      if (existing instanceof Error) {
+        return existing
+      }
+
       if (existing !== null) {
         return existing.payloadDigest === input.payloadDigest
           ? { status: "replayed", message: existing }
           : "conflict"
       }
+
       const statements = [
         toD1Statement(
           this.c.env.DB,
@@ -50,10 +55,13 @@ export class SystemInboxRepository {
         ),
         ...auditStatements,
       ]
+
       const results = await this.c.env.DB.batch(statements)
+
       if (results.length !== statements.length || results.some((result) => !result.success)) {
         return new Error("System inbox acceptance batch did not succeed")
       }
+
       return {
         status: "accepted",
         message: { ...input, status: "accepted", processedAt: null, reasonCode: null },
@@ -67,13 +75,19 @@ export class SystemInboxRepository {
       ) {
         return caught instanceof Error ? caught : new Error("failed to accept System inbox message")
       }
+
       const existing = await this.findInboxByExternalMessage(input)
-      if (existing instanceof Error) return existing
+
+      if (existing instanceof Error) {
+        return existing
+      }
+
       if (existing !== null) {
         return existing.payloadDigest === input.payloadDigest
           ? { status: "replayed", message: existing }
           : "conflict"
       }
+
       return caught instanceof Error ? caught : new Error("failed to accept System inbox message")
     }
   }
@@ -86,10 +100,23 @@ export class SystemInboxRepository {
     auditStatements: ReadonlyArray<D1PreparedStatement>,
   ): Promise<"updated" | "not_found" | "conflict" | Error> {
     const current = await this.findInbox(id)
-    if (current === null) return "not_found"
-    if (current instanceof Error) return current
-    if (current.status !== "accepted") return "conflict"
-    if ((outcome === "rejected") !== (reasonCode !== null)) return "conflict"
+
+    if (current === null) {
+      return "not_found"
+    }
+
+    if (current instanceof Error) {
+      return current
+    }
+
+    if (current.status !== "accepted") {
+      return "conflict"
+    }
+
+    if ((outcome === "rejected") !== (reasonCode !== null)) {
+      return "conflict"
+    }
+
     try {
       const statements: D1PreparedStatement[] = [
         toD1Statement(
@@ -103,6 +130,7 @@ export class SystemInboxRepository {
           sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE abs(-9223372036854775808) END AS ok`,
         ),
       ]
+
       if (outcome === "rejected") {
         statements.push(
           toD1Statement(
@@ -114,14 +142,21 @@ export class SystemInboxRepository {
           ),
         )
       }
+
       statements.push(...auditStatements)
+
       const results = await this.c.env.DB.batch(statements)
+
       if (results.length !== statements.length || results.some((result) => !result.success)) {
         return new Error("System inbox completion batch did not succeed")
       }
+
       return "updated"
     } catch (caught) {
-      if (caught instanceof Error && caught.message.includes("integer overflow")) return "conflict"
+      if (caught instanceof Error && caught.message.includes("integer overflow")) {
+        return "conflict"
+      }
+
       return caught instanceof Error ? caught : new Error("failed to complete System inbox message")
     }
   }
@@ -135,6 +170,7 @@ export class SystemInboxRepository {
         sql`SELECT id FROM system_inbox_messages
          WHERE source_key = ${input.sourceKey} AND external_message_id = ${input.externalMessageId} LIMIT 1`,
       ).first<{ id: string }>()
+
       return row === null ? null : this.findInbox(row.id)
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("failed to replay System inbox message")
@@ -158,6 +194,7 @@ export class SystemInboxRepository {
         processed_at: number | null
         reason_code: string | null
       }>()
+
       return row === null
         ? null
         : {

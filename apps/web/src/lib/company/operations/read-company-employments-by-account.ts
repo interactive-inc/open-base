@@ -28,7 +28,9 @@ export async function readCompanyEmploymentsByAccount(
     includeEndedEmployments: input.includeEndedEmployments,
     organizationRevision: input.organizationRevision,
   })
-  if (employments instanceof Error) return employments
+  if (employments instanceof Error) {
+    return employments
+  }
   return {
     organizationRevision: employments.organizationRevision,
     employeeId: employments.employeeIdsByAccount.get(input.accountId) ?? null,

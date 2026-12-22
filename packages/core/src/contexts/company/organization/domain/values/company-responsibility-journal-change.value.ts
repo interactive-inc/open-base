@@ -28,13 +28,18 @@ export class CompanyResponsibilityJournalChangeValue {
 
   static create(props: CreateProps): CompanyResponsibilityJournalChangeValue | Error {
     const history = props.history.toSorted((left, right) => left.revision - right.revision)
-    if (history.some((resource) => resource.id !== props.resourceId))
+
+    if (history.some((resource) => resource.id !== props.resourceId)) {
       return new CompanyResourceValidationError("invalid_resource")
+    }
+
     if (
       history.length > 0 &&
       CompanyResponsibilityResourceTimelineValue.create(history, props.source) instanceof Error
-    )
+    ) {
       return new CompanyResourceValidationError("invalid_resource")
+    }
+
     if (
       props.periods.some(
         (period) =>
@@ -44,8 +49,10 @@ export class CompanyResponsibilityJournalChangeValue {
           period.responsibilityType !== props.source.responsibilityType ||
           (period.endsOn !== null && period.endsOn <= period.startsOn),
       )
-    )
+    ) {
       return new CompanyResourceValidationError("invalid_resource")
+    }
+
     const boundaries = [
       ...new Set(
         [
@@ -59,7 +66,9 @@ export class CompanyResponsibilityJournalChangeValue {
           .filter((date) => date !== null),
       ),
     ].sort()
+
     const resources: ResourceRevisionValue[] = []
+
     for (const entry of boundaries.entries()) {
       const current = history
         .filter((resource) => resource.effectiveFrom <= entry[1])
@@ -67,18 +76,26 @@ export class CompanyResponsibilityJournalChangeValue {
           (left, right) =>
             right.effectiveFrom.localeCompare(left.effectiveFrom) || right.revision - left.revision,
         )[0]
+
       const active = props.periods.filter(
         (period) => !period.isVoid && new HalfOpenPeriod(period).containsDate(entry[1]),
       )
-      if (active.length > 1) return new CompanyResourceValidationError("invalid_period")
+
+      if (active.length > 1) {
+        return new CompanyResourceValidationError("invalid_period")
+      }
+
       const state = active.length === 0 ? "void" : "active"
       const end = boundaries[entry[0] + 1] ?? null
+
       if (
         current?.effectiveFrom === entry[1] &&
         current.effectiveTo === end &&
         current.state === state
-      )
+      ) {
         continue
+      }
+
       const resource = ResourceRevisionValue.create({
         organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
         type: "responsibility-assignment",
@@ -95,9 +112,14 @@ export class CompanyResponsibilityJournalChangeValue {
           delegationAllowed: current?.attributes.delegationAllowed ?? false,
         },
       })
-      if (resource instanceof Error) return resource
+
+      if (resource instanceof Error) {
+        return resource
+      }
+
       resources.push(resource)
     }
+
     return new CompanyResponsibilityJournalChangeValue({ resources: Object.freeze(resources) })
   }
 }

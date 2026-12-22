@@ -61,8 +61,9 @@ function fiscalYearRange(year: FiscalYear): FiscalYearRange | null {
     year.ends_on !== lastDayOf(last) ||
     months < 1 ||
     months > MAX_FISCAL_YEAR_MONTHS
-  )
+  ) {
     return null
+  }
   return { first, last, months }
 }
 

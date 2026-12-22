@@ -75,18 +75,28 @@ export class CompanyChangeRecordEntity {
 
   static restore(value: unknown): CompanyChangeRecordEntity | Error {
     const row = z.object({ evidence_references_json: z.string() }).safeParse(value)
-    if (!row.success) return row.error
+
+    if (!row.success) {
+      return row.error
+    }
+
     let evidenceReferences: unknown
+
     try {
       evidenceReferences = JSON.parse(row.data.evidence_references_json)
     } catch {
       return new Error("invalid Company evidence references")
     }
+
     const parsed = schema.safeParse({
       ...(value as object),
       evidence_references: evidenceReferences,
     })
-    if (!parsed.success) return parsed.error
+
+    if (!parsed.success) {
+      return parsed.error
+    }
+
     return new CompanyChangeRecordEntity(Object.freeze(parsed.data))
   }
 }

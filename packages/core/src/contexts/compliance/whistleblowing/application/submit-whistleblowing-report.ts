@@ -66,6 +66,7 @@ export class SubmitWhistleblowingReport {
   async execute(props: Props): Promise<WhistleblowingReceipt | ApplicationError> {
     const report = WhistleblowingReportEntity.receive(omitKeys(props, ["key"]))
     const keySha256 = await FollowUpCodeValue.sha256Hex(`submission:${props.key}`)
+
     // 中身のハッシュに冪等キーを混ぜ、表を読めても中身を推し当てて確かめられないようにする。
     const digest = await FollowUpCodeValue.sha256Hex(
       JSON.stringify({
@@ -73,19 +74,40 @@ export class SubmitWhistleblowingReport {
         submission: omitKeys(props, ["key"]),
       }),
     )
+
     const replayed = async () => {
       const replay = await this.deps.reportsRepository.findReplay(keySha256, this.deps.today)
-      if (!replay) return null
-      if (replay.target !== "submission" || replay.digest !== digest || replay.sealedCode === null)
+
+      if (!replay) {
+        return null
+      }
+
+      if (
+        replay.target !== "submission" ||
+        replay.digest !== digest ||
+        replay.sealedCode === null
+      ) {
         return new ConflictError("idempotency_key_reused")
+      }
+
       const sealed = await FollowUpCodeValue.unseal(replay.sealedCode, props.key)
-      if (!sealed) return new ConflictError("idempotency_key_reused")
+
+      if (!sealed) {
+        return new ConflictError("idempotency_key_reused")
+      }
+
       return { received_on: replay.receivedOn, follow_up_code: sealed.display(), replayed: true }
     }
+
     const prior = await replayed()
-    if (prior) return prior
+
+    if (prior) {
+      return prior
+    }
+
     const code = FollowUpCodeValue.generate(this.deps.random)
     const id = this.deps.newId()
+
     const result = await this.deps.reportsRepository.submit(
       {
         id,
@@ -108,9 +130,15 @@ export class SubmitWhistleblowingReport {
       },
       this.deps.sealer,
     )
-    if (result instanceof ApplicationError && result.code === "idempotency_conflict")
+
+    if (result instanceof ApplicationError && result.code === "idempotency_conflict") {
       return (await replayed()) ?? new ConflictError("idempotency_key_reused")
-    if (result instanceof ApplicationError) return result
+    }
+
+    if (result instanceof ApplicationError) {
+      return result
+    }
+
     return {
       received_on: this.deps.today,
       follow_up_code: code.display(),

@@ -37,7 +37,9 @@ const self: Readonly<TaxProfileChangeValue> = {
 
 function saved(command: Readonly<TaxProfileChangeValue>): TaxProfileSnapshot {
   const entity = TaxProfileEntity.change(null, command)
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   return entity.toSnapshot()
 }
 const next = (overrides: Partial<TaxProfileChangeValue>): Readonly<TaxProfileChangeValue> => ({
@@ -114,7 +116,9 @@ test("相手は変えられず、取消は内容を変えずに足し、取り�
     code: "invalid_tax_profile_transition",
   })
   const entity = TaxProfileEntity.change(previous, voided)
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   expect(entity.checksCounterparty).toBe(false)
   expect(
     TaxProfileEntity.change(entity.toSnapshot(), next({ expected_revision: 2 })),

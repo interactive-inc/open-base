@@ -60,8 +60,9 @@ test("CLI lists independent catalogs and sends project revisions with an idempot
       "meeting",
       "survey",
       "survey-response",
-    ])
+    ]) {
       expect((await run([name, "list"])).code).toBe(0)
+    }
     const customer = {
       id: crypto.randomUUID(),
       expected_revision: 0,

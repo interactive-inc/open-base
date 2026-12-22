@@ -34,8 +34,9 @@ export class PurchaseReferences {
     if (
       this.disabled.includes("counterparty") ||
       !this.actor.permissionKeys.has("counterparty:read")
-    )
+    ) {
       throw new HTTPException(403, { message: "counterparty_reference_forbidden" })
+    }
     const counterparty = [
       new RequireActiveParty(this.c).execute({ id, role: "supplier", date: this.date }),
       new RequireCustomerVersion(this.c).execute({
@@ -44,9 +45,12 @@ export class PurchaseReferences {
         name: counterparty_name,
       }),
     ]
-    if (contract === null) return counterparty
-    if (this.disabled.includes("contract") || !this.actor.permissionKeys.has("contract:read"))
+    if (contract === null) {
+      return counterparty
+    }
+    if (this.disabled.includes("contract") || !this.actor.permissionKeys.has("contract:read")) {
       throw new HTTPException(403, { message: "contract_reference_forbidden" })
+    }
     return [
       ...counterparty,
       new RequireActiveContract(this.c).execute({ contract, counterpartyId: id, date: this.date }),

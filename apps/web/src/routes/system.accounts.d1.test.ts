@@ -62,7 +62,9 @@ describe("System AccountEntity HTTP", () => {
       sessionTtlMilliseconds: 604_800_000,
     })
     expect(applications).not.toBeInstanceOf(Error)
-    if (applications instanceof Error) return
+    if (applications instanceof Error) {
+      return
+    }
     const issuance = requireIssuedSystemSession(
       await applications.issue.execute({
         accountId: rootAccountId,
@@ -111,7 +113,9 @@ describe("System AccountEntity HTTP", () => {
     expect(created.status).toBe(201)
     const createdBody = await created.json()
     expect("id" in createdBody).toBe(true)
-    if (!("id" in createdBody)) return
+    if (!("id" in createdBody)) {
+      return
+    }
     expect(createdBody.status).toBe("active")
     expect(createdBody.role_keys).toEqual([])
 
@@ -119,7 +123,9 @@ describe("System AccountEntity HTTP", () => {
     expect(listed.status).toBe(200)
     const listedBody = await listed.json()
     expect("total" in listedBody).toBe(true)
-    if (!("total" in listedBody)) return
+    if (!("total" in listedBody)) {
+      return
+    }
     expect(listedBody.total).toBe(2)
 
     const detailed = await client.system.accounts[":accountId"].$get({
@@ -167,7 +173,9 @@ describe("System AccountEntity HTTP", () => {
     expect(concurrent.status).toBe(201)
     const concurrentBody = await concurrent.json()
     expect("id" in concurrentBody).toBe(true)
-    if (!("id" in concurrentBody)) return
+    if (!("id" in concurrentBody)) {
+      return
+    }
 
     const find = captureMethod(SystemAccountCatalogRepository.prototype, "find")
     const interleaved = vi

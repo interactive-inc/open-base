@@ -16,7 +16,10 @@ export class SearchPreservedRecordsAdapter {
   }
 
   async findCandidates(options: OperationOptions, search: Search, after: string | null) {
-    if (options.assertions.length === 0) return new Error("record authorization is required")
+    if (options.assertions.length === 0) {
+      return new Error("record authorization is required")
+    }
+
     const query = toD1Statement(
       this.c.env.DB,
       sql`
@@ -42,31 +45,47 @@ export class SearchPreservedRecordsAdapter {
       ORDER BY r.id ASC LIMIT 51
     `,
     )
+
     try {
       const statements = [...options.assertions, query]
+
       const batch = await this.c.env.DB.batch<{
         id: string
         record_json: string
         policy_json: string
       }>(statements)
-      if (batch.length !== statements.length || batch.some((result) => !result.success))
+
+      if (batch.length !== statements.length || batch.some((result) => !result.success)) {
         return new Error("preserved record search failed")
+      }
+
       const rows = batch.at(-1)?.results
-      if (rows === undefined) return new Error("preserved record search result is missing")
+
+      if (rows === undefined) {
+        return new Error("preserved record search result is missing")
+      }
+
       const candidates = []
+
       for (const row of rows) {
         const record = PreservedRecordEntity.create(JSON.parse(row.record_json))
         const policy = PreservedRecordDisclosurePolicyEntity.create(JSON.parse(row.policy_json))
-        if (record instanceof Error || policy instanceof Error)
+
+        if (record instanceof Error || policy instanceof Error) {
           return new Error("stored preserved record search result is invalid")
+        }
+
         if (
           record.id !== row.id ||
           policy.recordId !== row.id ||
           policy.id !== record.disclosurePolicyId
-        )
+        ) {
           return new Error("stored preserved record disclosure does not match")
+        }
+
         candidates.push(Object.freeze({ record, policy }))
       }
+
       return Object.freeze(candidates)
     } catch (cause) {
       return new Error("preserved record search failed", { cause })

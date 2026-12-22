@@ -66,12 +66,20 @@ export class IncidentEntity {
     now: Date,
   ): IncidentEntity | ApplicationError {
     const next = new IncidentChange(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("incident_revision_conflict")
+    }
+
     if (!previous) {
-      if (next.status !== "open") return new ConflictError("incident_status_invalid")
-      if (Date.parse(next.discovered_at) > now.getTime())
+      if (next.status !== "open") {
+        return new ConflictError("incident_status_invalid")
+      }
+
+      if (Date.parse(next.discovered_at) > now.getTime()) {
         return new ConflictError("incident_discovered_in_future")
+      }
+
       return new IncidentEntity({
         id: next.id,
         baseRevision: next.expected_revision,
@@ -88,12 +96,15 @@ export class IncidentEntity {
         reason: next.reason,
       })
     }
+
     if (
       previous.id !== next.id ||
       previous.discovered_at !== next.discovered_at ||
       JSON.stringify(previous.discoverer) !== JSON.stringify(next.discoverer)
-    )
+    ) {
       return new ConflictError("incident_content_fixed")
+    }
+
     return new IncidentEntity({
       id: next.id,
       baseRevision: next.expected_revision,

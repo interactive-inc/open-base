@@ -18,7 +18,11 @@ export type DecisionTaskCandidateSnapshot = Readonly<
 export class RestoreDecisionTaskCandidateSnapshotService {
   restore(...input: Parameters<typeof DecisionTaskCandidateEntity.create>) {
     const record = DecisionTaskCandidateEntity.create(...input)
-    if (record instanceof Error) return record
+
+    if (record instanceof Error) {
+      return record
+    }
+
     return Object.freeze({
       accountId: record.accountId,
       eligibilityDigest: record.eligibilityDigest,

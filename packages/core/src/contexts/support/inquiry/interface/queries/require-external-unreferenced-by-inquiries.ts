@@ -30,6 +30,7 @@ export class RequireExternalUnreferencedByInquiries {
         ? sql` AND NOT EXISTS (SELECT 1 FROM ${links}
           WHERE json_extract(${links.snapshotJson}, ${target[props.type]}) = ${props.id})`
         : sql``
+
     return batchGuard(
       this.c.env.DB,
       sql`NOT EXISTS (SELECT 1 FROM ${inquiries}

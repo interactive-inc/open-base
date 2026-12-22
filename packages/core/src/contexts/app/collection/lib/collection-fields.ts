@@ -80,30 +80,40 @@ const appDefinition = z
   .refine((app) => {
     if (app.id.startsWith("ext:")) {
       const only = app.collections[0]
-      if (app.collections.length !== 1 || !only || only.id !== "fields" || only.access === "self")
+      if (app.collections.length !== 1 || !only || only.id !== "fields" || only.access === "self") {
         return false
+      }
     }
     const collections = new Map(app.collections.map((c) => [c.id, c]))
-    if (collections.size !== app.collections.length) return false
+    if (collections.size !== app.collections.length) {
+      return false
+    }
     const visiting = new Set<string>()
     const depths = new Map<string, number>()
     function depth(id: string): number {
       const cached = depths.get(id)
-      if (cached !== undefined) return cached
+      if (cached !== undefined) {
+        return cached
+      }
       const collection = collections.get(id)
-      if (!collection || visiting.has(id)) return Infinity
+      if (!collection || visiting.has(id)) {
+        return Infinity
+      }
       visiting.add(id)
       let longest = 0
       for (const field of collection.fields) {
-        if (!field.target) continue
+        if (!field.target) {
+          continue
+        }
         const target = collections.get(field.target)
         if (
           !target ||
           (collection.access !== "managers" &&
             field.visibility !== "managers" &&
             target.access !== "members")
-        )
+        ) {
           return Infinity
+        }
         longest = Math.max(longest, 1 + depth(field.target))
       }
       visiting.delete(id)

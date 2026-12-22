@@ -10,7 +10,9 @@ export async function createProcedureCandidatesTestContext() {
     organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
     types: ["employee"],
   })
-  if (!snapshot.ok) throw snapshot.cause
+  if (!snapshot.ok) {
+    throw snapshot.cause
+  }
   await fixture.write(
     snapshot.resources.map((employee) => ({
       ...employee.toProps(),
@@ -25,7 +27,9 @@ export async function createProcedureCandidatesTestContext() {
     })),
   )
   const reviewer = fixture.people[1]
-  if (reviewer === undefined) throw new Error("reviewer fixture missing")
+  if (reviewer === undefined) {
+    throw new Error("reviewer fixture missing")
+  }
   const root = await fixture.database
     .prepare(
       "SELECT organization_unit_id FROM company_organization_unit_period_versions WHERE kind = 'COMPANY' AND is_void = 0 ORDER BY revision DESC LIMIT 1",
@@ -34,12 +38,16 @@ export async function createProcedureCandidatesTestContext() {
   const revision = await fixture.database
     .prepare("SELECT revision FROM company_organization_lifecycle_states WHERE id = 1")
     .first<number>("revision")
-  if (root === null || revision === null) throw new Error("organization fixture missing")
+  if (root === null || revision === null) {
+    throw new Error("organization fixture missing")
+  }
   const startsOn = new ResolveCompanyBusinessDateService().resolve({
     now: fixture.at.toISOString(),
     timeZone: "Asia/Tokyo",
   })
-  if (startsOn instanceof Error) throw startsOn
+  if (startsOn instanceof Error) {
+    throw startsOn
+  }
   const operationId = crypto.randomUUID()
   const periods: D1PreparedStatement[] = []
   for (const person of [fixture.creator, reviewer]) {
@@ -47,7 +55,9 @@ export async function createProcedureCandidatesTestContext() {
       .prepare("SELECT id FROM company_employments WHERE employee_id = ?1")
       .bind(person.employeeId)
       .first<string>("id")
-    if (employmentId === null) throw new Error("employment fixture missing")
+    if (employmentId === null) {
+      throw new Error("employment fixture missing")
+    }
     periods.push(
       fixture.database
         .prepare(`INSERT INTO company_organization_assignment_period_versions

@@ -30,13 +30,19 @@ export default factory.createHandlers(
   async (c) => {
     const query = c.req.valid("json")
 
-    if (query.help) return c.text(help)
+    if (query.help) {
+      return c.text(help)
+    }
 
     const employeeCode = c.req.valid("param").employee_code
 
-    if (!employeeCode) throw new UsageError("引数 <code> が必要です")
+    if (!employeeCode) {
+      throw new UsageError("引数 <code> が必要です")
+    }
 
-    if (!query.name) throw new UsageError("--name が必要です")
+    if (!query.name) {
+      throw new UsageError("--name が必要です")
+    }
 
     if (
       query["employee-id"] === undefined ||

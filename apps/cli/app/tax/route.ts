@@ -40,11 +40,14 @@ export default factory.createHandlers(
     const operation = c.req.param("operation")
     const names = Object.keys(query)
     const print = (value: unknown) => c.text(JSON.stringify(value, null, 2))
-    if (showHelp || resource === undefined) return c.text(help)
+    if (showHelp || resource === undefined) {
+      return c.text(help)
+    }
     const listed = names.every((name) => listing.includes(name))
-    if (resource === "profile" && operation === "list" && !data && !key && listed)
+    if (resource === "profile" && operation === "list" && !data && !key && listed) {
       return print(await api(profiles, { query }))
-    if (resource === "profile" && operation === "save" && data && key && names.length === 0)
+    }
+    if (resource === "profile" && operation === "save" && data && key && names.length === 0) {
       return print(
         await api(profiles, {
           method: "POST",
@@ -52,17 +55,20 @@ export default factory.createHandlers(
           idempotencyKey: key,
         }),
       )
+    }
     const compute = computations[resource]
-    if (compute && operation === undefined && data && !key && names.length === 0)
+    if (compute && operation === undefined && data && !key && names.length === 0) {
       return print(
         await api(compute, {
           method: "POST",
           json: await readJsonObjectFile(data),
         }),
       )
+    }
     const rules = names.every((name) => name === "on" || name === "period_starts_on")
-    if (resource === "rules" && operation === undefined && !data && !key && rules)
+    if (resource === "rules" && operation === undefined && !data && !key && rules) {
       return print(await api("/accounting/taxes/rules", { query }))
+    }
     throw new UsageError(help)
   },
 )

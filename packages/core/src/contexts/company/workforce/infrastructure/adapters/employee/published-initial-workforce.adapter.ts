@@ -67,15 +67,31 @@ export class PublishedInitialWorkforceAdapter {
       recordedAt: props.recordedAt,
       resources: [...new InitialWorkforceResourcesService().initialWorkforceResources(props)],
     })
-    if (change instanceof Error) return change
+
+    if (change instanceof Error) {
+      return change
+    }
+
     const journal = await new OpenCompanyResourceJournal(this.c).prepare(change)
-    if (journal instanceof Error) return journal
+
+    if (journal instanceof Error) {
+      return journal
+    }
+
     const identity = await new CompanyWorkforceResourceProjectionAdapter(this.c).prepareIdentity(
       change,
     )
-    if (identity instanceof Error) return identity
+
+    if (identity instanceof Error) {
+      return identity
+    }
+
     const employment = change.resources.find((resource) => resource.type === "employment")
-    if (employment === undefined) return new Error("initial employment resource is missing")
+
+    if (employment === undefined) {
+      return new Error("initial employment resource is missing")
+    }
+
     const employmentProjection = await new OpenCompanyEmploymentResourceProjection(this.c).prepare({
       resource: employment,
       stagedHistory: [employment],
@@ -84,7 +100,10 @@ export class PublishedInitialWorkforceAdapter {
       revisionOffset: 0,
       recordedBy: { actionId: props.actionId, businessDate: props.businessDate },
     })
-    if (employmentProjection instanceof Error) return employmentProjection
+
+    if (employmentProjection instanceof Error) {
+      return employmentProjection
+    }
 
     return {
       change,

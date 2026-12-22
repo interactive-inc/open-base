@@ -22,16 +22,22 @@ export class CompanyResourceEffectiveHistoryValue {
   ): CompanyResourceEffectiveHistoryValue | CompanyResourceValidationError {
     const revisions = new Map<string, number>()
     const effective = new Map<string, HistoricalResource>()
+
     const ordered = history.toSorted(
       (a, b) => a.type.localeCompare(b.type) || a.id.localeCompare(b.id) || a.revision - b.revision,
     )
+
     for (const resource of ordered) {
       const key = JSON.stringify([resource.organizationId, resource.type, resource.id])
-      if (resource.revision !== (revisions.get(key) ?? 0) + 1)
+
+      if (resource.revision !== (revisions.get(key) ?? 0) + 1) {
         return new CompanyResourceValidationError("invalid_revision")
+      }
+
       revisions.set(key, resource.revision)
       effective.set(JSON.stringify([key, resource.effectiveFrom]), resource)
     }
+
     const correctedRevisions = new Set(
       ordered.flatMap((resource) =>
         resource.correctsRevision === undefined || resource.correctsRevision === null
@@ -46,19 +52,28 @@ export class CompanyResourceEffectiveHistoryValue {
             ],
       ),
     )
+
     const resources: ResourceRevisionValue[] = []
+
     for (const resource of effective.values()) {
       if (
         correctedRevisions.has(
           JSON.stringify([resource.organizationId, resource.type, resource.id, resource.revision]),
         ) ||
         (resource.state === "void" && resource.correctsRevision != null)
-      )
+      ) {
         continue
+      }
+
       const entity = ResourceRevisionValue.create(resource)
-      if (entity instanceof Error) return entity
+
+      if (entity instanceof Error) {
+        return entity
+      }
+
       resources.push(entity)
     }
+
     for (const resource of ordered) {
       const replacement = effective.get(
         JSON.stringify([
@@ -66,13 +81,21 @@ export class CompanyResourceEffectiveHistoryValue {
           resource.effectiveFrom,
         ]),
       )
-      if (replacement === undefined) return new CompanyResourceValidationError("invalid_resource")
+
+      if (replacement === undefined) {
+        return new CompanyResourceValidationError("invalid_resource")
+      }
+
       const envelope = ResourceRevisionValue.create({
         ...resource,
         attributes: replacement.attributes,
       })
-      if (envelope instanceof Error) return envelope
+
+      if (envelope instanceof Error) {
+        return envelope
+      }
     }
+
     return new CompanyResourceEffectiveHistoryValue({ resources: Object.freeze(resources) })
   }
 }

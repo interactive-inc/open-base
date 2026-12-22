@@ -53,16 +53,22 @@ export class AttachmentReconciliationAdapter {
     options: OperationOptions,
     input: Input,
   ): Promise<AttachmentReconciliationOutcome | Error> {
-    if (!isBoundedInteger(input.chunkSize, 1, 500) || !isBoundedInteger(input.maxChunks, 1, 100))
+    if (!isBoundedInteger(input.chunkSize, 1, 500) || !isBoundedInteger(input.maxChunks, 1, 100)) {
       return new Error("attachment reconciliation limits are invalid")
-    if (options.env.ATTACHMENTS === undefined)
+    }
+
+    if (options.env.ATTACHMENTS === undefined) {
       return new Error("attachment reconciliation requires attachment storage")
+    }
 
     try {
       const startedAt = options.clock()
       const runId = this.c.var.uuid()
       const started = await this.start(runId, startedAt)
-      if (!started) return { status: "busy" }
+
+      if (!started) {
+        return { status: "busy" }
+      }
 
       const previous = await this.previous(runId)
       let cursor = previous.cursor
@@ -78,32 +84,54 @@ export class AttachmentReconciliationAdapter {
            WHERE status IN ('pending', 'linked') AND (${cursor} IS NULL OR id > ${cursor})
            ORDER BY id LIMIT ${input.chunkSize}`,
         ).all<{ id: string; objectKey: string }>()
+
         for (const row of rows.results) {
           if (row.objectKey !== `att/${row.id}`) {
             missing.push(row.id)
+
             continue
           }
+
           const exists = await objects.exists(row.objectKey)
+
           if (exists instanceof Error) {
             failed = true
+
             break
           }
+
           checked += 1
-          if (!exists) missing.push(row.id)
+
+          if (!exists) {
+            missing.push(row.id)
+          }
         }
-        if (failed) break
+
+        if (failed) {
+          break
+        }
+
         const last = rows.results.at(-1)
+
         // 末尾まで辿ったら先頭へ戻し、次の実行が一巡目から確認する。
         cursor = rows.results.length < input.chunkSize || last === undefined ? null : last.id
-        if (cursor === null) break
+
+        if (cursor === null) {
+          break
+        }
       }
 
       const finishedAt = options.clock()
       const status = failed ? "failed" : "completed"
       const notify = missing.length > 0 || (failed && previous.status !== "failed")
       const recipients = notify ? await this.recipients() : []
-      if (recipients instanceof Error) return recipients
+
+      if (recipients instanceof Error) {
+        return recipients
+      }
+
       const reported = missing.slice(0, ATTACHMENT_RECONCILIATION_REPORTED_ID_LIMIT)
+
       const notification =
         recipients.length === 0
           ? []
@@ -114,7 +142,10 @@ export class AttachmentReconciliationAdapter {
               body: notificationBody(missing.length, reported, failed),
               recipients,
             })
-      if (notification instanceof Error) return notification
+
+      if (notification instanceof Error) {
+        return notification
+      }
 
       const message = JSON.stringify({
         checked,
@@ -124,6 +155,7 @@ export class AttachmentReconciliationAdapter {
         failure: failed ? "attachment_head_failed" : null,
         notifiedAccounts: recipients.length,
       })
+
       await this.c.env.DB.batch([
         toD1Statement(
           this.c.env.DB,
@@ -172,11 +204,13 @@ export class AttachmentReconciliationAdapter {
         }),
       ),
     ])
+
     // batchの件数表示に頼らず、この実行の記録が保存されたかを読んで判定する。
     const own = await toD1Statement(
       this.c.env.DB,
       sql`SELECT 1 AS found FROM system_batch_jobs WHERE id = ${runId}`,
     ).first<number>("found")
+
     return own === 1
   }
 
@@ -199,12 +233,14 @@ export class AttachmentReconciliationAdapter {
          ORDER BY finished_at DESC, rowid DESC LIMIT 1`,
       ),
     ])
+
     const last = batch2[0]
     const recorded = batch2[1]
     const status = last?.results[0]?.status
     const message = recorded?.results[0]?.message
     // 記録が読めない場合は先頭から確認し直す。確認を飛ばす方向へは倒さない。
     const parsed = message === undefined ? null : zRecordedCursor.safeParse(safeJson(message))
+
     return {
       status: status === "completed" || status === "failed" ? status : null,
       cursor: parsed?.success === true ? parsed.data.nextCursor : null,
@@ -230,14 +266,22 @@ export class AttachmentReconciliationAdapter {
 
   private async recipients(): Promise<ReadonlyArray<string> | Error> {
     const holders = new Set<string>()
+
     for (const permissionKey of ATTACHMENT_RECONCILIATION_RECIPIENT_PERMISSIONS) {
       const accounts = await new ListSystemPermissionHolderAccounts(this.c).list({
         permissionKey,
         resource: null,
       })
-      if (accounts instanceof Error) return accounts
-      for (const account of accounts) holders.add(account)
+
+      if (accounts instanceof Error) {
+        return accounts
+      }
+
+      for (const account of accounts) {
+        holders.add(account)
+      }
     }
+
     return [...holders].sort()
   }
 }
@@ -248,7 +292,9 @@ function notificationBody(
   failed: boolean,
 ): string {
   const parts: string[] = []
-  if (failed) parts.push("添付本体の存在確認に失敗したため、照合を途中で止めました。")
+  if (failed) {
+    parts.push("添付本体の存在確認に失敗したため、照合を途中で止めました。")
+  }
   if (missingCount > 0) {
     const rest = missingCount - reported.length
     parts.push(

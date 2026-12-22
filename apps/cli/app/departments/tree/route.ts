@@ -9,7 +9,9 @@ export const help = `base departments tree — 部署ツリー`
 export default factory.createHandlers(
   zValidator("json", z.object({ help: z.string().optional() })),
   async (c) => {
-    if (c.req.valid("json").help) return c.text(help)
+    if (c.req.valid("json").help) {
+      return c.text(help)
+    }
 
     const client = await createClient()
 

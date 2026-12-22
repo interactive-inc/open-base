@@ -61,15 +61,22 @@ export class InventoryStocktakeEntity {
     context: InventoryStocktakeContext,
   ): InventoryStocktakeEntity | ConflictError {
     const next = new InventoryStocktakeChangeValue(input)
-    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
+
+    if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision) {
       return new ConflictError("inventory_stocktake_revision_conflict")
+    }
+
     if (
       previous &&
       (previous.location_id !== next.location_id || previous.counted_on !== next.counted_on)
-    )
+    ) {
       return new ConflictError("inventory_stocktake_identity_fixed")
-    if (previous?.status === "fixed" && next.status !== "fixed")
+    }
+
+    if (previous?.status === "fixed" && next.status !== "fixed") {
       return new ConflictError("inventory_stocktake_fixed")
+    }
+
     if (
       !previous &&
       [...context.stocktakes.values()].some((versions) =>
@@ -80,20 +87,37 @@ export class InventoryStocktakeEntity {
             version.counted_on === next.counted_on,
         ),
       )
-    )
+    ) {
       return new ConflictError("inventory_stocktake_duplicate")
+    }
+
     const locations = context.locations.get(next.location_id)
-    if (!locations?.length) return new ConflictError("inventory_location_not_found")
-    if (inventoryLedgerRules.versionOn(locations, next.counted_on)?.status !== "active")
+
+    if (!locations?.length) {
+      return new ConflictError("inventory_location_not_found")
+    }
+
+    if (inventoryLedgerRules.versionOn(locations, next.counted_on)?.status !== "active") {
       return new ConflictError("inventory_location_not_active")
+    }
+
     for (const line of next.lines) {
       const items = context.items.get(line.item_id)
-      if (!items?.length) return new ConflictError("inventory_item_not_found")
-      if (!inventoryLedgerRules.versionOn(items, next.counted_on))
+
+      if (!items?.length) {
+        return new ConflictError("inventory_item_not_found")
+      }
+
+      if (!inventoryLedgerRules.versionOn(items, next.counted_on)) {
         return new ConflictError("inventory_item_not_effective")
-      if (items[0]?.unit !== line.unit) return new ConflictError("inventory_unit_mismatch")
+      }
+
+      if (items[0]?.unit !== line.unit) {
+        return new ConflictError("inventory_unit_mismatch")
+      }
     }
-    if (next.status === "counting")
+
+    if (next.status === "counting") {
       return new InventoryStocktakeEntity({
         id: next.id,
         expectedRevision: next.expected_revision,
@@ -105,27 +129,38 @@ export class InventoryStocktakeEntity {
         reason: next.reason,
         adjustment: null,
       })
+    }
 
-    if (next.counted_on > context.today) return new ConflictError("inventory_stocktake_in_future")
+    if (next.counted_on > context.today) {
+      return new ConflictError("inventory_stocktake_in_future")
+    }
+
     if (
       inventoryLedgerRules.countedBy(context.stocktakes, next.location_id, next.counted_on, next.id)
-    )
+    ) {
       return new ConflictError("inventory_stocktake_superseded")
-    if (previous?.adjustment_id === next.adjustment_id)
+    }
+
+    if (previous?.adjustment_id === next.adjustment_id) {
       return new ConflictError("inventory_stocktake_adjustment_reused")
+    }
+
     const book = inventoryLedgerRules.onHandOn(
       context.entries.filter((entry) => entry.location_id === next.location_id),
       next.counted_on,
     )
+
     const lines = next.lines.flatMap((line) => {
       const difference =
         line.counted_quantity -
         (book.get(inventoryLedgerRules.balanceKey(line.item_id, next.location_id)) ?? 0)
+
       return difference === 0
         ? []
         : [{ item_id: line.item_id, quantity: difference, unit: line.unit }]
     })
-    if (lines.length === 0)
+
+    if (lines.length === 0) {
       return new InventoryStocktakeEntity({
         id: next.id,
         expectedRevision: next.expected_revision,
@@ -137,6 +172,8 @@ export class InventoryStocktakeEntity {
         reason: next.reason,
         adjustment: null,
       })
+    }
+
     const command: InventoryMovementCommand = {
       id: next.adjustment_id ?? "",
       expected_revision: 0,
@@ -149,8 +186,13 @@ export class InventoryStocktakeEntity {
       evidence: [],
       lines,
     }
+
     const adjustment = InventoryMovementEntity.fromStocktake(command, context)
-    if (adjustment instanceof ApplicationError) return adjustment
+
+    if (adjustment instanceof ApplicationError) {
+      return adjustment
+    }
+
     return new InventoryStocktakeEntity({
       id: next.id,
       expectedRevision: next.expected_revision,

@@ -53,7 +53,9 @@ async function createFixture(
     })
     .post("/system/identity-sessions", ...POST)
   app.onError((error, context) => {
-    if (!(error instanceof SystemHTTPException)) throw error
+    if (!(error instanceof SystemHTTPException)) {
+      throw error
+    }
     return context.json({ error: error.detail, code: error.code, ...error.metadata }, error.status)
   })
   const client = hc<typeof app>("http://system.test", {
@@ -84,7 +86,9 @@ describe("POST /system/identity-sessions", () => {
 
     expect(response.status).toBe(201)
     const body = await response.json()
-    if (!("account_id" in body)) throw new Error("expected issued System Session")
+    if (!("account_id" in body)) {
+      throw new Error("expected issued System Session")
+    }
     expect(body.account_id).toBe(accountId)
     expect(body.access_token.length > 0).toBe(true)
     expect(body.refresh_token.length).toBe(64)

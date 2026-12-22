@@ -22,7 +22,9 @@ export const GET = companyFactory.createHandlers(
     "header",
     z.object({ "x-company-organization-id": z.string().regex(/^\S{1,255}$/) }),
     (validation) => {
-      if (!validation.success) throw new CompanyHeadersInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyHeadersInvalidError(validation.error)
+      }
     },
   ),
   zValidator(
@@ -39,27 +41,39 @@ export const GET = companyFactory.createHandlers(
       resource_type: z.enum(companyResourceTypes).optional(),
     }),
     (validation) => {
-      if (!validation.success) throw new CompanyQueryInvalidError(validation.error)
+      if (!validation.success) {
+        throw new CompanyQueryInvalidError(validation.error)
+      }
     },
   ),
   async (context) => {
     const actor = context.var.companyActor
-    if (actor === undefined) throw new CompanyAuthenticationRequiredError()
+    if (actor === undefined) {
+      throw new CompanyAuthenticationRequiredError()
+    }
     const organizationId = context.req.valid("header")["x-company-organization-id"]
-    if (!actor.canAccessOrganization(organizationId) || !actor.hasCapability("company:read"))
+    if (!actor.canAccessOrganization(organizationId) || !actor.hasCapability("company:read")) {
       throw new CompanyAccessDeniedError()
-    if (context.env.DB === undefined) throw new CompanyDatabaseUnavailableError()
+    }
+    if (context.env.DB === undefined) {
+      throw new CompanyDatabaseUnavailableError()
+    }
     const query = context.req.valid("query")
     const visibleTypes = companyResourceTypes.filter(
       (type) =>
         (query.resource_type === undefined || type === query.resource_type) &&
         canReadCompanyResource(actor, type),
     )
-    if (visibleTypes.length === 0) throw new CompanyAccessDeniedError()
+    if (visibleTypes.length === 0) {
+      throw new CompanyAccessDeniedError()
+    }
     const cursor = CompanyChangeCursorValue.restore(query.cursor, organizationId)
-    if (cursor instanceof Error) throw new CompanyQueryInvalidError(cursor)
-    if (cursor.type !== null && !visibleTypes.includes(cursor.type))
+    if (cursor instanceof Error) {
+      throw new CompanyQueryInvalidError(cursor)
+    }
+    if (cursor.type !== null && !visibleTypes.includes(cursor.type)) {
       throw new CompanyQueryInvalidError(new Error("Cursor resource type is not visible"))
+    }
     const companyChangeFeedRepository = new CompanyChangeFeedRepository({
       env: { ...context.env, DB: context.env.DB },
       var: context.var,
@@ -74,8 +88,12 @@ export const GET = companyFactory.createHandlers(
       throughRevision: query.through_revision ?? null,
       limit: query.limit,
     })
-    if (page instanceof CompanySnapshotRevisionError) throw new CompanyQueryInvalidError(page)
-    if (page instanceof Error) throw new CompanyReadUnavailableError(page)
+    if (page instanceof CompanySnapshotRevisionError) {
+      throw new CompanyQueryInvalidError(page)
+    }
+    if (page instanceof Error) {
+      throw new CompanyReadUnavailableError(page)
+    }
     const changes = await redactCompanyResourceReasons({
       database: context.env.DB,
       organizationId,

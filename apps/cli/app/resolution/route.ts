@@ -54,7 +54,9 @@ export default factory.createHandlers(
     const names = Object.keys(flags)
     const only = (...allowed: string[]) => names.every((name) => allowed.includes(name))
     const print = (value: unknown) => c.text(JSON.stringify(value, null, 2))
-    if (showHelp || operation === undefined) return c.text(help)
+    if (showHelp || operation === undefined) {
+      return c.text(help)
+    }
     const { meeting, written, ...query } = flags
     const root = "/governance"
     const write = async (target: string) =>
@@ -77,39 +79,53 @@ export default factory.createHandlers(
       reads &&
       only(...page, "body", "status") &&
       (query.status === undefined || meetingStatus.includes(query.status))
-    )
+    ) {
       return print(await api(`${root}/meetings`, { query }))
-    if (operation === "meeting" && reads && meeting && only("meeting"))
+    }
+    if (operation === "meeting" && reads && meeting && only("meeting")) {
       return print(await api(meetingPath()))
-    if (operation === "meeting-save" && writes && names.length === 0)
+    }
+    if (operation === "meeting-save" && writes && names.length === 0) {
       return write(`${root}/meetings`)
-    if (operation === "result" && writes && meeting && only("meeting"))
+    }
+    if (operation === "result" && writes && meeting && only("meeting")) {
       return write(meetingPath("resolutions"))
-    if (operation === "minutes" && writes && meeting && only("meeting"))
+    }
+    if (operation === "minutes" && writes && meeting && only("meeting")) {
       return write(meetingPath("minutes"))
-    if (operation === "sign" && writes && meeting && only("meeting"))
+    }
+    if (operation === "sign" && writes && meeting && only("meeting")) {
       return write(meetingPath("signatures"))
-    if (operation === "written" && reads && only(...page, "body"))
+    }
+    if (operation === "written" && reads && only(...page, "body")) {
       return print(await api(`${root}/written-resolutions`, { query }))
-    if (operation === "written-show" && reads && written && only("written"))
+    }
+    if (operation === "written-show" && reads && written && only("written")) {
       return print(await api(writtenPath()))
-    if (operation === "written-save" && writes && names.length === 0)
+    }
+    if (operation === "written-save" && writes && names.length === 0) {
       return write(`${root}/written-resolutions`)
-    if (operation === "consent" && writes && written && only("written"))
+    }
+    if (operation === "consent" && writes && written && only("written")) {
       return write(writtenPath("consents"))
-    if (operation === "articles" && reads && names.length === 0)
+    }
+    if (operation === "articles" && reads && names.length === 0) {
       return print(await api(`${root}/resolution-articles`))
-    if (operation === "articles-save" && writes && names.length === 0)
+    }
+    if (operation === "articles-save" && writes && names.length === 0) {
       return write(`${root}/resolution-articles`)
+    }
     if (
       operation === "inspections" &&
       reads &&
       only(...page, "id", "status", "history") &&
       (query.status === undefined || !meetingStatus.includes(query.status))
-    )
+    ) {
       return print(await api(`${root}/resolution-inspections`, { query }))
-    if (operation === "inspection" && writes && names.length === 0)
+    }
+    if (operation === "inspection" && writes && names.length === 0) {
       return write(`${root}/resolution-inspections`)
+    }
     throw new UsageError(help)
   },
 )

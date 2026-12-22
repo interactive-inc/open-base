@@ -85,7 +85,9 @@ async function fixture() {
     jwtSecret,
     sessionTtlMilliseconds: 604_800_000,
   })
-  if (applications instanceof Error) throw applications
+  if (applications instanceof Error) {
+    throw applications
+  }
   const attachment = await new StoreAttachment(createContext(db), {
     writer: new StoreEncryptedAttachmentAdapter(createContext(db)),
     storage: {
@@ -102,7 +104,9 @@ async function fixture() {
     content: new TextEncoder().encode("%PDF-1.7 evidence"),
     now: old,
   })
-  if (attachment instanceof Error) throw attachment
+  if (attachment instanceof Error) {
+    throw attachment
+  }
   const headers = async (id = "282b84eb-787d-4655-a88b-c072960fc970") => {
     const issuance = await applications.issue.execute({
       accountId: zAccountId.parse(id),
@@ -110,12 +114,15 @@ async function fixture() {
       now: new Date(),
       auditContext: { authorizationJson: null, metadataJson: null },
     })
-    if (issuance instanceof Error || issuance.kind === "rejected")
+    if (issuance instanceof Error || issuance.kind === "rejected") {
       throw new Error("test token issuance failed")
+    }
     const secret = new SystemPrincipalSecretService()
     const raw = `${crypto.randomUUID()}${crypto.randomUUID()}`.replaceAll("-", "")
     const hash = await secret.hashRawSecret(raw)
-    if (hash instanceof Error) throw hash
+    if (hash instanceof Error) {
+      throw hash
+    }
     await db
       .prepare(
         "INSERT INTO system_step_up_grants (id, account_id, token_hash, method, issued_at, expires_at) VALUES (?1, ?2, ?3, 'password', ?4, ?5)",
@@ -321,13 +328,14 @@ test("DBからの削除・鍵破棄・内容差し替え・保全履歴改変も
     "DELETE FROM system_attachment_preservations",
     "UPDATE system_attachment_preservations SET reason = 'changed'",
     "UPDATE system_attachment_preservations SET revision = 2, release_operation_id = 'unverified'",
-  ])
+  ]) {
     expect(
       await c.db
         .prepare(sql)
         .run()
         .catch((cause: unknown) => cause),
     ).toBeInstanceOf(Error)
+  }
   expect(c.bucket.size()).toBe(1)
   expect(await c.attachments.markLinked(c.attachment.id, at)).toBeUndefined()
 })
@@ -552,9 +560,13 @@ test("保全と監査を外側の保存と一緒に確定し、後続失敗で�
     revision: 1,
     release: null,
   })
-  if (entity instanceof Error) throw entity
+  if (entity instanceof Error) {
+    throw entity
+  }
   const audit = entity.audit(null)
-  if (audit instanceof Error) throw audit
+  if (audit instanceof Error) {
+    throw audit
+  }
   const repository = new AttachmentPreservationRepository(createContext(f.db)).withAuthorization({
     assertions: [],
   })
@@ -578,7 +590,9 @@ test("保全と監査を外側の保存と一緒に確定し、後続失敗で�
   ).toEqual({ count: 0 })
   await f.db.batch(repository.prepareWrite(entity, audit).slice())
   const saved = await repository.find(entity.id)
-  if (saved === null || saved instanceof Error) throw new Error("preservation missing after retry")
+  if (saved === null || saved instanceof Error) {
+    throw new Error("preservation missing after retry")
+  }
   expect(saved.id).toBe(entity.id)
   expect(
     await f.db

@@ -39,25 +39,37 @@ export class DeleteObjectiveMeasurement {
       id: props.id,
       expected_revision: props.expected_revision,
     })
+
     const measurement = await this.deps.measurementsRepository.latest(command.id)
+
     const objective =
       measurement &&
       (await this.deps.objectivesRepository.latest(measurement.snapshot.objective_id))
+
     if (
       !measurement ||
       !objective ||
       !objectiveVisibilityService.canViewObjective(objective.snapshot, props.viewer)
-    )
+    ) {
       return new NotFoundError("objective_measurement_unavailable")
-    if (measurement.revision !== command.expected_revision)
+    }
+
+    if (measurement.revision !== command.expected_revision) {
       return new ConflictError("objective_measurement_revision_conflict")
+    }
+
     const result = await this.deps.measurementsRepository.delete(command, props.viewer)
-    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable")
+
+    if (result instanceof ApplicationError && result.code === "catalog_record_unavailable") {
       return new NotFoundError("objective_measurement_unavailable", undefined, { cause: result })
-    if (result instanceof ApplicationError)
+    }
+
+    if (result instanceof ApplicationError) {
       return new ConflictError("objective_measurement_revision_conflict", undefined, {
         cause: result,
       })
+    }
+
     return result
   }
 }

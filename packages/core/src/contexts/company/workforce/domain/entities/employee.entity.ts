@@ -32,7 +32,11 @@ export class EmployeeEntity {
 
   static restore(props: EmployeeProps): EmployeeEntity | InvalidEmployeeError {
     const snapshot = EmployeeSnapshotValue.create(props)
-    if (snapshot instanceof Error) return snapshot
+
+    if (snapshot instanceof Error) {
+      return snapshot
+    }
+
     return new EmployeeEntity(snapshot)
   }
 

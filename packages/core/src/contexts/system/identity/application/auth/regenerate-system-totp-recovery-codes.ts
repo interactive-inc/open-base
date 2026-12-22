@@ -54,10 +54,17 @@ export class RegenerateSystemTotpRecoveryCodes {
     Readonly<{ recoveryCodes: ReadonlyArray<string> }> | SystemTotpChangeRejection | Error
   > {
     const now = this.c.var.now()
-    if (!Number.isSafeInteger(now.getTime())) return new Error("System clock is invalid")
+
+    if (!Number.isSafeInteger(now.getTime())) {
+      return new Error("System clock is invalid")
+    }
 
     const credential = await this.deps.systemTotpCredentialRepository.find(props.accountId)
-    if (credential instanceof Error) return credential
+
+    if (credential instanceof Error) {
+      return credential
+    }
+
     if (credential === null || !credential.isActive) {
       return Object.freeze({ kind: "rejected" as const, reason: "not_enabled" as const })
     }
@@ -66,8 +73,10 @@ export class RegenerateSystemTotpRecoveryCodes {
       accountId: props.accountId,
       now: now.getTime(),
     })
-    if (gate.limited)
+
+    if (gate.limited) {
       return Object.freeze({ kind: "rejected" as const, reason: "rate_limited" as const })
+    }
 
     const matched = await matchSystemTotpFactor({
       credential,
@@ -75,20 +84,33 @@ export class RegenerateSystemTotpRecoveryCodes {
       keyMaterial: props.keyMaterial,
       now,
     })
-    if (matched instanceof Error) return matched
-    if (matched === null)
+
+    if (matched instanceof Error) {
+      return matched
+    }
+
+    if (matched === null) {
       return Object.freeze({ kind: "rejected" as const, reason: "invalid_code" as const })
+    }
 
     const recoveryCodes = generateSystemTotpRecoveryCodes()
     const hashes: Array<string> = []
+
     for (const code of recoveryCodes) {
       const hash = await hashSystemTotpRecoveryCode(code)
-      if (hash instanceof Error) return hash
+
+      if (hash instanceof Error) {
+        return hash
+      }
+
       hashes.push(hash)
     }
 
     const replaced = matched.credential.replaceRecoveryCodes(hashes, now)
-    if (replaced instanceof Error) return replaced
+
+    if (replaced instanceof Error) {
+      return replaced
+    }
 
     const event = createAuditEvent(this.c.var.uuid(), {
       actorAccountId: props.accountId,
@@ -103,15 +125,23 @@ export class RegenerateSystemTotpRecoveryCodes {
       metadataJson: JSON.stringify({ method: matched.method }),
       occurredAt: now,
     })
-    if (event instanceof Error) return event
+
+    if (event instanceof Error) {
+      return event
+    }
 
     const written = await this.deps.systemTotpCredentialRepository.write(
       { kind: "update", previous: credential, credential: replaced },
       this.deps.systemAuditEventRepository.prepareAppend(event),
     )
-    if (written instanceof ConflictError)
+
+    if (written instanceof ConflictError) {
       return Object.freeze({ kind: "rejected" as const, reason: "invalid_code" as const })
-    if (written instanceof Error) return written
+    }
+
+    if (written instanceof Error) {
+      return written
+    }
 
     await this.deps.rateLimit.resetSecondFactor({ accountId: props.accountId })
 

@@ -178,7 +178,9 @@ describe("System workflow schema", () => {
         .map((foreignKey) => foreignKey.table)
 
       expect(columns).toEqual(table.columns.map((column) => column.name))
-      for (const foreignTable of foreignTables) expect(foreignTable).toMatch(/^system_/)
+      for (const foreignTable of foreignTables) {
+        expect(foreignTable).toMatch(/^system_/)
+      }
       expect(
         table.indexes
           .map((index) => index.config.name)

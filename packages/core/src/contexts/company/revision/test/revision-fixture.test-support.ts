@@ -12,6 +12,7 @@ export class RevisionFixture {
   constructor(context: CompanyRevisionStorage & { database: D1Database }) {
     const c = createContext(context.database)
     const resources = new ReadCompanyResources(c)
+
     this.findMany = resources.findMany.bind(resources)
     this.write = new OpenCompanyRevisions(c, context).append
   }

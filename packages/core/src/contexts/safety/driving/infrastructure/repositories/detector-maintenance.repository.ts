@@ -27,6 +27,7 @@ export class DetectorMaintenanceRepository {
   ) {
     const filter = query.detectorId
     const page = omitKeys(query, ["detectorId"])
+
     return this.c.var.revisions.read<DetectorMaintenanceChangeValue>(
       {
         ...storage,
@@ -42,6 +43,7 @@ export class DetectorMaintenanceRepository {
 
   async load(id: string, key: string) {
     const replay = (await this.c.var.revisions.load(records, { id, key, compare: "latest" })).replay
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       state: await this.readState(id),
@@ -60,7 +62,9 @@ export class DetectorMaintenanceRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = rows?.results[0]
+
     return row ? { maintenance: parse(row), revision: row.revision } : null
   }
 
@@ -87,6 +91,7 @@ export class DetectorMaintenanceRepository {
       status: record.status,
       reason: record.reason,
     }
+
     return this.c.var.revisions.save(storage, { command, key, references })
   }
 }

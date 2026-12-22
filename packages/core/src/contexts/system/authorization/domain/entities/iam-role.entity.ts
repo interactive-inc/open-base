@@ -58,13 +58,18 @@ export class IamRoleEntity {
   static create(input: unknown): IamRoleEntity | InvalidIamRoleError {
     const parsed = propsSchema.safeParse(input)
 
-    if (!parsed.success) return new InvalidIamRoleError("invalid_shape", parsed.error)
+    if (!parsed.success) {
+      return new InvalidIamRoleError("invalid_shape", parsed.error)
+    }
+
     if (parsed.data.updatedAt.getTime() < parsed.data.createdAt.getTime()) {
       return new InvalidIamRoleError("update_before_creation")
     }
+
     if (new Set(parsed.data.permissionKeys).size !== parsed.data.permissionKeys.length) {
       return new InvalidIamRoleError("duplicate_permissions")
     }
+
     if (!IamRoleEntity.arePermissionsSorted(parsed.data.permissionKeys)) {
       return new InvalidIamRoleError("permissions_not_sorted")
     }
@@ -101,11 +106,18 @@ export class IamRoleEntity {
   }
 
   revise(revision: Revision): IamRoleEntity | InvalidIamRoleError {
-    if (this.kind === "managed") return new InvalidIamRoleError("managed_role_mutation")
-    if (!Number.isFinite(revision.at.getTime())) return new InvalidIamRoleError("invalid_shape")
+    if (this.kind === "managed") {
+      return new InvalidIamRoleError("managed_role_mutation")
+    }
+
+    if (!Number.isFinite(revision.at.getTime())) {
+      return new InvalidIamRoleError("invalid_shape")
+    }
+
     if (revision.at.getTime() < this.#updatedAtEpochMilliseconds) {
       return new InvalidIamRoleError("update_before_last_update")
     }
+
     if (
       revision.name === this.name &&
       revision.description === this.description &&

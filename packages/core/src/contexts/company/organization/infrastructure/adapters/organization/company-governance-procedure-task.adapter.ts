@@ -43,14 +43,22 @@ export class CompanyGovernanceProcedureTaskAdapter {
       const qualifications = candidate.qualifications.filter(
         (qualification) => qualification.criterionIndex === command.criterionIndex,
       )
+
       return qualifications.length === 0 ? [] : [{ candidate, qualifications }]
     })
-    if (candidates.length === 0) return this.invalid()
+
+    if (candidates.length === 0) {
+      return this.invalid()
+    }
 
     const collective = this.resolveCollectiveDecision(
       candidates.flatMap((candidate) => candidate.qualifications),
     )
-    if (collective instanceof CompanyGovernanceAuthorityError) return collective
+
+    if (collective instanceof CompanyGovernanceAuthorityError) {
+      return collective
+    }
+
     if (
       collective !== null &&
       (collective.votingMemberCount < candidates.length ||
@@ -61,9 +69,14 @@ export class CompanyGovernanceProcedureTaskAdapter {
     }
 
     const taskCandidates: StartSystemProcedureTask["candidates"][number][] = []
+
     for (const value of candidates) {
       const accountId = zAccountId.safeParse(value.candidate.accountId)
-      if (!accountId.success) return this.invalid()
+
+      if (!accountId.success) {
+        return this.invalid()
+      }
+
       const evidence = CanonicalSystemJsonValue.create({
         schemaVersion: command.resolution.snapshot.schemaVersion,
         source: command.resolution.snapshot.source,
@@ -74,9 +87,17 @@ export class CompanyGovernanceProcedureTaskAdapter {
         accountId: value.candidate.accountId,
         qualifications: value.qualifications,
       })
-      if (evidence instanceof Error) return this.invalid()
+
+      if (evidence instanceof Error) {
+        return this.invalid()
+      }
+
       const digest = await ProposalDigestValue.create(evidence)
-      if (digest instanceof Error) return this.invalid()
+
+      if (digest instanceof Error) {
+        return this.invalid()
+      }
+
       taskCandidates.push({
         accountId: accountId.data,
         source: "primary",
@@ -91,11 +112,17 @@ export class CompanyGovernanceProcedureTaskAdapter {
     }
 
     const excludedAccountIds = []
+
     for (const exclusion of command.resolution.exclusions) {
       const accountId = zAccountId.safeParse(exclusion.accountId)
-      if (!accountId.success) return this.invalid()
+
+      if (!accountId.success) {
+        return this.invalid()
+      }
+
       excludedAccountIds.push(accountId.data)
     }
+
     const delegationAllowed = candidates.every((candidate) =>
       candidate.qualifications.every((qualification) => qualification.delegationAllowed),
     )
@@ -128,8 +155,13 @@ export class CompanyGovernanceProcedureTaskAdapter {
         >
       } => qualification.collectiveDecision !== null,
     )
-    if (collectiveQualifications.length === 0) return null
+
+    if (collectiveQualifications.length === 0) {
+      return null
+    }
+
     const assignmentIds = new Set(qualifications.map((qualification) => qualification.assignmentId))
+
     if (
       collectiveQualifications.length !== qualifications.length ||
       assignmentIds.size !== 1 ||
@@ -141,6 +173,7 @@ export class CompanyGovernanceProcedureTaskAdapter {
     ) {
       return this.invalid()
     }
+
     return collectiveQualifications[0]?.collectiveDecision ?? this.invalid()
   }
 

@@ -117,7 +117,9 @@ describe("System integration schema", () => {
         .get(table.name)
 
       expect(declared).toBeDefined()
-      if (declared === undefined) continue
+      if (declared === undefined) {
+        continue
+      }
       expect(ddl?.sql).toContain(`CHECK (${dialect.sqlToQuery(declared.value).sql})`)
     }
   })

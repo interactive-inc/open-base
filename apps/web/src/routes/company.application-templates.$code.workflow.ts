@@ -23,14 +23,24 @@ import { validateApplicationWorkflowReferences } from "@/api/http/procedure-work
 // @authorization permission - 権限キーで判定する
 export const GET = factory.createHandlers(verifyBearer, async (c) => {
   const session = c.var.session
-  if (session === null) throw new UnauthorizedError()
-  if (!session.hasPermission("application_template:manage")) throw new ForbiddenError()
+  if (session === null) {
+    throw new UnauthorizedError()
+  }
+  if (!session.hasPermission("application_template:manage")) {
+    throw new ForbiddenError()
+  }
   const code = validateCodeParam(c.req.param("code"), "template")
   const definition = await loadSystemProcedure(c, code)
-  if (definition instanceof Error) throw new InternalError("failed to load template")
-  if (definition === null) throw new NotFoundError("template not found")
+  if (definition instanceof Error) {
+    throw new InternalError("failed to load template")
+  }
+  if (definition === null) {
+    throw new NotFoundError("template not found")
+  }
   const policy = parseSystemProcedurePolicy(definition)
-  if (policy instanceof Error) throw new InternalError("invalid template policy")
+  if (policy instanceof Error) {
+    throw new InternalError("invalid template policy")
+  }
 
   return c.json(
     policy.workflow === null
@@ -54,18 +64,27 @@ export const PUT = factory.createHandlers(
   zValidator("json", workflowUpdateRequest),
   async (c) => {
     const session = c.var.session
-    if (session === null) throw new UnauthorizedError()
-    if (!session.hasPermission("application_template:manage")) throw new ForbiddenError()
+    if (session === null) {
+      throw new UnauthorizedError()
+    }
+    if (!session.hasPermission("application_template:manage")) {
+      throw new ForbiddenError()
+    }
     const code = validateCodeParam(c.req.param("code"), "template")
     const definition = await loadSystemProcedure(c, code)
-    if (definition instanceof Error) throw new InternalError("failed to load template")
-    if (definition === null) throw new NotFoundError("template not found")
+    if (definition instanceof Error) {
+      throw new InternalError("failed to load template")
+    }
+    if (definition === null) {
+      throw new NotFoundError("template not found")
+    }
     if (
       ["ringi.request.authorize", "expense.request.authorize", "leave.request.authorize"].includes(
         definition.completionOperationKey ?? "",
       )
-    )
+    ) {
       throw new ForbiddenError("対象業務の規程設定を使用してください")
+    }
     const currentPolicy = parseSystemProcedurePolicy(definition)
     const schema = parseSystemProcedureInputSchema(definition)
     if (currentPolicy instanceof Error || schema instanceof Error) {
@@ -95,7 +114,9 @@ export const PUT = factory.createHandlers(
       workflow,
       workflowRevision: body.expected_revision + 1,
     })
-    if (policy instanceof Error) throw new InternalError("failed to create procedure policy")
+    if (policy instanceof Error) {
+      throw new InternalError("failed to create procedure policy")
+    }
     const saved = await publishSystemProcedure(c, {
       code,
       expectedRevision: definition.revision,
@@ -115,7 +136,9 @@ export const PUT = factory.createHandlers(
         ),
       )
     }
-    if (saved instanceof Error) throw new InternalError("failed to save workflow")
+    if (saved instanceof Error) {
+      throw new InternalError("failed to save workflow")
+    }
 
     return c.json(
       {

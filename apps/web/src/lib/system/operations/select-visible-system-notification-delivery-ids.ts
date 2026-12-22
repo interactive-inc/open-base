@@ -13,11 +13,15 @@ export async function selectVisibleSystemNotificationDeliveryIds(
     deliveryId?: string
   }>,
 ): Promise<ReadonlyArray<string> | null | Error> {
-  if (input.visibility === undefined) return null
+  if (input.visibility === undefined) {
+    return null
+  }
   const records = await new SystemNotificationReferenceAdapter(
     createContext(input.database),
   ).findMany(input)
-  if (records instanceof Error) return records
+  if (records instanceof Error) {
+    return records
+  }
   return input.visibility.selectVisibleDeliveryIds({
     recipientAccountId: input.recipientAccountId,
     records,

@@ -19,7 +19,9 @@ export const POST = factory.createHandlers(
   async (c) => {
     const registration = c.req.valid("json")
     const key = z.uuid().lowercase().safeParse(c.req.header("idempotency-key"))
-    if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    if (!key.success) {
+      throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
+    }
     const actor = await c.var.requireEmployedActor("organization:write", "organization:read")
     c.var.businessDateOf(actor.now.toISOString())
     const context = withRevisionAccess(c, actor)
@@ -31,12 +33,15 @@ export const POST = factory.createHandlers(
       newId: () => crypto.randomUUID(),
     })
     const result = await registerOrganization.execute({ ...registration, key: key.data })
-    if (result instanceof OrganizationAmbiguousError)
+    if (result instanceof OrganizationAmbiguousError) {
       return c.json(
         { error: result.message, code: result.code, organization_ids: result.organizationIds },
         409,
       )
-    if (result instanceof ApplicationError) throw toHttpException(result)
+    }
+    if (result instanceof ApplicationError) {
+      throw toHttpException(result)
+    }
     return c.json(result)
   },
 )

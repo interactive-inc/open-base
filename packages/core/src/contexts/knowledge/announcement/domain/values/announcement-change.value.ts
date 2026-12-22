@@ -35,6 +35,7 @@ export class AnnouncementChangeValue {
 
   constructor(props: Props) {
     const value = AnnouncementChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.title = value.title
@@ -43,7 +44,11 @@ export class AnnouncementChangeValue {
     this.ends_on = value.ends_on
     this.requires_acknowledgment = value.requires_acknowledgment
     this.change = value.change
-    if (value.reason !== undefined) this.reason = value.reason
+
+    if (value.reason !== undefined) {
+      this.reason = value.reason
+    }
+
     Object.freeze(this)
   }
 

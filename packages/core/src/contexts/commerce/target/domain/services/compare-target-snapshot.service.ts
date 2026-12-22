@@ -23,6 +23,7 @@ export class CompareTargetSnapshotService {
     current: Pick<TargetOutlook, "actual">,
   ): TargetSnapshotComparison {
     const outlook = snapshot.outlook
+
     return {
       snapshot_id: snapshot.id,
       as_of: outlook.as_of,

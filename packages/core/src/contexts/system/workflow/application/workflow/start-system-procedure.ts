@@ -66,6 +66,7 @@ export class StartSystemProcedure {
   > {
     const proposalId = this.deps.createProposalId?.() ?? createProposalId(this.c.var.uuid())
     const workflowCaseId = this.deps.createSystemCaseId?.() ?? createSystemCaseId(this.c.var.uuid())
+
     const proposal = await ProposalEntity.create({
       id: proposalId,
       seriesId: props.seriesId,
@@ -78,7 +79,9 @@ export class StartSystemProcedure {
       createdAt: props.createdAt,
     })
 
-    if (proposal instanceof InvalidSystemProposalError) return proposal
+    if (proposal instanceof InvalidSystemProposalError) {
+      return proposal
+    }
 
     const workflowCase = SystemCaseEntity.create({
       id: workflowCaseId,
@@ -95,7 +98,9 @@ export class StartSystemProcedure {
       updatedAt: props.createdAt,
     })
 
-    if (workflowCase instanceof InvalidSystemWorkflowError) return workflowCase
+    if (workflowCase instanceof InvalidSystemWorkflowError) {
+      return workflowCase
+    }
 
     const firstTask = decisionTaskService.create({
       task: props.firstTask,
@@ -103,10 +108,15 @@ export class StartSystemProcedure {
       createdByAccountId: workflowCase.createdByAccountId,
       proposalDigest: proposal.digest,
     })
-    if (firstTask instanceof InvalidSystemWorkflowError) return firstTask
+
+    if (firstTask instanceof InvalidSystemWorkflowError) {
+      return firstTask
+    }
+
     if (firstTask.task.openedAt.getTime() < props.createdAt.getTime()) {
       return new InvalidSystemWorkflowError("invalid_chronology")
     }
+
     const persisted = await this.deps.writer.start({
       proposal,
       workflowCase,

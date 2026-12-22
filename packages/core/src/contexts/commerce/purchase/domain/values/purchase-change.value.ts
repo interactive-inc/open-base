@@ -135,6 +135,7 @@ export class PurchaseChangeValue {
 
   constructor(props: Props) {
     const value = PurchaseChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.name = value.name
@@ -191,9 +192,19 @@ export class PurchaseChangeValue {
   private static deliveryStatus(purchase: PurchaseFields) {
     const receipts = purchase.receipts
     const inspections = purchase.inspections
-    if (receipts.length === 0) return inspections.length === 0 ? "ordered" : null
-    if (receipts.length === inspections.length + 1) return "received"
-    if (receipts.length !== inspections.length) return null
+
+    if (receipts.length === 0) {
+      return inspections.length === 0 ? "ordered" : null
+    }
+
+    if (receipts.length === inspections.length + 1) {
+      return "received"
+    }
+
+    if (receipts.length !== inspections.length) {
+      return null
+    }
+
     return inspections.at(-1)?.result === "accepted" ? "accepted" : "redo"
   }
 
@@ -201,9 +212,11 @@ export class PurchaseChangeValue {
     const receipts = purchase.receipts
     const inspections = purchase.inspections
     const notice = purchase.notice
+
     return receipts.every((item, index) => {
       const checked = inspections[index]
       const next = receipts[index + 1]
+
       return (
         (notice === null || item.received_on >= notice.ordered_on) &&
         (checked === undefined || checked.inspected_on >= item.received_on) &&
@@ -237,11 +250,13 @@ export class PurchaseChangeValue {
     const payment = purchase.payment
     const allowed: readonly string[] = PurchaseChangeValue.STATUS_BY_CHANGE[purchase.change.type]
     const total = purchase.lines.reduce((sum, item) => sum + item.amount_minor, 0)
+
     const empty =
       receipts.length === 0 &&
       purchase.nonconformities.length === 0 &&
       purchase.negotiations.length === 0 &&
       payment === null
+
     const progress =
       status === "requested"
         ? notice === null && empty
@@ -250,6 +265,7 @@ export class PurchaseChangeValue {
           : notice !== null &&
             PurchaseChangeValue.deliveryStatus(purchase) === status &&
             PurchaseChangeValue.deliveryInOrder(purchase)
+
     return (
       allowed.includes(status) &&
       Number.isSafeInteger(total) &&

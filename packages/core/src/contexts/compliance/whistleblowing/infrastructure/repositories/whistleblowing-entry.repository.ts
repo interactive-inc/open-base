@@ -34,8 +34,13 @@ export class WhistleblowingEntryRepository {
       JSON.parse(row.snapshot_json),
       bindingOf(row.record_id),
     )
-    if (opened instanceof Error) return opened
+
+    if (opened instanceof Error) {
+      return opened
+    }
+
     const parsed = WhistleblowingEntryValue.schema.safeParse(opened)
+
     return parsed.success ? parsed.data : new Error("whistleblowing_entry_invalid")
   }
 
@@ -48,10 +53,13 @@ export class WhistleblowingEntryRepository {
       record_id: id,
       snapshot_json: row.snapshot_json,
     })
-    if (opened instanceof Error)
+
+    if (opened instanceof Error) {
       return new UnavailableError("whistleblowing_content_unavailable", undefined, {
         cause: opened,
       })
+    }
+
     return opened
   }
 
@@ -64,14 +72,24 @@ export class WhistleblowingEntryRepository {
         key,
         compare: "first",
       })
+
     const replay = loaded.replay
     const current = loaded.current
+
     const replayed = replay
       ? await this.open(replay, JSON.parse(replay.snapshot_json).id, access)
       : null
-    if (replayed instanceof Error) return replayed
+
+    if (replayed instanceof Error) {
+      return replayed
+    }
+
     const existing = current ? await this.open(current, id, access) : null
-    if (existing instanceof Error) return existing
+
+    if (existing instanceof Error) {
+      return existing
+    }
+
     return {
       replay: replay && replayed ? { snapshot: replayed, revision: replay.revision } : null,
       existing,
@@ -101,11 +119,16 @@ export class WhistleblowingEntryRepository {
       ),
       ...access.guards,
     ])
+
     const target = batch2[0]
     const corrections = batch2[1]
     const row = target?.results[0]
     const corrected = row ? await this.open(row, id, access) : undefined
-    if (corrected instanceof Error) return corrected
+
+    if (corrected instanceof Error) {
+      return corrected
+    }
+
     return { corrected, alreadyCorrected: (corrections?.results.length ?? 0) > 0 }
   }
 
@@ -122,11 +145,15 @@ export class WhistleblowingEntryRepository {
     const id = entry.id
     const reportId = entry.reportId
     const stored = await sealRecord(access.contents, this.toRecord(entry), PLAIN, bindingOf(id))
-    if (stored instanceof Error)
+
+    if (stored instanceof Error) {
       return new UnavailableError("whistleblowing_content_unavailable", undefined, {
         cause: stored,
       })
+    }
+
     const expected = JSON.stringify(this.toRecord(entry))
+
     return this.c.var.revisions
       .forActor(
         toWhistleblowingRevisionAccess(access, [
@@ -141,6 +168,7 @@ export class WhistleblowingEntryRepository {
           references,
           same: async (prior) => {
             const opened = await WhistleblowingEntryRepository.openEntry(access.contents, prior)
+
             return !(opened instanceof Error) && JSON.stringify(opened) === expected
           },
         },

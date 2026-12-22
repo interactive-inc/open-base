@@ -65,8 +65,10 @@ export class SystemD1ProcedureDelegationAdapter {
     ) {
       return new Error("invalid System delegation")
     }
+
     const id = this.c.var.uuid()
     const database = this.c.env.DB
+
     try {
       const overlap = await toD1Statement(
         database,
@@ -85,7 +87,11 @@ export class SystemD1ProcedureDelegationAdapter {
            )
          LIMIT 1`,
       ).first<number>("found")
-      if (overlap === 1) return "overlap"
+
+      if (overlap === 1) {
+        return "overlap"
+      }
+
       const statements: D1PreparedStatement[] = [
         toD1Statement(
           database,
@@ -115,6 +121,7 @@ export class SystemD1ProcedureDelegationAdapter {
         ),
         abortWhenPreviousStatementChangedNoRows(database),
       ]
+
       if (input.procedureKey !== null) {
         statements.push(
           toD1Statement(
@@ -125,6 +132,7 @@ export class SystemD1ProcedureDelegationAdapter {
           ),
         )
       }
+
       statements.push(
         toD1Statement(
           database,
@@ -144,11 +152,16 @@ export class SystemD1ProcedureDelegationAdapter {
            WHERE delegation.id = ${id}`,
         ),
       )
+
       const results = await database.batch<DelegationRow>(statements)
       const row = results.at(-1)?.results.at(0)
+
       return row === undefined ? new Error("System delegation is missing") : this.restore(row)
     } catch (cause) {
-      if (isAbortedByGuard(cause)) return "overlap"
+      if (isAbortedByGuard(cause)) {
+        return "overlap"
+      }
+
       return cause instanceof Error
         ? cause
         : new Error("failed to create System delegation", { cause })
@@ -170,12 +183,19 @@ export class SystemD1ProcedureDelegationAdapter {
          WHERE delegation.delegator_account_id = ${accountId} OR delegation.delegate_account_id = ${accountId}
          ORDER BY delegation.starts_at, number.number`,
       ).all<DelegationRow>()
+
       const result: SystemProcedureDelegationView[] = []
+
       for (const row of rows.results) {
         const restored = this.restore(row)
-        if (restored instanceof Error) return restored
+
+        if (restored instanceof Error) {
+          return restored
+        }
+
         result.push(restored)
       }
+
       return result
     } catch (cause) {
       return cause instanceof Error
@@ -211,8 +231,10 @@ export class SystemD1ProcedureDelegationAdapter {
   private restore(row: DelegationRow): SystemProcedureDelegationView | Error {
     const delegatorAccountId = zAccountId.safeParse(row.delegator_account_id)
     const delegateAccountId = zAccountId.safeParse(row.delegate_account_id)
+
     const procedureKey =
       row.procedure_key === null ? null : procedureKeySchema.safeParse(row.procedure_key)
+
     if (
       !delegatorAccountId.success ||
       !delegateAccountId.success ||

@@ -43,14 +43,21 @@ export class DecisionTaskService {
     }>,
   ): SystemDecisionTaskBundle | InvalidSystemWorkflowError {
     const candidates: DecisionTaskCandidateEntity[] = []
+
     for (const candidateInput of input.task.candidates) {
       const candidate = DecisionTaskCandidateEntity.create(candidateInput)
-      if (candidate instanceof InvalidSystemWorkflowError) return candidate
+
+      if (candidate instanceof InvalidSystemWorkflowError) {
+        return candidate
+      }
+
       candidates.push(candidate)
     }
+
     const excludedAccountIds = [
       ...new Set([input.createdByAccountId, ...input.task.excludedAccountIds]),
     ]
+
     const task = DecisionTaskEntity.create({
       caseId: input.caseId,
       key: input.task.key,
@@ -66,7 +73,10 @@ export class DecisionTaskService {
       openedAt: input.task.openedAt,
       dueAt: input.task.dueAt,
     })
-    if (task instanceof InvalidSystemWorkflowError) return task
+
+    if (task instanceof InvalidSystemWorkflowError) {
+      return task
+    }
 
     return {
       task,

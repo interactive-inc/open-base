@@ -75,14 +75,17 @@ export default factory.createHandlers(
     const operation = c.req.param("operation")
     const names = Object.keys(query)
     const print = (value: unknown) => c.text(JSON.stringify(value, null, 2))
-    if (showHelp || resource === undefined) return c.text(help)
+    if (showHelp || resource === undefined) {
+      return c.text(help)
+    }
     const path = resources[resource]
     const listed = names.every((name) => filters[resource]?.includes(name))
-    if (path && operation === "list" && !data && !key && !stepUp && listed)
+    if (path && operation === "list" && !data && !key && !stepUp && listed) {
       return print(await api(path, { query }))
+    }
     // 勘定科目は再認証を求めないので、トークンを受け取らない。
     const accepts = stepUp === undefined || resource !== "account"
-    if (path && operation === "save" && data && key && names.length === 0 && accepts)
+    if (path && operation === "save" && data && key && names.length === 0 && accepts) {
       return print(
         await api(path, {
           method: "POST",
@@ -91,10 +94,12 @@ export default factory.createHandlers(
           stepUpToken: stepUp,
         }),
       )
+    }
     const book = books[resource]
     const shown = names.every((name) => book?.flags.includes(name))
-    if (book && operation === undefined && !data && !key && !stepUp && shown)
+    if (book && operation === undefined && !data && !key && !stepUp && shown) {
       return print(await api(book.path, { query }))
+    }
     throw new UsageError(help)
   },
 )

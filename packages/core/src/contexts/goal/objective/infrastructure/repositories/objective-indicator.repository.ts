@@ -24,7 +24,11 @@ export class ObjectiveIndicatorRepository {
   list(query: CatalogQuery & { objective_id?: string }, viewer: ObjectiveViewer) {
     const objective = sql`json_extract(current.snapshot_json, '$.objective_id')`
     const conditions: SQL[] = [visibleObjectiveSql(objective, viewer)]
-    if (query.objective_id !== undefined) conditions.push(sql`${objective} = ${query.objective_id}`)
+
+    if (query.objective_id !== undefined) {
+      conditions.push(sql`${objective} = ${query.objective_id}`)
+    }
+
     return this.c.var.revisions.read<ObjectiveIndicatorSnapshot>(
       {
         ...storage,
@@ -42,8 +46,10 @@ export class ObjectiveIndicatorRepository {
       key,
       compare: "latest",
     })
+
     const replay = loaded.replay
     const current = loaded.current
+
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -63,10 +69,12 @@ export class ObjectiveIndicatorRepository {
       ),
       ...this.c.var.revisions.access.guards,
     ])
+
     const found = batch2[0]
     const latest = batch2[1]
     const row = found?.results[0] as { snapshot_json: string } | undefined
     const top = latest?.results[0]?.revision
+
     return {
       indicator: row ? parse(row) : null,
       latestRevision: typeof top === "number" ? top : null,
@@ -92,6 +100,7 @@ export class ObjectiveIndicatorRepository {
       status: indicator.status,
       reason: indicator.reason,
     }
+
     return this.c.var.revisions.save(storage, {
       command,
       key,
@@ -111,7 +120,9 @@ export class ObjectiveIndicatorRepository {
         ...this.c.var.revisions.access.guards,
       ])
     )[0]
+
     const row = result?.results[0]
+
     return row ? { revision: row.revision, snapshot: parse(row) } : null
   }
 

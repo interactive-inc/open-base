@@ -98,7 +98,9 @@ function draftSnapshot(command: Readonly<EntryChangeValue> = draftOf()) {
     closed: false,
     original: null,
   })
-  if (entity instanceof ApplicationError) throw entity
+  if (entity instanceof ApplicationError) {
+    throw entity
+  }
   return entity.toSnapshot()
 }
 

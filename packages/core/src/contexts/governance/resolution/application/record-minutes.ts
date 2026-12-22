@@ -46,21 +46,26 @@ export class RecordMinutes {
     const loaded = await this.deps.minutesRepository.load(props.meeting_id, props.key)
     const replay = loaded.replay
     const latest = loaded.latest
-    if (replay)
+
+    if (replay) {
       return sameJson(
         MinutesEntity.commandOf(replay.snapshot),
         omitKeys(props, ["key", "decidedByHuman"]),
       )
         ? { id: props.meeting_id, revision: replay.revision }
         : new ConflictError("idempotency_key_reused")
+    }
+
     const results = await Promise.all([
       this.deps.meetingsRepository.readLatest(props.meeting_id),
       this.deps.resolutionsRepository.readLatestFor(props.meeting_id),
       props.status === "confirmed" ? this.deps.signaturesRepository.readFor(props.meeting_id) : [],
     ])
+
     const meeting = results[0]
     const resolutions = results[1]
     const signatures = results[2]
+
     const minutes = MinutesEntity.change(latest, omitKeys(props, ["key", "decidedByHuman"]), {
       meeting,
       resolutions: resolutions.map((resolution) => ({
@@ -70,7 +75,11 @@ export class RecordMinutes {
       signatures,
       decidedByHuman: props.decidedByHuman,
     })
-    if (minutes instanceof ApplicationError) return minutes
+
+    if (minutes instanceof ApplicationError) {
+      return minutes
+    }
+
     return this.deps.minutesRepository.save(minutes, props.key)
   }
 }

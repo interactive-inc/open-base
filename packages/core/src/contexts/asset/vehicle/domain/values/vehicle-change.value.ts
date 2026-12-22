@@ -37,6 +37,7 @@ export class VehicleChangeValue {
 
   constructor(props: Props) {
     const change = vehicleChange.parse(props)
+
     this.id = change.id
     this.expected_revision = change.expected_revision
     this.registration_number = change.registration_number

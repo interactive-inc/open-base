@@ -38,12 +38,21 @@ export class CompareCompanyResourcePersistenceService {
   /** 同一commandの参照元をactive作成時は先、取消時は後に保存する。 */
   compare(left: ResourceRevisionValue, right: ResourceRevisionValue): number {
     const rankDifference = this.persistenceRank(left) - this.persistenceRank(right)
-    if (rankDifference !== 0) return rankDifference
+
+    if (rankDifference !== 0) {
+      return rankDifference
+    }
 
     const leftKey = `${left.type}\u0000${left.id}`
     const rightKey = `${right.type}\u0000${right.id}`
-    if (leftKey < rightKey) return -1
-    if (leftKey > rightKey) return 1
+
+    if (leftKey < rightKey) {
+      return -1
+    }
+
+    if (leftKey > rightKey) {
+      return 1
+    }
 
     return 0
   }

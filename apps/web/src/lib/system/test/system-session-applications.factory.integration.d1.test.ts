@@ -33,7 +33,9 @@ function requireApplications(fixture: SystemSessionTestContext): SystemSessionAp
     sessionTtlMilliseconds,
   })
 
-  if (applications instanceof Error) throw applications
+  if (applications instanceof Error) {
+    throw applications
+  }
 
   return applications
 }

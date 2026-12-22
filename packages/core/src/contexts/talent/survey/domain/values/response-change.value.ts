@@ -21,13 +21,18 @@ export class ResponseChangeValue {
 
   constructor(props: Props) {
     const value = ResponseChangeValue.schema.parse(props)
+
     this.id = value.id
     this.expected_revision = value.expected_revision
     this.survey_id = value.survey_id
     this.survey_revision = value.survey_revision
     this.action = value.action
     this.answers = value.answers
-    if (value.reason !== undefined) this.reason = value.reason
+
+    if (value.reason !== undefined) {
+      this.reason = value.reason
+    }
+
     Object.freeze(this)
   }
 

@@ -62,11 +62,18 @@ export class GradeAwardSourceSnapshotValue {
 
   static async create(sourceJson: string): Promise<GradeAwardSourceSnapshotValue | Error> {
     try {
-      if (new TextEncoder().encode(sourceJson).length > 2_000_000)
+      if (new TextEncoder().encode(sourceJson).length > 2_000_000) {
         return new Error("grade award snapshot is too large")
+      }
+
       const parsed = schema.safeParse(JSON.parse(sourceJson))
-      if (!parsed.success) return parsed.error
+
+      if (!parsed.success) {
+        return parsed.error
+      }
+
       const ids = new Set<string>()
+
       for (const award of parsed.data.awards) {
         if (
           award.employeeId !== parsed.data.employeeId ||
@@ -76,12 +83,22 @@ export class GradeAwardSourceSnapshotValue {
         ) {
           return new Error("grade award source correspondence is invalid")
         }
+
         ids.add(String(award.id))
       }
+
       const canonical = CanonicalSystemJsonValue.create(parsed.data)
-      if (canonical instanceof Error) return canonical
+
+      if (canonical instanceof Error) {
+        return canonical
+      }
+
       const digest = await ProposalDigestValue.create(canonical)
-      if (digest instanceof Error) return digest
+
+      if (digest instanceof Error) {
+        return digest
+      }
+
       return new GradeAwardSourceSnapshotValue(
         Object.freeze({ value: parsed.data, digest: digest.toString(), sourceJson }),
       )

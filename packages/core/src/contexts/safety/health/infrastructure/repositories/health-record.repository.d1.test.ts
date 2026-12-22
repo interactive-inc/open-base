@@ -100,7 +100,9 @@ async function setup(keys = keysOf(1)) {
       Object.keys(snapshot).filter((name) => !SEALED.includes(name)),
       { table: "health_record_revisions", id: input.id, revision },
     )
-    if (stored instanceof Error) throw stored
+    if (stored instanceof Error) {
+      throw stored
+    }
     return insertRaw(input.id, revision, JSON.stringify(stored))
   }
   /** domainも暗号化も通さず、保存する値をそのまま書く。 */
@@ -133,7 +135,9 @@ test("記録と読み取りを閲覧の記録に識別子と版だけで残し�
   ])
   expect(listed[0]).not.toHaveProperty("result")
   const read = await repository.read(checkupOf().id, all)
-  if (read instanceof Error) throw read
+  if (read instanceof Error) {
+    throw read
+  }
   expect(read?.versions).toHaveLength(1)
   const events = await rows(
     "SELECT action, scope, subject_employee_id, records_json FROM health_access_events ORDER BY action",
@@ -322,8 +326,9 @@ test("保存した版は理由、所見、意見、措置を平文で持たず�
       "abnormal_finding",
       "opinion",
       "measure",
-    ])
+    ]) {
       expect(text).not.toContain(secret)
+    }
     expect(JSON.parse(text).sealed).toMatchObject({ v: 1, kid: 1 })
   }
 })

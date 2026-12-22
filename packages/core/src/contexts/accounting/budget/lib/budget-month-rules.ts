@@ -23,7 +23,9 @@ function count(startsMonth: string, endsMonth: string) {
 /** 年度の各月を古い順に返す。1か月から12か月に収まらなければ空。 */
 function list(year: Readonly<{ starts_month: string; ends_month: string }>) {
   const months = count(year.starts_month, year.ends_month)
-  if (months < 1 || months > MAX_BUDGET_MONTHS) return []
+  if (months < 1 || months > MAX_BUDGET_MONTHS) {
+    return []
+  }
   const start = partsOf(year.starts_month)
   return Array.from({ length: months }, (_, index) => {
     const offset = start.month - 1 + index

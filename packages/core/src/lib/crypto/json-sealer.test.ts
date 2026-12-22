@@ -19,7 +19,9 @@ test("暗号化した値は同じ結び付け先で元に戻り、封筒は平�
   const sealer = JsonSealer.fromEnv(keysOf({ "1": randomKey() }), "EXAMPLE_KEYS")
   const first = await sealer.seal(value, binding)
   const second = await sealer.seal(value, binding)
-  if (first instanceof Error || second instanceof Error) throw new Error("seal failed")
+  if (first instanceof Error || second instanceof Error) {
+    throw new Error("seal failed")
+  }
   expect(first).toMatchObject({ v: 1, kid: 1 })
   expect(JSON.stringify(first)).not.toContain("invented")
   expect(first.iv).not.toBe(second.iv)
@@ -55,8 +57,9 @@ test("表、行の識別子、版のどれかが違えば開けない", async ()
     { ...binding, table: "other_records" },
     { ...binding, id: "record-2" },
     { ...binding, revision: 2 },
-  ])
+  ]) {
     expect(codeOf(await sealer.open(sealed, other))).toBe("sealed_json_open_failed")
+  }
 })
 
 test("別の鍵では開けず、知らない鍵の識別子は鍵が無いとして断る", async () => {
@@ -106,7 +109,9 @@ test("記録は平文の項目と封筒に分かれ、開くと元の値に戻�
   const sealer = JsonSealer.fromEnv(keysOf({ "1": randomKey() }), "EXAMPLE_KEYS")
   const record = { id: "record-1", status: "open", reason: "Invented reason." }
   const stored = await sealRecord(sealer, record, ["id", "status"], binding)
-  if (stored instanceof Error) throw stored
+  if (stored instanceof Error) {
+    throw stored
+  }
   expect(Object.keys(stored)).toEqual(["id", "status", "sealed"])
   expect(JSON.stringify(stored)).not.toContain("Invented")
   expect(await openRecord(sealer, stored, binding)).toEqual(record)
@@ -114,7 +119,9 @@ test("記録は平文の項目と封筒に分かれ、開くと元の値に戻�
     "sealed_json_envelope_invalid",
   )
   const overlapping = await sealRecord(sealer, record, ["id"], binding)
-  if (overlapping instanceof Error) throw overlapping
+  if (overlapping instanceof Error) {
+    throw overlapping
+  }
   expect(codeOf(await openRecord(sealer, { ...overlapping, status: "open" }, binding))).toBe(
     "sealed_json_envelope_invalid",
   )
@@ -129,7 +136,9 @@ test("暗号化し直すと今の鍵の識別子の封筒になり、古い鍵�
   const sealed = (await before.seal(value, binding)) as SealedEnvelope
   const rotated = JsonSealer.fromEnv(keysOf({ "1": old, "2": randomKey() }), "EXAMPLE_KEYS")
   const next = await resealEnvelope(rotated, sealed, binding)
-  if (next instanceof Error) throw next
+  if (next instanceof Error) {
+    throw next
+  }
   expect(next.kid).toBe(2)
   expect(next.iv).not.toBe(sealed.iv)
   expect(await rotated.open(next, binding)).toEqual(value)

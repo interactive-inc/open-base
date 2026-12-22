@@ -83,14 +83,18 @@ export class NotificationMessageEntity {
     this.kind = props.kind
     this.title = props.title
     this.body = props.body
+
     this.source =
       props.source === null ? null : Object.freeze({ type: props.source.type, id: props.source.id })
+
     this.action =
       props.action == null ? null : Object.freeze({ type: props.action.type, id: props.action.id })
+
     this.resourceScope =
       props.resourceScope == null
         ? null
         : Object.freeze({ type: props.resourceScope.type, id: props.resourceScope.id })
+
     this.priority = props.priority
     this.publicationKey = props.publicationKey ?? null
     this.#createdAtEpochMilliseconds = props.createdAt.getTime()

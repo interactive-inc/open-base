@@ -35,20 +35,28 @@ export class ReadMeeting {
       offset: 0,
       limit: 100,
     })
+
     const meeting = revisions[0]
-    if (!meeting) return null
+
+    if (!meeting) {
+      return null
+    }
+
     const results = await Promise.all([
       this.resolutionsRepository.history(props.id),
       this.minutesRepository.history(props.id),
       this.signaturesRepository.readFor(props.id, true),
     ])
+
     const resolutions = results[0]
     const minutes = results[1]
     const signatures = results[2]
     const current = minutes[0] ?? null
+
     const signed = current
       ? revisions.find((revision) => revision.revision === current.meeting_revision)
       : undefined
+
     return {
       meeting,
       revisions,

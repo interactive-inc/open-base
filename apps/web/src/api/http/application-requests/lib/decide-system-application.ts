@@ -100,11 +100,13 @@ export async function decideSystemApplication(
       authentication === undefined ||
       authentication.accountId !== session.accountId ||
       authentication.machineCredentialId !== null
-    )
+    ) {
       return new ForbiddenError("cannot replay another employee's decision", "forbidden")
+    }
     const attestations = await query.listAttestations(proposal.caseId)
-    if (attestations instanceof Error)
+    if (attestations instanceof Error) {
       return new UnexpectedError("failed to verify original decision", { cause: attestations })
+    }
     const original = attestations.find(
       (attestation) =>
         attestation.actorAccountId === session.accountId &&
@@ -118,35 +120,46 @@ export async function decideSystemApplication(
         authentication: authentication,
         at: input.decidedAt,
       })
-      if (proof instanceof Error)
+      if (proof instanceof Error) {
         return new UnexpectedError("failed to verify replay authorization", { cause: proof })
-      if (proof === null) return new ForbiddenError("replay authorization changed", "forbidden")
+      }
+      if (proof === null) {
+        return new ForbiddenError("replay authorization changed", "forbidden")
+      }
       const guard = await new RequireSystemCaseAccess(c).prepare({
         caseId: proposal.caseId,
         accountId: session.accountId,
         at: input.decidedAt,
       })
-      if (guard instanceof Error)
+      if (guard instanceof Error) {
         return new UnexpectedError("failed to prepare replay guard", { cause: guard })
+      }
       const latest = await query.findByNumber(input.number)
-      if (latest instanceof Error)
+      if (latest instanceof Error) {
         return new UnexpectedError("failed to verify replay target", { cause: latest })
+      }
       if (
         latest === null ||
         latest.proposalId !== proposal.proposalId ||
         latest.status !== proposal.status ||
         latest.currentTaskKey !== proposal.currentTaskKey ||
         latest.currentTaskRound !== proposal.currentTaskRound
-      )
+      ) {
         return new ConflictError("application decision target changed", "decision_target_changed")
+      }
       const now = new Date(c.env.NOW ?? Date.now())
       const assertions = proof.assertions(now)
-      if (assertions instanceof Error)
+      if (assertions instanceof Error) {
         return new ForbiddenError("replay authorization changed", "forbidden")
+      }
       try {
         const verified = await c.env.DB.batch([...assertions, guard(now)])
-        if (verified.length !== assertions.length + 1 || verified.some((result) => !result.success))
+        if (
+          verified.length !== assertions.length + 1 ||
+          verified.some((result) => !result.success)
+        ) {
           return new ConflictError("application decision target changed", "decision_target_changed")
+        }
       } catch (cause) {
         return new ConflictError("application decision target changed", "decision_target_changed", {
           cause,
@@ -154,8 +167,9 @@ export async function decideSystemApplication(
       }
       return { status: proposal.status === "pending" ? "pending" : "approved" }
     }
-    if (proposal.status !== "pending")
+    if (proposal.status !== "pending") {
       return new ForbiddenError("original approval does not belong to this actor", "forbidden")
+    }
   }
   if (current instanceof Error || !expected.equals(current)) {
     return new ConflictError("application decision target changed", "decision_target_changed")
@@ -184,13 +198,15 @@ export async function decideSystemApplication(
     return new ForbiddenError("decision authority is undefined", "forbidden")
   }
   const tasks = await query.listTasks(proposal.caseId)
-  if (tasks instanceof Error)
+  if (tasks instanceof Error) {
     return new UnexpectedError("failed to load frozen decision rules", { cause: tasks })
+  }
   const decisionTask = tasks.find(
     (task) => task.key === proposal.currentTaskKey && task.round === proposal.currentTaskRound,
   )
-  if (decisionTask === undefined)
+  if (decisionTask === undefined) {
     return new ConflictError("current decision task is missing", "already_decided")
+  }
   const session = c.var.session
   if (session === null || session.employeeId !== input.actorEmployeeId) {
     return new ForbiddenError("cannot decide as another employee", "forbidden")
@@ -286,8 +302,9 @@ export async function decideSystemApplication(
   let excludedEmployeeIds: ReadonlySet<EmployeeId> | undefined
   if (proposal.completionOperationKey === "system.record.preserve") {
     const intent = await RecordPreservationProposalValue.restore(payload.value)
-    if (intent instanceof Error)
+    if (intent instanceof Error) {
       return new UnexpectedError("invalid record preservation proposal", { cause: intent })
+    }
     authoritySubjectEmployeeId = null
     targetDepartmentCode = null
   }
@@ -302,10 +319,12 @@ export async function decideSystemApplication(
     const personnelRequest = await findCompanyPersonnelActionRequest(c, session, {
       applicationId: proposal.number,
     })
-    if (personnelRequest instanceof CompanyConflictError)
+    if (personnelRequest instanceof CompanyConflictError) {
       return new ConflictError(personnelRequest.message, personnelRequest.code)
-    if (personnelRequest instanceof Error)
+    }
+    if (personnelRequest instanceof Error) {
       return new UnexpectedError("failed to load personnel request", { cause: personnelRequest })
+    }
     if (personnelRequest === null) {
       return new UnexpectedError("Company personnel action association is missing")
     }
@@ -377,7 +396,9 @@ export async function decideSystemApplication(
     if (next !== null) {
       nextTaskGuards = next.guards
       const caseId = systemCaseIdSchema.safeParse(proposal.caseId)
-      if (!caseId.success) return new UnexpectedError("invalid System Case ID")
+      if (!caseId.success) {
+        return new UnexpectedError("invalid System Case ID")
+      }
       const persistence = decisionTaskService.create({
         task: next.task,
         caseId: caseId.data,
@@ -391,7 +412,9 @@ export async function decideSystemApplication(
     }
   }
   const caseId = systemCaseIdSchema.safeParse(proposal.caseId)
-  if (!caseId.success) return new UnexpectedError("invalid System Case ID")
+  if (!caseId.success) {
+    return new UnexpectedError("invalid System Case ID")
+  }
   let decisionEffects: ReadonlyArray<D1PreparedStatement> = []
   if (
     proposal.completionOperationKey ===
@@ -407,8 +430,9 @@ export async function decideSystemApplication(
       round: proposal.currentTaskRound,
       decidedAt: input.decidedAt,
     })
-    if (audit instanceof Error)
+    if (audit instanceof Error) {
       return new UnexpectedError("failed to prepare erasure decision audit", { cause: audit })
+    }
     decisionEffects = audit
   }
   const workflow = new OpenSystemWorkflow(c).withGuards({
@@ -451,7 +475,9 @@ export async function decideSystemApplication(
 
   if (result.caseStatus === "approved") {
     const completed = await completeSystemApplicationIfRequired(c, proposal, input.decidedAt)
-    if (completed instanceof ApplicationError) return completed
+    if (completed instanceof ApplicationError) {
+      return completed
+    }
     return { status: "approved" }
   }
 
@@ -463,7 +489,9 @@ async function completeSystemApplicationIfRequired(
   proposal: SystemProposalView,
   completedAt: Date,
 ): Promise<true | ApplicationError> {
-  if (proposal.completionOperationKey === null) return true
+  if (proposal.completionOperationKey === null) {
+    return true
+  }
   if (
     proposal.completionOperationKey ===
     AttachmentErasureRequestValue.ATTACHMENT_ERASURE_OPERATION_KEY
@@ -477,24 +505,32 @@ async function completeSystemApplicationIfRequired(
         : true
   }
   // 保全実行には原記録の再検査が必要なため、承認後は専用の実行操作へ進む。
-  if (proposal.completionOperationKey === "system.record.preserve") return true
+  if (proposal.completionOperationKey === "system.record.preserve") {
+    return true
+  }
   if (proposal.completionOperationKey !== "company.personnel-action.apply") {
     return new UnexpectedError("unknown System completion operation")
   }
   const session = c.var.session
-  if (session === null) return new UnexpectedError("authenticated session is missing")
+  if (session === null) {
+    return new UnexpectedError("authenticated session is missing")
+  }
   const completed = await completeCompanyApprovedPersonnelActionRequest(c, {
     applicationId: proposal.number,
     session,
     completedAt,
   })
-  if (completed instanceof CompanyForbiddenError)
+  if (completed instanceof CompanyForbiddenError) {
     return new ForbiddenError(completed.message, completed.code, { cause: completed })
-  if (completed instanceof CompanyConflictError)
+  }
+  if (completed instanceof CompanyConflictError) {
     return new ConflictError(completed.message, completed.code, { cause: completed })
-  if (completed instanceof CompanyNotFoundError)
+  }
+  if (completed instanceof CompanyNotFoundError) {
     return new NotFoundError(completed.message, completed.code, { cause: completed })
-  if (completed instanceof CompanyOperationError)
+  }
+  if (completed instanceof CompanyOperationError) {
     return new UnexpectedError(completed.message, { cause: completed })
+  }
   return true
 }
