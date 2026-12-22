@@ -1,5 +1,6 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { testAccountId, testDerivedId } from "@system/test/system-test-id.test-support"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
 import { RoleBindingEntity } from "@open-base/core/system/authorization/domain/entities/role-binding.entity"
 import { SystemAccountCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-account-catalog.repository"
@@ -129,7 +130,7 @@ describe("System role binding last-root guard", () => {
     expect(binding).not.toBeInstanceOf(Error)
     if (binding instanceof Error) return
 
-    const repository = new SystemRoleBindingRepository(fixture.context)
+    const repository = new SystemRoleBindingRepository(createContext(fixture.context.env.DB))
     const revocation = await repository.revoke(actorAccountId, createRootRole(), binding, now, [])
 
     // actor≠targetなので自己チェックは通り、last-root guardが409相当で止める。
@@ -159,7 +160,7 @@ describe("System role binding last-root guard", () => {
     expect(binding).not.toBeInstanceOf(Error)
     if (binding instanceof Error) return
 
-    const repository = new SystemRoleBindingRepository(fixture.context)
+    const repository = new SystemRoleBindingRepository(createContext(fixture.context.env.DB))
     const revocation = await repository.revoke(
       secondRootAccountId,
       createRootRole(),
@@ -228,7 +229,7 @@ describe("System role binding last-root guard", () => {
     expect(readerRole).not.toBeInstanceOf(Error)
     if (readerRole instanceof Error) return
 
-    const repository = new SystemRoleBindingRepository(fixture.context)
+    const repository = new SystemRoleBindingRepository(createContext(fixture.context.env.DB))
     const revocation = await repository.revoke(rootAccountId, readerRole, binding, now, [])
 
     expect(revocation).toBe("revoked")
@@ -243,7 +244,7 @@ describe("System role binding last-root guard", () => {
     expect(binding).not.toBeInstanceOf(Error)
     if (binding instanceof Error) return
 
-    const repository = new SystemRoleBindingRepository(fixture.context)
+    const repository = new SystemRoleBindingRepository(createContext(fixture.context.env.DB))
     // rootが2人いるのでlast-root guardは発火しない。自己チェックだけが理由で止まる。
     const revocation = await repository.revoke(rootAccountId, createRootRole(), binding, now, [])
 
@@ -264,7 +265,7 @@ describe("System account last-root guard", () => {
     await insertRoot(fixture, rootAccountId, "root")
     await insertRoot(fixture, actorAccountId, "actor", { activatedIdentity: false })
 
-    const repository = new SystemAccountCatalogRepository(fixture.context)
+    const repository = new SystemAccountCatalogRepository(createContext(fixture.context.env.DB))
     const expected = await repository.find(rootAccountId)
     expect(expected).not.toBeNull()
     expect(expected).not.toBeInstanceOf(Error)
@@ -292,7 +293,7 @@ describe("System account last-root guard", () => {
     await insertRoot(fixture, rootAccountId, "root")
     await insertRoot(fixture, secondRootAccountId, "root2")
 
-    const repository = new SystemAccountCatalogRepository(fixture.context)
+    const repository = new SystemAccountCatalogRepository(createContext(fixture.context.env.DB))
     const expected = await repository.find(rootAccountId)
     expect(expected).not.toBeNull()
     expect(expected).not.toBeInstanceOf(Error)
@@ -320,7 +321,7 @@ describe("System account last-root guard", () => {
     await insertRoot(fixture, rootAccountId, "root")
     await insertRoot(fixture, secondRootAccountId, "root2")
 
-    const repository = new SystemAccountCatalogRepository(fixture.context)
+    const repository = new SystemAccountCatalogRepository(createContext(fixture.context.env.DB))
     const expected = await repository.find(rootAccountId)
     expect(expected).not.toBeNull()
     expect(expected).not.toBeInstanceOf(Error)
@@ -395,7 +396,7 @@ describe("System role binding actor guard", () => {
     if (staleRole instanceof Error || binding instanceof Error) {
       throw new Error("fixture entity is invalid")
     }
-    const repository = new SystemRoleBindingRepository(fixture.context)
+    const repository = new SystemRoleBindingRepository(createContext(fixture.context.env.DB))
     const countBindings = async () =>
       await fixture.database
         .prepare("SELECT count(*) AS total FROM system_role_bindings WHERE account_id = ?1")

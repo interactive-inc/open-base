@@ -1,5 +1,5 @@
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import { z } from "zod"
 import { zValidator } from "@hono/zod-validator"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
@@ -9,13 +9,15 @@ import {
   SystemNotFoundError,
   SystemProposalHistoryUnavailableError,
 } from "@/lib/system/errors"
-import { PrepareSystemReadAuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/prepare-system-read-authorization.adapter"
+import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
 import { SystemD1ProposalAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
-import { PrepareSystemCaseReadGuardAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/prepare-system-case-read-guard.adapter"
-import { canReadSystemProposalHistory } from "@open-base/core/system/workflow/domain/policies/can-read-system-proposal-history.policy"
+import { RequireSystemCaseAccess } from "@open-base/core/system/workflow/interface/queries/require-system-case-access"
+import { CanReadSystemProposalHistoryService } from "@open-base/core/system/workflow/domain/services/can-read-system-proposal-history.service"
 import { ProposalEntity } from "@open-base/core/system/workflow/domain/entities/proposal.entity"
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
-import { SystemFeaturePermission } from "@open-base/core/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
+import { SystemFeaturePermission } from "@open-base/core/system/authorization/lib/access/system-feature-permission"
+
+const canReadSystemProposalHistoryService = new CanReadSystemProposalHistoryService()
 
 // @authorization service - System自身の案件だけを権限・参加関係・監査で開示し、他contextの案件は所有者の認可に委ねる
 export const GET = systemFactory.createHandlers(
@@ -32,10 +34,8 @@ export const GET = systemFactory.createHandlers(
     const authentication = context.var.bearerReadAuthentication
     if (authentication === undefined) throw new SystemForbiddenError()
     const at = context.var.now()
-    const authorization = await new PrepareSystemReadAuthorizationAdapter(context).prepare(
-      authentication,
-      at,
-    )
+    const authorizeSystemRead = new AuthorizeSystemRead(context)
+    const authorization = await authorizeSystemRead.execute({ authentication, at })
     if (authorization instanceof Error) throw new SystemProposalHistoryUnavailableError()
     if (
       authorization === null ||
@@ -43,14 +43,15 @@ export const GET = systemFactory.createHandlers(
     )
       throw new SystemForbiddenError()
     const parameters = context.req.valid("param")
-    const reader = new SystemD1ProposalAdapter({
-      env: context.env,
+    const systemD1ProposalAdapter = new SystemD1ProposalAdapter(context)
+    const reader = systemD1ProposalAdapter.withVisibility({
       visibleSubjectContexts: ["system"],
     })
     const located = await reader.findByNumber(parameters.number, parameters.version)
     if (located instanceof Error) throw new SystemProposalHistoryUnavailableError()
     if (located === null) throw new SystemNotFoundError()
-    const guard = await new PrepareSystemCaseReadGuardAdapter(context).prepare({
+    const requireSystemCaseAccess = new RequireSystemCaseAccess(context)
+    const guard = await requireSystemCaseAccess.prepare({
       caseId: located.caseId,
       accountId: authentication.accountId,
       at,
@@ -64,7 +65,7 @@ export const GET = systemFactory.createHandlers(
     const tasks = await reader.listTasks(proposal.caseId)
     if (attestations instanceof Error || tasks instanceof Error)
       throw new SystemProposalHistoryUnavailableError()
-    const allowed = canReadSystemProposalHistory({
+    const allowed = canReadSystemProposalHistoryService.allows({
       permissionKeys: authorization.permissionKeys,
       accountId: authentication.accountId,
       createdByAccountId: proposal.createdByAccountId,
@@ -73,7 +74,7 @@ export const GET = systemFactory.createHandlers(
     const now = context.var.now()
     const assertions = authorization.assertions(now)
     if (assertions instanceof Error) throw new SystemProposalHistoryUnavailableError()
-    const record = createAuditEvent({
+    const record = createAuditEvent(context.var.uuid(), {
       actorAccountId: authentication.accountId,
       action: SYSTEM_AUDIT_ACTIONS.systemProposalHistoryRead,
       targetType: "system:proposal",
@@ -111,7 +112,8 @@ export const GET = systemFactory.createHandlers(
       createdAt: proposal.createdAt,
     })
     if (verified instanceof Error) throw new SystemProposalHistoryUnavailableError()
-    const audit = await new SystemAuditEventRepository(context).append(
+    const systemAuditEventRepository = new SystemAuditEventRepository(context)
+    const audit = await systemAuditEventRepository.append(
       record,
       [...assertions, guard(now)],
       [...assertions, guard(now)],

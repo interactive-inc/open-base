@@ -35,7 +35,7 @@ export const GET = systemFactory.createHandlers(
     const brokerUrl = new URL(identityLoginUrl)
     const redirectUri = SystemCliIdentityRedirectUriValue.create(apiOrigin)
     if (
-      !new SystemIdentityIssuerValue(brokerUrl).isSecure ||
+      !new SystemIdentityIssuerValue({ issuer: brokerUrl }).isSecure ||
       brokerUrl.username !== "" ||
       brokerUrl.password !== "" ||
       brokerUrl.hash !== "" ||
@@ -51,7 +51,8 @@ export const GET = systemFactory.createHandlers(
     const pkce = await createSystemPkce()
     const brokerState = crypto.randomUUID()
     const query = context.req.valid("query")
-    const created = await new CreateSystemCliLoginStateAdapter(context).createSystemCliLoginState({
+    const createSystemCliLoginStateAdapter = new CreateSystemCliLoginStateAdapter(context)
+    const created = await createSystemCliLoginStateAdapter.createSystemCliLoginState({
       state: brokerState,
       port: query.port,
       cliState: query.state,

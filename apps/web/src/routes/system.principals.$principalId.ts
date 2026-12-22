@@ -1,6 +1,6 @@
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
 import { SystemPrincipalRepository } from "@open-base/core/system/identity/infrastructure/repositories/iam/system-principal.repository"
@@ -30,9 +30,10 @@ export const GET = systemFactory.createHandlers(
     if (!authorizeSystemOperation(context.var.permissions, "iam:read", context.var.now())) {
       throw new SystemForbiddenError()
     }
-    const principal = await new SystemPrincipalRepository({
-      env: { DB: context.env.DB },
-    }).find({ principalId: context.req.valid("param").principalId })
+    const systemPrincipalRepository = new SystemPrincipalRepository(context)
+    const principal = await systemPrincipalRepository.find({
+      principalId: context.req.valid("param").principalId,
+    })
     if (principal instanceof Error) throw new SystemPrincipalUnavailableError(principal)
     if (principal === null) throw new SystemPrincipalNotFoundError()
 
@@ -63,7 +64,7 @@ export const PATCH = systemFactory.createHandlers(
     const actorAccountId = zAccountId.safeParse(context.var.userId)
     if (!actorAccountId.success) throw new SystemInvalidSessionError()
     const body = context.req.valid("json")
-    const repository = new SystemPrincipalRepository({ env: { DB: context.env.DB } })
+    const repository = new SystemPrincipalRepository(context)
     const current = await repository.find({ principalId: context.req.valid("param").principalId })
     if (current instanceof Error) throw new SystemPrincipalUnavailableError(current)
     if (current === null) throw new SystemPrincipalNotFoundError()
@@ -77,7 +78,7 @@ export const PATCH = systemFactory.createHandlers(
         before === null || before instanceof Error ? before : after,
       )
     }
-    const event = createAuditEvent({
+    const event = createAuditEvent(context.var.uuid(), {
       actorAccountId: context.var.userId,
       action: SYSTEM_AUDIT_ACTIONS.systemPrincipalRenamed,
       targetType: "system:principal",
@@ -91,12 +92,14 @@ export const PATCH = systemFactory.createHandlers(
       occurredAt: now,
     })
     if (event instanceof Error) throw new SystemPrincipalUnavailableError(event)
-    const systemContext = { env: { DB: context.env.DB } }
-    const update = await new SystemPrincipalRepository(systemContext).update(
+    const systemPrincipalRepository = new SystemPrincipalRepository(context)
+    const auditRepository = new SystemAuditEventRepository(context)
+    const auditStatements = auditRepository.prepareAppend(event)
+    const update = await systemPrincipalRepository.update(
       actorAccountId.data,
       changed,
       body.expected_revision,
-      new SystemAuditEventRepository(systemContext).prepareAppend(event),
+      auditStatements,
     )
     if (update instanceof Error) throw new SystemPrincipalUnavailableError(update)
     if (update === "not_found") throw new SystemPrincipalNotFoundError()

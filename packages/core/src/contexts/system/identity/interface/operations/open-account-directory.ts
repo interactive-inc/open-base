@@ -1,13 +1,10 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SystemAccountRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-account.repository"
 
-export type AccountDirectoryPort = Pick<SystemAccountRepository, "find" | "findMany">
+export type AccountDirectoryPort = Readonly<{
+  readonly find: SystemAccountRepository["find"]
+  readonly findMany: SystemAccountRepository["findMany"]
+}>
 
-export function openAccountDirectory(
-  ...args: ConstructorParameters<typeof SystemAccountRepository>
-): AccountDirectoryPort {
-  const target = new SystemAccountRepository(...args)
-  return Object.freeze({
-    find: target.find.bind(target),
-    findMany: target.findMany.bind(target),
-  })
-}
+export const OpenAccountDirectory: new (c: Context) => AccountDirectoryPort =
+  SystemAccountRepository

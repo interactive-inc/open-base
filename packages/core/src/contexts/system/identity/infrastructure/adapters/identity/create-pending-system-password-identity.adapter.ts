@@ -1,15 +1,15 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SystemCredentialIssuanceAuthorityAdapter } from "@open-base/core/system/identity/infrastructure/adapters/identity/system-credential-issuance-authority.adapter"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import type { PasswordResetTokenHash } from "@open-base/core/system/identity/domain/schemas/auth/password-reset-token-hash.schema"
+import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { AuthorizeCredentialIssuance } from "@open-base/core/system/identity/interface/queries/authorize-credential-issuance"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import type { PasswordResetTokenHash } from "@open-base/core/system/identity/lib/authentication/password-reset-token-hash"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
-import { zIdentityId } from "@open-base/core/system/identity/domain/schemas/identity/identity-id.schema"
-import { identitySubjectSchema } from "@open-base/core/system/identity/domain/schemas/identity/identity-subject.schema"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { zIdentityId } from "@open-base/core/system/identity/lib/authentication/identity-id"
+import { identitySubjectSchema } from "@open-base/core/system/identity/lib/authentication/identity-subject"
 
 export type PendingSystemPasswordIdentityResult =
   | Readonly<{ identityId: string; challengeId: string }>
@@ -17,7 +17,6 @@ export type PendingSystemPasswordIdentityResult =
   | "duplicate"
   | "authority_forbidden"
   | Error
-type Context = SystemD1Context
 
 /** 未設定password Identity・仮credential・設定challenge・監査を一つのSystem transactionで作る。 */
 export class CreatePendingSystemPasswordIdentityAdapter {
@@ -40,8 +39,8 @@ export class CreatePendingSystemPasswordIdentityAdapter {
     const actorAccountId = zAccountId.safeParse(input.actorAccountId)
     const accountId = zAccountId.safeParse(input.accountId)
     const subject = identitySubjectSchema.safeParse(input.email)
-    const identityId = zIdentityId.safeParse(crypto.randomUUID())
-    const challengeId = crypto.randomUUID()
+    const identityId = zIdentityId.safeParse(this.c.var.uuid())
+    const challengeId = this.c.var.uuid()
     const now = input.now.getTime()
     const expiresAt = input.expiresAt.getTime()
     if (
@@ -72,7 +71,7 @@ export class CreatePendingSystemPasswordIdentityAdapter {
         state: "pending",
       })
       if (afterJson instanceof Error) return afterJson
-      const identityAudit = createAuditEvent({
+      const identityAudit = createAuditEvent(this.c.var.uuid(), {
         actorAccountId: actorAccountId.data,
         action: SYSTEM_AUDIT_ACTIONS.systemIdentityCreated,
         targetType: "system:identity",
@@ -85,7 +84,7 @@ export class CreatePendingSystemPasswordIdentityAdapter {
         metadataJson: input.metadataJson,
         occurredAt: input.now,
       })
-      const challengeAudit = createAuditEvent({
+      const challengeAudit = createAuditEvent(this.c.var.uuid(), {
         actorAccountId: actorAccountId.data,
         action: SYSTEM_AUDIT_ACTIONS.authPasswordSetupRequested,
         targetType: "system:identity",
@@ -100,8 +99,8 @@ export class CreatePendingSystemPasswordIdentityAdapter {
       })
       if (identityAudit instanceof Error) return identityAudit
       if (challengeAudit instanceof Error) return challengeAudit
-      const auditRepository = openAuditWriter(this.c)
-      const authorityGuard = new SystemCredentialIssuanceAuthorityAdapter(database).prepare({
+      const auditRepository = new OpenAuditWriter(this.c)
+      const authorityGuard = new AuthorizeCredentialIssuance(this.c).prepare({
         actorAccountId: actorAccountId.data,
         accountId: accountId.data,
         now: input.now,

@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SystemIdentityIssuerValue } from "@open-base/core/system/identity/domain/values/identity/system-identity-issuer.value"
 import { createLocalJWKSet, createRemoteJWKSet, type JWTVerifyGetKey } from "jose"
 import { z } from "zod"
@@ -20,11 +21,10 @@ const jwksSchema = z.object({
 })
 
 const remoteKeys = new Map<string, JWTVerifyGetKey>()
-type SystemIdentityVerificationKeyAdapterContext = Readonly<{
+type OperationOptions = Readonly<{
   jwks?: string
   issuer: string
 }>
-type Context = SystemIdentityVerificationKeyAdapterContext
 
 /** local JWKSまたは検証済みissuerのremote JWKSを解決する。 */
 export class SystemIdentityVerificationKeyAdapter {
@@ -32,10 +32,14 @@ export class SystemIdentityVerificationKeyAdapter {
     Object.freeze(this)
   }
 
-  resolve(): JWTVerifyGetKey | Error {
-    if (this.c.jwks !== undefined) {
+  forIdentity(options: OperationOptions) {
+    return Object.freeze({ resolve: this.resolve.bind(this, options) })
+  }
+
+  resolve(options: OperationOptions): JWTVerifyGetKey | Error {
+    if (options.jwks !== undefined) {
       try {
-        const parsed = jwksSchema.safeParse(JSON.parse(this.c.jwks))
+        const parsed = jwksSchema.safeParse(JSON.parse(options.jwks))
 
         return parsed.success
           ? createLocalJWKSet(parsed.data)
@@ -46,9 +50,9 @@ export class SystemIdentityVerificationKeyAdapter {
     }
 
     try {
-      const issuer = new URL(this.c.issuer)
+      const issuer = new URL(options.issuer)
       if (
-        !new SystemIdentityIssuerValue(issuer).isSecure ||
+        !new SystemIdentityIssuerValue({ issuer }).isSecure ||
         issuer.username !== "" ||
         issuer.password !== "" ||
         issuer.pathname !== "/" ||

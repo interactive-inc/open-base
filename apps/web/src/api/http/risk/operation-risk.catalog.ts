@@ -1,4 +1,4 @@
-import type { RiskLevel } from "@open-base/core/system/authorization/domain/definitions/operation-risk.definition"
+import type { RiskLevel } from "@open-base/core/system/authorization/lib/access/operation-risk"
 import type { RouteOperation } from "@/api/route-operations"
 
 /** `.docs/features` の各機能文書の `slug`。危険度の宣言はこの名前で機能に結び付ける。 */

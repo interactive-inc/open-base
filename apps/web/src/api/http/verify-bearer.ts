@@ -1,9 +1,9 @@
 import { CompanySessionValue } from "@open-base/core/company/workforce/domain/values/company-session.value"
 import type { HonoEnv } from "@/bindings"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/restore-workforce-id.definition"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
 import { resolveLiveEmployeeAccess } from "@/api/http/employees/resolve-live-employee-access"
 import { resolveCompanyAccountEmployeeLink } from "@/lib/company/operations/resolve-company-account-employee-link"
-import type { SystemAccountId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
+import type { SystemAccountId } from "@open-base/core/company/kernel/lib/workforce-id"
 import { UnauthorizedError } from "@/lib/http/errors"
 import { createMiddleware } from "hono/factory"
 import { authenticateSystemBearer } from "@/api/http/authenticate-system-bearer"
@@ -16,7 +16,7 @@ import { authenticateSystemBearer } from "@/api/http/authenticate-system-bearer"
 export const verifyBearer = createMiddleware<HonoEnv>(async (c, next) => {
   await authenticateSystemBearer(c)
   const accountId = c.var.userId
-  const workforceAccountId = restoreWorkforceId("system_account", accountId)
+  const workforceAccountId = restoreOpaqueWorkforceId("system_account", accountId)
   const account = await resolveCompanyAccountEmployeeLink(
     c,
     {

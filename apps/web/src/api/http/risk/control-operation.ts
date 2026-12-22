@@ -7,13 +7,14 @@ import {
   type OperationRiskEntry,
 } from "@/api/http/risk/operation-risk.catalog"
 import { resolveOperationRisk } from "@/api/http/risk/resolve-operation-risk"
-import { resolveOperationPrincipal } from "@/api/http/risk/resolve-operation-principal"
 import { requestControls } from "@/lib/http/request-controls"
 import { verifySystemStepUp } from "@/lib/system/middlewares/require-system-step-up"
-import type { OperationEntry } from "@open-base/core/system/authorization/domain/definitions/operation-risk.definition"
-import { planOperationControls } from "@open-base/core/system/authorization/domain/policies/operation-risk.policy"
-import type { SystemOperationControlRecord } from "@open-base/core/system/audit/domain/definitions/operation-control.definition"
-import { appendSystemOperationControl } from "@open-base/core/system/audit/interface/operations/append-system-operation-control"
+import type { OperationEntry } from "@open-base/core/system/authorization/lib/access/operation-risk"
+import { OperationRiskService } from "@open-base/core/system/authorization/domain/services/operation-risk.service"
+import type { SystemOperationControlRecord } from "@open-base/core/system/audit/domain/values/operation-control.value"
+import { AppendSystemOperationControl } from "@open-base/core/system/audit/interface/operations/append-system-operation-control"
+
+const operationRiskService = new OperationRiskService()
 
 type Handler = (c: Context<HonoEnv>, next: Next) => unknown
 
@@ -40,7 +41,7 @@ function statusOf(error: unknown) {
  */
 async function controlOperation(operation: string, c: Context<HonoEnv>, run: () => unknown) {
   const method = operation.slice(0, operation.indexOf(" "))
-  const principal = resolveOperationPrincipal(c)
+  const principal = c.var.resolveOperationPrincipal()
   const base = {
     requestId: c.get("auditContext")?.requestId ?? crypto.randomUUID(),
     operation,
@@ -50,8 +51,7 @@ async function controlOperation(operation: string, c: Context<HonoEnv>, run: () 
   }
   const now = () => c.get("now")?.() ?? new Date()
   const append = (record: Omit<SystemOperationControlRecord, keyof typeof base | "recordedAt">) =>
-    appendSystemOperationControl({
-      database: c.env.DB,
+    new AppendSystemOperationControl(c).execute({
       record: { ...base, ...record, recordedAt: now() },
     })
   const deny = async (
@@ -77,7 +77,7 @@ async function controlOperation(operation: string, c: Context<HonoEnv>, run: () 
     throw new HTTPException(403, { message: "operation_undeclared" })
   }
   const declaration = resolveOperationRisk(entry, method, c.req.valid("json" as never))
-  const plan = planOperationControls(declaration, principal, entryOf(operation))
+  const plan = operationRiskService.plan(declaration, principal, entryOf(operation))
   const facts = { feature: entry.feature, level: declaration.level }
   if (plan.kind === "denied") {
     await deny({ ...facts, stepUp: "not_required", reasonCode: plan.reason })

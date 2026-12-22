@@ -1,6 +1,7 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { testLiteralId, testSerialId } from "@/lib/system/test/system-test-id.test-support"
-import type { SessionRotationAuditEvents } from "@open-base/core/system/identity/domain/definitions/auth/session-rotation-audit-events.definition"
+import type { SessionRotationAuditEvents } from "@open-base/core/system/identity/domain/values/auth/session-rotation-audit-events.value"
 import { SystemAuditEventEntity } from "@open-base/core/system/audit/domain/entities/system-audit-event.entity"
 import { SessionRotationValue } from "@open-base/core/system/identity/domain/values/auth/session-rotation.value"
 import { SessionEntity } from "@open-base/core/system/identity/domain/entities/session.entity"
@@ -51,7 +52,7 @@ function createAudit(props: {
   reasonCode: string | null
   occurredAt: Date
 }): SystemAuditEventEntity {
-  const audit = SystemAuditEventEntity.create({
+  const audit = SystemAuditEventEntity.create(crypto.randomUUID(), {
     actorAccountId: accountId,
     action: props.action,
     targetType: "session",
@@ -168,7 +169,7 @@ describe("SystemSessionRepository", () => {
   test("active AccountEntityへhashだけのSessionEntityと監査を同じtransactionで発行する", async () => {
     const fixture = await SystemSessionTestContext.create()
     await insertAccount(fixture)
-    const repository = new SystemSessionRepository({ context: fixture.context })
+    const repository = new SystemSessionRepository(createContext(fixture.database))
     const session = createSession({ id: SESSION_ID_1, tokenHash, createdAt, expiresAt })
     const audit = createAudit({
       action: "auth.session.create",
@@ -197,7 +198,7 @@ describe("SystemSessionRepository", () => {
     async (status, version) => {
       const fixture = await SystemSessionTestContext.create()
       await insertAccount(fixture, status, version)
-      const repository = new SystemSessionRepository({ context: fixture.context })
+      const repository = new SystemSessionRepository(createContext(fixture.database))
       const session = createSession({ id: SESSION_ID_1, tokenHash, createdAt, expiresAt })
       const audit = createAudit({
         action: "auth.session.create",
@@ -226,7 +227,7 @@ describe("SystemSessionRepository", () => {
       END;
     `,
     )
-    const repository = new SystemSessionRepository({ context: fixture.context })
+    const repository = new SystemSessionRepository(createContext(fixture.database))
     const session = createSession({ id: SESSION_ID_1, tokenHash, createdAt, expiresAt })
     const audit = createAudit({
       action: "auth.session.create",
@@ -250,7 +251,7 @@ describe("SystemSessionRepository", () => {
       createSession({ id: SESSION_ID_1, tokenHash, createdAt, expiresAt }),
     )
     const audits = createRotationAudits(rotation)
-    const repository = new SystemSessionRepository({ context: fixture.context })
+    const repository = new SystemSessionRepository(createContext(fixture.database))
 
     expect(await repository.rotateWithAudit(rotation, audits)).toBe("rotated")
 
@@ -280,7 +281,7 @@ describe("SystemSessionRepository", () => {
       fixture,
       createSession({ id: SESSION_ID_1, tokenHash, createdAt, expiresAt }),
     )
-    const repository = new SystemSessionRepository({ context: fixture.context })
+    const repository = new SystemSessionRepository(createContext(fixture.database))
 
     expect(await repository.rotateWithAudit(rotation, createRotationAudits(rotation))).toBe(
       "rotated",
@@ -320,7 +321,7 @@ describe("SystemSessionRepository", () => {
       .bind(rotatedAt.getTime(), accountId)
       .run()
     const audits = createRotationAudits(rotation)
-    const repository = new SystemSessionRepository({ context: fixture.context })
+    const repository = new SystemSessionRepository(createContext(fixture.database))
 
     expect(await repository.rotateWithAudit(rotation, audits)).toBe("invalid")
     expect(
@@ -357,7 +358,7 @@ describe("SystemSessionRepository", () => {
         expiresAt,
       }),
     )
-    const repository = new SystemSessionRepository({ context: fixture.context })
+    const repository = new SystemSessionRepository(createContext(fixture.database))
 
     expect(await repository.rotateWithAudit(rotation, createRotationAudits(rotation))).toBe(
       "invalid",
@@ -394,7 +395,7 @@ describe("SystemSessionRepository", () => {
       END;
     `,
     )
-    const repository = new SystemSessionRepository({ context: fixture.context })
+    const repository = new SystemSessionRepository(createContext(fixture.database))
 
     expect(await repository.rotateWithAudit(rotation, audits)).toBeInstanceOf(Error)
     expect(
@@ -417,7 +418,7 @@ describe("SystemSessionRepository", () => {
       reasonCode: null,
       occurredAt: rotatedAt,
     })
-    const repository = new SystemSessionRepository({ context: fixture.context })
+    const repository = new SystemSessionRepository(createContext(fixture.database))
 
     expect(
       await repository.revokeFamilyWithAudit({
@@ -445,7 +446,7 @@ for (const mode of ["logout", "reused"] as const) {
       fixture,
       createSession({ id: SESSION_ID_1, tokenHash, createdAt, expiresAt }),
     )
-    const repository = new SystemSessionRepository({ context: fixture.context })
+    const repository = new SystemSessionRepository(createContext(fixture.database))
     const newerTime = new Date(rotatedAt.getTime() + 1000)
     const newerRotation = createRotation(newerTime)
     expect(

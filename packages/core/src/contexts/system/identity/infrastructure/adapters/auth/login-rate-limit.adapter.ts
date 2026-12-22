@@ -1,8 +1,4 @@
-import type {
-  SystemClockContext,
-  SystemDatabase,
-  SystemDatabaseContext,
-} from "@open-base/core/lib/database/execution-context"
+import type { Context, SystemDatabase } from "@open-base/core/lib/database/execution-context"
 import { systemAuthenticationAttempts } from "@open-base/core/database/schema/system/identity/system-core"
 import { LoginRateLimitKeyValue } from "@open-base/core/system/identity/domain/values/auth/login-rate-limit-key.value"
 import { and, count, eq, gt, isNull, lte } from "drizzle-orm"
@@ -47,7 +43,6 @@ const WINDOW_MS = 15 * 60 * 1000
 const MAX_ATTEMPTS = 10
 
 type Db = SystemDatabase
-type Context = SystemDatabaseContext & SystemClockContext
 
 export class LoginRateLimitAdapter {
   constructor(private readonly c: Context) {}
@@ -71,6 +66,7 @@ export class LoginRateLimitAdapter {
   record(props: Readonly<{ key: string; now?: number }>): Promise<void> {
     return recordLoginAttempt(
       this.c.var.database,
+      this.c.var.uuid,
       props.key,
       props.now ?? this.c.var.now().getTime(),
     )
@@ -85,6 +81,7 @@ export class LoginRateLimitAdapter {
   ): Promise<LoginRateLimitGateResult> {
     return recordAndCheckLoginAttempt(
       this.c.var.database,
+      this.c.var.uuid,
       props.identifier,
       props.ip,
       props.now ?? this.c.var.now().getTime(),
@@ -100,6 +97,7 @@ export class LoginRateLimitAdapter {
   ): Promise<LoginRateLimitGateResult> {
     return recordAndCheckPasswordReauthenticationAttempt(
       this.c.var.database,
+      this.c.var.uuid,
       LoginRateLimitKeyValue.passwordReauthentication(props.accountId).toString(),
       props.now ?? this.c.var.now().getTime(),
     )
@@ -118,6 +116,7 @@ export class LoginRateLimitAdapter {
   ): Promise<LoginRateLimitGateResult> {
     return recordAndCheckPasswordReauthenticationAttempt(
       this.c.var.database,
+      this.c.var.uuid,
       LoginRateLimitKeyValue.secondFactor(props.accountId).toString(),
       props.now ?? this.c.var.now().getTime(),
     )
@@ -151,7 +150,7 @@ function isRecordableAttemptText(value: string, maxLength: number): boolean {
  * 副作用を持たない参照専用で、行の生成・削除はしない (掃除は recordLoginAttempt 側)。
  * DB エラー時は fail-open で false を返す。
  */
-async function isLoginRateLimited(db: Db, key: string, now: number = Date.now()): Promise<boolean> {
+async function isLoginRateLimited(db: Db, key: string, now: number): Promise<boolean> {
   try {
     const rows = await db
       .select({ total: count() })
@@ -178,10 +177,15 @@ async function isLoginRateLimited(db: Db, key: string, now: number = Date.now())
  * 毎リクエストを 1 回分として呼ぶ (数える対象の判断は呼び出し側の責務)。記録に続けて同 identifier の
  * 窓外の古い行を opportunistic に削除し、行の際限ない蓄積を防ぐ (全表 sweep はしない)。best-effort。
  */
-async function recordLoginAttempt(db: Db, key: string, now: number = Date.now()): Promise<void> {
+async function recordLoginAttempt(
+  db: Db,
+  uuid: () => string,
+  key: string,
+  now: number,
+): Promise<void> {
   try {
     await db.insert(systemAuthenticationAttempts).values({
-      id: crypto.randomUUID(),
+      id: uuid(),
       identifier: key,
       attemptedAt: new Date(now),
     })
@@ -274,15 +278,16 @@ export type LoginRateLimitGateResult = { limited: boolean }
  */
 async function recordAndCheckLoginAttempt(
   db: Db,
+  uuid: () => string,
   identifier: string,
   ip: string | null,
-  now: number = Date.now(),
+  now: number,
 ): Promise<LoginRateLimitGateResult> {
   const ipPart = toIpPart(ip)
   if (!isRecordableAttemptText(identifier, 2048) || !isRecordableAttemptText(ipPart, 255)) {
     return { limited: true }
   }
-  const id = crypto.randomUUID()
+  const id = uuid()
   const attemptedAt = new Date(now)
   const windowStart = new Date(now - WINDOW_MS)
 
@@ -331,13 +336,10 @@ async function recordAndCheckLoginAttempt(
         ),
       )
 
-    const [, pairRows, accountRows, ipRows] = await db.batch([
-      insert,
-      pairCount,
-      accountCount,
-      ipCount,
-      cleanup,
-    ])
+    const batch2 = await db.batch([insert, pairCount, accountCount, ipCount, cleanup])
+    const pairRows = batch2[1]
+    const accountRows = batch2[2]
+    const ipRows = batch2[3]
 
     const pairTotal = pairRows[0]?.total ?? 0
     const accountTotal = accountRows[0]?.total ?? 0
@@ -406,10 +408,11 @@ async function resetLoginAttemptsForIdentifier(db: Db, identifier: string): Prom
  */
 async function recordAndCheckPasswordReauthenticationAttempt(
   db: Db,
+  uuid: () => string,
   identifier: string,
   now: number,
 ): Promise<LoginRateLimitGateResult> {
-  const id = crypto.randomUUID()
+  const id = uuid()
   const windowStart = new Date(now - WINDOW_MS)
 
   try {
@@ -435,7 +438,7 @@ async function recordAndCheckPasswordReauthenticationAttempt(
         ),
       )
 
-    const [, accountRows] = await db.batch([insert, accountCount, cleanup])
+    const accountRows = (await db.batch([insert, accountCount, cleanup]))[1]
     const limited = (accountRows[0]?.total ?? 0) > MAX_ATTEMPTS
 
     if (limited) {

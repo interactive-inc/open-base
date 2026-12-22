@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { accountChanges } from "@open-base/core/database/statements/system/identity/account-changes"
@@ -5,10 +6,11 @@ import { SystemLastRootGuardAdapter } from "@open-base/core/system/authorization
 import {
   type AccountId,
   zAccountId,
-} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import type { AccountStatus } from "@open-base/core/system/identity/domain/schemas/iam/account-status.schema"
-import { changeAccountAccess } from "@open-base/core/system/identity/domain/policies/change-account-access.policy"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+} from "@open-base/core/system/identity/lib/authentication/account-id"
+import type { AccountStatus } from "@open-base/core/system/identity/lib/authentication/account-status"
+import { ChangeAccountAccessService } from "@open-base/core/system/identity/domain/services/change-account-access.service"
+
+const changeAccountAccessService = new ChangeAccountAccessService()
 
 type AccountRow = Readonly<{
   id: string
@@ -39,7 +41,6 @@ export type SystemAccountStatusUpdate =
   | "conflict"
   | "forbidden"
   | "last_root"
-type Context = SystemD1Context
 
 /** AccountEntity一覧と、失効を伴うstatus変更をCompanyなしで保存する。 */
 export class SystemAccountCatalogRepository {
@@ -123,7 +124,7 @@ export class SystemAccountCatalogRepository {
         toD1Statement(
           this.c.env.DB,
           accountChanges.registerPrincipal({
-            principalId: crypto.randomUUID(),
+            principalId: this.c.var.uuid(),
             accountId: accountId,
             at: now.getTime(),
           }),
@@ -160,7 +161,7 @@ export class SystemAccountCatalogRepository {
     const target = input.expected
     if (input.actorAccountId === target.id && input.status !== "active") return "forbidden"
 
-    const changed = changeAccountAccess(
+    const changed = changeAccountAccessService.apply(
       {
         id: target.id,
         status: target.status,
@@ -260,9 +261,7 @@ export class SystemAccountCatalogRepository {
   }
 
   private prepareLastRootGuard(): D1PreparedStatement {
-    return new SystemLastRootGuardAdapter({
-      database: this.c.env.DB,
-    }).prepare()
+    return new SystemLastRootGuardAdapter(this.c).prepare({})
   }
 
   private toView(

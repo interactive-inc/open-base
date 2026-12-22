@@ -1,5 +1,8 @@
+import { CreateSystemBrowserLoginCodeAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/create-system-browser-login-code.adapter"
+import { systemDatabaseMiddleware } from "@system/test/system-database-middleware.test-support"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { CreateSystemBrowserLoginCode } from "@open-base/core/system/identity/application/auth/create-system-browser-login-code"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { systemLoginCodeHash } from "@open-base/core/system/identity/lib/auth/system-login-code-hash"
 import type { SystemHonoEnv } from "@/lib/system/request-environment/system-factory"
 import { POST } from "@/routes/system.browser-sessions"
@@ -25,6 +28,7 @@ async function createFixture() {
      VALUES ('${sessionId}', '${accountId}', '${familyId}', '${"c".repeat(64)}', 0, 1, ${now.getTime() + 86_400_000});`,
   )
   const app = new Hono<SystemHonoEnv>()
+    .use("*", systemDatabaseMiddleware)
     .use("*", async (context, next) => {
       context.set("now", () => now)
       await next()
@@ -36,9 +40,9 @@ async function createFixture() {
   })
 
   async function tryIssueCode(sessionFamilyId: string | null): Promise<string | null> {
-    const creation = await new CreateSystemBrowserLoginCode({
-      env: { DB: database },
-      var: { now: () => now },
+    const context = createContext(database, () => now)
+    const creation = await new CreateSystemBrowserLoginCode(context, {
+      loginCodes: new CreateSystemBrowserLoginCodeAdapter(context),
     }).execute({
       authentication: {
         accountId: zAccountId.parse(accountId),

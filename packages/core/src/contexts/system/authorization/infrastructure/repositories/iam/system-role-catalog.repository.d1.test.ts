@@ -1,7 +1,8 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
-import { iamRoleIdSchema } from "@open-base/core/system/authorization/domain/schemas/iam/iam-role.schema"
+import { iamRoleIdSchema } from "@open-base/core/system/authorization/lib/access/iam-role"
 import { SystemRoleCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-role-catalog.repository"
 import { testAccountId, testLiteralId } from "@system/test/system-test-id.test-support"
 import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
@@ -42,7 +43,7 @@ describe("SystemRoleCatalogRepository.delete", () => {
       updatedAt: now,
     })
     if (staleRole instanceof Error) throw staleRole
-    const repository = new SystemRoleCatalogRepository(fixture.context)
+    const repository = new SystemRoleCatalogRepository(createContext(fixture.context.env.DB))
     const countRoles = async () =>
       await fixture.database
         .prepare(`SELECT
@@ -131,7 +132,7 @@ async function createFixture(): Promise<SystemSessionTestContext> {
 describe("System Role update guard", () => {
   test("iam:writeだけのactorは自分が持たないpermissionをRoleから剥奪できない", async () => {
     const fixture = await createFixture()
-    const repository = new SystemRoleCatalogRepository(fixture.context)
+    const repository = new SystemRoleCatalogRepository(createContext(fixture.context.env.DB))
     const previous = await repository.find(targetRoleId)
     if (previous === null || previous instanceof Error) throw new Error("role missing")
     const next = previous.replacePermissions(["iam:write"], new Date(now.getTime() + 1_000))

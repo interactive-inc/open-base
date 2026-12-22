@@ -1,9 +1,7 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 import { SystemTotpLoginChallengeEntity } from "@open-base/core/system/identity/domain/entities/system-totp-login-challenge.entity"
-
-type Context = SystemD1Context
 
 type ChallengeRow = Readonly<{
   account_id: string

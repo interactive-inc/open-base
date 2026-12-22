@@ -42,10 +42,8 @@ export const POST = systemFactory.createHandlers(
       throw new SystemCLILoginUnavailableError()
     }
 
-    const consumed = await new ConsumeSystemCliLoginCodeAdapter(context).consumeSystemCliLoginCode(
-      codeHash,
-      now,
-    )
+    const consumeSystemCliLoginCodeAdapter = new ConsumeSystemCliLoginCodeAdapter(context)
+    const consumed = await consumeSystemCliLoginCodeAdapter.consumeSystemCliLoginCode(codeHash, now)
     if (consumed instanceof Error) {
       throw new SystemCLILoginUnavailableError()
     }
@@ -53,9 +51,8 @@ export const POST = systemFactory.createHandlers(
       throw new SystemCLICodeInvalidError()
     }
 
-    const account = await new SystemAccountRepository({ database: context.env.DB }).find(
-      consumed.accountId,
-    )
+    const systemAccountRepository = new SystemAccountRepository(context)
+    const account = await systemAccountRepository.find(consumed.accountId)
     if (account instanceof Error) {
       throw new SystemCLILoginUnavailableError()
     }
@@ -67,14 +64,19 @@ export const POST = systemFactory.createHandlers(
     ) {
       throw new SystemCLICodeInvalidError()
     }
-    const issued = await new IssueSystemSession({
-      accountRepository: new SystemAccountRepository({ database: context.env.DB }),
-      sessionRepository: new SystemSessionRepository({ context }),
-      materialService: new SystemSessionMaterialService(),
-      accessTokenIssuer: new SystemAccessTokenIssuer(context.env.JWT_SECRET ?? ""),
+    const accountRepository = new SystemAccountRepository(context)
+    const sessionRepository = new SystemSessionRepository(context)
+    const materialService = new SystemSessionMaterialService()
+    const accessTokenIssuer = new SystemAccessTokenIssuer(context.env.JWT_SECRET ?? "")
+    const issueSystemSession = new IssueSystemSession(context, {
+      accountRepository,
+      sessionRepository,
+      materialService,
+      accessTokenIssuer,
       sessionTtlMilliseconds,
       sessionMaxLifetimeMilliseconds,
-    }).execute({
+    })
+    const issued = await issueSystemSession.execute({
       accountId: account.id,
       tokenVersion: consumed.tokenVersion,
       now,

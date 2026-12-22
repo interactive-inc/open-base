@@ -1,4 +1,5 @@
-import type { SystemEmailContext } from "@open-base/core/system/identity/configuration/system-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { SystemEmailContext } from "@open-base/core/system/identity/interface/ports/system-context"
 import { escapeHtml } from "@open-base/core/lib/text/escape-html"
 
 type BuildProps = Readonly<{ origin: string; token: string; email: string; senderName: string }>
@@ -9,7 +10,7 @@ export type AccountCreatedEmailContent = Readonly<{
   text: string
   html: string
 }>
-type Context = SystemEmailContext
+type OperationOptions = SystemEmailContext
 
 export class AccountCreatedEmailAdapter {
   constructor(private readonly c: Context) {}
@@ -39,8 +40,8 @@ ${setPasswordLink}
     return { subject, text, html }
   }
 
-  async send(props: SendProps): Promise<"sent" | "skipped" | Error> {
-    const senderName = this.c.env.EMAIL_SENDER_NAME ?? ""
+  async send(options: OperationOptions, props: SendProps): Promise<"sent" | "skipped" | Error> {
+    const senderName = options.env.EMAIL_SENDER_NAME ?? ""
     const content = AccountCreatedEmailAdapter.build({
       origin: props.origin,
       token: props.token,
@@ -48,19 +49,19 @@ ${setPasswordLink}
       senderName,
     })
 
-    if (this.c.env.INVITE_EMAIL_SEND_ENABLED !== "true") {
+    if (options.env.INVITE_EMAIL_SEND_ENABLED !== "true") {
       console.log(`[account-created-email] skipped (local dev).`)
       return "skipped"
     }
 
-    if (this.c.env.EMAIL === undefined || this.c.env.INVITE_EMAIL_FROM === undefined) {
+    if (options.env.EMAIL === undefined || options.env.INVITE_EMAIL_FROM === undefined) {
       return new Error("account_created_email_configuration_missing")
     }
 
     try {
-      await this.c.env.EMAIL.send({
+      await options.env.EMAIL.send({
         to: props.to,
-        from: { name: senderName, email: this.c.env.INVITE_EMAIL_FROM },
+        from: { name: senderName, email: options.env.INVITE_EMAIL_FROM },
         subject: content.subject,
         text: content.text,
         html: content.html,

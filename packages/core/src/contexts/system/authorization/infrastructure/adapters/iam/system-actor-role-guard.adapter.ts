@@ -1,8 +1,8 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 
-type Context = Readonly<{
-  database: D1Database
+type OperationOptions = Readonly<{
   actorAccountId: string
   permissionKeys?: ReadonlyArray<string>
   storedRoleId?: string | null
@@ -16,15 +16,15 @@ export class SystemActorRoleGuardAdapter {
     Object.freeze(this)
   }
 
-  prepare(): D1PreparedStatement {
+  prepare(options: OperationOptions): D1PreparedStatement {
     return toD1Statement(
-      this.c.database,
+      this.c.env.DB,
       sql`WITH actor_permissions AS (
          SELECT DISTINCT permission.permission_key AS key
          FROM system_accounts account
          INNER JOIN system_role_bindings binding ON binding.account_id = account.id
          INNER JOIN system_iam_role_permissions permission ON permission.role_id = binding.role_id
-         WHERE account.id = ${this.c.actorAccountId}
+         WHERE account.id = ${options.actorAccountId}
            AND account.status = 'active'
            AND account.closed_at IS NULL
            AND binding.resource_type IS NULL
@@ -35,12 +35,12 @@ export class SystemActorRoleGuardAdapter {
          EXISTS (SELECT 1 FROM actor_permissions WHERE key = 'system:admin')
          OR (
            EXISTS (SELECT 1 FROM actor_permissions WHERE key = 'iam:write')
-           AND (${this.c.targetAccountId ?? null} IS NULL OR ${this.c.actorAccountId} <> ${this.c.targetAccountId ?? null})
+           AND (${options.targetAccountId ?? null} IS NULL OR ${options.actorAccountId} <> ${options.targetAccountId ?? null})
            AND NOT EXISTS (
              SELECT 1 FROM (
-               SELECT CAST(value AS TEXT) AS key FROM json_each(${JSON.stringify(this.c.permissionKeys ?? [])})
+               SELECT CAST(value AS TEXT) AS key FROM json_each(${JSON.stringify(options.permissionKeys ?? [])})
                UNION
-               SELECT permission_key AS key FROM system_iam_role_permissions WHERE role_id = ${this.c.storedRoleId ?? null}
+               SELECT permission_key AS key FROM system_iam_role_permissions WHERE role_id = ${options.storedRoleId ?? null}
              ) required_permission
              WHERE NOT EXISTS (
                SELECT 1 FROM actor_permissions actor

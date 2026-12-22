@@ -1,3 +1,5 @@
+import type { SystemAttachmentScanContext } from "@open-base/core/system/attachment/interface/ports/attachment-content-scanner"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import type {
   SystemAuthorizationContext,
   SystemAttachmentStorageContext,
@@ -9,20 +11,14 @@ import type {
   SystemPasswordCredentialResetContext,
   SystemRequestAuditContext,
   SystemSessionConfigurationContext,
-} from "@open-base/core/system/identity/configuration/system-context"
-import type {
-  SystemClockContext,
-  SystemD1Context,
-  SystemDatabaseContext,
-} from "@open-base/core/lib/database/execution-context"
+} from "@open-base/core/system/identity/interface/ports/system-context"
 import { createFactory } from "hono/factory"
 import type { SystemNotificationVisibility } from "@/lib/system/ports/system-notification-visibility"
 import type { SystemPasswordSessionPolicy } from "@/lib/system/ports/system-password-session-policy"
 
-type SystemInterfaceContext = SystemDatabaseContext &
-  SystemD1Context &
+type SystemInterfaceContext = Context &
   SystemAttachmentStorageContext &
-  SystemClockContext &
+  SystemAttachmentScanContext &
   SystemAuthorizationContext &
   SystemBootstrapContext &
   SystemJwtSecretContext &
@@ -46,3 +42,29 @@ export type SystemHonoEnv = Readonly<{
 }>
 
 export const systemFactory = createFactory<SystemHonoEnv>()
+
+type MachineSessionEnvironment = Readonly<{
+  Bindings: Readonly<{
+    DB?: D1Database
+    JWT_SECRET?: string
+    NOW?: string | number
+  }>
+}>
+
+export const machineSessionFactory = createFactory<MachineSessionEnvironment>()
+
+export type SystemSessionHttpEnvironment = {
+  Bindings: {
+    DB?: D1Database
+    NOW?: string | number
+    PEPPER_SECRET?: string
+    JWT_SECRET?: string
+    SYSTEM_SESSION_TTL_SECONDS?: string
+    SYSTEM_SESSION_MAX_LIFETIME_SECONDS?: string
+  }
+  Variables: {
+    systemPasswordSessionPolicy?: SystemPasswordSessionPolicy
+  }
+}
+
+export const sessionFactory = createFactory<SystemSessionHttpEnvironment>()

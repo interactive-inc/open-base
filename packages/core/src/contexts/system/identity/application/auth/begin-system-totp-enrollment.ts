@@ -1,15 +1,14 @@
-import type {
-  SystemClockContext,
-  SystemD1Context,
-} from "@open-base/core/lib/database/execution-context"
+import type { SystemTotpCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-totp-credential.repository"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SystemTotpCredentialEntity } from "@open-base/core/system/identity/domain/entities/system-totp-credential.entity"
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { SystemTotpCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-totp-credential.repository"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { SystemTotpSecretCipher } from "@open-base/core/system/identity/lib/auth/system-totp-secret-cipher"
 import { buildSystemTotpKeyUri } from "@open-base/core/system/identity/lib/auth/build-system-totp-key-uri"
 import { generateSystemTotpSecret } from "@open-base/core/system/identity/lib/auth/generate-system-totp-secret"
 
-type Context = SystemD1Context & SystemClockContext
+type Deps = Readonly<{
+  systemTotpCredentialRepository: SystemTotpCredentialRepository
+}>
 
 type Props = Readonly<{
   accountId: AccountId
@@ -31,7 +30,10 @@ export type SystemTotpEnrollmentRejection = Readonly<{
  * 秘密鍵と URI を一度だけ返す。有効な登録があるときは上書きしない（無効化してからやり直す）。
  */
 export class BeginSystemTotpEnrollment {
-  constructor(private readonly c: Context) {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
     Object.freeze(this)
   }
 
@@ -41,8 +43,7 @@ export class BeginSystemTotpEnrollment {
     const now = this.c.var.now()
     if (!Number.isSafeInteger(now.getTime())) return new Error("System clock is invalid")
 
-    const repository = new SystemTotpCredentialRepository(this.c)
-    const current = await repository.find(props.accountId)
+    const current = await this.deps.systemTotpCredentialRepository.find(props.accountId)
     if (current instanceof Error) return current
     if (current?.isActive === true) {
       return Object.freeze({ kind: "rejected" as const, reason: "already_enabled" as const })
@@ -62,7 +63,10 @@ export class BeginSystemTotpEnrollment {
     })
     if (credential instanceof Error) return credential
 
-    const written = await repository.write({ kind: "begin", credential }, [])
+    const written = await this.deps.systemTotpCredentialRepository.write(
+      { kind: "begin", credential },
+      [],
+    )
     if (written instanceof Error) return written
     if (written === "conflict") {
       return Object.freeze({ kind: "rejected" as const, reason: "already_enabled" as const })

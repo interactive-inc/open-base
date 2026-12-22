@@ -1,9 +1,12 @@
+import { CompleteSystemPasswordResetChallengeAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/complete-system-password-reset-challenge.adapter"
+import { FindSystemPasswordResetChallengeAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/find-system-password-reset-challenge.adapter"
+import { LoginRateLimitAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/login-rate-limit.adapter"
 import { AcceptPasswordResetRequest } from "@open-base/core/system/identity/application/auth/accept-password-reset-request"
 import { CreatePasswordResetChallenge } from "@open-base/core/system/identity/application/auth/create-password-reset-challenge"
 import { ResetPassword } from "@open-base/core/system/identity/application/auth/reset-password"
 import { PasswordResetRequestApplicationError } from "@open-base/core/system/identity/application/errors"
 import { EmailValue } from "@open-base/core/system/identity/domain/values/identity/email.value"
-import { identitySubjectSchema } from "@open-base/core/system/identity/domain/schemas/identity/identity-subject.schema"
+import { identitySubjectSchema } from "@open-base/core/system/identity/lib/authentication/identity-subject"
 import { CreateSystemPasswordResetChallengeAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/create-system-password-reset-challenge.adapter"
 import { PasswordResetEmailAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/password-reset-email.adapter"
 import { FindSystemPasswordResetRecipientAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/find-system-password-reset-recipient.adapter"
@@ -26,26 +29,36 @@ export const POST = systemFactory.createHandlers(
   async (c) => {
     const body = c.req.valid("json")
     const clientIp = c.req.header("CF-Connecting-IP") ?? c.req.header("X-Forwarded-For") ?? null
-    const accepted = await new AcceptPasswordResetRequest(c).execute({
+    const rateLimit = new LoginRateLimitAdapter(c)
+    const acceptPasswordResetRequest = new AcceptPasswordResetRequest(c, {
+      rateLimit,
+    })
+    const accepted = await acceptPasswordResetRequest.execute({
       email: body.email,
       clientIp,
     })
-    const recipient = accepted
-      ? await new FindSystemPasswordResetRecipientAdapter(c).findSystemPasswordResetRecipient(
-          body.email,
-        )
-      : null
+    let recipient = null
+    if (accepted) {
+      const findSystemPasswordResetRecipientAdapter = new FindSystemPasswordResetRecipientAdapter(c)
+      recipient = await findSystemPasswordResetRecipientAdapter.findSystemPasswordResetRecipient(
+        body.email,
+      )
+    }
     if (recipient instanceof Error) {
       const error = new PasswordResetRequestApplicationError(recipient)
       throw new SystemApplicationError(error)
     }
 
-    const requestOutcome = new CreatePasswordResetChallenge({
-      now: c.var.now,
+    const createPasswordResetChallenge = new CreatePasswordResetChallenge(c, {
       auditContext: c.var.auditContext,
-      createChallenge: (props) =>
-        new CreateSystemPasswordResetChallengeAdapter(c).createSystemPasswordResetChallenge(props),
-      sendEmail: (props) => new PasswordResetEmailAdapter(c).send(props),
+      createChallenge: (props) => {
+        const challengeAdapter = new CreateSystemPasswordResetChallengeAdapter(c)
+        return challengeAdapter.createSystemPasswordResetChallenge(props)
+      },
+      sendEmail: (props) => {
+        const emailAdapter = new PasswordResetEmailAdapter(c)
+        return emailAdapter.send(c, props)
+      },
       runAfterResponse: (task) => {
         try {
           c.executionCtx.waitUntil(task)
@@ -54,7 +67,8 @@ export const POST = systemFactory.createHandlers(
           return
         }
       },
-    }).execute({
+    })
+    const requestOutcome = await createPasswordResetChallenge.execute({
       origin: new URL(c.req.url).origin,
       recipient,
     })
@@ -75,7 +89,15 @@ export const PATCH = systemFactory.createHandlers(
   ),
   async (c) => {
     const body = c.req.valid("json")
-    const completionOutcome = await new ResetPassword(c).execute({
+    const challengeReader = new FindSystemPasswordResetChallengeAdapter(c)
+    const challengeWriter = new CompleteSystemPasswordResetChallengeAdapter(c)
+    const resetPassword = new ResetPassword(c, {
+      pepperSecret: c.env.PEPPER_SECRET,
+      auditContext: c.var.auditContext,
+      challengeReader,
+      challengeWriter,
+    })
+    const completionOutcome = await resetPassword.execute({
       rawToken: body.token,
       newPassword: body.new_password,
     })

@@ -1,4 +1,4 @@
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { createContext, type SystemD1Context } from "@open-base/core/lib/database/execution-context"
 import {
   SystemPasskeyEnrollmentAdapter,
   type SystemPasskeyEnrollmentTarget,
@@ -12,5 +12,8 @@ export async function findSystemPasskeyEnrollment(
 ): Promise<SystemPasskeyEnrollmentTarget | null | Error> {
   const tokenHash = await hashSystemPasskeyEnrollmentToken(input.token)
   if (tokenHash === null || tokenHash instanceof Error) return tokenHash
-  return await new SystemPasskeyEnrollmentAdapter(context).findUsable(tokenHash, input.now)
+  return await new SystemPasskeyEnrollmentAdapter(createContext(context)).findUsable(
+    tokenHash,
+    input.now,
+  )
 }

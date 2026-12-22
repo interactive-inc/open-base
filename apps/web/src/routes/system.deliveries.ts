@@ -1,11 +1,12 @@
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { SystemInboxRepository } from "@open-base/core/system/delivery/infrastructure/repositories/events/system-inbox.repository"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import { SystemDeliveryEntity } from "@open-base/core/system/delivery/domain/entities/system-delivery.entity"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
 import { SystemDeliveryRepository } from "@open-base/core/system/delivery/infrastructure/repositories/events/system-delivery.repository"
-import { SystemFeaturePermission } from "@open-base/core/system/authorization/domain/catalogs/iam/system-feature-permission.catalog"
+import { SystemFeaturePermission } from "@open-base/core/system/authorization/lib/access/system-feature-permission"
 import { authorizeSystemOperation } from "@/lib/system/authorization/authorize-system-operation"
 import {
   SystemDeliveryConflictError,
@@ -82,9 +83,8 @@ export const GET = systemFactory.createHandlers(
       throw new SystemForbiddenError()
     }
     const query = context.req.valid("query")
-    const deliveries = await new SystemDeliveryRepository({
-      env: { DB: context.env.DB },
-    }).findMany(query.kind, query.status ?? null)
+    const systemDeliveryRepository = new SystemDeliveryRepository(context)
+    const deliveries = await systemDeliveryRepository.findMany(query.kind, query.status ?? null)
     if (deliveries instanceof Error) throw new SystemDeliveryUnavailableError(deliveries)
     return context.json({ deliveries: deliveries.map(systemDeliveryResponse) }, 200)
   },
@@ -103,8 +103,6 @@ export const POST = systemFactory.createHandlers(
     }
     const accountId = zAccountId.safeParse(context.var.userId)
     if (!accountId.success) throw new SystemDeliveryUnavailableError(accountId.error)
-    const systemContext = { env: { DB: context.env.DB } }
-    const repository = new SystemDeliveryRepository(systemContext)
 
     if (body.kind === "inbox") {
       const metadata = StableSystemAuditJsonValue.create({
@@ -115,7 +113,7 @@ export const POST = systemFactory.createHandlers(
       if (metadata === null || metadata instanceof Error) {
         throw new SystemDeliveryUnavailableError(metadata)
       }
-      const event = createAuditEvent({
+      const event = createAuditEvent(context.var.uuid(), {
         actorAccountId: accountId.data,
         action: SYSTEM_AUDIT_ACTIONS.systemInboxAccepted,
         targetType: "system:inbox_message",
@@ -129,7 +127,10 @@ export const POST = systemFactory.createHandlers(
         occurredAt: now,
       })
       if (event instanceof Error) throw new SystemDeliveryUnavailableError(event)
-      const result = await repository.acceptInbox(
+      const auditRepository = new SystemAuditEventRepository(context)
+      const auditStatements = auditRepository.prepareAppend(event)
+      const inboxRepository = new SystemInboxRepository(context)
+      const result = await inboxRepository.acceptInbox(
         {
           id: body.id,
           sourceKey: body.source_key,
@@ -137,7 +138,7 @@ export const POST = systemFactory.createHandlers(
           payloadDigest: body.payload_digest,
           receivedAt: new Date(body.received_at),
         },
-        new SystemAuditEventRepository(systemContext).prepareAppend(event),
+        auditStatements,
       )
       if (result instanceof Error) throw new SystemDeliveryUnavailableError(result)
       if (result === "conflict") throw new SystemDeliveryConflictError()
@@ -147,6 +148,7 @@ export const POST = systemFactory.createHandlers(
       )
     }
 
+    const repository = new SystemDeliveryRepository(context)
     const replay = await repository.replay({
       kind: body.kind,
       operationKey: body.kind === "job" ? body.operation_key : body.topic,
@@ -184,7 +186,7 @@ export const POST = systemFactory.createHandlers(
     if (delivery instanceof Error) throw new SystemDeliveryInvalidError(delivery)
     const after = StableSystemAuditJsonValue.create(systemDeliveryResponse(delivery))
     if (after === null || after instanceof Error) throw new SystemDeliveryUnavailableError(after)
-    const event = createAuditEvent({
+    const event = createAuditEvent(context.var.uuid(), {
       actorAccountId: accountId.data,
       action:
         body.kind === "job"
@@ -201,6 +203,8 @@ export const POST = systemFactory.createHandlers(
       occurredAt: now,
     })
     if (event instanceof Error) throw new SystemDeliveryUnavailableError(event)
+    const auditRepository = new SystemAuditEventRepository(context)
+    const auditStatements = auditRepository.prepareAppend(event)
     const result = await repository.create(
       delivery,
       accountId.data,
@@ -213,7 +217,7 @@ export const POST = systemFactory.createHandlers(
             sourceVersion: body.source_version,
           }
         : null,
-      new SystemAuditEventRepository(systemContext).prepareAppend(event),
+      auditStatements,
     )
     if (result instanceof Error) throw new SystemDeliveryUnavailableError(result)
     if (result === "conflict") throw new SystemDeliveryConflictError()

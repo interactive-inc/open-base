@@ -21,20 +21,22 @@ export type SystemSignedInSession = Readonly<{
  */
 const sessions = new WeakMap<object, SystemSignedInSession>()
 
+type Props<Env extends object> = Readonly<{ env: Env }>
+
 export class SystemSignedInSessionChannel<Env extends object> {
-  constructor(private readonly c: Readonly<{ env: Env }>) {
+  constructor(private readonly props: Props<Env>) {
     Object.freeze(this)
   }
 
   /** セッションを結び付けたenvの複製を返す。元のenvは変更しない。 */
   attach(session: SystemSignedInSession): Env {
-    const env = { ...this.c.env }
+    const env = { ...this.props.env }
     sessions.set(env, Object.freeze({ ...session }))
     return env
   }
 
   /** envに結び付いたセッションを返す。無ければnull。 */
   read(): SystemSignedInSession | null {
-    return sessions.get(this.c.env) ?? null
+    return sessions.get(this.props.env) ?? null
   }
 }

@@ -1,9 +1,8 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { RoleBindingEntity } from "@open-base/core/system/authorization/domain/entities/role-binding.entity"
-import type { SystemScopedRoleBinding } from "@open-base/core/system/authorization/domain/definitions/system-iam-read-models.definition"
-
-type Context = D1Database
+import type { SystemScopedRoleBinding } from "@open-base/core/system/authorization/interface/ports/system-iam-read-models"
 
 type Row = Readonly<{
   id: unknown
@@ -31,7 +30,7 @@ export class ListSystemScopedRoleBindingsAdapter {
   ): Promise<ReadonlyArray<SystemScopedRoleBinding> | Error> {
     try {
       const result = await toD1Statement(
-        this.c,
+        this.c.env.DB,
         sql`SELECT binding.id, binding.account_id, binding.role_id,
                 binding.resource_type, binding.resource_id, binding.created_at,
                 permission.permission_key
@@ -74,14 +73,14 @@ export class ListSystemScopedRoleBindingsAdapter {
       }
 
       return Object.freeze(
-        [...values.values()].map(({ binding, permissionKeys }) =>
+        [...values.values()].map((item) =>
           Object.freeze({
-            id: binding.id,
-            accountId: binding.accountId,
-            roleId: binding.roleId,
-            resourceId: binding.resource?.id ?? input.resourceId,
-            createdAt: binding.createdAt,
-            permissionKeys: Object.freeze([...permissionKeys].sort()),
+            id: item.binding.id,
+            accountId: item.binding.accountId,
+            roleId: item.binding.roleId,
+            resourceId: item.binding.resource?.id ?? input.resourceId,
+            createdAt: item.binding.createdAt,
+            permissionKeys: Object.freeze([...item.permissionKeys].sort()),
           }),
         ),
       )

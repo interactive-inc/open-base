@@ -1,5 +1,6 @@
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { ListSystemPermissionHolderAccountsAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/list-system-permission-holder-accounts.adapter"
+import { createContext } from "@open-base/core/lib/database/execution-context"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { ListSystemPermissionHolderAccounts } from "@open-base/core/system/authorization/interface/queries/list-system-permission-holder-accounts"
 
 const RESOURCE_TYPE_PATTERN = /^[a-z][a-z0-9_]*(?::[a-z][a-z0-9_]*)+$/
 
@@ -25,7 +26,7 @@ export async function listSystemPermissionHolderAccounts(
   )
     return new Error("invalid System resource")
 
-  return new ListSystemPermissionHolderAccountsAdapter(input.database).list({
+  return new ListSystemPermissionHolderAccounts(createContext(input.database)).list({
     permissionKey: input.permissionKey,
     resource: input.resource,
   })

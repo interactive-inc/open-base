@@ -1,8 +1,8 @@
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
 import { SystemSignedInSessionChannel } from "@open-base/core/system/identity/interface/request-environment/system-signed-in-session-channel"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import { SystemStepUpGrantEntity } from "@open-base/core/system/identity/domain/entities/system-step-up-grant.entity"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { LoginRateLimitAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/login-rate-limit.adapter"
 import { SystemPasswordCredentialAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-password-credential.adapter"
@@ -11,7 +11,6 @@ import { SystemIdentityLoginAdapter } from "@open-base/core/system/identity/infr
 import { SystemIdentityVerificationKeyAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-identity-verification-key.adapter"
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
 import { SystemStepUpGrantRepository } from "@open-base/core/system/identity/infrastructure/repositories/iam/system-step-up-grant.repository"
-import { systemCoreSchema } from "@open-base/core/database/schema/system/identity/system-core"
 import { decoySystemPasswordHash } from "@open-base/core/system/identity/lib/auth/decoy-system-password-hash"
 import { passwordHashNeedsRehash } from "@open-base/core/system/identity/lib/auth/password-hash-needs-rehash"
 import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
@@ -25,7 +24,6 @@ import {
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { zValidator } from "@hono/zod-validator"
-import { drizzle } from "drizzle-orm/d1"
 import { z } from "zod"
 
 const STEP_UP_LIFETIME_MILLISECONDS = 5 * 60 * 1_000
@@ -74,17 +72,14 @@ export const POST = systemFactory.createHandlers(
         throw new SystemPrincipalUnavailableError()
       }
       // 盗まれたセッションから現在のパスワードを総当たりされないよう、検証より前にAccount単位で数える。
-      const rateLimit = new LoginRateLimitAdapter({
-        var: { database: drizzle(context.env.DB, { schema: systemCoreSchema }), now: () => now },
-      })
+      const rateLimit = new LoginRateLimitAdapter(context)
       const gate = await rateLimit.recordAndCheckPasswordReauthentication({
         accountId: accountId.data,
         now: now.getTime(),
       })
       if (gate.limited) throw new SystemAuthenticationRateLimitedError()
-      const authentication = await new SystemPasswordCredentialAdapter({
-        database: context.env.DB,
-      }).authenticateAccount(
+      const systemPasswordCredentialAdapter = new SystemPasswordCredentialAdapter(context)
+      const authentication = await systemPasswordCredentialAdapter.authenticateAccount(
         { accountId: accountId.data, password: body.password, now },
         {
           dummyHash: decoySystemPasswordHash,
@@ -104,16 +99,18 @@ export const POST = systemFactory.createHandlers(
       if (issuer === undefined || audience === undefined) {
         throw new SystemPrincipalUnavailableError()
       }
-      const verificationKey = new SystemIdentityVerificationKeyAdapter({
+      const systemIdentityVerificationKeyAdapter = new SystemIdentityVerificationKeyAdapter(context)
+      const verificationKey = systemIdentityVerificationKeyAdapter.resolve({
         jwks: context.env.IDENTITY_JWKS,
         issuer,
-      }).resolve()
+      })
       if (verificationKey instanceof Error) {
         throw new SystemPrincipalUnavailableError(verificationKey)
       }
-      const claims = await new SystemIdentityTokenVerifier({
+      const systemIdentityTokenVerifier = new SystemIdentityTokenVerifier({
         excludedAudience: context.env.SERVICE_BINDING_ACCESS_TOKEN_AUDIENCE,
-      }).verify({
+      })
+      const claims = await systemIdentityTokenVerifier.verify({
         token: body.token,
         verificationKey,
         issuer,
@@ -133,10 +130,8 @@ export const POST = systemFactory.createHandlers(
       ) {
         throw new SystemCredentialsInvalidError()
       }
-      const login = await new SystemIdentityLoginAdapter({ env: { DB: context.env.DB } }).find(
-        "oidc",
-        claims.sub,
-      )
+      const systemIdentityLoginAdapter = new SystemIdentityLoginAdapter(context)
+      const login = await systemIdentityLoginAdapter.find("oidc", claims.sub)
       if (login instanceof Error) throw new SystemPrincipalUnavailableError(login)
       if (
         login === null ||
@@ -145,9 +140,10 @@ export const POST = systemFactory.createHandlers(
       ) {
         throw new SystemCredentialsInvalidError()
       }
-      const replay = await new RecordSystemIdentityLoginTokenAdapter({
-        env: { DB: context.env.DB },
-      }).recordSystemIdentityLoginToken({
+      const recordSystemIdentityLoginTokenAdapter = new RecordSystemIdentityLoginTokenAdapter(
+        context,
+      )
+      const replay = await recordSystemIdentityLoginTokenAdapter.recordSystemIdentityLoginToken({
         jti: claims.jti,
         expiresAt: new Date(claims.exp * 1_000),
         usedAt: now,
@@ -169,7 +165,7 @@ export const POST = systemFactory.createHandlers(
     if (metadata === null || metadata instanceof Error) {
       throw new SystemPrincipalUnavailableError(metadata)
     }
-    const event = createAuditEvent({
+    const event = createAuditEvent(context.var.uuid(), {
       actorAccountId: context.var.userId,
       action: SYSTEM_AUDIT_ACTIONS.authStepUpIssued,
       targetType: "system:account",
@@ -192,11 +188,10 @@ export const POST = systemFactory.createHandlers(
       expiresAt,
     })
     if (grant instanceof Error) throw new SystemPrincipalUnavailableError(grant)
-    const systemContext = { env: { DB: context.env.DB } }
-    const result = await new SystemStepUpGrantRepository(systemContext).create(
-      grant,
-      new SystemAuditEventRepository(systemContext).prepareAppend(event),
-    )
+    const systemStepUpGrantRepository = new SystemStepUpGrantRepository(context)
+    const auditRepository = new SystemAuditEventRepository(context)
+    const auditStatements = auditRepository.prepareAppend(event)
+    const result = await systemStepUpGrantRepository.create(grant, auditStatements)
     if (result instanceof Error) throw new SystemPrincipalUnavailableError(result)
 
     return context.json(

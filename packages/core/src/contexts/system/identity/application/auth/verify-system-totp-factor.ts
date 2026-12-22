@@ -1,14 +1,28 @@
-import type {
-  SystemClockContext,
-  SystemD1Context,
-  SystemDatabaseContext,
-} from "@open-base/core/lib/database/execution-context"
+import type { SystemTotpCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-totp-credential.repository"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { matchSystemTotpFactor } from "@open-base/core/system/identity/lib/auth/match-system-totp-factor"
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { LoginRateLimitAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/login-rate-limit.adapter"
-import { SystemTotpCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-totp-credential.repository"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 
-type Context = SystemD1Context & SystemDatabaseContext & SystemClockContext
+type LoginRateLimitGateResult = {
+  limited: boolean
+}
+
+type Deps = Readonly<{
+  systemTotpCredentialRepository: SystemTotpCredentialRepository
+  rateLimit: Readonly<{
+    recordAndCheckSecondFactor: (
+      props: Readonly<{
+        accountId: string
+        now?: number
+      }>,
+    ) => Promise<LoginRateLimitGateResult>
+    resetSecondFactor: (
+      props: Readonly<{
+        accountId: string
+      }>,
+    ) => Promise<void>
+  }>
+}>
 
 type Props = Readonly<{ accountId: AccountId; code: string | null; keyMaterial: string }>
 
@@ -23,7 +37,10 @@ export type SystemTotpFactorVerification =
  * 一致したコードは使用済みとして保存し、同じコードを使い回せないようにする。
  */
 export class VerifySystemTotpFactor {
-  constructor(private readonly c: Context) {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
     Object.freeze(this)
   }
 
@@ -31,8 +48,7 @@ export class VerifySystemTotpFactor {
     const now = this.c.var.now()
     if (!Number.isSafeInteger(now.getTime())) return new Error("System clock is invalid")
 
-    const repository = new SystemTotpCredentialRepository(this.c)
-    const credential = await repository.find(props.accountId)
+    const credential = await this.deps.systemTotpCredentialRepository.find(props.accountId)
     if (credential instanceof Error) return credential
     if (credential === null || !credential.isActive)
       return Object.freeze({ kind: "not_enabled" as const })
@@ -40,8 +56,10 @@ export class VerifySystemTotpFactor {
       return Object.freeze({ kind: "rejected" as const, reason: "code_required" as const })
     }
 
-    const rateLimit = new LoginRateLimitAdapter(this.c)
-    const gate = await rateLimit.recordAndCheckSecondFactor({ accountId: props.accountId })
+    const gate = await this.deps.rateLimit.recordAndCheckSecondFactor({
+      accountId: props.accountId,
+      now: now.getTime(),
+    })
     if (gate.limited) {
       return Object.freeze({ kind: "rejected" as const, reason: "rate_limited" as const })
     }
@@ -57,7 +75,7 @@ export class VerifySystemTotpFactor {
       return Object.freeze({ kind: "rejected" as const, reason: "invalid_code" as const })
     }
 
-    const written = await repository.write(
+    const written = await this.deps.systemTotpCredentialRepository.write(
       { kind: "update", previous: credential, credential: matched.credential },
       [],
     )
@@ -66,7 +84,7 @@ export class VerifySystemTotpFactor {
       return Object.freeze({ kind: "rejected" as const, reason: "invalid_code" as const })
     }
 
-    await rateLimit.resetSecondFactor({ accountId: props.accountId })
+    await this.deps.rateLimit.resetSecondFactor({ accountId: props.accountId })
 
     return Object.freeze({ kind: "verified" as const, method: matched.method })
   }

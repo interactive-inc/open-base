@@ -1,10 +1,11 @@
+import {
+  createContext,
+  type SystemClockContext,
+  type SystemDatabaseContext,
+} from "@open-base/core/lib/database/execution-context"
 import { afterEach, describe, expect, vi, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { drizzle, type DrizzleD1Database } from "drizzle-orm/d1"
-import type {
-  SystemClockContext,
-  SystemDatabaseContext,
-} from "@open-base/core/lib/database/execution-context"
 import { LoginRateLimitAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/login-rate-limit.adapter"
 import * as schema from "@open-base/core/database/schema/system/identity/system-core"
 
@@ -20,7 +21,10 @@ function createRateLimit(database: DrizzleD1Database<typeof schema>) {
   const context: SystemDatabaseContext & SystemClockContext = {
     var: { database, now: () => new Date() },
   }
-  return new LoginRateLimitAdapter(context)
+  return new LoginRateLimitAdapter({
+    env: createContext(binding).env,
+    var: { ...createContext(binding).var, ...context.var },
+  })
 }
 const rateLimit = createRateLimit(db)
 
@@ -508,7 +512,13 @@ describe("recordAndCheckPasswordReauthentication (パスワード再入力の Ac
   test("DB 障害時はログインのゲートと同じく fail-open で許可する", async () => {
     const bareDb = drizzle(await createLocalD1Database({ schema: "" }), { schema })
     const bareRateLimit = new LoginRateLimitAdapter({
-      var: { database: bareDb, now: () => new Date(0) },
+      env: createContext(binding).env,
+      var: {
+        ...createContext(binding).var,
+        ...{
+          var: { database: bareDb, now: () => new Date(0) },
+        }.var,
+      },
     })
 
     expect(

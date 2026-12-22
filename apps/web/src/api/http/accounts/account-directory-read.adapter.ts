@@ -2,7 +2,7 @@ import {
   type CompanyAccountParticipant,
   resolveCompanyAccountParticipants,
 } from "@/api/http/accounts/resolve-company-account-participants"
-import type { Context } from "@/bindings"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { openSystemAccountCatalog } from "@/lib/system/operations/open-system-account-catalog"
 import { openSystemIdentityCatalog } from "@/lib/system/operations/open-system-identity-catalog"
 
@@ -35,9 +35,7 @@ export class AccountDirectoryReadAdapter {
   }
 
   async list(props: Props): Promise<AccountDirectoryPage | Error> {
-    const systemAccounts = await openSystemAccountCatalog({
-      env: { DB: this.context.env.DB },
-    }).findMany()
+    const systemAccounts = await openSystemAccountCatalog(this.context).findMany()
     if (systemAccounts instanceof Error) return systemAccounts
     const selectedAccounts = systemAccounts.filter(
       (account) => props.status === null || account.status === props.status,
@@ -54,9 +52,9 @@ export class AccountDirectoryReadAdapter {
     const currentParticipants = participants.filter(
       (participant) => participant.status === "ACTIVE" || participant.status === "ON_LEAVE",
     )
-    const emails = await openSystemIdentityCatalog({
-      env: { DB: this.context.env.DB },
-    }).primaryEmailsForAccounts(currentParticipants.map((participant) => participant.accountId))
+    const emails = await openSystemIdentityCatalog(this.context).primaryEmailsForAccounts(
+      currentParticipants.map((participant) => participant.accountId),
+    )
     if (emails instanceof Error) return emails
     const accountsById = new Map(selectedAccounts.map((account) => [account.id, account]))
     const entries = currentParticipants

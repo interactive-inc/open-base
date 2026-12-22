@@ -15,7 +15,7 @@ import { SystemSessionRepository } from "@open-base/core/system/identity/infrast
 import { SystemAccessTokenIssuer } from "@open-base/core/system/identity/lib/auth/system-access-token-issuer"
 import { SystemIdentityTokenVerifier } from "@open-base/core/system/identity/lib/auth/system-identity-token-verifier"
 import { SystemSessionMaterialService } from "@open-base/core/system/identity/lib/auth/system-session-material-service"
-import { SystemSessionIssuanceAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-session-issuance.adapter"
+import { IssueSystemSession } from "@open-base/core/system/identity/application/auth/issue-system-session"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
@@ -38,36 +38,43 @@ export const POST = systemFactory.createHandlers(
       throw new SystemIdentityLoginUnavailableError()
     }
 
-    const result = await new IssueSystemIdentitySession({
+    const tokenVerifier = new SystemIdentityTokenVerifier({
+      excludedAudience: context.env.SERVICE_BINDING_ACCESS_TOKEN_AUDIENCE,
+    })
+    const loginTokenAdapter = new RecordSystemIdentityLoginTokenAdapter(context)
+    const identityLoginAdapter = new SystemIdentityLoginAdapter(context)
+    const accountRepository = new SystemAccountRepository(context)
+    const sessionRepository = new SystemSessionRepository(context)
+    const materialService = new SystemSessionMaterialService()
+    const accessTokenIssuer = new SystemAccessTokenIssuer(context.env.JWT_SECRET ?? "")
+    const sessionIssuer = new IssueSystemSession(context, {
+      accountRepository,
+      sessionRepository,
+      materialService,
+      accessTokenIssuer,
+      sessionTtlMilliseconds: Number(context.env.SYSTEM_SESSION_TTL_SECONDS ?? 604_800) * 1_000,
+      sessionMaxLifetimeMilliseconds,
+    })
+    const loginAuditAdapter = new SystemIdentityLoginAuditAdapter(context)
+    const systemIdentityVerificationKeyAdapter = new SystemIdentityVerificationKeyAdapter(context)
+    const verificationKeyAdapter = systemIdentityVerificationKeyAdapter.forIdentity({
+      jwks: context.env.IDENTITY_JWKS,
+      issuer,
+    })
+    const issueSystemIdentitySession = new IssueSystemIdentitySession(context, {
       identityIssuer: issuer,
       identityAudience: audience,
-      verificationKeyRepository: new SystemIdentityVerificationKeyAdapter({
-        jwks: context.env.IDENTITY_JWKS,
-        issuer,
-      }),
-      tokenVerifier: new SystemIdentityTokenVerifier({
-        excludedAudience: context.env.SERVICE_BINDING_ACCESS_TOKEN_AUDIENCE,
-      }),
-      loginTokenRepository: new RecordSystemIdentityLoginTokenAdapter({
-        env: { DB: context.env.DB },
-      }),
-      identityLoginRepository: new SystemIdentityLoginAdapter({
-        env: { DB: context.env.DB },
-      }),
-      sessionIssuer: new SystemSessionIssuanceAdapter({
-        accountRepository: new SystemAccountRepository({ database: context.env.DB }),
-        sessionRepository: new SystemSessionRepository({
-          context: { env: { DB: context.env.DB } },
-        }),
-        materialService: new SystemSessionMaterialService(),
-        accessTokenIssuer: new SystemAccessTokenIssuer(context.env.JWT_SECRET ?? ""),
-        sessionTtlMilliseconds: Number(context.env.SYSTEM_SESSION_TTL_SECONDS ?? 604_800) * 1_000,
-        sessionMaxLifetimeMilliseconds,
-      }),
-      loginAuditRepository: new SystemIdentityLoginAuditAdapter({
-        env: { DB: context.env.DB },
-      }),
-    }).issue(context.req.valid("json").token, context.var.now())
+      verificationKeyAdapter,
+      tokenVerifier,
+      loginTokenAdapter,
+      identityLoginAdapter,
+      sessionIssuer,
+      loginAuditAdapter,
+    })
+    const result = await issueSystemIdentitySession.execute({
+      token: context.req.valid("json").token,
+      now: context.var.now(),
+    })
     if (result.kind === "unavailable") {
       throw new SystemIdentityLoginUnavailableError()
     }

@@ -1,8 +1,8 @@
 import {
-  ACCESS_TOKEN_TYPE,
   type AccessTokenClaims,
+  ACCESS_TOKEN_TYPE,
   zAccessTokenClaims,
-} from "@open-base/core/system/identity/domain/schemas/auth/access-token-claims.schema"
+} from "@open-base/core/system/identity/lib/authentication/access-token-claims"
 import { SystemAccessTokenSecretValue } from "@open-base/core/system/identity/domain/values/auth/system-access-token-secret.value"
 import { jwtVerify, SignJWT } from "jose"
 

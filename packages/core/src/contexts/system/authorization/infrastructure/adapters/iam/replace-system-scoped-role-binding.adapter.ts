@@ -1,9 +1,9 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { accountChanges } from "@open-base/core/database/statements/system/identity/account-changes"
 
-type Context = Readonly<{
-  database: D1Database
+type OperationOptions = Readonly<{
   actorAccountId: string
   targetAccountId: string
   bindingId: string
@@ -23,15 +23,15 @@ export class ReplaceSystemScopedRoleBindingAdapter {
     Object.freeze(this)
   }
 
-  async execute(): Promise<
-    "replaced" | "forbidden" | "not_found" | "conflict" | "last_manager" | Error
-  > {
-    const { c } = this
+  async execute(
+    options: OperationOptions,
+  ): Promise<"replaced" | "forbidden" | "not_found" | "conflict" | "last_manager" | Error> {
+    const c = options
     const now = c.now.getTime()
     const expectedBindings = JSON.stringify(c.expectedBindings)
     const statements = [
       toD1Statement(
-        c.database,
+        this.c.env.DB,
         sql`SELECT CASE WHEN (EXISTS (
              SELECT 1 FROM system_accounts admin_actor
              JOIN system_role_bindings admin_binding ON admin_binding.account_id = admin_actor.id
@@ -84,7 +84,7 @@ export class ReplaceSystemScopedRoleBindingAdapter {
          )) THEN 1 ELSE json_extract('', '$') END AS ok`,
       ),
       toD1Statement(
-        c.database,
+        this.c.env.DB,
         sql`WITH expected AS (
              SELECT json_extract(value, '$.id') AS id,
                     json_extract(value, '$.roleId') AS role_id
@@ -109,18 +109,18 @@ export class ReplaceSystemScopedRoleBindingAdapter {
            ) THEN 1 ELSE json_extract('{}', 'system_scoped_role_binding_conflict') END AS ok`,
       ),
       toD1Statement(
-        c.database,
+        this.c.env.DB,
         sql`UPDATE system_role_bindings SET revoked_at = ${now}
          WHERE account_id = ${c.targetAccountId} AND resource_type = ${c.resourceType} AND resource_id = ${c.resourceId}
            AND revoked_at IS NULL AND created_at <= ${now}
            AND id IN (SELECT json_extract(value, '$.id') FROM json_each(${expectedBindings}))`,
       ),
       toD1Statement(
-        c.database,
+        this.c.env.DB,
         sql`SELECT CASE WHEN changes() = ${c.expectedBindings.length} THEN 1 ELSE json_extract('{}', 'system_scoped_role_binding_conflict') END AS ok`,
       ),
       toD1Statement(
-        c.database,
+        this.c.env.DB,
         sql`SELECT CASE WHEN NOT EXISTS (
            SELECT 1 FROM system_role_bindings old
            WHERE old.account_id = ${c.targetAccountId} AND old.resource_type = ${c.resourceType} AND old.resource_id = ${c.resourceId}
@@ -128,21 +128,21 @@ export class ReplaceSystemScopedRoleBindingAdapter {
          ) THEN 1 ELSE json_extract('', '$') END AS ok`,
       ),
       toD1Statement(
-        c.database,
+        this.c.env.DB,
         sql`INSERT INTO system_role_bindings
            (id, account_id, role_id, resource_type, resource_id, created_at, revoked_at)
          VALUES (${c.bindingId}, ${c.targetAccountId}, ${c.roleId}, ${c.resourceType}, ${c.resourceId}, ${now}, NULL)`,
       ),
       toD1Statement(
-        c.database,
+        this.c.env.DB,
         accountChanges.incrementTokenVersion({ accountId: c.targetAccountId, at: now }),
       ),
       toD1Statement(
-        c.database,
+        this.c.env.DB,
         sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
       ),
       toD1Statement(
-        c.database,
+        this.c.env.DB,
         sql`SELECT CASE WHEN NOT EXISTS (
            SELECT 1 FROM system_role_bindings replaced
            JOIN system_iam_role_permissions prior_permission ON prior_permission.role_id = replaced.role_id
@@ -161,7 +161,7 @@ export class ReplaceSystemScopedRoleBindingAdapter {
       ...c.auditStatements,
     ]
     try {
-      const results = await c.database.batch(statements)
+      const results = await this.c.env.DB.batch(statements)
       return results.length === statements.length && results.every((result) => result.success)
         ? "replaced"
         : new Error("System scoped role replacement batch did not succeed")

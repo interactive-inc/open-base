@@ -1,19 +1,19 @@
 import {
-  zAccountId,
   type AccountId,
-} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+  zAccountId,
+} from "@open-base/core/system/identity/lib/authentication/account-id"
 import {
-  identityProviderSchema,
   type IdentityProvider,
-} from "@open-base/core/system/identity/domain/schemas/identity/identity-provider.schema"
+  identityProviderSchema,
+} from "@open-base/core/system/identity/lib/authentication/identity-provider"
 import {
-  zIdentityId,
   type IdentityId,
-} from "@open-base/core/system/identity/domain/schemas/identity/identity-id.schema"
+  zIdentityId,
+} from "@open-base/core/system/identity/lib/authentication/identity-id"
 import {
-  identitySubjectSchema,
   type IdentitySubject,
-} from "@open-base/core/system/identity/domain/schemas/identity/identity-subject.schema"
+  identitySubjectSchema,
+} from "@open-base/core/system/identity/lib/authentication/identity-subject"
 import { InvalidIdentityBindingError } from "@open-base/core/system/identity/domain/errors"
 import { z } from "zod"
 
@@ -29,7 +29,7 @@ const propsSchema = z
   })
   .strict()
 
-type ParsedProps = z.output<typeof propsSchema>
+type Props = z.output<typeof propsSchema>
 
 export type IdentityBindingState = "active" | "pending" | "revoked"
 
@@ -46,7 +46,7 @@ export class IdentityBindingEntity {
   readonly #activatedAtEpochMilliseconds: number | null
   readonly #revokedAtEpochMilliseconds: number | null
 
-  private constructor(props: ParsedProps) {
+  private constructor(props: Props) {
     this.id = props.id
     this.accountId = props.accountId
     this.provider = props.provider
@@ -64,7 +64,9 @@ export class IdentityBindingEntity {
       return new InvalidIdentityBindingError("invalid_shape", parsed.error)
     }
 
-    const { createdAt, activatedAt, revokedAt } = parsed.data
+    const createdAt = parsed.data.createdAt
+    const activatedAt = parsed.data.activatedAt
+    const revokedAt = parsed.data.revokedAt
 
     if (activatedAt !== null && activatedAt.getTime() < createdAt.getTime()) {
       return new InvalidIdentityBindingError("activation_before_creation")
@@ -127,7 +129,7 @@ export class IdentityBindingEntity {
     )
   }
 
-  private toProps(): ParsedProps {
+  private toProps(): Props {
     return {
       id: this.id,
       accountId: this.accountId,

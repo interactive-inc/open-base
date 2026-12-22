@@ -1,18 +1,18 @@
 import {
-  zAccountId,
   type AccountId,
-} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+  zAccountId,
+} from "@open-base/core/system/identity/lib/authentication/account-id"
 import {
-  iamRoleIdSchema,
   type IamRoleId,
-} from "@open-base/core/system/authorization/domain/schemas/iam/iam-role.schema"
+  iamRoleIdSchema,
+} from "@open-base/core/system/authorization/lib/access/iam-role"
 import { InvalidRoleBindingError } from "@open-base/core/system/authorization/domain/errors"
 import {
-  roleBindingIdSchema,
-  roleBindingResourceSchema,
   type RoleBindingId,
   type RoleBindingResource,
-} from "@open-base/core/system/authorization/domain/schemas/iam/role-binding.schema"
+  roleBindingIdSchema,
+  roleBindingResourceSchema,
+} from "@open-base/core/system/authorization/lib/access/role-binding"
 import { z } from "zod"
 
 const propsSchema = z
@@ -26,7 +26,7 @@ const propsSchema = z
   })
   .strict()
 
-type ParsedProps = z.output<typeof propsSchema>
+type Props = z.output<typeof propsSchema>
 
 /** AccountへRoleをglobalまたはopaque resource単位で関連付けるSystem binding。 */
 export class RoleBindingEntity {
@@ -37,7 +37,7 @@ export class RoleBindingEntity {
   readonly #createdAtEpochMilliseconds: number
   readonly #revokedAtEpochMilliseconds: number | null
 
-  private constructor(props: ParsedProps) {
+  private constructor(props: Props) {
     this.id = props.id
     this.accountId = props.accountId
     this.roleId = props.roleId
@@ -105,7 +105,7 @@ export class RoleBindingEntity {
     return RoleBindingEntity.create({ ...this.toProps(), revokedAt: at })
   }
 
-  private toProps(): ParsedProps {
+  private toProps(): Props {
     return {
       id: this.id,
       accountId: this.accountId,

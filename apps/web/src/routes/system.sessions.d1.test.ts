@@ -1,18 +1,21 @@
+import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
+import { SystemTotpCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-totp-credential.repository"
+import { LoginRateLimitAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/login-rate-limit.adapter"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { createSystemSessionApplications } from "@system/test/create-system-session-applications.test-support"
 import { requireIssuedSystemSession } from "@system/test/require-issued-system-session.test-support"
-import { systemCoreSchema } from "@open-base/core/database/schema/system/identity/system-core"
-import { drizzle } from "drizzle-orm/d1"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { BeginSystemTotpEnrollment } from "@open-base/core/system/identity/application/auth/begin-system-totp-enrollment"
 import { EnableSystemTotp } from "@open-base/core/system/identity/application/auth/enable-system-totp"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { generateSystemTotpCode } from "@open-base/core/system/identity/lib/auth/generate-system-totp-code"
 import { systemTotpStepAt } from "@open-base/core/system/identity/lib/auth/system-totp-step-at"
 import { hashPassword } from "@open-base/core/system/identity/lib/auth/hash-password"
 import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
 import { SystemHTTPException } from "@/lib/system/errors"
 import * as systemSessionsRoute from "@/routes/system.sessions"
-import { DELETE, PATCH, POST, type SystemSessionHttpEnvironment } from "@/routes/system.sessions"
+import type { SystemSessionHttpEnvironment } from "@/lib/system/request-environment/system-factory"
+import { DELETE, PATCH, POST } from "@/routes/system.sessions"
 import { describe, expect, test } from "vitest"
 import { Hono } from "hono"
 import { hc } from "hono/client"
@@ -297,14 +300,11 @@ describe("System Session HTTP の二段階認証", () => {
       .bind(identityId, await hashPassword(password, pepper), issuedAt.getTime())
       .run()
 
-    const totpContext = {
-      env: { DB: fixture.context.env.DB },
-      var: {
-        database: drizzle(fixture.context.env.DB, { schema: systemCoreSchema }),
-        now: () => issuedAt,
-      },
-    }
-    const enrollment = await new BeginSystemTotpEnrollment(totpContext).execute({
+    const totpContext = createContext(fixture.context.env.DB, () => issuedAt)
+    const credentials = new SystemTotpCredentialRepository(totpContext)
+    const enrollment = await new BeginSystemTotpEnrollment(totpContext, {
+      systemTotpCredentialRepository: credentials,
+    }).execute({
       accountId: zAccountId.parse(totpAccountId),
       keyMaterial: pepper,
       issuer: "Example",
@@ -313,7 +313,11 @@ describe("System Session HTTP の二段階認証", () => {
     if (enrollment instanceof Error || "kind" in enrollment) throw new Error("enrollment failed")
     const enableCode = await generateSystemTotpCode(enrollment.secret, systemTotpStepAt(issuedAt))
     if (enableCode instanceof Error) throw enableCode
-    const enabled = await new EnableSystemTotp(totpContext).execute({
+    const enabled = await new EnableSystemTotp(totpContext, {
+      systemTotpCredentialRepository: credentials,
+      rateLimit: new LoginRateLimitAdapter(totpContext),
+      systemAuditEventRepository: new SystemAuditEventRepository(totpContext),
+    }).execute({
       accountId: zAccountId.parse(totpAccountId),
       code: enableCode,
       keyMaterial: pepper,

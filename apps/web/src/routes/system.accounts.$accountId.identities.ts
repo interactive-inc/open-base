@@ -1,7 +1,7 @@
 /** /system/accounts/:accountId/identities */
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { prepareSystemPasskeyEnrollment } from "@/lib/system/operations/prepare-system-passkey-enrollment"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SystemPasskeyEnrollmentAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-passkey-enrollment.adapter"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import {
   SystemAccountNotFoundError,
   SystemForbiddenError,
@@ -11,7 +11,7 @@ import {
   SystemInvalidSessionError,
   SystemPasswordInvalidError,
 } from "@/lib/system/errors"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { SystemPasswordValue } from "@open-base/core/system/identity/domain/values/auth/system-password.value"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { IdentityBindingEntity } from "@open-base/core/system/identity/domain/entities/identity-binding.entity"
@@ -34,18 +34,16 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
   if (!accountId.success) {
     throw new SystemAccountNotFoundError()
   }
-  const account = await new SystemAccountCatalogRepository({
-    env: { DB: context.env.DB },
-  }).find(accountId.data)
+  const systemAccountCatalogRepository = new SystemAccountCatalogRepository(context)
+  const account = await systemAccountCatalogRepository.find(accountId.data)
   if (account instanceof Error) {
     throw new SystemIdentityUnavailableError()
   }
   if (account === null) {
     throw new SystemAccountNotFoundError()
   }
-  const identities = await new SystemIdentityCatalogRepository({
-    env: { DB: context.env.DB },
-  }).findMany(accountId.data)
+  const systemIdentityCatalogRepository = new SystemIdentityCatalogRepository(context)
+  const identities = await systemIdentityCatalogRepository.findMany(accountId.data)
   if (identities instanceof Error) {
     throw new SystemIdentityUnavailableError()
   }
@@ -189,7 +187,7 @@ export const POST = systemFactory.createHandlers(
     if (afterJson instanceof Error) {
       throw new SystemIdentityUnavailableError()
     }
-    const auditEvent = createAuditEvent({
+    const auditEvent = createAuditEvent(context.var.uuid(), {
       actorAccountId: actorAccountId.data,
       action: SYSTEM_AUDIT_ACTIONS.systemIdentityCreated,
       targetType: "system:identity",
@@ -205,26 +203,22 @@ export const POST = systemFactory.createHandlers(
     if (auditEvent instanceof Error) {
       throw new SystemIdentityUnavailableError()
     }
-    const enrollment =
-      body.provider === "passkey"
-        ? await prepareSystemPasskeyEnrollment(
-            { env: { DB: context.env.DB } },
-            {
-              accountId: targetAccountId.data,
-              identityId: binding.id,
-              reason: "provisioning",
-              issuedByAccountId: actorAccountId.data,
-              now,
-            },
-          )
-        : null
+    let enrollment = null
+    if (body.provider === "passkey") {
+      const enrollmentAdapter = new SystemPasskeyEnrollmentAdapter(context)
+      enrollment = await enrollmentAdapter.prepare({
+        accountId: targetAccountId.data,
+        identityId: binding.id,
+        reason: "provisioning",
+        issuedByAccountId: actorAccountId.data,
+        now,
+      })
+    }
     if (enrollment instanceof Error) throw new SystemIdentityUnavailableError()
-    const auditStatements = new SystemAuditEventRepository({
-      env: { DB: context.env.DB },
-    }).prepareAppend(auditEvent)
-    const creation = await new SystemIdentityCatalogRepository({
-      env: { DB: context.env.DB },
-    }).create({
+    const auditRepository = new SystemAuditEventRepository(context)
+    const auditStatements = auditRepository.prepareAppend(auditEvent)
+    const systemIdentityCatalogRepository = new SystemIdentityCatalogRepository(context)
+    const creation = await systemIdentityCatalogRepository.create({
       actorAccountId: actorAccountId.data,
       binding,
       email,

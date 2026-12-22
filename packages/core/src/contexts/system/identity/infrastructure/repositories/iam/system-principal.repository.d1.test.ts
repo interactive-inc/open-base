@@ -1,3 +1,4 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { testAccountId } from "@/lib/system/test/system-test-id.test-support"
 import { expect, test } from "vitest"
@@ -23,7 +24,7 @@ test("指定AccountのPrincipalだけを一括復元し、未指定の主体を�
     SELECT 'principal:' || value, value, 'human', 'Member', NULL, 1, 0, 0 FROM json_each(?1)`)
     .bind(JSON.stringify([...ids, testAccountId("other-account")]))
     .run()
-  const repository = new SystemPrincipalRepository({ env: { DB: database } })
+  const repository = new SystemPrincipalRepository(createContext(database))
   queries = 0
   const principals = await repository.findMany({
     accountIds: [...ids, ids[0]!, testAccountId("missing")],
@@ -48,7 +49,7 @@ test("対象の壊れたPrincipalとDB障害では一括結果を返さない", 
     ('principal:valid', '${testAccountId("account:valid")}', 'human', 'Member', NULL, 1, 0, 0),
     ('principal:invalid', '${testAccountId("account:invalid")}', 'unknown', 'Member', NULL, 1, 0, 0)`,
   )
-  const repository = new SystemPrincipalRepository({ env: { DB: database } })
+  const repository = new SystemPrincipalRepository(createContext(database))
   expect(await repository.findMany({ accountIds: [testAccountId("account:valid")] })).toHaveLength(
     1,
   )

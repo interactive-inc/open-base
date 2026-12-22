@@ -1,4 +1,4 @@
-import { identitySubjectSchema } from "@open-base/core/system/identity/domain/schemas/identity/identity-subject.schema"
+import { identitySubjectSchema } from "@open-base/core/system/identity/lib/authentication/identity-subject"
 import { jwtVerify, type JWTVerifyGetKey } from "jose"
 import { z } from "zod"
 
@@ -16,7 +16,7 @@ const claimsSchema = z.object({
 
 export type SystemIdentityTokenClaims = z.infer<typeof claimsSchema>
 
-type Context = Readonly<{
+type Props = Readonly<{
   /**
    * ログインに使わせないaud。同じ発行者が別の入口向けに発行したtokenを、
    * audの一つにでも含むならSystem Sessionへ交換させない。未設定・空なら何も除かない。
@@ -26,7 +26,7 @@ type Context = Readonly<{
 
 /** 外部Identity tokenの署名・issuer・audience・期限・claimsを検証する。 */
 export class SystemIdentityTokenVerifier {
-  constructor(private readonly c: Context = {}) {}
+  constructor(private readonly props: Props = {}) {}
 
   async verify(
     input: Readonly<{
@@ -46,7 +46,7 @@ export class SystemIdentityTokenVerifier {
       })
       const audiences =
         typeof verified.payload.aud === "string" ? [verified.payload.aud] : verified.payload.aud
-      const excludedAudience = this.c.excludedAudience
+      const excludedAudience = this.props.excludedAudience
       if (
         excludedAudience !== undefined &&
         excludedAudience.length > 0 &&

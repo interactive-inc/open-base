@@ -1,5 +1,5 @@
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { createContext, type SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { SystemTotpCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-totp-credential.repository"
 
 export type SystemTotpStatus = Readonly<{
@@ -13,7 +13,9 @@ export async function readSystemTotpStatus(
   context: SystemD1Context,
   input: Readonly<{ accountId: AccountId }>,
 ): Promise<SystemTotpStatus | Error> {
-  const credential = await new SystemTotpCredentialRepository(context).find(input.accountId)
+  const credential = await new SystemTotpCredentialRepository(createContext(context)).find(
+    input.accountId,
+  )
   if (credential instanceof Error) return credential
 
   if (credential === null || !credential.isActive) {

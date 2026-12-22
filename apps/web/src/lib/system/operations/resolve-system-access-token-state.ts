@@ -1,5 +1,6 @@
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { SystemAccessTokenStateAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-access-token-state.adapter"
+import { createContext } from "@open-base/core/lib/database/execution-context"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { ReadAccessTokenState } from "@open-base/core/system/identity/interface/queries/read-access-token-state"
 
 /** 検証済みtokenのAccountと現在の失効状態を照合する。 */
 export function resolveSystemAccessTokenState(
@@ -13,5 +14,5 @@ export function resolveSystemAccessTokenState(
     at: Date
   }>,
 ) {
-  return new SystemAccessTokenStateAdapter({ database }).resolve(input)
+  return new ReadAccessTokenState(createContext(database)).resolve(input)
 }

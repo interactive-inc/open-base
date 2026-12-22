@@ -1,7 +1,7 @@
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import { SystemMachineCredentialEntity } from "@open-base/core/system/identity/domain/entities/system-machine-credential.entity"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
 import { SystemMachineCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/iam/system-machine-credential.repository"
@@ -34,14 +34,14 @@ export const GET = systemFactory.createHandlers(
       throw new SystemForbiddenError()
     }
     const principalId = context.req.valid("param").principalId
-    const principal = await new SystemPrincipalRepository({
-      env: { DB: context.env.DB },
-    }).find({ principalId })
+    const systemPrincipalRepository = new SystemPrincipalRepository(context)
+    const principal = await systemPrincipalRepository.find({
+      principalId,
+    })
     if (principal instanceof Error) throw new SystemPrincipalUnavailableError(principal)
     if (principal === null) throw new SystemPrincipalNotFoundError()
-    const credentials = await new SystemMachineCredentialRepository({
-      env: { DB: context.env.DB },
-    }).findMany(principalId)
+    const systemMachineCredentialRepository = new SystemMachineCredentialRepository(context)
+    const credentials = await systemMachineCredentialRepository.findMany(principalId)
     if (credentials instanceof Error) throw new SystemPrincipalUnavailableError(credentials)
 
     return context.json({ credentials: credentials.map(systemMachineCredentialResponse) }, 200)
@@ -71,9 +71,10 @@ export const POST = systemFactory.createHandlers(
     const actorAccountId = zAccountId.safeParse(context.var.userId)
     if (!actorAccountId.success) throw new SystemInvalidSessionError()
     const principalId = context.req.valid("param").principalId
-    const principal = await new SystemPrincipalRepository({
-      env: { DB: context.env.DB },
-    }).find({ principalId })
+    const systemPrincipalRepository = new SystemPrincipalRepository(context)
+    const principal = await systemPrincipalRepository.find({
+      principalId,
+    })
     if (principal instanceof Error) throw new SystemPrincipalUnavailableError(principal)
     if (principal === null) throw new SystemPrincipalNotFoundError()
     if (principal.kind === "human") throw new SystemPrincipalInvalidError()
@@ -100,7 +101,7 @@ export const POST = systemFactory.createHandlers(
     if (credential instanceof Error) throw new SystemPrincipalInvalidError(credential)
     const after = StableSystemAuditJsonValue.create(systemMachineCredentialResponse(credential))
     if (after === null || after instanceof Error) throw new SystemPrincipalUnavailableError(after)
-    const event = createAuditEvent({
+    const event = createAuditEvent(context.var.uuid(), {
       actorAccountId: context.var.userId,
       action: SYSTEM_AUDIT_ACTIONS.authMachineCredentialCreated,
       targetType: "system:machine_credential",
@@ -114,11 +115,13 @@ export const POST = systemFactory.createHandlers(
       occurredAt: now,
     })
     if (event instanceof Error) throw new SystemPrincipalUnavailableError(event)
-    const systemContext = { env: { DB: context.env.DB } }
-    const creation = await new SystemMachineCredentialRepository(systemContext).create(
+    const systemMachineCredentialRepository = new SystemMachineCredentialRepository(context)
+    const auditRepository = new SystemAuditEventRepository(context)
+    const auditStatements = auditRepository.prepareAppend(event)
+    const creation = await systemMachineCredentialRepository.create(
       actorAccountId.data,
       credential,
-      new SystemAuditEventRepository(systemContext).prepareAppend(event),
+      auditStatements,
     )
     if (creation instanceof Error) throw new SystemPrincipalUnavailableError(creation)
     if (creation === "forbidden") throw new SystemForbiddenError()

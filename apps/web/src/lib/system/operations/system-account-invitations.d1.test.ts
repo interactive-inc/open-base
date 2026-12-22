@@ -1,7 +1,8 @@
+import { type Context, createContext } from "@open-base/core/lib/database/execution-context"
 import { describe, expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { prepareSystemAccountInvitationCreation } from "@open-base/core/system/authorization/interface/operations/system-account-invitations"
-import { revokeSystemAccountInvitation } from "@open-base/core/system/authorization/interface/operations/revoke-system-account-invitation"
+import { BuildSystemAccountInvitationInsert } from "@open-base/core/system/authorization/interface/operations/system-account-invitations"
+import { RevokeSystemAccountInvitation } from "@open-base/core/system/authorization/interface/operations/revoke-system-account-invitation"
 
 const schema = `
   CREATE TABLE system_account_invitations (
@@ -26,8 +27,8 @@ const schema = `
 
 const createdAt = new Date("2026-09-18T00:00:00.000Z")
 
-function prepare(database: D1Database) {
-  return prepareSystemAccountInvitationCreation(database, {
+function prepare(c: Context) {
+  return new BuildSystemAccountInvitationInsert(c).execute({
     id: "invite-1",
     token: "a".repeat(64),
     subject: "person@example.com",
@@ -43,7 +44,8 @@ function prepare(database: D1Database) {
 describe("System account invitations", () => {
   test("付随情報が失敗すると System 招待も保存しない", async () => {
     const database = await createLocalD1Database({ schema })
-    const invitation = prepare(database)
+    const c = createContext(database)
+    const invitation = prepare(c)
     expect(invitation).not.toBeInstanceOf(Error)
     if (invitation instanceof Error) throw invitation
 
@@ -61,32 +63,34 @@ describe("System account invitations", () => {
 
   test("使用済み招待は取り消さず、未使用招待の再取消は冪等", async () => {
     const database = await createLocalD1Database({ schema })
-    const invitation = prepare(database)
+    const c = createContext(database)
+    const invitation = prepare(c)
     if (invitation instanceof Error) throw invitation
     await invitation.run()
 
     const writtenAt = new Date(createdAt.getTime() + 1_000)
-    expect(await revokeSystemAccountInvitation(database, { id: "invite-1", writtenAt })).toBe(
+    expect(await new RevokeSystemAccountInvitation(c).execute({ id: "invite-1", writtenAt })).toBe(
       "revoked",
     )
-    expect(await revokeSystemAccountInvitation(database, { id: "invite-1", writtenAt })).toBe(
+    expect(await new RevokeSystemAccountInvitation(c).execute({ id: "invite-1", writtenAt })).toBe(
       "already_revoked",
     )
-    expect(await revokeSystemAccountInvitation(database, { id: "missing", writtenAt })).toBe(
+    expect(await new RevokeSystemAccountInvitation(c).execute({ id: "missing", writtenAt })).toBe(
       "not_found",
     )
 
     await database
       .prepare("UPDATE system_account_invitations SET accepted_by_account_id = 'account-1'")
       .run()
-    expect(await revokeSystemAccountInvitation(database, { id: "invite-1", writtenAt })).toBe(
+    expect(await new RevokeSystemAccountInvitation(c).execute({ id: "invite-1", writtenAt })).toBe(
       "used",
     )
   })
 
   test("不正なリソースと時刻の招待を準備しない", async () => {
     const database = await createLocalD1Database({ schema })
-    const invalid = prepareSystemAccountInvitationCreation(database, {
+    const c = createContext(database)
+    const invalid = new BuildSystemAccountInvitationInsert(c).execute({
       id: "invite-2",
       token: "b".repeat(64),
       subject: null,

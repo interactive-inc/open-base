@@ -1,11 +1,27 @@
+import type { PasswordResetTokenHash } from "@open-base/core/system/identity/lib/authentication/password-reset-token-hash"
+import { createUnitContext } from "@open-base/core/lib/database/context.test-support"
 import { describe, expect, vi, test } from "vitest"
 import { CreatePasswordResetChallenge } from "@open-base/core/system/identity/application/auth/create-password-reset-challenge"
-import type { PasswordResetEmailAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/password-reset-email.adapter"
-import type { CreateSystemPasswordResetChallengeAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/create-system-password-reset-challenge.adapter"
 
-type CreateChallenge =
-  CreateSystemPasswordResetChallengeAdapter["createSystemPasswordResetChallenge"]
-type SendEmail = PasswordResetEmailAdapter["send"]
+type Props = Readonly<{
+  actorAccountId: string | null
+  id: string
+  tokenHash: PasswordResetTokenHash
+  accountId: string
+  identityId: string
+  createdAt: Date
+  expiresAt: Date
+  metadataJson: string | null
+}>
+
+type SendProps = Readonly<{
+  origin: string
+  token: string
+  to: string
+}>
+
+type CreateChallenge = (props: Props) => Promise<void | Error>
+type SendEmail = (props: SendProps) => Promise<"sent" | "skipped" | Error>
 type ChallengeProps = Parameters<CreateChallenge>[0]
 type EmailProps = Parameters<SendEmail>[0]
 
@@ -24,26 +40,28 @@ function createHarness(
   const deferred: Promise<void>[] = []
   const challenges: ChallengeProps[] = []
   const emails: EmailProps[] = []
-  const application = new CreatePasswordResetChallenge({
-    now: () => new Date("2026-01-01T00:00:00.000Z"),
-    auditContext: {
-      requestId: "request-1",
-      clientName: "web",
-      clientIp: "192.0.2.1",
-      externalRequestId: null,
+  const application = new CreatePasswordResetChallenge(
+    createUnitContext(() => new Date("2026-01-01T00:00:00.000Z")),
+    {
+      auditContext: {
+        requestId: "request-1",
+        clientName: "web",
+        clientIp: "192.0.2.1",
+        externalRequestId: null,
+      },
+      createChallenge: async (props) => {
+        challenges.push(props)
+        return options.createChallenge?.(props)
+      },
+      sendEmail: async (props) => {
+        emails.push(props)
+        return options.sendEmail ? options.sendEmail(props) : "sent"
+      },
+      runAfterResponse: (task) => {
+        deferred.push(task)
+      },
     },
-    createChallenge: async (props) => {
-      challenges.push(props)
-      return options.createChallenge?.(props)
-    },
-    sendEmail: async (props) => {
-      emails.push(props)
-      return options.sendEmail ? options.sendEmail(props) : "sent"
-    },
-    runAfterResponse: (task) => {
-      deferred.push(task)
-    },
-  })
+  )
   return { application, deferred, challenges, emails }
 }
 
@@ -51,7 +69,7 @@ describe("CreatePasswordResetChallenge", () => {
   test("実在しない宛先は何も保存・送信せず同じ受付結果を返す", async () => {
     const harness = createHarness()
 
-    const result = harness.application.execute({
+    const result = await harness.application.execute({
       origin: "https://app.example.com",
       recipient: null,
     })
@@ -62,7 +80,7 @@ describe("CreatePasswordResetChallenge", () => {
     expect(harness.emails).toHaveLength(0)
   })
 
-  test("実在する宛先でもメール送信を待たずに同じ受付結果を同期的に返す", async () => {
+  test("実在する宛先でもメール送信を待たずに同じ受付結果を返す", async () => {
     let releaseEmail: (() => void) | undefined
     const emailStarted = Promise.withResolvers<void>()
     const harness = createHarness({
@@ -74,9 +92,11 @@ describe("CreatePasswordResetChallenge", () => {
       },
     })
 
-    const result = harness.application.execute({ origin: "https://app.example.com", recipient })
+    const result = await harness.application.execute({
+      origin: "https://app.example.com",
+      recipient,
+    })
 
-    expect(result).not.toBeInstanceOf(Promise)
     expect(result).toEqual({ ok: true })
     expect(harness.deferred).toHaveLength(1)
 
@@ -97,7 +117,10 @@ describe("CreatePasswordResetChallenge", () => {
       createChallenge: async () => new Error("d1_unavailable"),
     })
 
-    const result = harness.application.execute({ origin: "https://app.example.com", recipient })
+    const result = await harness.application.execute({
+      origin: "https://app.example.com",
+      recipient,
+    })
 
     expect(result).toEqual({ ok: true })
     expect(await harness.deferred[0]).toBeUndefined()
@@ -115,8 +138,8 @@ describe("CreatePasswordResetChallenge", () => {
       },
     })
 
-    failed.application.execute({ origin: "https://app.example.com", recipient })
-    thrown.application.execute({ origin: "https://app.example.com", recipient })
+    await failed.application.execute({ origin: "https://app.example.com", recipient })
+    await thrown.application.execute({ origin: "https://app.example.com", recipient })
 
     expect(await failed.deferred[0]).toBeUndefined()
     expect(await thrown.deferred[0]).toBeUndefined()

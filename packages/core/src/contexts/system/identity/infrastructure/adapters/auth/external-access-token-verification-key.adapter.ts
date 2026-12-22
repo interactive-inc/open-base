@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SystemIdentityIssuerValue } from "@open-base/core/system/identity/domain/values/identity/system-identity-issuer.value"
 import { SystemIdentityVerificationKeyAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-identity-verification-key.adapter"
 import { createRemoteJWKSet, type JWTVerifyGetKey } from "jose"
@@ -15,7 +16,7 @@ function secureOrigin(value: string): URL | Error {
     const url = new URL(value)
 
     if (
-      !new SystemIdentityIssuerValue(url).isSecure ||
+      !new SystemIdentityIssuerValue({ issuer: url }).isSecure ||
       url.username !== "" ||
       url.password !== "" ||
       url.pathname !== "/" ||
@@ -66,19 +67,20 @@ async function discoverRemoteKey(issuer: URL): Promise<JWTVerifyGetKey | Error> 
 }
 
 /** 設定済みの外部IdPからaccess token検証鍵を解決する。 */
-type Context = Readonly<{ issuer: string; jwks: string | undefined }>
+type OperationOptions = Readonly<{ issuer: string; jwks: string | undefined }>
+
 export class ExternalAccessTokenVerificationKeyAdapter {
   constructor(private readonly c: Context) {}
-  async resolve(): Promise<JWTVerifyGetKey | Error> {
-    const props = this.c
+  async resolve(options: OperationOptions): Promise<JWTVerifyGetKey | Error> {
+    const props = options
     const issuer = secureOrigin(props.issuer)
     if (issuer instanceof Error) return issuer
 
     if (props.jwks !== undefined) {
-      return new SystemIdentityVerificationKeyAdapter({
+      return new SystemIdentityVerificationKeyAdapter(this.c).resolve({
         issuer: issuer.origin,
         jwks: props.jwks,
-      }).resolve()
+      })
     }
 
     return await discoverRemoteKey(issuer)

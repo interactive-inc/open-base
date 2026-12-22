@@ -1,14 +1,10 @@
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import type { IdentityId } from "@open-base/core/system/identity/domain/schemas/identity/identity-id.schema"
+import { createContext, type SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import type { IdentityId } from "@open-base/core/system/identity/lib/authentication/identity-id"
 import {
   SystemPasskeyEnrollmentAdapter,
   type SystemPasskeyEnrollmentReason,
 } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-passkey-enrollment.adapter"
-import {
-  prepareSystemPasskeyEnrollment,
-  type SystemPasskeyEnrollmentGrant,
-} from "@/lib/system/operations/prepare-system-passkey-enrollment"
 
 /**
  * 既存のパスキーIdentityへ招待を発行する。作成直後の登録と、パスキーを失くしたときの再登録に使う。
@@ -23,11 +19,14 @@ export async function issueSystemPasskeyEnrollment(
     now: Date
     lifetimeMilliseconds?: number
   }>,
-): Promise<(SystemPasskeyEnrollmentGrant & { identityId: IdentityId }) | "no_identity" | Error> {
-  const target = await new SystemPasskeyEnrollmentAdapter(context).findTarget(input.accountId)
+): Promise<
+  Readonly<{ token: string; expiresAt: Date; identityId: IdentityId }> | "no_identity" | Error
+> {
+  const enrollmentAdapter = new SystemPasskeyEnrollmentAdapter(createContext(context))
+  const target = await enrollmentAdapter.findTarget(input.accountId)
   if (target instanceof Error) return target
   if (target === null) return "no_identity"
-  const prepared = await prepareSystemPasskeyEnrollment(context, {
+  const prepared = await enrollmentAdapter.prepare({
     ...input,
     identityId: target.identityId,
   })

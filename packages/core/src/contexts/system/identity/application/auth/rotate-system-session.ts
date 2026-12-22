@@ -1,41 +1,41 @@
-import { createSessionAudit } from "@open-base/core/system/identity/domain/policies/create-session-audit.policy"
-import { createSessionRotationAudits } from "@open-base/core/system/identity/domain/policies/create-session-rotation-audits.policy"
-import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { SystemAccountRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-account.repository"
-import type { SystemSessionAuditContext } from "@open-base/core/system/audit/domain/definitions/audit/system-session-audit-context.definition"
+import type { SystemAccountRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-account.repository"
+import type { SystemSessionRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-session.repository"
+import type { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { AccountSessionService } from "@open-base/core/system/identity/domain/services/account-session.service"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { CreateSessionAuditService } from "@open-base/core/system/identity/domain/services/create-session-audit.service"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import type { SystemSessionAuditContext } from "@open-base/core/system/audit/domain/values/audit/system-session-audit-context.value"
 import type {
   SystemAccessTokenIssuer,
   SystemSessionMaterial,
-} from "@open-base/core/system/identity/domain/definitions/auth/system-session-issuance.definition"
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import type { SessionId } from "@open-base/core/system/identity/domain/schemas/auth/session-id.schema"
+} from "@open-base/core/system/identity/interface/ports/system-session-issuance"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import type { SessionId } from "@open-base/core/system/identity/lib/authentication/session-id"
 import { SessionRotationValue } from "@open-base/core/system/identity/domain/values/auth/session-rotation.value"
 import { SessionEntity } from "@open-base/core/system/identity/domain/entities/session.entity"
-import type { SystemSessionRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-session.repository"
 
-export type SystemAuditEventAppender = Readonly<{
-  append: (event: SystemAuditEventProps) => Promise<void | Error>
-}>
+const createSessionAuditService = new CreateSessionAuditService()
 
-type Props = Readonly<{
-  accountRepository: Pick<SystemAccountRepository, "find">
-  sessionRepository: Pick<
-    SystemSessionRepository,
-    "find" | "revokeFamilyWithAudit" | "rotateWithAudit"
-  >
-  auditAppender: SystemAuditEventAppender
+const accountSessionService = new AccountSessionService()
+
+type Deps = Readonly<{
+  accountRepository: SystemAccountRepository
+  sessionRepository: SystemSessionRepository
+  systemAuditEventRepository: OpenAuditWriter
   materialService: SystemSessionMaterial
   accessTokenIssuer: SystemAccessTokenIssuer
   sessionTtlMilliseconds: number
   sessionMaxLifetimeMilliseconds: number
 }>
 
-export type RotateSystemSessionCommand = Readonly<{
+type Props = Readonly<{
   rawToken: string
   now: Date
   auditContext: SystemSessionAuditContext
 }>
+
+export type RotateSystemSessionCommand = Props
 
 export type RotateSystemSessionResult =
   | Readonly<{
@@ -48,67 +48,67 @@ export type RotateSystemSessionResult =
       expiresAt: Date
     }>
   | Readonly<{ kind: "rejected"; reason: "reused" | "invalid" }>
-type RotateSystemSessionContext = Props
-type Context = RotateSystemSessionContext
 
 /**
  * システムセッションをローテーションする。後継はfamilyの認証時刻を引き継ぎ、
  * 絶対寿命を過ぎたfamilyはrefreshを拒否して失効させ、再ログインを求める。
  */
 export class RotateSystemSession {
-  constructor(private readonly c: Context) {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
     Object.freeze(this)
   }
 
-  async execute(command: RotateSystemSessionCommand): Promise<RotateSystemSessionResult | Error> {
-    const nowEpochMilliseconds = command.now.getTime()
-    const expiresAtEpochMilliseconds = nowEpochMilliseconds + this.c.sessionTtlMilliseconds
+  async execute(props: Props): Promise<RotateSystemSessionResult | Error> {
+    const nowEpochMilliseconds = props.now.getTime()
+    const expiresAtEpochMilliseconds = nowEpochMilliseconds + this.deps.sessionTtlMilliseconds
 
     if (
       !Number.isSafeInteger(nowEpochMilliseconds) ||
-      !Number.isSafeInteger(this.c.sessionTtlMilliseconds) ||
-      this.c.sessionTtlMilliseconds <= 0 ||
-      !Number.isSafeInteger(this.c.sessionMaxLifetimeMilliseconds) ||
-      this.c.sessionMaxLifetimeMilliseconds <= 0 ||
+      !Number.isSafeInteger(this.deps.sessionTtlMilliseconds) ||
+      this.deps.sessionTtlMilliseconds <= 0 ||
+      !Number.isSafeInteger(this.deps.sessionMaxLifetimeMilliseconds) ||
+      this.deps.sessionMaxLifetimeMilliseconds <= 0 ||
       !Number.isSafeInteger(expiresAtEpochMilliseconds)
     ) {
       return new Error("System SessionEntity rotation time is invalid")
     }
 
-    const tokenHash = await this.c.materialService.hashRawToken(command.rawToken)
+    const tokenHash = await this.deps.materialService.hashRawToken(props.rawToken)
     if (tokenHash instanceof Error) return tokenHash
-    const current = await this.c.sessionRepository.find(tokenHash)
+    const current = await this.deps.sessionRepository.find(tokenHash)
     if (current instanceof Error) return current
-    if (current === null) return this.rejectUnknown(command)
+    if (current === null) return this.rejectUnknown(props)
 
-    const useRejection = current.getUseRejection(command.now)
+    const useRejection = current.getUseRejection(props.now)
     if (useRejection === "rotated" || useRejection === "revoked") {
-      return this.rejectKnown(current, "reused", command)
+      return this.rejectKnown(current, "reused", props)
     }
-    const lifetimeEnd = current.getLifetimeEnd(this.c.sessionMaxLifetimeMilliseconds)
+    const lifetimeEnd = current.getLifetimeEnd(this.deps.sessionMaxLifetimeMilliseconds)
     if (
       lifetimeEnd === null ||
-      current.exceedsLifetime(command.now, this.c.sessionMaxLifetimeMilliseconds)
+      current.exceedsLifetime(props.now, this.deps.sessionMaxLifetimeMilliseconds)
     ) {
-      return this.rejectKnown(current, "invalid", command, "session_lifetime_exceeded")
+      return this.rejectKnown(current, "invalid", props, "session_lifetime_exceeded")
     }
-    if (useRejection !== null) return this.rejectKnown(current, "invalid", command)
+    if (useRejection !== null) return this.rejectKnown(current, "invalid", props)
 
-    const accountSession = await SystemAccountRepository.resolveSession({
-      accountRepository: this.c.accountRepository,
-      accountId: current.accountId,
-      sessionTokenVersion: current.tokenVersion,
-    })
+    const accountSession = accountSessionService.resolve(
+      await this.deps.accountRepository.find(current.accountId),
+      current.tokenVersion,
+    )
     if (accountSession instanceof Error) return accountSession
     if (accountSession.kind === "rejected") {
-      return this.rejectKnown(current, "invalid", command)
+      return this.rejectKnown(current, "invalid", props)
     }
 
-    const sessionId = this.c.materialService.generateSessionId()
+    const sessionId = this.deps.materialService.generateSessionId()
     if (sessionId instanceof Error) return sessionId
-    const rawToken = this.c.materialService.generateRawToken()
+    const rawToken = this.deps.materialService.generateRawToken()
     if (rawToken instanceof Error) return rawToken
-    const successorTokenHash = await this.c.materialService.hashRawToken(rawToken)
+    const successorTokenHash = await this.deps.materialService.hashRawToken(rawToken)
     if (successorTokenHash instanceof Error) return successorTokenHash
 
     const expiresAt = new Date(Math.min(expiresAtEpochMilliseconds, lifetimeEnd.getTime()))
@@ -119,27 +119,27 @@ export class RotateSystemSession {
       tokenHash: successorTokenHash,
       tokenVersion: accountSession.account.tokenVersion,
       authenticatedAt: current.authenticatedAt,
-      createdAt: command.now,
+      createdAt: props.now,
       expiresAt,
       rotatedAt: null,
       revokedAt: null,
     })
     if (successor instanceof Error) return successor
 
-    const rotation = SessionRotationValue.create(current, successor, command.now)
+    const rotation = SessionRotationValue.create(current, successor, props.now)
     if (rotation instanceof Error) return rotation
-    const audits = createSessionRotationAudits(rotation, command.auditContext)
+    const audits = createSessionAuditService.rotation(this.c.var.uuid, rotation, props.auditContext)
     if (audits instanceof Error) return audits
 
-    const accessToken = await this.c.accessTokenIssuer.issue({
+    const accessToken = await this.deps.accessTokenIssuer.issue({
       accountId: successor.accountId,
       tokenVersion: successor.tokenVersion,
       sessionFamilyId: successor.familyId,
-      now: command.now,
+      now: props.now,
     })
     if (accessToken instanceof Error) return accessToken
 
-    const decision = await this.c.sessionRepository.rotateWithAudit(rotation, audits)
+    const decision = await this.deps.sessionRepository.rotateWithAudit(rotation, audits)
     if (decision instanceof Error) return decision
     if (decision !== "rotated") {
       return Object.freeze({ kind: "rejected" as const, reason: decision })
@@ -156,10 +156,8 @@ export class RotateSystemSession {
     })
   }
 
-  private async rejectUnknown(
-    command: RotateSystemSessionCommand,
-  ): Promise<RotateSystemSessionResult | Error> {
-    const audit = createSessionAudit({
+  private async rejectUnknown(command: Props): Promise<RotateSystemSessionResult | Error> {
+    const audit = createSessionAuditService.create(this.c.var.uuid(), {
       actorAccountId: null,
       action: SYSTEM_AUDIT_ACTIONS.authSessionRotate,
       targetId: null,
@@ -169,7 +167,7 @@ export class RotateSystemSession {
       context: command.auditContext,
     })
     if (audit instanceof Error) return audit
-    const appendError = await this.c.auditAppender.append(audit)
+    const appendError = await this.deps.systemAuditEventRepository.append(audit)
 
     return appendError instanceof Error
       ? appendError
@@ -179,7 +177,7 @@ export class RotateSystemSession {
   private async rejectKnown(
     current: SessionEntity,
     reason: "reused" | "invalid",
-    command: RotateSystemSessionCommand,
+    command: Props,
     reasonCode:
       | "refresh_token_reused"
       | "session_invalid"
@@ -187,7 +185,7 @@ export class RotateSystemSession {
       ? "refresh_token_reused"
       : "session_invalid",
   ): Promise<RotateSystemSessionResult | Error> {
-    const audit = createSessionAudit({
+    const audit = createSessionAuditService.create(this.c.var.uuid(), {
       actorAccountId: current.accountId,
       action: SYSTEM_AUDIT_ACTIONS.authSessionRotate,
       targetId: current.id,
@@ -197,7 +195,7 @@ export class RotateSystemSession {
       context: command.auditContext,
     })
     if (audit instanceof Error) return audit
-    const revocationError = await this.c.sessionRepository.revokeFamilyWithAudit({
+    const revocationError = await this.deps.sessionRepository.revokeFamilyWithAudit({
       familyId: current.familyId,
       revokedAt: command.now,
       audit,

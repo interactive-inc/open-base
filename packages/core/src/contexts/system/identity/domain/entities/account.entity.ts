@@ -1,11 +1,11 @@
 import {
-  zAccountId,
   type AccountId,
-} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+  zAccountId,
+} from "@open-base/core/system/identity/lib/authentication/account-id"
 import {
-  accountStatusSchema,
   type AccountStatus,
-} from "@open-base/core/system/identity/domain/schemas/iam/account-status.schema"
+  accountStatusSchema,
+} from "@open-base/core/system/identity/lib/authentication/account-status"
 import { InvalidAccountError } from "@open-base/core/system/identity/domain/errors"
 import { z } from "zod"
 
@@ -22,7 +22,7 @@ const propsSchema = z
   })
   .strict()
 
-type ParsedProps = z.output<typeof propsSchema>
+type Props = z.output<typeof propsSchema>
 
 /**
  * Systemの認証主体。人物・従業員・組織・credential・表示profileは所有しない。
@@ -35,7 +35,7 @@ export class AccountEntity {
   readonly #createdAtEpochMilliseconds: number
   readonly #updatedAtEpochMilliseconds: number
 
-  private constructor(props: ParsedProps) {
+  private constructor(props: Props) {
     this.id = props.id
     this.status = props.status
     this.tokenVersion = props.tokenVersion
@@ -136,7 +136,7 @@ export class AccountEntity {
     return null
   }
 
-  private toProps(): ParsedProps {
+  private toProps(): Props {
     return {
       id: this.id,
       status: this.status,

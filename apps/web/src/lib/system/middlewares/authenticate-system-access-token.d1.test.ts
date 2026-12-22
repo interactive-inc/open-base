@@ -1,4 +1,5 @@
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { systemDatabaseMiddleware } from "@system/test/system-database-middleware.test-support"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
@@ -55,6 +56,7 @@ describe("authenticateSystemAccessToken", () => {
 
     const app = systemFactory
       .createApp()
+      .use("*", systemDatabaseMiddleware)
       .use("*", async (context, next) => {
         context.set("now", () => now)
         await next()

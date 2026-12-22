@@ -43,11 +43,10 @@ export const POST = systemFactory.createHandlers(
     const now = context.var.now()
     if (!Number.isSafeInteger(now.getTime())) throw new SystemBootstrapUnavailableError()
 
-    const systemContext = { env: { DB: context.env.DB } }
-    const accountId = await findSystemPasskeyAccountByEmail(systemContext, body.email)
+    const accountId = await findSystemPasskeyAccountByEmail(context, body.email)
     if (accountId instanceof Error) throw new SystemBootstrapUnavailableError()
     if (accountId === null) throw new SystemNotFoundError()
-    const enrollment = await issueSystemPasskeyEnrollment(systemContext, {
+    const enrollment = await issueSystemPasskeyEnrollment(context, {
       accountId,
       reason: "recovery",
       issuedByAccountId: null,

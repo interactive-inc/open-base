@@ -1,6 +1,6 @@
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
 import { SystemDeliveryRepository } from "@open-base/core/system/delivery/infrastructure/repositories/events/system-delivery.repository"
@@ -90,14 +90,14 @@ export const PATCH = systemFactory.createHandlers(
     const accountId = zAccountId.safeParse(context.var.userId)
     if (!accountId.success) throw new SystemDeliveryUnavailableError(accountId.error)
     if (input.action === "claim") {
-      const principal = await new SystemPrincipalRepository({
-        env: { DB: context.env.DB },
-      }).find({ accountId: accountId.data })
+      const systemPrincipalRepository = new SystemPrincipalRepository(context)
+      const principal = await systemPrincipalRepository.find({
+        accountId: accountId.data,
+      })
       if (principal instanceof Error) throw new SystemDeliveryUnavailableError(principal)
       if (principal === null || principal.kind === "human") throw new SystemForbiddenError()
     }
-    const systemContext = { env: { DB: context.env.DB } }
-    const repository = new SystemDeliveryRepository(systemContext)
+    const repository = new SystemDeliveryRepository(context)
     const current = await repository.find(input.kind, context.req.valid("param").deliveryId)
     if (current instanceof Error) throw new SystemDeliveryUnavailableError(current)
     if (current === null) throw new SystemDeliveryNotFoundError()
@@ -129,7 +129,7 @@ export const PATCH = systemFactory.createHandlers(
         before === null || before instanceof Error ? before : after,
       )
     }
-    const event = createAuditEvent({
+    const event = createAuditEvent(context.var.uuid(), {
       actorAccountId: accountId.data,
       action: systemDeliveryAuditActions[input.kind][input.action],
       targetType: input.kind === "job" ? "system:job" : "system:outbox_message",
@@ -143,11 +143,9 @@ export const PATCH = systemFactory.createHandlers(
       occurredAt: now,
     })
     if (event instanceof Error) throw new SystemDeliveryUnavailableError(event)
-    const update = await repository.update(
-      current,
-      next,
-      new SystemAuditEventRepository(systemContext).prepareAppend(event),
-    )
+    const auditRepository = new SystemAuditEventRepository(context)
+    const auditStatements = auditRepository.prepareAppend(event)
+    const update = await repository.update(current, next, auditStatements)
     if (update instanceof Error) throw new SystemDeliveryUnavailableError(update)
     if (update === "conflict") throw new SystemDeliveryConflictError()
 

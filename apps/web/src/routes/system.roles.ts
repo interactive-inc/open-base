@@ -1,6 +1,6 @@
 /** /system/roles */
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import {
   SystemForbiddenError,
   SystemIAMUnavailableError,
@@ -8,8 +8,8 @@ import {
   SystemRoleConflictError,
   SystemRoleInvalidError,
 } from "@/lib/system/errors"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { iamRoleKeySchema } from "@open-base/core/system/authorization/domain/schemas/iam/iam-role.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { iamRoleKeySchema } from "@open-base/core/system/authorization/lib/access/iam-role"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
@@ -25,9 +25,8 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
   if (!context.var.permissions.has("system:admin") && !context.var.permissions.has("iam:read")) {
     throw new SystemForbiddenError()
   }
-  const roles = await new SystemRoleCatalogRepository({
-    env: { DB: context.env.DB },
-  }).findMany()
+  const systemRoleCatalogRepository = new SystemRoleCatalogRepository(context)
+  const roles = await systemRoleCatalogRepository.findMany()
   if (roles instanceof Error) {
     throw new SystemIAMUnavailableError()
   }
@@ -113,7 +112,7 @@ export const POST = systemFactory.createHandlers(
     if (afterJson instanceof Error) {
       throw new SystemIAMUnavailableError()
     }
-    const auditEvent = createAuditEvent({
+    const auditEvent = createAuditEvent(context.var.uuid(), {
       actorAccountId: actorAccountId.data,
       action: SYSTEM_AUDIT_ACTIONS.systemIamRoleCreated,
       targetType: "system:iam-role",
@@ -129,12 +128,14 @@ export const POST = systemFactory.createHandlers(
     if (auditEvent instanceof Error) {
       throw new SystemIAMUnavailableError()
     }
-    const auditStatements = new SystemAuditEventRepository({
-      env: { DB: context.env.DB },
-    }).prepareAppend(auditEvent)
-    const creation = await new SystemRoleCatalogRepository({
-      env: { DB: context.env.DB },
-    }).create(actorAccountId.data, role, auditStatements)
+    const auditRepository = new SystemAuditEventRepository(context)
+    const auditStatements = auditRepository.prepareAppend(auditEvent)
+    const systemRoleCatalogRepository = new SystemRoleCatalogRepository(context)
+    const creation = await systemRoleCatalogRepository.create(
+      actorAccountId.data,
+      role,
+      auditStatements,
+    )
     if (creation instanceof Error) {
       throw new SystemIAMUnavailableError()
     }

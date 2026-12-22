@@ -1,9 +1,9 @@
 import { InvalidIamRoleError } from "@open-base/core/system/authorization/domain/errors"
 import {
+  type IamRoleId,
   iamRoleIdSchema,
   iamRoleKeySchema,
-  type IamRoleId,
-} from "@open-base/core/system/authorization/domain/schemas/iam/iam-role.schema"
+} from "@open-base/core/system/authorization/lib/access/iam-role"
 import { permissionKeySchema } from "@open-base/core/lib/validation/permission-key.schema"
 import { z } from "zod"
 
@@ -21,7 +21,7 @@ const propsSchema = z
   })
   .strict()
 
-type ParsedProps = z.output<typeof propsSchema>
+type Props = z.output<typeof propsSchema>
 
 type Revision = Readonly<{
   name: string
@@ -42,7 +42,7 @@ export class IamRoleEntity {
   readonly #createdAtEpochMilliseconds: number
   readonly #updatedAtEpochMilliseconds: number
 
-  private constructor(props: ParsedProps) {
+  private constructor(props: Props) {
     this.id = props.id
     this.key = props.key
     this.kind = props.kind
@@ -136,7 +136,7 @@ export class IamRoleEntity {
     )
   }
 
-  private toProps(): ParsedProps {
+  private toProps(): Props {
     return {
       id: this.id,
       key: this.key,

@@ -1,4 +1,5 @@
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { createContext } from "@open-base/core/lib/database/execution-context"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import {
   ResolveBearerAccountAdapter,
   type VerifiedExternalAccessTokenAccount,
@@ -26,7 +27,7 @@ const MAX_ACCESS_TOKEN_LENGTH = 8_192
  */
 export async function resolveSystemServiceBindingAccount(
   context: Readonly<{
-    env: ConstructorParameters<typeof ResolveBearerAccountAdapter>[0]["env"]
+    env: Parameters<ResolveBearerAccountAdapter["forIdentity"]>[0]["env"]
   }>,
   input: Readonly<{ accessToken: unknown; now: Date }>,
 ): Promise<SystemServiceBindingAccountResolution> {
@@ -39,16 +40,21 @@ export async function resolveSystemServiceBindingAccount(
     return { kind: "rejected" }
   }
 
-  const external = await new ResolveExternalAccessTokenAccountAdapter({
-    env: context.env,
-    purpose: "service_binding",
-  }).resolve({ token: input.accessToken, now: input.now })
+  const external = await new ResolveExternalAccessTokenAccountAdapter(
+    createContext(context),
+  ).resolve(
+    {
+      env: context.env,
+      purpose: "service_binding",
+    },
+    { token: input.accessToken, now: input.now },
+  )
   if (external.kind === "unavailable") return { kind: "unavailable" }
   if (external.kind !== "accepted") return { kind: "rejected" }
 
-  const authentication = await new ResolveBearerAccountAdapter({
-    env: context.env,
-  }).resolveVerifiedExternal({ external, now: input.now })
+  const authentication = await new ResolveBearerAccountAdapter(
+    createContext(context),
+  ).resolveVerifiedExternal({ external, now: input.now })
   if (authentication.kind === "unavailable") return { kind: "unavailable" }
   if (authentication.kind === "rejected") return { kind: "rejected" }
 

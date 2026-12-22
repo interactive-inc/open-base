@@ -1,3 +1,4 @@
+import { systemDatabaseMiddleware } from "@system/test/system-database-middleware.test-support"
 import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { POST } from "@/routes/system.bootstrap"
@@ -12,6 +13,7 @@ describe("System Bootstrap HTTP", () => {
     const fixture = await SystemSessionTestContext.create()
     const app = systemFactory
       .createApp()
+      .use("*", systemDatabaseMiddleware)
       .use("*", async (context, next) => {
         context.set("now", () => now)
         await next()
@@ -98,6 +100,7 @@ describe("System Bootstrap HTTP", () => {
     const fixture = await SystemSessionTestContext.create()
     const app = systemFactory
       .createApp()
+      .use("*", systemDatabaseMiddleware)
       .use("*", async (context, next) => {
         context.set("now", () => now)
         await next()

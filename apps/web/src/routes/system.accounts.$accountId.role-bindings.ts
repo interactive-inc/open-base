@@ -1,7 +1,7 @@
 /** /system/accounts/:accountId/role-bindings */
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { isSelfRoleBindingAssignment } from "@open-base/core/system/authorization/domain/policies/role-binding-assignment.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { RoleBindingAssignmentService } from "@open-base/core/system/authorization/domain/services/role-binding-assignment.service"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import {
   SystemAccountNotFoundError,
   SystemForbiddenError,
@@ -12,9 +12,9 @@ import {
   SystemRoleNotFoundError,
   SystemSelfAssignmentForbiddenError,
 } from "@/lib/system/errors"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
-import { iamRoleIdSchema } from "@open-base/core/system/authorization/domain/schemas/iam/iam-role.schema"
+import { iamRoleIdSchema } from "@open-base/core/system/authorization/lib/access/iam-role"
 import { RoleBindingEntity } from "@open-base/core/system/authorization/domain/entities/role-binding.entity"
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
 import { SystemAccountCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-account-catalog.repository"
@@ -26,6 +26,8 @@ import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { zValidator } from "@hono/zod-validator"
 import { z } from "zod"
 
+const roleBindingAssignmentService = new RoleBindingAssignmentService()
+
 // @authorization permission iam:read - Accountが所有するSystem Role Binding履歴を読む
 export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, async (context) => {
   if (!context.var.permissions.has("system:admin") && !context.var.permissions.has("iam:read")) {
@@ -35,18 +37,16 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
   if (!accountId.success) {
     throw new SystemAccountNotFoundError()
   }
-  const account = await new SystemAccountCatalogRepository({
-    env: { DB: context.env.DB },
-  }).find(accountId.data)
+  const systemAccountCatalogRepository = new SystemAccountCatalogRepository(context)
+  const account = await systemAccountCatalogRepository.find(accountId.data)
   if (account instanceof Error) {
     throw new SystemIAMUnavailableError()
   }
   if (account === null) {
     throw new SystemAccountNotFoundError()
   }
-  const bindings = await new SystemRoleBindingRepository({
-    env: { DB: context.env.DB },
-  }).findMany(accountId.data)
+  const systemRoleBindingRepository = new SystemRoleBindingRepository(context)
+  const bindings = await systemRoleBindingRepository.findMany(accountId.data)
   if (bindings instanceof Error) {
     throw new SystemIAMUnavailableError()
   }
@@ -105,7 +105,7 @@ export const POST = systemFactory.createHandlers(
     if (!targetAccountId.success) {
       throw new SystemAccountNotFoundError()
     }
-    if (isSelfRoleBindingAssignment(actorAccountId.data, targetAccountId.data)) {
+    if (roleBindingAssignmentService.isSelfAssignment(actorAccountId.data, targetAccountId.data)) {
       throw new SystemSelfAssignmentForbiddenError()
     }
     const body = context.req.valid("json")
@@ -113,9 +113,8 @@ export const POST = systemFactory.createHandlers(
     if (!roleId.success) {
       throw new SystemRoleNotFoundError()
     }
-    const role = await new SystemRoleCatalogRepository({
-      env: { DB: context.env.DB },
-    }).find(roleId.data)
+    const systemRoleCatalogRepository = new SystemRoleCatalogRepository(context)
+    const role = await systemRoleCatalogRepository.find(roleId.data)
     if (role instanceof Error) {
       throw new SystemIAMUnavailableError()
     }
@@ -149,7 +148,7 @@ export const POST = systemFactory.createHandlers(
     if (afterJson instanceof Error) {
       throw new SystemIAMUnavailableError()
     }
-    const auditEvent = createAuditEvent({
+    const auditEvent = createAuditEvent(context.var.uuid(), {
       actorAccountId: actorAccountId.data,
       action: SYSTEM_AUDIT_ACTIONS.systemIamRoleBindingCreated,
       targetType: "system:role-binding",
@@ -165,12 +164,15 @@ export const POST = systemFactory.createHandlers(
     if (auditEvent instanceof Error) {
       throw new SystemIAMUnavailableError()
     }
-    const auditStatements = new SystemAuditEventRepository({
-      env: { DB: context.env.DB },
-    }).prepareAppend(auditEvent)
-    const creation = await new SystemRoleBindingRepository({
-      env: { DB: context.env.DB },
-    }).create(actorAccountId.data, role, binding, auditStatements)
+    const auditRepository = new SystemAuditEventRepository(context)
+    const auditStatements = auditRepository.prepareAppend(auditEvent)
+    const systemRoleBindingRepository = new SystemRoleBindingRepository(context)
+    const creation = await systemRoleBindingRepository.create(
+      actorAccountId.data,
+      role,
+      binding,
+      auditStatements,
+    )
     if (creation instanceof Error) {
       throw new SystemIAMUnavailableError()
     }

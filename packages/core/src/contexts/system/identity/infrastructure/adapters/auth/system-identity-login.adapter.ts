@@ -1,10 +1,10 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { AccountEntity } from "@open-base/core/system/identity/domain/entities/account.entity"
-import type { IdentityProvider } from "@open-base/core/system/identity/domain/schemas/identity/identity-provider.schema"
+import type { IdentityProvider } from "@open-base/core/system/identity/lib/authentication/identity-provider"
 import { IdentityBindingEntity } from "@open-base/core/system/identity/domain/entities/identity-binding.entity"
-import type { IdentitySubject } from "@open-base/core/system/identity/domain/schemas/identity/identity-subject.schema"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { IdentitySubject } from "@open-base/core/system/identity/lib/authentication/identity-subject"
 
 type Row = Readonly<{
   account_id: unknown
@@ -24,7 +24,6 @@ export type SystemIdentityLogin = Readonly<{
   account: AccountEntity
   identity: IdentityBindingEntity
 }>
-type Context = SystemD1Context
 
 /** activeなIdentity bindingとSystem AccountEntityだけを一つのlogin snapshotとして読む。 */
 export class SystemIdentityLoginAdapter {

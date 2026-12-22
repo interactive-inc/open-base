@@ -1,5 +1,7 @@
 import { permissionKeySchema } from "@open-base/core/lib/validation/permission-key.schema"
 
+type Props = Readonly<{ key: string }>
+
 /**
  * System が所有する、名前空間付き権限キーの汎用値オブジェクト。
  *
@@ -11,8 +13,8 @@ export class PermissionValue {
 
   readonly key: string
 
-  constructor(key: string) {
-    this.key = permissionKeySchema.parse(key)
+  constructor(props: Props) {
+    this.key = permissionKeySchema.parse(props.key)
     Object.freeze(this)
   }
 
@@ -37,7 +39,7 @@ export class PermissionValue {
     const cached = PermissionValue.CACHE.get(parsed.data)
     if (cached !== undefined) return cached
 
-    const value = new PermissionValue(parsed.data)
+    const value = new PermissionValue({ key: parsed.data })
     PermissionValue.CACHE.set(parsed.data, value)
     return value
   }

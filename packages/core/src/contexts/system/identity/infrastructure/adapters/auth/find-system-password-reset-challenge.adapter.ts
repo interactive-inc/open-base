@@ -1,7 +1,7 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { PasswordResetTokenHash } from "@open-base/core/system/identity/domain/schemas/auth/password-reset-token-hash.schema"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { PasswordResetTokenHash } from "@open-base/core/system/identity/lib/authentication/password-reset-token-hash"
 
 export type SystemPasswordResetChallenge = Readonly<{
   id: string
@@ -9,7 +9,6 @@ export type SystemPasswordResetChallenge = Readonly<{
   identityId: string
   accountTokenVersion: number
 }>
-type Context = SystemD1Context
 
 /** 指定時刻に利用可能なchallengeだけを返し、拒否理由は区別しない。 */
 export class FindSystemPasswordResetChallengeAdapter {

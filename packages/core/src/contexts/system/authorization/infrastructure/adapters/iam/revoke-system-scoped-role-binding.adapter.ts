@@ -1,10 +1,10 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { accountChanges } from "@open-base/core/database/statements/system/identity/account-changes"
 import type { RoleBindingEntity } from "@open-base/core/system/authorization/domain/entities/role-binding.entity"
 
-type Context = Readonly<{
-  database: D1Database
+type OperationOptions = Readonly<{
   actorAccountId: string
   targetAccountId: string
   binding: RoleBindingEntity
@@ -74,15 +74,15 @@ export class RevokeSystemScopedRoleBindingAdapter {
     }
   }
 
-  async execute(): Promise<
-    "revoked" | "already_revoked" | "forbidden" | "not_found" | "last_manager" | Error
-  > {
-    const { c } = this
+  async execute(
+    options: OperationOptions,
+  ): Promise<"revoked" | "already_revoked" | "forbidden" | "not_found" | "last_manager" | Error> {
+    const c = options
     const now = c.now.getTime()
     try {
       const statements = [
         toD1Statement(
-          c.database,
+          this.c.env.DB,
           sql`SELECT CASE WHEN (EXISTS (
              SELECT 1 FROM system_accounts admin_actor
              JOIN system_role_bindings admin_binding ON admin_binding.account_id = admin_actor.id
@@ -117,25 +117,25 @@ export class RevokeSystemScopedRoleBindingAdapter {
              )) THEN 1 ELSE json_extract('', '$') END AS ok`,
         ),
         toD1Statement(
-          c.database,
+          this.c.env.DB,
           sql`UPDATE system_role_bindings SET revoked_at = ${now}
              WHERE id = ${c.binding.id} AND account_id = ${c.targetAccountId} AND resource_type = ${c.resourceType} AND resource_id = ${c.resourceId}
                AND revoked_at IS NULL AND created_at <= ${now}`,
         ),
         toD1Statement(
-          c.database,
+          this.c.env.DB,
           sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
         ),
         toD1Statement(
-          c.database,
+          this.c.env.DB,
           accountChanges.incrementTokenVersion({ accountId: c.targetAccountId, at: now }),
         ),
         toD1Statement(
-          c.database,
+          this.c.env.DB,
           sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
         ),
         toD1Statement(
-          c.database,
+          this.c.env.DB,
           sql`SELECT CASE WHEN NOT EXISTS (
                SELECT 1 FROM system_iam_role_permissions
                WHERE role_id = ${c.binding.roleId} AND permission_key = ${c.managerPermissionKey}
@@ -150,7 +150,7 @@ export class RevokeSystemScopedRoleBindingAdapter {
         ),
         ...c.auditStatements,
       ]
-      const results = await c.database.batch(statements)
+      const results = await this.c.env.DB.batch(statements)
       return results.length === statements.length && results.every((result) => result.success)
         ? "revoked"
         : new Error("System scoped role revocation batch did not succeed")
@@ -160,7 +160,7 @@ export class RevokeSystemScopedRoleBindingAdapter {
       }
       if (caught instanceof Error && caught.message.includes("malformed JSON")) {
         const current = await toD1Statement(
-          c.database,
+          this.c.env.DB,
           sql`SELECT revoked_at FROM system_role_bindings WHERE id = ${c.binding.id}`,
         ).first<{ revoked_at: number | null }>()
         return current === null

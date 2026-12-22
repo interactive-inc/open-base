@@ -1,6 +1,6 @@
 /** /system/accounts/:accountId */
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import {
   SystemAccountConflictError,
   SystemAccountNotFoundError,
@@ -9,7 +9,7 @@ import {
   SystemInvalidSessionError,
   SystemLastRootAccountError,
 } from "@/lib/system/errors"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
 import { SystemAccountCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-account-catalog.repository"
@@ -28,9 +28,8 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
   if (!accountId.success) {
     throw new SystemAccountNotFoundError()
   }
-  const account = await new SystemAccountCatalogRepository({
-    env: { DB: context.env.DB },
-  }).find(accountId.data)
+  const systemAccountCatalogRepository = new SystemAccountCatalogRepository(context)
+  const account = await systemAccountCatalogRepository.find(accountId.data)
   if (account instanceof Error) {
     throw new SystemAccountUnavailableError()
   }
@@ -69,7 +68,7 @@ export const PATCH = systemFactory.createHandlers(
       throw new SystemAccountNotFoundError()
     }
 
-    const repository = new SystemAccountCatalogRepository({ env: { DB: context.env.DB } })
+    const repository = new SystemAccountCatalogRepository(context)
     const before = await repository.find(targetAccountId.data)
     if (before instanceof Error) {
       throw new SystemAccountUnavailableError()
@@ -106,7 +105,7 @@ export const PATCH = systemFactory.createHandlers(
     if (beforeJson instanceof Error || afterJson instanceof Error) {
       throw new SystemAccountUnavailableError()
     }
-    const auditEvent = createAuditEvent({
+    const auditEvent = createAuditEvent(context.var.uuid(), {
       actorAccountId: actorAccountId.data,
       action: SYSTEM_AUDIT_ACTIONS.systemAccountStatusUpdated,
       targetType: "system:account",
@@ -122,9 +121,8 @@ export const PATCH = systemFactory.createHandlers(
     if (auditEvent instanceof Error) {
       throw new SystemAccountUnavailableError()
     }
-    const auditStatements = new SystemAuditEventRepository({
-      env: { DB: context.env.DB },
-    }).prepareAppend(auditEvent)
+    const auditRepository = new SystemAuditEventRepository(context)
+    const auditStatements = auditRepository.prepareAppend(auditEvent)
     const update = await repository.setStatus({
       actorAccountId: actorAccountId.data,
       expected: before,

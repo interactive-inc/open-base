@@ -1,6 +1,6 @@
 /** /system/roles/:roleId */
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import {
   SystemForbiddenError,
   SystemIAMUnavailableError,
@@ -11,9 +11,9 @@ import {
   SystemRoleInvalidError,
   SystemRoleNotFoundError,
 } from "@/lib/system/errors"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
-import { iamRoleIdSchema } from "@open-base/core/system/authorization/domain/schemas/iam/iam-role.schema"
+import { iamRoleIdSchema } from "@open-base/core/system/authorization/lib/access/iam-role"
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
 import { SystemRoleCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-role-catalog.repository"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
@@ -31,9 +31,8 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
   if (!roleId.success) {
     throw new SystemRoleNotFoundError()
   }
-  const role = await new SystemRoleCatalogRepository({
-    env: { DB: context.env.DB },
-  }).find(roleId.data)
+  const systemRoleCatalogRepository = new SystemRoleCatalogRepository(context)
+  const role = await systemRoleCatalogRepository.find(roleId.data)
   if (role instanceof Error) {
     throw new SystemIAMUnavailableError()
   }
@@ -91,7 +90,7 @@ export const PATCH = systemFactory.createHandlers(
     if (!roleId.success) {
       throw new SystemRoleNotFoundError()
     }
-    const repository = new SystemRoleCatalogRepository({ env: { DB: context.env.DB } })
+    const repository = new SystemRoleCatalogRepository(context)
     const current = await repository.find(roleId.data)
     if (current instanceof Error) {
       throw new SystemIAMUnavailableError()
@@ -145,7 +144,7 @@ export const PATCH = systemFactory.createHandlers(
     if (beforeJson instanceof Error || afterJson instanceof Error) {
       throw new SystemIAMUnavailableError()
     }
-    const auditEvent = createAuditEvent({
+    const auditEvent = createAuditEvent(context.var.uuid(), {
       actorAccountId: actorAccountId.data,
       action: SYSTEM_AUDIT_ACTIONS.systemIamRoleUpdated,
       targetType: "system:iam-role",
@@ -161,9 +160,8 @@ export const PATCH = systemFactory.createHandlers(
     if (auditEvent instanceof Error) {
       throw new SystemIAMUnavailableError()
     }
-    const auditStatements = new SystemAuditEventRepository({
-      env: { DB: context.env.DB },
-    }).prepareAppend(auditEvent)
+    const auditRepository = new SystemAuditEventRepository(context)
+    const auditStatements = auditRepository.prepareAppend(auditEvent)
     const update = await repository.update(actorAccountId.data, current, revised, auditStatements)
     if (update instanceof Error) {
       throw new SystemIAMUnavailableError()
@@ -211,7 +209,7 @@ export const DELETE = systemFactory.createHandlers(
     if (!roleId.success) {
       throw new SystemRoleNotFoundError()
     }
-    const repository = new SystemRoleCatalogRepository({ env: { DB: context.env.DB } })
+    const repository = new SystemRoleCatalogRepository(context)
     const role = await repository.find(roleId.data)
     if (role instanceof Error) {
       throw new SystemIAMUnavailableError()
@@ -237,7 +235,7 @@ export const DELETE = systemFactory.createHandlers(
     if (beforeJson instanceof Error) {
       throw new SystemIAMUnavailableError()
     }
-    const auditEvent = createAuditEvent({
+    const auditEvent = createAuditEvent(context.var.uuid(), {
       actorAccountId: actorAccountId.data,
       action: SYSTEM_AUDIT_ACTIONS.systemIamRoleDeleted,
       targetType: "system:iam-role",
@@ -253,9 +251,8 @@ export const DELETE = systemFactory.createHandlers(
     if (auditEvent instanceof Error) {
       throw new SystemIAMUnavailableError()
     }
-    const auditStatements = new SystemAuditEventRepository({
-      env: { DB: context.env.DB },
-    }).prepareAppend(auditEvent)
+    const auditRepository = new SystemAuditEventRepository(context)
+    const auditStatements = auditRepository.prepareAppend(auditEvent)
     const deletion = await repository.delete(actorAccountId.data, role, auditStatements)
     if (deletion instanceof Error) {
       throw new SystemIAMUnavailableError()

@@ -1,6 +1,6 @@
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { createContext, type SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
 import {
   SystemPasskeyEnrollmentAdapter,
@@ -18,10 +18,11 @@ export async function completeSystemPasskeyEnrollment(
 ): Promise<SystemPasskeyEnrollmentTarget | null | Error> {
   const tokenHash = await hashSystemPasskeyEnrollmentToken(input.token)
   if (tokenHash === null || tokenHash instanceof Error) return tokenHash
-  const repository = new SystemPasskeyEnrollmentAdapter(context)
+  const execution = createContext(context)
+  const repository = new SystemPasskeyEnrollmentAdapter(execution)
   const target = await repository.findUsable(tokenHash, input.now)
   if (target === null || target instanceof Error) return target
-  const event = createAuditEvent({
+  const event = createAuditEvent(execution.var.uuid(), {
     actorAccountId: target.accountId,
     action: SYSTEM_AUDIT_ACTIONS.authPasskeyEnrollmentCompleted,
     targetType: "system:account",
@@ -38,7 +39,7 @@ export async function completeSystemPasskeyEnrollment(
   const consumed = await repository.consume(
     tokenHash,
     input.now,
-    new SystemAuditEventRepository(context).prepareAppend(event),
+    new SystemAuditEventRepository(execution).prepareAppend(event),
   )
   if (consumed === null || consumed instanceof Error) return consumed
   return target

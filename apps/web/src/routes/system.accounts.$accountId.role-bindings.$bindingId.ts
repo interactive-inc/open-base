@@ -1,6 +1,6 @@
 /** /system/accounts/:accountId/role-bindings/:bindingId */
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import {
   SystemForbiddenError,
   SystemIAMUnavailableError,
@@ -8,9 +8,9 @@ import {
   SystemLastRootBindingError,
   SystemRoleBindingNotFoundError,
 } from "@/lib/system/errors"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
-import { roleBindingIdSchema } from "@open-base/core/system/authorization/domain/schemas/iam/role-binding.schema"
+import { roleBindingIdSchema } from "@open-base/core/system/authorization/lib/access/role-binding"
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
 import { SystemRoleCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-role-catalog.repository"
 import { SystemRoleBindingRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-role-binding.repository"
@@ -35,9 +35,7 @@ export const DELETE = systemFactory.createHandlers(
     if (!targetAccountId.success || !bindingId.success) {
       throw new SystemRoleBindingNotFoundError()
     }
-    const repository = new SystemRoleBindingRepository({
-      env: { DB: context.env.DB },
-    })
+    const repository = new SystemRoleBindingRepository(context)
     const binding = await repository.find(bindingId.data)
     if (binding instanceof Error) {
       throw new SystemIAMUnavailableError()
@@ -49,9 +47,8 @@ export const DELETE = systemFactory.createHandlers(
     ) {
       throw new SystemRoleBindingNotFoundError()
     }
-    const role = await new SystemRoleCatalogRepository({
-      env: { DB: context.env.DB },
-    }).find(binding.roleId)
+    const systemRoleCatalogRepository = new SystemRoleCatalogRepository(context)
+    const role = await systemRoleCatalogRepository.find(binding.roleId)
     if (role instanceof Error) {
       throw new SystemIAMUnavailableError()
     }
@@ -71,7 +68,7 @@ export const DELETE = systemFactory.createHandlers(
     if (beforeJson instanceof Error) {
       throw new SystemIAMUnavailableError()
     }
-    const auditEvent = createAuditEvent({
+    const auditEvent = createAuditEvent(context.var.uuid(), {
       actorAccountId: actorAccountId.data,
       action: SYSTEM_AUDIT_ACTIONS.systemIamRoleBindingRevoked,
       targetType: "system:role-binding",
@@ -87,9 +84,8 @@ export const DELETE = systemFactory.createHandlers(
     if (auditEvent instanceof Error) {
       throw new SystemIAMUnavailableError()
     }
-    const auditStatements = new SystemAuditEventRepository({
-      env: { DB: context.env.DB },
-    }).prepareAppend(auditEvent)
+    const auditRepository = new SystemAuditEventRepository(context)
+    const auditStatements = auditRepository.prepareAppend(auditEvent)
     const revocation = await repository.revoke(
       actorAccountId.data,
       role,

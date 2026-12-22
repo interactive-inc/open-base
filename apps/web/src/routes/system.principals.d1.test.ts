@@ -1,5 +1,6 @@
+import { systemDatabaseMiddleware } from "@system/test/system-database-middleware.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { POST as machineSessionPOST } from "@/routes/system.machine-sessions"
@@ -37,6 +38,7 @@ describe("System Principal HTTP", () => {
 
     const app = systemFactory
       .createApp()
+      .use("*", systemDatabaseMiddleware)
       .use("*", async (context, next) => {
         context.set("now", () => now)
         await next()
@@ -223,6 +225,7 @@ const agentPrincipalId = "e2a1b6a2-2222-4222-8222-222222222222"
 function createCredentialApp() {
   return systemFactory
     .createApp()
+    .use("*", systemDatabaseMiddleware)
     .use("*", async (context, next) => {
       context.set("now", () => now)
       await next()

@@ -1,3 +1,4 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import {
   SystemOperationReceiptRepository,
   type SystemOperationReceiptKey,
@@ -9,5 +10,5 @@ export function findSystemOperationReceipt(
   key: SystemOperationReceiptKey,
   assertions: ReadonlyArray<D1PreparedStatement> = [],
 ) {
-  return new SystemOperationReceiptRepository({ env: { DB: database } }).find(key, assertions)
+  return new SystemOperationReceiptRepository(createContext(database)).find(key, assertions)
 }

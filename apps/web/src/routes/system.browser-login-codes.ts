@@ -1,4 +1,5 @@
 /** /system/browser-login-codes */
+import { CreateSystemBrowserLoginCodeAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/create-system-browser-login-code.adapter"
 import {
   SystemBrowserLoginCodeUnavailableError,
   SystemInvalidSessionError,
@@ -12,7 +13,11 @@ export const POST = systemFactory.createHandlers(authenticateSystemAccessToken, 
   const authentication = context.var.bearerReadAuthentication
   if (authentication === undefined) throw new SystemInvalidSessionError()
 
-  const creation = await new CreateSystemBrowserLoginCode(context).execute({
+  const loginCodes = new CreateSystemBrowserLoginCodeAdapter(context)
+  const createSystemBrowserLoginCode = new CreateSystemBrowserLoginCode(context, {
+    loginCodes,
+  })
+  const creation = await createSystemBrowserLoginCode.execute({
     authentication,
     sessionFamilyId: context.var.systemAccessToken?.sid ?? null,
   })

@@ -1,10 +1,8 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import type { SystemStepUpGrantEntity } from "@open-base/core/system/identity/domain/entities/system-step-up-grant.entity"
-
-type Context = SystemD1Context
 
 /** 短命な再認証grantをhashだけで保存し、Accountと期限へfail closedに束縛する。 */
 export class SystemStepUpGrantRepository {

@@ -1,10 +1,10 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { accountChanges } from "@open-base/core/database/statements/system/identity/account-changes"
 import { RevokeSystemScopedRoleBindingAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/revoke-system-scoped-role-binding.adapter"
 
-type Context = Readonly<{
-  database: D1Database
+type OperationOptions = Readonly<{
   actorAccountId: string
   targetAccountId: string
   bindingId: string
@@ -25,14 +25,14 @@ export class GrantSystemScopedRoleBindingWithEffectsAdapter {
     Object.freeze(this)
   }
 
-  async execute(): Promise<
-    Readonly<{ bindingId: string; created: boolean }> | "forbidden" | "conflict" | Error
-  > {
-    const { c } = this
+  async execute(
+    options: OperationOptions,
+  ): Promise<Readonly<{ bindingId: string; created: boolean }> | "forbidden" | "conflict" | Error> {
+    const c = options
     const now = c.now.getTime()
     const statements: D1PreparedStatement[] = [
       toD1Statement(
-        c.database,
+        this.c.env.DB,
         sql`SELECT CASE WHEN (EXISTS (
              SELECT 1 FROM system_accounts admin_actor
              JOIN system_role_bindings admin_binding ON admin_binding.account_id = admin_actor.id
@@ -97,24 +97,24 @@ export class GrantSystemScopedRoleBindingWithEffectsAdapter {
     if (!c.existing) {
       statements.push(
         toD1Statement(
-          c.database,
+          this.c.env.DB,
           sql`INSERT INTO system_role_bindings
              (id, account_id, role_id, resource_type, resource_id, created_at, revoked_at)
            VALUES (${c.bindingId}, ${c.targetAccountId}, ${c.roleId}, ${c.resourceType}, ${c.resourceId}, ${now}, NULL)`,
         ),
         toD1Statement(
-          c.database,
+          this.c.env.DB,
           accountChanges.incrementTokenVersion({ accountId: c.targetAccountId, at: now }),
         ),
         toD1Statement(
-          c.database,
+          this.c.env.DB,
           sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
         ),
         ...c.auditStatements,
       )
     }
     try {
-      const results = await c.database.batch(statements)
+      const results = await this.c.env.DB.batch(statements)
       return results.length === statements.length && results.every((result) => result.success)
         ? { bindingId: c.bindingId, created: !c.existing }
         : new Error("System scoped role grant batch did not succeed")
@@ -123,7 +123,7 @@ export class GrantSystemScopedRoleBindingWithEffectsAdapter {
         return "conflict"
       if (caught instanceof Error && caught.message.includes("malformed JSON")) {
         const allowed = await RevokeSystemScopedRoleBindingAdapter.canActorManage({
-          database: c.database,
+          database: this.c.env.DB,
           actorAccountId: c.actorAccountId,
           resourceType: c.resourceType,
           resourceId: c.resourceId,

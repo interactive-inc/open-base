@@ -1,6 +1,6 @@
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
 import { SystemMachineCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/iam/system-machine-credential.repository"
@@ -42,7 +42,7 @@ export const DELETE = systemFactory.createHandlers(
     if (metadata === null || metadata instanceof Error) {
       throw new SystemPrincipalUnavailableError(metadata)
     }
-    const event = createAuditEvent({
+    const event = createAuditEvent(context.var.uuid(), {
       actorAccountId: context.var.userId,
       action: SYSTEM_AUDIT_ACTIONS.authMachineCredentialRevoked,
       targetType: "system:machine_credential",
@@ -56,13 +56,15 @@ export const DELETE = systemFactory.createHandlers(
       occurredAt: now,
     })
     if (event instanceof Error) throw new SystemPrincipalUnavailableError(event)
-    const systemContext = { env: { DB: context.env.DB } }
-    const result = await new SystemMachineCredentialRepository(systemContext).revoke(
+    const systemMachineCredentialRepository = new SystemMachineCredentialRepository(context)
+    const auditRepository = new SystemAuditEventRepository(context)
+    const auditStatements = auditRepository.prepareAppend(event)
+    const result = await systemMachineCredentialRepository.revoke(
       actorAccountId.data,
       identifiers.principalId,
       identifiers.credentialId,
       now,
-      new SystemAuditEventRepository(systemContext).prepareAppend(event),
+      auditStatements,
     )
     if (result instanceof Error) throw new SystemPrincipalUnavailableError(result)
     if (result === "not_found") throw new SystemPrincipalNotFoundError()

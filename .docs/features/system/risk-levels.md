@@ -62,7 +62,7 @@ reviewed: 2026-12-21
 ## 強制する入口
 
 - 生成したappのroute登録（`createRouteApp` と遅延読み込みの `lazyRouteHandlers`）が、各routeの最後のhandlerを共通の判定 `controlOperation` で包む。認証と入力の検証の後、業務の処理の前に判定する。
-- 判定の規則はSystemの `authorization/domain/policies/operation-risk.policy.ts` が持つ。主体の種類、段階、入口の種類から、再認証の要否、承認の要否、記録の要否、拒否の理由を決める。
+- 判定の規則はSystemの `authorization/domain/services/operation-risk.service.ts` が持つ。主体の種類、段階、入口の種類から、再認証の要否、承認の要否、記録の要否、拒否の理由を決める。
 - カタログに無い操作は、拒否を記録してから403で拒否する。
 - 主体の種類は認証結果から決める。機械用資格情報は、主体の種類が他のサービスならサービス、それ以外と不明は自律のAIとする。人のセッションでリモートMCPの接続を通った要求は人の代理のAI、それ以外の人のセッションは本人とする。
 

@@ -1,7 +1,8 @@
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { roleBindingIdSchema } from "@open-base/core/system/authorization/domain/schemas/iam/role-binding.schema"
+import { createContext } from "@open-base/core/lib/database/execution-context"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { roleBindingIdSchema } from "@open-base/core/system/authorization/lib/access/role-binding"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { RevokeSystemScopedRoleBindingAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/revoke-system-scoped-role-binding.adapter"
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
@@ -52,7 +53,7 @@ export async function revokeSystemScopedRoleBinding(
   if (allowed instanceof Error) return allowed
   if (!allowed) return "forbidden"
 
-  const context = { env: { DB: input.database } }
+  const context = createContext(input.database)
   const binding = await new SystemRoleBindingRepository(context).find(bindingId.data)
   if (binding instanceof Error) return binding
   if (
@@ -81,7 +82,7 @@ export async function revokeSystemScopedRoleBinding(
     role_id: binding.roleId,
   })
   if (before instanceof Error) return before
-  const audit = createAuditEvent({
+  const audit = createAuditEvent(context.var.uuid(), {
     actorAccountId: actor.data,
     action: SYSTEM_AUDIT_ACTIONS.systemIamRoleBindingRevoked,
     targetType: "system:role-binding",
@@ -96,8 +97,7 @@ export async function revokeSystemScopedRoleBinding(
   })
   if (audit instanceof Error) return audit
 
-  return new RevokeSystemScopedRoleBindingAdapter({
-    database: input.database,
+  return new RevokeSystemScopedRoleBindingAdapter(context).execute({
     actorAccountId: actor.data,
     targetAccountId: target.data,
     binding,
@@ -107,5 +107,5 @@ export async function revokeSystemScopedRoleBinding(
     managerPermissionKey: input.managerPermissionKey,
     now: input.now,
     auditStatements: new SystemAuditEventRepository(context).prepareAppend(audit),
-  }).execute()
+  })
 }

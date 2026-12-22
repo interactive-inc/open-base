@@ -1,3 +1,4 @@
+import { systemDatabaseMiddleware } from "@system/test/system-database-middleware.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
 import type { SystemHonoEnv } from "@/lib/system/request-environment/system-factory"
@@ -43,6 +44,7 @@ async function createFixture(
   `,
   )
   const app = new Hono<SystemHonoEnv>()
+    .use("*", systemDatabaseMiddleware)
     .use("*", async (context, next) => {
       context.set("now", () => now)
       await next()

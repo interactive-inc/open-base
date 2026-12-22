@@ -1,10 +1,10 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { accountChanges } from "@open-base/core/database/statements/system/identity/account-changes"
 import { RevokeSystemScopedRoleBindingAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/revoke-system-scoped-role-binding.adapter"
 
-type Context = Readonly<{
-  database: D1Database
+type OperationOptions = Readonly<{
   actorAccountId: string
   targetAccountId: string
   resourceType: string
@@ -26,15 +26,17 @@ export class RevokeSystemScopedRoleBindingsWithEffectsAdapter {
     Object.freeze(this)
   }
 
-  async execute(): Promise<"revoked" | "forbidden" | "conflict" | "last_manager" | Error> {
-    const { c } = this
+  async execute(
+    options: OperationOptions,
+  ): Promise<"revoked" | "forbidden" | "conflict" | "last_manager" | Error> {
+    const c = options
     const bindingIds = JSON.stringify(c.bindingIds)
     const invitationIds = JSON.stringify(c.invitationIds)
     const relatedResourceIds = JSON.stringify(c.invitationRelatedResourceIds)
     const now = c.now.getTime()
     const statements: D1PreparedStatement[] = [
       toD1Statement(
-        c.database,
+        this.c.env.DB,
         sql`SELECT CASE WHEN (EXISTS (
              SELECT 1 FROM system_accounts admin_actor
              JOIN system_role_bindings admin_binding ON admin_binding.account_id = admin_actor.id
@@ -96,7 +98,7 @@ export class RevokeSystemScopedRoleBindingsWithEffectsAdapter {
         ? []
         : [
             toD1Statement(
-              c.database,
+              this.c.env.DB,
               sql`SELECT CASE WHEN NOT EXISTS (
                  SELECT 1 FROM system_account_invitations invitation
                  WHERE invitation.resource_type = ${c.resourceType} AND invitation.resource_id = ${c.resourceId}
@@ -137,7 +139,7 @@ export class RevokeSystemScopedRoleBindingsWithEffectsAdapter {
                ) THEN 1 ELSE json_extract('', '$') END AS ok`,
             ),
             toD1Statement(
-              c.database,
+              this.c.env.DB,
               sql`UPDATE system_account_invitations SET revoked_at = ${now}, updated_at = max(updated_at, ${now})
                  WHERE id IN (SELECT value FROM json_each(${invitationIds}))
                    AND resource_type = ${c.resourceType} AND resource_id = ${c.resourceId}
@@ -146,35 +148,35 @@ export class RevokeSystemScopedRoleBindingsWithEffectsAdapter {
                    AND expires_at > ${now} AND created_at <= ${now}`,
             ),
             toD1Statement(
-              c.database,
+              this.c.env.DB,
               sql`SELECT CASE WHEN changes() = ${c.invitationIds.length} THEN 1 ELSE json_extract('', '$') END AS ok`,
             ),
             ...c.invitationAuditStatements,
           ]),
       ...c.effects,
       toD1Statement(
-        c.database,
+        this.c.env.DB,
         sql`UPDATE system_role_bindings SET revoked_at = ${now}
          WHERE account_id = ${c.targetAccountId} AND id IN (SELECT value FROM json_each(${bindingIds}))
            AND revoked_at IS NULL AND created_at <= ${now}`,
       ),
       toD1Statement(
-        c.database,
+        this.c.env.DB,
         sql`SELECT CASE WHEN changes() = ${c.bindingIds.length} THEN 1 ELSE json_extract('', '$') END AS ok`,
       ),
     ]
     if (c.bindingIds.length > 0) {
       statements.push(
         toD1Statement(
-          c.database,
+          this.c.env.DB,
           accountChanges.incrementTokenVersion({ accountId: c.targetAccountId, at: now }),
         ),
         toD1Statement(
-          c.database,
+          this.c.env.DB,
           sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
         ),
         toD1Statement(
-          c.database,
+          this.c.env.DB,
           sql`SELECT CASE WHEN NOT EXISTS (
              SELECT 1 FROM system_role_bindings old
              JOIN system_iam_role_permissions permission ON permission.role_id = old.role_id
@@ -193,7 +195,7 @@ export class RevokeSystemScopedRoleBindingsWithEffectsAdapter {
       )
     }
     try {
-      const results = await c.database.batch(statements)
+      const results = await this.c.env.DB.batch(statements)
       return results.length === statements.length && results.every((result) => result.success)
         ? "revoked"
         : new Error("System scoped role batch did not succeed")
@@ -202,7 +204,7 @@ export class RevokeSystemScopedRoleBindingsWithEffectsAdapter {
         return "last_manager"
       if (caught instanceof Error && caught.message.includes("malformed JSON")) {
         const allowed = await RevokeSystemScopedRoleBindingAdapter.canActorManage({
-          database: c.database,
+          database: this.c.env.DB,
           actorAccountId: c.actorAccountId,
           resourceType: c.resourceType,
           resourceId: c.resourceId,

@@ -1,13 +1,12 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 
 export type SystemPasswordResetRecipient = Readonly<{
   accountId: string
   identityId: string
   email: string
 }>
-type Context = SystemD1Context
 
 /** verified emailに対応するactive password identityだけを返す。 */
 export class FindSystemPasswordResetRecipientAdapter {

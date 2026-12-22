@@ -1,6 +1,6 @@
 import type { Context } from "hono"
 import type { HonoEnv } from "@/bindings"
-import type { OperationPrincipalKind } from "@open-base/core/system/authorization/domain/definitions/operation-risk.definition"
+import type { OperationPrincipalKind } from "@open-base/core/system/authorization/lib/access/operation-risk"
 import { requestChannel } from "@/lib/http/request-channel"
 
 /**

@@ -1,12 +1,9 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SystemPasskeyEnrollmentAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-passkey-enrollment.adapter"
 
-export type SystemPasskeyEnrollmentPort = Pick<SystemPasskeyEnrollmentAdapter, "prepare">
+export type SystemPasskeyEnrollmentPort = Readonly<{
+  readonly prepare: SystemPasskeyEnrollmentAdapter["prepare"]
+}>
 
-export function openSystemPasskeyEnrollment(
-  ...args: ConstructorParameters<typeof SystemPasskeyEnrollmentAdapter>
-): SystemPasskeyEnrollmentPort {
-  const target = new SystemPasskeyEnrollmentAdapter(...args)
-  return Object.freeze({
-    prepare: target.prepare.bind(target),
-  })
-}
+export const OpenSystemPasskeyEnrollment: new (c: Context) => SystemPasskeyEnrollmentPort =
+  SystemPasskeyEnrollmentAdapter

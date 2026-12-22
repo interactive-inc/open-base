@@ -1,23 +1,23 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { accountChanges } from "@open-base/core/database/statements/system/identity/account-changes"
-import { openSystemPasskeyEnrollment } from "@open-base/core/system/identity/interface/operations/open-system-passkey-enrollment"
-import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
-import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
+import { OpenSystemPasskeyEnrollment } from "@open-base/core/system/identity/interface/operations/open-system-passkey-enrollment"
+import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
 import {
-  zAccountId,
   type AccountId,
-} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+  zAccountId,
+} from "@open-base/core/system/identity/lib/authentication/account-id"
 import {
-  zIdentityId,
   type IdentityId,
-} from "@open-base/core/system/identity/domain/schemas/identity/identity-id.schema"
-import type { IdentitySubject } from "@open-base/core/system/identity/domain/schemas/identity/identity-subject.schema"
+  zIdentityId,
+} from "@open-base/core/system/identity/lib/authentication/identity-id"
+import type { IdentitySubject } from "@open-base/core/system/identity/lib/authentication/identity-subject"
 import {
-  roleBindingIdSchema,
   type RoleBindingId,
-} from "@open-base/core/system/authorization/domain/schemas/iam/role-binding.schema"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+  roleBindingIdSchema,
+} from "@open-base/core/system/authorization/lib/access/role-binding"
 
 type RootRoleRow = Readonly<{ id: string }>
 
@@ -59,7 +59,6 @@ export type SystemRootBootstrapAdapterResult =
       email: string | null
       state: "complete" | "account_exists_without_bootstrap_state"
     }>
-type Context = SystemD1Context
 
 /** canonical system_* tableだけへroot bootstrapを原子的に保存するD1 adapter。 */
 export class D1SystemRootBootstrapAdapter {
@@ -82,7 +81,7 @@ export class D1SystemRootBootstrapAdapter {
 
     const enrollment =
       write.identityProvider === "passkey"
-        ? await openSystemPasskeyEnrollment(this.c).prepare({
+        ? await new OpenSystemPasskeyEnrollment(this.c).prepare({
             accountId: write.accountId,
             identityId: write.identityId,
             reason: "bootstrap",
@@ -127,7 +126,7 @@ export class D1SystemRootBootstrapAdapter {
       toD1Statement(
         database,
         accountChanges.provisionHumanPrincipal({
-          principalId: crypto.randomUUID(),
+          principalId: this.c.var.uuid(),
           accountId: write.accountId,
           name: write.email,
           at: write.occurredAt.getTime(),
@@ -176,7 +175,7 @@ export class D1SystemRootBootstrapAdapter {
              (singleton, completed_by_account_id, root_binding_id, completed_at)
            VALUES (1, ${write.accountId}, ${write.rootBindingId}, ${write.occurredAt.getTime()})`,
       ),
-      ...openAuditWriter(this.c).prepareAppend(write.auditEvent),
+      ...new OpenAuditWriter(this.c).prepareAppend(write.auditEvent),
       ...(enrollment?.statements ?? []),
     )
 
@@ -224,7 +223,7 @@ export class D1SystemRootBootstrapAdapter {
 
       const existing = result.results.at(0)
       return existing === undefined
-        ? { id: crypto.randomUUID(), create: true }
+        ? { id: this.c.var.uuid(), create: true }
         : { id: existing.id, create: false }
     } catch (caught) {
       return caught instanceof Error ? caught : new Error("failed to resolve System root role")

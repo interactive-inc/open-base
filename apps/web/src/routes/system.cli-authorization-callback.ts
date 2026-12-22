@@ -34,9 +34,11 @@ export const GET = systemFactory.createHandlers(
       throw new SystemCLIAuthorizationInvalidError()
     }
 
-    const consumed = await new ConsumeSystemCliLoginStateAdapter(
-      context,
-    ).consumeSystemCliLoginState(query.state, now)
+    const consumeSystemCliLoginStateAdapter = new ConsumeSystemCliLoginStateAdapter(context)
+    const consumed = await consumeSystemCliLoginStateAdapter.consumeSystemCliLoginState(
+      query.state,
+      now,
+    )
     if (consumed instanceof Error) {
       throw new SystemCLILoginUnavailableError()
     }
@@ -44,11 +46,12 @@ export const GET = systemFactory.createHandlers(
       throw new SystemCLIAuthorizationInvalidError()
     }
 
+    const systemCliLoginAuditAdapter = new SystemCliLoginAuditAdapter(context)
     const loopbackUrl = new URL(`http://127.0.0.1:${consumed.port}/callback`)
     loopbackUrl.searchParams.set("state", consumed.cliState)
     if (query.error !== undefined || query.code === undefined) {
       const reason = query.error === undefined ? "missing_code" : "identity_provider_denied"
-      const audited = await new SystemCliLoginAuditAdapter(context).recordDenied(reason, now)
+      const audited = await systemCliLoginAuditAdapter.recordDenied(reason, now)
       loopbackUrl.searchParams.set(
         "error",
         audited instanceof Error ? "audit_unavailable" : "identity_login_denied",
@@ -62,13 +65,16 @@ export const GET = systemFactory.createHandlers(
       apiOrigin === undefined
         ? new Error("API origin is not configured")
         : SystemCliIdentityRedirectUriValue.create(apiOrigin)
-    const verificationKey =
-      issuer === undefined || issuer.length === 0
-        ? new Error("identity issuer is not configured")
-        : new SystemIdentityVerificationKeyAdapter({
-            jwks: context.env.IDENTITY_JWKS,
-            issuer,
-          }).resolve()
+    let verificationKey
+    if (issuer === undefined || issuer.length === 0) {
+      verificationKey = new Error("identity issuer is not configured")
+    } else {
+      const verificationKeyAdapter = new SystemIdentityVerificationKeyAdapter(context)
+      verificationKey = verificationKeyAdapter.resolve({
+        jwks: context.env.IDENTITY_JWKS,
+        issuer,
+      })
+    }
     if (
       issuer === undefined ||
       issuer.length === 0 ||
@@ -79,17 +85,15 @@ export const GET = systemFactory.createHandlers(
       return context.redirect(loopbackUrl.toString(), 302)
     }
 
-    const token = await new ExchangeSystemIdentityCodeAdapter().exchangeSystemIdentityCode({
+    const exchangeSystemIdentityCodeAdapter = new ExchangeSystemIdentityCodeAdapter(context)
+    const token = await exchangeSystemIdentityCodeAdapter.exchangeSystemIdentityCode({
       code: query.code,
       codeVerifier: consumed.codeVerifier,
       redirectUri: redirectUri.toString(),
       issuer,
     })
     if (token instanceof Error) {
-      const audited = await new SystemCliLoginAuditAdapter(context).recordDenied(
-        "invalid_token",
-        now,
-      )
+      const audited = await systemCliLoginAuditAdapter.recordDenied("invalid_token", now)
       loopbackUrl.searchParams.set(
         "error",
         audited instanceof Error ? "audit_unavailable" : "identity_login_denied",
@@ -97,9 +101,10 @@ export const GET = systemFactory.createHandlers(
       return context.redirect(loopbackUrl.toString(), 302)
     }
 
-    const claims = await new SystemIdentityTokenVerifier({
+    const systemIdentityTokenVerifier = new SystemIdentityTokenVerifier({
       excludedAudience: context.env.SERVICE_BINDING_ACCESS_TOKEN_AUDIENCE,
-    }).verify({
+    })
+    const claims = await systemIdentityTokenVerifier.verify({
       token,
       verificationKey,
       issuer,
@@ -108,7 +113,7 @@ export const GET = systemFactory.createHandlers(
     })
     if ("reason" in claims || claims.email_verified !== true) {
       const reason = "reason" in claims ? "invalid_token" : "email_unverified"
-      const audited = await new SystemCliLoginAuditAdapter(context).recordDenied(reason, now)
+      const audited = await systemCliLoginAuditAdapter.recordDenied(reason, now)
       loopbackUrl.searchParams.set(
         "error",
         audited instanceof Error ? "audit_unavailable" : "identity_login_denied",
@@ -116,9 +121,8 @@ export const GET = systemFactory.createHandlers(
       return context.redirect(loopbackUrl.toString(), 302)
     }
 
-    const marked = await new RecordSystemIdentityLoginTokenAdapter(
-      context,
-    ).recordSystemIdentityLoginToken({
+    const recordSystemIdentityLoginTokenAdapter = new RecordSystemIdentityLoginTokenAdapter(context)
+    const marked = await recordSystemIdentityLoginTokenAdapter.recordSystemIdentityLoginToken({
       jti: claims.jti,
       expiresAt: new Date(claims.exp * 1_000),
       usedAt: now,
@@ -128,10 +132,7 @@ export const GET = systemFactory.createHandlers(
       return context.redirect(loopbackUrl.toString(), 302)
     }
     if (marked === "replayed") {
-      const audited = await new SystemCliLoginAuditAdapter(context).recordDenied(
-        "token_replayed",
-        now,
-      )
+      const audited = await systemCliLoginAuditAdapter.recordDenied("token_replayed", now)
       loopbackUrl.searchParams.set(
         "error",
         audited instanceof Error ? "audit_unavailable" : "identity_login_denied",
@@ -139,14 +140,15 @@ export const GET = systemFactory.createHandlers(
       return context.redirect(loopbackUrl.toString(), 302)
     }
 
-    const login = await new SystemIdentityLoginAdapter(context).find("oidc", claims.sub)
+    const systemIdentityLoginAdapter = new SystemIdentityLoginAdapter(context)
+    const login = await systemIdentityLoginAdapter.find("oidc", claims.sub)
     if (login instanceof Error) {
       loopbackUrl.searchParams.set("error", "cli_login_unavailable")
       return context.redirect(loopbackUrl.toString(), 302)
     }
     if (login === null || login.account.status !== "active") {
       const reason = login === null ? "account_not_found" : "account_inactive"
-      const audited = await new SystemCliLoginAuditAdapter(context).recordDenied(reason, now)
+      const audited = await systemCliLoginAuditAdapter.recordDenied(reason, now)
       loopbackUrl.searchParams.set(
         "error",
         audited instanceof Error ? "audit_unavailable" : "identity_login_denied",
@@ -160,15 +162,14 @@ export const GET = systemFactory.createHandlers(
       loopbackUrl.searchParams.set("error", "cli_login_unavailable")
       return context.redirect(loopbackUrl.toString(), 302)
     }
-    const codeCreated = await new CreateSystemCliLoginCodeAdapter(context).createSystemCliLoginCode(
-      {
-        codeHash,
-        accountId: login.account.id,
-        tokenVersion: login.account.tokenVersion,
-        createdAt: now,
-        expiresAt: new Date(now.getTime() + 60_000),
-      },
-    )
+    const createSystemCliLoginCodeAdapter = new CreateSystemCliLoginCodeAdapter(context)
+    const codeCreated = await createSystemCliLoginCodeAdapter.createSystemCliLoginCode({
+      codeHash,
+      accountId: login.account.id,
+      tokenVersion: login.account.tokenVersion,
+      createdAt: now,
+      expiresAt: new Date(now.getTime() + 60_000),
+    })
     if (codeCreated instanceof Error) {
       loopbackUrl.searchParams.set("error", "cli_login_unavailable")
       return context.redirect(loopbackUrl.toString(), 302)

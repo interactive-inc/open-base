@@ -1,15 +1,13 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import {
   type AccountId,
   zAccountId,
-} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
-
-type Context = SystemD1Context
+} from "@open-base/core/system/identity/lib/authentication/account-id"
 
 /**
  * 未失効のbrowser token交換用codeを一度だけ消費し、消費監査と同じbatchで確定する。
@@ -56,7 +54,7 @@ export class ConsumeSystemBrowserLoginCodeAdapter {
         return new Error("invalid System browser login code token version")
       }
 
-      const audit = createAuditEvent({
+      const audit = createAuditEvent(this.c.var.uuid(), {
         actorAccountId: accountId.data,
         action: SYSTEM_AUDIT_ACTIONS.authBrowserLoginCodeConsumed,
         targetType: "account",
@@ -81,7 +79,7 @@ export class ConsumeSystemBrowserLoginCodeAdapter {
           database,
           sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
         ),
-        ...openAuditWriter(this.c).prepareAppend(audit),
+        ...new OpenAuditWriter(this.c).prepareAppend(audit),
       ]
       const results = await database.batch(statements)
 

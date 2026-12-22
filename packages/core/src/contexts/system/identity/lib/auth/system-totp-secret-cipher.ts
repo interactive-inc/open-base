@@ -59,7 +59,11 @@ export class SystemTotpSecretCipher {
   }
 
   async decrypt(sealed: string, accountId: string): Promise<string | Error> {
-    const [version, iv, ciphertext, ...rest] = sealed.split(".")
+    const parts = sealed.split(".")
+    const version = parts[0]
+    const iv = parts[1]
+    const ciphertext = parts[2]
+    const rest = parts.slice(3)
     if (version !== VERSION || iv === undefined || ciphertext === undefined || rest.length > 0) {
       return new Error("TOTP secret ciphertext is malformed")
     }

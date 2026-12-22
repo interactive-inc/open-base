@@ -1,19 +1,19 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 import {
-  zAccountId,
   type AccountId,
-} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+  zAccountId,
+} from "@open-base/core/system/identity/lib/authentication/account-id"
 import {
-  zIdentityId,
   type IdentityId,
-} from "@open-base/core/system/identity/domain/schemas/identity/identity-id.schema"
+  zIdentityId,
+} from "@open-base/core/system/identity/lib/authentication/identity-id"
 
 export type SystemPasskeyEnrollmentReason = "bootstrap" | "provisioning" | "reissue" | "recovery"
 
@@ -35,8 +35,6 @@ export type SystemPasskeyEnrollmentIssue = Readonly<{
 }>
 
 type TargetRow = Readonly<{ account_id: string; identity_id: string; email: string | null }>
-
-type Context = SystemD1Context
 
 export type PreparedSystemPasskeyEnrollment = Readonly<{
   token: string
@@ -88,7 +86,7 @@ export class SystemPasskeyEnrollmentAdapter {
     if (metadata === null || metadata instanceof Error) {
       return metadata ?? new Error("passkey enrollment audit is empty")
     }
-    const event = createAuditEvent({
+    const event = createAuditEvent(this.c.var.uuid(), {
       actorAccountId: input.issuedByAccountId,
       action: SYSTEM_AUDIT_ACTIONS.authPasskeyEnrollmentIssued,
       targetType: "system:account",
@@ -105,7 +103,7 @@ export class SystemPasskeyEnrollmentAdapter {
 
     const statements = [
       ...this.prepareIssue({
-        id: crypto.randomUUID(),
+        id: this.c.var.uuid(),
         accountId: input.accountId,
         identityId: input.identityId,
         tokenHash,
@@ -114,7 +112,7 @@ export class SystemPasskeyEnrollmentAdapter {
         createdAt: input.now,
         expiresAt,
       }),
-      ...openAuditWriter(this.c).prepareAppend(event),
+      ...new OpenAuditWriter(this.c).prepareAppend(event),
     ]
     return Object.freeze({ token, expiresAt, statements })
   }

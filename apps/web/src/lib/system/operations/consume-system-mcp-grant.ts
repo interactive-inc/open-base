@@ -1,4 +1,4 @@
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { createContext, type SystemD1Context } from "@open-base/core/lib/database/execution-context"
 import { RecordSystemIdentityLoginTokenAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/record-system-identity-login-token.adapter"
 import type { McpGrantPayload } from "@open-base/core/system/identity/lib/auth/verify-mcp-grant-token"
 
@@ -17,7 +17,7 @@ export async function consumeSystemMcpGrant(
   input: Readonly<{ grant: Pick<McpGrantPayload, "jti" | "exp">; now: Date }>,
 ): Promise<"consumed" | "replayed" | Error> {
   const recorded = await new RecordSystemIdentityLoginTokenAdapter(
-    context,
+    createContext(context),
   ).recordSystemIdentityLoginToken({
     jti: `${MCP_GRANT_JTI_NAMESPACE}${input.grant.jti}`,
     expiresAt: new Date(input.grant.exp * 1_000),

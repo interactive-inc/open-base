@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { z } from "zod"
 import { SystemIdentityIssuerValue } from "@open-base/core/system/identity/domain/values/identity/system-identity-issuer.value"
 
@@ -16,10 +17,12 @@ const responseSchema = z.object({
  * ブローカーのone-time codeをPKCE verifierでidentity JWTへ交換する。
  */
 export class ExchangeSystemIdentityCodeAdapter {
+  constructor(private readonly c: Context) {}
+
   async exchangeSystemIdentityCode(props: Props): Promise<string | Error> {
     try {
       const issuer = new URL(props.issuer)
-      if (!new SystemIdentityIssuerValue(issuer).isSecure) {
+      if (!new SystemIdentityIssuerValue({ issuer }).isSecure) {
         return new Error("identity issuer must use HTTPS")
       }
 

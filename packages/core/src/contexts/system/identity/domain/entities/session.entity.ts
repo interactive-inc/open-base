@@ -1,21 +1,21 @@
 import {
-  zAccountId,
   type AccountId,
-} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+  zAccountId,
+} from "@open-base/core/system/identity/lib/authentication/account-id"
 import { InvalidSessionError } from "@open-base/core/system/identity/domain/errors"
 import {
-  zSessionFamilyId,
   type SessionFamilyId,
-} from "@open-base/core/system/identity/domain/schemas/auth/session-family-id.schema"
+  zSessionFamilyId,
+} from "@open-base/core/system/identity/lib/authentication/session-family-id"
 import {
-  zSessionId,
   type SessionId,
-} from "@open-base/core/system/identity/domain/schemas/auth/session-id.schema"
+  zSessionId,
+} from "@open-base/core/system/identity/lib/authentication/session-id"
 import {
-  zSessionTokenHash,
   type SessionTokenHash,
-} from "@open-base/core/system/identity/domain/schemas/auth/session-token-hash.schema"
-import type { SessionUseRejection } from "@open-base/core/system/identity/domain/definitions/auth/session-use-rejection.definition"
+  zSessionTokenHash,
+} from "@open-base/core/system/identity/lib/authentication/session-token-hash"
+import type { SessionUseRejection } from "@open-base/core/system/identity/lib/authentication/session-use-rejection"
 import { z } from "zod"
 
 const propsSchema = z
@@ -33,7 +33,7 @@ const propsSchema = z
   })
   .strict()
 
-type ParsedProps = z.output<typeof propsSchema>
+type Props = z.output<typeof propsSchema>
 
 /**
  * Accountに属する長期SessionEntity。raw tokenやtransport、業務主体・権限を所有しない。
@@ -51,7 +51,7 @@ export class SessionEntity {
   readonly #rotatedAtEpochMilliseconds: number | null
   readonly #revokedAtEpochMilliseconds: number | null
 
-  private constructor(props: ParsedProps) {
+  private constructor(props: Props) {
     this.id = props.id
     this.accountId = props.accountId
     this.familyId = props.familyId
@@ -157,7 +157,7 @@ export class SessionEntity {
     return SessionEntity.create({ ...this.toProps(), revokedAt: at })
   }
 
-  private static getChronologyError(props: ParsedProps): InvalidSessionError | null {
+  private static getChronologyError(props: Props): InvalidSessionError | null {
     const authenticatedAt = props.authenticatedAt.getTime()
     const createdAt = props.createdAt.getTime()
     const expiresAt = props.expiresAt.getTime()
@@ -193,7 +193,7 @@ export class SessionEntity {
     return null
   }
 
-  private toProps(): ParsedProps {
+  private toProps(): Props {
     return {
       id: this.id,
       accountId: this.accountId,

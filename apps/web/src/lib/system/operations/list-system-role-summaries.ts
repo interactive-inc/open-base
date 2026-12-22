@@ -1,3 +1,4 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { SystemRoleCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-role-catalog.repository"
 import type { SystemRoleSummary } from "@/lib/system/operations/read-system-role-summary"
 
@@ -11,7 +12,7 @@ export async function listSystemRoleSummaries(
   )
     return new Error("invalid System role resource type")
 
-  const roles = await new SystemRoleCatalogRepository({ env: { DB: input.database } }).findMany()
+  const roles = await new SystemRoleCatalogRepository(createContext(input.database)).findMany()
   if (roles instanceof Error) return roles
   return Object.freeze(
     roles

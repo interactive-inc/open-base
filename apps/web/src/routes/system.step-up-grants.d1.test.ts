@@ -1,8 +1,9 @@
+import { systemDatabaseMiddleware } from "@system/test/system-database-middleware.test-support"
 import {
   SystemSignedInSessionChannel,
   type SystemSignedInSession,
 } from "@open-base/core/system/identity/interface/request-environment/system-signed-in-session-channel"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { SystemHTTPException } from "@/lib/system/errors"
 import { hashPassword } from "@open-base/core/system/identity/lib/auth/hash-password"
 import * as verifySystemPasswordModule from "@open-base/core/system/identity/lib/auth/verify-system-password"
@@ -341,6 +342,7 @@ function createApp(
   signedIn?: SystemSignedInSession,
 ) {
   const app = new Hono<SystemHonoEnv>()
+    .use("*", systemDatabaseMiddleware)
     .use("*", async (context, next) => {
       context.set("now", () => requestedAt)
       await next()

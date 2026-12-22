@@ -1,7 +1,7 @@
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import { SystemPrincipalEntity } from "@open-base/core/system/identity/domain/entities/system-principal.entity"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
 import { SystemPrincipalRepository } from "@open-base/core/system/identity/infrastructure/repositories/iam/system-principal.repository"
@@ -37,7 +37,8 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
   if (!authorizeSystemOperation(context.var.permissions, "iam:read", context.var.now())) {
     throw new SystemForbiddenError()
   }
-  const principals = await new SystemPrincipalRepository({ env: { DB: context.env.DB } }).findMany()
+  const systemPrincipalRepository = new SystemPrincipalRepository(context)
+  const principals = await systemPrincipalRepository.findMany()
   if (principals instanceof Error) throw new SystemPrincipalUnavailableError(principals)
 
   return context.json({ principals: principals.map(systemPrincipalResponse) }, 200)
@@ -69,7 +70,7 @@ export const POST = systemFactory.createHandlers(
     if (principal instanceof Error) throw new SystemPrincipalInvalidError(principal)
     const after = StableSystemAuditJsonValue.create(systemPrincipalResponse(principal))
     if (after === null || after instanceof Error) throw new SystemPrincipalUnavailableError(after)
-    const event = createAuditEvent({
+    const event = createAuditEvent(context.var.uuid(), {
       actorAccountId: context.var.userId,
       action: SYSTEM_AUDIT_ACTIONS.systemPrincipalCreated,
       targetType: "system:principal",
@@ -83,11 +84,10 @@ export const POST = systemFactory.createHandlers(
       occurredAt: now,
     })
     if (event instanceof Error) throw new SystemPrincipalUnavailableError(event)
-    const systemContext = { env: { DB: context.env.DB } }
-    const creation = await new SystemPrincipalRepository(systemContext).create(
-      principal,
-      new SystemAuditEventRepository(systemContext).prepareAppend(event),
-    )
+    const systemPrincipalRepository = new SystemPrincipalRepository(context)
+    const auditRepository = new SystemAuditEventRepository(context)
+    const auditStatements = auditRepository.prepareAppend(event)
+    const creation = await systemPrincipalRepository.create(principal, auditStatements)
     if (creation instanceof Error) throw new SystemPrincipalUnavailableError(creation)
     if (creation === "conflict") throw new SystemPrincipalConflictError()
 

@@ -1,10 +1,10 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
-  zAccountId,
   type AccountId,
-} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+  zAccountId,
+} from "@open-base/core/system/identity/lib/authentication/account-id"
 import { SystemMachineCredentialEntity } from "@open-base/core/system/identity/domain/entities/system-machine-credential.entity"
 import { SystemActorPrincipalGuardAdapter } from "@open-base/core/system/identity/infrastructure/adapters/iam/system-actor-principal-guard.adapter"
 
@@ -38,8 +38,6 @@ export type SystemMachineAuthentication =
       credentialId: string
     }>
   | Readonly<{ kind: "rejected" }>
-
-type Context = SystemD1Context
 
 /** raw secretを保存せず、機械Principalのcredential lifecycleを原子的に保存する。 */
 export class SystemMachineCredentialRepository {

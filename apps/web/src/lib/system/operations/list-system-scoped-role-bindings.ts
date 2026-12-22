@@ -1,6 +1,7 @@
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { createContext } from "@open-base/core/lib/database/execution-context"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { ListSystemScopedRoleBindingsAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/list-system-scoped-role-bindings.adapter"
-import type { SystemScopedRoleBinding } from "@open-base/core/system/authorization/domain/definitions/system-iam-read-models.definition"
+import type { SystemScopedRoleBinding } from "@open-base/core/system/authorization/interface/ports/system-iam-read-models"
 
 /** 他contextにopaque resource上の有効なbindingと権限を公開する。 */
 export async function listSystemScopedRoleBindings(
@@ -24,7 +25,7 @@ export async function listSystemScopedRoleBindings(
   )
     return new Error("invalid System scoped role query")
 
-  return new ListSystemScopedRoleBindingsAdapter(input.database).list({
+  return new ListSystemScopedRoleBindingsAdapter(createContext(input.database)).list({
     resourceType: input.resourceType,
     resourceId: input.resourceId,
     accountId: accountId?.data,

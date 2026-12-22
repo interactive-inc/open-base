@@ -1,8 +1,8 @@
+import type { Context, SystemD1Context } from "@open-base/core/lib/database/execution-context"
 import { hasExternalAccessTokenHeader } from "@open-base/core/system/identity/lib/auth/has-external-access-token-header"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
-import type { SystemExternalIdentityContext } from "@open-base/core/system/identity/configuration/system-context"
+import type { SystemExternalIdentityContext } from "@open-base/core/system/identity/interface/ports/system-context"
 import { ExternalAccessTokenVerificationKeyAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/external-access-token-verification-key.adapter"
-import { identitySubjectSchema } from "@open-base/core/system/identity/domain/schemas/identity/identity-subject.schema"
+import { identitySubjectSchema } from "@open-base/core/system/identity/lib/authentication/identity-subject"
 import { SystemIdentityLoginAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-identity-login.adapter"
 import { errors, jwtVerify, type JWTPayload } from "jose"
 import { z } from "zod"
@@ -120,23 +120,26 @@ function isKeyFetchFailure(caught: unknown): boolean {
 }
 
 /** 外部IdPのaccess tokenを、入口ごとのaudと必須claimで検証して既存のSystem Accountへ解決する。 */
-type Context = Readonly<{ env: Bindings; purpose: ExternalAccessTokenPurpose }>
+type OperationOptions = Readonly<{ env: Bindings; purpose: ExternalAccessTokenPurpose }>
 export class ResolveExternalAccessTokenAccountAdapter {
   constructor(private readonly c: Context) {}
-  async resolve(input: {
-    token: string
-    now: Date
-  }): Promise<ExternalAccessTokenAccountResolution> {
-    const props = { ...input, env: this.c.env }
+  async resolve(
+    options: OperationOptions,
+    input: {
+      token: string
+      now: Date
+    },
+  ): Promise<ExternalAccessTokenAccountResolution> {
+    const props = { ...input, env: options.env }
     if (!hasExternalAccessTokenHeader(props.token)) return { kind: "not_external" }
 
-    const acceptance = readAcceptance(props.env, this.c.purpose)
+    const acceptance = readAcceptance(props.env, options.purpose)
     if (acceptance === null) return { kind: "rejected" }
 
-    const verificationKey = await new ExternalAccessTokenVerificationKeyAdapter({
+    const verificationKey = await new ExternalAccessTokenVerificationKeyAdapter(this.c).resolve({
       issuer: acceptance.issuer,
       jwks: props.env.IDENTITY_JWKS,
-    }).resolve()
+    })
     if (verificationKey instanceof Error) return { kind: "unavailable" }
 
     try {
@@ -156,10 +159,7 @@ export class ResolveExternalAccessTokenAccountAdapter {
       const claims = acceptance.claimsSchema.safeParse(verified.payload)
       if (!claims.success || claims.data.exp <= claims.data.iat) return { kind: "rejected" }
 
-      const login = await new SystemIdentityLoginAdapter({ env: { DB: props.env.DB } }).find(
-        "oidc",
-        claims.data.sub,
-      )
+      const login = await new SystemIdentityLoginAdapter(this.c).find("oidc", claims.data.sub)
       if (login instanceof Error) return { kind: "unavailable" }
       if (login === null || login.account.status !== "active") return { kind: "rejected" }
 

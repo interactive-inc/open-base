@@ -1,5 +1,6 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { SystemIdentityCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/identity/system-identity-catalog.repository"
 import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
 import { expect, test } from "vitest"
@@ -40,7 +41,7 @@ test("Accountごとに優先する有効なIdentity emailを1件返す", async (
   )
 
   const result = await new SystemIdentityCatalogRepository(
-    fixture.context,
+    createContext(fixture.context.env.DB),
   ).primaryEmailsForAccounts([firstAccountId, secondAccountId])
 
   expect(result).not.toBeInstanceOf(Error)

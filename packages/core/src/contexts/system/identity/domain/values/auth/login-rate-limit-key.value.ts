@@ -1,18 +1,22 @@
+type Props = Readonly<{ value: string }>
 export class LoginRateLimitKeyValue {
-  private constructor(readonly value: string) {
+  readonly value: string
+  private constructor(props: Props) {
+    this.value = props.value
+
     Object.freeze(this)
   }
 
   static login(ip: string | null, normalizedIdentifier: string): LoginRateLimitKeyValue {
-    return new LoginRateLimitKeyValue(
-      `${LoginRateLimitKeyValue.ipPart(ip)}|${normalizedIdentifier}`,
-    )
+    return new LoginRateLimitKeyValue({
+      value: `${LoginRateLimitKeyValue.ipPart(ip)}|${normalizedIdentifier}`,
+    })
   }
 
   static internalVerify(ip: string | null, userId: string): LoginRateLimitKeyValue {
-    return new LoginRateLimitKeyValue(
-      `internal-verify|${LoginRateLimitKeyValue.ipPart(ip)}|${userId}`,
-    )
+    return new LoginRateLimitKeyValue({
+      value: `internal-verify|${LoginRateLimitKeyValue.ipPart(ip)}|${userId}`,
+    })
   }
 
   /**
@@ -21,7 +25,7 @@ export class LoginRateLimitKeyValue {
    * ログインの識別子 (メール・社員番号) と同じ行を数えないようにする。
    */
   static passwordReauthentication(accountId: string): LoginRateLimitKeyValue {
-    return new LoginRateLimitKeyValue(`password-reauthentication|${accountId}`)
+    return new LoginRateLimitKeyValue({ value: `password-reauthentication|${accountId}` })
   }
 
   /**
@@ -30,7 +34,7 @@ export class LoginRateLimitKeyValue {
    * challenge を作り直して総当たりを続けられないよう、challenge ではなく Account 単位で数える。
    */
   static secondFactor(accountId: string): LoginRateLimitKeyValue {
-    return new LoginRateLimitKeyValue(`second-factor|${accountId}`)
+    return new LoginRateLimitKeyValue({ value: `second-factor|${accountId}` })
   }
 
   toString(): string {

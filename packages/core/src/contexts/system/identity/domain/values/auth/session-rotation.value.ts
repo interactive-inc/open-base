@@ -1,12 +1,16 @@
 import { InvalidSessionError } from "@open-base/core/system/identity/domain/errors"
 import { SessionEntity } from "@open-base/core/system/identity/domain/entities/session.entity"
 
+type Props = Readonly<{ previous: SessionEntity; successor: SessionEntity }>
+
 /** 旧SessionEntityの消費と後継SessionEntityの作成を不可分な永続化意図として表す。 */
 export class SessionRotationValue {
-  private constructor(
-    readonly previous: SessionEntity,
-    readonly successor: SessionEntity,
-  ) {
+  readonly previous: SessionEntity
+  readonly successor: SessionEntity
+  private constructor(props: Props) {
+    this.previous = props.previous
+    this.successor = props.successor
+
     Object.freeze(this)
   }
 
@@ -22,7 +26,7 @@ export class SessionRotationValue {
       return new InvalidSessionError("invalid_rotation_successor")
     }
 
-    return new SessionRotationValue(rotated, successor)
+    return new SessionRotationValue({ previous: rotated, successor })
   }
 
   private static isValidSuccessor(

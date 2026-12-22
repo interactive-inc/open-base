@@ -1,10 +1,9 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { permissionKeySchema } from "@open-base/core/lib/validation/permission-key.schema"
 
-type Context = SystemD1Context
 type Snapshot = Readonly<{
   principal_id: string
   principal_revision: number

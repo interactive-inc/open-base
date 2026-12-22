@@ -1,5 +1,7 @@
+import { systemDatabaseMiddleware } from "@system/test/system-database-middleware.test-support"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { SystemDeliveryEntity } from "@open-base/core/system/delivery/domain/entities/system-delivery.entity"
 import { SystemDeliveryRepository } from "@open-base/core/system/delivery/infrastructure/repositories/events/system-delivery.repository"
 import { SystemForbiddenError } from "@/lib/system/errors"
@@ -29,7 +31,7 @@ describe("System delivery HTTP", () => {
     const stepUpToken = await seedSystemStepUpGrant(fixture, accountId, now)
     const accessToken = await issueAccessToken(fixture)
     if (accessToken instanceof Error) throw accessToken
-    const repository = new SystemDeliveryRepository(fixture.context)
+    const repository = new SystemDeliveryRepository(createContext(fixture.context.env.DB))
     const queued = SystemDeliveryEntity.create({
       id: "01900054-0000-7000-8000-000000000003",
       kind: "job",
@@ -58,6 +60,7 @@ describe("System delivery HTTP", () => {
       .onError((error, context) =>
         context.json({ message: error.message }, error instanceof SystemForbiddenError ? 403 : 500),
       )
+      .use("*", systemDatabaseMiddleware)
       .use("*", async (context, next) => {
         context.set("now", () => now)
         await next()
@@ -134,6 +137,7 @@ describe("System delivery HTTP", () => {
     if (accessToken instanceof Error) return
     const app = systemFactory
       .createApp()
+      .use("*", systemDatabaseMiddleware)
       .use("*", async (context, next) => {
         context.set("now", () => now)
         await next()
@@ -356,7 +360,7 @@ describe("System delivery HTTP", () => {
         completedAt: null,
       })
       if (managed instanceof Error) throw managed
-      const repository = new SystemDeliveryRepository({ env: { DB: fixture.database } })
+      const repository = new SystemDeliveryRepository(createContext(fixture.database))
       expect(
         await repository.create(
           managed,
@@ -631,6 +635,7 @@ async function createHttpFixture() {
     .onError((error, context) =>
       context.json({ message: error.message }, error instanceof HTTPException ? error.status : 500),
     )
+    .use("*", systemDatabaseMiddleware)
     .use("*", async (context, next) => {
       context.set("now", () => currentNow)
       await next()

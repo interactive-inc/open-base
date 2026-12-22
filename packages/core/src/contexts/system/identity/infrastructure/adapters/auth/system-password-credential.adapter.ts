@@ -1,31 +1,21 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { AccountEntity } from "@open-base/core/system/identity/domain/entities/account.entity"
 import { IdentityBindingEntity } from "@open-base/core/system/identity/domain/entities/identity-binding.entity"
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import type { IdentityId } from "@open-base/core/system/identity/domain/schemas/identity/identity-id.schema"
-import type { IdentitySubject } from "@open-base/core/system/identity/domain/schemas/identity/identity-subject.schema"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import type { IdentityId } from "@open-base/core/system/identity/lib/authentication/identity-id"
+import type { IdentitySubject } from "@open-base/core/system/identity/lib/authentication/identity-subject"
 import {
   systemAccounts,
   systemIdentityBindings,
   systemPasswordCredentials,
 } from "@open-base/core/database/schema/system/identity/system-core"
 import { and, asc, desc, eq, gt, isNotNull, isNull, lte, or } from "drizzle-orm"
-import { drizzle } from "drizzle-orm/d1"
-
-function createDatabase(database: D1Database) {
-  return drizzle(database, {
-    schema: { systemAccounts, systemIdentityBindings, systemPasswordCredentials },
-  })
-}
 
 /**
  * 1つのAccountで照合するpassword credentialの上限。
  * passwordの照合は1件ごとに重いハッシュ計算を伴うため、1回の試行で照合する件数を数件に抑える。
  */
 const MAX_ACCOUNT_PASSWORD_CANDIDATES = 5
-
-type Props = Readonly<{
-  database: D1Database | Pick<ReturnType<typeof createDatabase>, "select">
-}>
 
 export type SystemPasswordCredential = Readonly<{
   account: AccountEntity
@@ -48,8 +38,6 @@ export type SystemPasswordAuthentication =
       tokenVersion: number
     }>
   | Readonly<{ kind: "rejected"; reason: "invalid_credentials" }>
-type SystemPasswordCredentialAdapterContext = Props
-type Context = SystemPasswordCredentialAdapterContext
 
 /** canonical Identity/password credential/AccountEntityを一つのDB snapshotとして復元する。 */
 export class SystemPasswordCredentialAdapter {
@@ -59,8 +47,7 @@ export class SystemPasswordCredentialAdapter {
 
   async findBySubject(subject: IdentitySubject): Promise<SystemPasswordCredential | null | Error> {
     try {
-      const database =
-        "select" in this.c.database ? this.c.database : createDatabase(this.c.database)
+      const database = this.c.var.database
       const rows = await database
         .select({
           account: systemAccounts,
@@ -105,8 +92,7 @@ export class SystemPasswordCredentialAdapter {
     now: Date,
   ): Promise<ReadonlyArray<SystemPasswordCredential> | Error> {
     try {
-      const database =
-        "select" in this.c.database ? this.c.database : createDatabase(this.c.database)
+      const database = this.c.var.database
       const rows = await database
         .select({
           account: systemAccounts,

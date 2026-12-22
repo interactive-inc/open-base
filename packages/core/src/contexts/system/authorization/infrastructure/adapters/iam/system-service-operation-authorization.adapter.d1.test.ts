@@ -1,6 +1,6 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { prepareSystemServiceOperationAuthorization } from "@/lib/system/operations/prepare-system-service-operation-authorization"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { SystemServiceOperationAuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-service-operation-authorization.adapter"
@@ -23,7 +23,7 @@ async function fixture() {
     VALUES ('d50d88aa-2e8e-4e9b-8d15-2a1fb3ed6a4c', '55823b7f-711d-4dbd-af39-039ee6e1b4ff', '4e74c1bb-6f90-452e-852b-b723b635cc75', 100);
     CREATE TABLE test_records (id TEXT PRIMARY KEY);`,
   )
-  const adapter = new SystemServiceOperationAuthorizationAdapter({ env: { DB: database } })
+  const adapter = new SystemServiceOperationAuthorizationAdapter(createContext(database))
   const input = {
     accountId: "55823b7f-711d-4dbd-af39-039ee6e1b4ff",
     tokenVersion: 0,
@@ -127,8 +127,7 @@ test("同じSession familyのlogout後は時刻に関係なく保存全体を取
       await fixtureContext.adapter.prepare({ ...fixtureContext.input, sessionFamilyId: familyId }),
     ).toBe("forbidden")
 
-  const proof = await prepareSystemServiceOperationAuthorization({
-    database: fixtureContext.database,
+  const proof = await fixtureContext.adapter.prepare({
     ...fixtureContext.input,
     sessionFamilyId: "operator-family",
   })

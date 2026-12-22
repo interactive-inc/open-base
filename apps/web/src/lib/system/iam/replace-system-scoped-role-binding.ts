@@ -1,8 +1,9 @@
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { iamRoleIdSchema } from "@open-base/core/system/authorization/domain/schemas/iam/iam-role.schema"
-import { roleBindingIdSchema } from "@open-base/core/system/authorization/domain/schemas/iam/role-binding.schema"
+import { createContext } from "@open-base/core/lib/database/execution-context"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { iamRoleIdSchema } from "@open-base/core/system/authorization/lib/access/iam-role"
+import { roleBindingIdSchema } from "@open-base/core/system/authorization/lib/access/role-binding"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { ReplaceSystemScopedRoleBindingAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/replace-system-scoped-role-binding.adapter"
 import { RevokeSystemScopedRoleBindingAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/revoke-system-scoped-role-binding.adapter"
@@ -47,7 +48,7 @@ export async function replaceSystemScopedRoleBinding(
   )
     return "forbidden"
 
-  const context = { env: { DB: input.database } }
+  const context = createContext(input.database)
   const role = await new SystemRoleCatalogRepository(context).find(roleId.data)
   if (role instanceof Error) return role
   if (role === null) return "not_found"
@@ -98,7 +99,7 @@ export async function replaceSystemScopedRoleBinding(
   })
   if (before instanceof Error) return before
   if (after instanceof Error) return after
-  const audit = createAuditEvent({
+  const audit = createAuditEvent(context.var.uuid(), {
     actorAccountId: actor.data,
     action: SYSTEM_AUDIT_ACTIONS.systemIamRoleBindingReplaced,
     targetType: "system:role-binding",
@@ -113,8 +114,7 @@ export async function replaceSystemScopedRoleBinding(
   })
   if (audit instanceof Error) return audit
 
-  return new ReplaceSystemScopedRoleBindingAdapter({
-    database: input.database,
+  return new ReplaceSystemScopedRoleBindingAdapter(context).execute({
     actorAccountId: actor.data,
     targetAccountId: target.data,
     bindingId: bindingId.data,
@@ -126,5 +126,5 @@ export async function replaceSystemScopedRoleBinding(
     now: input.now,
     expectedBindings: prior.map((binding) => ({ id: binding.id, roleId: binding.roleId })),
     auditStatements: new SystemAuditEventRepository(context).prepareAppend(audit),
-  }).execute()
+  })
 }

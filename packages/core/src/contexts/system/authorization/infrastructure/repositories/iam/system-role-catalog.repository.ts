@@ -1,12 +1,12 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { accountChanges } from "@open-base/core/database/statements/system/identity/account-changes"
 import { SystemActorRoleGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-actor-role-guard.adapter"
 import { SystemLastRootGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-last-root-guard.adapter"
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
-import type { IamRoleId } from "@open-base/core/system/authorization/domain/schemas/iam/iam-role.schema"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { IamRoleId } from "@open-base/core/system/authorization/lib/access/iam-role"
 
 type RoleRow = Readonly<{
   id: unknown
@@ -34,7 +34,6 @@ export type SystemRoleMutation =
   | "forbidden"
   | "managed_role"
   | "role_in_use"
-type Context = SystemD1Context
 
 /** namespaced permissionを束ねるSystem Roleを、割当と同じ正本へ保存する。 */
 export class SystemRoleCatalogRepository {
@@ -90,11 +89,10 @@ export class SystemRoleCatalogRepository {
   ): Promise<SystemRoleMutation | Error> {
     try {
       const statements = [
-        new SystemActorRoleGuardAdapter({
-          database: this.c.env.DB,
+        new SystemActorRoleGuardAdapter(this.c).prepare({
           actorAccountId,
           permissionKeys: role.permissionKeys,
-        }).prepare(),
+        }),
         toD1Statement(
           this.c.env.DB,
           sql`INSERT INTO system_iam_roles
@@ -140,12 +138,11 @@ export class SystemRoleCatalogRepository {
       const statements = [
         // 付与と剥奪の両方を、actorが持つpermissionの範囲に限る。読取時の旧permissionに加え、
         // 保存の時点で格納されているpermissionも照合する。
-        new SystemActorRoleGuardAdapter({
-          database: this.c.env.DB,
+        new SystemActorRoleGuardAdapter(this.c).prepare({
           actorAccountId,
           permissionKeys: [...new Set([...previous.permissionKeys, ...next.permissionKeys])],
           storedRoleId: previous.id,
-        }).prepare(),
+        }),
         toD1Statement(
           this.c.env.DB,
           sql`UPDATE system_iam_roles
@@ -205,12 +202,11 @@ export class SystemRoleCatalogRepository {
 
     try {
       const statements = [
-        new SystemActorRoleGuardAdapter({
-          database: this.c.env.DB,
+        new SystemActorRoleGuardAdapter(this.c).prepare({
           actorAccountId,
           permissionKeys: role.permissionKeys,
           storedRoleId: role.id,
-        }).prepare(),
+        }),
         toD1Statement(
           this.c.env.DB,
           sql`SELECT CASE WHEN EXISTS (
@@ -265,9 +261,7 @@ export class SystemRoleCatalogRepository {
   }
 
   private prepareLastRootGuard(): D1PreparedStatement {
-    return new SystemLastRootGuardAdapter({
-      database: this.c.env.DB,
-    }).prepare()
+    return new SystemLastRootGuardAdapter(this.c).prepare({})
   }
 
   private toRoles(rows: ReadonlyArray<RoleRow>): ReadonlyArray<IamRoleEntity> | Error {

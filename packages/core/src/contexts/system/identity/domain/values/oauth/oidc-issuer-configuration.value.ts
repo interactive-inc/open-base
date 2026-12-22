@@ -6,6 +6,8 @@ export type OidcIssuerConfiguration = Readonly<{
   localIssuerHostname: string | null
 }>
 
+type Props = OidcIssuerConfiguration
+
 export class OidcIssuerConfigurationValue {
   readonly issuersByHostname: Readonly<Record<string, string>>
   readonly localProxyHostnames: ReadonlyArray<string>
@@ -64,13 +66,13 @@ export class OidcIssuerConfigurationValue {
       : null
   }
 
-  constructor(configuration: OidcIssuerConfiguration) {
-    if (!OidcIssuerConfigurationValue.isOidcIssuerConfiguration(configuration)) {
+  constructor(props: Props) {
+    if (!OidcIssuerConfigurationValue.isOidcIssuerConfiguration(props)) {
       throw new InvalidOidcIssuerError()
     }
-    this.issuersByHostname = Object.freeze({ ...configuration.issuersByHostname })
-    this.localProxyHostnames = Object.freeze([...configuration.localProxyHostnames])
-    this.localIssuerHostname = configuration.localIssuerHostname
+    this.issuersByHostname = Object.freeze({ ...props.issuersByHostname })
+    this.localProxyHostnames = Object.freeze([...props.localProxyHostnames])
+    this.localIssuerHostname = props.localIssuerHostname
     Object.freeze(this)
   }
 

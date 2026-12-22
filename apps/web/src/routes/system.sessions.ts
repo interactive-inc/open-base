@@ -1,4 +1,6 @@
 /** /system/sessions */
+import { SystemTotpCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-totp-credential.repository"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import {
   SystemAuthenticationRateLimitedError,
   SystemCredentialsInvalidError,
@@ -10,7 +12,7 @@ import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/
 import { readSystemSessionMaxLifetimeMilliseconds } from "@open-base/core/system/identity/lib/auth/read-system-session-max-lifetime"
 import { IssueSystemSession } from "@open-base/core/system/identity/application/auth/issue-system-session"
 import { VerifySystemTotpFactor } from "@open-base/core/system/identity/application/auth/verify-system-totp-factor"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { RevokeSystemSession } from "@open-base/core/system/identity/application/auth/revoke-system-session"
 import { RotateSystemSession } from "@open-base/core/system/identity/application/auth/rotate-system-session"
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
@@ -24,31 +26,12 @@ import { passwordHashNeedsRehash } from "@open-base/core/system/identity/lib/aut
 import { SystemPasswordLoginAuditAdapter } from "@open-base/core/system/audit/infrastructure/adapters/audit/system-password-login-audit.adapter"
 import { SystemPasswordCredentialAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-password-credential.adapter"
 import { verifySystemPassword } from "@open-base/core/system/identity/lib/auth/verify-system-password"
-import type { SystemPasswordSessionPolicy } from "@/lib/system/ports/system-password-session-policy"
-import { systemCoreSchema } from "@open-base/core/database/schema/system/identity/system-core"
 import { zValidator } from "@hono/zod-validator"
-import { drizzle } from "drizzle-orm/d1"
-import { createFactory } from "hono/factory"
+import { sessionFactory } from "@/lib/system/request-environment/system-factory"
 import { z } from "zod"
 
-export type SystemSessionHttpEnvironment = {
-  Bindings: {
-    DB?: D1Database
-    NOW?: string | number
-    PEPPER_SECRET?: string
-    JWT_SECRET?: string
-    SYSTEM_SESSION_TTL_SECONDS?: string
-    SYSTEM_SESSION_MAX_LIFETIME_SECONDS?: string
-  }
-  Variables: {
-    systemPasswordSessionPolicy?: SystemPasswordSessionPolicy
-  }
-}
-
-const factory = createFactory<SystemSessionHttpEnvironment>()
-
 // @authorization public - password credentialを検証しcanonical opaque Sessionを発行する
-export const POST = factory.createHandlers(
+export const POST = sessionFactory.createHandlers(
   zValidator(
     "json",
     z.object({
@@ -86,13 +69,9 @@ export const POST = factory.createHandlers(
       throw new SystemSessionUnavailableError()
     }
 
+    const systemContext = createContext({ env: { DB: database }, var: context.var }, () => now)
     const body = context.req.valid("json")
-    const rateLimit = new LoginRateLimitAdapter({
-      var: {
-        database: drizzle(database, { schema: systemCoreSchema }),
-        now: () => now,
-      },
-    })
+    const rateLimit = new LoginRateLimitAdapter(systemContext)
     const gate = await rateLimit.recordAndCheck({
       identifier: body.subject,
       ip: context.req.header("CF-Connecting-IP") ?? null,
@@ -102,7 +81,8 @@ export const POST = factory.createHandlers(
       throw new SystemAuthenticationRateLimitedError()
     }
 
-    const authentication = await new SystemPasswordCredentialAdapter({ database }).authenticate(
+    const systemPasswordCredentialAdapter = new SystemPasswordCredentialAdapter(systemContext)
+    const authentication = await systemPasswordCredentialAdapter.authenticate(
       { subject: body.subject, password: body.password, now },
       {
         dummyHash: decoySystemPasswordHash,
@@ -124,9 +104,8 @@ export const POST = factory.createHandlers(
     }
     if (authentication.kind === "rejected" || !permitted) {
       // 未知subjectと誤passwordを同じreasonで監査し、監査不能ならfail closedにする。
-      const audited = await new SystemPasswordLoginAuditAdapter({
-        env: { DB: database },
-      }).recordDenied("invalid_credentials", now)
+      const systemPasswordLoginAuditAdapter = new SystemPasswordLoginAuditAdapter(systemContext)
+      const audited = await systemPasswordLoginAuditAdapter.recordDenied("invalid_credentials", now)
       if (audited instanceof Error) {
         throw new SystemSessionUnavailableError()
       }
@@ -140,10 +119,16 @@ export const POST = factory.createHandlers(
     if (!accountId.success) {
       throw new SystemSessionUnavailableError()
     }
-    const secondFactor = await new VerifySystemTotpFactor({
-      env: { DB: database },
-      var: { database: drizzle(database, { schema: systemCoreSchema }), now: () => now },
-    }).execute({ accountId: accountId.data, code: body.totp_code ?? null, keyMaterial: pepper })
+    const systemTotpCredentialRepository = new SystemTotpCredentialRepository(systemContext)
+    const verifySystemTotpFactor = new VerifySystemTotpFactor(systemContext, {
+      systemTotpCredentialRepository,
+      rateLimit,
+    })
+    const secondFactor = await verifySystemTotpFactor.execute({
+      accountId: accountId.data,
+      code: body.totp_code ?? null,
+      keyMaterial: pepper,
+    })
     if (secondFactor instanceof Error) {
       throw new SystemSessionUnavailableError()
     }
@@ -161,15 +146,19 @@ export const POST = factory.createHandlers(
     if (metadataJson instanceof Error) {
       throw new SystemSessionUnavailableError()
     }
-    const systemContext = { env: { DB: database } }
-    const issuance = await new IssueSystemSession({
-      accountRepository: new SystemAccountRepository({ database }),
-      sessionRepository: new SystemSessionRepository({ context: systemContext }),
-      materialService: new SystemSessionMaterialService(),
-      accessTokenIssuer: new SystemAccessTokenIssuer(context.env.JWT_SECRET ?? ""),
+    const accountRepository = new SystemAccountRepository(systemContext)
+    const sessionRepository = new SystemSessionRepository(systemContext)
+    const materialService = new SystemSessionMaterialService()
+    const accessTokenIssuer = new SystemAccessTokenIssuer(context.env.JWT_SECRET ?? "")
+    const issueSystemSession = new IssueSystemSession(systemContext, {
+      accountRepository,
+      sessionRepository,
+      materialService,
+      accessTokenIssuer,
       sessionTtlMilliseconds,
       sessionMaxLifetimeMilliseconds,
-    }).execute({
+    })
+    const issuance = await issueSystemSession.execute({
       accountId: authentication.accountId,
       tokenVersion: authentication.tokenVersion,
       now,
@@ -180,9 +169,8 @@ export const POST = factory.createHandlers(
     }
     if (issuance.kind === "rejected") {
       // 未知subjectと誤passwordを同じreasonで監査し、監査不能ならfail closedにする。
-      const audited = await new SystemPasswordLoginAuditAdapter({
-        env: { DB: database },
-      }).recordDenied("invalid_credentials", now)
+      const systemPasswordLoginAuditAdapter = new SystemPasswordLoginAuditAdapter(systemContext)
+      const audited = await systemPasswordLoginAuditAdapter.recordDenied("invalid_credentials", now)
       if (audited instanceof Error) {
         throw new SystemSessionUnavailableError()
       }
@@ -203,7 +191,7 @@ export const POST = factory.createHandlers(
 )
 
 // @authorization public - refresh tokenのrotationと再利用検知をSystemが行う
-export const PATCH = factory.createHandlers(
+export const PATCH = sessionFactory.createHandlers(
   zValidator(
     "json",
     z.object({
@@ -232,16 +220,22 @@ export const PATCH = factory.createHandlers(
       throw new SystemSessionUnavailableError()
     }
 
-    const systemContext = { env: { DB: database } }
-    const rotation = await new RotateSystemSession({
-      accountRepository: new SystemAccountRepository({ database }),
-      sessionRepository: new SystemSessionRepository({ context: systemContext }),
-      auditAppender: new SystemAuditEventRepository(systemContext),
-      materialService: new SystemSessionMaterialService(),
-      accessTokenIssuer: new SystemAccessTokenIssuer(context.env.JWT_SECRET ?? ""),
+    const systemContext = createContext({ env: { DB: database }, var: context.var }, () => now)
+    const accountRepository = new SystemAccountRepository(systemContext)
+    const sessionRepository = new SystemSessionRepository(systemContext)
+    const systemAuditEventRepository = new SystemAuditEventRepository(systemContext)
+    const materialService = new SystemSessionMaterialService()
+    const accessTokenIssuer = new SystemAccessTokenIssuer(context.env.JWT_SECRET ?? "")
+    const rotateSystemSession = new RotateSystemSession(systemContext, {
+      accountRepository,
+      sessionRepository,
+      systemAuditEventRepository,
+      materialService,
+      accessTokenIssuer,
       sessionTtlMilliseconds,
       sessionMaxLifetimeMilliseconds,
-    }).execute({
+    })
+    const rotation = await rotateSystemSession.execute({
       rawToken: context.req.valid("json").refresh_token,
       now,
       auditContext: { authorizationJson: null, metadataJson: null },
@@ -267,7 +261,7 @@ export const PATCH = factory.createHandlers(
 )
 
 // @authorization public - tokenの実在を漏らさずSession familyを冪等失効する
-export const DELETE = factory.createHandlers(
+export const DELETE = sessionFactory.createHandlers(
   zValidator(
     "json",
     z.object({
@@ -289,11 +283,14 @@ export const DELETE = factory.createHandlers(
       throw new SystemSessionUnavailableError()
     }
 
-    const systemContext = { env: { DB: database } }
-    const revocation = await new RevokeSystemSession({
-      sessionRepository: new SystemSessionRepository({ context: systemContext }),
-      materialService: new SystemSessionMaterialService(),
-    }).execute({
+    const systemContext = createContext({ env: { DB: database }, var: context.var }, () => now)
+    const sessionRepository = new SystemSessionRepository(systemContext)
+    const materialService = new SystemSessionMaterialService()
+    const revokeSystemSession = new RevokeSystemSession(systemContext, {
+      sessionRepository,
+      materialService,
+    })
+    const revocation = await revokeSystemSession.execute({
       rawToken: context.req.valid("json").refresh_token,
       now,
       auditContext: { authorizationJson: null, metadataJson: null },

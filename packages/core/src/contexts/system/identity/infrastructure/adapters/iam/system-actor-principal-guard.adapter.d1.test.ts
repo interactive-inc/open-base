@@ -1,7 +1,8 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import {
-  zAccountId,
   type AccountId,
-} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+  zAccountId,
+} from "@open-base/core/system/identity/lib/authentication/account-id"
 import { SystemMachineCredentialEntity } from "@open-base/core/system/identity/domain/entities/system-machine-credential.entity"
 import { SystemMachineCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/iam/system-machine-credential.repository"
 import { SystemPrincipalRepository } from "@open-base/core/system/identity/infrastructure/repositories/iam/system-principal.repository"
@@ -110,7 +111,7 @@ async function countCredentials(fixture: SystemSessionTestContext): Promise<unkn
 describe("System actor principal guard", () => {
   test("iam:writeだけのactorはsystem:admin Principalのcredentialを発行できない", async () => {
     const fixture = await createFixture()
-    const repository = new SystemMachineCredentialRepository(fixture.context)
+    const repository = new SystemMachineCredentialRepository(createContext(fixture.context.env.DB))
 
     expect(await repository.create(writerActor, credentialFor(adminAgent, "a1"), [])).toBe(
       "forbidden",
@@ -127,7 +128,7 @@ describe("System actor principal guard", () => {
 
   test("system:adminか対象の全permissionを持つactorは発行できる", async () => {
     const fixture = await createFixture()
-    const repository = new SystemMachineCredentialRepository(fixture.context)
+    const repository = new SystemMachineCredentialRepository(createContext(fixture.context.env.DB))
 
     expect(await repository.create(adminActor, credentialFor(adminAgent, "b1"), [])).toBe("created")
     expect(await repository.create(readerWriterActor, credentialFor(readerAgent, "b2"), [])).toBe(
@@ -138,7 +139,7 @@ describe("System actor principal guard", () => {
 
   test("権限の足りないactorはcredentialを失効できず、十分なactorは失効できる", async () => {
     const fixture = await createFixture()
-    const repository = new SystemMachineCredentialRepository(fixture.context)
+    const repository = new SystemMachineCredentialRepository(createContext(fixture.context.env.DB))
     const credential = credentialFor(adminAgent, "c1")
     expect(await repository.create(adminActor, credential, [])).toBe("created")
     const later = new Date(now.getTime() + 1_000)
@@ -159,7 +160,7 @@ describe("System actor principal guard", () => {
 
   test("権限の足りないactorはPrincipal名を変更できない", async () => {
     const fixture = await createFixture()
-    const repository = new SystemPrincipalRepository(fixture.context)
+    const repository = new SystemPrincipalRepository(createContext(fixture.context.env.DB))
     const rename = async (actor: AccountId, principalId: string) => {
       const current = await repository.find({ principalId })
       if (current === null || current instanceof Error) throw new Error("principal missing")

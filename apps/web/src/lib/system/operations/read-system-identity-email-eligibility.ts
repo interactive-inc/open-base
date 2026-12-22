@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { identitySubjectSchema } from "@open-base/core/system/identity/domain/schemas/identity/identity-subject.schema"
+import { identitySubjectSchema } from "@open-base/core/system/identity/lib/authentication/identity-subject"
 
 /** provider主体に対応するIdentityのメール受信可否を読む。profile不在時はnull。 */
 export async function readSystemIdentityEmailEligibility(

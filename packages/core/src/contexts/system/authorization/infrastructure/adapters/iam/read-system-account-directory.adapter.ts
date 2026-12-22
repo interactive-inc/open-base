@@ -1,12 +1,14 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
-  restoreAccountSnapshot,
   type AccountSnapshot,
-} from "@open-base/core/system/identity/domain/policies/restore-account-snapshot.policy"
-import type { SystemAccountDirectoryEntry } from "@open-base/core/system/authorization/domain/definitions/system-iam-read-models.definition"
+  RestoreAccountSnapshotService,
+} from "@open-base/core/system/identity/domain/services/restore-account-snapshot.service"
+import type { SystemAccountDirectoryEntry } from "@open-base/core/system/authorization/interface/ports/system-iam-read-models"
 
-type Context = D1Database
+const restoreAccountSnapshotService = new RestoreAccountSnapshotService()
+
 type Row = Readonly<{
   id: unknown
   status: unknown
@@ -38,7 +40,7 @@ export class ReadSystemAccountDirectoryAdapter {
       >()
       for (let index = 0; index < accountIds.length; index += 100) {
         const result = await toD1Statement(
-          this.c,
+          this.c.env.DB,
           sql`SELECT account.id, account.status, account.token_version, account.closed_at,
                   account.created_at, account.updated_at,
                   identity.id AS identity_id, profile.email
@@ -63,7 +65,7 @@ export class ReadSystemAccountDirectoryAdapter {
               : typeof row.closed_at === "number"
                 ? new Date(row.closed_at)
                 : row.closed_at
-          const account = restoreAccountSnapshot({
+          const account = restoreAccountSnapshotService.restore({
             id: row.id,
             status: row.status,
             tokenVersion: row.token_version,
@@ -90,13 +92,13 @@ export class ReadSystemAccountDirectoryAdapter {
         }
       }
       return Object.freeze(
-        [...entries.values()].map(({ account, hasLoginIdentity, email }) =>
+        [...entries.values()].map((item) =>
           Object.freeze({
-            id: account.id,
-            status: account.status,
-            updatedAt: account.updatedAt,
-            hasLoginIdentity,
-            email,
+            id: item.account.id,
+            status: item.account.status,
+            updatedAt: item.account.updatedAt,
+            hasLoginIdentity: item.hasLoginIdentity,
+            email: item.email,
           }),
         ),
       )

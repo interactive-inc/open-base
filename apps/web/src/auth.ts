@@ -1,5 +1,5 @@
 import { isEnabledAuthPath, requiresCurrentSession } from "./api/http/auth/auth-path-policy.ts"
-import { preparePasswordSignIn } from "./api/http/auth/prepare-password-sign-in.ts"
+import { syncPasswordCredential } from "./api/http/auth/sync-password-credential.ts"
 import { hashPassword } from "@open-base/core/system/identity/lib/auth/hash-password"
 import { verifyPassword } from "@open-base/core/system/identity/lib/auth/verify-password"
 import { passkey } from "@better-auth/passkey"
@@ -124,7 +124,8 @@ export default function authOptions({
             typeof body.email === "string"
           ) {
             const email = body.email.trim().toLowerCase()
-            await preparePasswordSignIn(database(), ctx.context.adapter, email)
+            const accounts = await passwordAccounts(database())
+            await syncPasswordCredential({ accounts, adapter: ctx.context.adapter, email })
             return { context: { body: { ...body, email } } }
           }
         }
@@ -170,12 +171,8 @@ export default function authOptions({
                 typeof body.password !== "string"
               )
                 return false
-              const { findSystemPasswordSignInAccount } =
-                await import("@/lib/system/operations/find-system-password-sign-in-account")
-              const credential = await findSystemPasswordSignInAccount(
-                { env: { DB: database() } },
-                { email: body.email, now: new Date() },
-              )
+              const accounts = await passwordAccounts(database())
+              const credential = await accounts.execute({ email: body.email })
               // 最初の照合中に資格情報が変わっても、古いパスワードへ新しい版のセッションを渡さない。
               if (
                 credential === null ||
@@ -275,4 +272,15 @@ function readDatabase(env: Record<string, unknown>): D1Database {
     throw new Error("auth: D1 binding DB is missing")
   }
   return database as D1Database
+}
+
+async function passwordAccounts(database: D1Database) {
+  const execution = await import("@open-base/core/lib/database/execution-context")
+  const credentialsModule =
+    await import("@open-base/core/system/identity/infrastructure/adapters/auth/system-password-credential.adapter")
+  const query =
+    await import("@open-base/core/system/identity/interface/queries/find-password-sign-in-account")
+  const c = execution.createContext(database)
+  const credentials = new credentialsModule.SystemPasswordCredentialAdapter(c)
+  return new query.FindPasswordSignInAccount(c, credentials)
 }

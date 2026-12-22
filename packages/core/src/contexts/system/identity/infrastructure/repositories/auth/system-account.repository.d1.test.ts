@@ -1,6 +1,7 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { testAccountId } from "@/lib/system/test/system-test-id.test-support"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { AccountEntity } from "@open-base/core/system/identity/domain/entities/account.entity"
 import { InvalidAccountError } from "@open-base/core/system/identity/domain/errors"
 import { SystemAccountRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-account.repository"
@@ -19,7 +20,7 @@ const schema = `
 `
 
 function createRepository(database: D1Database): SystemAccountRepository {
-  return new SystemAccountRepository({ database })
+  return new SystemAccountRepository(createContext(database))
 }
 
 describe("SystemAccountRepository", () => {

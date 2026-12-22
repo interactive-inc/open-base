@@ -1,5 +1,6 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { passwordResetTokenHashSchema } from "@open-base/core/system/identity/domain/schemas/auth/password-reset-token-hash.schema"
+import { passwordResetTokenHashSchema } from "@open-base/core/system/identity/lib/authentication/password-reset-token-hash"
 import { CreatePendingSystemPasswordIdentityAdapter } from "@open-base/core/system/identity/infrastructure/adapters/identity/create-pending-system-password-identity.adapter"
 import { SystemSessionTestContext } from "@system/test/system-session-test-context.test-support"
 import { describe, expect, test } from "vitest"
@@ -50,7 +51,7 @@ function createPending(
   input: Readonly<{ actorAccountId: string; requesterHasSystemAdmin: boolean; email: string }>,
 ) {
   return new CreatePendingSystemPasswordIdentityAdapter(
-    fixture.context,
+    createContext(fixture.context.env.DB),
   ).createPendingSystemPasswordIdentity({
     actorAccountId: input.actorAccountId,
     accountId: targetAccountId,

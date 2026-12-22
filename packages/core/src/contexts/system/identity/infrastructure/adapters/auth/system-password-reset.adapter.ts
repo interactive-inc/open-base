@@ -1,12 +1,12 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { InvalidateSystemPasswordResetChallengesAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/invalidate-system-password-reset-challenges.adapter"
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import {
-  zIdentityId,
   type IdentityId,
-} from "@open-base/core/system/identity/domain/schemas/identity/identity-id.schema"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+  zIdentityId,
+} from "@open-base/core/system/identity/lib/authentication/identity-id"
 
 type ResetProps = Readonly<{
   actorAccountId: AccountId
@@ -18,7 +18,6 @@ type ResetProps = Readonly<{
 }>
 
 export type SystemPasswordResetMutation = "reset" | "not_found" | "forbidden"
-type Context = SystemD1Context
 
 /** password credential変更とAccountEntity Session失効を同じSystem transactionで保存する。 */
 export class SystemPasswordResetAdapter {
@@ -50,9 +49,11 @@ export class SystemPasswordResetAdapter {
   async reset(props: ResetProps): Promise<SystemPasswordResetMutation | Error> {
     try {
       const now = props.now.getTime()
-      const invalidation = new InvalidateSystemPasswordResetChallengesAdapter(
-        this.c.env.DB,
-      ).prepare({ accountId: props.targetAccountId, identityId: undefined, now: props.now })
+      const invalidation = new InvalidateSystemPasswordResetChallengesAdapter(this.c).prepare({
+        accountId: props.targetAccountId,
+        identityId: undefined,
+        now: props.now,
+      })
       const statements = [
         this.prepareActorAccountGuard(props.actorAccountId, props.targetAccountId),
         toD1Statement(

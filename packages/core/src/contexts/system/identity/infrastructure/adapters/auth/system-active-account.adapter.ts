@@ -1,9 +1,7 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
-
-type Context = SystemD1Context
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 
 /** 指定された一意Account ID集合がすべてactiveかを一回のbounded queryで検証する。 */
 export class SystemActiveAccountAdapter {

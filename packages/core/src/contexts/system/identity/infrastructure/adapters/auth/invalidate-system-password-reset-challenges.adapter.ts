@@ -1,7 +1,6 @@
-import type { SystemDatabase } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { systemPasswordResetChallenges } from "@open-base/core/database/schema/system/identity/system-core"
 import { and, eq, isNull, sql } from "drizzle-orm"
-import { drizzle } from "drizzle-orm/d1"
 
 export type InvalidateSystemPasswordResetChallengesInput = Readonly<{
   accountId: string
@@ -10,8 +9,6 @@ export type InvalidateSystemPasswordResetChallengesInput = Readonly<{
   now: Date
 }>
 
-type Context = SystemDatabase | D1Database
-
 /** 未有効化Identityの設定リンクは保ち、変更した資格の再設定リンクを同じ保存単位で失効させる。 */
 export class InvalidateSystemPasswordResetChallengesAdapter {
   constructor(private readonly c: Context) {
@@ -19,7 +16,7 @@ export class InvalidateSystemPasswordResetChallengesAdapter {
   }
 
   prepare(input: InvalidateSystemPasswordResetChallengesInput) {
-    const database = "update" in this.c ? this.c : drizzle(this.c)
+    const database = this.c.var.database
     return database
       .update(systemPasswordResetChallenges)
       .set({ usedAt: sql`max(${systemPasswordResetChallenges.createdAt}, ${input.now.getTime()})` })

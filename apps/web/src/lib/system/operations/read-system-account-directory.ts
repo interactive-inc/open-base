@@ -1,6 +1,7 @@
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { createContext } from "@open-base/core/lib/database/execution-context"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { ReadSystemAccountDirectoryAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/read-system-account-directory.adapter"
-import type { SystemAccountDirectoryEntry } from "@open-base/core/system/authorization/domain/definitions/system-iam-read-models.definition"
+import type { SystemAccountDirectoryEntry } from "@open-base/core/system/authorization/interface/ports/system-iam-read-models"
 
 /** 他contextへAccount状態と有効なログインIdentityの連絡先だけを公開する。 */
 export async function readSystemAccountDirectory(
@@ -13,5 +14,7 @@ export async function readSystemAccountDirectory(
     ids.push(parsed.data)
   }
   if (ids.length === 0) return Object.freeze([])
-  return new ReadSystemAccountDirectoryAdapter(input.database).read([...new Set(ids)])
+  return new ReadSystemAccountDirectoryAdapter(createContext(input.database)).read([
+    ...new Set(ids),
+  ])
 }

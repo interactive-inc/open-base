@@ -1,6 +1,9 @@
-import { evaluateSystemAccessPolicy } from "@open-base/core/system/authorization/domain/policies/evaluate-system-access.policy"
-import { systemResourceScopeKey } from "@open-base/core/system/authorization/domain/definitions/system-resource-scope-key.definition"
-import type { RoleBindingResource } from "@open-base/core/system/authorization/domain/schemas/iam/role-binding.schema"
+import { EvaluateSystemAccessService } from "@open-base/core/system/authorization/domain/services/evaluate-system-access.service"
+import { SystemResourceScopeKeyService } from "@open-base/core/system/authorization/domain/services/system-resource-scope-key.service"
+import type { RoleBindingResource } from "@open-base/core/system/authorization/lib/access/role-binding"
+
+const evaluateSystemAccessService = new EvaluateSystemAccessService()
+const systemResourceScopeKeyService = new SystemResourceScopeKeyService()
 
 export type SystemOperationAuthorizationContext = Readonly<{
   scopedPermissionKeys?: ReadonlyMap<string, ReadonlySet<string>>
@@ -29,11 +32,11 @@ export function authorizeSystemOperation(
   authorization: SystemOperationAuthorizationContext = {},
 ): boolean {
   const resource = authorization.resource ?? null
-  return evaluateSystemAccessPolicy({
+  return evaluateSystemAccessService.evaluate({
     permissionKeys,
     scopedPermissionKeys: authorization.scopedPermissionKeys ?? new Map(),
     requiredPermission,
-    resourceScope: resource === null ? null : systemResourceScopeKey(resource),
+    resourceScope: resource === null ? null : systemResourceScopeKeyService.create(resource),
     field: authorization.field ?? null,
     allowedFields: authorization.allowedFields ?? null,
     purpose: authorization.purpose ?? null,

@@ -1,8 +1,9 @@
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import { iamRoleIdSchema } from "@open-base/core/system/authorization/domain/schemas/iam/iam-role.schema"
-import { roleBindingIdSchema } from "@open-base/core/system/authorization/domain/schemas/iam/role-binding.schema"
+import { createContext } from "@open-base/core/lib/database/execution-context"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import { iamRoleIdSchema } from "@open-base/core/system/authorization/lib/access/iam-role"
+import { roleBindingIdSchema } from "@open-base/core/system/authorization/lib/access/role-binding"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { GrantSystemScopedRoleBindingWithEffectsAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/grant-system-scoped-role-binding-with-effects.adapter"
 import { RevokeSystemScopedRoleBindingAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/revoke-system-scoped-role-binding.adapter"
@@ -50,7 +51,7 @@ export async function grantSystemScopedRoleBindingWithEffects(
   )
     return "forbidden"
 
-  const context = { env: { DB: input.database } }
+  const context = createContext(input.database)
   const role = await new SystemRoleCatalogRepository(context).find(roleId.data)
   if (role instanceof Error) return role
   if (role === null) return "not_found"
@@ -87,7 +88,7 @@ export async function grantSystemScopedRoleBindingWithEffects(
       resource: { type: input.resourceType, id: input.resourceId },
     })
     if (after instanceof Error) return after
-    const audit = createAuditEvent({
+    const audit = createAuditEvent(context.var.uuid(), {
       actorAccountId: actor.data,
       action: SYSTEM_AUDIT_ACTIONS.systemIamRoleBindingCreated,
       targetType: "system:role-binding",
@@ -104,8 +105,7 @@ export async function grantSystemScopedRoleBindingWithEffects(
     auditStatements.push(...new SystemAuditEventRepository(context).prepareAppend(audit))
   }
 
-  return new GrantSystemScopedRoleBindingWithEffectsAdapter({
-    database: input.database,
+  return new GrantSystemScopedRoleBindingWithEffectsAdapter(context).execute({
     actorAccountId: actor.data,
     targetAccountId: target.data,
     bindingId: existing?.id ?? bindingId.data,
@@ -118,5 +118,5 @@ export async function grantSystemScopedRoleBindingWithEffects(
     existing: existing !== null,
     effects: input.effects,
     auditStatements,
-  }).execute()
+  })
 }

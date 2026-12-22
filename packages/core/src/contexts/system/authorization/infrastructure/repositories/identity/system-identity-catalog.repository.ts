@@ -1,15 +1,17 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { accountChanges } from "@open-base/core/database/statements/system/identity/account-changes"
 import {
-  restoreIdentityBindingSnapshot,
   type IdentityBindingSnapshot,
-} from "@open-base/core/system/identity/domain/policies/restore-identity-binding-snapshot.policy"
+  RestoreIdentityBindingSnapshotService,
+} from "@open-base/core/system/identity/domain/services/restore-identity-binding-snapshot.service"
 import { SystemLastRootGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-last-root-guard.adapter"
-import { SystemActorAccountCoverageAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-actor-account-coverage.adapter"
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import type { IdentityId } from "@open-base/core/system/identity/domain/schemas/identity/identity-id.schema"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import { CheckActorAccountCoverage } from "@open-base/core/system/authorization/interface/queries/check-actor-account-coverage"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import type { IdentityId } from "@open-base/core/system/identity/lib/authentication/identity-id"
+
+const restoreIdentityBindingSnapshotService = new RestoreIdentityBindingSnapshotService()
 
 type IdentityRow = Readonly<{
   id: unknown
@@ -62,7 +64,6 @@ type RevokeProps = Readonly<{
   now: Date
   auditStatements: ReadonlyArray<D1PreparedStatement>
 }>
-type Context = SystemD1Context
 
 /** Accountのlogin Identityとcredential projectionをCompanyなしで保存する。 */
 export class SystemIdentityCatalogRepository {
@@ -298,10 +299,7 @@ export class SystemIdentityCatalogRepository {
     actorAccountId: AccountId,
     targetAccountId: AccountId,
   ): D1PreparedStatement {
-    return new SystemActorAccountCoverageAdapter({ database: this.c.env.DB }).prepare(
-      actorAccountId,
-      targetAccountId,
-    )
+    return new CheckActorAccountCoverage(this.c).prepare(actorAccountId, targetAccountId)
   }
 
   private prepareAdditionalActiveIdentityGuard(
@@ -320,14 +318,13 @@ export class SystemIdentityCatalogRepository {
   }
 
   private prepareLastRootGuard(targetAccountId: AccountId): D1PreparedStatement {
-    return new SystemLastRootGuardAdapter({
-      database: this.c.env.DB,
+    return new SystemLastRootGuardAdapter(this.c).prepare({
       targetAccountId,
-    }).prepare()
+    })
   }
 
   private toView(row: IdentityRow): SystemIdentityCatalogView | Error {
-    const binding = restoreIdentityBindingSnapshot({
+    const binding = restoreIdentityBindingSnapshotService.restore({
       id: row.id,
       accountId: row.account_id,
       provider: row.provider,

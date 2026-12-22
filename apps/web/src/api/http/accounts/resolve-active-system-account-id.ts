@@ -1,5 +1,5 @@
-import type { Context } from "@/bindings"
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { readSystemAccountSnapshot } from "@/lib/system/operations/read-system-account-snapshot"
 
 /** Sessionが指すcanonical Accountの存在と現在の有効性を確認する。 */

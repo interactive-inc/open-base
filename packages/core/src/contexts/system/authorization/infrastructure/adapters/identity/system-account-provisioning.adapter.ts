@@ -1,22 +1,22 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { accountChanges } from "@open-base/core/database/statements/system/identity/account-changes"
-import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import {
-  zAccountId,
   type AccountId,
-} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+  zAccountId,
+} from "@open-base/core/system/identity/lib/authentication/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
-import type { IamRoleId } from "@open-base/core/system/authorization/domain/schemas/iam/iam-role.schema"
-import type { IdentityProvider } from "@open-base/core/system/identity/domain/schemas/identity/identity-provider.schema"
+import type { IamRoleId } from "@open-base/core/system/authorization/lib/access/iam-role"
+import type { IdentityProvider } from "@open-base/core/system/identity/lib/authentication/identity-provider"
 import {
-  zIdentityId,
   type IdentityId,
-} from "@open-base/core/system/identity/domain/schemas/identity/identity-id.schema"
-import { identitySubjectSchema } from "@open-base/core/system/identity/domain/schemas/identity/identity-subject.schema"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+  zIdentityId,
+} from "@open-base/core/system/identity/lib/authentication/identity-id"
+import { identitySubjectSchema } from "@open-base/core/system/identity/lib/authentication/identity-subject"
 import type { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
 import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-authorization.adapter"
 
@@ -26,7 +26,6 @@ export type PreparedSystemAccountProvisioning = Readonly<{
   accountStatement: D1PreparedStatement
   identityStatements: ReadonlyArray<D1PreparedStatement>
 }>
-type Context = SystemD1Context
 
 /** 新規Account・Identity・Role Bindingを一つのSystem変更単位として準備する。 */
 export class SystemAccountProvisioningAdapter {
@@ -115,8 +114,8 @@ export class SystemAccountProvisioningAdapter {
         }>
     ),
   ): PreparedSystemAccountProvisioning | Error {
-    const accountId = zAccountId.safeParse(crypto.randomUUID())
-    const identityId = zIdentityId.safeParse(crypto.randomUUID())
+    const accountId = zAccountId.safeParse(this.c.var.uuid())
+    const identityId = zIdentityId.safeParse(this.c.var.uuid())
     const subject = identitySubjectSchema.safeParse(
       input.provider === "passkey" ? accountId.data : input.subject,
     )
@@ -137,7 +136,7 @@ export class SystemAccountProvisioningAdapter {
       status: "active",
     })
     if (afterJson instanceof Error) return afterJson
-    const auditEvent = createAuditEvent({
+    const auditEvent = createAuditEvent(this.c.var.uuid(), {
       actorAccountId: input.actorAccountId,
       action: SYSTEM_AUDIT_ACTIONS.systemAccountProvisioned,
       targetType: "system:account",
@@ -161,7 +160,7 @@ export class SystemAccountProvisioningAdapter {
       toD1Statement(
         database,
         accountChanges.provisionHumanPrincipal({
-          principalId: crypto.randomUUID(),
+          principalId: this.c.var.uuid(),
           accountId: accountId.data,
           name: input.email,
           at: input.now.getTime(),
@@ -228,9 +227,9 @@ export class SystemAccountProvisioningAdapter {
         database,
         sql`INSERT INTO system_role_bindings
              (id, account_id, role_id, resource_type, resource_id, created_at, revoked_at)
-           VALUES (${crypto.randomUUID()}, ${accountId.data}, ${input.roleId}, NULL, NULL, ${input.now.getTime()}, NULL)`,
+           VALUES (${this.c.var.uuid()}, ${accountId.data}, ${input.roleId}, NULL, NULL, ${input.now.getTime()}, NULL)`,
       ),
-      ...openAuditWriter(this.c).prepareAppend(auditEvent),
+      ...new OpenAuditWriter(this.c).prepareAppend(auditEvent),
     ]
 
     return Object.freeze({

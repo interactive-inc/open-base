@@ -1,4 +1,4 @@
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 
 export type SystemMachineOperationActor = Readonly<{
   accountId: AccountId

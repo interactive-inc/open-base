@@ -1,5 +1,5 @@
 import { InvalidSystemTotpLoginChallengeError } from "@open-base/core/system/identity/domain/errors"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { z } from "zod"
 
 /** challenge の有効期間。パスワードを確かめてから、認証アプリを開いてコードを打つまでの時間を見込む。 */

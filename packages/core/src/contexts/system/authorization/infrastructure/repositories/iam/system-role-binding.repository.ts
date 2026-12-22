@@ -1,14 +1,16 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { accountChanges } from "@open-base/core/database/statements/system/identity/account-changes"
-import { isSelfRoleBindingAssignment } from "@open-base/core/system/authorization/domain/policies/role-binding-assignment.policy"
+import { RoleBindingAssignmentService } from "@open-base/core/system/authorization/domain/services/role-binding-assignment.service"
 import { SystemActorRoleGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-actor-role-guard.adapter"
 import { SystemLastRootGuardAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-last-root-guard.adapter"
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import type { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
 import { RoleBindingEntity } from "@open-base/core/system/authorization/domain/entities/role-binding.entity"
-import type { RoleBindingId } from "@open-base/core/system/authorization/domain/schemas/iam/role-binding.schema"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { RoleBindingId } from "@open-base/core/system/authorization/lib/access/role-binding"
+
+const roleBindingAssignmentService = new RoleBindingAssignmentService()
 
 type BindingRow = Readonly<{
   id: unknown
@@ -27,7 +29,6 @@ export type SystemRoleBindingMutation =
   | "conflict"
   | "forbidden"
   | "last_root"
-type Context = SystemD1Context
 
 /** System AccountとRoleのglobalまたはopaque resource bindingを原子的に保存する。 */
 export class SystemRoleBindingRepository {
@@ -83,16 +84,16 @@ export class SystemRoleBindingRepository {
     binding: RoleBindingEntity,
     auditStatements: ReadonlyArray<D1PreparedStatement>,
   ): Promise<SystemRoleBindingMutation | Error> {
-    if (isSelfRoleBindingAssignment(actorAccountId, binding.accountId)) return "forbidden"
+    if (roleBindingAssignmentService.isSelfAssignment(actorAccountId, binding.accountId))
+      return "forbidden"
     if (!role.acceptsBindingResource(binding.resource?.type ?? null)) return "conflict"
 
     try {
       const statements = [
-        new SystemActorRoleGuardAdapter({
-          database: this.c.env.DB,
+        new SystemActorRoleGuardAdapter(this.c).prepare({
           actorAccountId,
           storedRoleId: role.id,
-        }).prepare(),
+        }),
         toD1Statement(
           this.c.env.DB,
           sql`INSERT INTO system_role_bindings
@@ -153,11 +154,10 @@ export class SystemRoleBindingRepository {
 
     try {
       const statements = [
-        new SystemActorRoleGuardAdapter({
-          database: this.c.env.DB,
+        new SystemActorRoleGuardAdapter(this.c).prepare({
           actorAccountId,
           storedRoleId: role.id,
-        }).prepare(),
+        }),
         toD1Statement(
           this.c.env.DB,
           sql`UPDATE system_role_bindings
@@ -206,9 +206,7 @@ export class SystemRoleBindingRepository {
   }
 
   private prepareLastRootGuard(): D1PreparedStatement {
-    return new SystemLastRootGuardAdapter({
-      database: this.c.env.DB,
-    }).prepare()
+    return new SystemLastRootGuardAdapter(this.c).prepare({})
   }
 
   private toBinding(row: BindingRow): RoleBindingEntity | Error {

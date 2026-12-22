@@ -1,12 +1,12 @@
 /** /system/accounts */
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import {
   SystemAccountConflictError,
   SystemAccountUnavailableError,
   SystemForbiddenError,
 } from "@/lib/system/errors"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
 import { SystemAccountCatalogRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-account-catalog.repository"
@@ -20,9 +20,8 @@ export const GET = systemFactory.createHandlers(authenticateSystemAccessToken, a
     throw new SystemForbiddenError()
   }
 
-  const accounts = await new SystemAccountCatalogRepository({
-    env: { DB: context.env.DB },
-  }).findMany()
+  const systemAccountCatalogRepository = new SystemAccountCatalogRepository(context)
+  const accounts = await systemAccountCatalogRepository.findMany()
   if (accounts instanceof Error) {
     throw new SystemAccountUnavailableError()
   }
@@ -61,7 +60,7 @@ export const POST = systemFactory.createHandlers(
     if (afterJson instanceof Error) {
       throw new SystemAccountUnavailableError()
     }
-    const auditEvent = createAuditEvent({
+    const auditEvent = createAuditEvent(context.var.uuid(), {
       actorAccountId: context.var.userId,
       action: SYSTEM_AUDIT_ACTIONS.systemAccountCreated,
       targetType: "system:account",
@@ -77,10 +76,9 @@ export const POST = systemFactory.createHandlers(
     if (auditEvent instanceof Error) {
       throw new SystemAccountUnavailableError()
     }
-    const auditStatements = new SystemAuditEventRepository({
-      env: { DB: context.env.DB },
-    }).prepareAppend(auditEvent)
-    const repository = new SystemAccountCatalogRepository({ env: { DB: context.env.DB } })
+    const auditRepository = new SystemAuditEventRepository(context)
+    const auditStatements = auditRepository.prepareAppend(auditEvent)
+    const repository = new SystemAccountCatalogRepository(context)
     const creation = await repository.create(accountId.data, now, auditStatements)
     if (creation instanceof Error) {
       throw new SystemAccountUnavailableError()

@@ -1,12 +1,10 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import {
   type AccountId,
   zAccountId,
-} from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
-
-type Context = SystemD1Context
+} from "@open-base/core/system/identity/lib/authentication/account-id"
 
 /** 未失効のCLI token交換用codeをDELETE RETURNINGで一度だけ消費し、発行時のtoken versionを返す。 */
 export class ConsumeSystemCliLoginCodeAdapter {

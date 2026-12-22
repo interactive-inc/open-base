@@ -1,3 +1,4 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import {
   BootstrapSystemRoot,
   type BootstrapSystemRootCommand,
@@ -11,8 +12,9 @@ export function bootstrapSystemRoot(
   passwordHasher: SystemPasswordHasher,
   command: BootstrapSystemRootCommand,
 ) {
-  return new BootstrapSystemRoot({
+  const execution = createContext(database)
+  return new BootstrapSystemRoot(execution, {
     passwordHasher,
-    repository: new D1SystemRootBootstrapAdapter({ env: { DB: database } }),
+    rootBootstrapAdapter: new D1SystemRootBootstrapAdapter(execution),
   }).execute(command)
 }

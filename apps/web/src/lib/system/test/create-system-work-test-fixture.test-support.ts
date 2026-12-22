@@ -1,8 +1,9 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { readSchemaSql } from "@open-base/core/lib/database/schema.test-support"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
 import { testAccountId, testDerivedId } from "@system/test/system-test-id.test-support"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { zAccessTokenClaims } from "@open-base/core/system/identity/domain/schemas/auth/access-token-claims.schema"
+import { zAccessTokenClaims } from "@open-base/core/system/identity/lib/authentication/access-token-claims"
 import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
 import { SystemWorkAuthorizationAdapter } from "@open-base/core/work/task/infrastructure/adapters/work/system-work-authorization.adapter"
 import { SystemWorkItemRepository } from "@open-base/core/work/task/infrastructure/repositories/work/system-work-item.repository"
@@ -108,33 +109,47 @@ export async function createSystemWorkTestFixture() {
     identityBindingId: string | null = null,
     sessionFamilyId: string | null = null,
   ) {
-    return new SystemWorkAuthorizationAdapter({
-      env: { DB: db },
-      var: { now: () => clock.now },
-      authentication: {
-        accountId: claims(account).sub,
-        tokenVersion: claims(account).ver,
-        issuedAtMs: claims(account).issuedAtMs,
-        expiresAtMs: claims(account).exp * 1000,
-        machineCredentialId: claims(account).machineCredentialId ?? null,
-        identityBindingId,
-        sessionFamilyId,
-      },
+    const c = createContext(db)
+    const adapter = new SystemWorkAuthorizationAdapter({
+      env: c.env,
+      var: { ...c.var, now: () => clock.now },
     })
+    const authentication = {
+      accountId: claims(account).sub,
+      tokenVersion: claims(account).ver,
+      issuedAtMs: claims(account).issuedAtMs,
+      expiresAtMs: claims(account).exp * 1000,
+      machineCredentialId: claims(account).machineCredentialId ?? null,
+      identityBindingId,
+      sessionFamilyId,
+    }
+    return {
+      authorize: adapter.authorize.bind(adapter, authentication),
+      recipient: adapter.recipient.bind(adapter),
+    }
   }
   async function authorized(
     account: string,
     permission = "system:work:read",
     protectedOperation = false,
   ) {
-    const authorization = await adapter(account).prepare({
+    const authorization = await adapter(account).authorize({
       permission,
       stepUpToken: protectedOperation ? (stepUpTokens.get(testAccountId(account)) ?? "") : null,
     })
     if (authorization instanceof Error) throw authorization
+    const repository = new SystemWorkItemRepository(createContext(db))
     return {
       authorization,
-      repository: new SystemWorkItemRepository({ env: { DB: db }, authorization }),
+      repository: {
+        append: repository.append.bind(repository, authorization),
+        findCurrent: repository.findCurrent.bind(repository, authorization),
+        findCommand: repository.findCommand.bind(repository, authorization),
+        prepareReadAssertion: repository.prepareReadAssertion.bind(repository, authorization),
+        list: repository.list.bind(repository, authorization),
+        history: repository.history.bind(repository, authorization),
+        delete: repository.delete.bind(repository, authorization),
+      },
     }
   }
   return { db, clock, claims, adapter, authorized, stepUpTokens }

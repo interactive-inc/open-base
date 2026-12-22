@@ -1,4 +1,5 @@
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { systemDatabaseMiddleware } from "@system/test/system-database-middleware.test-support"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { SystemHTTPException } from "@/lib/system/errors"
 import { PATCH } from "@/routes/system.accounts.$accountId.password-credentials"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
@@ -57,6 +58,7 @@ async function createFixture(
   const stepUpToken = await seedSystemStepUpGrant(fixture, actorAccountId, now)
   const app = systemFactory
     .createApp()
+    .use("*", systemDatabaseMiddleware)
     .use("*", async (context, next) => {
       context.set("now", () => now)
       if (prepareAdditional !== undefined)

@@ -1,10 +1,27 @@
+import type { PasswordResetTokenHash } from "@open-base/core/system/identity/lib/authentication/password-reset-token-hash"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { PasswordResetRequestApplicationError } from "@open-base/core/system/identity/application/errors"
-import type { PasswordResetEmailAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/password-reset-email.adapter"
 import { hashPasswordResetToken } from "@open-base/core/system/identity/lib/auth/hash-password-reset-token"
 import { generateOpaqueToken } from "@open-base/core/system/identity/lib/auth/generate-opaque-token"
-import type { CreateSystemPasswordResetChallengeAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/create-system-password-reset-challenge.adapter"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
-import type { SystemRequestAudit } from "@open-base/core/system/identity/configuration/system-context"
+import type { SystemRequestAudit } from "@open-base/core/system/identity/interface/ports/system-context"
+
+type Request = Readonly<{
+  actorAccountId: string | null
+  id: string
+  tokenHash: PasswordResetTokenHash
+  accountId: string
+  identityId: string
+  createdAt: Date
+  expiresAt: Date
+  metadataJson: string | null
+}>
+
+type SendProps = Readonly<{
+  origin: string
+  token: string
+  to: string
+}>
 
 type Recipient = Readonly<{
   accountId: string
@@ -17,11 +34,10 @@ type Props = Readonly<{
   recipient: Recipient | null
 }>
 
-type Context = Readonly<{
-  now: () => Date
+type Deps = Readonly<{
   auditContext: SystemRequestAudit
-  createChallenge: CreateSystemPasswordResetChallengeAdapter["createSystemPasswordResetChallenge"]
-  sendEmail: PasswordResetEmailAdapter["send"]
+  createChallenge: (props: Request) => Promise<void | Error>
+  sendEmail: (props: SendProps) => Promise<"sent" | "skipped" | Error>
   /** 応答の後も処理を継続させる。受け取るtaskは失敗してもrejectしない。 */
   runAfterResponse: (task: Promise<void>) => void
 }>
@@ -37,13 +53,16 @@ export class CreatePasswordResetChallenge {
 
   private readonly tokenLifetimeMilliseconds = 60 * 60 * 1000
 
-  constructor(private readonly c: Context) {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
     Object.freeze(this)
   }
 
-  execute(props: Props): { ok: true } {
+  async execute(props: Props): Promise<{ ok: true }> {
     if (props.recipient !== null) {
-      this.c.runAfterResponse(this.issueSafely(props.origin, props.recipient))
+      this.deps.runAfterResponse(this.issueSafely(props.origin, props.recipient))
     }
 
     return { ok: true as const }
@@ -61,20 +80,20 @@ export class CreatePasswordResetChallenge {
   }
 
   private async issue(origin: string, recipient: Recipient): Promise<void | Error> {
-    const now = this.c.now()
+    const now = this.c.var.now()
     const rawToken = generateOpaqueToken()
     const tokenHash = await hashPasswordResetToken(rawToken)
     if (tokenHash instanceof Error) return new PasswordResetRequestApplicationError(tokenHash)
     const metadataJson = StableSystemAuditJsonValue.create({
-      client_ip: this.c.auditContext.clientIp,
-      client_name: this.c.auditContext.clientName,
-      request_id: this.c.auditContext.requestId,
+      client_ip: this.deps.auditContext.clientIp,
+      client_name: this.deps.auditContext.clientName,
+      request_id: this.deps.auditContext.requestId,
     })
     if (metadataJson instanceof Error) return new PasswordResetRequestApplicationError(metadataJson)
 
-    const writeResult = await this.c.createChallenge({
+    const writeResult = await this.deps.createChallenge({
       actorAccountId: null,
-      id: crypto.randomUUID(),
+      id: this.c.var.uuid(),
       tokenHash,
       accountId: recipient.accountId,
       identityId: recipient.identityId,
@@ -84,7 +103,7 @@ export class CreatePasswordResetChallenge {
     })
     if (writeResult instanceof Error) return new PasswordResetRequestApplicationError(writeResult)
 
-    const emailResult = await this.c.sendEmail({
+    const emailResult = await this.deps.sendEmail({
       to: recipient.email,
       origin,
       token: rawToken,

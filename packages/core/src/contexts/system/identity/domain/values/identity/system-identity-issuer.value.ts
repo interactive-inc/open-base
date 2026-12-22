@@ -1,9 +1,10 @@
+type Props = Readonly<{ issuer: URL }>
 /** 本番issuerはHTTPS、ローカル開発だけloopback HTTPを許可する。 */
 export class SystemIdentityIssuerValue {
   readonly #issuer: URL
 
-  constructor(issuer: URL) {
-    this.#issuer = new URL(issuer.toString())
+  constructor(props: Props) {
+    this.#issuer = new URL(props.issuer.toString())
     Object.freeze(this.#issuer)
     Object.freeze(this)
   }

@@ -23,7 +23,7 @@ test("Systemのroute以外のproduction fileは公開実行操作を一つだけ
   expect(violations).toEqual([])
 })
 
-test("System ApplicationへRepository・Persistence・Gateway・Portを置かない", () => {
+test("System Applicationに共有の永続化契約を置かない", () => {
   const violations = [...sourceFiles("packages/core/src/contexts/system/*/application/**/*.ts")]
     .filter((file) => !file.endsWith(".test.ts"))
     .flatMap((file) => {

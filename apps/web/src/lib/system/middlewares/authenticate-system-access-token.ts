@@ -1,3 +1,4 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { SystemSignedInSessionChannel } from "@open-base/core/system/identity/interface/request-environment/system-signed-in-session-channel"
 import { ResolveBearerAccountAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/resolve-bearer-account.adapter"
 import { SystemInvalidSessionError, SystemSessionUnavailableError } from "@/lib/system/errors"
@@ -11,11 +12,12 @@ import { SystemServiceBindingAccountChannel } from "@/lib/system/request-environ
  * それ以外はAuthorization headerのBearerだけを読む。
  */
 async function authenticate(
-  env: ConstructorParameters<typeof ResolveBearerAccountAdapter>[0]["env"],
+  c: Context & Parameters<ResolveBearerAccountAdapter["forIdentity"]>[0],
   header: string | undefined,
   now: Date,
-): Promise<Awaited<ReturnType<ResolveBearerAccountAdapter["resolve"]>>> {
-  const adapter = new ResolveBearerAccountAdapter({ env })
+): Promise<Awaited<ReturnType<ReturnType<ResolveBearerAccountAdapter["forIdentity"]>["resolve"]>>> {
+  const env = c.env
+  const adapter = new ResolveBearerAccountAdapter(c).forIdentity({ env })
   const serviceBindingAccount = new SystemServiceBindingAccountChannel({ env }).read()
   if (serviceBindingAccount !== null) {
     return await adapter.resolveVerifiedExternal({ external: serviceBindingAccount, now })
@@ -37,13 +39,15 @@ export const authenticateSystemAccessToken = systemFactory.createMiddleware(
       throw new SystemSessionUnavailableError()
     }
 
-    const authentication = await authenticate(context.env, context.req.header("authorization"), now)
+    const authentication = await authenticate(context, context.req.header("authorization"), now)
     if (authentication.kind === "unavailable") throw new SystemSessionUnavailableError()
     if (authentication.kind === "rejected") throw new SystemInvalidSessionError()
 
-    const accountAuthorization = await new SystemD1AuthorizationAdapter({
-      env: { DB: context.env.DB },
-    }).resolveForAccount({ accountId: authentication.accountId, resource: null, at: now })
+    const accountAuthorization = await new SystemD1AuthorizationAdapter(context).resolveForAccount({
+      accountId: authentication.accountId,
+      resource: null,
+      at: now,
+    })
     if (accountAuthorization instanceof Error) {
       throw new SystemSessionUnavailableError()
     }

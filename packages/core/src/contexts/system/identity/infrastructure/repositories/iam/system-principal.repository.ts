@@ -1,8 +1,8 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 import { SystemPrincipalEntity } from "@open-base/core/system/identity/domain/entities/system-principal.entity"
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { SystemActorPrincipalGuardAdapter } from "@open-base/core/system/identity/infrastructure/adapters/iam/system-actor-principal-guard.adapter"
 
 type PrincipalRow = Readonly<{
@@ -15,8 +15,6 @@ type PrincipalRow = Readonly<{
   created_at: number
   updated_at: number
 }>
-
-type Context = SystemD1Context
 
 export type FindSystemPrincipalProps =
   | Readonly<{ principalId: string; accountId?: never }>

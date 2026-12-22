@@ -1,3 +1,4 @@
+type Props = Readonly<{ value: string }>
 /**
  * メールアドレスを持たない AccountEntity 向けの機械発番アドレスを組み立てる。
  * このアドレスには実際のメールは届かない (can_receive_email=false)。招待メールの代わりに
@@ -6,8 +7,8 @@
 export class IssuedEmailValue {
   readonly value: string
 
-  private constructor(value: string) {
-    this.value = value
+  private constructor(props: Props) {
+    this.value = props.value
     Object.freeze(this)
   }
 
@@ -16,7 +17,7 @@ export class IssuedEmailValue {
    * localPart・domainの選択は利用側が担い、Systemは不透明な識別子として扱う。
    */
   static create(localPart: string, domain: string): IssuedEmailValue {
-    return new IssuedEmailValue(`${localPart}@${domain}`)
+    return new IssuedEmailValue({ value: `${localPart}@${domain}` })
   }
 
   /**

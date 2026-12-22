@@ -1,5 +1,7 @@
+import { systemDatabaseMiddleware } from "@system/test/system-database-middleware.test-support"
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { execSql } from "@system/test/local-d1/exec-sql.test-support"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { SystemMachineCredentialRepository } from "@open-base/core/system/identity/infrastructure/repositories/iam/system-machine-credential.repository"
 import { SystemAccessTokenIssuer } from "@open-base/core/system/identity/lib/auth/system-access-token-issuer"
 import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
@@ -69,7 +71,7 @@ async function createFixture(kind: "agent" | "service" | "connector" = "service"
   `,
   )
   const app = systemFactory.createApp()
-  app.use("*", async (context, next) => {
+  app.use("*", systemDatabaseMiddleware).use("*", async (context, next) => {
     context.set("now", () => clock.at)
     await next()
   })
@@ -118,7 +120,9 @@ describe("System machine access token", () => {
     expect((await context.read(firstToken)).status).toBe(200)
     expect((await context.read(secondToken)).status).toBe(200)
     expect(
-      await new SystemMachineCredentialRepository(context.fixture.context).revoke(
+      await new SystemMachineCredentialRepository(
+        createContext(context.fixture.context.env.DB),
+      ).revoke(
         adminAccountId,
         "9a98bc39-03b1-4115-9d64-7bd9817b3a8d",
         "ad6a0f96-902f-4999-84f6-2b9eb703c2ed",
@@ -138,7 +142,9 @@ describe("System machine access token", () => {
       expect(decodeJwt(token).machineCredentialId).toBe("ad6a0f96-902f-4999-84f6-2b9eb703c2ed")
       expect((await context.read(token)).status).toBe(200)
       expect(
-        await new SystemMachineCredentialRepository(context.fixture.context).revoke(
+        await new SystemMachineCredentialRepository(
+          createContext(context.fixture.context.env.DB),
+        ).revoke(
           adminAccountId,
           "9a98bc39-03b1-4115-9d64-7bd9817b3a8d",
           "ad6a0f96-902f-4999-84f6-2b9eb703c2ed",
@@ -235,21 +241,15 @@ describe("System machine access token", () => {
           return typeof value === "function" ? value.bind(target) : value
         },
       })
-      const result = await new SystemMachineCredentialRepository({
-        ...context.fixture.context,
-        env: { ...context.fixture.context.env, DB: interleaved },
-      }).authenticate(
-        "ad6a0f96-902f-4999-84f6-2b9eb703c2ed",
-        context.hash,
-        context.clock.at,
-        () => [
-          database.prepare(
-            `INSERT INTO system_audit_events
+      const result = await new SystemMachineCredentialRepository(
+        createContext(interleaved),
+      ).authenticate("ad6a0f96-902f-4999-84f6-2b9eb703c2ed", context.hash, context.clock.at, () => [
+        database.prepare(
+          `INSERT INTO system_audit_events
            (event_id, action, target_type, outcome, occurred_at)
            VALUES ('0f6d1c2e-7a3b-4c4d-9e5f-a1b2c3d4e5f6', 'auth.machine_token.issued', 'credential', 'succeeded', 1)`,
-          ),
-        ],
-      )
+        ),
+      ])
       expect(result).toEqual({ kind: "rejected" })
       expect(
         await context.fixture.database
@@ -311,7 +311,9 @@ describe("System machine access token", () => {
       const token = await issuedToken(await context.issue())
       const requestedAt = context.clock.at
       const laterAt = new Date(requestedAt.getTime() + 5000)
-      const repository = new SystemMachineCredentialRepository(context.fixture.context)
+      const repository = new SystemMachineCredentialRepository(
+        createContext(context.fixture.context.env.DB),
+      )
       const interleave = async () => {
         context.clock.at = laterAt
         if (order === "other-revocation") {
@@ -333,7 +335,7 @@ describe("System machine access token", () => {
         order === "before-read"
           ? context.fixture.context.env.DB
           : interleavedDatabase(context.fixture.context.env.DB, interleave)
-      const result = await new SystemMachineCredentialRepository({ env: { DB: database } }).revoke(
+      const result = await new SystemMachineCredentialRepository(createContext(database)).revoke(
         adminAccountId,
         "9a98bc39-03b1-4115-9d64-7bd9817b3a8d",
         "ad6a0f96-902f-4999-84f6-2b9eb703c2ed",
@@ -378,7 +380,9 @@ describe("System machine access token", () => {
         .bind("ad6a0f96-902f-4999-84f6-2b9eb703c2ed")
         .first<Record<string, unknown>>()
     const before = await select()
-    const result = await new SystemMachineCredentialRepository(context.fixture.context).revoke(
+    const result = await new SystemMachineCredentialRepository(
+      createContext(context.fixture.context.env.DB),
+    ).revoke(
       adminAccountId,
       "9a98bc39-03b1-4115-9d64-7bd9817b3a8d",
       "ad6a0f96-902f-4999-84f6-2b9eb703c2ed",
@@ -402,9 +406,9 @@ describe("System machine access token", () => {
         .run(),
     )
 
-    const result = await new SystemMachineCredentialRepository({
-      env: { DB: database },
-    }).authenticate("ad6a0f96-902f-4999-84f6-2b9eb703c2ed", hash, clock.at, () => [])
+    const result = await new SystemMachineCredentialRepository(
+      createContext(database),
+    ).authenticate("ad6a0f96-902f-4999-84f6-2b9eb703c2ed", hash, clock.at, () => [])
 
     expect(result).toMatchObject({ kind: "authenticated" })
     expect(
@@ -428,9 +432,9 @@ describe("System machine access token", () => {
         .run(),
     )
 
-    const result = await new SystemMachineCredentialRepository({
-      env: { DB: database },
-    }).authenticate("ad6a0f96-902f-4999-84f6-2b9eb703c2ed", hash, clock.at, () => [])
+    const result = await new SystemMachineCredentialRepository(
+      createContext(database),
+    ).authenticate("ad6a0f96-902f-4999-84f6-2b9eb703c2ed", hash, clock.at, () => [])
 
     expect(result).toEqual({ kind: "rejected" })
   })

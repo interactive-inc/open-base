@@ -1,11 +1,13 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql, type SQL } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { IamRoleEntity } from "@open-base/core/system/authorization/domain/entities/iam-role.entity"
 import { RoleBindingEntity } from "@open-base/core/system/authorization/domain/entities/role-binding.entity"
-import type { RoleBindingResource } from "@open-base/core/system/authorization/domain/schemas/iam/role-binding.schema"
-import { systemResourceScopeKey } from "@open-base/core/system/authorization/domain/definitions/system-resource-scope-key.definition"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { RoleBindingResource } from "@open-base/core/system/authorization/lib/access/role-binding"
+import { SystemResourceScopeKeyService } from "@open-base/core/system/authorization/domain/services/system-resource-scope-key.service"
+
+const systemResourceScopeKeyService = new SystemResourceScopeKeyService()
 
 export type SystemAuthorizationGraph = Readonly<{
   roles: ReadonlyArray<IamRoleEntity>
@@ -17,7 +19,6 @@ export type ResolvedSystemAuthorization = Readonly<{
   scopedPermissionKeys: ReadonlyMap<string, ReadonlySet<string>>
   roleKeys: ReadonlyArray<string>
 }>
-type Context = SystemD1Context
 
 // JOIN の中で本人へ絞り、他 Account の付与と permission を materialize しない。
 // Account の状態と付与を 1 文で読む。Account が無ければ行は無く、付与が無ければ付与の列が NULL の 1 行を返す。
@@ -109,16 +110,16 @@ export class SystemD1AuthorizationAdapter {
         bindingRows.set(row.binding_id, row)
       }
 
-      const roles = [...roleRows.values()].map(({ row, permissions }) =>
+      const roles = [...roleRows.values()].map((item) =>
         IamRoleEntity.create({
-          id: row.role_id,
-          key: row.role_key,
-          kind: row.role_kind,
-          resourceType: row.role_resource_type,
-          name: row.role_name,
-          permissionKeys: [...permissions].sort(),
-          createdAt: toStoredDate(row.role_created_at),
-          updatedAt: toStoredDate(row.role_updated_at),
+          id: item.row.role_id,
+          key: item.row.role_key,
+          kind: item.row.role_kind,
+          resourceType: item.row.role_resource_type,
+          name: item.row.role_name,
+          permissionKeys: [...item.permissions].sort(),
+          createdAt: toStoredDate(item.row.role_created_at),
+          updatedAt: toStoredDate(item.row.role_updated_at),
         }),
       )
       const bindings = [...bindingRows.values()].map((row) =>
@@ -194,7 +195,7 @@ export class SystemD1AuthorizationAdapter {
       if (binding.resource === null) continue
       const role = rolesById.get(binding.roleId)
       if (role === undefined) continue
-      const key = systemResourceScopeKey(binding.resource)
+      const key = systemResourceScopeKeyService.create(binding.resource)
       const permissions = scopedPermissionKeys.get(key) ?? new Set<string>()
       for (const permission of role.permissionKeys) permissions.add(permission)
       scopedPermissionKeys.set(key, permissions)
@@ -203,7 +204,7 @@ export class SystemD1AuthorizationAdapter {
     return Object.freeze({
       permissionKeys: new Set(roles.flatMap((role) => role.permissionKeys)),
       scopedPermissionKeys: new Map(
-        [...scopedPermissionKeys].map(([key, permissions]) => [key, new Set(permissions)]),
+        [...scopedPermissionKeys].map((entry) => [entry[0], new Set(entry[1])]),
       ),
       roleKeys: Object.freeze(roles.map((role) => role.key).sort()),
     })

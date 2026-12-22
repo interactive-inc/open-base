@@ -1,3 +1,4 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { ResolveBearerAccountAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/resolve-bearer-account.adapter"
 import { createSystemExternalAccessToken } from "@system/test/create-system-external-access-token.test-support"
 import {
@@ -33,7 +34,7 @@ beforeAll(async () => {
 })
 
 function adapter(overrides: Readonly<Record<string, string | undefined>> = {}) {
-  return new ResolveBearerAccountAdapter({
+  return new ResolveBearerAccountAdapter(createContext(database)).forIdentity({
     env: {
       DB: database,
       IDENTITY_ACCESS_TOKEN_ISSUER: issuer,

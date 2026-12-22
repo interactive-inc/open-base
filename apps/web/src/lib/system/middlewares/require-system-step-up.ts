@@ -1,6 +1,7 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { SystemStepUpGrantRepository } from "@open-base/core/system/identity/infrastructure/repositories/iam/system-step-up-grant.repository"
 import { SystemPrincipalSecretService } from "@open-base/core/system/identity/lib/auth/system-principal-secret-service"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { SystemPrincipalUnavailableError, SystemStepUpRequiredError } from "@/lib/system/errors"
 import { systemFactory } from "@/lib/system/request-environment/system-factory"
 import { requestControls } from "@/lib/http/request-controls"
@@ -25,7 +26,7 @@ export async function verifySystemStepUp(context: StepUpContext) {
   if (tokenHash instanceof Error) throw new SystemPrincipalUnavailableError(tokenHash)
   const accountId = zAccountId.safeParse(context.var.userId)
   if (!accountId.success) throw new SystemStepUpRequiredError()
-  const accepted = await new SystemStepUpGrantRepository({ env: { DB: context.env.DB } }).use(
+  const accepted = await new SystemStepUpGrantRepository(createContext(context)).use(
     accountId.data,
     tokenHash,
     context.var.now(),

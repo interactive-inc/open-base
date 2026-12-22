@@ -6,13 +6,15 @@ export type McpRedirectUriConfigurationProps = Readonly<{
   callbackPath: string
 }>
 
+type Props = McpRedirectUriConfigurationProps
+
 /** MCP callback allowlistと完全一致判定を所有するValue Object。 */
 export class McpRedirectUriConfigurationValue {
   readonly productionRedirectUris: ReadonlyArray<string>
   readonly localHostnames: ReadonlyArray<string>
   readonly callbackPath: string
 
-  private constructor(props: McpRedirectUriConfigurationProps) {
+  private constructor(props: Props) {
     this.productionRedirectUris = Object.freeze([...props.productionRedirectUris])
     this.localHostnames = Object.freeze([...props.localHostnames])
     this.callbackPath = props.callbackPath

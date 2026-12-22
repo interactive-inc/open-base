@@ -1,11 +1,11 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import type { PasswordResetTokenHash } from "@open-base/core/system/identity/domain/schemas/auth/password-reset-token-hash.schema"
+import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import type { PasswordResetTokenHash } from "@open-base/core/system/identity/lib/authentication/password-reset-token-hash"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
 
 type Props = Readonly<{
   challengeId: string
@@ -17,7 +17,6 @@ type Props = Readonly<{
   completedAt: Date
   metadataJson: string | null
 }>
-type Context = SystemD1Context
 
 /** credential更新・AccountEntity version増加・全Session失効・challenge消費・監査を不可分にする。 */
 export class CompleteSystemPasswordResetChallengeAdapter {
@@ -26,7 +25,7 @@ export class CompleteSystemPasswordResetChallengeAdapter {
   }
 
   async completeSystemPasswordResetChallenge(props: Props): Promise<boolean | Error> {
-    const audit = createAuditEvent({
+    const audit = createAuditEvent(this.c.var.uuid(), {
       actorAccountId: null,
       action: SYSTEM_AUDIT_ACTIONS.authPasswordResetCompleted,
       targetType: "account",
@@ -96,7 +95,7 @@ export class CompleteSystemPasswordResetChallengeAdapter {
              AND ${challengeIsAvailable}`,
         ),
         abortWhenPreviousStatementChangedNoRows(database),
-        ...openAuditWriter(this.c).prepareAppend(audit),
+        ...new OpenAuditWriter(this.c).prepareAppend(audit),
         toD1Statement(
           database,
           sql`SELECT CASE WHEN

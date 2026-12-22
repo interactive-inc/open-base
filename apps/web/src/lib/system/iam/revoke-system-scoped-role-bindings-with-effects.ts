@@ -1,8 +1,9 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { RevokeSystemScopedRoleBindingAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/revoke-system-scoped-role-binding.adapter"
 import { RevokeSystemScopedRoleBindingsWithEffectsAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/revoke-system-scoped-role-bindings-with-effects.adapter"
@@ -54,7 +55,7 @@ export async function revokeSystemScopedRoleBindingsWithEffects(
   if (allowed instanceof Error) return allowed
   if (!allowed) return "forbidden"
 
-  const context = { env: { DB: input.database } }
+  const context = createContext(input.database)
   const all = await new SystemRoleBindingRepository(context).findMany(target.data)
   if (all instanceof Error) return all
   const bindings = all.filter(
@@ -85,7 +86,7 @@ export async function revokeSystemScopedRoleBindingsWithEffects(
       resource: { type: input.resourceType, id: input.resourceId },
     })
     if (before instanceof Error) return before
-    const audit = createAuditEvent({
+    const audit = createAuditEvent(context.var.uuid(), {
       actorAccountId: actor.data,
       action: SYSTEM_AUDIT_ACTIONS.systemIamRoleBindingRevoked,
       targetType: "system:role-binding",
@@ -137,7 +138,7 @@ export async function revokeSystemScopedRoleBindingsWithEffects(
         resource: { type: input.resourceType, id: input.resourceId },
       })
       if (before instanceof Error) return before
-      const audit = createAuditEvent({
+      const audit = createAuditEvent(context.var.uuid(), {
         actorAccountId: actor.data,
         action: SYSTEM_AUDIT_ACTIONS.systemAccountInvitationRevoked,
         targetType: "system:account-invitation",
@@ -155,8 +156,7 @@ export async function revokeSystemScopedRoleBindingsWithEffects(
     }
   }
 
-  return new RevokeSystemScopedRoleBindingsWithEffectsAdapter({
-    database: input.database,
+  return new RevokeSystemScopedRoleBindingsWithEffectsAdapter(context).execute({
     actorAccountId: actor.data,
     targetAccountId: target.data,
     resourceType: input.resourceType,
@@ -170,5 +170,5 @@ export async function revokeSystemScopedRoleBindingsWithEffects(
     effects: input.effects,
     auditStatements,
     invitationAuditStatements,
-  }).execute()
+  })
 }

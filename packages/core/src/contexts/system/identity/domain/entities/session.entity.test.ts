@@ -2,9 +2,9 @@ import { testLiteralId } from "@/lib/system/test/system-test-id.test-support"
 import { InvalidSessionError } from "@open-base/core/system/identity/domain/errors"
 import { SessionEntity } from "@open-base/core/system/identity/domain/entities/session.entity"
 import { SessionRotationValue } from "@open-base/core/system/identity/domain/values/auth/session-rotation.value"
-import { zSessionFamilyId } from "@open-base/core/system/identity/domain/schemas/auth/session-family-id.schema"
-import { zSessionId } from "@open-base/core/system/identity/domain/schemas/auth/session-id.schema"
-import { zSessionTokenHash } from "@open-base/core/system/identity/domain/schemas/auth/session-token-hash.schema"
+import { zSessionFamilyId } from "@open-base/core/system/identity/lib/authentication/session-family-id"
+import { zSessionId } from "@open-base/core/system/identity/lib/authentication/session-id"
+import { zSessionTokenHash } from "@open-base/core/system/identity/lib/authentication/session-token-hash"
 import { describe, expect, test } from "vitest"
 
 const CREATED_AT = new Date("2026-08-11T00:00:00.000Z")

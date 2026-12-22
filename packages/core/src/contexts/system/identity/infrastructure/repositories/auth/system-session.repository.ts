@@ -1,27 +1,26 @@
+import { AccountSessionService } from "@open-base/core/system/identity/domain/services/account-session.service"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
-import type { SystemAuditEventProps } from "@open-base/core/system/audit/domain/definitions/audit-event.definition"
-import type { RefreshTokenRotationDecision } from "@open-base/core/system/identity/domain/definitions/auth/refresh-token-rotation-decision.definition"
-import type { SessionFamilyId } from "@open-base/core/system/identity/domain/schemas/auth/session-family-id.schema"
+import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import type { SystemAuditEventProps } from "@open-base/core/system/audit/lib/events/audit-event"
+import type { RefreshTokenRotationDecision } from "@open-base/core/system/identity/lib/authentication/refresh-token-rotation-decision"
+import type { SessionFamilyId } from "@open-base/core/system/identity/lib/authentication/session-family-id"
 import type { SessionRotationValue } from "@open-base/core/system/identity/domain/values/auth/session-rotation.value"
-import type { SessionRotationAuditEvents } from "@open-base/core/system/identity/domain/definitions/auth/session-rotation-audit-events.definition"
-import type { SessionTokenHash } from "@open-base/core/system/identity/domain/schemas/auth/session-token-hash.schema"
+import type { SessionRotationAuditEvents } from "@open-base/core/system/identity/domain/values/auth/session-rotation-audit-events.value"
+import type { SessionTokenHash } from "@open-base/core/system/identity/lib/authentication/session-token-hash"
 import type { SessionEntity } from "@open-base/core/system/identity/domain/entities/session.entity"
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import type { SessionId } from "@open-base/core/system/identity/domain/schemas/auth/session-id.schema"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
+import type { SessionId } from "@open-base/core/system/identity/lib/authentication/session-id"
 import { parseSystemSessionRotationResult } from "@open-base/core/system/identity/lib/auth/parse-system-session-rotation-result"
-import { PrepareSystemSessionCreateInvariantAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/prepare-system-session-create-invariant.adapter"
-import { PrepareSystemSessionRotationAuditAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/prepare-system-session-rotation-audit.adapter"
-import { PrepareSystemSessionRotationInvariantAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/prepare-system-session-rotation-invariant.adapter"
+import { SystemSessionCreateInvariantAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-session-create-invariant.adapter"
+import { SystemSessionRotationAuditAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-session-rotation-audit.adapter"
+import { SystemSessionRotationInvariantAdapter } from "@open-base/core/system/identity/infrastructure/adapters/auth/system-session-rotation-invariant.adapter"
 import { toSystemSession } from "@open-base/core/system/identity/lib/auth/to-system-session"
 import { validateSystemSessionRotationAudits } from "@open-base/core/system/identity/lib/auth/validate-system-session-rotation-audits"
 import { SystemAccountRepository } from "@open-base/core/system/identity/infrastructure/repositories/auth/system-account.repository"
 
-type Props = Readonly<{
-  context: SystemD1Context
-}>
+const accountSessionService = new AccountSessionService()
 
 export type RevokeSessionFamilyProps = Readonly<{
   familyId: SessionFamilyId
@@ -38,8 +37,6 @@ export type SystemSessionAuthentication =
       expiresAt: Date
     }>
   | Readonly<{ kind: "rejected"; reason: "invalid" }>
-type SystemSessionRepositoryContext = Props
-type Context = SystemSessionRepositoryContext
 
 /** canonical System tableだけでSessionEntity lifecycleと監査を原子的に永続化する。 */
 export class SystemSessionRepository {
@@ -56,13 +53,11 @@ export class SystemSessionRepository {
     }
 
     try {
-      const database = this.c.context.env.DB
-      const auditStatements = openAuditWriter(this.c.context).prepareAppend(audit)
+      const database = this.c.env.DB
+      const auditStatements = new OpenAuditWriter(this.c).prepareAppend(audit)
       const results = await database.batch([
         this.prepareCreate(session),
-        new PrepareSystemSessionCreateInvariantAdapter(
-          database,
-        ).prepareSystemSessionCreateInvariant(session),
+        new SystemSessionCreateInvariantAdapter(this.c).build(session),
         ...auditStatements,
       ])
 
@@ -81,7 +76,7 @@ export class SystemSessionRepository {
   async find(tokenHash: SessionTokenHash): Promise<SessionEntity | null | Error> {
     try {
       const storageRow = await toD1Statement(
-        this.c.context.env.DB,
+        this.c.env.DB,
         sql`SELECT session.id, session.account_id, session.family_id, session.token_hash,
                 session.token_version,
                 coalesce(session.authenticated_at, (
@@ -118,11 +113,10 @@ export class SystemSessionRepository {
       return Object.freeze({ kind: "rejected" as const, reason: "invalid" as const })
     }
 
-    const accountSession = await SystemAccountRepository.resolveSession({
-      accountRepository: new SystemAccountRepository({ database: this.c.context.env.DB }),
-      accountId: session.accountId,
-      sessionTokenVersion: session.tokenVersion,
-    })
+    const accountSession = accountSessionService.resolve(
+      await new SystemAccountRepository(this.c).find(session.accountId),
+      session.tokenVersion,
+    )
     if (accountSession instanceof Error) return accountSession
     if (accountSession.kind === "rejected") {
       return Object.freeze({ kind: "rejected" as const, reason: "invalid" as const })
@@ -146,18 +140,16 @@ export class SystemSessionRepository {
     if (validationError !== null) return validationError
 
     try {
-      const database = this.c.context.env.DB
+      const database = this.c.env.DB
       const results = await database.batch([
-        new PrepareSystemSessionRotationAuditAdapter().prepareSystemSessionRotationAudit({
-          database,
+        new SystemSessionRotationAuditAdapter(this.c).build({
           rotation,
           audits,
         }),
         this.prepareConsumePrevious(rotation, audits),
         this.prepareCreateSuccessor(rotation, audits),
         this.prepareRevokeRejectedFamily(rotation, audits),
-        new PrepareSystemSessionRotationInvariantAdapter().prepareSystemSessionRotationInvariant({
-          database,
+        new SystemSessionRotationInvariantAdapter(this.c).build({
           rotation,
           audits,
         }),
@@ -179,8 +171,8 @@ export class SystemSessionRepository {
     }
 
     try {
-      const database = this.c.context.env.DB
-      const auditStatements = openAuditWriter(this.c.context).prepareAppend(props.audit)
+      const database = this.c.env.DB
+      const auditStatements = new OpenAuditWriter(this.c).prepareAppend(props.audit)
       // 監査には要求時刻を残し、失効時刻は先に確定した更新・後継の作成時刻より前へ戻さない。
       const results = await database.batch([
         toD1Statement(
@@ -211,7 +203,7 @@ export class SystemSessionRepository {
 
   private prepareCreate(session: SessionEntity): D1PreparedStatement {
     return toD1Statement(
-      this.c.context.env.DB,
+      this.c.env.DB,
       sql`INSERT INTO system_sessions
          (id, account_id, family_id, token_hash, token_version,
           created_at, expires_at, rotated_at, revoked_at, authenticated_at)
@@ -231,7 +223,7 @@ export class SystemSessionRepository {
     const previous = rotation.previous
 
     return toD1Statement(
-      this.c.context.env.DB,
+      this.c.env.DB,
       sql`UPDATE system_sessions
        SET rotated_at = ${previous.rotatedAt?.getTime() ?? Number.NaN}
        WHERE id = ${previous.id} AND token_hash = ${previous.tokenHash} AND account_id = ${previous.accountId} AND family_id = ${previous.familyId}
@@ -249,7 +241,7 @@ export class SystemSessionRepository {
     const successor = rotation.successor
 
     return toD1Statement(
-      this.c.context.env.DB,
+      this.c.env.DB,
       sql`INSERT INTO system_sessions
          (id, account_id, family_id, token_hash, token_version,
           created_at, expires_at, rotated_at, revoked_at, authenticated_at)
@@ -269,7 +261,7 @@ export class SystemSessionRepository {
     const previous = rotation.previous
 
     return toD1Statement(
-      this.c.context.env.DB,
+      this.c.env.DB,
       sql`UPDATE system_sessions
        SET revoked_at = max(created_at, coalesce(rotated_at, created_at), ${previous.rotatedAt?.getTime() ?? Number.NaN})
        WHERE family_id = ${previous.familyId} AND revoked_at IS NULL

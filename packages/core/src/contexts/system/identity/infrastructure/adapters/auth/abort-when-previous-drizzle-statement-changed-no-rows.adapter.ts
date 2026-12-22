@@ -1,8 +1,5 @@
-import type { SystemDatabase } from "@open-base/core/lib/database/execution-context"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
-
-type AbortWhenPreviousDrizzleStatementChangedNoRowsAdapterContext = SystemDatabase
-type Context = AbortWhenPreviousDrizzleStatementChangedNoRowsAdapterContext
 
 /** 直前のDrizzle mutationが0行ならD1 batchをrollbackさせるguard query。 */
 export class AbortWhenPreviousDrizzleStatementChangedNoRowsAdapter {
@@ -11,7 +8,7 @@ export class AbortWhenPreviousDrizzleStatementChangedNoRowsAdapter {
   }
 
   abortWhenPreviousDrizzleStatementChangedNoRows() {
-    return this.c
+    return this.c.var.database
       .select({
         ok: sql<number>`CASE WHEN changes() = 0 THEN json_extract('', '$') ELSE 1 END`,
       })

@@ -1,9 +1,7 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type { IdentityId } from "@open-base/core/system/identity/domain/schemas/identity/identity-id.schema"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
-
-type Context = SystemD1Context
+import type { IdentityId } from "@open-base/core/system/identity/lib/authentication/identity-id"
 
 /** System Identity profile の email 更新statementを作る。 */
 export class SystemIdentityProfileUpdateAdapter {

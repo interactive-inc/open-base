@@ -1,3 +1,5 @@
+import { resolveOperationPrincipal } from "@/api/http/risk/resolve-operation-principal"
+import { databaseMiddleware } from "@/api/database-middleware"
 import { describe, expect, test } from "vitest"
 import type { Context, Next } from "hono"
 import type { HonoEnv } from "@/bindings"
@@ -10,7 +12,7 @@ import { requireSystemStepUp } from "@/lib/system/middlewares/require-system-ste
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { seedSystemStepUpGrant } from "@system/test/seed-system-step-up-grant.test-support"
 import { testAccountId } from "@system/test/system-test-id.test-support"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 
 const now = new Date("2027-04-01T00:00:00.000Z")
 const accountId = zAccountId.parse(testAccountId("operation-control"))
@@ -20,6 +22,7 @@ type Principal = "human" | "agent" | "service" | "anonymous"
 /** 認証middlewareが載せる検証済みの値だけを、試験の主体として載せる。 */
 function authenticate(c: Context<HonoEnv>, principal: Principal) {
   c.set("now", () => now)
+  c.set("resolveOperationPrincipal", () => resolveOperationPrincipal(c))
   c.set("auditContext", {
     requestId: crypto.randomUUID(),
     clientName: "api",
@@ -59,6 +62,7 @@ async function setup(database?: D1Database) {
     }
   const app = factory
     .createApp()
+    .use("*", databaseMiddleware)
     .use("*", async (c, next: Next) => {
       authenticate(c, (c.req.header("x-test-principal") ?? "human") as Principal)
       await next()

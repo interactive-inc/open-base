@@ -97,15 +97,17 @@ export const POST = systemFactory.createHandlers(
     if (!Number.isSafeInteger(now.getTime())) {
       throw new SystemBootstrapUnavailableError()
     }
-    const bootstrap = await new BootstrapSystemRoot({
+    const rootBootstrapAdapter = new D1SystemRootBootstrapAdapter(context)
+    const bootstrapSystemRoot = new BootstrapSystemRoot(context, {
       passwordHasher: {
         hash: (password) =>
           hashPassword(password, pepper ?? "").catch((caught: unknown) =>
             caught instanceof Error ? caught : new Error("failed to hash System password"),
           ),
       },
-      repository: new D1SystemRootBootstrapAdapter({ env: { DB: context.env.DB } }),
-    }).execute(
+      rootBootstrapAdapter,
+    })
+    const bootstrap = await bootstrapSystemRoot.execute(
       body.method === "oidc"
         ? { method: "oidc", email: body.email, oidcSubject: body.oidc_subject, now }
         : body.method === "passkey"

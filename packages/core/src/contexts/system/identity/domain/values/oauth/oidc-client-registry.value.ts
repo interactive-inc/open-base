@@ -14,12 +14,14 @@ const maximumIssuers = 1_000
 const maximumClientsPerIssuer = 1_000
 const maximumRedirectUrisPerClient = 100
 
+type Props = Readonly<{ clientsByIssuer: Readonly<Record<string, ReadonlyArray<OidcClient>>> }>
+
 /** 許可済みOIDC client snapshotと完全一致解決を所有するValue Object。 */
 export class OidcClientRegistryValue {
   readonly #clientsByIssuer: Readonly<Record<string, ReadonlyArray<OidcClient>>>
 
-  private constructor(clientsByIssuer: Readonly<Record<string, ReadonlyArray<OidcClient>>>) {
-    this.#clientsByIssuer = clientsByIssuer
+  private constructor(props: Props) {
+    this.#clientsByIssuer = props.clientsByIssuer
     Object.freeze(this)
   }
 
@@ -33,20 +35,20 @@ export class OidcClientRegistryValue {
       return new InvalidOidcClientRegistryError()
     }
     const registry: Record<string, ReadonlyArray<OidcClient>> = Object.create(null)
-    for (const [issuer, descriptor] of Object.entries(descriptors)) {
+    for (const entry of Object.entries(descriptors)) {
       if (
-        issuer.length < 1 ||
-        issuer.length > 2_048 ||
-        !("value" in descriptor) ||
-        !Array.isArray(descriptor.value) ||
-        descriptor.value.length > maximumClientsPerIssuer
+        entry[0].length < 1 ||
+        entry[0].length > 2_048 ||
+        !("value" in entry[1]) ||
+        !Array.isArray(entry[1].value) ||
+        entry[1].value.length > maximumClientsPerIssuer
       ) {
         return new InvalidOidcClientRegistryError()
       }
 
       const clients: OidcClient[] = []
       const clientIds = new Set<string>()
-      for (const value of descriptor.value) {
+      for (const value of entry[1].value) {
         const client = OidcClientRegistryValue.parseClient(value)
         if (client === null || clientIds.has(client.id)) {
           return new InvalidOidcClientRegistryError()
@@ -54,10 +56,10 @@ export class OidcClientRegistryValue {
         clientIds.add(client.id)
         clients.push(client)
       }
-      registry[issuer] = Object.freeze(clients)
+      registry[entry[0]] = Object.freeze(clients)
     }
 
-    return new OidcClientRegistryValue(Object.freeze(registry))
+    return new OidcClientRegistryValue({ clientsByIssuer: Object.freeze(registry) })
   }
 
   resolve(props: ResolveProps): OidcClient | null {

@@ -1,6 +1,6 @@
-import type { IssueSystemSessionResult } from "@open-base/core/system/identity/domain/definitions/auth/system-session-issuance.definition"
-import { zSessionId } from "@open-base/core/system/identity/domain/schemas/auth/session-id.schema"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { IssueSystemSessionResult } from "@open-base/core/system/identity/interface/ports/system-session-issuance"
+import { zSessionId } from "@open-base/core/system/identity/lib/authentication/session-id"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { requireIssuedSystemSession } from "@system/test/require-issued-system-session.test-support"
 import { describe, expect, test } from "vitest"
 

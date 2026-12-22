@@ -1,6 +1,6 @@
 import type { SystemDatabase } from "@open-base/core/lib/database/execution-context"
-import { SystemPermission } from "@open-base/core/system/authorization/domain/catalogs/iam/system-permission.catalog"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { SystemPermission } from "@open-base/core/system/authorization/lib/access/system-permission"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { systemAccounts } from "@open-base/core/database/schema/system/identity/system-core"
 import { systemAccountInvitations } from "@open-base/core/database/schema/system/authorization/access-setup"
 import {

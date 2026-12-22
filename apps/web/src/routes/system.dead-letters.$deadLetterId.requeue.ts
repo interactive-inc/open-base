@@ -1,7 +1,7 @@
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
 import { SystemDeliveryEntity } from "@open-base/core/system/delivery/domain/entities/system-delivery.entity"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { StableSystemAuditJsonValue } from "@open-base/core/system/audit/domain/values/audit/stable-system-audit-json.value"
 import { SystemAuditEventRepository } from "@open-base/core/system/audit/infrastructure/repositories/audit/system-audit-event.repository"
 import { SystemDeliveryRepository } from "@open-base/core/system/delivery/infrastructure/repositories/events/system-delivery.repository"
@@ -44,8 +44,7 @@ export const POST = systemFactory.createHandlers(
     }
     const accountId = zAccountId.safeParse(context.var.userId)
     if (!accountId.success) throw new SystemDeliveryUnavailableError(accountId.error)
-    const systemContext = { env: { DB: context.env.DB } }
-    const repository = new SystemDeliveryRepository(systemContext)
+    const repository = new SystemDeliveryRepository(context)
     const deadLetterId = context.req.valid("param").deadLetterId
     const deadLetter = await repository.findDeadLetter(deadLetterId)
     if (deadLetter instanceof Error) throw new SystemDeliveryUnavailableError(deadLetter)
@@ -90,7 +89,7 @@ export const POST = systemFactory.createHandlers(
         before === null || before instanceof Error ? before : after,
       )
     }
-    const event = createAuditEvent({
+    const event = createAuditEvent(context.var.uuid(), {
       actorAccountId: accountId.data,
       action: SYSTEM_AUDIT_ACTIONS.systemDeadLetterRequeued,
       targetType: "system:dead_letter",
@@ -104,11 +103,13 @@ export const POST = systemFactory.createHandlers(
       occurredAt: now,
     })
     if (event instanceof Error) throw new SystemDeliveryUnavailableError(event)
+    const auditRepository = new SystemAuditEventRepository(context)
+    const auditStatements = auditRepository.prepareAppend(event)
     const result = await repository.requeueDeadLetter(
       deadLetter.id,
       job,
       accountId.data,
-      new SystemAuditEventRepository(systemContext).prepareAppend(event),
+      auditStatements,
     )
     if (result instanceof Error) throw new SystemDeliveryUnavailableError(result)
     if (result === "not_found") throw new SystemDeliveryNotFoundError()

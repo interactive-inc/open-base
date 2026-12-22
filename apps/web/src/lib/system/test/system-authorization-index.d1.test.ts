@@ -1,6 +1,7 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { expect, test } from "vitest"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { SystemD1AuthorizationAdapter } from "@open-base/core/system/authorization/infrastructure/adapters/iam/system-authorization.adapter"
 
 const accountId = zAccountId.parse("a7cecc94-7329-4e80-823b-025b441a0c21")
@@ -48,7 +49,7 @@ test("権限のないAccountも保持し、他Accountの付与件数によらず
       .bind(roleId),
   ])
 
-  const repository = new SystemD1AuthorizationAdapter({ env: { DB: database } })
+  const repository = new SystemD1AuthorizationAdapter(createContext(database))
   const rows = await repository.statementForAccount(accountId).all()
   expect(rows.results).toHaveLength(1)
   expect(rows.meta.rows_read).toBeLessThan(50)

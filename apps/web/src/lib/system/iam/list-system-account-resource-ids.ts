@@ -1,4 +1,5 @@
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import { createContext } from "@open-base/core/lib/database/execution-context"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { SystemRoleBindingRepository } from "@open-base/core/system/authorization/infrastructure/repositories/iam/system-role-binding.repository"
 
 /** Accountの有効なresource bindingを、他contextへ内部tableを渡さず返す。 */
@@ -18,7 +19,7 @@ export async function listSystemAccountResourceIds(
     return new Error("Invalid System resource binding query")
   }
 
-  const bindings = await new SystemRoleBindingRepository({ env: { DB: input.database } }).findMany(
+  const bindings = await new SystemRoleBindingRepository(createContext(input.database)).findMany(
     accountId.data,
   )
   if (bindings instanceof Error) return bindings

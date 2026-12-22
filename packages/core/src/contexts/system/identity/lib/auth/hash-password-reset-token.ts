@@ -1,7 +1,7 @@
 import {
-  passwordResetTokenHashSchema,
   type PasswordResetTokenHash,
-} from "@open-base/core/system/identity/domain/schemas/auth/password-reset-token-hash.schema"
+  passwordResetTokenHashSchema,
+} from "@open-base/core/system/identity/lib/authentication/password-reset-token-hash"
 
 /** raw password reset tokenをportable Web Cryptoで一方向hash化する。 */
 export async function hashPasswordResetToken(

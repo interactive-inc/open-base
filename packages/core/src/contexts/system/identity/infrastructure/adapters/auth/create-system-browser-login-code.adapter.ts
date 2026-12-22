@@ -1,13 +1,11 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { openAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
-import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/domain/catalogs/audit/system-audit-action.catalog"
-import type { SessionFamilyId } from "@open-base/core/system/identity/domain/schemas/auth/session-family-id.schema"
-import type { AccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
-import type { SystemD1Context } from "@open-base/core/lib/database/execution-context"
-
-type Context = SystemD1Context
+import { OpenAuditWriter } from "@open-base/core/system/audit/interface/operations/open-audit-writer"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { SYSTEM_AUDIT_ACTIONS } from "@open-base/core/system/audit/lib/events/system-audit-action"
+import type { SessionFamilyId } from "@open-base/core/system/identity/lib/authentication/session-family-id"
+import type { AccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 
 /**
  * コードの発行を要求した認証。保存の時点でもAccountの世代と発行元が有効なことを照合し、
@@ -33,7 +31,8 @@ export type SystemBrowserLoginCodeCreation = "created" | "rejected"
 function insertStatement(
   input: Readonly<{ codeHash: string; origin: Origin; createdAt: number; expiresAt: number }>,
 ) {
-  const { createdAt, expiresAt } = input
+  const createdAt = input.createdAt
+  const expiresAt = input.expiresAt
   return sql`INSERT INTO system_browser_login_codes
     (code_hash, account_id, token_version, session_family_id, created_at, expires_at)
   SELECT ${input.codeHash}, account.id, ${input.origin.tokenVersion}, ${input.origin.sessionFamilyId}, ${createdAt}, ${expiresAt}
@@ -81,7 +80,7 @@ export class CreateSystemBrowserLoginCodeAdapter {
       expiresAt: Date
     }>,
   ): Promise<SystemBrowserLoginCodeCreation | Error> {
-    const audit = createAuditEvent({
+    const audit = createAuditEvent(this.c.var.uuid(), {
       actorAccountId: input.origin.accountId,
       action: SYSTEM_AUDIT_ACTIONS.authBrowserLoginCodeCreated,
       targetType: "account",
@@ -113,7 +112,7 @@ export class CreateSystemBrowserLoginCodeAdapter {
           database,
           sql`SELECT CASE WHEN changes() = 1 THEN 1 ELSE json_extract('', '$') END AS ok`,
         ),
-        ...openAuditWriter(this.c).prepareAppend(audit),
+        ...new OpenAuditWriter(this.c).prepareAppend(audit),
       ]
       const results = await database.batch(statements)
 

@@ -2,8 +2,8 @@ import type {
   CompanyAccountEligibility as AccountEligibilityPort,
   CompanyAccountEligibilityResult as AccountEligibilityPortResult,
 } from "@/lib/company/operations/resolve-company-account-employee-link"
-import type { SystemAccountId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
-import { zAccountId } from "@open-base/core/system/identity/domain/schemas/iam/account-id.schema"
+import type { SystemAccountId } from "@open-base/core/company/kernel/lib/workforce-id"
+import { zAccountId } from "@open-base/core/system/identity/lib/authentication/account-id"
 import { readSystemAccountSnapshot } from "@/lib/system/operations/read-system-account-snapshot"
 
 /** API 合成層で System Account の利用可否を Company の抽象境界へ接続する。 */
