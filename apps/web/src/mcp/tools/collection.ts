@@ -1,11 +1,11 @@
-import { historyException } from "@open-base/core/app/collection/domain/definitions/history-exception.definition"
+import { historyFields } from "@open-base/core/app/collection/lib/history-fields"
 import { stepUpToken, stepUpNote, intentNote } from "@/mcp/lib/tool-inputs"
-import { grantCommand } from "@open-base/core/app/collection/domain/definitions/agent-grant.definition"
-import { inspectApp } from "@open-base/core/app/collection/domain/definitions/inspect.definition"
+import { grantFields } from "@open-base/core/app/collection/lib/grant-fields"
+import { inspectApp } from "@open-base/core/app/collection/interface/queries/app-inspect"
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
 import { registerApiTool, destructive, readOnly } from "@/mcp/lib/api-tool"
-import { appCommand } from "@open-base/core/app/collection/domain/definitions/command.definition"
-import { appSearch } from "@open-base/core/app/collection/domain/definitions/search.definition"
+import { appInputSchema } from "@open-base/core/app/collection/interface/app-input"
+import { appSearch } from "@open-base/core/app/collection/interface/queries/app-search"
 
 export function registerCollectionTools(server: McpServer) {
   registerApiTool(server, {
@@ -13,7 +13,7 @@ export function registerCollectionTools(server: McpServer) {
     description:
       "With explicit user intent, draft or publish an app, create or correct a record, close an active record or void a mistake. Use stable IDs and reuse the commandId only for identical retries. Start versions at zero for a new draft. Omit the owner field for self service. Corrections preserve omitted fields. Use null to clear an existing optional value.",
     annotations: destructive,
-    input: { command: appCommand },
+    input: { command: appInputSchema },
     request: ({ command }) => ({ path: "/app/collections", method: "POST", json: command }),
   })
   registerApiTool(server, {
@@ -42,7 +42,7 @@ export function registerCollectionTools(server: McpServer) {
       " " +
       stepUpNote,
     annotations: destructive,
-    input: { command: grantCommand, step_up_token: stepUpToken },
+    input: { command: grantFields.grantCommand, step_up_token: stepUpToken },
     request: ({ command, step_up_token }) => ({
       path: "/app/collections/grants",
       method: "POST",
@@ -58,7 +58,7 @@ export function registerCollectionTools(server: McpServer) {
       " " +
       stepUpNote,
     annotations: destructive,
-    input: { command: historyException, step_up_token: stepUpToken },
+    input: { command: historyFields.historyException, step_up_token: stepUpToken },
     request: ({ command, step_up_token }) => ({
       path: "/app/collections/exceptions",
       method: "POST",

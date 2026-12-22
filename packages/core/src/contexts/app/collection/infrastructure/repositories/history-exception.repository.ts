@@ -1,5 +1,6 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { HistoryExceptionEntity } from "@open-base/core/app/collection/domain/entities/history-exception.entity"
-import type { AppActor } from "@open-base/core/app/collection/domain/definitions/command.definition"
+import type { AppActor } from "@open-base/core/app/collection/domain/values/app-change.value"
 import {
   collectionEvents,
   collectionExceptionActions,
@@ -11,8 +12,7 @@ import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { sql } from "drizzle-orm"
 
 const clock = sql`CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)`
-type Access = {
-  database: D1Database
+export type ExceptionAccess = {
   actor: AppActor
   now: number
   guards: readonly D1PreparedStatement[]
@@ -23,28 +23,43 @@ type Access = {
     metadata: Record<string, unknown>,
   ) => readonly D1PreparedStatement[]
 }
+
 export class HistoryExceptionRepository {
-  constructor(private readonly access: Access) {}
-  async eligible({ actor, command }: HistoryExceptionEntity) {
-    const { database: db } = this.access
-    const { organizationId: org, accountId: account } = actor
-    const { exceptionId: id, appId } = command
+  constructor(private readonly c: Context) {}
+  async eligible(item: HistoryExceptionEntity) {
+    const db = this.c.env.DB
+    const org = item.actor.organizationId
+    const account = item.actor.accountId
+    const id = item.exceptionId
+    const appId = item.appId
     const eligible = await toD1Statement(
       db,
       sql`SELECT 1 FROM ${collectionHistoryExceptions} x WHERE id=${id} AND organization_id=${org} AND app_id=${appId} AND recipient=${account} AND expires_at>${clock} AND NOT EXISTS(SELECT 1 FROM ${collectionExceptionActions} WHERE exception_id=x.id)`,
     ).first()
     return !!eligible
   }
-  async save(exception: HistoryExceptionEntity) {
-    if (!(exception instanceof HistoryExceptionEntity) || this.access.actor !== exception.actor)
+  async save(access: ExceptionAccess, exception: HistoryExceptionEntity) {
+    if (!(exception instanceof HistoryExceptionEntity) || access.actor !== exception.actor)
       return "forbidden" as const
-    const { command, actor, now, metadata } = exception
-    const { database: db, guards } = this.access
-    const { organizationId: org, accountId: account } = actor
-    const { exceptionId: id, appId, action, reason } = command
+    const actor = exception.actor
+    const now = exception.now
+    const metadata = exception.metadata
+    const db = this.c.env.DB
+    const guards = access.guards
+    const org = actor.organizationId
+    const account = actor.accountId
+    const id = exception.exceptionId
+    const appId = exception.appId
+    const action = exception.action
+    const reason = exception.reason
     const statements: D1PreparedStatement[] = []
-    if (command.action === "issue") {
-      const { recipient, expiresAt, incident, recordId, collectionId, recordSequence } = command
+    if (exception.action === "issue") {
+      const recipient = exception.recipient
+      const expiresAt = exception.expiresAt
+      const incident = exception.incident
+      const recordId = exception.recordId
+      const collectionId = exception.collectionId
+      const recordSequence = exception.recordSequence
       statements.push(
         toD1Statement(
           db,
@@ -87,7 +102,7 @@ WHERE x.id=${id} AND e.sequence<=x.record_sequence AND (m.sequence IS NOT NULL O
 ORDER BY e.sequence DESC LIMIT 21`,
         ),
       )
-    const audit = this.access.auditRead(appId, "exception." + action, metadata)
+    const audit = access.auditRead(appId, "exception." + action, metadata)
     if (!audit.length) return "forbidden" as const
     try {
       const result = await db.batch<{ sequence: number; recorded_at: number; snapshot: string }>([

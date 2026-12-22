@@ -1,13 +1,9 @@
 import { z } from "zod"
-import {
-  appKey,
-  applicationId,
-  referenceId,
-} from "@open-base/core/app/collection/domain/definitions/collection.definition"
+import { collectionRules } from "@open-base/core/app/collection/lib/collection-fields"
 
 export const appSearch = z.strictObject({
-  appId: applicationId,
-  collectionId: appKey,
+  appId: collectionRules.applicationId,
+  collectionId: collectionRules.appKey,
   standard: z
     .strictObject({
       orderByName: z.enum(["asc", "desc"]).optional(),
@@ -18,8 +14,8 @@ export const appSearch = z.strictObject({
   references: z
     .array(
       z.strictObject({
-        field: appKey,
-        display: appKey,
+        field: collectionRules.appKey,
+        display: collectionRules.appKey,
         contains: z.string().min(1).max(200).optional(),
         order: z.enum(["asc", "desc"]).optional(),
       }),
@@ -28,21 +24,27 @@ export const appSearch = z.strictObject({
     .max(4)
     .optional(),
   occupancy: z
-    .strictObject({ collectionId: appKey, field: appKey, occupied: z.boolean().optional() })
+    .strictObject({
+      collectionId: collectionRules.appKey,
+      field: collectionRules.appKey,
+      occupied: z.boolean().optional(),
+    })
     .optional(),
-  recordId: referenceId.optional(),
+  recordId: collectionRules.referenceId.optional(),
   state: z.enum(["active", "closed", "void"]).default("active"),
   filters: z
     .array(
       z.strictObject({
-        field: appKey,
+        field: collectionRules.appKey,
         operator: z.enum(["eq", "contains", "gte", "lte", "missing", "cleared"]),
         value: z.union([z.string().max(4000), z.number(), z.boolean()]).optional(),
       }),
     )
     .max(8)
     .default([]),
-  sort: z.strictObject({ field: appKey, direction: z.enum(["asc", "desc"]) }).optional(),
+  sort: z
+    .strictObject({ field: collectionRules.appKey, direction: z.enum(["asc", "desc"]) })
+    .optional(),
   limit: z.int().min(1).max(100).default(50),
   offset: z.int().min(0).max(100000).default(0),
 })

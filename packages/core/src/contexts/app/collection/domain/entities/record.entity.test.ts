@@ -1,8 +1,8 @@
 import { expect, test } from "vitest"
-import { collectionDefinition } from "@open-base/core/app/collection/domain/definitions/collection.definition"
+import { collectionRules } from "@open-base/core/app/collection/lib/collection-fields"
 import { RecordEntity } from "@open-base/core/app/collection/domain/entities/record.entity"
 
-const definition = collectionDefinition.parse({
+const definition = collectionRules.collectionDefinition.parse({
   id: "loans",
   label: "貸出",
   access: "self",
@@ -40,5 +40,7 @@ test("所有者の公開と重複した項目を拒否する", () => {
     [{ ...owner, visibility: "members" }, ...others],
     [owner, owner, ...others],
   ])
-    expect(collectionDefinition.safeParse({ ...definition, fields }).success).toBe(false)
+    expect(collectionRules.collectionDefinition.safeParse({ ...definition, fields }).success).toBe(
+      false,
+    )
 })

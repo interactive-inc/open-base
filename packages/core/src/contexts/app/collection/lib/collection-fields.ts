@@ -1,15 +1,22 @@
 import { z } from "zod"
 
-export const appKey = z
+export type CollectionDefinition = z.infer<typeof collectionDefinition>
+export type RecordValues = z.infer<typeof recordValues>
+export type AppDefinition = z.infer<typeof appDefinition>
+
+const appKey = z
   .string()
   .regex(/^[a-z][a-z0-9_]{0,47}$/)
   .refine((key) => !Object.hasOwn(Object.prototype, key))
-export const applicationId = z.union([appKey, z.enum(["ext:customer", "ext:offering"])])
+
+const applicationId = z.union([appKey, z.enum(["ext:customer", "ext:offering"])])
+
 const label = z.string().trim().min(1).max(100)
+
 const field = z
   .strictObject({
     id: appKey,
-    label,
+    label: label,
     kind: z.enum(["text", "number", "boolean", "datetime", "choice", "date", "employee", "record"]),
     required: z.boolean(),
     choices: z.array(label).min(1).max(50).optional(),
@@ -27,10 +34,11 @@ const field = z
       (!f.many || ((f.kind === "employee" || f.kind === "record") && f.unique === "none")) &&
       (f.unique === "none" || f.required),
   )
-export const collectionDefinition = z
+
+const collectionDefinition = z
   .strictObject({
     id: appKey,
-    label,
+    label: label,
     fields: z.array(field).min(1).max(48),
     access: z.enum(["managers", "members", "self"]),
     ownerField: appKey.optional(),
@@ -49,9 +57,10 @@ export const collectionDefinition = z
       d.fields.every((f) => f.visibility !== "owner" || d.access === "self")
     )
   })
-export type CollectionDefinition = z.infer<typeof collectionDefinition>
-export const referenceId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/)
-export const recordValues = z.record(
+
+const referenceId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/)
+
+const recordValues = z.record(
   appKey,
   z.union([
     z.string().max(4000),
@@ -61,12 +70,11 @@ export const recordValues = z.record(
     z.array(referenceId).min(1).max(32),
   ]),
 )
-export type RecordValues = z.infer<typeof recordValues>
 
-export const appDefinition = z
+const appDefinition = z
   .strictObject({
     id: applicationId,
-    label,
+    label: label,
     collections: z.array(collectionDefinition).min(1).max(24),
   })
   .refine((app) => {
@@ -104,4 +112,12 @@ export const appDefinition = z
     }
     return app.collections.every((c) => depth(c.id) <= 3)
   })
-export type AppDefinition = z.infer<typeof appDefinition>
+
+export const collectionRules = Object.freeze({
+  appKey,
+  applicationId,
+  collectionDefinition,
+  referenceId,
+  recordValues,
+  appDefinition,
+})

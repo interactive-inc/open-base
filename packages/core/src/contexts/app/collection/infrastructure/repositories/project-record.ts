@@ -1,5 +1,5 @@
 import type { AppRow } from "@open-base/core/app/collection/domain/entities/app-change.entity"
-import type { CollectionDefinition } from "@open-base/core/app/collection/domain/definitions/collection.definition"
+import type { CollectionDefinition } from "@open-base/core/app/collection/lib/collection-fields"
 import {
   collectionEmployeeLinks,
   collectionRecordLinks,
@@ -26,9 +26,9 @@ export function projectFields(collection: CollectionDefinition, row: AppRow) {
         : null
     values.push([field.id, JSON.stringify(value), typeof value === "number" ? value : null, claim])
     const list = Array.isArray(value) ? value : [value]
-    for (const [ordinal, id] of list.entries()) {
-      if (field.kind === "employee") employees.push([field.id, ordinal, id])
-      if (field.kind === "record") links.push([field.id, ordinal, field.target, id])
+    for (const entry of list.entries()) {
+      if (field.kind === "employee") employees.push([field.id, entry[0], entry[1]])
+      if (field.kind === "record") links.push([field.id, entry[0], field.target, entry[1]])
     }
   }
   return { values, employees, links }
@@ -43,9 +43,14 @@ export function projectRecord(
   row: AppRow,
   now: number,
 ) {
-  const [organizationId, appId] = scope
-  const { collectionId, recordId } = row
-  const { values, employees, links } = projectFields(collection, row)
+  const organizationId = scope[0]
+  const appId = scope[1]
+  const collectionId = row.collectionId
+  const recordId = row.recordId
+  const source = projectFields(collection, row)
+  const values = source.values
+  const employees = source.employees
+  const links = source.links
   const predicate = sql`organization_id=${organizationId} AND app_id=${appId} AND collection_id=${collectionId} AND record_id=${recordId}`
   const key = sql`${organizationId},${appId},${collectionId},${recordId},${version}`
   return [

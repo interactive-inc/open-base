@@ -1,23 +1,19 @@
-import { createFactory } from "hono/factory"
-import type { HonoEnv } from "@/bindings"
+import { factory } from "@/api/http/factory"
 import { requestChannel } from "@/lib/http/request-channel"
-import { createAuditEvent } from "@open-base/core/system/audit/domain/policies/create-audit-event.policy"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
 import { AuditArchiveAdapter } from "@open-base/core/app/collection/infrastructure/adapters/audit-archive.adapter"
-import {
-  appKey,
-  applicationId,
-} from "@open-base/core/app/collection/domain/definitions/collection.definition"
+import { collectionRules } from "@open-base/core/app/collection/lib/collection-fields"
 import { z } from "zod"
 
 const target = z.object({
-  appId: applicationId,
+  appId: collectionRules.applicationId,
   exceptionId: z.uuid().optional(),
   grantId: z.uuid().optional(),
-  action: appKey.optional(),
-  view: appKey.optional(),
+  action: collectionRules.appKey.optional(),
+  view: collectionRules.appKey.optional(),
 })
 /** 業務バッチの失敗や認可拒否を、取り消された更新と別に記録する。 */
-export const auditAppFailure = createFactory<HonoEnv>().createMiddleware(async (c, next) => {
+export const auditAppFailure = factory.createMiddleware(async (c, next) => {
   await next()
   if (c.res.status < 400) return
   const auth = c.var.bearerReadAuthentication
@@ -30,7 +26,7 @@ export const auditAppFailure = createFactory<HonoEnv>().createMiddleware(async (
     c.res = c.json({ error: "conflict" }, 409)
   else if (failure.includes("app_archive_delayed")) c.res = c.json({ error: "unavailable" }, 503)
   const status = c.res.status
-  const event = createAuditEvent({
+  const event = createAuditEvent(c.var.uuid(), {
     actorAccountId: auth.accountId,
     action: "apps.request",
     targetType: "app",
@@ -55,7 +51,7 @@ export const auditAppFailure = createFactory<HonoEnv>().createMiddleware(async (
   if (event instanceof Error) return c.json({ error: "unavailable" }, 503)
   const database = c.env.DB
   try {
-    await database.batch([...new AuditArchiveAdapter(database).prepare(event)])
+    await database.batch([...new AuditArchiveAdapter(c).prepare(event)])
   } catch {
     return c.json({ error: "unavailable" }, 503)
   }

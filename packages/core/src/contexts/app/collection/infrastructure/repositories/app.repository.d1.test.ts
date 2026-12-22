@@ -1,10 +1,11 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import type { z } from "zod"
-import { appDefinition } from "@open-base/core/app/collection/domain/definitions/collection.definition"
-import { appSearch } from "@open-base/core/app/collection/domain/definitions/search.definition"
-import { compileRecordSearch } from "@open-base/core/app/collection/interface/queries/search-records"
-import { inspectApplication } from "@open-base/core/app/collection/interface/queries/inspect-app"
+import { collectionRules } from "@open-base/core/app/collection/lib/collection-fields"
+import { appSearch } from "@open-base/core/app/collection/interface/queries/app-search"
+import { CompileRecordSearch } from "@open-base/core/app/collection/interface/queries/search-records"
+import { InspectApplication } from "@open-base/core/app/collection/interface/queries/inspect-app"
 import { countLocalD1Queries } from "@system/test/local-d1/count-local-d1-queries.test-support"
-import { searchRecords } from "@open-base/core/app/collection/interface/queries/search-records"
+import { SearchRecords } from "@open-base/core/app/collection/interface/queries/search-records"
 import { test, expect } from "vitest"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
@@ -47,18 +48,25 @@ async function setup() {
       )
       .bind(actor.organizationId),
   ])
-  const repository = new AppRepository({
-    database,
-    actor,
-    guards: [],
-    audit: (change) => recordDisclosure(database)({ sequence: change.sequence }),
-    auditRead: (_target, _view, metadata) => recordDisclosure(database)(metadata),
-    canReferenceEmployees: async () => false,
+  const execution = createContext(database)
+  const repository = new AppRepository(execution)
+  const service = new ChangeApp(execution, {
+    appRepository: repository,
+    now: 100,
+    access: {
+      actor,
+      guards: [],
+      audit: (change) => recordDisclosure(database)({ sequence: change.sequence }),
+      auditRead: (_target, _view, metadata) => recordDisclosure(database)(metadata),
+      canReferenceEmployees: async () => false,
+    },
   })
-  const service = new ChangeApp({ actor, repository, now: 100 })
-  const execute = (commandId: string, input: object) =>
+
+  type Command = Parameters<typeof service.execute>[0]
+  type Operation<T> = T extends Command ? Omit<T, "appId" | "commandId" | "reason"> : never
+  const execute = (commandId: string, input: Operation<Command>) =>
     service.execute({ appId: "library", reason: "test", commandId, ...input })
-  const definition: z.input<typeof appDefinition> = {
+  const definition: z.input<typeof collectionRules.appDefinition> = {
     id: "library",
     label: "図書",
     collections: [
@@ -161,8 +169,11 @@ test("既存の蔵書を残して出版社を追加し、検索と非公開列�
     })
   }
   expect(await publish(1)).toMatchObject({ sequence: 2 })
-  const create = (version: number, id: string, values: object) =>
-    execute(id, { action: "create", version, collectionId: "books", recordId: id, values })
+  const create = (
+    version: number,
+    id: string,
+    values: Extract<Parameters<typeof execute>[1], { action: "create" }>["values"],
+  ) => execute(id, { action: "create", version, collectionId: "books", recordId: id, values })
   expect(await create(1, "old", { title: "A" })).toMatchObject({ sequence: 3 })
   const fields = definition.collections[0]!.fields
   fields.push(
@@ -175,15 +186,12 @@ test("既存の蔵書を残して出版社を追加し、検索と非公開列�
     await create(2, "new", { title: "B", publisher: "星出版", note: "private" }),
   ).toMatchObject({ sequence: 6 })
   const search = (field: string, operator: string, value?: string) =>
-    searchRecords(
-      {
-        database,
-        actor: { ...actor, canManage: false, employeeId: "employee" },
-        guards: [],
-        auditSearch: recordDisclosure(database),
-      },
-      { appId: "library", collectionId: "books", filters: [{ field, operator, value }] },
-    )
+    new SearchRecords(createContext(database)).execute({
+      actor: { ...actor, canManage: false, employeeId: "employee" },
+      guards: [],
+      auditSearch: recordDisclosure(database),
+      query: { appId: "library", collectionId: "books", filters: [{ field, operator, value }] },
+    })
   expect(await search("publisher", "missing")).toMatchObject({
     records: [{ recordId: "old", version: 1 }],
   })
@@ -242,20 +250,17 @@ test("参照先で絞り込み並べ替えても一件・十件・百件でSQL�
       }
     }
     counter.reset()
-    const page = await searchRecords(
-      {
-        database: counter.database,
-        actor,
-        guards: [],
-        auditSearch: recordDisclosure(counter.database),
-      },
-      {
+    const page = await new SearchRecords(createContext(counter.database)).execute({
+      actor,
+      guards: [],
+      auditSearch: recordDisclosure(counter.database),
+      query: {
         appId: "library",
         collectionId: "loans",
         limit: 100,
         references: [{ field: "book", display: "title", contains: "Book", order: "desc" }],
       },
-    )
+    })
     if (typeof page === "string") throw new Error(page)
     expect(page.records.length).toBe(count)
     expect(page.records[0]?.references).toEqual({
@@ -284,10 +289,9 @@ test("参照先で絞り込み並べ替えても一件・十件・百件でSQL�
         },
       ],
     ] as const) {
-      const prepared = compileRecordSearch(
-        { actor },
+      const prepared = new CompileRecordSearch({ actor }).execute(
         appSearch.parse({ appId: "library", limit: 100, ...params }),
-        appDefinition.parse(definition),
+        collectionRules.appDefinition.parse(definition),
         1,
       )
       if (typeof prepared === "string") throw new Error(prepared)
@@ -334,7 +338,10 @@ test("必須列の移行は全件で確定し、重複・競合・型の不一�
         collections: [{ ...definition.collections[0], fields }, definition.collections[1]],
       },
     })
-  const publish = (version: number, migration?: object) =>
+  const publish = (
+    version: number,
+    migration?: Extract<Parameters<typeof execute>[1], { action: "publish" }>["migration"],
+  ) =>
     execute("publish" + version, {
       action: "publish",
       version,
@@ -374,10 +381,12 @@ test("必須列の移行は全件で確定し、重複・競合・型の不一�
     "conflict",
   )
   const read = () =>
-    searchRecords(
-      { database, actor, guards: [], auditSearch: recordDisclosure(database) },
-      { appId: "library", collectionId: "books" },
-    )
+    new SearchRecords(createContext(database)).execute({
+      actor,
+      guards: [],
+      auditSearch: recordDisclosure(database),
+      query: { appId: "library", collectionId: "books" },
+    })
   expect(await read()).toMatchObject({ version: 1, records: [{ revision: 1 }, { revision: 1 }] })
   const plan = {
     expectedSequence: 6,
@@ -410,15 +419,12 @@ test("必須列の移行は全件で確定し、重複・競合・型の不一�
     await publish(3, { expectedSequence: 8, retire: [{ collectionId: "books", field: "shelf" }] }),
   ).toMatchObject({ sequence: 9 })
   expect(await read()).toMatchObject({ version: 3, records: [{ revision: 3 }, { revision: 3 }] })
-  const history = await inspectApplication(
-    {
-      database,
-      actor,
-      guards: [],
-      auditInspection: () => recordDisclosure(database)({ view: "history" }),
-    },
-    { view: "history", appId: "library", collectionId: "books", recordId: "b", limit: 20 },
-  )
+  const history = await new InspectApplication(createContext(database)).execute({
+    actor,
+    guards: [],
+    auditInspection: () => recordDisclosure(database)({ view: "history" }),
+    query: { view: "history", appId: "library", collectionId: "books", recordId: "b", limit: 20 },
+  })
   expect(history).toMatchObject({
     history: [
       { sequence: 9 },
@@ -485,17 +491,26 @@ test("複数参照を元の順序で一行に展開し、別会社と欠損・�
     references: [{ field: "titles", display: "title", contains: "a" }],
     limit: 1,
   }
-  const c = { database, actor, guards: [], auditSearch: recordDisclosure(database) }
-  expect(await searchRecords(c, query)).toMatchObject({
+  const c = { actor, guards: [], auditSearch: recordDisclosure(database) }
+  expect(await new SearchRecords(createContext(database)).execute({ ...c, query })).toMatchObject({
     records: [{ recordId: "one", references: { titles: ["c", "b", "a"] } }],
     nextOffset: 1,
   })
-  expect(await searchRecords(c, { ...query, offset: 1 })).toMatchObject({
+  expect(
+    await new SearchRecords(createContext(database)).execute({
+      ...c,
+      query: { ...query, offset: 1 },
+    }),
+  ).toMatchObject({
     records: [{ recordId: "two", references: { titles: ["a", "c"] } }],
     nextOffset: null,
   })
   expect(
-    await searchRecords({ ...c, actor: { ...actor, organizationId: crypto.randomUUID() } }, query),
+    await new SearchRecords(createContext(database)).execute({
+      ...c,
+      actor: { ...actor, organizationId: crypto.randomUUID() },
+      query,
+    }),
   ).toBe("unavailable")
 }, 30000)
 
@@ -504,7 +519,6 @@ test("監査を用意できない照会や書き込みは成功させない", as
   await execute("draft", { action: "draft", definition, expectedVersion: 0 })
   await execute("publish", { action: "publish", version: 1, expectedPublishedVersion: 0 })
   const context = {
-    database,
     actor,
     guards: [],
     auditInspection: () => [],
@@ -513,15 +527,26 @@ test("監査を用意できない照会や書き込みは成功させない", as
     auditRead: () => [],
     canReferenceEmployees: async () => false,
   }
-  expect(await inspectApplication(context, { view: "definition", appId: "library" })).toBe(
-    "unavailable",
-  )
-  expect(await searchRecords(context, { appId: "library", collectionId: "books" })).toBe(
-    "unavailable",
-  )
-  const change = new ChangeApp({ actor, repository: new AppRepository(context), now: 100 })
+  expect(
+    await new InspectApplication(createContext(database)).execute({
+      ...context,
+      query: { view: "definition", appId: "library" },
+    }),
+  ).toBe("unavailable")
+  expect(
+    await new SearchRecords(createContext(database)).execute({
+      ...context,
+      query: { appId: "library", collectionId: "books" },
+    }),
+  ).toBe("unavailable")
+  const execution = createContext(database)
+  const change = new ChangeApp(execution, {
+    appRepository: new AppRepository(execution),
+    access: context,
+    now: 100,
+  })
   const command = {
-    action: "create",
+    action: "create" as const,
     version: 1,
     appId: "library",
     collectionId: "books",

@@ -1,11 +1,13 @@
-import type {
-  AppCommand,
-  AppActor,
-} from "@open-base/core/app/collection/domain/definitions/command.definition"
+import { appChange } from "@open-base/core/app/collection/lib/app-constraints"
+import {
+  type AppMigration,
+  type AppActor,
+  AppChangeValue,
+} from "@open-base/core/app/collection/domain/values/app-change.value"
 import type {
   AppDefinition,
   RecordValues,
-} from "@open-base/core/app/collection/domain/definitions/collection.definition"
+} from "@open-base/core/app/collection/lib/collection-fields"
 import { RecordEntity } from "@open-base/core/app/collection/domain/entities/record.entity"
 
 export type AppRow = Readonly<{
@@ -23,28 +25,93 @@ export type AppSnapshot = Readonly<{
   definition: AppDefinition | null
   row: AppRow | null
 }>
+type Props = Readonly<{
+  actor: AppActor
+  sequence: number
+  definition: AppDefinition
+  row: AppRow | null
+  now: number
+  action: "draft" | "publish" | "create" | "correct" | "close" | "void"
+  appId: string
+  commandId: string
+  reason: string
+  effectiveAt: number | undefined
+  version: number
+  expectedPublishedVersion: number | null
+  migration: AppMigration | null
+}>
+
 export class AppChangeEntity {
-  private constructor(
-    readonly command: AppCommand,
-    readonly actor: AppActor,
-    readonly sequence: number,
-    readonly definition: AppDefinition,
-    readonly row: AppRow | null,
-    readonly now: number,
-  ) {
+  readonly action
+  readonly appId
+  readonly commandId
+  readonly reason
+  readonly effectiveAt
+  readonly version
+  readonly expectedPublishedVersion
+  readonly migration
+
+  readonly actor
+  readonly sequence
+  readonly definition
+  readonly row
+  readonly now
+
+  private constructor(props: Props) {
+    this.actor = props.actor
+    this.sequence = props.sequence
+    this.definition = props.definition
+    this.row = props.row
+    this.now = props.now
+    this.action = props.action
+    this.appId = props.appId
+    this.commandId = props.commandId
+    this.reason = props.reason
+    this.effectiveAt = props.effectiveAt
+    this.version = props.version
+    this.expectedPublishedVersion = props.expectedPublishedVersion
+    this.migration = props.migration
     Object.freeze(this)
   }
-  static plan(command: AppCommand, actor: AppActor, current: AppSnapshot, now: number) {
-    const sequence = current.sequence + 1
-    if ((command.effectiveAt ?? now) > now || !Number.isSafeInteger(sequence)) return "invalid"
+  static prepare(input: unknown, actor: AppActor) {
+    const parsed = appChange.safeParse(input)
+    if (!parsed.success) return "invalid" as const
+    const command = parsed.data
+    const permitted =
+      command.action === "draft"
+        ? actor.canDesign
+        : command.action === "publish"
+          ? actor.canPublish
+          : actor.canWrite
+    return permitted ? new AppChangeValue(command) : ("forbidden" as const)
+  }
+
+  static plan(request: AppChangeValue, actor: AppActor, current: AppSnapshot, now: number) {
+    const command = request.operation
+    const change = {
+      actor,
+      sequence: current.sequence + 1,
+      now,
+      action: command.action,
+      appId: request.appId,
+      commandId: request.commandId,
+      reason: request.reason,
+      effectiveAt: request.effectiveAt,
+      version: command.action === "draft" ? command.expectedVersion + 1 : command.version,
+      expectedPublishedVersion:
+        command.action === "publish" ? command.expectedPublishedVersion : null,
+      migration: command.action === "publish" ? (command.migration ?? null) : null,
+    }
+    const sequence = change.sequence
+    if ((request.effectiveAt ?? now) > now || !Number.isSafeInteger(sequence)) return "invalid"
     if (command.action === "draft") {
       if (!actor.canDesign) return "forbidden"
-      if (command.definition.id !== command.appId) return "invalid"
+      if (command.definition.id !== request.appId) return "invalid"
       if (command.expectedVersion !== current.latest) return "conflict"
-      return new AppChangeEntity(command, actor, sequence, command.definition, null, now)
+      return new AppChangeEntity({ ...change, definition: command.definition, row: null })
     }
     const definition = current.definition
-    if (!definition || definition.id !== command.appId) return "conflict"
+    if (!definition || definition.id !== request.appId) return "conflict"
     if (command.action === "publish") {
       if (command.migration && (!actor.canManage || !actor.canWrite || !actor.canDesign))
         return "forbidden"
@@ -60,7 +127,7 @@ export class AppChangeEntity {
         command.expectedPublishedVersion !== current.published
       )
         return "conflict"
-      return new AppChangeEntity(command, actor, sequence, definition, null, now)
+      return new AppChangeEntity({ ...change, definition, row: null })
     }
     if (!actor.canWrite) return "forbidden"
     if (command.version !== current.published) return "conflict"
@@ -85,8 +152,8 @@ export class AppChangeEntity {
       return "invalid"
     if (command.action === "correct" && previous) {
       if (!Object.keys(command.values).length) return "invalid"
-      for (const [key, value] of Object.entries(command.values)) {
-        if (value === null && !Object.hasOwn(previous.values, key)) return "invalid"
+      for (const entry of Object.entries(command.values)) {
+        if (entry[1] === null && !Object.hasOwn(previous.values, entry[0])) return "invalid"
       }
     }
     const record =
@@ -110,6 +177,6 @@ export class AppChangeEntity {
       values: record.values,
       owner: record.owner,
     })
-    return new AppChangeEntity(command, actor, sequence, definition, row, now)
+    return new AppChangeEntity({ ...change, definition, row })
   }
 }

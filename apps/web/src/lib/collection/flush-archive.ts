@@ -1,5 +1,6 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import type { Bindings } from "@/bindings"
-import { checkpointSchema } from "@open-base/core/app/collection/domain/values/audit-checkpoint.value"
+import { auditCheckpoint } from "@open-base/core/app/collection/lib/audit-checkpoint"
 import {
   AuditArchiveAdapter,
   type ArchivePort,
@@ -16,7 +17,7 @@ export function archivePort(service: NonNullable<Bindings["APP_AUDIT_ARCHIVE"]>)
     )
     if (!body && response.status === 404) return null
     if (!response.ok) throw new Error("Audit archive unavailable")
-    return checkpointSchema.parse(await response.json())
+    return auditCheckpoint.checkpointSchema.parse(await response.json())
   }
   return {
     read: (sequence) => request(sequence),
@@ -38,7 +39,7 @@ async function openArchive(env: Bindings) {
     false,
     ["verify"],
   )
-  const adapter = new AuditArchiveAdapter(env.DB)
+  const adapter = new AuditArchiveAdapter(createContext(env.DB))
   return { adapter, key, archive: archivePort(service) }
 }
 export async function flushArchive(env: Bindings) {

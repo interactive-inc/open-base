@@ -1,0 +1,244 @@
+import { grantFields } from "@open-base/core/app/collection/lib/grant-fields"
+import { auditCheckpoint } from "@open-base/core/app/collection/lib/audit-checkpoint"
+import { AgentGrantRepository } from "@open-base/core/app/collection/infrastructure/repositories/agent-grant.repository"
+import { AuthorizeHumanOperation } from "@open-base/core/system/authorization/interface/queries/authorize-human-operation"
+import { restoreOpaqueWorkforceId } from "@open-base/core/company/kernel/lib/opaque-workforce-id"
+import { createAuditEvent } from "@open-base/core/system/audit/lib/events/audit-event"
+import { AuthorizeSystemRead } from "@open-base/core/system/authorization/interface/queries/authorize-system-read"
+import { AuditArchiveAdapter } from "@open-base/core/app/collection/infrastructure/adapters/audit-archive.adapter"
+import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { CompanyAuthoritySnapshotGuard } from "@open-base/core/company/organization/interface/queries/company-authority-snapshot-guard"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
+import type { AppActor } from "@open-base/core/app/collection/domain/values/app-change.value"
+import type { AppChangeEntity } from "@open-base/core/app/collection/domain/entities/app-change.entity"
+import type { Context, WriteEffect } from "@open-base/core/lib/database/execution-context"
+import type { SystemReadAuthentication } from "@open-base/core/system/identity/lib/authentication/system-read-authentication"
+import type { ResolveCompanyBusinessDateService } from "@open-base/core/company/workforce/domain/services/resolve-company-business-date.service"
+import { ForbiddenError, UnavailableError } from "@open-base/core/lib/errors"
+
+type Props = Readonly<{
+  permission: string
+  target: { action: string; appId?: string; collectionId?: string; recordId?: string }
+  authentication: SystemReadAuthentication
+  archived: boolean
+  channel: string
+  requestId: string
+  companyBusinessDate: ResolveCompanyBusinessDateService
+  flushArchive: () => Promise<void>
+  extensionAccess: (
+    keys: ReadonlySet<string>,
+    machine: boolean,
+    permission: string,
+    target: Props["target"],
+  ) => { source: string; guard: WriteEffect | null } | void
+}>
+
+export class AuthorizeCollectionAccess {
+  constructor(private readonly c: Context) {
+    Object.freeze(this)
+  }
+  async execute(props: Props) {
+    const authentication = props.authentication
+    const permission = props.permission
+    const target = props.target
+    const archived = props.archived
+    const directory = new OpenCompanyEmployeeDirectory(this.c)
+    const archive = new AuditArchiveAdapter(this.c)
+    const now = this.c.var.now()
+    const authorization = new AuthorizeSystemRead(this.c)
+    const proof = await authorization.execute({
+      authentication,
+      at: now,
+    })
+    if (proof instanceof Error) throw new UnavailableError("", "collection_unavailable")
+    if (!proof?.permissionKeys.has(permission)) throw new ForbiddenError("", "collection_forbidden")
+    const keys = proof.permissionKeys
+    const accountId = authentication.accountId
+    const machineCredentialId = authentication.machineCredentialId
+    const machine = machineCredentialId !== null
+
+    const extension = props.extensionAccess(keys, machine, permission, target)
+    const channel = props.channel
+    const grantsRepository = new AgentGrantRepository(this.c)
+    const grant =
+      machineCredentialId && proof.principalId
+        ? await grantsRepository.resolve({
+            ...target,
+            organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+            credentialId: machineCredentialId,
+            principalId: proof.principalId,
+            channel,
+            now: now.getTime(),
+          })
+        : null
+    if (machine && !grant) throw new ForbiddenError("", "collection_forbidden")
+    const humanId = grant?.sponsorId ?? accountId
+    const snapshot = new CompanyAuthoritySnapshotGuard(this.c)
+    const companyGuard = await snapshot.execute({
+      accountIds: [humanId],
+      employeeCodes: [],
+    })
+    if (companyGuard instanceof Error) throw new UnavailableError("", "collection_unavailable")
+    const members = await directory.findForAccountIds([humanId])
+    if (members instanceof Error) throw new UnavailableError("", "collection_unavailable")
+    const employee = members.length === 1 ? members[0]?.employee : null
+    if (employee?.employment?.status !== "ACTIVE" || (grant && employee.id !== grant.employeeId))
+      throw new ForbiddenError("", "collection_forbidden")
+    const extra: WriteEffect[] = []
+    if (grant) {
+      const required = grantFields.requiredPermissions(target.action)
+      if (!required.every((key) => keys.has(key)))
+        throw new ForbiddenError("", "collection_forbidden")
+      const sponsorAuthorization = new AuthorizeHumanOperation(this.c)
+      const sponsor = await sponsorAuthorization.execute({
+        accountId: humanId,
+        tokenVersion: grant.tokenVersion,
+        sessionFamilyId: null,
+        permissions: grant.mode === "delegated" ? required : ["collection:manage"],
+        now,
+        requireExplicitPermissions: true,
+      })
+      if (sponsor instanceof Error) throw new UnavailableError("", "collection_unavailable")
+      if (sponsor === "forbidden") throw new ForbiddenError("", "collection_forbidden")
+      extra.push(grant.guard, ...sponsor.assertions)
+    }
+    const actor: AppActor = Object.freeze({
+      accountId,
+      channel,
+      ...(grant
+        ? {
+            grant: {
+              id: grant.id,
+              mode: grant.mode,
+              sponsorId: grant.sponsorId,
+              expiresAt: grant.expiresAt,
+              version: grant.version,
+            },
+          }
+        : {}),
+      employeeId: grant?.mode === "autonomous" ? null : employee.id,
+      organizationId: COMPANY_DEFAULT_ORGANIZATION_ID,
+      principalId: proof.principalId,
+      credentialId: machineCredentialId,
+      canDesign: keys.has("collection:design"),
+      canPublish: !machine && keys.has("collection:publish"),
+      canWrite: keys.has("collection:write"),
+      canManage: grant?.mode !== "delegated" && keys.has("collection:manage"),
+    })
+    const businessDate = props.companyBusinessDate.resolve({
+      now: now.toISOString(),
+      timeZone: this.c.env.COMPANY_TIME_ZONE,
+    })
+    if (businessDate instanceof Error) throw new UnavailableError("", "collection_unavailable")
+    const assertions = proof.assertions(this.c.var.now())
+    if (assertions instanceof Error) throw new ForbiddenError("", "collection_forbidden")
+    const guards = [
+      ...assertions,
+      companyGuard,
+      ...extra,
+      ...(extension?.guard ? [extension.guard] : []),
+      ...(archived ? [archive.guard(900000)] : []),
+    ]
+    let intentId: string | undefined
+    return {
+      extensionSource: extension?.source,
+      actor,
+      employeeDate: !machine && keys.has("employee:read") ? businessDate : null,
+      now: now.getTime(),
+      guards,
+      requireIntent: async (details: Record<string, unknown>) => {
+        if (!archived || machine || !target.appId)
+          throw new UnavailableError("", "collection_unavailable")
+        const event = createAuditEvent(this.c.var.uuid(), {
+          actorAccountId: accountId,
+          action: "apps.intent",
+          targetType: "app",
+          targetId: target.appId,
+          outcome: "succeeded",
+          reasonCode: null,
+          authorizationJson: JSON.stringify({ permission, actor }),
+          beforeJson: null,
+          afterJson: null,
+          metadataJson: JSON.stringify({
+            request_id: props.requestId,
+            operation: target.action,
+            ...details,
+            command_digest: auditCheckpoint.hex(
+              await crypto.subtle.digest(
+                "SHA-256",
+                new TextEncoder().encode(JSON.stringify(target)),
+              ),
+            ),
+          }),
+          occurredAt: now,
+        })
+        if (event instanceof Error) throw new UnavailableError("", "collection_unavailable")
+        try {
+          const receiptGuard = await archive.confirmIntent(event, guards, props.flushArchive)
+          guards.push(receiptGuard)
+          intentId = event.eventId
+        } catch {
+          throw new UnavailableError("", "collection_unavailable")
+        }
+      },
+      permissions: keys,
+      tokenVersion: authentication.tokenVersion,
+      async canReferenceEmployees(ids: readonly string[]) {
+        const others = ids.filter((id) => id !== actor.employeeId)
+        if (!others.length) return true
+        if (machine || !keys.has("employee:read") || !actor.canManage) return false
+        const entries = await directory.findForEmployeeIds(
+          others.map((id) => restoreOpaqueWorkforceId("employee", id)),
+        )
+        if (entries instanceof Error) throw new UnavailableError("", "collection_unavailable")
+        return (
+          entries.length === others.length &&
+          entries.every((entry) => entry.employment?.status === "ACTIVE")
+        )
+      },
+      auditRead: (targetId: string, view: string, metadata: Record<string, unknown>) => {
+        const event = createAuditEvent(this.c.var.uuid(), {
+          actorAccountId: accountId,
+          action: "apps." + view,
+          targetType: "app",
+          targetId,
+          outcome: "succeeded",
+          reasonCode: null,
+          authorizationJson: JSON.stringify({ permission, actor }),
+          beforeJson: null,
+          afterJson: null,
+          metadataJson: JSON.stringify({
+            ...metadata,
+            intent_id: intentId,
+            request_id: props.requestId,
+          }),
+          occurredAt: now,
+        })
+        if (event instanceof Error) throw new UnavailableError("", "collection_unavailable")
+        return archive.prepare(event)
+      },
+      audit: (change: AppChangeEntity) => {
+        const event = createAuditEvent(this.c.var.uuid(), {
+          actorAccountId: accountId,
+          action: "apps." + change.action,
+          targetType: "app",
+          targetId: change.definition.id,
+          outcome: "succeeded",
+          reasonCode: null,
+          authorizationJson: JSON.stringify({ permission, actor }),
+          beforeJson: null,
+          afterJson: null,
+          metadataJson: JSON.stringify({
+            sequence: change.sequence,
+            intent_id: intentId,
+            command_id: change.commandId,
+            request_id: props.requestId,
+          }),
+          occurredAt: now,
+        })
+        if (event instanceof Error) throw new UnavailableError("", "collection_unavailable")
+        return archive.prepare(event)
+      },
+    }
+  }
+}

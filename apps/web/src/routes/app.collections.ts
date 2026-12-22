@@ -1,31 +1,29 @@
 import { auditAppFailure } from "@/lib/collection/http/audit-app-failure"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
-import type { HonoEnv } from "@/bindings"
 import { authenticateSystemAccessToken } from "@/lib/system/middlewares/authenticate-system-access-token"
-import { prepareCollectionAccess } from "@/lib/collection/http/prepare-collection-access"
-import { appCommand } from "@open-base/core/app/collection/domain/definitions/command.definition"
+import { collectionAuthorization } from "@/lib/collection/http/collection-authorization"
+import { appInputSchema } from "@open-base/core/app/collection/interface/app-input"
 import { AppRepository } from "@open-base/core/app/collection/infrastructure/repositories/app.repository"
 import { ChangeApp } from "@open-base/core/app/collection/application/change-app"
 
-const factory = createFactory<HonoEnv>()
 // @authorization permission - 設計、公開、記録の資格と会社の在籍を検証し、本人の操作範囲を適用する
 export const POST = factory.createHandlers(
   authenticateSystemAccessToken,
   auditAppFailure,
-  zValidator("json", appCommand),
+  zValidator("json", appInputSchema),
   async (c) => {
     const command = c.req.valid("json")
-    const access = await prepareCollectionAccess(
-      c,
-      command.action === "draft"
-        ? "collection:design"
-        : command.action === "publish"
-          ? "collection:publish"
-          : "collection:write",
-      command,
-    )
+    const access = await collectionAuthorization(c, {
+      permission:
+        command.action === "draft"
+          ? "collection:design"
+          : command.action === "publish"
+            ? "collection:publish"
+            : "collection:write",
+      target: command,
+    })
     if (command.action === "publish" && command.migration?.confirmAccessChange)
       await access.requireIntent({
         version: command.version,
@@ -33,10 +31,13 @@ export const POST = factory.createHandlers(
         commandId: command.commandId,
         reason: command.reason,
       })
-    const result = await new ChangeApp({
-      ...access,
-      repository: new AppRepository(access),
-    }).execute(command)
+    const appRepository = new AppRepository(c)
+    const changeApp = new ChangeApp(c, {
+      access,
+      now: access.now,
+      appRepository,
+    })
+    const result = await changeApp.execute(command)
     if (typeof result === "string")
       throw new HTTPException(result === "forbidden" ? 403 : result === "invalid" ? 422 : 409, {
         message: result,

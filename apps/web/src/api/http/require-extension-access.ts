@@ -4,7 +4,7 @@ import { resolveDisabledFeatureKeys } from "@/api/http/features/resolve-disabled
 import { HTTPException } from "hono/http-exception"
 import type { HonoEnv } from "@/bindings"
 
-export function prepareExtensionAccess(
+export function requireExtensionAccess(
   env: HonoEnv["Bindings"],
   keys: ReadonlySet<string>,
   machine: boolean,

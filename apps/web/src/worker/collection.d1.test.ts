@@ -1,7 +1,8 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { URL } from "node:url"
 import { readFile as readLocalFile } from "node:fs/promises"
 import { AgentGrantRepository } from "@open-base/core/app/collection/infrastructure/repositories/agent-grant.repository"
-import { appCommand } from "@open-base/core/app/collection/domain/definitions/command.definition"
+import { appInputSchema } from "@open-base/core/app/collection/interface/app-input"
 import { createCompanyAssignmentResourceTestContext } from "@/lib/company/test/company-assignment-resource.test-support"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
 import { remindReviews } from "@/lib/collection/notify-exception"
@@ -138,7 +139,7 @@ async function setup(withTeams = false) {
     invoke(who, "collection_change", {
       command: { appId: "library", commandId, reason: "test", ...command },
     })
-  const draft = appCommand.parse(
+  const draft = appInputSchema.parse(
     JSON.parse(
       await readLocalFile(new URL("../../../../examples/library.json", import.meta.url), "utf8"),
     ),
@@ -569,7 +570,7 @@ test("機械資格の対象・代理元・取消を要求ごとに再検証し�
       command: { action: "revoke", grantId: delegated.grantId, appId: "library", reason: "denied" },
     }),
   )
-  const grants = new AgentGrantRepository(DB)
+  const grants = new AgentGrantRepository(createContext(DB))
   const scope = {
     organizationId: resources[0]!.organizationId,
     credentialId: delegated.credentialId,
@@ -657,7 +658,7 @@ test("機械資格の対象・代理元・取消を要求ごとに再検証し�
 
 test("監査記録の保管は受領証の消失後も再送でき、改変と欠落を検出する", async () => {
   const { DB, env } = await setup()
-  const adapter = new AuditArchiveAdapter(DB)
+  const adapter = new AuditArchiveAdapter(createContext(DB))
   const { pair, data, service } = await testArchive()
   const port = archivePort(service)
   await expectRejected(adapter.guard(0).all())

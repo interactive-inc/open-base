@@ -1,17 +1,11 @@
 import { z } from "zod"
-import {
-  checkpointSchema,
-  genesis,
-  signedBytes,
-  hex,
-  envelopeDigest,
-} from "@open-base/core/app/collection/domain/values/audit-checkpoint.value"
+import { auditCheckpoint } from "@open-base/core/app/collection/lib/audit-checkpoint"
 
 const input = z.strictObject({
   previous: z.string().regex(/^[a-f0-9]{64}$/),
   envelope: z.string().min(1),
 })
-const entry = input.extend({ receipt: checkpointSchema })
+const entry = input.extend({ receipt: auditCheckpoint.checkpointSchema })
 type Store = {
   get: (id: string) => Promise<string | null>
   create: (id: string, data: string) => Promise<boolean>
@@ -28,7 +22,7 @@ export async function receiveAudit(request: Request, store: Store, key: CryptoKe
     const { previous, envelope, receipt } = entry.parse(JSON.parse(item))
     if (
       receipt.sequence !== id ||
-      (await envelopeDigest(id, previous, envelope)) !== receipt.digest
+      (await auditCheckpoint.envelopeDigest(id, previous, envelope)) !== receipt.digest
     )
       throw new Error("Invalid archive entry")
     return receipt
@@ -41,14 +35,14 @@ export async function receiveAudit(request: Request, store: Store, key: CryptoKe
   const parsed = input.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return new Response(null, { status: 400 })
   const { previous, envelope } = parsed.data
-  if (previous !== (sequence === 1 ? genesis : (await read(sequence - 1))?.digest))
+  if (previous !== (sequence === 1 ? auditCheckpoint.genesis : (await read(sequence - 1))?.digest))
     return new Response(null, { status: 409 })
-  const digest = await envelopeDigest(sequence, previous, envelope)
-  const signature = hex(
+  const digest = await auditCheckpoint.envelopeDigest(sequence, previous, envelope)
+  const signature = auditCheckpoint.hex(
     await crypto.subtle.sign(
       { name: "ECDSA", hash: "SHA-256" },
       key,
-      signedBytes(sequence, digest),
+      auditCheckpoint.signedBytes(sequence, digest),
     ),
   )
   const receipt = { sequence, digest, signature }

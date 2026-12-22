@@ -1,13 +1,49 @@
-import type { AppActor } from "@open-base/core/app/collection/domain/definitions/command.definition"
-import type { HistoryExceptionCommand } from "@open-base/core/app/collection/domain/definitions/history-exception.definition"
+import type { AppActor } from "@open-base/core/app/collection/domain/values/app-change.value"
+import type { HistoryExceptionCommand } from "@open-base/core/app/collection/lib/history-fields"
+
+type Props = Readonly<{
+  actor: AppActor
+  now: number
+  action: "read" | "issue" | "review" | "revoke"
+  exceptionId: string
+  appId: string
+  reason: string
+  recipient: string | null
+  expiresAt: number | null
+  incident: string | null
+  recordId: string | null
+  collectionId: string | null
+  recordSequence: number | null
+}>
 
 export class HistoryExceptionEntity {
-  private constructor(
-    readonly command: HistoryExceptionCommand,
-    readonly actor: AppActor,
-    readonly now: number,
-  ) {
-    Object.freeze(command)
+  readonly action
+  readonly exceptionId
+  readonly appId
+  readonly reason
+  readonly recipient
+  readonly expiresAt
+  readonly incident
+  readonly recordId
+  readonly collectionId
+  readonly recordSequence
+
+  readonly actor
+  readonly now
+
+  private constructor(props: Props) {
+    this.actor = props.actor
+    this.now = props.now
+    this.action = props.action
+    this.exceptionId = props.exceptionId
+    this.appId = props.appId
+    this.reason = props.reason
+    this.recipient = props.recipient
+    this.expiresAt = props.expiresAt
+    this.incident = props.incident
+    this.recordId = props.recordId
+    this.collectionId = props.collectionId
+    this.recordSequence = props.recordSequence
     Object.freeze(this)
   }
   static authorize(command: HistoryExceptionCommand, actor: AppActor, now: number) {
@@ -20,9 +56,40 @@ export class HistoryExceptionEntity {
         command.expiresAt > now + 900000)
     )
       return null
-    return new HistoryExceptionEntity(command, actor, now)
+    return new HistoryExceptionEntity({
+      actor,
+      now,
+      action: command.action,
+      exceptionId: command.exceptionId,
+      appId: command.appId,
+      reason: command.reason,
+      recipient: command.action === "issue" ? command.recipient : null,
+      expiresAt: command.action === "issue" ? command.expiresAt : null,
+      incident: command.action === "issue" ? command.incident : null,
+      recordId: command.action === "issue" ? command.recordId : null,
+      collectionId: command.action === "issue" ? (command.collectionId ?? null) : null,
+      recordSequence: command.action === "issue" ? command.recordSequence : null,
+    })
   }
   get metadata() {
-    return { ...this.command, rule: "history.manager.v1", scope: "one_read" }
+    const details = {
+      appId: this.appId,
+      exceptionId: this.exceptionId,
+      reason: this.reason,
+      action: this.action,
+      rule: "history.manager.v1",
+      scope: "one_read",
+    }
+    return this.action === "issue"
+      ? {
+          ...details,
+          recipient: this.recipient,
+          incident: this.incident,
+          collectionId: this.collectionId,
+          recordId: this.recordId,
+          recordSequence: this.recordSequence,
+          expiresAt: this.expiresAt,
+        }
+      : details
   }
 }
