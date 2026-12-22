@@ -1,16 +1,17 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { and, eq, sql } from "drizzle-orm"
 import { QueryBuilder } from "drizzle-orm/sqlite-core"
 import {
   recruitmentApplicationRevisions as applications,
   recruitmentErasures as erasures,
 } from "@open-base/core/database/schema/talent/recruitment/recruitments"
-import { APPLICATION_STATUSES } from "@open-base/core/talent/recruitment/domain/application-command"
+import { ApplicationChangeValue } from "@open-base/core/talent/recruitment/domain/values/application-change.value"
 import type {
   CandidateErasureEntity,
   ErasureTarget,
 } from "@open-base/core/talent/recruitment/domain/entities/candidate-erasure.entity"
 import { batchGuard } from "@open-base/core/lib/d1/batch-guard"
-import type { CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
 import { z } from "zod"
 
@@ -23,7 +24,7 @@ type ErasureRow = Readonly<{
 const targetSchema = z.strictObject({
   id: z.uuid(),
   revision: z.number().int().positive(),
-  status: z.enum(APPLICATION_STATUSES),
+  status: z.enum(ApplicationChangeValue.APPLICATION_STATUSES),
   erase_due_on: z.iso.date().nullable(),
 })
 const CLOSED = sql`('rejected', 'declined', 'withdrawn', 'cancelled')`
@@ -55,7 +56,7 @@ function latestApplications(candidate?: string) {
  * 応募の表は消去の記録がある候補者の版だけを削除させ、消去した候補者に版を足させない。
  */
 export class CandidateErasureRepository {
-  constructor(private readonly c: CatalogStorageContext) {}
+  constructor(private readonly c: Context) {}
 
   /**
    * 全ての応募が選考を終えた候補者と、消去の期限を返す。`due_by` を指定するとその日までに期限が来る
@@ -63,7 +64,7 @@ export class CandidateErasureRepository {
    */
   async listDue(query: Readonly<{ due_by?: string; offset: number; limit: number }>) {
     const statement = toD1Statement(
-      this.c.db,
+      this.c.env.DB,
       sql`WITH latest AS (${latestApplications()})
         SELECT candidate_id,
           json_group_array(json_object('id', id, 'revision', revision)) AS applications_json,
@@ -74,11 +75,13 @@ export class CandidateErasureRepository {
         }
         ORDER BY erase_due_on, candidate_id LIMIT ${query.limit} OFFSET ${query.offset}`,
     )
-    const [result] = await this.c.db.batch<{
-      candidate_id: string
-      applications_json: string
-      erase_due_on: string
-    }>([statement, ...this.c.guards])
+    const result = (
+      await this.c.env.DB.batch<{
+        candidate_id: string
+        applications_json: string
+        erase_due_on: string
+      }>([statement, ...this.c.var.revisions.access.guards])
+    )[0]
     if (!result) throw new Error("recruitment_erasure_read_unavailable")
     const rows = result.results.map((row) => ({
       candidate_id: row.candidate_id,
@@ -87,7 +90,7 @@ export class CandidateErasureRepository {
         .parse(JSON.parse(row.applications_json)),
       erase_due_on: row.erase_due_on,
     }))
-    await this.c.disclose(
+    await this.c.var.revisions.access.disclose(
       "recruitment_application",
       rows.flatMap((row) => row.applications),
     )
@@ -106,26 +109,32 @@ export class CandidateErasureRepository {
       erased_at: erasures.erasedAt,
       application_ids_json: erasures.applicationIdsJson,
     }
-    const [replay, erased, targets] = await this.c.db.batch([
+    const batch2 = await this.c.env.DB.batch([
       toD1Statement(
-        this.c.db,
+        this.c.env.DB,
         new QueryBuilder()
           .select(columns)
           .from(erasures)
           .where(
-            and(eq(erasures.actorAccountId, this.c.accountId), eq(erasures.idempotencyKey, key)),
+            and(
+              eq(erasures.actorAccountId, this.c.var.revisions.access.accountId),
+              eq(erasures.idempotencyKey, key),
+            ),
           ),
       ),
       toD1Statement(
-        this.c.db,
+        this.c.env.DB,
         new QueryBuilder()
           .select(columns)
           .from(erasures)
           .where(eq(erasures.candidateId, candidateId)),
       ),
-      toD1Statement(this.c.db, latestApplications(candidateId)),
-      ...this.c.guards,
+      toD1Statement(this.c.env.DB, latestApplications(candidateId)),
+      ...this.c.var.revisions.access.guards,
     ])
+    const replay = batch2[0]
+    const erased = batch2[1]
+    const targets = batch2[2]
     const first = (value: typeof replay) => (value?.results[0] as ErasureRow | undefined) ?? null
     const replayed = first(replay)
     const existing = first(erased)
@@ -133,20 +142,19 @@ export class CandidateErasureRepository {
       replay: replayed ? erasureOf(replayed) : null,
       erased: existing ? erasureOf(existing) : null,
       targets: (targets?.results ?? []).map((row) => {
-        const { candidate_id: _candidate, ...target } = row as Record<string, unknown>
+        const target = omitKeys(row as Record<string, unknown>, ["candidate_id"])
         return targetSchema.parse(target) as ErasureTarget
       }),
     }
   }
 
   async save(erasure: CandidateErasureEntity, key: string) {
-    const { db, guards, accountId, requestId, now } = this.c
-    const candidateId = erasure.command.candidate_id
+    const candidateId = erasure.candidateId
     const expected = JSON.stringify(
       erasure.applications.map((target) => ({ id: target.id, revision: target.revision })),
     )
     const unchanged = batchGuard(
-      db,
+      this.c.env.DB,
       sql`(SELECT count(DISTINCT ${applications.recordId}) FROM ${applications}
           WHERE json_extract(${applications.snapshotJson}, '$.candidate_id') = ${candidateId}
         ) = ${erasure.applications.length} AND (
@@ -159,9 +167,9 @@ export class CandidateErasureRepository {
         ) = ${erasure.applications.length}`,
     )
     const ids = JSON.stringify(erasure.applicationIds)
-    const erasedAt = now.toISOString()
+    const erasedAt = this.c.var.revisions.access.now.toISOString()
     const insert = toD1Statement(
-      db,
+      this.c.env.DB,
       sql`INSERT INTO ${erasures} (${sql.join(
         [
           erasures.candidateId,
@@ -173,30 +181,32 @@ export class CandidateErasureRepository {
           erasures.applicationIdsJson,
         ].map((column) => sql.identifier(column.name)),
         sql`, `,
-      )}) VALUES (${candidateId}, ${accountId}, ${requestId}, ${key}, ${erasedAt}, ${erasure.command.basis}, ${ids})`,
+      )}) VALUES (${candidateId}, ${this.c.var.revisions.access.accountId}, ${this.c.var.revisions.access.requestId}, ${key}, ${erasedAt}, ${erasure.basis}, ${ids})`,
     )
     const remove = toD1Statement(
-      db,
+      this.c.env.DB,
       sql`DELETE FROM ${applications} WHERE json_extract(${applications.snapshotJson}, '$.candidate_id') = ${candidateId}`,
     )
     try {
-      await db.batch([
-        ...guards,
+      await this.c.env.DB.batch([
+        ...this.c.var.revisions.access.guards,
         unchanged,
         insert,
         remove,
-        ...this.c.audit("recruitment_erasure", candidateId, 1),
+        ...this.c.var.revisions.access.audit("recruitment_erasure", candidateId, 1),
       ])
       return {
         candidate_id: candidateId,
-        basis: erasure.command.basis,
+        basis: erasure.basis,
         erased_at: erasedAt,
         application_ids: erasure.applicationIds,
       }
     } catch (error) {
-      const { replay, erased } = await this.load(candidateId, key)
+      const loaded = await this.load(candidateId, key)
+      const replay = loaded.replay
+      const erased = loaded.erased
       if (replay)
-        return replay.candidate_id === candidateId && replay.basis === erasure.command.basis
+        return replay.candidate_id === candidateId && replay.basis === erasure.basis
           ? replay
           : ("idempotency_key_reused" as const)
       if (erased) return "recruitment_candidate_erased" as const

@@ -1,6 +1,7 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { rejects } from "node:assert/strict"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { expect, test } from "vitest"
 import { reviewFixture } from "@/lib/review/test/review-fixture.test-support"
 import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
@@ -95,7 +96,7 @@ test("目標提出、二人の承認、自己評価、上長の評価と承認�
     f.change(0, { operation: "cancel", expected_revision: 8, reason: "確定後の取消" }),
     "sheet_closed",
   )
-  const history = await new ReviewSheetRepository(f.context(0)).history(f.sheet.id)
+  const history = await new ReviewSheetRepository(createContext(f.database)).history(f.sheet.id)
   expect(history).toHaveLength(8)
   expect(history.at(-1)).toMatchObject({
     reason: "確認した内容",
@@ -232,7 +233,7 @@ test("在籍・判断資格・操作権限を再検査し、権限だけで自�
     .prepare("DELETE FROM system_iam_role_permissions WHERE permission_key = 'review:write'")
     .run()
   await expectRejected(
-    new ReviewAccessAdapter(f.context(0)).prepare("review:write"),
+    new ReviewAccessAdapter(createContext(f.database)).prepare(f.context(0), "review:write"),
     "permission_required",
   )
 })
@@ -255,7 +256,9 @@ test("別コマンドの同時訂正は一方だけを保存し、履歴の版�
   ])
   expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1)
   expect(results.filter((result) => result.status === "rejected")).toHaveLength(1)
-  expect(await new ReviewSheetRepository(f.context(0)).history(f.sheet.id)).toHaveLength(2)
+  expect(
+    await new ReviewSheetRepository(createContext(f.database)).history(f.sheet.id),
+  ).toHaveLength(2)
 })
 
 test("管理権限があっても本人の判断は拒否し、取消はSystem案件と一緒に確定する", async () => {

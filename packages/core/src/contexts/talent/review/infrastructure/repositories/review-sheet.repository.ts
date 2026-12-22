@@ -1,60 +1,64 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { and, asc, desc, eq, sql } from "drizzle-orm"
-import { drizzle } from "drizzle-orm/d1"
 import {
   reviewSheetRevisions,
   reviewSheets,
 } from "@open-base/core/database/schema/talent/review/review"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import type {
-  ReviewContext,
-  ReviewCommand,
-} from "@open-base/core/talent/review/configuration/review-context"
+import type { ReviewCommand } from "@open-base/core/talent/review/interface/ports/review-context"
 import { ReviewSheetEntity } from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
 import { ReviewError } from "@open-base/core/talent/review/domain/errors"
 import { abortWhenPreviousStatementChangedNoRows } from "@open-base/core/lib/database/abort-when-previous-statement-changed-no-rows"
 
 export class ReviewSheetRepository {
-  constructor(private readonly c: ReviewContext) {}
+  constructor(private readonly c: Context) {}
   async find(id: string) {
-    const [row] = await drizzle(this.c.env.DB)
-      .select({ snapshotJson: reviewSheets.snapshotJson })
-      .from(reviewSheets)
-      .where(eq(reviewSheets.id, id))
-      .limit(1)
+    const row = (
+      await this.c.var.database
+        .select({ snapshotJson: reviewSheets.snapshotJson })
+        .from(reviewSheets)
+        .where(eq(reviewSheets.id, id))
+        .limit(1)
+    )[0]
     return row === undefined ? null : ReviewSheetEntity.restore(JSON.parse(row.snapshotJson))
   }
-  async list(cycleId: string | undefined, all: boolean, limit = 50, offset = 0) {
-    const rows = await drizzle(this.c.env.DB)
+  async list(accountId: string, cycleId: string | undefined, all: boolean, limit = 50, offset = 0) {
+    const rows = await this.c.var.database
       .select({ snapshotJson: reviewSheets.snapshotJson })
       .from(reviewSheets)
       .where(
         and(
           cycleId === undefined ? undefined : eq(reviewSheets.cycleId, cycleId),
-          all ? undefined : eq(reviewSheets.ownerAccountId, this.c.actor.accountId),
+          all ? undefined : eq(reviewSheets.ownerAccountId, accountId),
         ),
       )
       .orderBy(desc(reviewSheets.updatedAt), asc(reviewSheets.id))
       .limit(limit)
       .offset(offset)
-    return rows.map((row) => ReviewSheetEntity.restore(JSON.parse(row.snapshotJson)).data)
+    return rows.map((row) =>
+      toReviewSheetRecord(ReviewSheetEntity.restore(JSON.parse(row.snapshotJson))),
+    )
   }
-  async replay(command: ReviewCommand) {
-    const [row] = await drizzle(this.c.env.DB)
-      .select({
-        commandDigest: reviewSheetRevisions.commandDigest,
-        snapshotJson: reviewSheetRevisions.snapshotJson,
-      })
-      .from(reviewSheetRevisions)
-      .where(
-        and(
-          eq(reviewSheetRevisions.actorAccountId, this.c.actor.accountId),
-          eq(reviewSheetRevisions.idempotencyKey, command.idempotencyKey),
-        ),
-      )
-      .limit(1)
+  async replay(accountId: string, command: ReviewCommand) {
+    const row = (
+      await this.c.var.database
+        .select({
+          commandDigest: reviewSheetRevisions.commandDigest,
+          snapshotJson: reviewSheetRevisions.snapshotJson,
+        })
+        .from(reviewSheetRevisions)
+        .where(
+          and(
+            eq(reviewSheetRevisions.actorAccountId, accountId),
+            eq(reviewSheetRevisions.idempotencyKey, command.idempotencyKey),
+          ),
+        )
+        .limit(1)
+    )[0]
     if (row === undefined) return null
     if (row.commandDigest !== command.digest) throw new ReviewError(409, "idempotency_key_reused")
-    return ReviewSheetEntity.restore(JSON.parse(row.snapshotJson)).data
+    return toReviewSheetRecord(ReviewSheetEntity.restore(JSON.parse(row.snapshotJson)))
   }
   async verify(guards: ReadonlyArray<D1PreparedStatement>) {
     try {
@@ -70,6 +74,7 @@ export class ReviewSheetRepository {
     )
   }
   statements(
+    accountId: string,
     sheet: ReviewSheetEntity,
     expectedRevision: number,
     command: ReviewCommand,
@@ -78,7 +83,9 @@ export class ReviewSheetRepository {
       | { kind: "decision"; caseId: string; phase: "goals" | "evaluation" },
   ) {
     const db = this.c.env.DB,
-      data = sheet.data
+      data = toReviewSheetRecord(sheet)
+    const audit = this.c.var.auditContext
+    if (!audit) throw new ReviewError(503, "review_audit_unavailable")
     const snapshot = JSON.stringify(data)
     let expression = sql`${snapshot}`
     if (reflection?.kind === "submission") {
@@ -105,36 +112,40 @@ export class ReviewSheetRepository {
         db,
         sql`INSERT INTO ${reviewSheetRevisions}
       (sheet_id, revision, actor_account_id, operation, reason, detail_json, snapshot_json, command_digest, idempotency_key, request_id, created_at)
-      SELECT id, revision, ${this.c.actor.accountId}, ${command.operation}, ${command.reason}, ${JSON.stringify(command.detail)}, snapshot_json, ${command.digest}, ${command.idempotencyKey}, ${this.c.var.auditContext.requestId}, updated_at FROM ${reviewSheets} WHERE id = ${data.id} AND revision = ${data.revision}`,
+      SELECT id, revision, ${accountId}, ${command.operation}, ${command.reason}, ${JSON.stringify(command.detail)}, snapshot_json, ${command.digest}, ${command.idempotencyKey}, ${audit.requestId}, updated_at FROM ${reviewSheets} WHERE id = ${data.id} AND revision = ${data.revision}`,
       ),
     ]
   }
   async save(
+    accountId: string,
     sheet: ReviewSheetEntity,
     expectedRevision: number,
     command: ReviewCommand,
     guards: ReadonlyArray<D1PreparedStatement>,
   ) {
-    const replay = await this.replay(command)
+    const replay = await this.replay(accountId, command)
     if (replay !== null) {
       await this.verify(guards)
       return replay
     }
     try {
-      await this.c.env.DB.batch([...guards, ...this.statements(sheet, expectedRevision, command)])
+      await this.c.env.DB.batch([
+        ...guards,
+        ...this.statements(accountId, sheet, expectedRevision, command),
+      ])
     } catch {
-      const replay = await this.replay(command)
+      const replay = await this.replay(accountId, command)
       if (replay !== null) {
         await this.verify(guards)
         return replay
       }
       throw new ReviewError(409, "review_write_conflict")
     }
-    return sheet.data
+    return toReviewSheetRecord(sheet)
   }
   async history(id: string, limit = 50, offset = 0) {
     const t = reviewSheetRevisions
-    const rows = await drizzle(this.c.env.DB)
+    const rows = await this.c.var.database
       .select({
         revision: t.revision,
         actor_account_id: t.actorAccountId,
@@ -150,10 +161,27 @@ export class ReviewSheetRepository {
       .orderBy(asc(t.revision))
       .limit(limit)
       .offset(offset)
-    return rows.map(({ detail_json, snapshot_json, ...row }) => ({
-      ...row,
-      detail: JSON.parse(detail_json),
-      snapshot: JSON.parse(snapshot_json),
+    return rows.map((source) => ({
+      ...omitKeys(source, ["detail_json", "snapshot_json"]),
+      detail: JSON.parse(source.detail_json),
+      snapshot: JSON.parse(source.snapshot_json),
     }))
+  }
+}
+
+function toReviewSheetRecord(value: ReviewSheetEntity) {
+  return {
+    id: value.id,
+    cycle_id: value.cycleId,
+    owner_account_id: value.ownerAccountId,
+    employee_id: value.employeeId,
+    revision: value.revision,
+    status: value.status,
+    goals: value.goals,
+    evaluation_policy: value.evaluationPolicy,
+    self_assessments: value.selfAssessments,
+    approval: value.approval,
+    created_at: value.createdAt,
+    updated_at: value.updatedAt,
   }
 }

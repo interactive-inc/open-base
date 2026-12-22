@@ -1,15 +1,14 @@
 import { z } from "zod"
 import type { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import {
-  CLOSED_STATUSES,
-  applicationCommandSchema,
-  applicationFieldsSchema,
-  isConsistentApplication,
-  type ApplicationCommand,
-} from "@open-base/core/talent/recruitment/domain/application-command"
-import { allowsApplicationTransition } from "@open-base/core/talent/recruitment/domain/application-transition"
+  ApplicationChangeValue,
+  type Offer,
+} from "@open-base/core/talent/recruitment/domain/values/application-change.value"
+import { ApplicationTransitionService } from "@open-base/core/talent/recruitment/domain/services/application-transition.service"
 import type { PostingSnapshot } from "@open-base/core/talent/recruitment/domain/entities/posting.entity"
-import { conditionDifferences } from "@open-base/core/talent/recruitment/domain/working-conditions"
+import { workingConditionsRules } from "@open-base/core/talent/recruitment/lib/working-conditions-rules"
+
+const applicationTransitionService = new ApplicationTransitionService()
 
 const derivedSchema = z.strictObject({
   proposed_by: z.uuid().nullable(),
@@ -25,10 +24,10 @@ const derivedSchema = z.strictObject({
 type Derived = z.infer<typeof derivedSchema>
 const DERIVED_KEYS = Object.keys(derivedSchema.shape)
 
-export const applicationSnapshotSchema = applicationFieldsSchema
+export const applicationSnapshotSchema = ApplicationChangeValue.applicationFieldsSchema
   .extend(derivedSchema.shape)
-  .refine(isConsistentApplication, "inconsistent application")
-export type ApplicationSnapshot = ApplicationCommand & Derived
+  .refine(ApplicationChangeValue.isConsistentApplication, "inconsistent application")
+export type ApplicationSnapshot = ApplicationChangeValue & Derived
 
 export type ApplicationFailure =
   | "recruitment_application_revision_conflict"
@@ -52,9 +51,11 @@ export type ApplicationContext = Readonly<{
 const MAX_TERMS_LENGTH = 10000
 
 /** 保存した版から、版ごとに導いた項目を除いて依頼の形に戻す。再送の比較に使う。 */
-export function applicationCommandOf(snapshot: ApplicationSnapshot): ApplicationCommand {
-  const entries = Object.entries(snapshot).filter(([key]) => !DERIVED_KEYS.includes(key))
-  return applicationCommandSchema.parse(Object.fromEntries(entries))
+export function applicationCommandOf(
+  snapshot: ApplicationSnapshot,
+): Readonly<ApplicationChangeValue> {
+  const entries = Object.entries(snapshot).filter((entry) => !DERIVED_KEYS.includes(entry[0]))
+  return ApplicationChangeValue.schema.parse(Object.fromEntries(entries))
 }
 
 /**
@@ -80,25 +81,120 @@ function addDays(date: string, days: number) {
   return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10)
 }
 
+type Props = Readonly<{
+  id: string
+  baseRevision: number
+  postingId: string
+  postingRevision: number
+  candidateId: string
+  candidate: {
+    name: string
+    email: string | null
+    phone: string | null
+    note: string | null
+  }
+  appliedOn: string
+  stage: string
+  status:
+    | "cancelled"
+    | "rejected"
+    | "withdrawn"
+    | "screening"
+    | "offer_proposed"
+    | "offered"
+    | "accepted"
+    | "handed_over"
+    | "declined"
+  evaluations: {
+    stage: string
+    evaluator_id: string
+    recommendation: "advance" | "undecided" | "not_advance"
+    comment: string | null
+    evaluated_on: string
+  }[]
+  offer: Offer | null
+  response: { answer: "accepted" | "declined"; responded_on: string } | null
+  closedOn: string | null
+  handover: { employee_id: string; handed_over_on: string } | null
+  change:
+    | { type: "applied" }
+    | { type: "evaluated" }
+    | { type: "advanced" }
+    | { type: "rejected" }
+    | { type: "withdrawn" }
+    | { type: "offer_proposed" }
+    | { type: "offered"; application_number: number }
+    | { type: "responded" }
+    | { type: "handed_over" }
+    | { type: "corrected" }
+    | { type: "cancelled" }
+  reason: string
+  proposedBy: string | null
+  approval: { application_number: number; offer_revision: number } | null
+  conditionDifferences: string[] | null
+  eraseDueOn: string | null
+}>
+
 /**
  * 候補者と応募の版。受け付けた版から、評価、段階の進行、不採用、辞退、内定の案、承認を受けた内定、
  * 承諾か辞退、従業員台帳への引き渡し、訂正、取消を新しい版として足す。操作する人は、応募が属する
  * 求人の最新の版で選考に関わる人でなければならない。
  */
 export class ApplicationEntity {
-  private constructor(readonly snapshot: Readonly<ApplicationSnapshot>) {
+  readonly id
+  readonly baseRevision
+  readonly postingId
+  readonly postingRevision
+  readonly candidateId
+  readonly candidate
+  readonly appliedOn
+  readonly stage
+  readonly status
+  readonly evaluations
+  readonly offer
+  readonly response
+  readonly closedOn
+  readonly handover
+  readonly change
+  readonly reason
+  readonly proposedBy
+  readonly approval
+  readonly conditionDifferences
+  readonly eraseDueOn
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.baseRevision = props.baseRevision
+    this.postingId = props.postingId
+    this.postingRevision = props.postingRevision
+    this.candidateId = props.candidateId
+    this.candidate = props.candidate
+    this.appliedOn = props.appliedOn
+    this.stage = props.stage
+    this.status = props.status
+    this.evaluations = props.evaluations
+    this.offer = props.offer
+    this.response = props.response
+    this.closedOn = props.closedOn
+    this.handover = props.handover
+    this.change = props.change
+    this.reason = props.reason
+    this.proposedBy = props.proposedBy
+    this.approval = props.approval
+    this.conditionDifferences = props.conditionDifferences
+    this.eraseDueOn = props.eraseDueOn
     Object.freeze(this)
   }
 
   static change(
     previous: ApplicationSnapshot | null,
-    input: ApplicationCommand,
+    input: ApplicationChangeValue,
     context: ApplicationContext,
   ): ApplicationEntity | ApplicationFailure {
-    const next = applicationCommandSchema.parse(input)
+    const next = new ApplicationChangeValue(input)
     if ((previous?.expected_revision ?? -1) + 1 !== next.expected_revision)
       return "recruitment_application_revision_conflict"
-    const { posting } = context
+    const posting = context.posting
     if (
       posting.snapshot.id !== next.posting_id ||
       !posting.snapshot.selectors.includes(context.employeeId)
@@ -108,7 +204,14 @@ export class ApplicationEntity {
       if (previous.id !== next.id || previous.status === "handed_over")
         return "invalid_recruitment_application_transition"
       const command = applicationCommandOf(previous)
-      if (!allowsApplicationTransition(command, next, posting.snapshot, context.employeeId))
+      if (
+        !applicationTransitionService.allowsApplicationTransition(
+          command,
+          next,
+          posting.snapshot,
+          context.employeeId,
+        )
+      )
         return "invalid_recruitment_application_transition"
     } else {
       if (posting.snapshot.status !== "open") return "recruitment_posting_closed"
@@ -125,26 +228,65 @@ export class ApplicationEntity {
     const approval = ApplicationEntity.approve(previous, next, context.approval)
     if (approval === "recruitment_offer_approval_invalid") return approval
     const snapshot = applicationSnapshotSchema.parse({
-      ...next,
+      id: next.id,
+      expected_revision: next.expected_revision,
+      posting_id: next.posting_id,
+      posting_revision: next.posting_revision,
+      candidate_id: next.candidate_id,
+      candidate: next.candidate,
+      applied_on: next.applied_on,
+      stage: next.stage,
+      status: next.status,
+      evaluations: next.evaluations,
+      offer: next.offer,
+      response: next.response,
+      closed_on: next.closed_on,
+      handover: next.handover,
+      change: next.change,
+      reason: next.reason,
       proposed_by:
         next.change.type === "offer_proposed" ? context.accountId : (previous?.proposed_by ?? null),
       approval,
       condition_differences:
         next.offer === null
           ? null
-          : conditionDifferences(context.shown.conditions, next.offer.conditions),
+          : workingConditionsRules.conditionDifferences(
+              context.shown.conditions,
+              next.offer.conditions,
+            ),
       erase_due_on: ApplicationEntity.eraseDueOn(previous, next, posting.snapshot.retention_days),
     })
     const payload = applicationApprovalPayload(snapshot)
     if (payload && payload.offer_terms.length > MAX_TERMS_LENGTH)
       return "recruitment_offer_terms_too_long"
-    return new ApplicationEntity(snapshot)
+    return new ApplicationEntity({
+      id: snapshot.id,
+      baseRevision: snapshot.expected_revision,
+      postingId: snapshot.posting_id,
+      postingRevision: snapshot.posting_revision,
+      candidateId: snapshot.candidate_id,
+      candidate: snapshot.candidate,
+      appliedOn: snapshot.applied_on,
+      stage: snapshot.stage,
+      status: snapshot.status,
+      evaluations: snapshot.evaluations,
+      offer: snapshot.offer,
+      response: snapshot.response,
+      closedOn: snapshot.closed_on,
+      handover: snapshot.handover,
+      change: snapshot.change,
+      reason: snapshot.reason,
+      proposedBy: snapshot.proposed_by,
+      approval: snapshot.approval,
+      conditionDifferences: snapshot.condition_differences,
+      eraseDueOn: snapshot.erase_due_on,
+    })
   }
 
   /** 内定の版では、直前の案の版を本文にした承認を確かめる。それ以外の版は直前の承認を引き継ぐ。 */
   private static approve(
     previous: ApplicationSnapshot | null,
-    next: ApplicationCommand,
+    next: ApplicationChangeValue,
     approval: ApprovedSubmission | null,
   ) {
     if (next.change.type !== "offered") return previous?.approval ?? null
@@ -163,10 +305,11 @@ export class ApplicationEntity {
    */
   private static eraseDueOn(
     previous: ApplicationSnapshot | null,
-    next: ApplicationCommand,
+    next: ApplicationChangeValue,
     retentionDays: number,
   ) {
-    if (!CLOSED_STATUSES.includes(next.status) || next.closed_on === null) return null
+    if (!ApplicationChangeValue.CLOSED_STATUSES.includes(next.status) || next.closed_on === null)
+      return null
     if (previous?.erase_due_on && previous.closed_on === next.closed_on)
       return previous.erase_due_on
     return addDays(next.closed_on, retentionDays)

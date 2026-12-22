@@ -1,12 +1,13 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import { sql } from "drizzle-orm"
 import { toD1Statement } from "@open-base/core/lib/d1/to-d1-statement"
-import { decideWorkflowTask } from "@open-base/core/system/workflow/interface/operations/decide-workflow-task"
-import { openProcedureStart } from "@open-base/core/system/workflow/interface/operations/open-procedure-start"
-import { openCancelSystemProcedure } from "@open-base/core/system/workflow/interface/operations/open-cancel-system-procedure"
+import { DecideWorkflowTask } from "@open-base/core/system/workflow/interface/operations/decide-workflow-task"
+import { OpenProcedureStart } from "@open-base/core/system/workflow/interface/operations/open-procedure-start"
+import { OpenCancelSystemProcedure } from "@open-base/core/system/workflow/interface/operations/open-cancel-system-procedure"
 import type {
-  ReviewContext,
+  ReviewSession,
   ReviewCommand,
-} from "@open-base/core/talent/review/configuration/review-context"
+} from "@open-base/core/talent/review/interface/ports/review-context"
 import {
   ReviewSheetEntity,
   type ReviewPhase,
@@ -20,17 +21,16 @@ import {
   REVIEW_COMPLETION_KEYS,
   ReviewAccessAdapter,
 } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
-import { openSystemProcedures } from "@open-base/core/system/workflow/interface/operations/open-system-procedures"
-import { openSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
-import { openSystemWorkflow } from "@open-base/core/system/workflow/interface/operations/open-system-workflow"
-import { prepareNewProcedure } from "@open-base/core/system/workflow/interface/operations/prepare-new-procedure"
-import { procedureKeySchema } from "@open-base/core/system/workflow/domain/schemas/workflow/procedure-key.schema"
-import { createCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/company-procedure-decision.policy"
-import { parseCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/parse-company-procedure-decision.policy"
-import { zApplicationWorkflow } from "@open-base/core/company/organization/domain/definitions/company-procedure-workflow.definition"
-import { openCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
-import { resolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/operations/resolve-company-procedure-task"
-import { prepareCompanyProcedureDecision } from "@open-base/core/company/organization/interface/operations/prepare-company-procedure-decision"
+import { OpenSystemProcedures } from "@open-base/core/system/workflow/interface/operations/open-system-procedures"
+import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { OpenSystemWorkflow } from "@open-base/core/system/workflow/interface/operations/open-system-workflow"
+import { BuildProcedurePublication } from "@open-base/core/system/workflow/interface/operations/build-procedure-publication"
+import { procedureKeySchema } from "@open-base/core/system/workflow/lib/cases/procedure-key"
+import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
+import { zApplicationWorkflow } from "@open-base/core/company/organization/lib/company-procedure-workflow"
+import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { ResolveCompanyProcedureTask } from "@open-base/core/company/organization/interface/queries/resolve-company-procedure-task"
+import { AuthorizeCompanyProcedureDecision } from "@open-base/core/company/organization/interface/queries/authorize-company-procedure-decision"
 import { CompanyOperationError } from "@open-base/core/company/kernel/domain/errors"
 
 export type ReviewDecisionTarget = {
@@ -42,64 +42,70 @@ export type ReviewDecisionTarget = {
 
 /** 評価の正本とSystem案件を原子的に接続し、判断資格をCompanyへ委ねる。 */
 export class ReviewWorkflowAdapter {
-  constructor(private readonly c: ReviewContext) {}
-  prepareCycle(cycle: ReviewCycleEntity, workflows: { goals: unknown; evaluation: unknown }) {
+  constructor(private readonly c: Context) {}
+  prepareCycle(
+    session: ReviewSession,
+    cycle: ReviewCycleEntity,
+    workflows: { goals: unknown; evaluation: unknown },
+  ) {
     return (["goals", "evaluation"] as const).flatMap((phase) => {
       const workflow = zApplicationWorkflow.safeParse(workflows[phase])
       if (!workflow.success) throw new ReviewError(422, "invalid_approval_workflow")
-      const policy = createCompanyProcedureDecisionPolicy({
+      const policy = CompanyProcedureDecisionValue.create({
         approverRoles: [],
         workflow: workflow.data,
       })
       if (policy instanceof Error) throw new ReviewError(422, "invalid_approval_policy")
-      const statements = prepareNewProcedure(this.c, {
-        key:
-          phase === "goals" ? cycle.data.goals_procedure_key : cycle.data.evaluation_procedure_key,
+      const statements = new BuildProcedurePublication(this.c).execute({
+        key: phase === "goals" ? cycle.goalsProcedureKey : cycle.evaluationProcedureKey,
         revision: 1,
-        title: `${cycle.data.name}: ${phase}`,
+        title: `${cycle.name}: ${phase}`,
         category: "performance-review",
         description: null,
         inputSchema: { fields: [] },
-        decisionPolicy: policy,
+        decisionPolicy: { ...policy },
         completionOperationKey:
           phase === "goals" ? REVIEW_COMPLETION_KEYS[0] : REVIEW_COMPLETION_KEYS[1],
-        createdByAccountId: this.c.actor.accountId,
-        createdAt: new Date(cycle.data.created_at),
+        createdByAccountId: session.actor.accountId,
+        createdAt: new Date(cycle.createdAt),
       })
       if (statements instanceof Error) throw new ReviewError(422, "invalid_review_procedure")
       return statements
     })
   }
   async submit(
+    session: ReviewSession,
     sheet: ReviewSheetEntity,
     phase: ReviewPhase,
     command: ReviewCommand,
     guards: ReadonlyArray<D1PreparedStatement>,
   ) {
-    const next = sheet.submit(phase, this.c.now().toISOString()),
+    const next = sheet.submit(phase, session.now().toISOString()),
       repo = new ReviewSheetRepository(this.c)
-    const cycle = await new ReviewCycleRepository(this.c).find(sheet.data.cycle_id)
+    const cycle = await new ReviewCycleRepository(this.c).find(sheet.cycleId)
     if (cycle === null) throw new ReviewError(404, "cycle_not_found")
-    const key =
-      phase === "goals" ? cycle.data.goals_procedure_key : cycle.data.evaluation_procedure_key
-    const definition = await openSystemProcedures(this.c).find(procedureKeySchema.parse(key))
+    const key = phase === "goals" ? cycle.goalsProcedureKey : cycle.evaluationProcedureKey
+    const definition = await new OpenSystemProcedures(this.c)
+      .withGuards({})
+      .find(procedureKeySchema.parse(key))
     if (definition instanceof Error || definition === null || definition.revision !== 1)
       throw new ReviewError(409, "review_procedure_changed")
-    const policy = parseCompanyProcedureDecisionPolicy(JSON.parse(definition.decisionPolicyJson))
+    const policy = CompanyProcedureDecisionValue.parse(JSON.parse(definition.decisionPolicyJson))
     if (policy instanceof Error) throw new ReviewError(422, "invalid_approval_policy")
-    const applicant = await openCompanyEmployeeDirectory(this.c).findById(this.c.actor.employeeId)
+    const applicant = await new OpenCompanyEmployeeDirectory(this.c).findById(
+      session.actor.employeeId,
+    )
     if (applicant instanceof Error || applicant?.employment?.status !== "ACTIVE")
       throw new ReviewError(403, "applicant_unavailable")
     const payload = {
-      sheet_id: sheet.data.id,
-      sheet_revision: next.data.revision,
+      sheet_id: sheet.id,
+      sheet_revision: next.revision,
       phase,
-      evaluation_policy: sheet.data.evaluation_policy,
-      goals: sheet.data.goals,
-      self_assessments: phase === "evaluation" ? sheet.data.self_assessments : [],
+      evaluation_policy: sheet.evaluationPolicy,
+      goals: sheet.goals,
+      self_assessments: phase === "evaluation" ? sheet.selfAssessments : [],
     }
-    const resolved = await resolveCompanyProcedureTask({
-      c: this.c,
+    const resolved = await new ResolveCompanyProcedureTask(this.c).resolveCompanyProcedureTask({
       policy,
       payload,
       applicant: {
@@ -111,17 +117,16 @@ export class ReviewWorkflowAdapter {
         organizationUnitName: applicant.primaryAssignment?.organizationUnitName ?? null,
         positionTitle: applicant.primaryAssignment?.positionTitle ?? null,
       },
-      activatedAt: this.c.now(),
+      activatedAt: session.now(),
       afterTaskKey: null,
-      excludedEmployeeIds: new Set([this.c.actor.employeeId]),
+      excludedEmployeeIds: new Set([session.actor.employeeId]),
     })
     if (resolved instanceof Error || resolved === null)
       throw new ReviewError(422, "approval_authority_unresolvable", { cause: resolved })
-    const writer = openSystemWorkflow({
-      ...this.c,
-      startGuards: [...guards, repo.guard(sheet.data.id, sheet.data.revision), ...resolved.guards],
+    const writer = new OpenSystemWorkflow(this.c).withGuards({
+      startGuards: [...guards, repo.guard(sheet.id, sheet.revision), ...resolved.guards],
     })
-    const started = await openProcedureStart({
+    const started = await new OpenProcedureStart(this.c, {
       writer: {
         start: async (packet) => {
           try {
@@ -135,7 +140,7 @@ export class ReviewWorkflowAdapter {
             const saved = next.withApproval(approval)
             const results = await this.c.env.DB.batch<{ number: number }>([
               ...statements,
-              ...repo.statements(saved, sheet.data.revision, command, {
+              ...repo.statements(session.actor.accountId, saved, sheet.revision, command, {
                 kind: "submission",
                 seriesId: packet.proposal.seriesId,
               }),
@@ -153,39 +158,40 @@ export class ReviewWorkflowAdapter {
         cancel: writer.cancel.bind(writer),
         reassign: writer.reassign.bind(writer),
       },
-    }).run({
-      seriesId: crypto.randomUUID(),
+    }).execute({
+      seriesId: this.c.var.uuid(),
       version: 1,
       procedureKey: definition.key,
       procedureRevision: definition.revision,
       body: payload,
-      createdByAccountId: this.c.actor.accountId,
+      createdByAccountId: session.actor.accountId,
       supersedesProposalId: null,
-      createdAt: this.c.now(),
+      createdAt: session.now(),
       firstTask: resolved.task,
       subject: {
         context: "performance-review",
         kind: "review-sheet",
-        id: sheet.data.id,
-        version: String(next.data.revision),
+        id: sheet.id,
+        version: String(next.revision),
       },
     })
     if (started instanceof Error) {
-      const replay = await repo.replay(command)
+      const replay = await repo.replay(session.actor.accountId, command)
       if (replay !== null) {
-        const current = await repo.find(sheet.data.id)
+        const current = await repo.find(sheet.id)
         if (current === null) throw new ReviewError(404, "sheet_not_found")
-        const read = await new ReviewAccessAdapter(this.c).read(current)
-        await repo.verify([...read.guards, repo.guard(current.data.id, current.data.revision)])
+        const read = await new ReviewAccessAdapter(this.c).read(session, current)
+        await repo.verify([...read.guards, repo.guard(current.id, current.revision)])
         return replay
       }
       throw new ReviewError(409, "review_submission_conflict")
     }
-    const result = await repo.replay(command)
+    const result = await repo.replay(session.actor.accountId, command)
     if (result === null) throw new ReviewError(503, "sheet_unavailable")
     return result
   }
   async decide(
+    session: ReviewSession,
     sheet: ReviewSheetEntity,
     input: {
       action: "approve" | "reject" | "return"
@@ -195,9 +201,9 @@ export class ReviewWorkflowAdapter {
     command: ReviewCommand,
     guards: ReadonlyArray<D1PreparedStatement>,
   ) {
-    const approval = sheet.data.approval,
+    const approval = sheet.approval,
       repo = new ReviewSheetRepository(this.c)
-    if (approval === null || !["goals_pending", "evaluation_pending"].includes(sheet.data.status))
+    if (approval === null || !["goals_pending", "evaluation_pending"].includes(sheet.status))
       throw new ReviewError(409, "sheet_not_pending")
     if (approval.phase === "evaluation" && input.action === "approve")
       sheet.validateAssessments(input.assessments ?? [])
@@ -205,17 +211,16 @@ export class ReviewWorkflowAdapter {
       throw new ReviewError(422, "assessments_not_expected")
     if (approval.phase === "goals" && input.assessments !== undefined)
       throw new ReviewError(422, "assessments_not_expected")
-    const proposal = await openSystemProposals({
-      ...this.c,
-      visibleCompletionOperationKeys: [...REVIEW_COMPLETION_KEYS],
-    }).findByNumber(approval.number)
+    const proposal = await new OpenSystemProposals(this.c)
+      .withVisibility({ visibleCompletionOperationKeys: [...REVIEW_COMPLETION_KEYS] })
+      .findByNumber(approval.number)
     if (
       proposal instanceof Error ||
       proposal === null ||
       proposal.proposalId !== approval.proposal_id
     )
       throw new ReviewError(409, "proposal_changed")
-    const prepared = await prepareCompanyProcedureDecision(this.c, {
+    const prepared = await new AuthorizeCompanyProcedureDecision(this.c).execute({
       proposal,
       decisionTarget: {
         proposalVersion: input.target.proposal_version,
@@ -223,13 +228,13 @@ export class ReviewWorkflowAdapter {
         taskKey: input.target.task_key,
         taskRound: input.target.task_round,
       },
-      actorAccountId: this.c.actor.accountId,
-      actorEmployeeId: this.c.actor.employeeId,
-      subjectEmployeeId: sheet.data.employee_id as typeof this.c.actor.employeeId,
+      actorAccountId: session.actor.accountId,
+      actorEmployeeId: session.actor.employeeId,
+      subjectEmployeeId: sheet.employeeId as typeof session.actor.employeeId,
       targetDepartmentCode: null,
-      excludedEmployeeIds: new Set([sheet.data.employee_id as typeof this.c.actor.employeeId]),
+      excludedEmployeeIds: new Set([sheet.employeeId as typeof session.actor.employeeId]),
       action: input.action === "approve" ? "approve" : "reject",
-      decidedAt: this.c.now(),
+      decidedAt: session.now(),
     })
     if (prepared instanceof CompanyOperationError)
       throw new ReviewError(
@@ -238,12 +243,13 @@ export class ReviewWorkflowAdapter {
       )
     if (prepared.action !== input.action)
       throw new ReviewError(422, "decision_action_does_not_match_workflow")
-    const now = this.c.now().toISOString()
+    const now = session.now().toISOString()
     // Systemが算出した案件の状態を、同じbatch内の評価snapshotへ反映する。
     const next = sheet.decide("pending", now)
     const effects = repo.statements(
+      session.actor.accountId,
       next,
-      sheet.data.revision,
+      sheet.revision,
       {
         ...command,
         detail: {
@@ -257,68 +263,73 @@ export class ReviewWorkflowAdapter {
       },
       { kind: "decision", caseId: approval.case_id, phase: approval.phase },
     )
-    const writer = openSystemWorkflow({
-      ...this.c,
-      decisionGuards: [
-        ...guards,
-        repo.guard(sheet.data.id, sheet.data.revision),
-        ...prepared.guards,
-      ],
+    const writer = new OpenSystemWorkflow(this.c).withGuards({
+      decisionGuards: [...guards, repo.guard(sheet.id, sheet.revision), ...prepared.guards],
       decisionEffects: effects,
     })
-    const result = await decideWorkflowTask(input.action, writer, {
+    const result = await new DecideWorkflowTask(this.c).execute(writer, input.action, {
       ...prepared,
       comment: command.reason,
-      decidedAt: this.c.now(),
+      decidedAt: session.now(),
     })
     if (result instanceof Error) {
-      const replay = await repo.replay(command)
+      const replay = await repo.replay(session.actor.accountId, command)
       if (replay !== null) {
-        const current = await repo.find(sheet.data.id)
+        const current = await repo.find(sheet.id)
         if (current === null) throw new ReviewError(404, "sheet_not_found")
-        const read = await new ReviewAccessAdapter(this.c).read(current)
-        await repo.verify([...read.guards, repo.guard(current.data.id, current.data.revision)])
+        const read = await new ReviewAccessAdapter(this.c).read(session, current)
+        await repo.verify([...read.guards, repo.guard(current.id, current.revision)])
         return replay
       }
       throw new ReviewError(409, "review_decision_conflict")
     }
-    const saved = await repo.replay(command)
+    const saved = await repo.replay(session.actor.accountId, command)
     if (saved === null) throw new ReviewError(503, "sheet_unavailable")
     return saved
   }
   async cancel(
+    session: ReviewSession,
     sheet: ReviewSheetEntity,
     command: ReviewCommand,
     guards: ReadonlyArray<D1PreparedStatement>,
   ) {
-    const next = sheet.cancel(this.c.now().toISOString()),
+    const next = sheet.cancel(session.now().toISOString()),
       repo = new ReviewSheetRepository(this.c)
-    if (
-      !["goals_pending", "evaluation_pending"].includes(sheet.data.status) ||
-      sheet.data.approval === null
-    )
-      return repo.save(next, sheet.data.revision, command, guards)
-    const writer = openSystemWorkflow({
-      ...this.c,
-      cancelGuards: [...guards, repo.guard(sheet.data.id, sheet.data.revision)],
-      cancelEffects: repo.statements(next, sheet.data.revision, command),
+    if (!["goals_pending", "evaluation_pending"].includes(sheet.status) || sheet.approval === null)
+      return repo.save(session.actor.accountId, next, sheet.revision, command, guards)
+    const writer = new OpenSystemWorkflow(this.c).withGuards({
+      cancelGuards: [...guards, repo.guard(sheet.id, sheet.revision)],
+      cancelEffects: repo.statements(session.actor.accountId, next, sheet.revision, command),
     })
-    const result = await openCancelSystemProcedure(writer).run({
-      number: sheet.data.approval.number,
-      createdByAccountId: this.c.actor.accountId,
-      cancelledAt: this.c.now(),
+    const result = await new OpenCancelSystemProcedure(this.c, { writer }).execute({
+      number: sheet.approval.number,
+      createdByAccountId: session.actor.accountId,
+      cancelledAt: session.now(),
     })
     if (result !== true) {
-      const replay = await repo.replay(command)
+      const replay = await repo.replay(session.actor.accountId, command)
       if (replay !== null) {
-        const current = await repo.find(sheet.data.id)
+        const current = await repo.find(sheet.id)
         if (current === null) throw new ReviewError(404, "sheet_not_found")
-        const read = await new ReviewAccessAdapter(this.c).read(current)
-        await repo.verify([...read.guards, repo.guard(current.data.id, current.data.revision)])
+        const read = await new ReviewAccessAdapter(this.c).read(session, current)
+        await repo.verify([...read.guards, repo.guard(current.id, current.revision)])
         return replay
       }
       throw new ReviewError(409, "review_cancellation_conflict")
     }
-    return next.data
+    return {
+      id: next.id,
+      cycle_id: next.cycleId,
+      owner_account_id: next.ownerAccountId,
+      employee_id: next.employeeId,
+      revision: next.revision,
+      status: next.status,
+      goals: next.goals,
+      evaluation_policy: next.evaluationPolicy,
+      self_assessments: next.selfAssessments,
+      approval: next.approval,
+      created_at: next.createdAt,
+      updated_at: next.updatedAt,
+    }
   }
 }

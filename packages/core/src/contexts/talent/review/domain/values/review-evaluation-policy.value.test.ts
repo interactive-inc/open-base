@@ -25,8 +25,8 @@ test("期間ごとの区分配分と尺度で集計し、入力と値を変更�
     { goal_id: "second", score: 3 },
   ])
   expect(summary).toMatchObject({ weighted_score: 5.8, normalized_score: 80 })
-  expect(Object.isFrozen(policy.data.sections[0])).toBe(true)
-  expect(Object.isFrozen(policy.data.scale)).toBe(true)
+  expect(Object.isFrozen(policy.sections[0])).toBe(true)
+  expect(Object.isFrozen(policy.scale)).toBe(true)
   expect(declaration.sections[0]!.weight).toBe(70)
   expect(() => policy.validateScore(5)).toThrow("invalid_assessment")
 })

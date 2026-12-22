@@ -1,24 +1,55 @@
 import { z } from "zod"
-import {
-  responseCommandSchema,
-  type ResponseCommand,
-} from "@open-base/core/talent/survey/domain/response-command"
+import { ResponseChangeValue } from "@open-base/core/talent/survey/domain/values/response-change.value"
 
 export const responseSnapshotSchema = z.strictObject({
   id: z.uuid(),
   expected_revision: z.number().int().nonnegative(),
   employee_id: z.uuid(),
-  command: responseCommandSchema,
+  command: ResponseChangeValue.schema,
   survey_id: z.uuid(),
   status: z.enum(["submitted", "withdrawn"]),
 })
 export type ResponseSnapshot = z.infer<typeof responseSnapshotSchema>
 
+type Props = Readonly<{
+  id: string
+  baseRevision: number
+  employeeId: string
+  surveyId: string
+  status: "withdrawn" | "submitted"
+  surveyRevision: number
+  action: "amend" | "withdraw" | "submit"
+  answers: string[]
+  reason: string | undefined
+}>
+
 export class ResponseEntity {
-  private constructor(readonly snapshot: Readonly<ResponseSnapshot>) {}
-  static change(previous: ResponseSnapshot | null, input: ResponseCommand, employeeId: string) {
-    const command = responseCommandSchema.parse(input)
-    const { id, expected_revision } = command
+  readonly id
+  readonly baseRevision
+  readonly employeeId
+  readonly surveyId
+  readonly status
+  readonly surveyRevision
+  readonly action
+  readonly answers
+  readonly reason
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.baseRevision = props.baseRevision
+    this.employeeId = props.employeeId
+    this.surveyId = props.surveyId
+    this.status = props.status
+    this.surveyRevision = props.surveyRevision
+    this.action = props.action
+    this.answers = props.answers
+    this.reason = props.reason
+    Object.freeze(this)
+  }
+  static change(previous: ResponseSnapshot | null, input: ResponseChangeValue, employeeId: string) {
+    const command = new ResponseChangeValue(input)
+    const id = command.id
+    const expected_revision = command.expected_revision
     if (
       previous
         ? previous.employee_id !== employeeId ||
@@ -27,9 +58,9 @@ export class ResponseEntity {
         : expected_revision !== 0
     )
       return null
-    const base = { id, expected_revision, employee_id: employeeId, command }
 
-    const { survey_id, action } = command
+    const survey_id = command.survey_id
+    const action = command.action
     if (!previous) {
       if (action !== "submit") return null
     } else if (
@@ -40,9 +71,15 @@ export class ResponseEntity {
     )
       return null
     return new ResponseEntity({
-      ...base,
-      survey_id,
+      id,
+      baseRevision: expected_revision,
+      employeeId,
+      surveyId: survey_id,
       status: action === "withdraw" ? "withdrawn" : "submitted",
+      surveyRevision: command.survey_revision,
+      action: command.action,
+      answers: command.answers,
+      reason: command.reason,
     })
   }
 }

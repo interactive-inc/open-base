@@ -1,7 +1,8 @@
+import { createContext } from "@open-base/core/lib/database/execution-context"
 import { expect, vi, test } from "vitest"
 import { rejects } from "node:assert/strict"
 import { reviewHttpFixture } from "@/lib/review/test/review-http.test-support"
-import { REVIEW_PERMISSION_KEYS } from "@open-base/core/talent/review/domain/catalogs/review-permission.catalog"
+import { REVIEW_PERMISSION_KEYS } from "@open-base/core/talent/review/permissions"
 import { CreateReviewSheet } from "@open-base/core/talent/review/application/create-review-sheet"
 import { ChangeReviewSheet } from "@open-base/core/talent/review/application/change-review-sheet"
 import { ReviewCycleRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-cycle.repository"
@@ -12,7 +13,7 @@ import { SystemD1ProcedureDelegationAdapter } from "@open-base/core/system/workf
 import { SystemD1ProposalAdapter } from "@open-base/core/system/workflow/infrastructure/adapters/workflow/system-d1-proposal.adapter"
 import { ReviewReadAuthorityAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-read-authority.adapter"
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { ReviewCycleEntity } from "@open-base/core/talent/review/domain/entities/review-cycle.entity"
 
 type Fixture = Awaited<ReturnType<typeof reviewHttpFixture>>
@@ -100,28 +101,32 @@ async function delegatedFixture() {
       steps: fixture.workflow.steps.map((step) => ({ ...step, allow_delegation: true })),
     },
   }
-  const cycle = await fixture.cycleService.run(
-    input,
-    await fixture.command("create_cycle", input, input.id),
-  )
+  const cycle = await fixture.cycleService.execute({
+    ...input,
+    command: await fixture.command("create_cycle", input, input.id),
+  })
   const context = fixture.context(0)
   const sheetInput = { id: crypto.randomUUID(), cycle_id: cycle.id, goals: [fixture.goal] }
-  const sheet = await new CreateReviewSheet({
-    repository: new ReviewSheetRepository(context),
-    cycles: new ReviewCycleRepository(context),
-    access: new ReviewAccessAdapter(context),
-    accountId: context.actor.accountId,
-    employeeId: context.actor.employeeId,
-    now: context.now,
-  }).run(sheetInput, await fixture.command("create_sheet", sheetInput, sheetInput.id))
+  const sheet = await new CreateReviewSheet(context, {
+    reviewSheetRepository: new ReviewSheetRepository(context),
+    cyclesRepository: new ReviewCycleRepository(context),
+    reviewAccessAdapter: new ReviewAccessAdapter(context),
+    session: context,
+  }).execute({
+    ...sheetInput,
+    command: await fixture.command("create_sheet", sheetInput, sheetInput.id),
+  })
   const submit = { operation: "submit_goals" as const, expected_revision: 1, reason: "提出" }
-  await new ChangeReviewSheet({
-    repository: new ReviewSheetRepository(context),
-    access: new ReviewAccessAdapter(context),
-    workflow: new ReviewWorkflowAdapter(context),
-    accountId: context.actor.accountId,
-    now: context.now,
-  }).run(sheet.id, submit, await fixture.command(submit.operation, submit, sheet.id))
+  await new ChangeReviewSheet(context, {
+    reviewSheetRepository: new ReviewSheetRepository(context),
+    reviewAccessAdapter: new ReviewAccessAdapter(context),
+    reviewWorkflowAdapter: new ReviewWorkflowAdapter(context),
+    session: context,
+  }).execute({
+    id: sheet.id,
+    ...submit,
+    command: await fixture.command(submit.operation, submit, sheet.id),
+  })
   const delegations = new SystemD1ProcedureDelegationAdapter(context)
   const delegation = await delegations.create({
     delegatorAccountId: fixture.people[1]!.accountId,
@@ -249,8 +254,8 @@ test("会社資格の検査後に資格が失われたら履歴の開示を拒�
   const prototype = ReviewReadAuthorityAdapter.prototype
   const authority = new ReviewReadAuthorityAdapter(fixture.context(1))
   const original = authority.prepare.bind(authority)
-  const spy = vi.spyOn(prototype, "prepare").mockImplementation(async (sheet) => {
-    const guards = await original(sheet)
+  const spy = vi.spyOn(prototype, "prepare").mockImplementation(async (session, sheet) => {
+    const guards = await original(session, sheet)
     await employeeCode(fixture, 1, "FORMER-REVIEWER")
     return guards
   })
@@ -267,7 +272,7 @@ test("全社閲覧の取消が履歴の取得中でも開示を止める", async
   const fixture = await reviewHttpFixture()
   await permissions(fixture, 3, ["review:read", "review:read:all"])
   const prototype = ReviewSheetRepository.prototype
-  const repository = new ReviewSheetRepository(fixture.context(3))
+  const repository = new ReviewSheetRepository(createContext(fixture.env.DB))
   const original = repository.history.bind(repository)
   const spy = vi.spyOn(prototype, "history").mockImplementation(async (id, limit, offset) => {
     const history = await original(id, limit, offset)
@@ -307,7 +312,10 @@ test("評価者の判断権限だけでは他人の目標を変更できず、�
       authentication: { ...context.actor.authentication, machineCredentialId: crypto.randomUUID() },
     },
   }
-  await rejects(new ReviewAccessAdapter(machine).prepare("review:read"), /human_session_required/)
+  await rejects(
+    new ReviewAccessAdapter(machine).prepare(machine, "review:read"),
+    /human_session_required/,
+  )
   const response = await fixture.call(1, `/talent/reviews/sheets/${fixture.sheet.id}/commands`, {
     method: "POST",
     headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
@@ -330,7 +338,10 @@ test("人のPrincipalを確認できない主体は、閲覧権限と従業員�
     .bind(fixture.people[0]!.accountId)
     .run()
   await rejects(
-    new ReviewAccessAdapter(fixture.context(0)).prepare("review:read"),
+    new ReviewAccessAdapter(createContext(fixture.env.DB)).prepare(
+      fixture.context(0),
+      "review:read",
+    ),
     /human_session_required/,
   )
 })
@@ -346,8 +357,8 @@ test("期間作成が確定して応答だけ失敗しても、資格喪失後�
     evaluation_procedure_key: `review_${id.replaceAll("-", "")}_evaluation`,
   })
   const context = fixture.context(0)
-  const access = await new ReviewAccessAdapter(context).prepare("review:manage")
-  const statements = new ReviewWorkflowAdapter(context).prepareCycle(cycle, {
+  const access = await new ReviewAccessAdapter(context).prepare(context, "review:manage")
+  const statements = new ReviewWorkflowAdapter(context).prepareCycle(context, cycle, {
     goals: input.goal_workflow,
     evaluation: input.evaluation_workflow,
   })
@@ -363,10 +374,10 @@ test("期間作成が確定して応答だけ失敗しても、資格喪失後�
   })
   try {
     await rejects(
-      repository.save(cycle, command, statements, access.guards),
+      repository.save(context.actor.accountId, cycle, command, statements, access.guards),
       /system_read_authorization_changed/,
     )
-    expect((await repository.find(id))?.data.id).toBe(id)
+    expect((await repository.find(id))?.id).toBe(id)
   } finally {
     spy.mockRestore()
   }

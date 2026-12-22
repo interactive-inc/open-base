@@ -1,14 +1,12 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareDevelopmentActor } from "@/api/http/prepare-development-actor"
-import { deleteResponse } from "@open-base/core/talent/survey/application/delete-response"
+import { DeleteResponse } from "@open-base/core/talent/survey/application/delete-response"
 import { ResponseRepository } from "@open-base/core/talent/survey/infrastructure/repositories/response.repository"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ response: z.uuid().lowercase() })
 const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
@@ -20,10 +18,21 @@ export const DELETE = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", query),
   async (c) => {
-    const actor = await prepareDevelopmentActor(c, "survey_response:write")
+    const actor = await c.var.requireEmployedActor(
+      "survey_response:write",
+      "survey_response:read",
+      "survey:read",
+    )
+    c.var.businessDateOf(actor.now.toISOString())
+
+    const context = withRevisionAccess(c, actor)
     const { response: id } = c.req.valid("param")
     const { expected_revision } = c.req.valid("query")
-    const result = await deleteResponse(new ResponseRepository(actor, actor.employeeId), {
+    const responseRepository = new ResponseRepository(context)
+    const deleteResponse = new DeleteResponse(context, {
+      responseRepository,
+    })
+    const result = await deleteResponse.execute({
       id,
       expected_revision,
     })

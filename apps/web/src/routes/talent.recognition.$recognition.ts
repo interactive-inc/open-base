@@ -1,14 +1,12 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareEmployedActor } from "@/api/http/prepare-employed-actor"
-import { deleteRecognition } from "@open-base/core/talent/recognition/application/delete-recognition"
+import { DeleteRecognition } from "@open-base/core/talent/recognition/application/delete-recognition"
 import { RecognitionRepository } from "@open-base/core/talent/recognition/infrastructure/repositories/recognition.repository"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ recognition: z.uuid().lowercase() })
 const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
@@ -20,10 +18,15 @@ export const DELETE = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", query),
   async (c) => {
-    const actor = await prepareEmployedActor(c, "recognition:write")
+    const actor = await c.var.requireEmployedActor("recognition:write")
+    const context = withRevisionAccess(c, actor)
     const { recognition: id } = c.req.valid("param")
     const { expected_revision } = c.req.valid("query")
-    const result = await deleteRecognition(new RecognitionRepository(actor, actor.employeeId), {
+    const recognitionRepository = new RecognitionRepository(context)
+    const deleteRecognition = new DeleteRecognition(context, {
+      recognitionRepository,
+    })
+    const result = await deleteRecognition.execute({
       id,
       expected_revision,
     })

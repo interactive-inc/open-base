@@ -1,26 +1,24 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
-import { openCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
-import { restoreWorkforceId } from "@open-base/core/company/kernel/domain/definitions/workforce-id.definition"
-import { saveRecognition } from "@open-base/core/talent/recognition/application/save-recognition"
+import { OpenCompanyEmployeeDirectory } from "@open-base/core/company/workforce/interface/operations/open-company-employee-directory"
+import { restoreWorkforceId } from "@open-base/core/company/kernel/lib/workforce-id"
+import { RecordRecognition } from "@open-base/core/talent/recognition/application/record-recognition"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareEmployedActor } from "@/api/http/prepare-employed-actor"
-import { recognitionCommandSchema } from "@open-base/core/talent/recognition/domain/recognition-command"
+import { RecognitionChangeValue } from "@open-base/core/talent/recognition/domain/values/recognition-change.value"
 import { RecognitionRepository } from "@open-base/core/talent/recognition/infrastructure/repositories/recognition.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-
-const factory = createFactory<HonoEnv>()
 
 // @authorization permission - 在籍と称賛台帳の参照権限を検査する
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", catalogQuerySchema),
   async (c) => {
-    const actor = await prepareEmployedActor(c, "recognition:read")
-    const repository = new RecognitionRepository(actor, actor.employeeId)
+    const actor = await c.var.requireEmployedActor("recognition:read")
+    const context = withRevisionAccess(c, actor)
+    const repository = new RecognitionRepository(context)
     const query = c.req.valid("query")
     const data = await repository.list(query)
     return c.json({
@@ -33,28 +31,32 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と称賛台帳の変更権限を検査する
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", recognitionCommandSchema),
+  zValidator("json", RecognitionChangeValue.schema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    const actor = await prepareEmployedActor(c, "recognition:write")
-    const repository = new RecognitionRepository(actor, actor.employeeId)
-    const result = await saveRecognition(
-      repository,
-      command,
-      key.data,
-      actor.employeeId,
-      actor.now,
-      async (id) => {
-        const recipient = await openCompanyEmployeeDirectory(c).findById(
+    const actor = await c.var.requireEmployedActor("recognition:write")
+    const context = withRevisionAccess(c, actor)
+    const repository = new RecognitionRepository(context)
+    const recordRecognition = new RecordRecognition(context, {
+      recognitionRepository: repository,
+      isActive: async (id) => {
+        const openCompanyEmployeeDirectory = new OpenCompanyEmployeeDirectory(c)
+        const recipient = await openCompanyEmployeeDirectory.findById(
           restoreWorkforceId("employee", id),
         )
         if (recipient instanceof Error)
           throw new HTTPException(503, { message: "employee_directory_unavailable" })
         return recipient?.employment?.status === "ACTIVE"
       },
-    )
+    })
+    const result = await recordRecognition.execute({
+      ...command,
+      key: key.data,
+      sender: actor.employeeId,
+      now: actor.now,
+    })
     if (typeof result === "string") throw new HTTPException(409, { message: result })
     return c.json(result)
   },

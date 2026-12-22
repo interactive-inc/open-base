@@ -1,30 +1,70 @@
 import { z } from "zod"
-import {
-  meetingCommandSchema,
-  type MeetingCommand,
-} from "@open-base/core/talent/meeting/domain/meeting-command"
+import { MeetingChangeValue } from "@open-base/core/talent/meeting/domain/values/meeting-change.value"
 
 export const meetingSnapshotSchema = z.strictObject({
   id: z.uuid(),
   expected_revision: z.number().int().nonnegative(),
   employee_id: z.uuid(),
-  command: meetingCommandSchema,
+  command: MeetingChangeValue.schema,
   name: z.string(),
   partner_id: z.uuid(),
   status: z.enum(["scheduled", "recorded", "cancelled"]),
 })
 export type MeetingSnapshot = z.infer<typeof meetingSnapshotSchema>
 
+type Props = Readonly<{
+  id: string
+  baseRevision: number
+  employeeId: string
+  name: string
+  partnerId: string
+  status: "cancelled" | "recorded" | "scheduled"
+  action: "record" | "amend" | "cancel" | "schedule" | "reschedule"
+  startsAt: string
+  endsAt: string
+  notes: string | null
+  followUp: string | null
+  reason: string | undefined
+}>
+
 export class MeetingEntity {
-  private constructor(readonly snapshot: Readonly<MeetingSnapshot>) {}
+  readonly id
+  readonly baseRevision
+  readonly employeeId
+  readonly name
+  readonly partnerId
+  readonly status
+  readonly action
+  readonly startsAt
+  readonly endsAt
+  readonly notes
+  readonly followUp
+  readonly reason
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.baseRevision = props.baseRevision
+    this.employeeId = props.employeeId
+    this.name = props.name
+    this.partnerId = props.partnerId
+    this.status = props.status
+    this.action = props.action
+    this.startsAt = props.startsAt
+    this.endsAt = props.endsAt
+    this.notes = props.notes
+    this.followUp = props.followUp
+    this.reason = props.reason
+    Object.freeze(this)
+  }
   static change(
     previous: MeetingSnapshot | null,
-    input: MeetingCommand,
+    input: MeetingChangeValue,
     employeeId: string,
     now: Date,
   ) {
-    const command = meetingCommandSchema.parse(input)
-    const { id, expected_revision } = command
+    const command = new MeetingChangeValue(input)
+    const id = command.id
+    const expected_revision = command.expected_revision
     if (
       previous
         ? previous.employee_id !== employeeId ||
@@ -33,9 +73,12 @@ export class MeetingEntity {
         : expected_revision !== 0
     )
       return null
-    const base = { id, expected_revision, employee_id: employeeId, command }
 
-    const { partner_id, action, name, starts_at, ends_at } = command
+    const partner_id = command.partner_id
+    const action = command.action
+    const name = command.name
+    const starts_at = command.starts_at
+    const ends_at = command.ends_at
     if (employeeId === partner_id) return null
     if (!previous) {
       if (action !== "schedule" && action !== "record") return null
@@ -64,6 +107,19 @@ export class MeetingEntity {
           : "scheduled"
     if (status === "scheduled" && starts_at <= now.toISOString()) return null
     if (status === "recorded" && ends_at > now.toISOString()) return null
-    return new MeetingEntity({ ...base, name, partner_id, status })
+    return new MeetingEntity({
+      id,
+      baseRevision: expected_revision,
+      employeeId,
+      name,
+      partnerId: partner_id,
+      status,
+      action: command.action,
+      startsAt: command.starts_at,
+      endsAt: command.ends_at,
+      notes: command.notes,
+      followUp: command.follow_up,
+      reason: command.reason,
+    })
   }
 }

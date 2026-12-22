@@ -1,8 +1,6 @@
 import { z } from "zod"
 import { ReviewError } from "@open-base/core/talent/review/domain/errors"
 import {
-  reviewEvaluationPolicySchema,
-  standardReviewEvaluationPolicy,
   ReviewEvaluationPolicyValue,
   type ReviewEvaluationPolicyData,
 } from "@open-base/core/talent/review/domain/values/review-evaluation-policy.value"
@@ -44,8 +42,8 @@ export const sheetSchema = z.strictObject({
     "cancelled",
   ]),
   goals: z.array(goalSchema).max(20),
-  evaluation_policy: reviewEvaluationPolicySchema.default(() =>
-    structuredClone(standardReviewEvaluationPolicy),
+  evaluation_policy: ReviewEvaluationPolicyValue.schema.default(() =>
+    structuredClone(ReviewEvaluationPolicyValue.standardReviewEvaluationPolicy),
   ),
   self_assessments: z.array(selfAssessmentSchema).max(20),
   approval: z
@@ -65,16 +63,83 @@ export type ReviewAssessment = z.infer<typeof assessmentSchema>
 export type ReviewSelfAssessment = z.infer<typeof selfAssessmentSchema>
 export type ReviewPhase = "goals" | "evaluation"
 
+type Props = Readonly<{
+  id: string
+  cycleId: string
+  ownerAccountId: string
+  employeeId: string
+  revision: number
+  status:
+    | "cancelled"
+    | "draft"
+    | "goals_pending"
+    | "goals_returned"
+    | "goals_rejected"
+    | "goals_approved"
+    | "evaluation_pending"
+    | "evaluation_returned"
+    | "evaluation_rejected"
+    | "finalized"
+  goals: {
+    id: string
+    title: string
+    success_criteria: string
+    weight: number
+    section_key: string
+  }[]
+  evaluationPolicy: {
+    version: 1
+    scale: { value: number; label: string }[]
+    sections: { key: string; name: string; weight: number }[]
+  }
+  selfAssessments: { goal_id: string; score: number; comment: string; actual: string }[]
+  approval: {
+    number: number
+    proposal_id: string
+    case_id: string
+    phase: "goals" | "evaluation"
+  } | null
+  createdAt: string
+  updatedAt: string
+}>
+
 /** 評価シートの内容と状態。承認案件の正本はSystemに置く。 */
 export class ReviewSheetEntity {
-  private constructor(readonly data: Readonly<ReviewSheetData>) {}
+  readonly id
+  readonly cycleId
+  readonly ownerAccountId
+  readonly employeeId
+  readonly revision
+  readonly status
+  readonly goals
+  readonly evaluationPolicy
+  readonly selfAssessments
+  readonly approval
+  readonly createdAt
+  readonly updatedAt
+
+  private constructor(props: Props) {
+    this.id = props.id
+    this.cycleId = props.cycleId
+    this.ownerAccountId = props.ownerAccountId
+    this.employeeId = props.employeeId
+    this.revision = props.revision
+    this.status = props.status
+    this.goals = props.goals
+    this.evaluationPolicy = props.evaluationPolicy
+    this.selfAssessments = props.selfAssessments
+    this.approval = props.approval
+    this.createdAt = props.createdAt
+    this.updatedAt = props.updatedAt
+    Object.freeze(this)
+  }
 
   static restore(input: unknown): ReviewSheetEntity {
     const parsed = sheetSchema.safeParse(input)
     if (!parsed.success) throw new ReviewError(422, "invalid_sheet")
     const data = parsed.data
     const policy = ReviewEvaluationPolicyValue.create(data.evaluation_policy)
-    data.evaluation_policy = policy.data
+    data.evaluation_policy = policy.terms()
     policy.validateGoals(data.goals, false)
     for (const assessment of data.self_assessments) policy.validateScore(assessment.score)
     if (new Set(data.goals.map((goal) => goal.id)).size !== data.goals.length)
@@ -84,7 +149,20 @@ export class ReviewSheetEntity {
     data.self_assessments.forEach(Object.freeze)
     Object.freeze(data.self_assessments)
     if (data.approval !== null) Object.freeze(data.approval)
-    return new ReviewSheetEntity(Object.freeze(data))
+    return new ReviewSheetEntity({
+      id: data.id,
+      cycleId: data.cycle_id,
+      ownerAccountId: data.owner_account_id,
+      employeeId: data.employee_id,
+      revision: data.revision,
+      status: data.status,
+      goals: data.goals,
+      evaluationPolicy: data.evaluation_policy,
+      selfAssessments: data.self_assessments,
+      approval: data.approval,
+      createdAt: data.created_at,
+      updatedAt: data.updated_at,
+    })
   }
 
   static create(
@@ -106,7 +184,7 @@ export class ReviewSheetEntity {
   }
 
   reviseGoals(goals: ReviewGoal[], at: string) {
-    if (!["draft", "goals_returned", "goals_rejected"].includes(this.data.status))
+    if (!["draft", "goals_returned", "goals_rejected"].includes(this.status))
       throw new ReviewError(409, "goals_locked")
     return this.next(
       {
@@ -119,15 +197,12 @@ export class ReviewSheetEntity {
   }
 
   reopenGoals(at: string) {
-    if (this.data.status !== "goals_approved")
-      throw new ReviewError(409, "goals_amendment_not_allowed")
+    if (this.status !== "goals_approved") throw new ReviewError(409, "goals_amendment_not_allowed")
     return this.next({ status: "draft", self_assessments: [], approval: null }, at)
   }
 
   selfEvaluate(assessments: ReviewSelfAssessment[], at: string) {
-    if (
-      !["goals_approved", "evaluation_returned", "evaluation_rejected"].includes(this.data.status)
-    )
+    if (!["goals_approved", "evaluation_returned", "evaluation_rejected"].includes(this.status))
       throw new ReviewError(409, "self_assessment_locked")
     this.validateAssessments(assessments)
     return this.next({ self_assessments: assessments, status: "goals_approved" }, at)
@@ -135,34 +210,29 @@ export class ReviewSheetEntity {
 
   submit(phase: ReviewPhase, at: string) {
     if (phase === "goals") {
-      if (!["draft", "goals_returned", "goals_rejected"].includes(this.data.status))
+      if (!["draft", "goals_returned", "goals_rejected"].includes(this.status))
         throw new ReviewError(409, "goals_not_submittable")
-      if (this.data.goals.length === 0) throw new ReviewError(422, "goal_weights_must_total_100")
-      ReviewEvaluationPolicyValue.create(this.data.evaluation_policy).validateGoals(
-        this.data.goals,
-        true,
-      )
+      if (this.goals.length === 0) throw new ReviewError(422, "goal_weights_must_total_100")
+      ReviewEvaluationPolicyValue.create(this.evaluationPolicy).validateGoals(this.goals, true)
     } else {
-      if (
-        !["goals_approved", "evaluation_returned", "evaluation_rejected"].includes(this.data.status)
-      )
+      if (!["goals_approved", "evaluation_returned", "evaluation_rejected"].includes(this.status))
         throw new ReviewError(409, "evaluation_not_submittable")
-      this.validateAssessments(this.data.self_assessments)
+      this.validateAssessments(this.selfAssessments)
     }
     return this.next({ status: phase === "goals" ? "goals_pending" : "evaluation_pending" }, at)
   }
 
   decide(outcome: "pending" | "approved" | "rejected" | "returned", at: string) {
     const phase =
-      this.data.status === "goals_pending"
+      this.status === "goals_pending"
         ? "goals"
-        : this.data.status === "evaluation_pending"
+        : this.status === "evaluation_pending"
           ? "evaluation"
           : null
     if (phase === null) throw new ReviewError(409, "sheet_not_pending")
     const status =
       outcome === "pending"
-        ? this.data.status
+        ? this.status
         : outcome === "approved"
           ? phase === "goals"
             ? "goals_approved"
@@ -172,46 +242,69 @@ export class ReviewSheetEntity {
   }
 
   cancel(at: string) {
-    if (["finalized", "cancelled"].includes(this.data.status))
-      throw new ReviewError(409, "sheet_closed")
+    if (["finalized", "cancelled"].includes(this.status)) throw new ReviewError(409, "sheet_closed")
     return this.next({ status: "cancelled" }, at)
   }
 
   withApproval(approval: ReviewSheetData["approval"]) {
-    return ReviewSheetEntity.restore({ ...this.data, approval })
+    return ReviewSheetEntity.restore({
+      id: this.id,
+      cycle_id: this.cycleId,
+      owner_account_id: this.ownerAccountId,
+      employee_id: this.employeeId,
+      revision: this.revision,
+      status: this.status,
+      goals: this.goals,
+      evaluation_policy: this.evaluationPolicy,
+      self_assessments: this.selfAssessments,
+      created_at: this.createdAt,
+      updated_at: this.updatedAt,
+      approval,
+    })
   }
 
   validateAssessments(assessments: ReadonlyArray<ReviewAssessment>) {
     for (const assessment of assessments) {
-      const { goal_id, score, comment } = assessment
+      const goal_id = assessment.goal_id
+      const score = assessment.score
+      const comment = assessment.comment
       if (!assessmentSchema.safeParse({ goal_id, score, comment }).success)
         throw new ReviewError(422, "invalid_assessment")
-      ReviewEvaluationPolicyValue.create(this.data.evaluation_policy).validateScore(score)
+      ReviewEvaluationPolicyValue.create(this.evaluationPolicy).validateScore(score)
     }
     const ids = new Set(assessments.map((value) => value.goal_id))
     if (
       ids.size !== assessments.length ||
-      ids.size !== this.data.goals.length ||
-      this.data.goals.some((goal) => !ids.has(goal.id))
+      ids.size !== this.goals.length ||
+      this.goals.some((goal) => !ids.has(goal.id))
     )
       throw new ReviewError(422, "assessments_must_cover_each_goal")
   }
 
   summarizeAssessments(assessments: ReadonlyArray<ReviewAssessment>) {
     this.validateAssessments(assessments)
-    return ReviewEvaluationPolicyValue.create(this.data.evaluation_policy).summarize(
-      this.data.goals,
+    return ReviewEvaluationPolicyValue.create(this.evaluationPolicy).summarize(
+      this.goals,
       assessments,
     )
   }
 
   private next(change: Partial<ReviewSheetData>, at: string) {
-    if (Date.parse(at) < Date.parse(this.data.updated_at))
+    if (Date.parse(at) < Date.parse(this.updatedAt))
       throw new ReviewError(409, "clock_moved_backwards")
     return ReviewSheetEntity.restore({
-      ...this.data,
+      id: this.id,
+      cycle_id: this.cycleId,
+      owner_account_id: this.ownerAccountId,
+      employee_id: this.employeeId,
+      status: this.status,
+      goals: this.goals,
+      evaluation_policy: this.evaluationPolicy,
+      self_assessments: this.selfAssessments,
+      approval: this.approval,
+      created_at: this.createdAt,
       ...change,
-      revision: this.data.revision + 1,
+      revision: this.revision + 1,
       updated_at: at,
     })
   }

@@ -1,24 +1,24 @@
-import { saveDevelopment } from "@open-base/core/talent/development/application/save-development"
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
+import { RecordDevelopment } from "@open-base/core/talent/development/application/record-development"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareDevelopmentActor } from "@/api/http/prepare-development-actor"
-import { developmentCommandSchema } from "@open-base/core/talent/development/domain/development-command"
+import { DevelopmentChangeValue } from "@open-base/core/talent/development/domain/values/development-change.value"
 import { DevelopmentRepository } from "@open-base/core/talent/development/infrastructure/repositories/development.repository"
 import { catalogQuerySchema } from "@/api/http/catalog-query.schema"
-
-const factory = createFactory<HonoEnv>()
 
 // @authorization permission - 在籍と育成台帳の参照権限を検査する
 export const GET = factory.createHandlers(
   verifyBearer,
   zValidator("query", catalogQuerySchema),
   async (c) => {
-    const actor = await prepareDevelopmentActor(c, "development:read")
-    const repository = new DevelopmentRepository(actor, actor.employeeId)
+    const actor = await c.var.requireEmployedActor("development:read")
+    c.var.businessDateOf(actor.now.toISOString())
+
+    const context = withRevisionAccess(c, actor)
+    const repository = new DevelopmentRepository(context)
     const query = c.req.valid("query")
     const data = await repository.list(query)
     return c.json({
@@ -31,20 +31,25 @@ export const GET = factory.createHandlers(
 // @authorization permission - 在籍と育成台帳の変更権限を検査する
 export const POST = factory.createHandlers(
   verifyBearer,
-  zValidator("json", developmentCommandSchema),
+  zValidator("json", DevelopmentChangeValue.schema),
   async (c) => {
     const command = c.req.valid("json")
     const key = z.uuid().safeParse(c.req.header("idempotency-key"))
     if (!key.success) throw new HTTPException(400, { message: "UUID Idempotency-Key required" })
-    const actor = await prepareDevelopmentActor(c, "development:write")
-    const repository = new DevelopmentRepository(actor, actor.employeeId)
-    const result = await saveDevelopment(
-      repository,
-      command,
-      key.data,
-      actor.employeeId,
-      actor.today,
-    )
+    const actor = await c.var.requireEmployedActor("development:write", "development:read")
+    const today = c.var.businessDateOf(actor.now.toISOString())
+
+    const context = withRevisionAccess(c, actor)
+    const repository = new DevelopmentRepository(context)
+    const recordDevelopment = new RecordDevelopment(context, {
+      developmentRepository: repository,
+    })
+    const result = await recordDevelopment.execute({
+      ...command,
+      key: key.data,
+      employeeId: actor.employeeId,
+      today: today,
+    })
     if (typeof result === "string") throw new HTTPException(409, { message: result })
     return c.json(result)
   },

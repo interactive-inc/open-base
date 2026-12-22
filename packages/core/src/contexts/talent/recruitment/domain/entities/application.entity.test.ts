@@ -1,5 +1,5 @@
 import { expect, test } from "vitest"
-import type { SystemProposalView } from "@open-base/core/system/workflow/domain/definitions/workflow/system-proposal-view.definition"
+import type { SystemProposalView } from "@open-base/core/system/workflow/domain/values/workflow/system-proposal-view.value"
 import { ApprovedSubmission } from "@open-base/core/system/workflow/domain/values/approved-submission.value"
 import {
   ApplicationEntity,
@@ -7,10 +7,7 @@ import {
   type ApplicationContext,
   type ApplicationSnapshot,
 } from "@open-base/core/talent/recruitment/domain/entities/application.entity"
-import {
-  applicationCommandSchema,
-  type ApplicationCommand,
-} from "@open-base/core/talent/recruitment/domain/application-command"
+import { ApplicationChangeValue } from "@open-base/core/talent/recruitment/domain/values/application-change.value"
 import {
   applied,
   conditions,
@@ -18,7 +15,7 @@ import {
   next,
   posting,
   selector,
-} from "@open-base/core/talent/recruitment/domain/recruitment-command.test-support"
+} from "@open-base/core/talent/recruitment/test/recruitment-command.test-support"
 
 const proposer = crypto.randomUUID()
 const context: ApplicationContext = {
@@ -31,12 +28,33 @@ const context: ApplicationContext = {
 
 function apply(
   previous: ApplicationSnapshot | null,
-  command: ApplicationCommand,
+  command: Readonly<ApplicationChangeValue>,
   overrides: Partial<ApplicationContext> = {},
 ) {
   const result = ApplicationEntity.change(previous, command, { ...context, ...overrides })
   if (typeof result === "string") throw new Error(result)
-  return result.snapshot
+  return {
+    id: result.id,
+    expected_revision: result.baseRevision,
+    posting_id: result.postingId,
+    posting_revision: result.postingRevision,
+    candidate_id: result.candidateId,
+    candidate: result.candidate,
+    applied_on: result.appliedOn,
+    stage: result.stage,
+    status: result.status,
+    evaluations: result.evaluations,
+    offer: result.offer,
+    response: result.response,
+    closed_on: result.closedOn,
+    handover: result.handover,
+    change: result.change,
+    reason: result.reason,
+    proposed_by: result.proposedBy,
+    approval: result.approval,
+    condition_differences: result.conditionDifferences,
+    erase_due_on: result.eraseDueOn,
+  }
 }
 
 function approvalFor(body: Record<string, string | number>, decider = crypto.randomUUID()) {
@@ -82,8 +100,10 @@ test("受付は開いた求人の最新の版と最初の段階で、選考に�
   const first = apply(null, applied)
   expect(first.erase_due_on).toBeNull()
   expect(first.proposed_by).toBeNull()
-  const failure = (command: ApplicationCommand, overrides: Partial<ApplicationContext> = {}) =>
-    ApplicationEntity.change(null, command, { ...context, ...overrides })
+  const failure = (
+    command: Readonly<ApplicationChangeValue>,
+    overrides: Partial<ApplicationContext> = {},
+  ) => ApplicationEntity.change(null, command, { ...context, ...overrides })
   expect(failure(applied, { employeeId: crypto.randomUUID() })).toBe(
     "recruitment_selector_required",
   )
@@ -109,9 +129,9 @@ test("法令が収集を禁じる項目の欄を持たず、自由記述の個�
     { gender: "Example" },
     { status: "offered" },
   ])
-    expect(applicationCommandSchema.safeParse({ ...applied, ...invalid }).success).toBe(false)
+    expect(ApplicationChangeValue.schema.safeParse({ ...applied, ...invalid }).success).toBe(false)
   expect(
-    applicationCommandSchema.safeParse({
+    ApplicationChangeValue.schema.safeParse({
       ...applied,
       candidate: { ...applied.candidate, note: "Phone 090-1234-5678" },
     }).success,
@@ -260,7 +280,7 @@ test("内定を辞退した候補者は辞退の日を選考を終えた日に�
   )
   const response = { answer: "declined", responded_on: "2026-07-12" } as const
   expect(
-    applicationCommandSchema.safeParse(
+    ApplicationChangeValue.schema.safeParse(
       next(made, { type: "responded" }, { status: "declined", response, closed_on: null }),
     ).success,
   ).toBe(false)

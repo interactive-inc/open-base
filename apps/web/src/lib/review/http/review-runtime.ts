@@ -3,7 +3,7 @@ import type { HonoEnv } from "@/bindings"
 import type {
   ReviewContext,
   ReviewCommand,
-} from "@open-base/core/talent/review/configuration/review-context"
+} from "@open-base/core/talent/review/interface/ports/review-context"
 import { ReviewError } from "@open-base/core/talent/review/domain/errors"
 import { HTTPException } from "hono/http-exception"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"

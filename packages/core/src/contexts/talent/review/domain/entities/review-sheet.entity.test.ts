@@ -37,7 +37,7 @@ test("差戻し後だけ目標を訂正し、全目標の自己評価と上長�
   const pending = approved.selfEvaluate(assessments, at).submit("evaluation", at)
   expect(() => pending.selfEvaluate(assessments, at)).toThrow("self_assessment_locked")
   const done = pending.decide("approved", at)
-  expect(done.data.status).toBe("finalized")
+  expect(done.status).toBe("finalized")
   expect(() => done.cancel(at)).toThrow("sheet_closed")
   expect(() => done.selfEvaluate(assessments, at)).toThrow()
 })

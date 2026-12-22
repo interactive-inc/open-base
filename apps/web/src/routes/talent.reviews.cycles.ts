@@ -1,6 +1,5 @@
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { zValidator } from "@hono/zod-validator"
-import type { HonoEnv } from "@/bindings"
 import { CreateReviewCycle } from "@open-base/core/talent/review/application/create-review-cycle"
 import { ReviewCycleRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-cycle.repository"
 import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
@@ -13,26 +12,26 @@ import {
   reviewPaginationSchema,
 } from "@/lib/review/http/review-runtime"
 
-const factory = createFactory<HonoEnv>()
 // @authorization permission - 評価を読む操作能力と現在の在籍を検査する
 export const GET = factory.createHandlers(
   zValidator("query", reviewPaginationSchema),
   async (c) => {
     const context = reviewContext(c),
       query = c.req.valid("query")
-    return c.json(
-      await reviewResult(async () => {
-        const access = await new ReviewAccessAdapter(context).prepare("review:read")
-        const data = await new ReviewCycleRepository(context).list(query.limit, query.offset)
-        await context.env.DB.batch(access.guards)
-        return {
-          data,
-          limit: query.limit,
-          offset: query.offset,
-          next_offset: data.length === query.limit ? query.offset + query.limit : null,
-        }
-      }),
-    )
+    const result = await reviewResult(async () => {
+      const reviewAccessAdapter = new ReviewAccessAdapter(c)
+      const access = await reviewAccessAdapter.prepare(context, "review:read")
+      const reviewCycleRepository = new ReviewCycleRepository(c)
+      const data = await reviewCycleRepository.list(query.limit, query.offset)
+      await context.env.DB.batch(access.guards)
+      return {
+        data,
+        limit: query.limit,
+        offset: query.offset,
+        next_offset: data.length === query.limit ? query.offset + query.limit : null,
+      }
+    })
+    return c.json(result)
   },
 )
 // @authorization permission - 評価期間と承認規程の管理権限を検査する
@@ -42,17 +41,18 @@ export const POST = factory.createHandlers(
     const context = reviewContext(c),
       input = c.req.valid("json")
     const command = await reviewCommand(c, "create_cycle", input, input.id)
-    return c.json(
-      await reviewResult(() =>
-        new CreateReviewCycle({
-          repository: new ReviewCycleRepository(context),
-          access: new ReviewAccessAdapter(context),
-          workflow: new ReviewWorkflowAdapter(context),
-          accountId: context.actor.accountId,
-          now: context.now,
-        }).run(input, command),
-      ),
-      201,
-    )
+    const result = await reviewResult(async () => {
+      const reviewCycleRepository = new ReviewCycleRepository(c)
+      const reviewAccessAdapter = new ReviewAccessAdapter(c)
+      const reviewWorkflowAdapter = new ReviewWorkflowAdapter(c)
+      const createReviewCycle = new CreateReviewCycle(c, {
+        reviewCycleRepository,
+        reviewAccessAdapter,
+        reviewWorkflowAdapter,
+        session: context,
+      })
+      return await createReviewCycle.execute({ ...input, command })
+    })
+    return c.json(result, 201)
   },
 )

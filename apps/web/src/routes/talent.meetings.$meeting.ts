@@ -1,14 +1,12 @@
+import { withRevisionAccess } from "@open-base/core/lib/database/execution-context"
 import { zValidator } from "@hono/zod-validator"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { HTTPException } from "hono/http-exception"
 import { z } from "zod"
-import type { HonoEnv } from "@/bindings"
 import { verifyBearer } from "@/api/http/verify-bearer"
-import { prepareDevelopmentActor } from "@/api/http/prepare-development-actor"
-import { deleteMeeting } from "@open-base/core/talent/meeting/application/delete-meeting"
+import { DeleteMeeting } from "@open-base/core/talent/meeting/application/delete-meeting"
 import { MeetingRepository } from "@open-base/core/talent/meeting/infrastructure/repositories/meeting.repository"
 
-const factory = createFactory<HonoEnv>()
 const params = z.strictObject({ meeting: z.uuid().lowercase() })
 const query = z.strictObject({
   expected_revision: z.coerce.number().int().positive().max(2147483647),
@@ -20,10 +18,17 @@ export const DELETE = factory.createHandlers(
   zValidator("param", params),
   zValidator("query", query),
   async (c) => {
-    const actor = await prepareDevelopmentActor(c, "meeting:write")
+    const actor = await c.var.requireEmployedActor("meeting:write", "meeting:read")
+    c.var.businessDateOf(actor.now.toISOString())
+
+    const context = withRevisionAccess(c, actor)
     const { meeting: id } = c.req.valid("param")
     const { expected_revision } = c.req.valid("query")
-    const result = await deleteMeeting(new MeetingRepository(actor, actor.employeeId), {
+    const meetingRepository = new MeetingRepository(context)
+    const deleteMeeting = new DeleteMeeting(context, {
+      meetingRepository,
+    })
+    const result = await deleteMeeting.execute({
       id,
       expected_revision,
     })

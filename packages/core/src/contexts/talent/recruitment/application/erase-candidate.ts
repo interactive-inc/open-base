@@ -1,29 +1,43 @@
-import {
-  erasureCommandSchema,
-  type ErasureCommand,
-} from "@open-base/core/talent/recruitment/domain/erasure-command"
-import { CandidateErasureEntity } from "@open-base/core/talent/recruitment/domain/entities/candidate-erasure.entity"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import type { CandidateErasureRepository } from "@open-base/core/talent/recruitment/infrastructure/repositories/candidate-erasure.repository"
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { CandidateErasureEntity } from "@open-base/core/talent/recruitment/domain/entities/candidate-erasure.entity"
 
-type Context = Readonly<{
-  repository: Pick<CandidateErasureRepository, "load" | "save">
-  /** 会社の営業日。期限による消去はこの日までに期限が来ていることを求める。 */
+type Deps = Readonly<{
+  candidateErasureRepository: CandidateErasureRepository
   today: string
+}>
+
+type Props = Readonly<{
+  candidate_id: string
+  basis: "retention_expired" | "candidate_request"
+  key: string
 }>
 
 /**
  * 候補者の情報を消去する。同じ冪等キーの再送は記録済みの消去を返し、内容が違えば拒否する。
  * 消去済みの候補者を別の依頼で消そうとしたら、消去済みとして返す。
  */
-export async function eraseCandidate(c: Context, input: ErasureCommand, key: string) {
-  const command = erasureCommandSchema.parse(input)
-  const { replay, erased, targets } = await c.repository.load(command.candidate_id, key)
-  if (replay)
-    return replay.candidate_id === command.candidate_id && replay.basis === command.basis
-      ? replay
-      : "idempotency_key_reused"
-  if (erased) return "recruitment_candidate_erased"
-  const erasure = CandidateErasureEntity.plan(command, targets, c.today)
-  if (typeof erasure === "string") return erasure
-  return c.repository.save(erasure, key)
+export class EraseCandidate {
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {
+    Object.freeze(this)
+  }
+
+  async execute(props: Props) {
+    const loaded = await this.deps.candidateErasureRepository.load(props.candidate_id, props.key)
+    const replay = loaded.replay
+    const erased = loaded.erased
+    const targets = loaded.targets
+    if (replay)
+      return replay.candidate_id === props.candidate_id && replay.basis === props.basis
+        ? replay
+        : "idempotency_key_reused"
+    if (erased) return "recruitment_candidate_erased"
+    const erasure = CandidateErasureEntity.plan(omitKeys(props, ["key"]), targets, this.deps.today)
+    if (typeof erasure === "string") return erasure
+    return this.deps.candidateErasureRepository.save(erasure, props.key)
+  }
 }

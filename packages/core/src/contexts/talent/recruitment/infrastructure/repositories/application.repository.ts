@@ -1,3 +1,5 @@
+import type { Context } from "@open-base/core/lib/database/execution-context"
+import { omitKeys } from "@open-base/core/lib/object/utils"
 import { sql } from "drizzle-orm"
 import {
   recruitmentApplicationRevisions as applications,
@@ -9,10 +11,7 @@ import {
   type ApplicationEntity,
   type ApplicationSnapshot,
 } from "@open-base/core/talent/recruitment/domain/entities/application.entity"
-import { loadCatalogRevision } from "@open-base/core/lib/d1/load-catalog-revision"
-import { readCatalogRevisions } from "@open-base/core/lib/d1/read-catalog-revisions"
-import { saveCatalogRevision } from "@open-base/core/lib/d1/save-catalog-revision"
-import type { CatalogQuery, CatalogStorageContext } from "@open-base/core/lib/d1/catalog-storage"
+import type { CatalogQuery } from "@open-base/core/lib/d1/catalog-storage"
 
 const storage = { table: applications, target: "recruitment_application" }
 const parse = (row: { snapshot_json: string }) =>
@@ -23,14 +22,10 @@ const parse = (row: { snapshot_json: string }) =>
  * 返す識別子と版を開示の前に監査へ記録する。
  */
 export class ApplicationRepository {
-  constructor(
-    private readonly c: CatalogStorageContext,
-    private readonly employeeId: string,
-  ) {}
+  constructor(private readonly c: Context) {}
 
   async list(query: CatalogQuery) {
-    const rows = await readCatalogRevisions<ApplicationSnapshot>(
-      this.c,
+    const rows = await this.c.var.revisions.read<ApplicationSnapshot>(
       {
         ...storage,
         predicate: (search) =>
@@ -41,20 +36,20 @@ export class ApplicationRepository {
             AND posting.revision = (
               SELECT max(${postings.revision}) FROM ${postings} WHERE ${postings.recordId} = posting.record_id
             )
-            AND selector.value = ${this.employeeId}
+            AND selector.value = ${this.c.var.revisions.employeeId}
         )`,
       },
       query,
     )
     return rows.map((row) => {
-      const {
-        record_id: _id,
-        revision,
-        actor_account_id: _actor,
-        recorded_at: _time,
-        request_id: _request,
-        ...snapshot
-      } = row
+      const revision = row.revision
+      const snapshot = omitKeys(row, [
+        "record_id",
+        "revision",
+        "actor_account_id",
+        "recorded_at",
+        "request_id",
+      ])
       const parsed = applicationSnapshotSchema.parse({
         ...snapshot,
         expected_revision: revision - 1,
@@ -64,11 +59,13 @@ export class ApplicationRepository {
   }
 
   async load(id: string, key: string) {
-    const { replay, current } = await loadCatalogRevision(this.c, applications, {
+    const loaded = await this.c.var.revisions.load(applications, {
       id,
       key,
       compare: "latest",
     })
+    const replay = loaded.replay
+    const current = loaded.current
     return {
       replay: replay ? { snapshot: parse(replay), revision: replay.revision } : null,
       latest: current ? parse(current) : null,
@@ -77,8 +74,30 @@ export class ApplicationRepository {
   }
 
   save(application: ApplicationEntity, key: string, references: readonly D1PreparedStatement[]) {
-    return saveCatalogRevision(this.c, storage, {
-      command: application.snapshot,
+    const command = {
+      id: application.id,
+      expected_revision: application.baseRevision,
+      posting_id: application.postingId,
+      posting_revision: application.postingRevision,
+      candidate_id: application.candidateId,
+      candidate: application.candidate,
+      applied_on: application.appliedOn,
+      stage: application.stage,
+      status: application.status,
+      evaluations: application.evaluations,
+      offer: application.offer,
+      response: application.response,
+      closed_on: application.closedOn,
+      handover: application.handover,
+      change: application.change,
+      reason: application.reason,
+      proposed_by: application.proposedBy,
+      approval: application.approval,
+      condition_differences: application.conditionDifferences,
+      erase_due_on: application.eraseDueOn,
+    }
+    return this.c.var.revisions.save(storage, {
+      command,
       key,
       references,
     })

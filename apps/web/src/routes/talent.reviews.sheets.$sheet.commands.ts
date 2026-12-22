@@ -1,12 +1,11 @@
 import { requireBrowserDecision } from "@/api/http/decisions/require-browser-decision"
-import { createFactory } from "hono/factory"
+import { factory } from "@/api/http/factory"
 import { zValidator } from "@hono/zod-validator"
-import type { HonoEnv } from "@/bindings"
 import { ChangeReviewSheet } from "@open-base/core/talent/review/application/change-review-sheet"
 import { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
 import { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import { ReviewWorkflowAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-workflow.adapter"
-import { reviewCommandSchema } from "@open-base/core/talent/review/domain/values/review-command.value"
+import { reviewCommandRules } from "@open-base/core/talent/review/lib/review-command-rules"
 import {
   reviewContext,
   reviewCommand,
@@ -14,11 +13,10 @@ import {
   sheetParams,
 } from "@/lib/review/http/review-runtime"
 
-const factory = createFactory<HonoEnv>()
 // @authorization service - 本人の変更と会社上の判断資格をapplicationで合成する。判断はブラウザーのサインインに限る
 export const POST = factory.createHandlers(
   zValidator("param", sheetParams),
-  zValidator("json", reviewCommandSchema),
+  zValidator("json", reviewCommandRules.reviewCommandSchema),
   async (c) => {
     const input = c.req.valid("json"),
       { sheet: id } = c.req.valid("param")
@@ -26,16 +24,18 @@ export const POST = factory.createHandlers(
     if (input.operation === "decide") requireBrowserDecision(c, "review_sheet", id)
     const context = reviewContext(c),
       command = await reviewCommand(c, input.operation, input, id)
-    return c.json(
-      await reviewResult(() =>
-        new ChangeReviewSheet({
-          repository: new ReviewSheetRepository(context),
-          access: new ReviewAccessAdapter(context),
-          workflow: new ReviewWorkflowAdapter(context),
-          accountId: context.actor.accountId,
-          now: context.now,
-        }).run(id, input, command),
-      ),
-    )
+    const result = await reviewResult(async () => {
+      const reviewSheetRepository = new ReviewSheetRepository(c)
+      const reviewAccessAdapter = new ReviewAccessAdapter(c)
+      const reviewWorkflowAdapter = new ReviewWorkflowAdapter(c)
+      const changeReviewSheet = new ChangeReviewSheet(c, {
+        reviewSheetRepository,
+        reviewAccessAdapter,
+        reviewWorkflowAdapter,
+        session: context,
+      })
+      return await changeReviewSheet.execute({ id, ...input, command })
+    })
+    return c.json(result)
   },
 )

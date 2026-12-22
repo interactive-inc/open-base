@@ -1,38 +1,52 @@
+import type { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
+import type { ReviewCycleRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-cycle.repository"
+import type { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
+import type { Context } from "@open-base/core/lib/database/execution-context"
 import {
   ReviewSheetEntity,
   type ReviewGoal,
 } from "@open-base/core/talent/review/domain/entities/review-sheet.entity"
 import { ReviewError } from "@open-base/core/talent/review/domain/errors"
-import type { ReviewCommand } from "@open-base/core/talent/review/configuration/review-context"
-import type { ReviewSheetRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-sheet.repository"
-import type { ReviewCycleRepository } from "@open-base/core/talent/review/infrastructure/repositories/review-cycle.repository"
-import type { ReviewAccessAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
+import type {
+  ReviewCommand,
+  ReviewSession,
+} from "@open-base/core/talent/review/interface/ports/review-context"
 
-type Context = Readonly<{
-  repository: Pick<ReviewSheetRepository, "save">
-  cycles: Pick<ReviewCycleRepository, "find">
-  access: Pick<ReviewAccessAdapter, "prepare">
-  accountId: string
-  employeeId: string
-  now: () => Date
+type Deps = Readonly<{
+  reviewSheetRepository: ReviewSheetRepository
+  cyclesRepository: ReviewCycleRepository
+  reviewAccessAdapter: ReviewAccessAdapter
+  session: ReviewSession
 }>
+
+type Props = Readonly<{ id: string; cycle_id: string; goals: ReviewGoal[]; command: ReviewCommand }>
+
 export class CreateReviewSheet {
-  constructor(private readonly c: Context) {}
-  async run(input: { id: string; cycle_id: string; goals: ReviewGoal[] }, command: ReviewCommand) {
-    const access = await this.c.access.prepare("review:write")
-    const cycle = await this.c.cycles.find(input.cycle_id)
+  constructor(
+    private readonly c: Context,
+    private readonly deps: Deps,
+  ) {}
+  async execute(props: Props) {
+    const access = await this.deps.reviewAccessAdapter.prepare(this.deps.session, "review:write")
+    const cycle = await this.deps.cyclesRepository.find(props.cycle_id)
     if (cycle === null) throw new ReviewError(404, "cycle_not_found")
     const sheet = ReviewSheetEntity.create(
       {
-        id: input.id,
-        cycle_id: input.cycle_id,
-        goals: input.goals,
-        evaluation_policy: cycle.data.evaluation_policy,
-        owner_account_id: this.c.accountId,
-        employee_id: this.c.employeeId,
+        id: props.id,
+        cycle_id: props.cycle_id,
+        goals: props.goals,
+        evaluation_policy: cycle.evaluationPolicy,
+        owner_account_id: this.deps.session.actor.accountId,
+        employee_id: this.deps.session.actor.employeeId,
       },
-      this.c.now().toISOString(),
+      this.deps.session.now().toISOString(),
     )
-    return this.c.repository.save(sheet, 0, command, access.guards)
+    return this.deps.reviewSheetRepository.save(
+      this.deps.session.actor.accountId,
+      sheet,
+      0,
+      props.command,
+      access.guards,
+    )
   }
 }

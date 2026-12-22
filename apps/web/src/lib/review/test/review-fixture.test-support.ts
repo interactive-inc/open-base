@@ -1,9 +1,9 @@
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { createLocalD1Database } from "@system/test/local-d1/create-local-d1-database.test-support"
 import { createGovernanceTaskTestContext } from "@/lib/company/test/governance-task.test-support"
-import type { ReviewContext } from "@open-base/core/talent/review/configuration/review-context"
-import { REVIEW_PERMISSION_KEYS } from "@open-base/core/talent/review/domain/catalogs/review-permission.catalog"
+import type { ReviewContext } from "@open-base/core/talent/review/interface/ports/review-context"
+import { REVIEW_PERMISSION_KEYS } from "@open-base/core/talent/review/permissions"
 import { CreateReviewCycle } from "@open-base/core/talent/review/application/create-review-cycle"
 import { CreateReviewSheet } from "@open-base/core/talent/review/application/create-review-sheet"
 import { ChangeReviewSheet } from "@open-base/core/talent/review/application/change-review-sheet"
@@ -14,10 +14,10 @@ import {
   REVIEW_COMPLETION_KEYS,
 } from "@open-base/core/talent/review/infrastructure/adapters/review-access.adapter"
 import { ReviewWorkflowAdapter } from "@open-base/core/talent/review/infrastructure/adapters/review-workflow.adapter"
-import type { ReviewSheetCommandInput } from "@open-base/core/talent/review/domain/values/review-command.value"
+import type { ReviewSheetCommandInput } from "@open-base/core/talent/review/lib/review-command-rules"
 import { CanonicalSystemJsonValue } from "@open-base/core/system/workflow/domain/values/audit/canonical-system-json.value"
 import { ProposalDigestValue } from "@open-base/core/system/workflow/domain/values/workflow/proposal-digest.value"
-import { openSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
+import { OpenSystemProposals } from "@open-base/core/system/workflow/interface/operations/open-system-proposals"
 
 export async function reviewFixture() {
   const fixture = await createGovernanceTaskTestContext(await createLocalD1Database())
@@ -128,46 +128,48 @@ export async function reviewFixture() {
     goal_workflow: workflow,
     evaluation_workflow: workflow,
   }
-  const cycleService = new CreateReviewCycle({
-    repository: new ReviewCycleRepository(actor),
-    access: new ReviewAccessAdapter(actor),
-    workflow: new ReviewWorkflowAdapter(actor),
-    accountId: actor.actor.accountId,
-    now: actor.now,
+  const cycleService = new CreateReviewCycle(actor, {
+    reviewCycleRepository: new ReviewCycleRepository(actor),
+    reviewAccessAdapter: new ReviewAccessAdapter(actor),
+    reviewWorkflowAdapter: new ReviewWorkflowAdapter(actor),
+    session: actor,
   })
   const cycleCommand = await command("create_cycle", input, input.id)
-  const cycle = await cycleService.run(input, cycleCommand)
+  const cycle = await cycleService.execute({ ...input, command: cycleCommand })
   const goal = { id: crypto.randomUUID(), title: "目標", success_criteria: "完了条件", weight: 100 }
   const sheetInput = { id: crypto.randomUUID(), cycle_id: cycle.id, goals: [goal] }
-  const sheet = await new CreateReviewSheet({
-    repository: new ReviewSheetRepository(actor),
-    cycles: new ReviewCycleRepository(actor),
-    access: new ReviewAccessAdapter(actor),
-    accountId: actor.actor.accountId,
-    employeeId: actor.actor.employeeId,
-    now: actor.now,
-  }).run(sheetInput, await command("create_sheet", sheetInput, sheetInput.id))
+  const sheet = await new CreateReviewSheet(actor, {
+    reviewSheetRepository: new ReviewSheetRepository(actor),
+    cyclesRepository: new ReviewCycleRepository(actor),
+    reviewAccessAdapter: new ReviewAccessAdapter(actor),
+    session: actor,
+  }).execute({
+    ...sheetInput,
+    command: await command("create_sheet", sheetInput, sheetInput.id),
+  })
   const change = async (
     index: number,
     input: ReviewSheetCommandInput,
     key = crypto.randomUUID(),
   ) => {
     const actor = context(index)
-    return new ChangeReviewSheet({
-      repository: new ReviewSheetRepository(actor),
-      access: new ReviewAccessAdapter(actor),
-      workflow: new ReviewWorkflowAdapter(actor),
-      accountId: actor.actor.accountId,
-      now: actor.now,
-    }).run(sheet.id, input, await command(input.operation, input, sheet.id, key))
+    return new ChangeReviewSheet(actor, {
+      reviewSheetRepository: new ReviewSheetRepository(actor),
+      reviewAccessAdapter: new ReviewAccessAdapter(actor),
+      reviewWorkflowAdapter: new ReviewWorkflowAdapter(actor),
+      session: actor,
+    }).execute({
+      id: sheet.id,
+      ...input,
+      command: await command(input.operation, input, sheet.id, key),
+    })
   }
   const target = async () => {
     const current = await new ReviewSheetRepository(actor).find(sheet.id)
-    if (!current?.data.approval) throw new Error("approval missing")
-    const proposal = await openSystemProposals({
-      ...actor,
-      visibleCompletionOperationKeys: [...REVIEW_COMPLETION_KEYS],
-    }).findByNumber(current.data.approval.number)
+    if (!current?.approval) throw new Error("approval missing")
+    const proposal = await new OpenSystemProposals(actor)
+      .withVisibility({ visibleCompletionOperationKeys: [...REVIEW_COMPLETION_KEYS] })
+      .findByNumber(current.approval.number)
     if (proposal === null || proposal instanceof Error) throw new Error("proposal missing")
     return {
       proposal_version: proposal.version,

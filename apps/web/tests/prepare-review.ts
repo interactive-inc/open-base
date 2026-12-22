@@ -1,8 +1,8 @@
 import { RevisionFixture } from "@open-base/core/company/revision/test/revision-fixture.test-support"
-import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/domain/definitions/company-organization-identity.definition"
+import { COMPANY_DEFAULT_ORGANIZATION_ID } from "@open-base/core/company/kernel/lib/company-organization-identity"
 import { expect } from "vitest"
 import type { employedApiFixture } from "@tests/employed-api"
-import { createCompanyProcedureDecisionPolicy } from "@open-base/core/company/organization/domain/policies/company-procedure-decision.policy"
+import { CompanyProcedureDecisionValue } from "@open-base/core/company/organization/domain/values/company-procedure-decision.value"
 import { ProcedureDefinitionEntity } from "@open-base/core/system/workflow/domain/entities/procedure-definition.entity"
 import { SystemProcedureRepository } from "@open-base/core/system/workflow/infrastructure/repositories/workflow/system-procedure.repository"
 
@@ -110,7 +110,7 @@ export async function prepareReview(
     })),
   )
   const { governance_authority: _authority, ...defaults } = fixture.step
-  const policy = createCompanyProcedureDecisionPolicy({
+  const policy = CompanyProcedureDecisionValue.create({
     approverRoles: [],
     workflow: {
       version: 1,
@@ -146,13 +146,13 @@ export async function prepareReview(
               required: true,
             })),
     },
-    decisionPolicy: policy,
+    decisionPolicy: { ...policy },
     completionOperationKey: key === "privacy_erasure" ? "system.attachment.erase" : null,
     createdByAccountId: fixture.creator.accountId,
     createdAt: fixture.at,
   })
   if (definition instanceof Error) throw definition
-  expect(await new SystemProcedureRepository(fixture.context).publish(definition, 0)).toBe(true)
+  expect(await new SystemProcedureRepository(fixture.context).publish({}, definition, 0)).toBe(true)
   const applications = "company/application-requests"
   const submit = async (body: Record<string, unknown>) => {
     const response = await call(applications, { template_code: definition.key, payload: body })
